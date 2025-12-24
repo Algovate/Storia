@@ -81,9 +81,10 @@ export async function generateReferenceImage(
   characterName: string,
   appearance: string,
   clothing: string,
-  colors: string
+  colors: string,
+  styleReferenceImageData?: string // Base64 encoded reference image for style consistency
 ): Promise<{ imageData: string; mimeType: string }> {
-  const prompt = `Create a character reference sheet for a manga/anime style character:
+  let prompt = `Create a character reference sheet for a manga/anime style character:
 Name: ${characterName}
 Appearance: ${appearance}
 Clothing: ${clothing}
@@ -91,10 +92,40 @@ Colors: ${colors}
 
 Style: Clean manga/anime character design, front-facing portrait, white background, professional character sheet for animation production. Make it cute and expressive.`;
 
+  // If style reference is provided, emphasize style matching
+  if (styleReferenceImageData) {
+    prompt = `Create a character reference sheet for a manga/anime style character:
+Name: ${characterName}
+Appearance: ${appearance}
+Clothing: ${clothing}
+Colors: ${colors}
+
+IMPORTANT: Match the exact art style, line quality, coloring technique, and visual treatment of the reference character image provided. Use the same:
+- Line thickness and style
+- Coloring approach (flat colors, gradients, shading style)
+- Character sheet format and layout
+- Overall visual aesthetic
+
+Style: Clean manga/anime character design, front-facing portrait, white background, professional character sheet for animation production. Make it cute and expressive.`;
+  }
+
   try {
+    // Build content array with optional style reference image
+    const contents: any[] = [{ text: prompt }];
+
+    // Add style reference image if provided
+    if (styleReferenceImageData) {
+      contents.push({
+        inlineData: {
+          mimeType: "image/png",
+          data: styleReferenceImageData,
+        },
+      });
+    }
+
     const response = await imageAI.models.generateContent({
       model: IMAGE_MODEL,
-      contents: prompt,
+      contents: contents,
       config: {
         responseModalities: ["Text", "Image"],
       },

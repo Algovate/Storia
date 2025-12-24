@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/db";
 import { generateReferenceImage, saveImageToFile, generateThumbnail } from "@/lib/gemini";
 import { z } from "zod";
+import * as fs from "node:fs";
+import * as path from "node:path";
 
 const confirmReferenceSchema = z.object({
     isConfirmed: z.boolean(),
@@ -28,6 +30,37 @@ export async function POST(
             );
         }
 
+        // Find style reference image (prefer main character, then any confirmed reference)
+        let styleReferenceImageData: string | undefined;
+        const allCharacters = await prisma.character.findMany({
+            where: { projectId },
+            include: { referenceImage: true },
+        });
+
+        // Prefer main character's confirmed reference, otherwise use any confirmed reference
+        const mainCharacterWithRef = allCharacters.find(
+            (c) => c.isMain && c.id !== charId && c.referenceImage?.isConfirmed
+        );
+        const styleReferenceCharacter = mainCharacterWithRef || allCharacters.find(
+            (c) => c.id !== charId && c.referenceImage?.isConfirmed
+        );
+
+        if (styleReferenceCharacter?.referenceImage?.imageUrl) {
+            // Load reference image as base64
+            try {
+                if (styleReferenceCharacter.referenceImage.imageUrl.startsWith("/")) {
+                    const filePath = path.join(process.cwd(), "public", styleReferenceCharacter.referenceImage.imageUrl);
+                    if (fs.existsSync(filePath)) {
+                        const data = fs.readFileSync(filePath);
+                        styleReferenceImageData = data.toString("base64");
+                    }
+                }
+            } catch (loadError) {
+                console.error("Failed to load style reference image:", loadError);
+                // Continue without style reference if loading fails
+            }
+        }
+
         // Generate reference image using Gemini
         let imageUrl: string;
         let thumbnailUrl: string | null = null;
@@ -37,7 +70,8 @@ export async function POST(
                 character.name,
                 character.appearance,
                 character.clothing,
-                character.colors
+                character.colors,
+                styleReferenceImageData
             );
 
             // Save full image to public folder

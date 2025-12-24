@@ -85,3 +85,5 @@ Desktop.ini
 .parcel-cache/
 .eslintcache
 .stylelintcache
+
+.cursor/
