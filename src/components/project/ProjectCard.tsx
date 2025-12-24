@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { Project } from "@prisma/client";
-import { Card, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui";
+import { Card, CardHeader, CardTitle, CardDescription, CardFooter, Badge } from "@/components/ui";
 import { ProjectStatusBadge } from "./ProjectStatusBadge";
 import { formatRelativeTime } from "@/lib/utils";
-import { BookOpen, Clock } from "lucide-react";
+import { BookOpen, Clock, FileText } from "lucide-react";
 
 interface ProjectCardProps {
     project: Project;
@@ -14,31 +14,35 @@ interface ProjectCardProps {
 export function ProjectCard({ project }: ProjectCardProps) {
     return (
         <Link href={`/projects/${project.id}`} className="block h-full">
-            <Card variant="interactive" className="h-full group overflow-hidden flex flex-col hover:ring-2 hover:ring-primary/20">
+            <Card variant="interactive" className="h-full group overflow-hidden flex flex-col hover:ring-2 hover:ring-primary/20 transition-all duration-300">
                 {/* Preview Thumbnail Placeholder */}
-                <div className="h-32 bg-gradient-to-br from-primary/5 via-accent/5 to-primary/5 group-hover:from-primary/10 group-hover:to-accent/10 transition-colors flex items-center justify-center border-b">
-                    <BookOpen className="h-8 w-8 text-muted-foreground/30 group-hover:text-primary/40 transition-colors" />
+                <div className="h-32 bg-gradient-to-br from-primary/5 via-accent/5 to-primary/5 group-hover:from-primary/10 group-hover:to-accent/10 transition-colors flex items-center justify-center border-b relative overflow-hidden">
+                    <BookOpen className="h-8 w-8 text-muted-foreground/30 group-hover:text-primary/40 transition-colors relative z-10" />
+                    <div className="absolute inset-0 bg-gradient-to-br from-primary/0 to-primary/5 opacity-0 group-hover:opacity-100 transition-opacity" />
                 </div>
 
                 <CardHeader className="p-4 pb-2 space-y-2 flex-1">
                     <div className="flex items-start justify-between gap-2">
-                        <CardTitle className="text-base font-semibold line-clamp-1 group-hover:text-primary transition-colors">
+                        <CardTitle className="text-base font-semibold line-clamp-1 group-hover:text-primary transition-colors flex-1">
                             {project.name}
                         </CardTitle>
                         <ProjectStatusBadge status={project.status} size="sm" showLabel={false} />
                     </div>
-                    <CardDescription className="line-clamp-2 text-xs h-8">
+                    <CardDescription className="line-clamp-2 text-xs min-h-[2.5rem]">
                         {project.description || "暂无描述"}
                     </CardDescription>
                 </CardHeader>
 
-                <CardFooter className="p-4 pt-0 text-xs text-muted-foreground mt-auto">
+                <CardFooter className="p-4 pt-0 text-xs text-muted-foreground mt-auto border-t">
                     <div className="flex items-center justify-between w-full">
                         <div className="flex items-center gap-1.5 bg-secondary/50 px-2 py-1 rounded-md">
                             <Clock className="h-3 w-3" />
                             <span>{formatRelativeTime(project.updatedAt)}</span>
                         </div>
-                        {/* Placeholder for future "Page count" or similar metric */}
+                        <div className="flex items-center gap-1 text-muted-foreground/70">
+                            <FileText className="h-3 w-3" />
+                            <span className="text-xs">项目</span>
+                        </div>
                     </div>
                 </CardFooter>
             </Card>

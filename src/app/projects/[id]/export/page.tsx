@@ -2,8 +2,9 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { Button, Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui";
-import { ArrowLeft, Download, Loader2, FileImage, FileText, Smartphone, Check } from "lucide-react";
+import { Button, Card, CardHeader, CardTitle, CardDescription, CardContent, Badge } from "@/components/ui";
+import { Header, Sidebar, PageContainer, PageHeader, Breadcrumb } from "@/components/layout";
+import { Download, Loader2, FileImage, FileText, Smartphone, Check, BookText, Users, LayoutGrid, Wand2 } from "lucide-react";
 import { EXPORT_FORMATS } from "@/lib/constants";
 
 interface ExportPageProps {
@@ -20,7 +21,7 @@ export default function ExportPage({ params }: ExportPageProps) {
 
     // Resolve params
     useEffect(() => {
-        params.then(p => setProjectId(p.id));
+        params.then((p) => setProjectId(p.id));
     }, [params]);
 
     // Fetch project data
@@ -84,165 +85,219 @@ export default function ExportPage({ params }: ExportPageProps) {
     if (isLoading) {
         return (
             <div className="min-h-screen flex items-center justify-center">
-                <Loader2 className="h-8 w-8 animate-spin text-primary-500" />
+                <Loader2 className="h-8 w-8 animate-spin text-primary" />
             </div>
         );
     }
 
+    const sidebarSteps = [
+        {
+            id: "story",
+            title: "故事输入",
+            description: "输入故事文本",
+            icon: "BookText" as const,
+            href: `/projects/${projectId}/story`,
+            status: "completed" as const,
+        },
+        {
+            id: "characters",
+            title: "角色确认",
+            description: "生成角色母图",
+            icon: "Users" as const,
+            href: `/projects/${projectId}/characters`,
+            status: "completed" as const,
+        },
+        {
+            id: "storyboard",
+            title: "分镜编辑",
+            description: "调整分镜设置",
+            icon: "LayoutGrid" as const,
+            href: `/projects/${projectId}/storyboard`,
+            status: "completed" as const,
+        },
+        {
+            id: "generate",
+            title: "生成漫画",
+            description: "开始生成",
+            icon: "Wand2" as const,
+            href: `/projects/${projectId}/generate`,
+            status: "completed" as const,
+        },
+        {
+            id: "export",
+            title: "导出",
+            description: "下载作品",
+            icon: "Download" as const,
+            href: `/projects/${projectId}/export`,
+            status: "current" as const,
+        },
+    ];
+
     return (
-        <div className="min-h-screen bg-gradient-to-b from-background to-muted/20">
-            {/* Header */}
-            <header className="border-b bg-background/95 backdrop-blur sticky top-0 z-50">
-                <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-                    <div className="flex h-16 items-center gap-4">
-                        <Link
-                            href={`/projects/${projectId}`}
-                            className="flex items-center gap-2 text-muted-foreground hover:text-foreground transition-colors"
-                        >
-                            <ArrowLeft className="h-4 w-4" />
-                            <span>返回</span>
-                        </Link>
-                        <div className="h-4 w-px bg-border" />
-                        <h1 className="font-semibold">{project?.name}</h1>
-                    </div>
-                </div>
-            </header>
+        <div className="min-h-screen bg-background flex flex-col">
+            <Header showNewProject={true} projectName={project?.name} projectStatus={project?.status} />
 
-            {/* Main content */}
-            <main className="container mx-auto px-4 sm:px-6 lg:px-8 py-8">
-                <div className="max-w-5xl mx-auto">
-                    <div className="mb-8">
-                        <h2 className="text-2xl font-bold flex items-center gap-2">
-                            <Download className="h-6 w-6 text-primary-500" />
-                            导出漫画
-                        </h2>
-                        <p className="mt-2 text-muted-foreground">
-                            选择导出格式并下载你的漫画
-                        </p>
-                    </div>
+            <div className="flex flex-1 overflow-hidden">
+                <Sidebar projectId={projectId} steps={sidebarSteps} />
 
-                    <div className="grid gap-8 lg:grid-cols-2">
-                        {/* Format selection */}
-                        <div className="space-y-4">
-                            <h3 className="font-semibold">选择格式</h3>
-                            {EXPORT_FORMATS.map((format) => {
-                                const Icon = formatIcons[format.value];
-                                return (
-                                    <Card
-                                        key={format.value}
-                                        variant="interactive"
-                                        className={`cursor-pointer transition-all ${selectedFormat === format.value
-                                            ? 'ring-2 ring-primary-500 border-primary-500'
-                                            : ''
-                                            }`}
-                                        onClick={() => setSelectedFormat(format.value)}
+                <main className="flex-1 overflow-y-auto">
+                    <div className="py-8">
+                        <PageContainer maxWidth="6xl">
+                            <Breadcrumb
+                                items={[
+                                    { label: "项目", href: "/" },
+                                    { label: project?.name || "", href: `/projects/${projectId}` },
+                                    { label: "导出漫画" },
+                                ]}
+                                className="mb-6"
+                            />
+
+                            <PageHeader
+                                title="导出漫画"
+                                description="选择导出格式并下载你的漫画作品"
+                                icon={Download}
+                            />
+
+                            <div className="grid gap-8 lg:grid-cols-2">
+                                {/* Format selection */}
+                                <div className="space-y-4">
+                                    <h3 className="font-semibold text-lg">选择格式</h3>
+                                    {EXPORT_FORMATS.map((format) => {
+                                        const Icon = formatIcons[format.value];
+                                        return (
+                                            <Card
+                                                key={format.value}
+                                                variant="interactive"
+                                                className={`cursor-pointer transition-all ${
+                                                    selectedFormat === format.value
+                                                        ? "ring-2 ring-primary border-primary"
+                                                        : ""
+                                                }`}
+                                                onClick={() => setSelectedFormat(format.value)}
+                                            >
+                                                <CardContent className="p-4 flex items-center gap-4">
+                                                    <div
+                                                        className={`
+                                                        h-12 w-12 rounded-xl flex items-center justify-center transition-colors
+                                                        ${
+                                                            selectedFormat === format.value
+                                                                ? "bg-primary-100 text-primary-600 dark:bg-primary-900 dark:text-primary-400"
+                                                                : "bg-muted text-muted-foreground"
+                                                        }
+                                                    `}
+                                                    >
+                                                        <Icon className="h-6 w-6" />
+                                                    </div>
+                                                    <div className="flex-1">
+                                                        <div className="font-medium">{format.label}</div>
+                                                        <div className="text-sm text-muted-foreground">{format.description}</div>
+                                                    </div>
+                                                    {selectedFormat === format.value && (
+                                                        <Check className="h-5 w-5 text-primary" />
+                                                    )}
+                                                </CardContent>
+                                            </Card>
+                                        );
+                                    })}
+
+                                    <Button
+                                        className="w-full mt-4"
+                                        size="lg"
+                                        onClick={handleExport}
+                                        disabled={isExporting || panels.length === 0}
                                     >
-                                        <CardContent className="p-4 flex items-center gap-4">
-                                            <div className={`
-                        h-12 w-12 rounded-xl flex items-center justify-center
-                        ${selectedFormat === format.value
-                                                    ? 'bg-primary-100 text-primary-600 dark:bg-primary-900 dark:text-primary-400'
-                                                    : 'bg-muted text-muted-foreground'
-                                                }
-                      `}>
-                                                <Icon className="h-6 w-6" />
-                                            </div>
-                                            <div className="flex-1">
-                                                <div className="font-medium">{format.label}</div>
-                                                <div className="text-sm text-muted-foreground">{format.description}</div>
-                                            </div>
-                                            {selectedFormat === format.value && (
-                                                <Check className="h-5 w-5 text-primary-500" />
-                                            )}
-                                        </CardContent>
-                                    </Card>
-                                );
-                            })}
+                                        {isExporting ? (
+                                            <>
+                                                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                                导出中...
+                                            </>
+                                        ) : (
+                                            <>
+                                                <Download className="mr-2 h-4 w-4" />
+                                                导出 {EXPORT_FORMATS.find((f) => f.value === selectedFormat)?.label}
+                                            </>
+                                        )}
+                                    </Button>
 
-                            <Button
-                                className="w-full mt-4"
-                                size="lg"
-                                onClick={handleExport}
-                                disabled={isExporting || panels.length === 0}
-                            >
-                                {isExporting ? (
-                                    <>
-                                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                        导出中...
-                                    </>
-                                ) : (
-                                    <>
-                                        <Download className="mr-2 h-4 w-4" />
-                                        导出 {EXPORT_FORMATS.find(f => f.value === selectedFormat)?.label}
-                                    </>
-                                )}
-                            </Button>
-                        </div>
+                                    {panels.length === 0 && (
+                                        <p className="text-sm text-muted-foreground text-center mt-2">
+                                            请先完成漫画生成
+                                        </p>
+                                    )}
+                                </div>
 
-                        {/* Preview */}
-                        <div>
-                            <h3 className="font-semibold mb-4">预览</h3>
-                            <Card className="overflow-hidden">
-                                <CardContent className="p-0">
-                                    {panels.length === 0 ? (
-                                        <div className="py-12 text-center">
-                                            <div className="h-16 w-16 rounded-full bg-muted flex items-center justify-center mx-auto mb-4">
-                                                <FileImage className="h-8 w-8 text-muted-foreground" />
-                                            </div>
-                                            <p className="text-muted-foreground">
-                                                还没有生成的图像<br />
-                                                请先完成漫画生成
-                                            </p>
-                                        </div>
-                                    ) : selectedFormat === "webtoon" ? (
-                                        // Webtoon preview - vertical scroll
-                                        <div className="max-h-[600px] overflow-y-auto">
-                                            {panels.map((panel, index) => (
-                                                <div key={panel.id} className="relative">
-                                                    <img
-                                                        src={panel.imageUrl}
-                                                        alt={`Panel ${index + 1}`}
-                                                        className="w-full"
-                                                    />
-                                                    {panel.dialogue && (
-                                                        <div className="absolute bottom-4 left-1/2 -translate-x-1/2 bg-white text-black px-4 py-2 rounded-full text-sm shadow-lg max-w-[80%] text-center">
-                                                            {panel.dialogue}
+                                {/* Preview */}
+                                <div>
+                                    <h3 className="font-semibold text-lg mb-4">预览</h3>
+                                    <Card className="overflow-hidden">
+                                        <CardContent className="p-0">
+                                            {panels.length === 0 ? (
+                                                <div className="py-16 text-center">
+                                                    <div className="h-16 w-16 rounded-full bg-muted flex items-center justify-center mx-auto mb-4">
+                                                        <FileImage className="h-8 w-8 text-muted-foreground" />
+                                                    </div>
+                                                    <p className="text-muted-foreground">
+                                                        还没有生成的图像
+                                                        <br />
+                                                        请先完成漫画生成
+                                                    </p>
+                                                </div>
+                                            ) : selectedFormat === "webtoon" ? (
+                                                // Webtoon preview - vertical scroll
+                                                <div className="max-h-[600px] overflow-y-auto">
+                                                    {panels.map((panel, index) => (
+                                                        <div key={panel.id} className="relative">
+                                                            <img
+                                                                src={panel.imageUrl}
+                                                                alt={`Panel ${index + 1}`}
+                                                                className="w-full"
+                                                            />
+                                                            {panel.dialogue && (
+                                                                <div className="absolute bottom-4 left-1/2 -translate-x-1/2 bg-white/90 backdrop-blur-sm text-black px-4 py-2 rounded-full text-sm shadow-lg max-w-[80%] text-center">
+                                                                    {panel.dialogue}
+                                                                </div>
+                                                            )}
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            ) : (
+                                                // Grid preview for PNG/PDF
+                                                <div className="p-4 grid grid-cols-2 gap-2">
+                                                    {panels.slice(0, 8).map((panel, index) => (
+                                                        <div key={panel.id} className="aspect-[4/3] relative rounded-lg overflow-hidden">
+                                                            <img
+                                                                src={panel.imageUrl}
+                                                                alt={`Panel ${index + 1}`}
+                                                                className="w-full h-full object-cover"
+                                                            />
+                                                            <div className="absolute top-1 right-1 bg-black/50 text-white text-xs px-1.5 py-0.5 rounded">
+                                                                {index + 1}
+                                                            </div>
+                                                        </div>
+                                                    ))}
+                                                    {panels.length > 8 && (
+                                                        <div className="aspect-[4/3] bg-muted rounded-lg flex items-center justify-center">
+                                                            <Badge variant="secondary">
+                                                                +{panels.length - 8} 更多
+                                                            </Badge>
                                                         </div>
                                                     )}
                                                 </div>
-                                            ))}
-                                        </div>
-                                    ) : (
-                                        // Grid preview for PNG/PDF
-                                        <div className="p-4 grid grid-cols-2 gap-2">
-                                            {panels.slice(0, 8).map((panel, index) => (
-                                                <div key={panel.id} className="aspect-[4/3] relative">
-                                                    <img
-                                                        src={panel.imageUrl}
-                                                        alt={`Panel ${index + 1}`}
-                                                        className="w-full h-full object-cover rounded-lg"
-                                                    />
-                                                </div>
-                                            ))}
-                                            {panels.length > 8 && (
-                                                <div className="aspect-[4/3] bg-muted rounded-lg flex items-center justify-center">
-                                                    <span className="text-muted-foreground">
-                                                        +{panels.length - 8} 更多
-                                                    </span>
-                                                </div>
                                             )}
-                                        </div>
-                                    )}
-                                </CardContent>
-                            </Card>
+                                        </CardContent>
+                                    </Card>
 
-                            <div className="mt-4 text-center text-sm text-muted-foreground">
-                                共 {panels.length} 个分镜
+                                    <div className="mt-4 text-center">
+                                        <Badge variant="outline" className="text-sm">
+                                            共 {panels.length} 个分镜
+                                        </Badge>
+                                    </div>
+                                </div>
                             </div>
-                        </div>
+                        </PageContainer>
                     </div>
-                </div>
-            </main>
+                </main>
+            </div>
         </div>
     );
 }

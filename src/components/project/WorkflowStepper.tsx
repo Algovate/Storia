@@ -7,6 +7,7 @@ import { Check } from "lucide-react";
 
 interface WorkflowStepperProps {
     currentStatus: ProjectStatus;
+    className?: string;
 }
 
 const WORKFLOW_STEPS: ProjectStatus[] = [
@@ -18,11 +19,11 @@ const WORKFLOW_STEPS: ProjectStatus[] = [
     "DONE",
 ];
 
-export function WorkflowStepper({ currentStatus }: WorkflowStepperProps) {
+export function WorkflowStepper({ currentStatus, className }: WorkflowStepperProps) {
     const currentIndex = WORKFLOW_STEPS.indexOf(currentStatus);
 
     return (
-        <div className="w-full">
+        <div className={cn("w-full", className)}>
             <div className="flex items-center justify-between">
                 {WORKFLOW_STEPS.map((status, index) => {
                     const config = PROJECT_STATUS_CONFIG[status];
@@ -35,17 +36,18 @@ export function WorkflowStepper({ currentStatus }: WorkflowStepperProps) {
                             {/* Step circle */}
                             <div
                                 className={cn(
-                                    "flex items-center justify-center rounded-full transition-all duration-300",
-                                    "w-8 h-8 text-xs font-medium",
-                                    isCompleted && "bg-green-500 text-white",
-                                    isCurrent && "bg-primary-500 text-white ring-4 ring-primary-100",
+                                    "flex items-center justify-center rounded-full transition-all duration-300 relative",
+                                    "w-10 h-10 text-xs font-medium",
+                                    isCompleted && "bg-green-500 text-white shadow-lg shadow-green-500/30",
+                                    isCurrent && "bg-primary text-white ring-4 ring-primary/20 shadow-lg shadow-primary/30",
                                     !isCompleted && !isCurrent && "bg-muted text-muted-foreground"
                                 )}
+                                title={config.description}
                             >
                                 {isCompleted ? (
-                                    <Check className="h-4 w-4" />
+                                    <Check className="h-5 w-5" />
                                 ) : (
-                                    <span>{index + 1}</span>
+                                    <span className="font-semibold">{index + 1}</span>
                                 )}
                             </div>
 
@@ -53,7 +55,7 @@ export function WorkflowStepper({ currentStatus }: WorkflowStepperProps) {
                             {!isLast && (
                                 <div
                                     className={cn(
-                                        "h-0.5 flex-1 mx-2 transition-all duration-300",
+                                        "h-1 flex-1 mx-3 transition-all duration-300 rounded-full",
                                         isCompleted ? "bg-green-500" : "bg-muted"
                                     )}
                                 />
@@ -64,7 +66,7 @@ export function WorkflowStepper({ currentStatus }: WorkflowStepperProps) {
             </div>
 
             {/* Labels */}
-            <div className="flex justify-between mt-2">
+            <div className="flex justify-between mt-4">
                 {WORKFLOW_STEPS.map((status, index) => {
                     const config = PROJECT_STATUS_CONFIG[status];
                     const isCurrent = index === currentIndex;
@@ -74,7 +76,7 @@ export function WorkflowStepper({ currentStatus }: WorkflowStepperProps) {
                             key={status}
                             className={cn(
                                 "text-xs text-center transition-colors",
-                                isCurrent ? "text-primary-500 font-medium" : "text-muted-foreground",
+                                isCurrent ? "text-primary font-semibold" : "text-muted-foreground",
                                 index === 0 && "text-left",
                                 index === WORKFLOW_STEPS.length - 1 && "text-right"
                             )}
@@ -83,6 +85,7 @@ export function WorkflowStepper({ currentStatus }: WorkflowStepperProps) {
                                     ? "auto"
                                     : `${100 / WORKFLOW_STEPS.length}%`
                             }}
+                            title={config.description}
                         >
                             {config.label}
                         </div>

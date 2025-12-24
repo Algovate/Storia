@@ -2,17 +2,20 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import prisma from "@/lib/db";
 import { Button, Card, CardHeader, CardTitle, CardContent } from "@/components/ui";
+import { Header, Sidebar, PageContainer, PageHeader, Breadcrumb } from "@/components/layout";
 import { WorkflowStepper, ProjectStatusBadge } from "@/components/project";
 import {
-    ArrowLeft,
     BookText,
     Users,
     LayoutGrid,
     Wand2,
     Download,
     Settings,
-    ChevronRight
+    Users as UsersIcon,
+    FileText,
+    Image as ImageIcon,
 } from "lucide-react";
+import { PROJECT_STATUS_CONFIG } from "@/lib/constants";
 
 interface ProjectPageProps {
     params: Promise<{ id: string }>;
@@ -36,176 +39,224 @@ export default async function ProjectPage({ params }: ProjectPageProps) {
         notFound();
     }
 
-    const steps = [
+    const statusConfig = PROJECT_STATUS_CONFIG[project.status];
+
+    const sidebarSteps = [
         {
+            id: "story",
             title: "故事输入",
-            description: "输入或粘贴你的故事文本，AI 将自动解析分镜",
-            icon: BookText,
+            description: "输入故事文本",
+            icon: "BookText" as const,
             href: `/projects/${id}/story`,
-            disabled: false,
-            status: project.story ? "done" : "current",
+            status: project.story
+                ? ("completed" as const)
+                : project.status === "INIT"
+                    ? ("current" as const)
+                    : ("pending" as const),
         },
         {
+            id: "characters",
             title: "角色确认",
-            description: "确认角色设定并生成角色母图",
-            icon: Users,
+            description: "生成角色母图",
+            icon: "Users" as const,
             href: `/projects/${id}/characters`,
-            disabled: !project.story,
-            status: project.characters.some(c => c.referenceImage?.isConfirmed)
-                ? "done"
+            status: project.characters.some((c) => c.referenceImage?.isConfirmed)
+                ? ("completed" as const)
                 : project.story
-                    ? "current"
-                    : "pending",
+                    ? ("current" as const)
+                    : ("disabled" as const),
         },
         {
+            id: "storyboard",
             title: "分镜编辑",
-            description: "预览和调整分镜设置",
-            icon: LayoutGrid,
+            description: "调整分镜设置",
+            icon: "LayoutGrid" as const,
             href: `/projects/${id}/storyboard`,
-            disabled: !project.characters.some(c => c.referenceImage?.isConfirmed),
-            status: project.panels.length > 0 ? "done" : "pending",
+            status: project.panels.length > 0
+                ? ("completed" as const)
+                : project.characters.some((c) => c.referenceImage?.isConfirmed)
+                    ? ("current" as const)
+                    : ("disabled" as const),
         },
         {
+            id: "generate",
             title: "生成漫画",
-            description: "开始生成一致性漫画",
-            icon: Wand2,
+            description: "开始生成",
+            icon: "Wand2" as const,
             href: `/projects/${id}/generate`,
-            disabled: project.panels.length === 0,
-            status: project.panels.some(p => p.imageUrl) ? "done" : "pending",
+            status: project.panels.some((p) => p.imageUrl)
+                ? ("completed" as const)
+                : project.panels.length > 0
+                    ? ("current" as const)
+                    : ("disabled" as const),
         },
         {
+            id: "export",
             title: "导出",
-            description: "下载 Webtoon、PNG 或 PDF 格式",
-            icon: Download,
+            description: "下载作品",
+            icon: "Download" as const,
             href: `/projects/${id}/export`,
-            disabled: !project.panels.some(p => p.imageUrl),
-            status: project.status === "DONE" ? "done" : "pending",
+            status: project.status === "DONE"
+                ? ("completed" as const)
+                : project.panels.some((p) => p.imageUrl)
+                    ? ("current" as const)
+                    : ("disabled" as const),
         },
     ];
 
     return (
-        <div className="min-h-screen">
-            {/* Header */}
-            <header className="border-b bg-background/95 backdrop-blur sticky top-0 z-50">
-                <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-                    <div className="flex h-16 items-center justify-between">
-                        <div className="flex items-center gap-4">
-                            <Link
-                                href="/"
-                                className="flex items-center gap-2 text-muted-foreground hover:text-foreground transition-colors"
-                            >
-                                <ArrowLeft className="h-4 w-4" />
-                                <span className="hidden sm:inline">返回项目列表</span>
-                            </Link>
-                            <div className="h-4 w-px bg-border" />
-                            <h1 className="font-semibold truncate max-w-[200px] sm:max-w-none">
-                                {project.name}
-                            </h1>
-                            <ProjectStatusBadge status={project.status} />
-                        </div>
+        <div className="min-h-screen bg-background flex flex-col">
+            <Header
+                showNewProject={true}
+                projectName={project.name}
+                projectStatus={statusConfig.label}
+            />
 
-                        <Button variant="ghost" size="icon">
-                            <Settings className="h-4 w-4" />
-                        </Button>
-                    </div>
-                </div>
-            </header>
+            <div className="flex flex-1 overflow-hidden">
+                <Sidebar projectId={id} steps={sidebarSteps} />
 
-            {/* Main content */}
-            <main className="container mx-auto px-4 sm:px-6 lg:px-8 py-8">
-                {/* Workflow stepper */}
-                <Card className="mb-8">
-                    <CardContent className="py-6">
-                        <WorkflowStepper currentStatus={project.status} />
-                    </CardContent>
-                </Card>
+                <main className="flex-1 overflow-y-auto">
+                    <div className="py-8">
+                        <PageContainer>
+                            <Breadcrumb
+                                items={[
+                                    { label: "项目", href: "/" },
+                                    { label: project.name },
+                                ]}
+                                className="mb-6"
+                            />
 
-                {/* Description */}
-                {project.description && (
-                    <Card className="mb-8">
-                        <CardContent className="py-4">
-                            <p className="text-muted-foreground">{project.description}</p>
-                        </CardContent>
-                    </Card>
-                )}
-
-                {/* Steps grid */}
-                <div className="grid gap-4">
-                    {steps.map((step, index) => (
-                        <Link
-                            key={step.title}
-                            href={step.disabled ? "#" : step.href}
-                            className={step.disabled ? "cursor-not-allowed" : ""}
-                        >
-                            <Card
-                                variant={step.disabled ? "default" : "interactive"}
-                                className={step.disabled ? "opacity-50" : ""}
-                            >
-                                <CardContent className="p-6">
-                                    <div className="flex items-center gap-4">
-                                        <div className={`
-                      flex h-12 w-12 shrink-0 items-center justify-center rounded-xl
-                      ${step.status === "done"
-                                                ? "bg-green-100 text-green-600 dark:bg-green-900 dark:text-green-400"
-                                                : step.status === "current"
-                                                    ? "bg-primary-100 text-primary-600 dark:bg-primary-900 dark:text-primary-400"
-                                                    : "bg-muted text-muted-foreground"
-                                            }
-                    `}>
-                                            <step.icon className="h-6 w-6" />
-                                        </div>
-
-                                        <div className="flex-1 min-w-0">
-                                            <div className="flex items-center gap-2">
-                                                <span className="text-sm font-medium text-muted-foreground">
-                                                    步骤 {index + 1}
-                                                </span>
-                                                {step.status === "done" && (
-                                                    <span className="text-xs bg-green-100 text-green-600 px-2 py-0.5 rounded-full dark:bg-green-900 dark:text-green-400">
-                                                        已完成
-                                                    </span>
-                                                )}
-                                            </div>
-                                            <h3 className="font-semibold mt-0.5">{step.title}</h3>
-                                            <p className="text-sm text-muted-foreground mt-1">
-                                                {step.description}
+                            <div className="mb-8">
+                                <div className="flex items-start justify-between gap-4 mb-4">
+                                    <div className="flex-1 min-w-0">
+                                        <h1 className="text-3xl font-bold tracking-tight mb-2">
+                                            {project.name}
+                                        </h1>
+                                        {project.description && (
+                                            <p className="text-muted-foreground max-w-2xl">
+                                                {project.description}
                                             </p>
-                                        </div>
-
-                                        {!step.disabled && (
-                                            <ChevronRight className="h-5 w-5 text-muted-foreground" />
                                         )}
+                                    </div>
+                                    <div className="flex items-center gap-2 flex-shrink-0">
+                                        <ProjectStatusBadge status={project.status} />
+                                        <Button variant="ghost" size="icon" className="hidden sm:flex">
+                                            <Settings className="h-4 w-4" />
+                                        </Button>
+                                    </div>
+                                </div>
+
+                                {/* Workflow stepper - visible on mobile, hidden on desktop (sidebar shows it) */}
+                                <Card className="lg:hidden mb-6">
+                                    <CardContent className="py-4">
+                                        <WorkflowStepper currentStatus={project.status} />
+                                    </CardContent>
+                                </Card>
+                            </div>
+
+                            {/* Stats grid */}
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
+                                <Card>
+                                    <CardContent className="p-6">
+                                        <div className="flex items-center justify-between">
+                                            <div>
+                                                <p className="text-sm text-muted-foreground mb-1">角色数量</p>
+                                                <p className="text-3xl font-bold">{project.characters.length}</p>
+                                            </div>
+                                            <div className="h-12 w-12 rounded-lg bg-primary/10 flex items-center justify-center">
+                                                <UsersIcon className="h-6 w-6 text-primary" />
+                                            </div>
+                                        </div>
+                                    </CardContent>
+                                </Card>
+                                <Card>
+                                    <CardContent className="p-6">
+                                        <div className="flex items-center justify-between">
+                                            <div>
+                                                <p className="text-sm text-muted-foreground mb-1">分镜数量</p>
+                                                <p className="text-3xl font-bold">{project.panels.length}</p>
+                                            </div>
+                                            <div className="h-12 w-12 rounded-lg bg-blue-500/10 flex items-center justify-center">
+                                                <FileText className="h-6 w-6 text-blue-600 dark:text-blue-400" />
+                                            </div>
+                                        </div>
+                                    </CardContent>
+                                </Card>
+                                <Card>
+                                    <CardContent className="p-6">
+                                        <div className="flex items-center justify-between">
+                                            <div>
+                                                <p className="text-sm text-muted-foreground mb-1">已生成</p>
+                                                <p className="text-3xl font-bold">
+                                                    {project.panels.filter((p) => p.imageUrl).length}
+                                                </p>
+                                            </div>
+                                            <div className="h-12 w-12 rounded-lg bg-green-500/10 flex items-center justify-center">
+                                                <ImageIcon className="h-6 w-6 text-green-600 dark:text-green-400" />
+                                            </div>
+                                        </div>
+                                    </CardContent>
+                                </Card>
+                            </div>
+
+                            {/* Quick actions */}
+                            <Card>
+                                <CardHeader>
+                                    <CardTitle>快速操作</CardTitle>
+                                </CardHeader>
+                                <CardContent>
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                                        {sidebarSteps.map((step) => {
+                                            const IconComponent = step.icon === "BookText" ? BookText :
+                                                                 step.icon === "Users" ? Users :
+                                                                 step.icon === "LayoutGrid" ? LayoutGrid :
+                                                                 step.icon === "Wand2" ? Wand2 :
+                                                                 step.icon === "Download" ? Download : BookText;
+                                            return (
+                                                <Link
+                                                    key={step.id}
+                                                    href={step.status === "disabled" ? "#" : step.href}
+                                                    className={step.status === "disabled" ? "pointer-events-none" : ""}
+                                                >
+                                                    <Card
+                                                        variant={step.status === "disabled" ? "default" : "interactive"}
+                                                        className={step.status === "disabled" ? "opacity-50" : ""}
+                                                    >
+                                                        <CardContent className="p-4">
+                                                            <div className="flex items-center gap-3">
+                                                                <div
+                                                                    className={`
+                                                                    flex h-10 w-10 shrink-0 items-center justify-center rounded-lg
+                                                                    ${
+                                                                        step.status === "completed"
+                                                                            ? "bg-green-100 text-green-600 dark:bg-green-900 dark:text-green-400"
+                                                                            : step.status === "current"
+                                                                                ? "bg-primary-100 text-primary-600 dark:bg-primary-900 dark:text-primary-400"
+                                                                                : "bg-muted text-muted-foreground"
+                                                                    }
+                                                                `}
+                                                                >
+                                                                    <IconComponent className="h-5 w-5" />
+                                                                </div>
+                                                                <div className="flex-1 min-w-0">
+                                                                    <p className="font-medium text-sm">{step.title}</p>
+                                                                    <p className="text-xs text-muted-foreground line-clamp-1">
+                                                                        {step.description}
+                                                                    </p>
+                                                                </div>
+                                                            </div>
+                                                        </CardContent>
+                                                    </Card>
+                                                </Link>
+                                            );
+                                        })}
                                     </div>
                                 </CardContent>
                             </Card>
-                        </Link>
-                    ))}
-                </div>
-
-                {/* Stats */}
-                <div className="grid grid-cols-3 gap-4 mt-8">
-                    <Card>
-                        <CardContent className="py-4 text-center">
-                            <div className="text-2xl font-bold">{project.characters.length}</div>
-                            <div className="text-sm text-muted-foreground">角色</div>
-                        </CardContent>
-                    </Card>
-                    <Card>
-                        <CardContent className="py-4 text-center">
-                            <div className="text-2xl font-bold">{project.panels.length}</div>
-                            <div className="text-sm text-muted-foreground">分镜</div>
-                        </CardContent>
-                    </Card>
-                    <Card>
-                        <CardContent className="py-4 text-center">
-                            <div className="text-2xl font-bold">
-                                {project.panels.filter(p => p.imageUrl).length}
-                            </div>
-                            <div className="text-sm text-muted-foreground">已生成</div>
-                        </CardContent>
-                    </Card>
-                </div>
-            </main>
+                        </PageContainer>
+                    </div>
+                </main>
+            </div>
         </div>
     );
 }

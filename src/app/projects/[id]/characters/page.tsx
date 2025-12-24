@@ -3,8 +3,9 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Button, Card, CardHeader, CardTitle, CardDescription, CardContent, Input } from "@/components/ui";
-import { ArrowLeft, Users, Loader2, Check, Wand2, AlertCircle } from "lucide-react";
+import { Button, Card, CardHeader, CardTitle, CardDescription, CardContent, Badge } from "@/components/ui";
+import { Header, Sidebar, PageContainer, PageHeader, Breadcrumb } from "@/components/layout";
+import { Users, Loader2, Check, Wand2, AlertCircle, BookText, LayoutGrid, Sparkles, Download, Maximize2 } from "lucide-react";
 
 interface CharactersPageProps {
     params: Promise<{ id: string }>;
@@ -17,10 +18,11 @@ export default function CharactersPage({ params }: CharactersPageProps) {
     const [project, setProject] = useState<any>(null);
     const [error, setError] = useState<string | null>(null);
     const [generatingRef, setGeneratingRef] = useState<string | null>(null);
+    const [expandedImage, setExpandedImage] = useState<string | null>(null);
 
     // Resolve params
     useEffect(() => {
-        params.then(p => setProjectId(p.id));
+        params.then((p) => setProjectId(p.id));
     }, [params]);
 
     // Fetch project data
@@ -93,63 +95,107 @@ export default function CharactersPage({ params }: CharactersPageProps) {
     if (isLoading) {
         return (
             <div className="min-h-screen flex items-center justify-center">
-                <Loader2 className="h-8 w-8 animate-spin text-primary-500" />
+                <Loader2 className="h-8 w-8 animate-spin text-primary" />
             </div>
         );
     }
 
     const characters = project?.characters || [];
-    const allConfirmed = characters.length > 0 && characters.every(
-        (c: any) => c.referenceImage?.isConfirmed
-    );
+    const allConfirmed = characters.length > 0 && characters.every((c: any) => c.referenceImage?.isConfirmed);
+
+    const sidebarSteps = [
+        {
+            id: "story",
+            title: "故事输入",
+            description: "输入故事文本",
+            icon: "BookText" as const,
+            href: `/projects/${projectId}/story`,
+            status: "completed" as const,
+        },
+        {
+            id: "characters",
+            title: "角色确认",
+            description: "生成角色母图",
+            icon: "Users" as const,
+            href: `/projects/${projectId}/characters`,
+            status: allConfirmed ? ("completed" as const) : ("current" as const),
+        },
+        {
+            id: "storyboard",
+            title: "分镜编辑",
+            description: "调整分镜设置",
+            icon: "LayoutGrid" as const,
+            href: `/projects/${projectId}/storyboard`,
+            status: allConfirmed ? ("pending" as const) : ("disabled" as const),
+        },
+        {
+            id: "generate",
+            title: "生成漫画",
+            description: "开始生成",
+            icon: "Sparkles" as const,
+            href: `/projects/${projectId}/generate`,
+            status: "disabled" as const,
+        },
+        {
+            id: "export",
+            title: "导出",
+            description: "下载作品",
+            icon: "Download" as const,
+            href: `/projects/${projectId}/export`,
+            status: "disabled" as const,
+        },
+    ];
 
     return (
-        <div className="min-h-screen bg-gradient-to-b from-background to-muted/20">
-            {/* Header */}
-            <header className="border-b bg-background/95 backdrop-blur sticky top-0 z-50">
-                <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-                    <div className="flex h-16 items-center gap-4">
-                        <Link
-                            href={`/projects/${projectId}`}
-                            className="flex items-center gap-2 text-muted-foreground hover:text-foreground transition-colors"
-                        >
-                            <ArrowLeft className="h-4 w-4" />
-                            <span>返回项目</span>
-                        </Link>
-                        <div className="h-4 w-px bg-border" />
-                        <h1 className="font-semibold">{project?.name}</h1>
-                    </div>
-                </div>
-            </header>
+        <div className="min-h-screen bg-background flex flex-col">
+            <Header showNewProject={true} projectName={project?.name} projectStatus={project?.status} />
 
-            {/* Main content */}
-            <main className="container mx-auto px-4 sm:px-6 lg:px-8 py-8">
-                <div className="max-w-4xl mx-auto">
-                    <div className="mb-8">
-                        <h2 className="text-2xl font-bold flex items-center gap-2">
-                            <Users className="h-6 w-6 text-primary-500" />
-                            角色确认
-                        </h2>
-                        <p className="mt-2 text-muted-foreground">
-                            确认角色设定并生成角色母图，确保后续生成的一致性
-                        </p>
-                    </div>
+            <div className="flex flex-1 overflow-hidden">
+                <Sidebar projectId={projectId} steps={sidebarSteps} />
+
+                <main className="flex-1 overflow-y-auto">
+                    <div className="py-8">
+                        <PageContainer maxWidth="4xl">
+                            <Breadcrumb
+                                items={[
+                                    { label: "项目", href: "/" },
+                                    { label: project?.name || "", href: `/projects/${projectId}` },
+                                    { label: "角色确认" },
+                                ]}
+                                className="mb-6"
+                            />
+
+                            <PageHeader
+                                title="角色确认"
+                                description="确认角色设定并生成角色母图，确保后续生成的一致性"
+                                icon={Users}
+                                action={
+                                    allConfirmed && (
+                                        <Button onClick={handleContinue} size="sm">
+                                            继续到分镜编辑
+                                        </Button>
+                                    )
+                                }
+                            />
 
                     {error && (
-                        <div className="mb-6 p-4 rounded-lg bg-red-50 text-red-600 flex items-center gap-2 dark:bg-red-900/20 dark:text-red-400">
-                            <AlertCircle className="h-5 w-5 shrink-0" />
-                            {error}
+                                <div className="mb-6 p-4 rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 flex items-start gap-3">
+                                    <AlertCircle className="h-5 w-5 text-red-600 dark:text-red-400 shrink-0 mt-0.5" />
+                                    <div className="flex-1">
+                                        <p className="text-sm font-medium text-red-600 dark:text-red-400">{error}</p>
+                                    </div>
                         </div>
                     )}
 
                     {characters.length === 0 ? (
                         <Card>
-                            <CardContent className="py-12 text-center">
+                                    <CardContent className="py-16 text-center">
                                 <div className="h-16 w-16 rounded-full bg-muted flex items-center justify-center mx-auto mb-4">
                                     <Users className="h-8 w-8 text-muted-foreground" />
                                 </div>
                                 <p className="text-muted-foreground mb-4">
-                                    还没有识别的角色<br />
+                                            还没有识别的角色
+                                            <br />
                                     请先完成故事解析
                                 </p>
                                 <Link href={`/projects/${projectId}/story`}>
@@ -163,61 +209,81 @@ export default function CharactersPage({ params }: CharactersPageProps) {
                                 <Card key={character.id}>
                                     <CardHeader>
                                         <div className="flex items-start justify-between">
-                                            <div>
-                                                <CardTitle className="flex items-center gap-2">
+                                                    <div className="flex-1">
+                                                        <CardTitle className="flex items-center gap-2 mb-1">
                                                     {character.name}
                                                     {character.isMain && (
-                                                        <span className="text-xs bg-primary-100 text-primary-600 px-2 py-0.5 rounded-full dark:bg-primary-900 dark:text-primary-400">
-                                                            主角
-                                                        </span>
+                                                                <Badge variant="default" className="text-xs">
+                                                                    主角
+                                                                </Badge>
+                                                            )}
+                                                            {character.referenceImage?.isConfirmed && (
+                                                                <Badge variant="success" className="text-xs">
+                                                                    <Check className="h-3 w-3 mr-1" />
+                                                                    已确认
+                                                                </Badge>
                                                     )}
                                                 </CardTitle>
                                                 <CardDescription>{character.description}</CardDescription>
                                             </div>
-                                            {character.referenceImage?.isConfirmed && (
-                                                <div className="flex items-center gap-1 text-green-600 text-sm">
-                                                    <Check className="h-4 w-4" />
-                                                    已确认
-                                                </div>
-                                            )}
                                         </div>
                                     </CardHeader>
                                     <CardContent>
-                                        <div className="grid gap-4 sm:grid-cols-2">
+                                                <div className="grid gap-6 lg:grid-cols-2">
                                             {/* Character details */}
-                                            <div className="space-y-3">
+                                                    <div className="space-y-4">
                                                 <div>
-                                                    <label className="text-sm font-medium text-muted-foreground">外貌</label>
-                                                    <p className="text-sm mt-1">{character.appearance}</p>
+                                                            <label className="text-sm font-medium text-muted-foreground mb-1 block">
+                                                                外貌
+                                                            </label>
+                                                            <p className="text-sm bg-muted/50 p-3 rounded-lg">{character.appearance}</p>
                                                 </div>
                                                 <div>
-                                                    <label className="text-sm font-medium text-muted-foreground">服装</label>
-                                                    <p className="text-sm mt-1">{character.clothing}</p>
+                                                            <label className="text-sm font-medium text-muted-foreground mb-1 block">
+                                                                服装
+                                                            </label>
+                                                            <p className="text-sm bg-muted/50 p-3 rounded-lg">{character.clothing}</p>
                                                 </div>
                                                 <div>
-                                                    <label className="text-sm font-medium text-muted-foreground">配色</label>
-                                                    <p className="text-sm mt-1">{character.colors}</p>
+                                                            <label className="text-sm font-medium text-muted-foreground mb-1 block">
+                                                                配色
+                                                            </label>
+                                                            <p className="text-sm bg-muted/50 p-3 rounded-lg">{character.colors}</p>
                                                 </div>
                                             </div>
 
                                             {/* Reference image */}
-                                            <div className="space-y-3">
-                                                <label className="text-sm font-medium text-muted-foreground">角色母图</label>
-                                                <div className="aspect-square rounded-lg bg-muted flex items-center justify-center overflow-hidden">
+                                                    <div className="space-y-4">
+                                                        <label className="text-sm font-medium text-muted-foreground block">
+                                                            角色母图
+                                                        </label>
+                                                        <div className="relative group">
+                                                            <div className="aspect-square rounded-xl bg-muted flex items-center justify-center overflow-hidden border-2 border-border">
                                                     {character.referenceImage?.imageUrl ? (
+                                                                    <>
                                                         <img
                                                             src={character.referenceImage.imageUrl}
                                                             alt={character.name}
                                                             className="w-full h-full object-cover"
                                                         />
+                                                                        <button
+                                                                            onClick={() =>
+                                                                                setExpandedImage(
+                                                                                    expandedImage === character.id ? null : character.id
+                                                                                )
+                                                                            }
+                                                                            className="absolute inset-0 bg-black/0 hover:bg-black/10 transition-colors flex items-center justify-center opacity-0 group-hover:opacity-100"
+                                                                        >
+                                                                            <Maximize2 className="h-6 w-6 text-white" />
+                                                                        </button>
+                                                                    </>
                                                     ) : (
                                                         <div className="text-center p-4">
-                                                            <Wand2 className="h-8 w-8 text-muted-foreground mx-auto mb-2" />
-                                                            <p className="text-sm text-muted-foreground">
-                                                                生成角色标准形象
-                                                            </p>
+                                                                        <Wand2 className="h-12 w-12 text-muted-foreground mx-auto mb-3" />
+                                                                        <p className="text-sm text-muted-foreground">生成角色标准形象</p>
                                                         </div>
                                                     )}
+                                                            </div>
                                                 </div>
 
                                                 <div className="flex gap-2">
@@ -240,10 +306,7 @@ export default function CharactersPage({ params }: CharactersPageProps) {
                                                         )}
                                                     </Button>
                                                     {character.referenceImage && !character.referenceImage.isConfirmed && (
-                                                        <Button
-                                                            className="flex-1"
-                                                            onClick={() => handleConfirmReference(character.id)}
-                                                        >
+                                                                <Button className="flex-1" onClick={() => handleConfirmReference(character.id)}>
                                                             <Check className="mr-2 h-4 w-4" />
                                                             确认使用
                                                         </Button>
@@ -255,26 +318,40 @@ export default function CharactersPage({ params }: CharactersPageProps) {
                                 </Card>
                             ))}
 
-                            {/* Continue button */}
-                            <div className="flex justify-end pt-4">
-                                <Button
-                                    onClick={handleContinue}
-                                    disabled={!allConfirmed}
-                                    size="lg"
-                                >
-                                    继续到分镜编辑
-                                </Button>
-                            </div>
-
                             {!allConfirmed && (
-                                <p className="text-sm text-muted-foreground text-center">
+                                        <div className="p-4 rounded-lg bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 text-center">
+                                            <p className="text-sm text-yellow-800 dark:text-yellow-200">
                                     请为所有角色生成并确认母图后继续
                                 </p>
+                                        </div>
+                                    )}
+                                </div>
                             )}
+
+                            {/* Image modal */}
+                            {expandedImage && (
+                                <div
+                                    className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4"
+                                    onClick={() => setExpandedImage(null)}
+                                >
+                                    <div className="relative max-w-4xl max-h-[90vh]">
+                                        {characters
+                                            .find((c: any) => c.id === expandedImage)
+                                            ?.referenceImage?.imageUrl && (
+                                            <img
+                                                src={characters.find((c: any) => c.id === expandedImage)?.referenceImage.imageUrl}
+                                                alt={characters.find((c: any) => c.id === expandedImage)?.name}
+                                                className="max-w-full max-h-[90vh] object-contain rounded-lg"
+                                                onClick={(e) => e.stopPropagation()}
+                                            />
+                                        )}
+                                    </div>
                         </div>
                     )}
+                        </PageContainer>
                 </div>
             </main>
+            </div>
         </div>
     );
 }
