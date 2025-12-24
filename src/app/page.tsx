@@ -28,16 +28,6 @@ export default async function DashboardPage() {
                             title="我的项目"
                             description="管理您的所有漫画创作。创建新故事，或继续编辑现有作品。"
                             icon={BookOpen}
-                            action={
-                                projects.length > 0 && (
-                                    <Link href="/projects/new">
-                                        <Button size="sm">
-                                            <Plus className="mr-2 h-4 w-4" />
-                                            新建项目
-                                        </Button>
-                                    </Link>
-                                )
-                            }
                         />
 
                         {/* Quick stats */}
@@ -137,18 +127,6 @@ export default async function DashboardPage() {
                                     <ProjectCard project={project} />
                                 </div>
                             ))}
-
-                            {/* New Project Placeholder Card */}
-                            <Link href="/projects/new" className="block h-64 group">
-                                <Card variant="interactive" className="h-full border-2 border-dashed">
-                                    <CardContent className="h-full flex flex-col items-center justify-center gap-3 text-muted-foreground group-hover:text-primary transition-colors">
-                                        <div className="h-12 w-12 rounded-full bg-background shadow-sm flex items-center justify-center group-hover:scale-110 transition-transform duration-300 ring-1 ring-border">
-                                            <Plus className="h-6 w-6" />
-                                        </div>
-                                        <span className="font-medium text-sm">创建新项目</span>
-                                    </CardContent>
-                                </Card>
-                            </Link>
                         </div>
                     )}
                 </PageContainer>
