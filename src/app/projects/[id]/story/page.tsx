@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, use } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Textarea, Card, CardHeader, CardTitle, CardDescription, CardContent, Badge, ToastContainer, useToast, Skeleton } from "@/components/ui";
 import { Header, Sidebar, PageContainer, PageHeader, Breadcrumb } from "@/components/layout";
@@ -13,7 +13,7 @@ interface StoryPageProps {
 
 export default function StoryPage({ params }: StoryPageProps) {
     const router = useRouter();
-    const [projectId, setProjectId] = useState<string>("");
+    const { id: projectId } = use(params);
     const [storyText, setStoryText] = useState("");
     const [isLoading, setIsLoading] = useState(false);
     const [isParsing, setIsParsing] = useState(false);
@@ -30,11 +30,6 @@ export default function StoryPage({ params }: StoryPageProps) {
     useEffect(() => {
         toastRef.current = toast;
     }, [toast]);
-
-    // Resolve params
-    useEffect(() => {
-        params.then((p) => setProjectId(p.id));
-    }, [params]);
 
     // Fetch project data
     useEffect(() => {

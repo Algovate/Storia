@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, use } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Button, Card, CardHeader, CardTitle, CardDescription, CardContent, Textarea, Input, Badge, ToastContainer, useToast, Skeleton } from "@/components/ui";
@@ -15,7 +15,7 @@ interface StoryboardPageProps {
 
 export default function StoryboardPage({ params }: StoryboardPageProps) {
     const router = useRouter();
-    const [projectId, setProjectId] = useState<string>("");
+    const { id: projectId } = use(params);
     const [isLoading, setIsLoading] = useState(true);
     const [project, setProject] = useState<any>(null);
     const [panels, setPanels] = useState<any[]>([]);
@@ -31,11 +31,6 @@ export default function StoryboardPage({ params }: StoryboardPageProps) {
     useEffect(() => {
         toastRef.current = toast;
     }, [toast]);
-
-    // Resolve params
-    useEffect(() => {
-        params.then((p) => setProjectId(p.id));
-    }, [params]);
 
     // Fetch project data
     useEffect(() => {

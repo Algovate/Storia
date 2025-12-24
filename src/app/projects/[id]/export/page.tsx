@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, use } from "react";
 import Link from "next/link";
 import { Button, Card, CardHeader, CardTitle, CardDescription, CardContent, Badge, ToastContainer, useToast, Skeleton } from "@/components/ui";
 import { Header, Sidebar, PageContainer, PageHeader, Breadcrumb } from "@/components/layout";
@@ -13,7 +13,7 @@ interface ExportPageProps {
 }
 
 export default function ExportPage({ params }: ExportPageProps) {
-    const [projectId, setProjectId] = useState<string>("");
+    const { id: projectId } = use(params);
     const [isLoading, setIsLoading] = useState(true);
     const [project, setProject] = useState<any>(null);
     const [panels, setPanels] = useState<any[]>([]);
@@ -22,11 +22,6 @@ export default function ExportPage({ params }: ExportPageProps) {
     const [expandedImage, setExpandedImage] = useState<string | null>(null);
     const [previewIndex, setPreviewIndex] = useState(0);
     const toast = useToast();
-
-    // Resolve params
-    useEffect(() => {
-        params.then((p) => setProjectId(p.id));
-    }, [params]);
 
     // Fetch project data
     useEffect(() => {
