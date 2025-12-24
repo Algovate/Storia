@@ -1,11 +1,11 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Button, Card, CardHeader, CardTitle, CardDescription, CardContent, Textarea, Input, Badge, ToastContainer, useToast, Skeleton } from "@/components/ui";
 import { Header, Sidebar, PageContainer, PageHeader, Breadcrumb } from "@/components/layout";
-import { LayoutGrid, Loader2, Camera, MessageCircle, Heart, Save, Edit2, X, BookText, Users, Sparkles, Download, Check } from "lucide-react";
+import { LayoutGrid, Loader2, Camera, MessageCircle, Heart, Save, Edit2, X, BookText, Users, Sparkles, Download, Check, ArrowRight, SaveAll, RotateCcw, AlertTriangle } from "lucide-react";
 import { CAMERA_TYPES, EMOTIONS } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 
@@ -19,9 +19,18 @@ export default function StoryboardPage({ params }: StoryboardPageProps) {
     const [isLoading, setIsLoading] = useState(true);
     const [project, setProject] = useState<any>(null);
     const [panels, setPanels] = useState<any[]>([]);
+    const [originalPanels, setOriginalPanels] = useState<any[]>([]);
     const [editingPanel, setEditingPanel] = useState<string | null>(null);
     const [savingPanel, setSavingPanel] = useState<string | null>(null);
+    const [isBatchSaving, setIsBatchSaving] = useState(false);
+    const [isRegenerating, setIsRegenerating] = useState(false);
     const toast = useToast();
+    const toastRef = useRef(toast);
+
+    // Update ref when toast changes
+    useEffect(() => {
+        toastRef.current = toast;
+    }, [toast]);
 
     // Resolve params
     useEffect(() => {
@@ -38,15 +47,17 @@ export default function StoryboardPage({ params }: StoryboardPageProps) {
                 if (!res.ok) throw new Error("Failed to fetch project");
                 const data = await res.json();
                 setProject(data);
-                setPanels(data.panels || []);
+                const fetchedPanels = data.panels || [];
+                setPanels(fetchedPanels);
+                setOriginalPanels(JSON.parse(JSON.stringify(fetchedPanels))); // Deep copy
             } catch (err) {
-                toast.error("加载项目失败");
+                toastRef.current.error("加载项目失败");
             } finally {
                 setIsLoading(false);
             }
         }
         fetchProject();
-    }, [projectId, toast]);
+    }, [projectId]);
 
     function handlePanelChange(panelId: string, field: string, value: string) {
         setPanels((prev) => prev.map((p) => (p.id === panelId ? { ...p, [field]: value } : p)));
@@ -73,18 +84,157 @@ export default function StoryboardPage({ params }: StoryboardPageProps) {
                 throw new Error("保存失败");
             }
 
+            // Update original panels
+            setOriginalPanels((prev) => prev.map((p) => (p.id === panelId ? { ...panel } : p)));
             setEditingPanel(null);
-            toast.success("分镜已保存");
+            toastRef.current.success("分镜已保存");
         } catch (err) {
-            toast.error("保存分镜失败，请稍后重试");
+            toastRef.current.error("保存分镜失败，请稍后重试");
         } finally {
             setSavingPanel(null);
         }
     }
 
-    function handleContinue() {
-        router.push(`/projects/${projectId}/generate`);
+    async function handleBatchSave() {
+        const changedPanels = panels.filter((panel, index) => {
+            const original = originalPanels[index];
+            if (!original) return true;
+            return (
+                panel.action !== original.action ||
+                panel.emotion !== original.emotion ||
+                panel.cameraType !== original.cameraType ||
+                panel.dialogue !== original.dialogue
+            );
+        });
+
+        if (changedPanels.length === 0) {
+            toastRef.current.info("没有需要保存的更改");
+            return;
+        }
+
+        setIsBatchSaving(true);
+        let successCount = 0;
+        let failCount = 0;
+
+        for (const panel of changedPanels) {
+            try {
+                const res = await fetch(`/api/projects/${projectId}/panels/${panel.id}`, {
+                    method: "PATCH",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        action: panel.action,
+                        emotion: panel.emotion,
+                        cameraType: panel.cameraType,
+                        dialogue: panel.dialogue,
+                    }),
+                });
+
+                if (res.ok) {
+                    successCount++;
+                } else {
+                    failCount++;
+                }
+            } catch (err) {
+                failCount++;
+            }
+        }
+
+        // Refresh original panels
+        const res = await fetch(`/api/projects/${projectId}`);
+        const data = await res.json();
+        setOriginalPanels(JSON.parse(JSON.stringify(data.panels || [])));
+
+        setIsBatchSaving(false);
+        setEditingPanel(null);
+
+        if (successCount > 0) {
+            toastRef.current.success(`已保存 ${successCount} 个分镜${failCount > 0 ? `，${failCount} 个失败` : ""}`);
+        } else {
+            toastRef.current.error("批量保存失败");
+        }
     }
+
+    async function handleRegeneratePanels() {
+        if (!project?.story?.rawText) {
+            toastRef.current.error("无法重新生成：缺少故事文本");
+            return;
+        }
+
+        if (!confirm("重新解析故事将删除所有现有分镜和角色，是否继续？")) {
+            return;
+        }
+
+        setIsRegenerating(true);
+        try {
+            const res = await fetch(`/api/projects/${projectId}/story/parse`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ rawText: project.story.rawText }),
+            });
+
+            if (!res.ok) {
+                const errorData = await res.json();
+                throw new Error(errorData.error || "重新解析失败");
+            }
+
+            const data = await res.json();
+            
+            // Refresh project data
+            const projectRes = await fetch(`/api/projects/${projectId}`);
+            const projectData = await projectRes.json();
+            setProject(projectData);
+            const fetchedPanels = projectData.panels || [];
+            setPanels(fetchedPanels);
+            setOriginalPanels(JSON.parse(JSON.stringify(fetchedPanels)));
+            
+            toastRef.current.success("分镜已重新生成");
+        } catch (err) {
+            toastRef.current.error(err instanceof Error ? err.message : "重新生成分镜失败");
+        } finally {
+            setIsRegenerating(false);
+        }
+    }
+
+    function handleContinue() {
+        // Check if there are unsaved changes
+        const hasUnsavedChanges = panels.some((panel, index) => {
+            const original = originalPanels[index];
+            if (!original) return false;
+            return (
+                panel.action !== original.action ||
+                panel.emotion !== original.emotion ||
+                panel.cameraType !== original.cameraType ||
+                panel.dialogue !== original.dialogue
+            );
+        });
+
+        if (hasUnsavedChanges) {
+            if (confirm("有未保存的更改，是否先保存再继续？")) {
+                handleBatchSave().then(() => {
+                    router.push(`/projects/${projectId}/generate`);
+                });
+            } else {
+                router.push(`/projects/${projectId}/generate`);
+            }
+        } else {
+        router.push(`/projects/${projectId}/generate`);
+        }
+    }
+
+    // Calculate statistics
+    const unsavedCount = panels.filter((panel, index) => {
+        const original = originalPanels[index];
+        if (!original) return false;
+        return (
+            panel.action !== original.action ||
+            panel.emotion !== original.emotion ||
+            panel.cameraType !== original.cameraType ||
+            panel.dialogue !== original.dialogue
+        );
+    }).length;
+
+    const completedCount = panels.filter((p) => p.cameraType && p.emotion).length;
+    const completionRate = panels.length > 0 ? Math.round((completedCount / panels.length) * 100) : 0;
 
     if (isLoading) {
         return (
@@ -162,10 +312,24 @@ export default function StoryboardPage({ params }: StoryboardPageProps) {
                                 description="调整分镜设置，包括镜头类型、动作描述、情绪和台词"
                                 icon={LayoutGrid}
                                 action={
-                                    panels.length > 0 && (
-                                        <Button onClick={handleContinue} size="sm">
-                                            <Sparkles className="mr-2 h-4 w-4" />
-                                            开始生成
+                                    project?.story?.rawText && (
+                                        <Button
+                                            variant="outline"
+                                            onClick={handleRegeneratePanels}
+                                            disabled={isRegenerating}
+                                            size="sm"
+                                        >
+                                            {isRegenerating ? (
+                                                <>
+                                                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                                    重新生成中...
+                                                </>
+                                            ) : (
+                                                <>
+                                                    <RotateCcw className="mr-2 h-4 w-4" />
+                                                    重新解析故事
+                                                </>
+                                            )}
                                         </Button>
                                     )
                                 }
@@ -194,28 +358,84 @@ export default function StoryboardPage({ params }: StoryboardPageProps) {
                                     {/* Summary bar */}
                                     <Card className="mb-6">
                                         <CardContent className="py-4">
-                                            <div className="flex items-center justify-between">
-                                                <div className="flex items-center gap-6">
+                                            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                                                <div className="flex items-center gap-6 flex-wrap">
                                                     <div>
                                                         <div className="text-2xl font-bold text-primary">{panels.length}</div>
                                                         <div className="text-xs text-muted-foreground">总分镜数</div>
                                                     </div>
                                                     <div className="h-12 w-px bg-border" />
                                                     <div>
-                                                        <div className="text-2xl font-bold">{panels.filter(p => p.dialogue).length}</div>
-                                                        <div className="text-xs text-muted-foreground">有台词</div>
+                                                        <div className="text-2xl font-bold">{completedCount}</div>
+                                                        <div className="text-xs text-muted-foreground">已完成设置</div>
                                                     </div>
                                                     <div className="h-12 w-px bg-border" />
                                                     <div>
-                                                        <div className="text-2xl font-bold">{panels.filter(p => p.cameraType).length}</div>
-                                                        <div className="text-xs text-muted-foreground">已设置镜头</div>
+                                                        <div className="text-2xl font-bold">{completionRate}%</div>
+                                                        <div className="text-xs text-muted-foreground">完成度</div>
                                                     </div>
+                                                    {unsavedCount > 0 && (
+                                                        <>
+                                                            <div className="h-12 w-px bg-border" />
+                                                            <div>
+                                                                <div className="text-2xl font-bold text-yellow-600 dark:text-yellow-400">
+                                                                    {unsavedCount}
+                                                                </div>
+                                                                <div className="text-xs text-muted-foreground">未保存</div>
+                                                            </div>
+                                                        </>
+                                                    )}
                                                 </div>
-                                                <Button onClick={handleContinue} size="lg">
-                                                    <Sparkles className="mr-2 h-4 w-4" />
-                                                    开始生成漫画
-                                                </Button>
+                                                <div className="flex items-center gap-2">
+                                                    {unsavedCount > 0 && (
+                                                        <Button
+                                                            variant="outline"
+                                                            onClick={handleBatchSave}
+                                                            disabled={isBatchSaving}
+                                                            size="lg"
+                                                        >
+                                                            {isBatchSaving ? (
+                                                                <>
+                                                                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                                                    保存中...
+                                                                </>
+                                                            ) : (
+                                                                <>
+                                                                    <SaveAll className="mr-2 h-4 w-4" />
+                                                                    保存所有更改
+                                                                </>
+                                                            )}
+                                                        </Button>
+                                                    )}
+                                                    <Button onClick={handleContinue} size="lg">
+                                                        <ArrowRight className="mr-2 h-4 w-4" />
+                                                        下一步：生成漫画
+                                                    </Button>
+                                                </div>
                                             </div>
+                                            {project?.story?.rawText && (
+                                                <div className="mt-3 pt-3 border-t">
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="sm"
+                                                        onClick={handleRegeneratePanels}
+                                                        disabled={isRegenerating}
+                                                        className="text-muted-foreground hover:text-foreground"
+                                                    >
+                                                        {isRegenerating ? (
+                                                            <>
+                                                                <Loader2 className="mr-2 h-3 w-3 animate-spin" />
+                                                                重新生成中...
+                                                            </>
+                                                        ) : (
+                                                            <>
+                                                                <RotateCcw className="mr-2 h-3 w-3" />
+                                                                重新解析故事（将删除现有分镜）
+                                                            </>
+                                                        )}
+                                                    </Button>
+                                                </div>
+                                            )}
                                         </CardContent>
                                     </Card>
 
@@ -223,13 +443,21 @@ export default function StoryboardPage({ params }: StoryboardPageProps) {
                                         {panels.map((panel, index) => {
                                             const isEditing = editingPanel === panel.id;
                                             const isSaving = savingPanel === panel.id;
+                                            const original = originalPanels[index];
+                                            const hasUnsavedChanges = original && (
+                                                panel.action !== original.action ||
+                                                panel.emotion !== original.emotion ||
+                                                panel.cameraType !== original.cameraType ||
+                                                panel.dialogue !== original.dialogue
+                                            );
 
                                             return (
                                                 <Card
                                                     key={panel.id}
                                                     className={cn(
                                                         "transition-all hover:shadow-lg",
-                                                        isEditing && "ring-2 ring-primary shadow-xl"
+                                                        isEditing && "ring-2 ring-primary shadow-xl",
+                                                        hasUnsavedChanges && !isEditing && "ring-1 ring-yellow-500/50"
                                                     )}
                                                 >
                                                     <CardHeader className="pb-3">
@@ -239,6 +467,11 @@ export default function StoryboardPage({ params }: StoryboardPageProps) {
                                                                     <span className="text-sm font-bold text-primary">{index + 1}</span>
                                                                 </div>
                                                                 <span className="text-sm font-medium">分镜 {index + 1}</span>
+                                                                {hasUnsavedChanges && !isEditing && (
+                                                                    <Badge variant="outline" className="text-xs bg-yellow-50 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400 border-yellow-500/30">
+                                                                        未保存
+                                                                </Badge>
+                                                                )}
                                                             </div>
                                                             {isEditing ? (
                                                                 <div className="flex gap-1">
@@ -279,11 +512,11 @@ export default function StoryboardPage({ params }: StoryboardPageProps) {
                                                         <div className="aspect-[4/3] rounded-lg bg-gradient-to-br from-muted to-muted/50 flex items-center justify-center border-2 border-dashed border-border overflow-hidden relative group">
                                                             {panel.imageUrl ? (
                                                                 <>
-                                                                    <img
-                                                                        src={panel.imageUrl}
-                                                                        alt={`Panel ${index + 1}`}
-                                                                        className="w-full h-full object-cover"
-                                                                    />
+                                                                <img
+                                                                    src={panel.imageUrl}
+                                                                    alt={`Panel ${index + 1}`}
+                                                                    className="w-full h-full object-cover"
+                                                                />
                                                                     <div className="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-colors" />
                                                                 </>
                                                             ) : (
@@ -433,3 +666,4 @@ export default function StoryboardPage({ params }: StoryboardPageProps) {
         </div>
     );
 }
+

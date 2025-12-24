@@ -20,9 +20,16 @@ export default function GeneratePage({ params }: GeneratePageProps) {
     const [project, setProject] = useState<any>(null);
     const [panels, setPanels] = useState<any[]>([]);
     const [isGenerating, setIsGenerating] = useState(false);
+    const [regeneratingPanel, setRegeneratingPanel] = useState<string | null>(null);
     const [startTime, setStartTime] = useState<number | null>(null);
     const toast = useToast();
     const pollingIntervalRef = useRef<NodeJS.Timeout | null>(null);
+    const toastRef = useRef(toast);
+
+    // Update ref when toast changes
+    useEffect(() => {
+        toastRef.current = toast;
+    }, [toast]);
 
     // Resolve params
     useEffect(() => {
@@ -41,13 +48,13 @@ export default function GeneratePage({ params }: GeneratePageProps) {
                 setProject(data);
                 setPanels(data.panels || []);
             } catch (err) {
-                toast.error("加载项目失败");
+                toastRef.current.error("加载项目失败");
             } finally {
                 setIsLoading(false);
             }
         }
         fetchProject();
-    }, [projectId, toast]);
+    }, [projectId]);
 
     // Poll for updates when generating
     useEffect(() => {
@@ -71,7 +78,7 @@ export default function GeneratePage({ params }: GeneratePageProps) {
                                 clearInterval(pollingIntervalRef.current);
                                 pollingIntervalRef.current = null;
                             }
-                            toast.success(`所有分镜生成完成！共 ${totalCount} 个`);
+                            toastRef.current.success(`所有分镜生成完成！共 ${totalCount} 个`);
                         }
                     }
                 } catch (err) {
@@ -101,7 +108,7 @@ export default function GeneratePage({ params }: GeneratePageProps) {
 
             if (!res.ok) {
                 const errorData = await res.json();
-                toast.error(`生成失败: ${errorData.error || "未知错误"}`);
+                toastRef.current.error(`生成失败: ${errorData.error || "未知错误"}`);
                 setIsGenerating(false);
                 if (pollingIntervalRef.current) {
                     clearInterval(pollingIntervalRef.current);
@@ -111,7 +118,7 @@ export default function GeneratePage({ params }: GeneratePageProps) {
             }
 
             const result = await res.json();
-            toast.success("开始生成漫画，请稍候...");
+            toastRef.current.success("开始批量生成漫画，请稍候...");
 
             // Initial refresh
             const projectRes = await fetch(`/api/projects/${projectId}`);
@@ -119,12 +126,59 @@ export default function GeneratePage({ params }: GeneratePageProps) {
             setProject(projectData);
             setPanels(projectData.panels || []);
         } catch (err) {
-            toast.error("生成过程中出现错误，请稍后重试");
+            toastRef.current.error("生成过程中出现错误，请稍后重试");
             setIsGenerating(false);
             if (pollingIntervalRef.current) {
                 clearInterval(pollingIntervalRef.current);
                 pollingIntervalRef.current = null;
             }
+        }
+    }
+
+    async function regenerateSinglePanel(panelId: string) {
+        setRegeneratingPanel(panelId);
+        try {
+            const res = await fetch(`/api/projects/${projectId}/panels/generate`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ panelId }),
+            });
+
+            if (!res.ok) {
+                const errorData = await res.json();
+                throw new Error(errorData.error || "生成失败");
+            }
+
+            toastRef.current.success("开始重新生成该分镜...");
+
+            // Poll for updates
+            const pollInterval = setInterval(async () => {
+                try {
+                    const projectRes = await fetch(`/api/projects/${projectId}`);
+                    if (projectRes.ok) {
+                        const projectData = await projectRes.json();
+                        const updatedPanel = projectData.panels?.find((p: any) => p.id === panelId);
+                        if (updatedPanel?.imageUrl) {
+                            setProject(projectData);
+                            setPanels(projectData.panels || []);
+                            clearInterval(pollInterval);
+                            setRegeneratingPanel(null);
+                            toastRef.current.success("分镜重新生成完成");
+                        }
+                    }
+                } catch (err) {
+                    console.error("Failed to poll panel:", err);
+                }
+            }, 2000);
+
+            // Timeout after 60 seconds
+            setTimeout(() => {
+                clearInterval(pollInterval);
+                setRegeneratingPanel(null);
+            }, 60000);
+        } catch (err) {
+            toastRef.current.error(err instanceof Error ? err.message : "重新生成失败");
+            setRegeneratingPanel(null);
         }
     }
 
@@ -267,17 +321,17 @@ export default function GeneratePage({ params }: GeneratePageProps) {
                                             {isGenerating ? (
                                                 <>
                                                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                                    生成中...
+                                                    批量生成中...
                                                 </>
                                             ) : completedCount === panels.length && panels.length > 0 ? (
                                                 <>
                                                     <RotateCcw className="mr-2 h-4 w-4" />
-                                                    重新生成
+                                                    批量重新生成
                                                 </>
                                             ) : (
                                                 <>
                                                     <Play className="mr-2 h-4 w-4" />
-                                                    开始生成
+                                                    批量生成所有分镜
                                                 </>
                                             )}
                                         </Button>
@@ -335,18 +389,19 @@ export default function GeneratePage({ params }: GeneratePageProps) {
                                         const statusConfig = PANEL_STATUS_CONFIG[panel.status as keyof typeof PANEL_STATUS_CONFIG];
                                         const hasImage = !!panel.imageUrl;
                                         const isGeneratingThis = isGenerating && !hasImage && index < completedCount + 1;
+                                        const isRegeneratingThis = regeneratingPanel === panel.id;
 
                                         return (
                                             <Card
                                                 key={panel.id}
                                                 className={cn(
-                                                    "overflow-hidden transition-all hover:shadow-lg",
-                                                    isGeneratingThis && "ring-2 ring-primary shadow-xl"
+                                                    "overflow-hidden transition-all hover:shadow-lg relative",
+                                                    (isGeneratingThis || isRegeneratingThis) && "ring-2 ring-primary shadow-xl"
                                                 )}
                                             >
                                                 {/* Panel image */}
                                                 <div className="aspect-[4/3] bg-gradient-to-br from-muted to-muted/50 relative group">
-                                                    {hasImage ? (
+                                                    {hasImage && !isRegeneratingThis ? (
                                                         <>
                                                             <img
                                                                 src={panel.imageUrl}
@@ -354,13 +409,31 @@ export default function GeneratePage({ params }: GeneratePageProps) {
                                                                 className="w-full h-full object-cover"
                                                             />
                                                             <div className="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-colors" />
+                                                            {/* Regenerate button on hover */}
+                                                            <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors flex items-center justify-center opacity-0 group-hover:opacity-100">
+                                                                <Button
+                                                                    size="sm"
+                                                                    variant="secondary"
+                                                                    onClick={(e) => {
+                                                                        e.stopPropagation();
+                                                                        regenerateSinglePanel(panel.id);
+                                                                    }}
+                                                                    disabled={isRegeneratingThis || isGenerating}
+                                                                    className="shadow-lg"
+                                                                >
+                                                                    <RotateCcw className="h-3 w-3 mr-1" />
+                                                                    重新生成
+                                                                </Button>
+                                                            </div>
                                                         </>
                                                     ) : (
                                                         <div className="absolute inset-0 flex items-center justify-center">
-                                                            {isGeneratingThis ? (
+                                                            {isGeneratingThis || isRegeneratingThis ? (
                                                                 <div className="text-center">
                                                                     <Loader2 className="h-10 w-10 animate-spin text-primary mx-auto mb-3" />
-                                                                    <span className="text-sm font-medium text-foreground">生成中...</span>
+                                                                    <span className="text-sm font-medium text-foreground">
+                                                                        {isRegeneratingThis ? "重新生成中..." : "生成中..."}
+                                                                    </span>
                                                                     <div className="mt-2 text-xs text-muted-foreground">
                                                                         分镜 {index + 1}
                                                                     </div>
@@ -407,22 +480,36 @@ export default function GeneratePage({ params }: GeneratePageProps) {
                                                             "{panel.dialogue}"
                                                         </p>
                                                     )}
-                                                    <div className="flex items-center gap-2 pt-2 border-t">
-                                                        {hasImage ? (
-                                                            <Badge variant="outline" className="text-xs">
-                                                                <CheckCircle className="h-3 w-3 mr-1" />
-                                                                已生成
-                                                            </Badge>
-                                                        ) : (
-                                                            <Badge variant="outline" className="text-xs">
-                                                                <Clock className="h-3 w-3 mr-1" />
-                                                                待生成
-                                                            </Badge>
-                                                        )}
-                                                        {panel.status && statusConfig && (
-                                                            <Badge variant="secondary" className="text-xs">
-                                                                {statusConfig.label}
-                                                            </Badge>
+                                                    <div className="flex items-center justify-between pt-2 border-t">
+                                                        <div className="flex items-center gap-2">
+                                                            {hasImage && !isRegeneratingThis ? (
+                                                                <Badge variant="outline" className="text-xs">
+                                                                    <CheckCircle className="h-3 w-3 mr-1" />
+                                                                    已生成
+                                                                </Badge>
+                                                            ) : (
+                                                                <Badge variant="outline" className="text-xs">
+                                                                    <Clock className="h-3 w-3 mr-1" />
+                                                                    {isRegeneratingThis ? "重新生成中" : "待生成"}
+                                                                </Badge>
+                                                            )}
+                                                            {panel.status && statusConfig && (
+                                                                <Badge variant="secondary" className="text-xs">
+                                                                    {statusConfig.label}
+                                                                </Badge>
+                                                            )}
+                                                        </div>
+                                                        {hasImage && !isRegeneratingThis && (
+                                                            <Button
+                                                                size="sm"
+                                                                variant="ghost"
+                                                                onClick={() => regenerateSinglePanel(panel.id)}
+                                                                disabled={isRegeneratingThis || isGenerating}
+                                                                className="h-6 text-xs"
+                                                            >
+                                                                <RotateCcw className="h-3 w-3 mr-1" />
+                                                                重新生成
+                                                            </Button>
                                                         )}
                                                     </div>
                                                 </CardContent>
