@@ -1,6 +1,7 @@
 import Link from "next/link";
 import prisma from "@/lib/db";
-import { ProjectCard } from "@/components/project";
+import { ProjectCardWrapper } from "@/components/project/ProjectCardWrapper";
+import { DashboardToastProvider } from "./DashboardToastProvider";
 import { Button, Card, CardContent } from "@/components/ui";
 import { Header, PageContainer, PageHeader } from "@/components/layout";
 import { Plus, BookOpen, Search, Filter, TrendingUp, Clock } from "lucide-react";
@@ -17,10 +18,11 @@ export default async function DashboardPage() {
     ).length;
 
     return (
-        <div className="min-h-screen bg-background">
-            <Header showNewProject={true} />
+        <DashboardToastProvider>
+            <div className="min-h-screen bg-background">
+                <Header showNewProject={true} />
 
-            <main className="py-8 md:py-12">
+                <main className="py-8 md:py-12">
                 <PageContainer>
                     {/* Hero section with stats */}
                     <div className="mb-8">
@@ -124,13 +126,14 @@ export default async function DashboardPage() {
                                     className="h-64 animate-in slide-up"
                                     style={{ animationDelay: `${index * 50}ms` }}
                                 >
-                                    <ProjectCard project={project} />
+                                    <ProjectCardWrapper project={project} />
                                 </div>
                             ))}
                         </div>
                     )}
                 </PageContainer>
-            </main>
-        </div>
+                </main>
+            </div>
+        </DashboardToastProvider>
     );
 }

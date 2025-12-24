@@ -60,10 +60,11 @@ export async function POST(
                 break;
 
             case "png":
-                // For PNG, we provide a zip instruction (actual zip would need additional libraries)
-                // For now, just return the panel URLs
-                exportUrl = panelUrls[0] || "";
-                filename = "panels.zip";
+                // For PNG, create an HTML page with download links for all panels
+                filename = `${project.name.replace(/[^a-zA-Z0-9]/g, "_")}_panels.html`;
+                const pngHtml = generatePngDownloadHtml(project.name, project.panels);
+                fs.writeFileSync(path.join(exportDir, filename), pngHtml);
+                exportUrl = `/exports/${projectId}/${filename}`;
                 break;
 
             case "pdf":
@@ -85,6 +86,7 @@ export async function POST(
             exportUrl,
             format,
             panelCount: project.panels.length,
+            filename,
             message: `Export created successfully`,
         });
     } catch (error) {
@@ -166,6 +168,173 @@ function generateWebtoonHtml(title: string, panelUrls: string[], panels: any[]):
       Generated with Storia - Consistent Comic Generation Platform
     </div>
   </div>
+</body>
+</html>`;
+}
+
+function generatePngDownloadHtml(title: string, panels: any[]): string {
+    const panelsHtml = panels.map((panel, index) => `
+    <div class="panel-item">
+      <div class="panel-preview">
+        <img src="${panel.imageUrl}" alt="Panel ${index + 1}" />
+      </div>
+      <div class="panel-info">
+        <h3>分镜 ${index + 1}</h3>
+        ${panel.dialogue ? `<p class="dialogue">"${panel.dialogue}"</p>` : ""}
+        <a href="${panel.imageUrl}" download="panel_${index + 1}.png" class="download-btn">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="7 10 12 15 17 10"></polyline>
+            <line x1="12" y1="15" x2="12" y2="3"></line>
+          </svg>
+          下载图片
+        </a>
+      </div>
+    </div>
+  `).join("\n");
+
+    return `<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>${title} - PNG 图片下载</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: #f5f5f5;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      padding: 20px;
+    }
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      background: white;
+      border-radius: 12px;
+      padding: 30px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+    }
+    h1 {
+      text-align: center;
+      margin-bottom: 10px;
+      font-size: 28px;
+      color: #333;
+    }
+    .subtitle {
+      text-align: center;
+      color: #666;
+      margin-bottom: 30px;
+      font-size: 14px;
+    }
+    .download-all {
+      text-align: center;
+      margin-bottom: 30px;
+      padding: 15px;
+      background: #4f46e5;
+      color: white;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 16px;
+      font-weight: 500;
+      transition: background 0.2s;
+    }
+    .download-all:hover {
+      background: #4338ca;
+    }
+    .panels-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 20px;
+    }
+    .panel-item {
+      border: 1px solid #e5e5e5;
+      border-radius: 8px;
+      overflow: hidden;
+      background: white;
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+    .panel-item:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    }
+    .panel-preview {
+      width: 100%;
+      aspect-ratio: 4/3;
+      overflow: hidden;
+      background: #f0f0f0;
+    }
+    .panel-preview img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .panel-info {
+      padding: 15px;
+    }
+    .panel-info h3 {
+      font-size: 16px;
+      margin-bottom: 8px;
+      color: #333;
+    }
+    .panel-info .dialogue {
+      font-size: 12px;
+      color: #666;
+      font-style: italic;
+      margin-bottom: 12px;
+    }
+    .download-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 16px;
+      background: #4f46e5;
+      color: white;
+      text-decoration: none;
+      border-radius: 6px;
+      font-size: 14px;
+      transition: background 0.2s;
+    }
+    .download-btn:hover {
+      background: #4338ca;
+    }
+    .footer {
+      text-align: center;
+      margin-top: 40px;
+      padding-top: 20px;
+      border-top: 1px solid #e5e5e5;
+      color: #999;
+      font-size: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>${title}</h1>
+    <p class="subtitle">共 ${panels.length} 个分镜 - 点击下方按钮下载单个图片</p>
+    <div class="panels-grid">
+      ${panelsHtml}
+    </div>
+    <div class="footer">
+      Generated with Storia - Consistent Comic Generation Platform
+      <br>
+      <small>提示：您可以使用浏览器的批量下载扩展来一次性下载所有图片</small>
+    </div>
+  </div>
+  <script>
+    // Add download all functionality (opens all links)
+    document.addEventListener('DOMContentLoaded', function() {
+      const downloadAllBtn = document.createElement('div');
+      downloadAllBtn.className = 'download-all';
+      downloadAllBtn.textContent = '批量下载所有图片（在新标签页中打开）';
+      downloadAllBtn.onclick = function() {
+        const links = document.querySelectorAll('.download-btn');
+        links.forEach(link => {
+          window.open(link.href, '_blank');
+        });
+      };
+      document.querySelector('.panels-grid').parentNode.insertBefore(downloadAllBtn, document.querySelector('.panels-grid'));
+    });
+  </script>
 </body>
 </html>`;
 }

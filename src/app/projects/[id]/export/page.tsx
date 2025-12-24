@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { Button, Card, CardHeader, CardTitle, CardDescription, CardContent, Badge } from "@/components/ui";
+import { Button, Card, CardHeader, CardTitle, CardDescription, CardContent, Badge, ToastContainer, useToast } from "@/components/ui";
 import { Header, Sidebar, PageContainer, PageHeader, Breadcrumb } from "@/components/layout";
 import { Download, Loader2, FileImage, FileText, Smartphone, Check, BookText, Users, LayoutGrid, Wand2 } from "lucide-react";
 import { EXPORT_FORMATS } from "@/lib/constants";
@@ -18,6 +18,7 @@ export default function ExportPage({ params }: ExportPageProps) {
     const [panels, setPanels] = useState<any[]>([]);
     const [selectedFormat, setSelectedFormat] = useState<string>("webtoon");
     const [isExporting, setIsExporting] = useState(false);
+    const toast = useToast();
 
     // Resolve params
     useEffect(() => {
@@ -45,6 +46,11 @@ export default function ExportPage({ params }: ExportPageProps) {
     }, [projectId]);
 
     async function handleExport() {
+        if (panels.length === 0) {
+            toast.error("没有可导出的分镜，请先完成漫画生成");
+            return;
+        }
+
         setIsExporting(true);
 
         try {
@@ -56,21 +62,22 @@ export default function ExportPage({ params }: ExportPageProps) {
 
             if (!res.ok) {
                 const errorData = await res.json();
-                alert(`导出失败: ${errorData.error}`);
+                toast.error(`导出失败: ${errorData.error || "未知错误"}`);
                 return;
             }
 
             const result = await res.json();
 
-            // Open the export URL in new tab
+            // Handle different export formats
             if (result.exportUrl) {
+                // For all formats, open in new tab (PNG format shows download page)
                 window.open(result.exportUrl, "_blank");
             }
 
-            alert(`导出完成！共 ${result.panelCount} 个分镜`);
+            toast.success(`导出完成！共 ${result.panelCount} 个分镜`);
         } catch (err) {
             console.error("Export error:", err);
-            alert("导出过程中出现错误");
+            toast.error("导出过程中出现错误，请稍后重试");
         } finally {
             setIsExporting(false);
         }
@@ -135,6 +142,7 @@ export default function ExportPage({ params }: ExportPageProps) {
 
     return (
         <div className="min-h-screen bg-background flex flex-col">
+            <ToastContainer toasts={toast.toasts} onClose={toast.removeToast} />
             <Header showNewProject={true} projectName={project?.name} projectStatus={project?.status} />
 
             <div className="flex flex-1 overflow-hidden">

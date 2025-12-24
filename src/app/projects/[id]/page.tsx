@@ -1,16 +1,15 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import prisma from "@/lib/db";
-import { Button, Card, CardHeader, CardTitle, CardContent } from "@/components/ui";
+import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui";
 import { Header, Sidebar, PageContainer, PageHeader, Breadcrumb } from "@/components/layout";
-import { WorkflowStepper, ProjectStatusBadge } from "@/components/project";
+import { WorkflowStepper, ProjectStatusBadge, ProjectActions } from "@/components/project";
 import {
     BookText,
     Users,
     LayoutGrid,
     Wand2,
     Download,
-    Settings,
     Users as UsersIcon,
     FileText,
     Image as ImageIcon,
@@ -140,9 +139,7 @@ export default async function ProjectPage({ params }: ProjectPageProps) {
                                     </div>
                                     <div className="flex items-center gap-2 flex-shrink-0">
                                         <ProjectStatusBadge status={project.status} />
-                                        <Button variant="ghost" size="icon" className="hidden sm:flex">
-                                            <Settings className="h-4 w-4" />
-                                        </Button>
+                                        <ProjectActions projectId={id} projectName={project.name} />
                                     </div>
                                 </div>
 

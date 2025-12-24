@@ -1,9 +1,11 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Project } from "@prisma/client";
 import { Card, CardHeader, CardTitle, CardDescription, CardFooter, Badge } from "@/components/ui";
 import { ProjectStatusBadge } from "./ProjectStatusBadge";
+import { DeleteProjectButton } from "./DeleteProjectButton";
 import { formatRelativeTime } from "@/lib/utils";
 import { BookOpen, Clock, FileText } from "lucide-react";
 
@@ -12,14 +14,17 @@ interface ProjectCardProps {
 }
 
 export function ProjectCard({ project }: ProjectCardProps) {
+    const router = useRouter();
+
     return (
-        <Link href={`/projects/${project.id}`} className="block h-full">
-            <Card variant="interactive" className="h-full group overflow-hidden flex flex-col hover:ring-2 hover:ring-primary/20 transition-all duration-300">
-                {/* Preview Thumbnail Placeholder */}
-                <div className="h-32 bg-gradient-to-br from-primary/5 via-accent/5 to-primary/5 group-hover:from-primary/10 group-hover:to-accent/10 transition-colors flex items-center justify-center border-b relative overflow-hidden">
-                    <BookOpen className="h-8 w-8 text-muted-foreground/30 group-hover:text-primary/40 transition-colors relative z-10" />
-                    <div className="absolute inset-0 bg-gradient-to-br from-primary/0 to-primary/5 opacity-0 group-hover:opacity-100 transition-opacity" />
-                </div>
+        <div className="h-full relative group">
+            <Link href={`/projects/${project.id}`} className="block h-full">
+                <Card variant="interactive" className="h-full overflow-hidden flex flex-col hover:ring-2 hover:ring-primary/20 transition-all duration-300">
+                    {/* Preview Thumbnail Placeholder */}
+                    <div className="h-32 bg-gradient-to-br from-primary/5 via-accent/5 to-primary/5 group-hover:from-primary/10 group-hover:to-accent/10 transition-colors flex items-center justify-center border-b relative overflow-hidden">
+                        <BookOpen className="h-8 w-8 text-muted-foreground/30 group-hover:text-primary/40 transition-colors relative z-10" />
+                        <div className="absolute inset-0 bg-gradient-to-br from-primary/0 to-primary/5 opacity-0 group-hover:opacity-100 transition-opacity" />
+                    </div>
 
                 <CardHeader className="p-4 pb-2 space-y-2 flex-1">
                     <div className="flex items-start justify-between gap-2">
@@ -47,5 +52,20 @@ export function ProjectCard({ project }: ProjectCardProps) {
                 </CardFooter>
             </Card>
         </Link>
+
+        {/* Delete button - appears on hover */}
+        <div className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity z-10">
+            <DeleteProjectButton
+                projectId={project.id}
+                projectName={project.name}
+                variant="destructive"
+                size="icon"
+                className="h-8 w-8 shadow-lg"
+                onDeleted={() => {
+                    router.refresh();
+                }}
+            />
+        </div>
+    </div>
     );
 }
