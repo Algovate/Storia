@@ -1,11 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/db";
+import { CAMERA_TYPES, EMOTIONS } from "@/lib/constants";
 import { z } from "zod";
+
+const cameraTypeValues = CAMERA_TYPES.map((type) => type.value);
+const emotionValues = EMOTIONS.map((emotion) => emotion.value);
 
 const updatePanelSchema = z.object({
     action: z.string().optional(),
-    emotion: z.string().optional(),
-    cameraType: z.string().optional(),
+    emotion: z.enum(emotionValues as [string, ...string[]]).optional(),
+    cameraType: z.enum(cameraTypeValues as [string, ...string[]]).optional(),
     dialogue: z.string().optional(),
     order: z.number().optional(),
 });

@@ -21,7 +21,7 @@ export function PanelGenerateCard({
     isRegenerating,
     onRegenerate,
 }: PanelGenerateCardProps) {
-    const statusConfig = PANEL_STATUS_CONFIG[panel.status as keyof typeof PANEL_STATUS_CONFIG];
+    const statusConfig = PANEL_STATUS_CONFIG[panel.status];
     const hasImage = !!panel.imageUrl;
 
     return (
@@ -124,7 +124,7 @@ export function PanelGenerateCard({
                                 {isRegenerating ? "重新生成中" : "待生成"}
                             </Badge>
                         )}
-                        {panel.status && statusConfig && (
+                        {statusConfig && (
                             <Badge variant="secondary" className="text-xs">
                                 {statusConfig.label}
                             </Badge>
@@ -147,4 +147,3 @@ export function PanelGenerateCard({
         </Card>
     );
 }
-
