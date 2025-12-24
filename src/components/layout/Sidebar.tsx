@@ -158,15 +158,15 @@ export function Sidebar({ projectId, steps, className }: SidebarProps) {
                                     )}
 
                                     <Link
-                                        href={isDisabled ? "#" : step.href}
+                                        href={step.href}
                                         className={cn(
                                             "group flex items-center rounded-xl text-sm font-medium transition-all duration-200 relative",
                                             isCollapsed ? "justify-center px-2 py-3" : "gap-3 px-3 py-3",
                                             "hover:bg-accent/50 hover:shadow-sm",
                                             isActive && "bg-accent shadow-md",
-                                            isDisabled && "opacity-40 cursor-not-allowed pointer-events-none"
+                                            isDisabled && "opacity-60"
                                         )}
-                                        title={isCollapsed ? step.title : undefined}
+                                        title={isCollapsed ? step.title : isDisabled ? `${step.title} (尚未完成)` : step.title}
                                     >
                                         {/* Step number and icon container */}
                                         <div className="relative flex-shrink-0">
