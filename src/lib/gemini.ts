@@ -2,6 +2,7 @@ import { GoogleGenerativeAI } from "@google/generative-ai";
 import { GoogleGenAI } from "@google/genai";
 import * as fs from "node:fs";
 import * as path from "node:path";
+import sharp from "sharp";
 
 // Model configuration from environment
 const TEXT_MODEL = process.env.TEXT_MODEL || "gemini-2.0-flash-exp";
@@ -266,4 +267,36 @@ export async function saveImageToFile(
 
   // Return URL path
   return `/${directory.replace("public/", "")}/${filename}`;
+}
+
+// Generate thumbnail from base64 image data
+export async function generateThumbnail(
+  imageData: string,
+  filename: string,
+  directory: string = "public/images",
+  width: number = 400,
+  height: number = 500
+): Promise<string> {
+  const fullDir = path.join(process.cwd(), directory);
+
+  // Ensure directory exists
+  if (!fs.existsSync(fullDir)) {
+    fs.mkdirSync(fullDir, { recursive: true });
+  }
+
+  const thumbnailFilename = filename.replace(/\.(png|jpg|jpeg)$/i, "_thumb.$1");
+  const filePath = path.join(fullDir, thumbnailFilename);
+  const buffer = Buffer.from(imageData, "base64");
+
+  // Resize image to thumbnail size with contain fit (preserves aspect ratio)
+  await sharp(buffer)
+    .resize(width, height, {
+      fit: "contain",
+      background: { r: 255, g: 255, b: 255, alpha: 1 }, // White background
+    })
+    .png()
+    .toFile(filePath);
+
+  // Return URL path
+  return `/${directory.replace("public/", "")}/${thumbnailFilename}`;
 }

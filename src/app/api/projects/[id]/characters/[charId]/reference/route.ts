@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/db";
-import { generateReferenceImage, saveImageToFile } from "@/lib/gemini";
+import { generateReferenceImage, saveImageToFile, generateThumbnail } from "@/lib/gemini";
 import { z } from "zod";
 
 const confirmReferenceSchema = z.object({
@@ -30,6 +30,7 @@ export async function POST(
 
         // Generate reference image using Gemini
         let imageUrl: string;
+        let thumbnailUrl: string | null = null;
 
         try {
             const result = await generateReferenceImage(
@@ -39,14 +40,25 @@ export async function POST(
                 character.colors
             );
 
-            // Save image to public folder
+            // Save full image to public folder
             const filename = `ref_${charId}_${Date.now()}.png`;
             imageUrl = await saveImageToFile(result.imageData, filename);
+
+            // Generate and save thumbnail
+            try {
+                thumbnailUrl = await generateThumbnail(result.imageData, filename);
+            } catch (thumbError) {
+                console.error("Thumbnail generation failed:", thumbError);
+                // Continue without thumbnail if generation fails
+            }
         } catch (genError) {
             console.error("Image generation failed, using placeholder:", genError);
             // Fallback to placeholder if generation fails
             imageUrl = `https://picsum.photos/seed/${charId}/512/512`;
         }
+
+        // Check if this is a regeneration (character already has a reference image)
+        const isRegeneration = !!character.referenceImage;
 
         // Create or update reference image
         let referenceImage;
@@ -55,6 +67,7 @@ export async function POST(
                 where: { id: character.referenceImage.id },
                 data: {
                     imageUrl,
+                    thumbnailUrl,
                     isConfirmed: false,
                 },
             });
@@ -63,18 +76,65 @@ export async function POST(
                 data: {
                     characterId: charId,
                     imageUrl,
+                    thumbnailUrl,
                     isConfirmed: false,
                 },
             });
+        }
+
+        // If regenerating and this is the main character, clear all generated panels
+        let panelsCleared = 0;
+        if (isRegeneration && character.isMain) {
+            // Find all panels with generated images
+            const panelsWithImages = await prisma.panel.findMany({
+                where: {
+                    projectId,
+                    imageUrl: { not: null },
+                },
+            });
+
+            if (panelsWithImages.length > 0) {
+                // Clear image data and reset status for all panels
+                await prisma.panel.updateMany({
+                    where: {
+                        projectId,
+                        imageUrl: { not: null },
+                    },
+                    data: {
+                        imageUrl: null,
+                        imageData: null,
+                        status: "PENDING",
+                    },
+                });
+
+                panelsCleared = panelsWithImages.length;
+
+                // Reset project status if it was in GENERATING or VERIFYING state
+                const project = await prisma.project.findUnique({
+                    where: { id: projectId },
+                });
+
+                if (project && (project.status === "GENERATING" || project.status === "VERIFYING")) {
+                    await prisma.project.update({
+                        where: { id: projectId },
+                        data: { status: "REF_READY" },
+                    });
+                }
+            }
         }
 
         return NextResponse.json({
             referenceImage: {
                 id: referenceImage.id,
                 imageUrl: referenceImage.imageUrl,
+                thumbnailUrl: referenceImage.thumbnailUrl,
                 isConfirmed: referenceImage.isConfirmed,
             },
             message: "Reference image generated successfully",
+            panelsCleared,
+            warning: panelsCleared > 0
+                ? `角色母图已更新，已清除 ${panelsCleared} 个已生成的分镜图像，需要在"生成漫画"页面重新生成。`
+                : undefined,
         });
     } catch (error) {
         console.error("Failed to generate reference image:", error);
@@ -144,6 +204,7 @@ export async function PATCH(
             referenceImage: {
                 id: referenceImage.id,
                 imageUrl: referenceImage.imageUrl,
+                thumbnailUrl: referenceImage.thumbnailUrl,
                 isConfirmed: referenceImage.isConfirmed,
             },
             message: isConfirmed ? "Reference image confirmed" : "Confirmation removed",

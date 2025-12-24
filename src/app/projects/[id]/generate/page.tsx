@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Button, Card, CardHeader, CardTitle, CardContent, Badge, ToastContainer, useToast, Skeleton } from "@/components/ui";
 import { Header, Sidebar, PageContainer, PageHeader, Breadcrumb } from "@/components/layout";
-import { Wand2, Loader2, Play, RotateCcw, CheckCircle, XCircle, BookText, Users, LayoutGrid, Download, Sparkles, Clock } from "lucide-react";
+import { Wand2, Loader2, Play, RotateCcw, CheckCircle, XCircle, BookText, Users, LayoutGrid, Download, Sparkles, Clock, AlertCircle } from "lucide-react";
 import { PANEL_STATUS_CONFIG } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 
@@ -288,6 +288,61 @@ export default function GeneratePage({ params }: GeneratePageProps) {
                                     )
                                 }
                             />
+
+                            {/* Status check: Main character reference image */}
+                            {(() => {
+                                const mainCharacter = project?.characters?.find((c: any) => c.isMain);
+                                const hasGeneratedPanels = panels.some((p: any) => p.imageUrl);
+                                const needsRegeneration = hasGeneratedPanels && (!mainCharacter?.referenceImage?.isConfirmed);
+
+                                if (needsRegeneration) {
+                                    return (
+                                        <Card className="mb-6 border-yellow-200 dark:border-yellow-800 bg-yellow-50 dark:bg-yellow-900/20">
+                                            <CardContent className="py-4">
+                                                <div className="flex items-start gap-3">
+                                                    <AlertCircle className="h-5 w-5 text-yellow-600 dark:text-yellow-400 shrink-0 mt-0.5" />
+                                                    <div className="flex-1">
+                                                        <h3 className="font-semibold text-yellow-800 dark:text-yellow-200 mb-1">
+                                                            角色母图已更新
+                                                        </h3>
+                                                        <p className="text-sm text-yellow-700 dark:text-yellow-300">
+                                                            检测到角色母图已被重新生成，但仍有已生成的分镜图像。为了保持一致性，建议重新生成所有分镜图像。
+                                                        </p>
+                                                    </div>
+                                                </div>
+                                            </CardContent>
+                                        </Card>
+                                    );
+                                }
+
+                                if (!mainCharacter?.referenceImage?.isConfirmed) {
+                                    return (
+                                        <Card className="mb-6 border-yellow-200 dark:border-yellow-800 bg-yellow-50 dark:bg-yellow-900/20">
+                                            <CardContent className="py-4">
+                                                <div className="flex items-start gap-3">
+                                                    <AlertCircle className="h-5 w-5 text-yellow-600 dark:text-yellow-400 shrink-0 mt-0.5" />
+                                                    <div className="flex-1">
+                                                        <h3 className="font-semibold text-yellow-800 dark:text-yellow-200 mb-1">
+                                                            需要先确认角色母图
+                                                        </h3>
+                                                        <p className="text-sm text-yellow-700 dark:text-yellow-300 mb-3">
+                                                            主角色的参考图像尚未确认。请先前往"角色确认"页面生成并确认角色母图。
+                                                        </p>
+                                                        <Link href={`/projects/${projectId}/characters`}>
+                                                            <Button variant="outline" size="sm">
+                                                                <Users className="mr-2 h-4 w-4" />
+                                                                前往角色确认
+                                                            </Button>
+                                                        </Link>
+                                                    </div>
+                                                </div>
+                                            </CardContent>
+                                        </Card>
+                                    );
+                                }
+
+                                return null;
+                            })()}
 
                             {/* Progress card */}
                             <Card className="mb-8">

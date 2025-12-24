@@ -311,28 +311,6 @@ export default function StoryboardPage({ params }: StoryboardPageProps) {
                                 title="分镜编辑"
                                 description="调整分镜设置，包括镜头类型、动作描述、情绪和台词"
                                 icon={LayoutGrid}
-                                action={
-                                    project?.story?.rawText && (
-                                        <Button
-                                            variant="outline"
-                                            onClick={handleRegeneratePanels}
-                                            disabled={isRegenerating}
-                                            size="sm"
-                                        >
-                                            {isRegenerating ? (
-                                                <>
-                                                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                                    重新生成中...
-                                                </>
-                                            ) : (
-                                                <>
-                                                    <RotateCcw className="mr-2 h-4 w-4" />
-                                                    重新解析故事
-                                                </>
-                                            )}
-                                        </Button>
-                                    )
-                                }
                             />
 
                             {panels.length === 0 ? (
@@ -355,6 +333,67 @@ export default function StoryboardPage({ params }: StoryboardPageProps) {
                                 </Card>
                             ) : (
                                 <>
+                                    {/* Status check card */}
+                                    {(() => {
+                                        const hasConfirmedCharacters = project?.characters?.some((c: any) => c.referenceImage?.isConfirmed);
+                                        const generatedPanelsCount = panels.filter((p) => p.imageUrl).length;
+                                        const totalPanelsCount = panels.length;
+                                        const allPanelsGenerated = generatedPanelsCount === totalPanelsCount && totalPanelsCount > 0;
+
+                                        if (!hasConfirmedCharacters) {
+                                            return (
+                                                <Card className="mb-6 border-yellow-500/30 bg-yellow-50/50 dark:bg-yellow-900/10">
+                                                    <CardContent className="py-4">
+                                                        <div className="flex items-start gap-3">
+                                                            <AlertTriangle className="h-5 w-5 text-yellow-600 dark:text-yellow-400 shrink-0 mt-0.5" />
+                                                            <div className="flex-1">
+                                                                <h4 className="font-semibold text-yellow-800 dark:text-yellow-200 mb-1">
+                                                                    需要先确认角色
+                                                                </h4>
+                                                                <p className="text-sm text-yellow-700 dark:text-yellow-300 mb-3">
+                                                                    生成分镜图像需要先确认主要角色的参考图像。请前往"角色确认"页面完成角色设置。
+                                                                </p>
+                                                                <Link href={`/projects/${projectId}/characters`}>
+                                                                    <Button size="sm" variant="outline" className="border-yellow-500/30">
+                                                                        <Users className="mr-2 h-3 w-3" />
+                                                                        前往角色确认
+                                                                    </Button>
+                                                                </Link>
+                                                            </div>
+                                                        </div>
+                                                    </CardContent>
+                                                </Card>
+                                            );
+                                        }
+
+                                        if (!allPanelsGenerated && hasConfirmedCharacters) {
+                                            return (
+                                                <Card className="mb-6 border-blue-500/30 bg-blue-50/50 dark:bg-blue-900/10">
+                                                    <CardContent className="py-4">
+                                                        <div className="flex items-start gap-3">
+                                                            <Sparkles className="h-5 w-5 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
+                                                            <div className="flex-1">
+                                                                <h4 className="font-semibold text-blue-800 dark:text-blue-200 mb-1">
+                                                                    分镜图像待生成
+                                                                </h4>
+                                                                <p className="text-sm text-blue-700 dark:text-blue-300 mb-3">
+                                                                    当前显示的是分镜设置。分镜图像需要在"生成漫画"页面生成。编辑完成后，点击"下一步：生成漫画"前往生成页面。
+                                                                </p>
+                                                                <div className="flex items-center gap-2">
+                                                                    <span className="text-xs text-blue-600 dark:text-blue-400">
+                                                                        已生成：{generatedPanelsCount} / {totalPanelsCount}
+                                                                    </span>
+                                                                </div>
+                                                            </div>
+                                                        </div>
+                                                    </CardContent>
+                                                </Card>
+                                            );
+                                        }
+
+                                        return null;
+                                    })()}
+
                                     {/* Summary bar */}
                                     <Card className="mb-6">
                                         <CardContent className="py-4">
@@ -434,7 +473,7 @@ export default function StoryboardPage({ params }: StoryboardPageProps) {
                                                             </>
                                                         )}
                                                     </Button>
-                                                </div>
+                                    </div>
                                             )}
                                         </CardContent>
                                     </Card>

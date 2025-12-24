@@ -93,13 +93,14 @@ model Character {
 
 // Reference image - the "母图" anchor for consistency
 model ReferenceImage {
-  id          String    @id @default(cuid())
-  characterId String    @unique
-  character   Character @relation(fields: [characterId], references: [id], onDelete: Cascade)
-  imageUrl    String
-  imageData   Bytes?    // Store image data directly
-  isConfirmed Boolean   @default(false)
-  createdAt   DateTime  @default(now())
+  id           String    @id @default(cuid())
+  characterId  String    @unique
+  character    Character @relation(fields: [characterId], references: [id], onDelete: Cascade)
+  imageUrl     String
+  thumbnailUrl String?   // Thumbnail version for card display
+  imageData    Bytes?    // Store image data directly
+  isConfirmed  Boolean   @default(false)
+  createdAt    DateTime  @default(now())
 }
 
 // Individual comic panel
