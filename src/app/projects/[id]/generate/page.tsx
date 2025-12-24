@@ -1,12 +1,13 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Button, Card, CardHeader, CardTitle, CardContent, Badge } from "@/components/ui";
+import { Button, Card, CardHeader, CardTitle, CardContent, Badge, ToastContainer, useToast, Skeleton } from "@/components/ui";
 import { Header, Sidebar, PageContainer, PageHeader, Breadcrumb } from "@/components/layout";
-import { Wand2, Loader2, Play, RotateCcw, CheckCircle, XCircle, BookText, Users, LayoutGrid, Download } from "lucide-react";
+import { Wand2, Loader2, Play, RotateCcw, CheckCircle, XCircle, BookText, Users, LayoutGrid, Download, Sparkles, Clock } from "lucide-react";
 import { PANEL_STATUS_CONFIG } from "@/lib/constants";
+import { cn } from "@/lib/utils";
 
 interface GeneratePageProps {
     params: Promise<{ id: string }>;
@@ -19,7 +20,9 @@ export default function GeneratePage({ params }: GeneratePageProps) {
     const [project, setProject] = useState<any>(null);
     const [panels, setPanels] = useState<any[]>([]);
     const [isGenerating, setIsGenerating] = useState(false);
-    const [currentPanelIndex, setCurrentPanelIndex] = useState(0);
+    const [startTime, setStartTime] = useState<number | null>(null);
+    const toast = useToast();
+    const pollingIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
     // Resolve params
     useEffect(() => {
@@ -38,17 +41,56 @@ export default function GeneratePage({ params }: GeneratePageProps) {
                 setProject(data);
                 setPanels(data.panels || []);
             } catch (err) {
-                console.error("Failed to fetch project:", err);
+                toast.error("加载项目失败");
             } finally {
                 setIsLoading(false);
             }
         }
         fetchProject();
-    }, [projectId]);
+    }, [projectId, toast]);
+
+    // Poll for updates when generating
+    useEffect(() => {
+        if (isGenerating && projectId) {
+            pollingIntervalRef.current = setInterval(async () => {
+                try {
+                    const res = await fetch(`/api/projects/${projectId}`);
+                    if (res.ok) {
+                        const data = await res.json();
+                        const newPanels = data.panels || [];
+                        const completedCount = newPanels.filter((p: any) => p.imageUrl || p.status === "APPROVED").length;
+                        const totalCount = newPanels.length;
+
+                        setPanels(newPanels);
+                        setProject(data);
+
+                        // Check if all panels are completed
+                        if (completedCount === totalCount && totalCount > 0) {
+                            setIsGenerating(false);
+                            if (pollingIntervalRef.current) {
+                                clearInterval(pollingIntervalRef.current);
+                                pollingIntervalRef.current = null;
+                            }
+                            toast.success(`所有分镜生成完成！共 ${totalCount} 个`);
+                        }
+                    }
+                } catch (err) {
+                    console.error("Failed to poll project:", err);
+                }
+            }, 2000); // Poll every 2 seconds
+
+            return () => {
+                if (pollingIntervalRef.current) {
+                    clearInterval(pollingIntervalRef.current);
+                    pollingIntervalRef.current = null;
+                }
+            };
+        }
+    }, [isGenerating, projectId, toast]);
 
     async function startGeneration() {
         setIsGenerating(true);
-        setCurrentPanelIndex(0);
+        setStartTime(Date.now());
 
         try {
             const res = await fetch(`/api/projects/${projectId}/panels/generate`, {
@@ -59,30 +101,45 @@ export default function GeneratePage({ params }: GeneratePageProps) {
 
             if (!res.ok) {
                 const errorData = await res.json();
-                console.error("Generation failed:", errorData.error);
-                alert(`生成失败: ${errorData.error}`);
+                toast.error(`生成失败: ${errorData.error || "未知错误"}`);
                 setIsGenerating(false);
+                if (pollingIntervalRef.current) {
+                    clearInterval(pollingIntervalRef.current);
+                    pollingIntervalRef.current = null;
+                }
                 return;
             }
 
             const result = await res.json();
-            console.log("Generation result:", result);
+            toast.success("开始生成漫画，请稍候...");
 
-            // Refresh project data to get updated panels
+            // Initial refresh
             const projectRes = await fetch(`/api/projects/${projectId}`);
             const projectData = await projectRes.json();
             setProject(projectData);
             setPanels(projectData.panels || []);
         } catch (err) {
-            console.error("Generation error:", err);
-            alert("生成过程中出现错误");
-        } finally {
+            toast.error("生成过程中出现错误，请稍后重试");
             setIsGenerating(false);
+            if (pollingIntervalRef.current) {
+                clearInterval(pollingIntervalRef.current);
+                pollingIntervalRef.current = null;
+            }
         }
     }
 
     function handleContinue() {
         router.push(`/projects/${projectId}/export`);
+    }
+
+    function formatElapsedTime(ms: number): string {
+        const seconds = Math.floor(ms / 1000);
+        const minutes = Math.floor(seconds / 60);
+        const remainingSeconds = seconds % 60;
+        if (minutes > 0) {
+            return `${minutes}分${remainingSeconds}秒`;
+        }
+        return `${remainingSeconds}秒`;
     }
 
     if (isLoading) {
@@ -95,6 +152,7 @@ export default function GeneratePage({ params }: GeneratePageProps) {
 
     const completedCount = panels.filter((p) => p.imageUrl || p.status === "APPROVED").length;
     const progress = panels.length > 0 ? (completedCount / panels.length) * 100 : 0;
+    const elapsedTime = startTime ? Date.now() - startTime : 0;
 
     const sidebarSteps = [
         {
@@ -141,6 +199,7 @@ export default function GeneratePage({ params }: GeneratePageProps) {
 
     return (
         <div className="min-h-screen bg-background flex flex-col">
+            <ToastContainer toasts={toast.toasts} onClose={toast.removeToast} />
             <Header
                 showNewProject={true}
                 projectName={project?.name}
@@ -169,6 +228,7 @@ export default function GeneratePage({ params }: GeneratePageProps) {
                                 action={
                                     completedCount === panels.length && panels.length > 0 && (
                                         <Button onClick={handleContinue} size="sm">
+                                            <Download className="mr-2 h-4 w-4" />
                                             导出漫画
                                         </Button>
                                     )
@@ -178,12 +238,26 @@ export default function GeneratePage({ params }: GeneratePageProps) {
                             {/* Progress card */}
                             <Card className="mb-8">
                                 <CardContent className="py-6">
-                                    <div className="flex items-center justify-between mb-4">
-                                        <div>
-                                            <div className="text-3xl font-bold mb-1">
-                                                {completedCount} / {panels.length}
+                                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
+                                        <div className="flex items-center gap-6">
+                                            <div>
+                                                <div className="text-3xl font-bold mb-1 text-primary">
+                                                    {completedCount} / {panels.length}
+                                                </div>
+                                                <div className="text-sm text-muted-foreground">已完成分镜</div>
                                             </div>
-                                            <div className="text-sm text-muted-foreground">已完成分镜</div>
+                                            {isGenerating && startTime && (
+                                                <>
+                                                    <div className="h-12 w-px bg-border" />
+                                                    <div>
+                                                        <div className="text-lg font-semibold flex items-center gap-2">
+                                                            <Clock className="h-4 w-4 text-muted-foreground" />
+                                                            {formatElapsedTime(elapsedTime)}
+                                                        </div>
+                                                        <div className="text-xs text-muted-foreground">已用时</div>
+                                                    </div>
+                                                </>
+                                            )}
                                         </div>
                                         <Button
                                             onClick={startGeneration}
@@ -210,11 +284,28 @@ export default function GeneratePage({ params }: GeneratePageProps) {
                                     </div>
 
                                     {/* Progress bar */}
-                                    <div className="h-3 bg-muted rounded-full overflow-hidden">
-                                        <div
-                                            className="h-full bg-gradient-to-r from-primary to-accent transition-all duration-500"
-                                            style={{ width: `${progress}%` }}
-                                        />
+                                    <div className="space-y-2">
+                                        <div className="h-4 bg-muted rounded-full overflow-hidden relative">
+                                            <div
+                                                className={cn(
+                                                    "h-full transition-all duration-500 rounded-full",
+                                                    "bg-gradient-to-r from-primary via-primary/90 to-accent"
+                                                )}
+                                                style={{ width: `${progress}%` }}
+                                            />
+                                            {isGenerating && (
+                                                <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/20 to-transparent animate-shimmer" />
+                                            )}
+                                        </div>
+                                        <div className="flex items-center justify-between text-xs text-muted-foreground">
+                                            <span>{Math.round(progress)}% 完成</span>
+                                            {isGenerating && (
+                                                <span className="flex items-center gap-1">
+                                                    <Loader2 className="h-3 w-3 animate-spin" />
+                                                    正在生成...
+                                                </span>
+                                            )}
+                                        </div>
                                     </div>
                                 </CardContent>
                             </Card>
@@ -222,90 +313,118 @@ export default function GeneratePage({ params }: GeneratePageProps) {
                             {/* Panels grid */}
                             {panels.length === 0 ? (
                                 <Card>
-                                    <CardContent className="py-16 text-center">
-                                        <div className="h-16 w-16 rounded-full bg-muted flex items-center justify-center mx-auto mb-4">
-                                            <Wand2 className="h-8 w-8 text-muted-foreground" />
+                                    <CardContent className="py-20 text-center">
+                                        <div className="h-20 w-20 rounded-2xl bg-gradient-to-br from-primary/10 to-accent/10 flex items-center justify-center mx-auto mb-6 ring-1 ring-primary/20">
+                                            <Wand2 className="h-10 w-10 text-primary" />
                                         </div>
-                                        <p className="text-muted-foreground mb-4">
-                                            还没有分镜
-                                            <br />
-                                            请先完成故事解析
+                                        <h3 className="text-lg font-semibold mb-2">还没有分镜</h3>
+                                        <p className="text-muted-foreground mb-6 max-w-sm mx-auto">
+                                            请先完成故事解析和分镜编辑
                                         </p>
                                         <Link href={`/projects/${projectId}/story`}>
-                                            <Button>返回故事输入</Button>
+                                            <Button>
+                                                <BookText className="mr-2 h-4 w-4" />
+                                                返回故事输入
+                                            </Button>
                                         </Link>
                                     </CardContent>
                                 </Card>
                             ) : (
                                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                                     {panels.map((panel, index) => {
-                                        const isCurrentlyGenerating = isGenerating && index === currentPanelIndex;
                                         const statusConfig = PANEL_STATUS_CONFIG[panel.status as keyof typeof PANEL_STATUS_CONFIG];
                                         const hasImage = !!panel.imageUrl;
+                                        const isGeneratingThis = isGenerating && !hasImage && index < completedCount + 1;
 
                                         return (
                                             <Card
                                                 key={panel.id}
-                                                className={`overflow-hidden transition-all ${
-                                                    isCurrentlyGenerating ? "ring-2 ring-primary animate-pulse" : ""
-                                                }`}
+                                                className={cn(
+                                                    "overflow-hidden transition-all hover:shadow-lg",
+                                                    isGeneratingThis && "ring-2 ring-primary shadow-xl"
+                                                )}
                                             >
                                                 {/* Panel image */}
-                                                <div className="aspect-[4/3] bg-muted relative">
+                                                <div className="aspect-[4/3] bg-gradient-to-br from-muted to-muted/50 relative group">
                                                     {hasImage ? (
-                                                        <img
-                                                            src={panel.imageUrl}
-                                                            alt={`Panel ${index + 1}`}
-                                                            className="w-full h-full object-cover"
-                                                        />
+                                                        <>
+                                                            <img
+                                                                src={panel.imageUrl}
+                                                                alt={`Panel ${index + 1}`}
+                                                                className="w-full h-full object-cover"
+                                                            />
+                                                            <div className="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-colors" />
+                                                        </>
                                                     ) : (
                                                         <div className="absolute inset-0 flex items-center justify-center">
-                                                            {isCurrentlyGenerating ? (
+                                                            {isGeneratingThis ? (
                                                                 <div className="text-center">
-                                                                    <Loader2 className="h-8 w-8 animate-spin text-primary mx-auto mb-2" />
-                                                                    <span className="text-sm text-muted-foreground">生成中...</span>
+                                                                    <Loader2 className="h-10 w-10 animate-spin text-primary mx-auto mb-3" />
+                                                                    <span className="text-sm font-medium text-foreground">生成中...</span>
+                                                                    <div className="mt-2 text-xs text-muted-foreground">
+                                                                        分镜 {index + 1}
+                                                                    </div>
                                                                 </div>
                                                             ) : (
-                                                                <span className="text-sm text-muted-foreground">待生成</span>
+                                                                <div className="text-center">
+                                                                    <Wand2 className="h-8 w-8 text-muted-foreground mx-auto mb-2" />
+                                                                    <span className="text-sm text-muted-foreground">待生成</span>
+                                                                </div>
                                                             )}
                                                         </div>
                                                     )}
 
                                                     {/* Panel number badge */}
-                                                    <div className="absolute top-2 left-2 h-6 w-6 rounded-full bg-black/60 backdrop-blur-sm text-white flex items-center justify-center text-xs font-medium">
+                                                    <div className="absolute top-3 left-3 h-7 w-7 rounded-lg bg-black/70 backdrop-blur-sm text-white flex items-center justify-center text-xs font-bold shadow-lg">
                                                         {index + 1}
                                                     </div>
 
                                                     {/* Status icon */}
-                                                    {panel.status === "APPROVED" && (
-                                                        <div className="absolute top-2 right-2">
-                                                            <div className="h-6 w-6 rounded-full bg-green-500 flex items-center justify-center">
-                                                                <CheckCircle className="h-4 w-4 text-white" />
-                                                            </div>
-                                                        </div>
-                                                    )}
-                                                    {panel.status === "REJECTED" && (
-                                                        <div className="absolute top-2 right-2">
-                                                            <div className="h-6 w-6 rounded-full bg-red-500 flex items-center justify-center">
-                                                                <XCircle className="h-4 w-4 text-white" />
-                                                            </div>
+                                                    {hasImage && (
+                                                        <div className="absolute top-3 right-3">
+                                                            {panel.status === "APPROVED" ? (
+                                                                <div className="h-7 w-7 rounded-lg bg-green-500 flex items-center justify-center shadow-lg">
+                                                                    <CheckCircle className="h-4 w-4 text-white" />
+                                                                </div>
+                                                            ) : panel.status === "REJECTED" ? (
+                                                                <div className="h-7 w-7 rounded-lg bg-red-500 flex items-center justify-center shadow-lg">
+                                                                    <XCircle className="h-4 w-4 text-white" />
+                                                                </div>
+                                                            ) : (
+                                                                <div className="h-7 w-7 rounded-lg bg-blue-500 flex items-center justify-center shadow-lg">
+                                                                    <CheckCircle className="h-4 w-4 text-white" />
+                                                                </div>
+                                                            )}
                                                         </div>
                                                     )}
                                                 </div>
 
                                                 {/* Panel info */}
-                                                <CardContent className="p-4">
-                                                    <p className="text-sm line-clamp-2 mb-2">{panel.action}</p>
+                                                <CardContent className="p-4 space-y-2">
+                                                    <p className="text-sm font-medium line-clamp-2 leading-snug">{panel.action}</p>
                                                     {panel.dialogue && (
                                                         <p className="text-xs text-muted-foreground italic line-clamp-1">
                                                             "{panel.dialogue}"
                                                         </p>
                                                     )}
-                                                    {panel.status && (
-                                                        <Badge variant="outline" className="mt-2 text-xs">
-                                                            {statusConfig.label}
-                                                        </Badge>
-                                                    )}
+                                                    <div className="flex items-center gap-2 pt-2 border-t">
+                                                        {hasImage ? (
+                                                            <Badge variant="outline" className="text-xs">
+                                                                <CheckCircle className="h-3 w-3 mr-1" />
+                                                                已生成
+                                                            </Badge>
+                                                        ) : (
+                                                            <Badge variant="outline" className="text-xs">
+                                                                <Clock className="h-3 w-3 mr-1" />
+                                                                待生成
+                                                            </Badge>
+                                                        )}
+                                                        {panel.status && statusConfig && (
+                                                            <Badge variant="secondary" className="text-xs">
+                                                                {statusConfig.label}
+                                                            </Badge>
+                                                        )}
+                                                    </div>
                                                 </CardContent>
                                             </Card>
                                         );

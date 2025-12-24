@@ -2,10 +2,11 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { Button, Card, CardHeader, CardTitle, CardDescription, CardContent, Badge, ToastContainer, useToast } from "@/components/ui";
+import { Button, Card, CardHeader, CardTitle, CardDescription, CardContent, Badge, ToastContainer, useToast, Skeleton } from "@/components/ui";
 import { Header, Sidebar, PageContainer, PageHeader, Breadcrumb } from "@/components/layout";
-import { Download, Loader2, FileImage, FileText, Smartphone, Check, BookText, Users, LayoutGrid, Wand2 } from "lucide-react";
+import { Download, Loader2, FileImage, FileText, Smartphone, Check, BookText, Users, LayoutGrid, Wand2, Maximize2, ChevronLeft, ChevronRight, X } from "lucide-react";
 import { EXPORT_FORMATS } from "@/lib/constants";
+import { cn } from "@/lib/utils";
 
 interface ExportPageProps {
     params: Promise<{ id: string }>;
@@ -18,6 +19,8 @@ export default function ExportPage({ params }: ExportPageProps) {
     const [panels, setPanels] = useState<any[]>([]);
     const [selectedFormat, setSelectedFormat] = useState<string>("webtoon");
     const [isExporting, setIsExporting] = useState(false);
+    const [expandedImage, setExpandedImage] = useState<string | null>(null);
+    const [previewIndex, setPreviewIndex] = useState(0);
     const toast = useToast();
 
     // Resolve params
@@ -37,13 +40,13 @@ export default function ExportPage({ params }: ExportPageProps) {
                 setProject(data);
                 setPanels(data.panels?.filter((p: any) => p.imageUrl) || []);
             } catch (err) {
-                console.error("Failed to fetch project:", err);
+                toast.error("加载项目失败");
             } finally {
                 setIsLoading(false);
             }
         }
         fetchProject();
-    }, [projectId]);
+    }, [projectId, toast]);
 
     async function handleExport() {
         if (panels.length === 0) {
@@ -76,11 +79,18 @@ export default function ExportPage({ params }: ExportPageProps) {
 
             toast.success(`导出完成！共 ${result.panelCount} 个分镜`);
         } catch (err) {
-            console.error("Export error:", err);
             toast.error("导出过程中出现错误，请稍后重试");
         } finally {
             setIsExporting(false);
         }
+    }
+
+    function handlePrevious() {
+        setPreviewIndex((prev) => (prev > 0 ? prev - 1 : panels.length - 1));
+    }
+
+    function handleNext() {
+        setPreviewIndex((prev) => (prev < panels.length - 1 ? prev + 1 : 0));
     }
 
     const formatIcons: Record<string, typeof FileImage> = {
@@ -166,42 +176,63 @@ export default function ExportPage({ params }: ExportPageProps) {
                                 icon={Download}
                             />
 
+                            {/* Summary card */}
+                            {panels.length > 0 && (
+                                <Card className="mb-6">
+                                    <CardContent className="py-4">
+                                        <div className="flex items-center justify-between">
+                                            <div className="flex items-center gap-6">
+                                                <div>
+                                                    <div className="text-2xl font-bold text-primary">{panels.length}</div>
+                                                    <div className="text-xs text-muted-foreground">可导出分镜</div>
+                                                </div>
+                                                <div className="h-12 w-px bg-border" />
+                                                <div>
+                                                    <div className="text-2xl font-bold">{panels.filter(p => p.dialogue).length}</div>
+                                                    <div className="text-xs text-muted-foreground">包含台词</div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </CardContent>
+                                </Card>
+                            )}
+
                             <div className="grid gap-8 lg:grid-cols-2">
                                 {/* Format selection */}
                                 <div className="space-y-4">
                                     <h3 className="font-semibold text-lg">选择格式</h3>
                                     {EXPORT_FORMATS.map((format) => {
                                         const Icon = formatIcons[format.value];
+                                        const isSelected = selectedFormat === format.value;
                                         return (
                                             <Card
                                                 key={format.value}
                                                 variant="interactive"
-                                                className={`cursor-pointer transition-all ${
-                                                    selectedFormat === format.value
-                                                        ? "ring-2 ring-primary border-primary"
-                                                        : ""
-                                                }`}
+                                                className={cn(
+                                                    "cursor-pointer transition-all",
+                                                    isSelected && "ring-2 ring-primary border-primary shadow-md"
+                                                )}
                                                 onClick={() => setSelectedFormat(format.value)}
                                             >
-                                                <CardContent className="p-4 flex items-center gap-4">
+                                                <CardContent className="p-5 flex items-center gap-4">
                                                     <div
-                                                        className={`
-                                                        h-12 w-12 rounded-xl flex items-center justify-center transition-colors
-                                                        ${
-                                                            selectedFormat === format.value
-                                                                ? "bg-primary-100 text-primary-600 dark:bg-primary-900 dark:text-primary-400"
+                                                        className={cn(
+                                                            "h-14 w-14 rounded-xl flex items-center justify-center transition-all",
+                                                            isSelected
+                                                                ? "bg-primary text-primary-foreground shadow-lg scale-105"
                                                                 : "bg-muted text-muted-foreground"
-                                                        }
-                                                    `}
+                                                        )}
                                                     >
-                                                        <Icon className="h-6 w-6" />
+                                                        <Icon className="h-7 w-7" />
                                                     </div>
                                                     <div className="flex-1">
-                                                        <div className="font-medium">{format.label}</div>
-                                                        <div className="text-sm text-muted-foreground">{format.description}</div>
+                                                        <div className="font-semibold text-base">{format.label}</div>
+                                                        <div className="text-sm text-muted-foreground mt-0.5">{format.description}</div>
                                                     </div>
-                                                    {selectedFormat === format.value && (
-                                                        <Check className="h-5 w-5 text-primary" />
+                                                    {isSelected && (
+                                                        <div className="h-6 w-6 rounded-full bg-primary flex items-center justify-center">
+                                                            <Check className="h-4 w-4 text-primary-foreground" />
+                                                        </div>
                                                     )}
                                                 </CardContent>
                                             </Card>
@@ -209,7 +240,7 @@ export default function ExportPage({ params }: ExportPageProps) {
                                     })}
 
                                     <Button
-                                        className="w-full mt-4"
+                                        className="w-full mt-6"
                                         size="lg"
                                         onClick={handleExport}
                                         disabled={isExporting || panels.length === 0}
@@ -240,53 +271,69 @@ export default function ExportPage({ params }: ExportPageProps) {
                                     <Card className="overflow-hidden">
                                         <CardContent className="p-0">
                                             {panels.length === 0 ? (
-                                                <div className="py-16 text-center">
-                                                    <div className="h-16 w-16 rounded-full bg-muted flex items-center justify-center mx-auto mb-4">
-                                                        <FileImage className="h-8 w-8 text-muted-foreground" />
+                                                <div className="py-20 text-center">
+                                                    <div className="h-20 w-20 rounded-2xl bg-gradient-to-br from-primary/10 to-accent/10 flex items-center justify-center mx-auto mb-6 ring-1 ring-primary/20">
+                                                        <FileImage className="h-10 w-10 text-primary" />
                                                     </div>
-                                                    <p className="text-muted-foreground">
-                                                        还没有生成的图像
-                                                        <br />
+                                                    <h3 className="text-lg font-semibold mb-2">还没有生成的图像</h3>
+                                                    <p className="text-muted-foreground mb-6 max-w-sm mx-auto">
                                                         请先完成漫画生成
                                                     </p>
                                                 </div>
                                             ) : selectedFormat === "webtoon" ? (
-                                                // Webtoon preview - vertical scroll
-                                                <div className="max-h-[600px] overflow-y-auto">
-                                                    {panels.map((panel, index) => (
-                                                        <div key={panel.id} className="relative">
-                                                            <img
-                                                                src={panel.imageUrl}
-                                                                alt={`Panel ${index + 1}`}
-                                                                className="w-full"
-                                                            />
-                                                            {panel.dialogue && (
-                                                                <div className="absolute bottom-4 left-1/2 -translate-x-1/2 bg-white/90 backdrop-blur-sm text-black px-4 py-2 rounded-full text-sm shadow-lg max-w-[80%] text-center">
-                                                                    {panel.dialogue}
+                                                // Webtoon preview - vertical scroll with navigation
+                                                <div className="relative">
+                                                    <div className="max-h-[600px] overflow-y-auto">
+                                                        {panels.map((panel, index) => (
+                                                            <div key={panel.id} className="relative group">
+                                                                <img
+                                                                    src={panel.imageUrl}
+                                                                    alt={`Panel ${index + 1}`}
+                                                                    className="w-full"
+                                                                />
+                                                                {panel.dialogue && (
+                                                                    <div className="absolute bottom-4 left-1/2 -translate-x-1/2 bg-white/95 backdrop-blur-sm text-black px-4 py-2 rounded-full text-sm shadow-xl max-w-[80%] text-center font-medium">
+                                                                        {panel.dialogue}
+                                                                    </div>
+                                                                )}
+                                                                <div className="absolute top-4 left-4 bg-black/70 backdrop-blur-sm text-white px-3 py-1 rounded-lg text-xs font-medium">
+                                                                    分镜 {index + 1}
                                                                 </div>
-                                                            )}
-                                                        </div>
-                                                    ))}
+                                                            </div>
+                                                        ))}
+                                                    </div>
                                                 </div>
                                             ) : (
-                                                // Grid preview for PNG/PDF
-                                                <div className="p-4 grid grid-cols-2 gap-2">
-                                                    {panels.slice(0, 8).map((panel, index) => (
-                                                        <div key={panel.id} className="aspect-[4/3] relative rounded-lg overflow-hidden">
-                                                            <img
-                                                                src={panel.imageUrl}
-                                                                alt={`Panel ${index + 1}`}
-                                                                className="w-full h-full object-cover"
-                                                            />
-                                                            <div className="absolute top-1 right-1 bg-black/50 text-white text-xs px-1.5 py-0.5 rounded">
-                                                                {index + 1}
+                                                // Grid preview for PNG/PDF with expand
+                                                <div className="p-4">
+                                                    <div className="grid grid-cols-2 gap-3 mb-4">
+                                                        {panels.slice(0, 8).map((panel, index) => (
+                                                            <div
+                                                                key={panel.id}
+                                                                className="aspect-[4/3] relative rounded-lg overflow-hidden group cursor-pointer"
+                                                                onClick={() => setExpandedImage(panel.imageUrl)}
+                                                            >
+                                                                <img
+                                                                    src={panel.imageUrl}
+                                                                    alt={`Panel ${index + 1}`}
+                                                                    className="w-full h-full object-cover transition-transform group-hover:scale-105"
+                                                                />
+                                                                <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors" />
+                                                                <div className="absolute top-2 right-2 bg-black/70 backdrop-blur-sm text-white text-xs px-2 py-1 rounded font-medium">
+                                                                    {index + 1}
+                                                                </div>
+                                                                <div className="absolute bottom-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                                                                    <div className="bg-white/90 backdrop-blur-sm p-1.5 rounded-lg">
+                                                                        <Maximize2 className="h-4 w-4 text-foreground" />
+                                                                    </div>
+                                                                </div>
                                                             </div>
-                                                        </div>
-                                                    ))}
+                                                        ))}
+                                                    </div>
                                                     {panels.length > 8 && (
-                                                        <div className="aspect-[4/3] bg-muted rounded-lg flex items-center justify-center">
-                                                            <Badge variant="secondary">
-                                                                +{panels.length - 8} 更多
+                                                        <div className="text-center pt-2 border-t">
+                                                            <Badge variant="secondary" className="text-sm">
+                                                                还有 {panels.length - 8} 个分镜
                                                             </Badge>
                                                         </div>
                                                     )}
@@ -295,10 +342,15 @@ export default function ExportPage({ params }: ExportPageProps) {
                                         </CardContent>
                                     </Card>
 
-                                    <div className="mt-4 text-center">
-                                        <Badge variant="outline" className="text-sm">
+                                    <div className="mt-4 flex items-center justify-center gap-4">
+                                        <Badge variant="outline" className="text-sm px-4 py-1.5">
                                             共 {panels.length} 个分镜
                                         </Badge>
+                                        {selectedFormat !== "webtoon" && panels.length > 0 && (
+                                            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                                                <span>点击预览图可放大查看</span>
+                                            </div>
+                                        )}
                                     </div>
                                 </div>
                             </div>
@@ -306,6 +358,55 @@ export default function ExportPage({ params }: ExportPageProps) {
                     </div>
                 </main>
             </div>
+
+            {/* Expanded image modal */}
+            {expandedImage && (
+                <div
+                    className="fixed inset-0 z-50 bg-black/90 flex items-center justify-center p-4"
+                    onClick={() => setExpandedImage(null)}
+                >
+                    <div className="relative max-w-7xl max-h-full">
+                        <img
+                            src={expandedImage}
+                            alt="Expanded panel"
+                            className="max-w-full max-h-[90vh] object-contain rounded-lg"
+                            onClick={(e) => e.stopPropagation()}
+                        />
+                        <button
+                            onClick={() => setExpandedImage(null)}
+                            className="absolute top-4 right-4 h-10 w-10 rounded-full bg-white/10 backdrop-blur-sm hover:bg-white/20 flex items-center justify-center transition-colors"
+                        >
+                            <X className="h-5 w-5 text-white" />
+                        </button>
+                        {panels.length > 1 && (
+                            <>
+                                <button
+                                    onClick={(e) => {
+                                        e.stopPropagation();
+                                        const currentIndex = panels.findIndex(p => p.imageUrl === expandedImage);
+                                        const prevIndex = currentIndex > 0 ? currentIndex - 1 : panels.length - 1;
+                                        setExpandedImage(panels[prevIndex].imageUrl);
+                                    }}
+                                    className="absolute left-4 top-1/2 -translate-y-1/2 h-12 w-12 rounded-full bg-white/10 backdrop-blur-sm hover:bg-white/20 flex items-center justify-center transition-colors"
+                                >
+                                    <ChevronLeft className="h-6 w-6 text-white" />
+                                </button>
+                                <button
+                                    onClick={(e) => {
+                                        e.stopPropagation();
+                                        const currentIndex = panels.findIndex(p => p.imageUrl === expandedImage);
+                                        const nextIndex = currentIndex < panels.length - 1 ? currentIndex + 1 : 0;
+                                        setExpandedImage(panels[nextIndex].imageUrl);
+                                    }}
+                                    className="absolute right-4 top-1/2 -translate-y-1/2 h-12 w-12 rounded-full bg-white/10 backdrop-blur-sm hover:bg-white/20 flex items-center justify-center transition-colors"
+                                >
+                                    <ChevronRight className="h-6 w-6 text-white" />
+                                </button>
+                            </>
+                        )}
+                    </div>
+                </div>
+            )}
         </div>
     );
 }
