@@ -7,6 +7,7 @@ import { Header, Sidebar, PageContainer, PageHeader, Breadcrumb } from "@/compon
 import { Download, Loader2, FileImage, FileText, Smartphone, Check, BookText, Users, LayoutGrid, Wand2, Maximize2, ChevronLeft, ChevronRight, X } from "lucide-react";
 import { EXPORT_FORMATS } from "@/lib/constants";
 import { cn } from "@/lib/utils";
+import { getEntityNavigationSteps } from "@/lib/navigation";
 
 interface ExportPageProps {
     params: Promise<{ id: string }>;
@@ -102,48 +103,7 @@ export default function ExportPage({ params }: ExportPageProps) {
         );
     }
 
-    const sidebarSteps = [
-        {
-            id: "story",
-            title: "故事输入",
-            description: "输入故事文本",
-            icon: "BookText" as const,
-            href: `/projects/${projectId}/story`,
-            status: "completed" as const,
-        },
-        {
-            id: "characters",
-            title: "角色确认",
-            description: "生成角色母图",
-            icon: "Users" as const,
-            href: `/projects/${projectId}/characters`,
-            status: "completed" as const,
-        },
-        {
-            id: "storyboard",
-            title: "分镜编辑",
-            description: "调整分镜设置",
-            icon: "LayoutGrid" as const,
-            href: `/projects/${projectId}/storyboard`,
-            status: "completed" as const,
-        },
-        {
-            id: "generate",
-            title: "生成漫画",
-            description: "开始生成",
-            icon: "Wand2" as const,
-            href: `/projects/${projectId}/generate`,
-            status: "completed" as const,
-        },
-        {
-            id: "export",
-            title: "导出",
-            description: "下载作品",
-            icon: "Download" as const,
-            href: `/projects/${projectId}/export`,
-            status: "current" as const,
-        },
-    ];
+    const sidebarSteps = getEntityNavigationSteps(projectId, project || {});
 
     return (
         <div className="min-h-screen bg-background flex flex-col">

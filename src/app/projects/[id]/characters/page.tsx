@@ -5,8 +5,10 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Button, Card, CardHeader, CardTitle, CardDescription, CardContent, Badge, ToastContainer, useToast } from "@/components/ui";
 import { Header, Sidebar, PageContainer, PageHeader, Breadcrumb } from "@/components/layout";
+import { NextStepSuggestion } from "@/components/project";
 import { Users, Loader2, Check, Wand2, AlertCircle, BookText, LayoutGrid, Sparkles, Download, Maximize2, ChevronDown, ChevronUp, X, ChevronLeft, ChevronRight, Zap } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { getEntityNavigationSteps } from "@/lib/navigation";
 
 interface CharactersPageProps {
     params: Promise<{ id: string }>;
@@ -189,7 +191,7 @@ export default function CharactersPage({ params }: CharactersPageProps) {
     }
 
     function handleContinue() {
-        router.push(`/projects/${projectId}/storyboard`);
+        router.push(`/projects/${projectId}/panels`);
     }
 
     function toggleInfo(characterId: string) {
@@ -211,48 +213,7 @@ export default function CharactersPage({ params }: CharactersPageProps) {
     const confirmedCount = characters.filter((c: any) => c.referenceImage?.isConfirmed).length;
     const allConfirmed = characters.length > 0 && characters.every((c: any) => c.referenceImage?.isConfirmed);
 
-    const sidebarSteps = [
-        {
-            id: "story",
-            title: "故事输入",
-            description: "输入故事文本",
-            icon: "BookText" as const,
-            href: `/projects/${projectId}/story`,
-            status: "completed" as const,
-        },
-        {
-            id: "characters",
-            title: "角色确认",
-            description: "生成角色母图",
-            icon: "Users" as const,
-            href: `/projects/${projectId}/characters`,
-            status: allConfirmed ? ("completed" as const) : ("current" as const),
-        },
-        {
-            id: "storyboard",
-            title: "分镜编辑",
-            description: "调整分镜设置",
-            icon: "LayoutGrid" as const,
-            href: `/projects/${projectId}/storyboard`,
-            status: allConfirmed ? ("pending" as const) : ("disabled" as const),
-        },
-        {
-            id: "generate",
-            title: "生成漫画",
-            description: "开始生成",
-            icon: "Sparkles" as const,
-            href: `/projects/${projectId}/generate`,
-            status: "disabled" as const,
-        },
-        {
-            id: "export",
-            title: "导出",
-            description: "下载作品",
-            icon: "Download" as const,
-            href: `/projects/${projectId}/export`,
-            status: "disabled" as const,
-        },
-    ];
+    const sidebarSteps = getEntityNavigationSteps(projectId, project || {});
 
     return (
         <div className="min-h-screen bg-background flex flex-col">
@@ -275,17 +236,17 @@ export default function CharactersPage({ params }: CharactersPageProps) {
                             />
 
                             <PageHeader
-                                title="角色确认"
+                                title="角色管理"
                                 description="确认角色设定并生成角色母图，确保后续生成的一致性"
                                 icon={Users}
-                                action={
-                                    allConfirmed && (
-                                        <Button onClick={handleContinue} size="sm">
-                                            继续到分镜编辑
-                                        </Button>
-                                    )
-                                }
                             />
+
+                            {/* Next step suggestion */}
+                            {project && (
+                                <div className="mb-6">
+                                    <NextStepSuggestion projectId={projectId} project={project} />
+                                </div>
+                            )}
 
                             {/* Progress Bar and Batch Actions */}
                             {characters.length > 0 && (

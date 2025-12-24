@@ -4,8 +4,10 @@ import { useState, useEffect, useRef, use } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Textarea, Card, CardHeader, CardTitle, CardDescription, CardContent, Badge, ToastContainer, useToast, Skeleton } from "@/components/ui";
 import { Header, Sidebar, PageContainer, PageHeader, Breadcrumb } from "@/components/layout";
+import { NextStepSuggestion } from "@/components/project";
 import { Sparkles, Loader2, BookOpen, Check, Users, MapPin, ChevronDown, ChevronUp, LayoutGrid, Download, FileText } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { getEntityNavigationSteps } from "@/lib/navigation";
 
 interface StoryPageProps {
     params: Promise<{ id: string }>;
@@ -94,48 +96,7 @@ export default function StoryPage({ params }: StoryPageProps) {
     const recommendedMax = 2000;
     const isRecommendedLength = wordCount >= recommendedMin && wordCount <= recommendedMax;
 
-    const sidebarSteps = [
-        {
-            id: "story",
-            title: "故事输入",
-            description: "输入故事文本",
-            icon: "BookOpen" as const,
-            href: `/projects/${projectId}/story`,
-            status: "current" as const,
-        },
-        {
-            id: "characters",
-            title: "角色确认",
-            description: "生成角色母图",
-            icon: "Users" as const,
-            href: `/projects/${projectId}/characters`,
-            status: parseResult ? ("pending" as const) : ("disabled" as const),
-        },
-        {
-            id: "storyboard",
-            title: "分镜编辑",
-            description: "调整分镜设置",
-            icon: "LayoutGrid" as const,
-            href: `/projects/${projectId}/storyboard`,
-            status: "disabled" as const,
-        },
-        {
-            id: "generate",
-            title: "生成漫画",
-            description: "开始生成",
-            icon: "Sparkles" as const,
-            href: `/projects/${projectId}/generate`,
-            status: "disabled" as const,
-        },
-        {
-            id: "export",
-            title: "导出",
-            description: "下载作品",
-            icon: "Download" as const,
-            href: `/projects/${projectId}/export`,
-            status: "disabled" as const,
-        },
-    ];
+    const sidebarSteps = getEntityNavigationSteps(projectId, project || {});
 
     if (isLoading) {
         return (
@@ -174,6 +135,13 @@ export default function StoryPage({ params }: StoryPageProps) {
                                 description="输入或粘贴你的故事文本，AI 将自动解析为分镜、识别角色和场景"
                                 icon={BookOpen}
                             />
+
+                            {/* Next step suggestion */}
+                            {project && (
+                                <div className="mb-6">
+                                    <NextStepSuggestion projectId={projectId} project={project} />
+                                </div>
+                            )}
 
                             <div className="grid gap-6 lg:grid-cols-2">
                                 {/* Input section */}
