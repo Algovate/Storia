@@ -42,16 +42,19 @@ export default function NewProjectPage() {
     }
 
     return (
-        <div className="min-h-screen bg-gradient-to-b from-background to-muted/20">
+        <div className="min-h-screen bg-background/50 relative">
+            {/* Ambient Background */}
+            <div className="fixed inset-0 -z-10 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-primary/5 via-background to-background pointer-events-none" />
+
             {/* Header */}
-            <header className="border-b bg-background/95 backdrop-blur">
+            <header className="border-b bg-background/80 backdrop-blur-md sticky top-0 z-50 supports-[backdrop-filter]:bg-background/60">
                 <div className="container mx-auto px-4 sm:px-6 lg:px-8">
                     <div className="flex h-16 items-center gap-4">
                         <Link
                             href="/"
-                            className="flex items-center gap-2 text-muted-foreground hover:text-foreground transition-colors"
+                            className="flex items-center gap-2 text-muted-foreground hover:text-foreground transition-colors group"
                         >
-                            <ArrowLeft className="h-4 w-4" />
+                            <ArrowLeft className="h-4 w-4 group-hover:-translate-x-1 transition-transform" />
                             <span>返回</span>
                         </Link>
                     </div>
