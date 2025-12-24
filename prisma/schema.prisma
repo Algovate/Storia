@@ -1,0 +1,144 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// Project status enum - tracks workflow progression
+enum ProjectStatus {
+  INIT        // New project created
+  STORY_READY // Story parsed into scenes
+  REF_READY   // Reference images confirmed
+  GENERATING  // Panels being generated
+  VERIFYING   // Consistency check in progress
+  DONE        // Project complete
+}
+
+// Panel generation status
+enum PanelStatus {
+  PENDING    // Waiting to be generated
+  GENERATING // Currently generating
+  CHECKING   // Similarity check in progress
+  APPROVED   // Passed consistency check
+  REJECTED   // Failed consistency check
+}
+
+// Main project model - represents a comic project
+model Project {
+  id          String        @id @default(cuid())
+  name        String
+  description String?
+  status      ProjectStatus @default(INIT)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  story      Story?
+  characters Character[]
+  panels     Panel[]
+}
+
+// Story content with raw text input
+model Story {
+  id        String   @id @default(cuid())
+  projectId String   @unique
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  rawText   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  scenes Scene[]
+}
+
+// Scene represents a logical segment of the story
+model Scene {
+  id          String   @id @default(cuid())
+  storyId     String
+  story       Story    @relation(fields: [storyId], references: [id], onDelete: Cascade)
+  order       Int
+  description String
+  mood        String?
+  setting     String?
+  createdAt   DateTime @default(now())
+
+  panels Panel[]
+
+  @@index([storyId, order])
+}
+
+// Character with locked visual attributes
+model Character {
+  id          String  @id @default(cuid())
+  projectId   String
+  project     Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  name        String
+  description String?
+  appearance  String  // Locked - physical appearance
+  clothing    String  // Locked - outfit description
+  colors      String  // Locked - JSON color palette
+  personality String? // Not locked - reference only
+  isMain      Boolean @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  referenceImage ReferenceImage?
+
+  @@index([projectId])
+}
+
+// Reference image - the "母图" anchor for consistency
+model ReferenceImage {
+  id          String    @id @default(cuid())
+  characterId String    @unique
+  character   Character @relation(fields: [characterId], references: [id], onDelete: Cascade)
+  imageUrl    String
+  imageData   Bytes?    // Store image data directly
+  isConfirmed Boolean   @default(false)
+  createdAt   DateTime  @default(now())
+}
+
+// Individual comic panel
+model Panel {
+  id              String      @id @default(cuid())
+  projectId       String
+  project         Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  sceneId         String?
+  scene           Scene?      @relation(fields: [sceneId], references: [id])
+  order           Int
+  cameraType      String?     // close-up, medium, wide, etc.
+  action          String      // What's happening in this panel
+  emotion         String?     // Character emotional state
+  dialogue        String?     // Speech bubble content
+  imageUrl        String?
+  imageData       Bytes?      // Store image data directly
+  status          PanelStatus @default(PENDING)
+  previousPanelId String?
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  generations GenerationHistory[]
+
+  @@index([projectId, order])
+  @@index([sceneId])
+}
+
+// Track all generation attempts for a panel
+model GenerationHistory {
+  id              String   @id @default(cuid())
+  panelId         String
+  panel           Panel    @relation(fields: [panelId], references: [id], onDelete: Cascade)
+  attemptNumber   Int
+  imageUrl        String?
+  imageData       Bytes?
+  similarityScore Float?
+  status          String   // SUCCESS, FAILED, RETRY
+  errorMessage    String?
+  createdAt       DateTime @default(now())
+
+  @@index([panelId, attemptNumber])
+}

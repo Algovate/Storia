@@ -1,0 +1,269 @@
+import { GoogleGenerativeAI } from "@google/generative-ai";
+import { GoogleGenAI } from "@google/genai";
+import * as fs from "node:fs";
+import * as path from "node:path";
+
+// Model configuration from environment
+const TEXT_MODEL = process.env.TEXT_MODEL || "gemini-2.0-flash-exp";
+const IMAGE_MODEL = process.env.IMAGE_MODEL || "gemini-2.0-flash-exp";
+
+// Text generation client (for story parsing)
+const genAI = new GoogleGenerativeAI(process.env.LLM_API_KEY || "");
+
+// Image generation client (for Nano Banana)
+const imageAI = new GoogleGenAI({ apiKey: process.env.LLM_API_KEY || "" });
+
+// Get text generation model
+export function getTextModel() {
+  return genAI.getGenerativeModel({ model: TEXT_MODEL });
+}
+
+// Parse story into scenes and panels using Gemini
+export async function parseStory(storyText: string) {
+  const model = getTextModel();
+
+  const prompt = `你是一个专业的漫画编剧。请将以下故事解析为场景和分镜。
+
+故事内容：
+${storyText}
+
+请以 JSON 格式输出，格式如下：
+{
+  "characters": [
+    {
+      "name": "角色名",
+      "description": "角色简介",
+      "appearance": "外貌描述（发型、眼睛、脸型等）",
+      "clothing": "服装描述",
+      "colors": "主要颜色（如：金色头发，蓝色眼睛，白色衣服）"
+    }
+  ],
+  "scenes": [
+    {
+      "description": "场景描述",
+      "mood": "场景氛围（如：温馨、紧张、悲伤）",
+      "setting": "场景地点",
+      "panels": [
+        {
+          "action": "动作描述",
+          "emotion": "角色情绪",
+          "cameraType": "镜头类型（close-up/medium/wide）",
+          "dialogue": "台词（可选）"
+        }
+      ]
+    }
+  ]
+}
+
+要求：
+1. 每个场景 2-5 个分镜
+2. 总分镜数控制在 10-20 格
+3. 保持叙事连贯性
+4. 识别主要角色（isMain: true）
+5. 只输出 JSON，不要其他解释`;
+
+  const result = await model.generateContent(prompt);
+  const response = await result.response;
+  const text = response.text();
+
+  // Extract JSON from response
+  const jsonMatch = text.match(/\{[\s\S]*\}/);
+  if (!jsonMatch) {
+    throw new Error("Failed to parse story: Invalid response format");
+  }
+
+  return JSON.parse(jsonMatch[0]);
+}
+
+// Generate character reference image using Gemini 2.5 Flash Image
+export async function generateReferenceImage(
+  characterName: string,
+  appearance: string,
+  clothing: string,
+  colors: string
+): Promise<{ imageData: string; mimeType: string }> {
+  const prompt = `Create a character reference sheet for a manga/anime style character:
+Name: ${characterName}
+Appearance: ${appearance}
+Clothing: ${clothing}
+Colors: ${colors}
+
+Style: Clean manga/anime character design, front-facing portrait, white background, professional character sheet for animation production. Make it cute and expressive.`;
+
+  try {
+    const response = await imageAI.models.generateContent({
+      model: IMAGE_MODEL,
+      contents: prompt,
+      config: {
+        responseModalities: ["Text", "Image"],
+      },
+    });
+
+    // Extract image from response
+    if (response.candidates && response.candidates[0]?.content?.parts) {
+      for (const part of response.candidates[0].content.parts) {
+        if (part.inlineData) {
+          return {
+            imageData: part.inlineData.data as string,
+            mimeType: part.inlineData.mimeType || "image/png",
+          };
+        }
+      }
+    }
+
+    throw new Error("No image generated in response");
+  } catch (error) {
+    console.error("Image generation failed:", error);
+    throw error;
+  }
+}
+
+// Generate panel image using edit-based approach
+export async function generatePanelImage(
+  action: string,
+  emotion: string | null,
+  cameraType: string | null,
+  dialogue: string | null,
+  characterDescription: string,
+  referenceImageData?: string, // Base64 encoded reference image
+  previousPanelData?: string // Base64 encoded previous panel
+): Promise<{ imageData: string; mimeType: string }> {
+  // Build the prompt
+  let prompt = `Create a manga/comic panel:
+Scene: ${action}
+Character: ${characterDescription}`;
+
+  if (emotion) {
+    prompt += `\nEmotion: ${emotion}`;
+  }
+
+  if (cameraType) {
+    prompt += `\nCamera angle: ${cameraType} shot`;
+  }
+
+  if (dialogue) {
+    prompt += `\nThe character is saying: "${dialogue}"`;
+  }
+
+  prompt += `\n\nStyle: Professional manga panel, clean lines, expressive. Maintain consistency with the reference character design.`;
+
+  try {
+    // Build content array with optional reference images
+    const contents: any[] = [{ text: prompt }];
+
+    // Add reference image for character consistency
+    if (referenceImageData) {
+      contents.push({
+        inlineData: {
+          mimeType: "image/png",
+          data: referenceImageData,
+        },
+      });
+    }
+
+    // Add previous panel for continuity
+    if (previousPanelData) {
+      contents.push({
+        inlineData: {
+          mimeType: "image/png",
+          data: previousPanelData,
+        },
+      });
+    }
+
+    const response = await imageAI.models.generateContent({
+      model: IMAGE_MODEL,
+      contents: contents,
+      config: {
+        responseModalities: ["Text", "Image"],
+      },
+    });
+
+    // Extract image from response
+    if (response.candidates && response.candidates[0]?.content?.parts) {
+      for (const part of response.candidates[0].content.parts) {
+        if (part.inlineData) {
+          return {
+            imageData: part.inlineData.data as string,
+            mimeType: part.inlineData.mimeType || "image/png",
+          };
+        }
+      }
+    }
+
+    throw new Error("No image generated in response");
+  } catch (error) {
+    console.error("Panel generation failed:", error);
+    throw error;
+  }
+}
+
+// Calculate similarity between two images using vision model
+export async function calculateImageSimilarity(
+  image1Data: string,
+  image2Data: string
+): Promise<number> {
+  try {
+    const model = getTextModel();
+
+    const result = await model.generateContent([
+      {
+        inlineData: {
+          mimeType: "image/png",
+          data: image1Data,
+        },
+      },
+      {
+        inlineData: {
+          mimeType: "image/png",
+          data: image2Data,
+        },
+      },
+      {
+        text: `Compare these two images and determine how similar the main character looks between them.
+Consider: face shape, hair style, hair color, eye color, clothing, overall appearance.
+Return ONLY a number between 0.0 and 1.0 where:
+- 1.0 = identical character
+- 0.8+ = very similar, consistent character
+- 0.6-0.8 = somewhat similar
+- <0.6 = different character
+
+Just output the number, nothing else.`,
+      },
+    ]);
+
+    const response = await result.response;
+    const text = response.text().trim();
+    const score = parseFloat(text);
+
+    if (isNaN(score)) {
+      return 0.75; // Default if parsing fails
+    }
+
+    return Math.min(1.0, Math.max(0.0, score));
+  } catch (error) {
+    console.error("Similarity calculation failed:", error);
+    return 0.75; // Default on error
+  }
+}
+
+// Save base64 image to file and return path
+export async function saveImageToFile(
+  imageData: string,
+  filename: string,
+  directory: string = "public/images"
+): Promise<string> {
+  const fullDir = path.join(process.cwd(), directory);
+
+  // Ensure directory exists
+  if (!fs.existsSync(fullDir)) {
+    fs.mkdirSync(fullDir, { recursive: true });
+  }
+
+  const filePath = path.join(fullDir, filename);
+  const buffer = Buffer.from(imageData, "base64");
+  fs.writeFileSync(filePath, buffer);
+
+  // Return URL path
+  return `/${directory.replace("public/", "")}/${filename}`;
+}

@@ -1,0 +1,79 @@
+import { ProjectStatus, PanelStatus } from "@prisma/client";
+
+// Project status display configuration
+export const PROJECT_STATUS_CONFIG: Record<
+    ProjectStatus,
+    { label: string; color: string; description: string }
+> = {
+    INIT: {
+        label: "新建",
+        color: "bg-gray-500",
+        description: "项目已创建，等待输入故事",
+    },
+    STORY_READY: {
+        label: "分镜完成",
+        color: "bg-blue-500",
+        description: "故事已解析为分镜",
+    },
+    REF_READY: {
+        label: "角色就绪",
+        color: "bg-purple-500",
+        description: "角色母图已确认",
+    },
+    GENERATING: {
+        label: "生成中",
+        color: "bg-yellow-500",
+        description: "正在生成漫画格",
+    },
+    VERIFYING: {
+        label: "检测中",
+        color: "bg-orange-500",
+        description: "一致性检测进行中",
+    },
+    DONE: {
+        label: "已完成",
+        color: "bg-green-500",
+        description: "项目已完成",
+    },
+};
+
+// Panel status display configuration
+export const PANEL_STATUS_CONFIG: Record<
+    PanelStatus,
+    { label: string; color: string }
+> = {
+    PENDING: { label: "待生成", color: "bg-gray-400" },
+    GENERATING: { label: "生成中", color: "bg-blue-400" },
+    CHECKING: { label: "检测中", color: "bg-yellow-400" },
+    APPROVED: { label: "已通过", color: "bg-green-400" },
+    REJECTED: { label: "已拒绝", color: "bg-red-400" },
+};
+
+// Camera types for panel composition
+export const CAMERA_TYPES = [
+    { value: "close-up", label: "特写", description: "面部或细节" },
+    { value: "medium", label: "中景", description: "半身" },
+    { value: "wide", label: "远景", description: "全身或场景" },
+    { value: "over-shoulder", label: "过肩", description: "对话场景" },
+    { value: "bird-eye", label: "俯视", description: "从上往下" },
+    { value: "low-angle", label: "仰视", description: "从下往上" },
+] as const;
+
+// Emotion options for characters
+export const EMOTIONS = [
+    { value: "happy", label: "开心", emoji: "😊" },
+    { value: "sad", label: "难过", emoji: "😢" },
+    { value: "angry", label: "生气", emoji: "😠" },
+    { value: "surprised", label: "惊讶", emoji: "😮" },
+    { value: "scared", label: "害怕", emoji: "😨" },
+    { value: "neutral", label: "平静", emoji: "😐" },
+    { value: "determined", label: "坚定", emoji: "💪" },
+    { value: "confused", label: "困惑", emoji: "🤔" },
+] as const;
+
+// Export format options
+export const EXPORT_FORMATS = [
+    { value: "webtoon", label: "Webtoon", description: "纵向连续条漫" },
+    { value: "png", label: "PNG 合集", description: "单独图片打包" },
+    { value: "pdf", label: "PDF", description: "适合打印" },
+] as const;
