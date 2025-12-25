@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, use } from "react";
+import { useState, useEffect, useRef, use } from "react";
 import Link from "next/link";
 import { Button, Card, CardHeader, CardTitle, CardDescription, CardContent, Badge, ToastContainer, useToast, Skeleton } from "@/components/ui";
 import { Header, Sidebar, PageContainer, PageHeader, Breadcrumb } from "@/components/layout";
@@ -23,6 +23,11 @@ export default function ExportPage({ params }: ExportPageProps) {
     const [expandedImage, setExpandedImage] = useState<string | null>(null);
     const [previewIndex, setPreviewIndex] = useState(0);
     const toast = useToast();
+    const toastRef = useRef(toast);
+
+    useEffect(() => {
+        toastRef.current = toast;
+    }, [toast]);
 
     // Fetch project data
     useEffect(() => {
@@ -36,17 +41,17 @@ export default function ExportPage({ params }: ExportPageProps) {
                 setProject(data);
                 setPanels(data.panels?.filter((p: any) => p.imageUrl) || []);
             } catch (err) {
-                toast.error("加载项目失败");
+                toastRef.current.error("加载项目失败");
             } finally {
                 setIsLoading(false);
             }
         }
         fetchProject();
-    }, [projectId, toast]);
+    }, [projectId]);
 
     async function handleExport() {
         if (panels.length === 0) {
-            toast.error("没有可导出的分镜，请先完成漫画生成");
+            toastRef.current.error("没有可导出的分镜，请先完成漫画生成");
             return;
         }
 
@@ -61,7 +66,7 @@ export default function ExportPage({ params }: ExportPageProps) {
 
             if (!res.ok) {
                 const errorData = await res.json();
-                toast.error(`导出失败: ${errorData.error || "未知错误"}`);
+                toastRef.current.error(`导出失败: ${errorData.error || "未知错误"}`);
                 return;
             }
 
@@ -73,9 +78,9 @@ export default function ExportPage({ params }: ExportPageProps) {
                 window.open(result.exportUrl, "_blank");
             }
 
-            toast.success(`导出完成！共 ${result.panelCount} 个分镜`);
+            toastRef.current.success(`导出完成！共 ${result.panelCount} 个分镜`);
         } catch (err) {
-            toast.error("导出过程中出现错误，请稍后重试");
+            toastRef.current.error("导出过程中出现错误，请稍后重试");
         } finally {
             setIsExporting(false);
         }

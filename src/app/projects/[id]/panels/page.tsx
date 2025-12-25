@@ -34,11 +34,26 @@ export default function PanelsPage({ params }: PanelsPageProps) {
     const [startTime, setStartTime] = useState<number | null>(null);
     const toast = useToast();
     const pollingIntervalRef = useRef<NodeJS.Timeout | null>(null);
+    const singlePanelPollIntervalRef = useRef<NodeJS.Timeout | null>(null);
     const toastRef = useRef(toast);
 
     useEffect(() => {
         toastRef.current = toast;
     }, [toast]);
+
+    // Cleanup all intervals on unmount
+    useEffect(() => {
+        return () => {
+            if (pollingIntervalRef.current) {
+                clearInterval(pollingIntervalRef.current);
+                pollingIntervalRef.current = null;
+            }
+            if (singlePanelPollIntervalRef.current) {
+                clearInterval(singlePanelPollIntervalRef.current);
+                singlePanelPollIntervalRef.current = null;
+            }
+        };
+    }, []);
 
     // Fetch project data
     useEffect(() => {
@@ -64,42 +79,57 @@ export default function PanelsPage({ params }: PanelsPageProps) {
 
     // Poll for updates when generating
     useEffect(() => {
-        if (isGenerating && projectId) {
-            pollingIntervalRef.current = setInterval(async () => {
-                try {
-                    const res = await fetch(`/api/projects/${projectId}`);
-                    if (res.ok) {
-                        const data = await res.json();
-                        const newPanels = data.panels || [];
-                        const completedCount = newPanels.filter((p: Panel) => p.imageUrl || p.status === "APPROVED").length;
-                        const totalCount = newPanels.length;
-
-                        setPanels(newPanels);
-                        setProject(data);
-                        setOriginalPanels(JSON.parse(JSON.stringify(newPanels)));
-
-                        if (completedCount === totalCount && totalCount > 0) {
-                            setIsGenerating(false);
-                            if (pollingIntervalRef.current) {
-                                clearInterval(pollingIntervalRef.current);
-                                pollingIntervalRef.current = null;
-                            }
-                            toastRef.current.success(`所有分镜生成完成！共 ${totalCount} 个`);
-                        }
-                    }
-                } catch (err) {
-                    console.error("Failed to poll project:", err);
-                }
-            }, 2000);
-
-            return () => {
-                if (pollingIntervalRef.current) {
-                    clearInterval(pollingIntervalRef.current);
-                    pollingIntervalRef.current = null;
-                }
-            };
+        // Early return if not generating - don't create interval
+        if (!isGenerating || !projectId) {
+            // Clear any existing interval when not generating
+            if (pollingIntervalRef.current) {
+                clearInterval(pollingIntervalRef.current);
+                pollingIntervalRef.current = null;
+            }
+            return;
         }
-    }, [isGenerating, projectId, toast]);
+
+        // Clear any existing interval first
+        if (pollingIntervalRef.current) {
+            clearInterval(pollingIntervalRef.current);
+            pollingIntervalRef.current = null;
+        }
+
+        // Only create interval if generating
+        pollingIntervalRef.current = setInterval(async () => {
+            try {
+                const res = await fetch(`/api/projects/${projectId}`);
+                if (res.ok) {
+                    const data = await res.json();
+                    const newPanels = data.panels || [];
+                    const completedCount = newPanels.filter((p: Panel) => p.imageUrl || p.status === "APPROVED").length;
+                    const totalCount = newPanels.length;
+
+                    setPanels(newPanels);
+                    setProject(data);
+                    setOriginalPanels(JSON.parse(JSON.stringify(newPanels)));
+
+                    if (completedCount === totalCount && totalCount > 0) {
+                        setIsGenerating(false);
+                        if (pollingIntervalRef.current) {
+                            clearInterval(pollingIntervalRef.current);
+                            pollingIntervalRef.current = null;
+                        }
+                        toastRef.current.success(`所有分镜生成完成！共 ${totalCount} 个`);
+                    }
+                }
+            } catch (err) {
+                console.error("Failed to poll project:", err);
+            }
+        }, 2000);
+
+        return () => {
+            if (pollingIntervalRef.current) {
+                clearInterval(pollingIntervalRef.current);
+                pollingIntervalRef.current = null;
+            }
+        };
+    }, [isGenerating, projectId]);
 
     function handlePanelChange(panelId: string, field: string, value: string) {
         setPanels((prev) => prev.map((p) => (p.id === panelId ? { ...p, [field]: value } : p)));
@@ -271,6 +301,12 @@ export default function PanelsPage({ params }: PanelsPageProps) {
     }
 
     async function regenerateSinglePanel(panelId: string) {
+        // Clear any existing single panel polling
+        if (singlePanelPollIntervalRef.current) {
+            clearInterval(singlePanelPollIntervalRef.current);
+            singlePanelPollIntervalRef.current = null;
+        }
+
         setRegeneratingPanel(panelId);
         try {
             const res = await fetch(`/api/projects/${projectId}/panels/generate`, {
@@ -286,7 +322,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
 
             toastRef.current.success("开始重新生成该分镜...");
 
-            const pollInterval = setInterval(async () => {
+            singlePanelPollIntervalRef.current = setInterval(async () => {
                 try {
                     const projectRes = await fetch(`/api/projects/${projectId}`);
                     if (projectRes.ok) {
@@ -296,7 +332,10 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                             setProject(projectData);
                             setPanels(projectData.panels || []);
                             setOriginalPanels(JSON.parse(JSON.stringify(projectData.panels || [])));
-                            clearInterval(pollInterval);
+                            if (singlePanelPollIntervalRef.current) {
+                                clearInterval(singlePanelPollIntervalRef.current);
+                                singlePanelPollIntervalRef.current = null;
+                            }
                             setRegeneratingPanel(null);
                             toastRef.current.success("分镜重新生成完成");
                         }
@@ -306,13 +345,21 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                 }
             }, 2000);
 
+            // Timeout after 60 seconds
             setTimeout(() => {
-                clearInterval(pollInterval);
+                if (singlePanelPollIntervalRef.current) {
+                    clearInterval(singlePanelPollIntervalRef.current);
+                    singlePanelPollIntervalRef.current = null;
+                }
                 setRegeneratingPanel(null);
             }, 60000);
         } catch (err) {
             toastRef.current.error(err instanceof Error ? err.message : "重新生成失败");
             setRegeneratingPanel(null);
+            if (singlePanelPollIntervalRef.current) {
+                clearInterval(singlePanelPollIntervalRef.current);
+                singlePanelPollIntervalRef.current = null;
+            }
         }
     }
 

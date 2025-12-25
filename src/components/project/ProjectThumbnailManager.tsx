@@ -32,6 +32,8 @@ export function ProjectThumbnailManager({
 
     function handleUpdate() {
         onThumbnailUpdated?.();
+        // Refresh server component data to get updated thumbnail
+        // This is necessary for server component pages like project overview
         router.refresh();
     }
 
