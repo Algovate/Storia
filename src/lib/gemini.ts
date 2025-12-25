@@ -55,17 +55,18 @@ ${storyText}
   const response = await genAI.models.generateContent({
     model: TEXT_MODEL,
     contents: prompt,
+    config: {
+      responseMimeType: "application/json",
+    },
   });
 
   const text = response.text || "";
 
-  // Extract JSON from response
-  const jsonMatch = text.match(/\{[\s\S]*\}/);
-  if (!jsonMatch) {
-    throw new Error("Failed to parse story: Invalid response format");
+  if (!text.trim()) {
+    throw new Error("Failed to parse story: Empty response");
   }
 
-  return JSON.parse(jsonMatch[0]);
+  return JSON.parse(text);
 }
 
 // Generate character reference image using Gemini 2.5 Flash Image
