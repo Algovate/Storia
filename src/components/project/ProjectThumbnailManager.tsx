@@ -13,6 +13,7 @@ interface ProjectThumbnailManagerProps {
     project: Project | null;
     panels?: Panel[];
     onThumbnailUpdated?: () => void;
+    readOnly?: boolean;
 }
 
 export function ProjectThumbnailManager({
@@ -20,6 +21,7 @@ export function ProjectThumbnailManager({
     project,
     panels = [],
     onThumbnailUpdated,
+    readOnly = false,
 }: ProjectThumbnailManagerProps) {
     const router = useRouter();
     const [isUploading, setIsUploading] = useState(false);
@@ -117,121 +119,155 @@ export function ProjectThumbnailManager({
         }
     }
 
+    // Read-only mode: only display thumbnail
+    if (readOnly) {
+        return (
+            <Card>
+                <CardHeader className="pb-3">
+                    <CardTitle className="text-base">项目缩略图</CardTitle>
+                </CardHeader>
+                <CardContent className="pt-0">
+                    {project?.thumbnailUrl ? (
+                        <div className="relative w-[120px] h-[90px] rounded-lg overflow-hidden border bg-muted">
+                            <img
+                                src={project.thumbnailUrl}
+                                alt="项目缩略图"
+                                className="w-full h-full object-cover"
+                            />
+                        </div>
+                    ) : (
+                        <div className="w-[120px] h-[90px] rounded-lg border bg-gradient-to-br from-primary/5 via-accent/5 to-primary/5 flex items-center justify-center">
+                            <div className="text-center">
+                                <ImageIcon className="h-6 w-6 text-muted-foreground mx-auto mb-1" />
+                                <p className="text-xs text-muted-foreground">暂无缩略图</p>
+                            </div>
+                        </div>
+                    )}
+                </CardContent>
+            </Card>
+        );
+    }
+
     return (
         <Card>
-            <CardHeader>
-                <CardTitle className="text-lg">项目缩略图</CardTitle>
-                <CardDescription>设置项目在列表中的预览图</CardDescription>
+            <CardHeader className="pb-3">
+                <CardTitle className="text-base">项目缩略图</CardTitle>
+                <CardDescription className="text-xs">设置项目在列表中的预览图</CardDescription>
             </CardHeader>
-            <CardContent className="space-y-4">
-                {/* Current thumbnail preview */}
-                {project?.thumbnailUrl ? (
-                    <div className="relative aspect-video rounded-lg overflow-hidden border bg-muted">
-                        <img
-                            src={project.thumbnailUrl}
-                            alt="项目缩略图"
-                            className="w-full h-full object-cover"
-                        />
-                    </div>
-                ) : (
-                    <div className="aspect-video rounded-lg border bg-gradient-to-br from-primary/5 via-accent/5 to-primary/5 flex items-center justify-center">
-                        <div className="text-center">
-                            <ImageIcon className="h-8 w-8 text-muted-foreground mx-auto mb-2" />
-                            <p className="text-sm text-muted-foreground">暂无缩略图</p>
+            <CardContent className="space-y-3 pt-0">
+                {/* Current thumbnail preview and main actions */}
+                <div className="flex items-start gap-4">
+                    {/* Thumbnail preview - small size */}
+                    {project?.thumbnailUrl ? (
+                        <div className="relative w-[120px] h-[90px] rounded-lg overflow-hidden border bg-muted flex-shrink-0">
+                            <img
+                                src={project.thumbnailUrl}
+                                alt="项目缩略图"
+                                className="w-full h-full object-cover"
+                            />
                         </div>
-                    </div>
-                )}
-
-                {/* Actions */}
-                <div className="space-y-2">
-                    {/* Upload button */}
-                    <div>
-                        <input
-                            ref={fileInputRef}
-                            type="file"
-                            accept="image/*"
-                            onChange={handleFileUpload}
-                            className="hidden"
-                        />
-                        <Button
-                            variant="outline"
-                            onClick={() => fileInputRef.current?.click()}
-                            disabled={isUploading}
-                            className="w-full"
-                        >
-                            {isUploading ? (
-                                <>
-                                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                    上传中...
-                                </>
-                            ) : (
-                                <>
-                                    <Upload className="mr-2 h-4 w-4" />
-                                    {project?.thumbnailUrl ? "替换缩略图" : "上传缩略图"}
-                                </>
-                            )}
-                        </Button>
-                    </div>
-
-                    {/* Set from panel */}
-                    {generatedPanels.length > 0 && (
-                        <div>
-                            <p className="text-sm text-muted-foreground mb-2">从漫画格选择：</p>
-                            <div className="grid grid-cols-3 gap-2 max-h-48 overflow-y-auto">
-                                {generatedPanels.slice(0, 9).map((panel) => (
-                                    <button
-                                        key={panel.id}
-                                        onClick={() => handleSetFromPanel(panel.id)}
-                                        disabled={isSettingFromPanel === panel.id}
-                                        className={cn(
-                                            "relative aspect-video rounded border overflow-hidden group",
-                                            "hover:ring-2 hover:ring-primary transition-all",
-                                            isSettingFromPanel === panel.id && "ring-2 ring-primary"
-                                        )}
-                                    >
-                                        {panel.imageUrl && (
-                                            <img
-                                                src={panel.imageUrl}
-                                                alt={`Panel ${panel.order + 1}`}
-                                                className="w-full h-full object-cover"
-                                            />
-                                        )}
-                                        {isSettingFromPanel === panel.id && (
-                                            <div className="absolute inset-0 bg-primary/20 flex items-center justify-center">
-                                                <Loader2 className="h-6 w-6 animate-spin text-primary" />
-                                            </div>
-                                        )}
-                                        <div className="absolute bottom-1 right-1 bg-black/70 text-white text-xs px-1.5 py-0.5 rounded">
-                                            {panel.order + 1}
-                                        </div>
-                                    </button>
-                                ))}
+                    ) : (
+                        <div className="w-[120px] h-[90px] rounded-lg border bg-gradient-to-br from-primary/5 via-accent/5 to-primary/5 flex items-center justify-center flex-shrink-0">
+                            <div className="text-center">
+                                <ImageIcon className="h-6 w-6 text-muted-foreground mx-auto mb-1" />
+                                <p className="text-xs text-muted-foreground">暂无缩略图</p>
                             </div>
                         </div>
                     )}
 
-                    {/* Delete button */}
-                    {project?.thumbnailUrl && (
-                        <Button
-                            variant="outline"
-                            onClick={handleDelete}
-                            disabled={isDeleting}
-                            className="w-full text-destructive hover:text-destructive"
-                        >
-                            {isDeleting ? (
-                                <>
-                                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                    删除中...
-                                </>
-                            ) : (
-                                <>
-                                    <X className="mr-2 h-4 w-4" />
-                                    删除缩略图
-                                </>
-                            )}
-                        </Button>
-                    )}
+                    {/* Main actions - compact */}
+                    <div className="flex-1 space-y-2 min-w-0">
+                        {/* Upload button */}
+                        <div>
+                            <input
+                                ref={fileInputRef}
+                                type="file"
+                                accept="image/*"
+                                onChange={handleFileUpload}
+                                className="hidden"
+                            />
+                            <Button
+                                variant="outline"
+                                onClick={() => fileInputRef.current?.click()}
+                                disabled={isUploading}
+                                size="sm"
+                                className="w-full"
+                            >
+                                {isUploading ? (
+                                    <>
+                                        <Loader2 className="mr-2 h-3 w-3 animate-spin" />
+                                        上传中...
+                                    </>
+                                ) : (
+                                    <>
+                                        <Upload className="mr-2 h-3 w-3" />
+                                        {project?.thumbnailUrl ? "替换" : "上传"}
+                                    </>
+                                )}
+                            </Button>
+                        </div>
+
+                        {/* Delete button */}
+                        {project?.thumbnailUrl && (
+                            <Button
+                                variant="outline"
+                                onClick={handleDelete}
+                                disabled={isDeleting}
+                                size="sm"
+                                className="w-full text-destructive hover:text-destructive"
+                            >
+                                {isDeleting ? (
+                                    <>
+                                        <Loader2 className="mr-2 h-3 w-3 animate-spin" />
+                                        删除中...
+                                    </>
+                                ) : (
+                                    <>
+                                        <X className="mr-2 h-3 w-3" />
+                                        删除
+                                    </>
+                                )}
+                            </Button>
+                        )}
+                    </div>
                 </div>
+
+                {/* Set from panel */}
+                {generatedPanels.length > 0 && (
+                    <div>
+                        <p className="text-xs text-muted-foreground mb-2">从漫画格选择：</p>
+                        <div className="grid grid-cols-4 gap-1.5 max-h-32 overflow-y-auto">
+                            {generatedPanels.slice(0, 12).map((panel) => (
+                                <button
+                                    key={panel.id}
+                                    onClick={() => handleSetFromPanel(panel.id)}
+                                    disabled={isSettingFromPanel === panel.id}
+                                    className={cn(
+                                        "relative aspect-square rounded border overflow-hidden group",
+                                        "hover:ring-2 hover:ring-primary transition-all",
+                                        isSettingFromPanel === panel.id && "ring-2 ring-primary"
+                                    )}
+                                >
+                                    {panel.imageUrl && (
+                                        <img
+                                            src={panel.imageUrl}
+                                            alt={`Panel ${panel.order + 1}`}
+                                            className="w-full h-full object-cover"
+                                        />
+                                    )}
+                                    {isSettingFromPanel === panel.id && (
+                                        <div className="absolute inset-0 bg-primary/20 flex items-center justify-center">
+                                            <Loader2 className="h-4 w-4 animate-spin text-primary" />
+                                        </div>
+                                    )}
+                                    <div className="absolute bottom-0.5 right-0.5 bg-black/70 text-white text-[10px] px-1 py-0.5 rounded">
+                                        {panel.order + 1}
+                                    </div>
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+                )}
             </CardContent>
         </Card>
     );

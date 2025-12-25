@@ -7,3 +7,5 @@ export { NextStepSuggestion } from "./NextStepSuggestion";
 export { PanelEditCard } from "./PanelEditCard";
 export { PanelGenerateCard } from "./PanelGenerateCard";
 export { ProjectThumbnailManager } from "./ProjectThumbnailManager";
+export { EntityOverviewCard } from "./EntityOverviewCard";
+export { ProjectHeader } from "./ProjectHeader";
