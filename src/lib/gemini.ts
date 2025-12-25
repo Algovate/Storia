@@ -32,8 +32,8 @@ interface ContentPart {
 // Configuration
 // ============================================================================
 
-const DEFAULT_TEXT_MODEL = "gemini-2.0-flash-exp";
-const DEFAULT_IMAGE_MODEL = "gemini-2.0-flash-exp";
+const DEFAULT_TEXT_MODEL = "models/gemini-3-flash-preview";
+const DEFAULT_IMAGE_MODEL = "models/gemini-3-flash-preview";
 export const DEFAULT_SIMILARITY_SCORE = 0.75;
 
 export const MODEL_CONFIG: ModelConfig = {
