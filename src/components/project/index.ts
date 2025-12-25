@@ -6,3 +6,4 @@ export { ProjectActions } from "./ProjectActions";
 export { NextStepSuggestion } from "./NextStepSuggestion";
 export { PanelEditCard } from "./PanelEditCard";
 export { PanelGenerateCard } from "./PanelGenerateCard";
+export { ProjectThumbnailManager } from "./ProjectThumbnailManager";

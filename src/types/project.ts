@@ -9,6 +9,8 @@ export interface Project {
     name: string;
     description: string | null;
     status: ProjectStatus;
+    thumbnailUrl?: string | null;
+    thumbnailData?: Uint8Array | null;
     story?: Story | null;
     characters?: Character[];
     panels?: Panel[];
@@ -57,9 +59,9 @@ export interface Panel {
     projectId: string;
     sceneId: string | null;
     order: number;
-    cameraType: CameraType | null;
+    cameraType: string | null;
     action: string;
-    emotion: Emotion | null;
+    emotion: string | null;
     dialogue: string | null;
     imageUrl: string | null;
     status: PanelStatus;

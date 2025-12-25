@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/db";
-import { generatePanelImage, saveImageToFile, calculateImageSimilarity } from "@/lib/gemini";
+import { generatePanelImage, saveImageToFile, calculateImageSimilarity, generateThumbnail } from "@/lib/gemini";
 import { z } from "zod";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -199,6 +199,44 @@ export async function POST(
                     previousPanelId: previousPanel?.id,
                 },
             });
+
+            // Auto-generate project thumbnail from first approved panel
+            if (status === "APPROVED" && imageUrl && !project.thumbnailUrl) {
+                try {
+                    // Check if this is the first approved panel
+                    const approvedPanelsCount = await prisma.panel.count({
+                        where: {
+                            projectId,
+                            status: "APPROVED",
+                            imageUrl: { not: null },
+                        },
+                    });
+
+                    // Only generate thumbnail for the first approved panel
+                    if (approvedPanelsCount === 1) {
+                        const panelImageData = await loadImageAsBase64(imageUrl);
+                        if (panelImageData) {
+                            const thumbnailFilename = `project_${projectId}.png`;
+                            const thumbnailUrl = await generateThumbnail(
+                                panelImageData,
+                                thumbnailFilename,
+                                "public/images",
+                                400,
+                                300
+                            );
+
+                            // Update project with thumbnail
+                            await prisma.project.update({
+                                where: { id: projectId },
+                                data: { thumbnailUrl },
+                            });
+                        }
+                    }
+                } catch (thumbnailError) {
+                    // Don't fail panel generation if thumbnail generation fails
+                    console.error("Failed to generate project thumbnail:", thumbnailError);
+                }
+            }
 
             // Update previous panel data for next iteration
             if (imageUrl) {

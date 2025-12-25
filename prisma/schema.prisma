@@ -31,12 +31,14 @@ enum PanelStatus {
 
 // Main project model - represents a comic project
 model Project {
-  id          String        @id @default(cuid())
-  name        String
-  description String?
-  status      ProjectStatus @default(INIT)
-  createdAt   DateTime      @default(now())
-  updatedAt   DateTime      @updatedAt
+  id           String        @id @default(cuid())
+  name         String
+  description  String?
+  status       ProjectStatus @default(INIT)
+  thumbnailUrl String?       // Project thumbnail image URL
+  thumbnailData Bytes?       // Optional: store thumbnail data directly
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
 
   story      Story?
   characters Character[]

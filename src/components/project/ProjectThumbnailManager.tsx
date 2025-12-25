@@ -1,0 +1,239 @@
+"use client";
+
+import { useState, useRef } from "react";
+import { useRouter } from "next/navigation";
+import { Button, Card, CardHeader, CardTitle, CardContent, CardDescription } from "@/components/ui";
+import { useToast } from "@/components/ui";
+import { Upload, Image as ImageIcon, X, Loader2, Check } from "lucide-react";
+import type { Project, Panel } from "@/types/project";
+import { cn } from "@/lib/utils";
+
+interface ProjectThumbnailManagerProps {
+    projectId: string;
+    project: Project | null;
+    panels?: Panel[];
+    onThumbnailUpdated?: () => void;
+}
+
+export function ProjectThumbnailManager({
+    projectId,
+    project,
+    panels = [],
+    onThumbnailUpdated,
+}: ProjectThumbnailManagerProps) {
+    const router = useRouter();
+    const [isUploading, setIsUploading] = useState(false);
+    const [isSettingFromPanel, setIsSettingFromPanel] = useState<string | null>(null);
+    const [isDeleting, setIsDeleting] = useState(false);
+    const fileInputRef = useRef<HTMLInputElement>(null);
+    const toast = useToast();
+
+    function handleUpdate() {
+        onThumbnailUpdated?.();
+        router.refresh();
+    }
+
+    const generatedPanels = panels.filter((p) => p.imageUrl && p.status === "APPROVED");
+
+    async function handleFileUpload(event: React.ChangeEvent<HTMLInputElement>) {
+        const file = event.target.files?.[0];
+        if (!file) return;
+
+        if (!file.type.startsWith("image/")) {
+            toast.error("请选择图片文件");
+            return;
+        }
+
+        setIsUploading(true);
+        try {
+            const formData = new FormData();
+            formData.append("file", file);
+
+            const res = await fetch(`/api/projects/${projectId}/thumbnail`, {
+                method: "POST",
+                body: formData,
+            });
+
+            if (!res.ok) {
+                const data = await res.json();
+                throw new Error(data.error || "上传失败");
+            }
+
+            toast.success("缩略图上传成功");
+            handleUpdate();
+        } catch (err) {
+            toast.error(err instanceof Error ? err.message : "上传失败");
+        } finally {
+            setIsUploading(false);
+            if (fileInputRef.current) {
+                fileInputRef.current.value = "";
+            }
+        }
+    }
+
+    async function handleSetFromPanel(panelId: string) {
+        setIsSettingFromPanel(panelId);
+        try {
+            const res = await fetch(`/api/projects/${projectId}/thumbnail`, {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ panelId }),
+            });
+
+            if (!res.ok) {
+                const data = await res.json();
+                throw new Error(data.error || "设置失败");
+            }
+
+            toast.success("已从漫画格设置缩略图");
+            handleUpdate();
+        } catch (err) {
+            toast.error(err instanceof Error ? err.message : "设置失败");
+        } finally {
+            setIsSettingFromPanel(null);
+        }
+    }
+
+    async function handleDelete() {
+        if (!confirm("确定要删除缩略图吗？")) return;
+
+        setIsDeleting(true);
+        try {
+            const res = await fetch(`/api/projects/${projectId}/thumbnail`, {
+                method: "DELETE",
+            });
+
+            if (!res.ok) {
+                const data = await res.json();
+                throw new Error(data.error || "删除失败");
+            }
+
+            toast.success("缩略图已删除");
+            handleUpdate();
+        } catch (err) {
+            toast.error(err instanceof Error ? err.message : "删除失败");
+        } finally {
+            setIsDeleting(false);
+        }
+    }
+
+    return (
+        <Card>
+            <CardHeader>
+                <CardTitle className="text-lg">项目缩略图</CardTitle>
+                <CardDescription>设置项目在列表中的预览图</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+                {/* Current thumbnail preview */}
+                {project?.thumbnailUrl ? (
+                    <div className="relative aspect-video rounded-lg overflow-hidden border bg-muted">
+                        <img
+                            src={project.thumbnailUrl}
+                            alt="项目缩略图"
+                            className="w-full h-full object-cover"
+                        />
+                    </div>
+                ) : (
+                    <div className="aspect-video rounded-lg border bg-gradient-to-br from-primary/5 via-accent/5 to-primary/5 flex items-center justify-center">
+                        <div className="text-center">
+                            <ImageIcon className="h-8 w-8 text-muted-foreground mx-auto mb-2" />
+                            <p className="text-sm text-muted-foreground">暂无缩略图</p>
+                        </div>
+                    </div>
+                )}
+
+                {/* Actions */}
+                <div className="space-y-2">
+                    {/* Upload button */}
+                    <div>
+                        <input
+                            ref={fileInputRef}
+                            type="file"
+                            accept="image/*"
+                            onChange={handleFileUpload}
+                            className="hidden"
+                        />
+                        <Button
+                            variant="outline"
+                            onClick={() => fileInputRef.current?.click()}
+                            disabled={isUploading}
+                            className="w-full"
+                        >
+                            {isUploading ? (
+                                <>
+                                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                    上传中...
+                                </>
+                            ) : (
+                                <>
+                                    <Upload className="mr-2 h-4 w-4" />
+                                    {project?.thumbnailUrl ? "替换缩略图" : "上传缩略图"}
+                                </>
+                            )}
+                        </Button>
+                    </div>
+
+                    {/* Set from panel */}
+                    {generatedPanels.length > 0 && (
+                        <div>
+                            <p className="text-sm text-muted-foreground mb-2">从漫画格选择：</p>
+                            <div className="grid grid-cols-3 gap-2 max-h-48 overflow-y-auto">
+                                {generatedPanels.slice(0, 9).map((panel) => (
+                                    <button
+                                        key={panel.id}
+                                        onClick={() => handleSetFromPanel(panel.id)}
+                                        disabled={isSettingFromPanel === panel.id}
+                                        className={cn(
+                                            "relative aspect-video rounded border overflow-hidden group",
+                                            "hover:ring-2 hover:ring-primary transition-all",
+                                            isSettingFromPanel === panel.id && "ring-2 ring-primary"
+                                        )}
+                                    >
+                                        {panel.imageUrl && (
+                                            <img
+                                                src={panel.imageUrl}
+                                                alt={`Panel ${panel.order + 1}`}
+                                                className="w-full h-full object-cover"
+                                            />
+                                        )}
+                                        {isSettingFromPanel === panel.id && (
+                                            <div className="absolute inset-0 bg-primary/20 flex items-center justify-center">
+                                                <Loader2 className="h-6 w-6 animate-spin text-primary" />
+                                            </div>
+                                        )}
+                                        <div className="absolute bottom-1 right-1 bg-black/70 text-white text-xs px-1.5 py-0.5 rounded">
+                                            {panel.order + 1}
+                                        </div>
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Delete button */}
+                    {project?.thumbnailUrl && (
+                        <Button
+                            variant="outline"
+                            onClick={handleDelete}
+                            disabled={isDeleting}
+                            className="w-full text-destructive hover:text-destructive"
+                        >
+                            {isDeleting ? (
+                                <>
+                                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                    删除中...
+                                </>
+                            ) : (
+                                <>
+                                    <X className="mr-2 h-4 w-4" />
+                                    删除缩略图
+                                </>
+                            )}
+                        </Button>
+                    )}
+                </div>
+            </CardContent>
+        </Card>
+    );
+}
+

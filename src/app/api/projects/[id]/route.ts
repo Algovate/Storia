@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/db";
 import { z } from "zod";
+import * as fs from "node:fs";
+import * as path from "node:path";
 
 const updateProjectSchema = z.object({
     name: z.string().min(1).max(100).optional(),
@@ -99,6 +101,27 @@ export async function DELETE(
 ) {
     try {
         const { id } = await params;
+
+        // Get project to check for thumbnail
+        const project = await prisma.project.findUnique({
+            where: { id },
+            select: { thumbnailUrl: true },
+        });
+
+        // Delete thumbnail file if exists
+        if (project?.thumbnailUrl) {
+            try {
+                if (project.thumbnailUrl.startsWith("/")) {
+                    const filePath = path.join(process.cwd(), "public", project.thumbnailUrl);
+                    if (fs.existsSync(filePath)) {
+                        fs.unlinkSync(filePath);
+                    }
+                }
+            } catch (fileError) {
+                console.error("Failed to delete thumbnail file:", fileError);
+                // Continue with project deletion even if thumbnail deletion fails
+            }
+        }
 
         await prisma.project.delete({
             where: { id },

@@ -3,7 +3,7 @@ import Link from "next/link";
 import prisma from "@/lib/db";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui";
 import { Header, Sidebar, PageContainer, PageHeader, Breadcrumb } from "@/components/layout";
-import { ProjectStatusBadge, ProjectActions, NextStepSuggestion } from "@/components/project";
+import { ProjectStatusBadge, ProjectActions, NextStepSuggestion, ProjectThumbnailManager } from "@/components/project";
 import {
     BookText,
     Users,
@@ -95,6 +95,15 @@ export default async function ProjectPage({ params }: ProjectPageProps) {
                             {/* Next step suggestion */}
                             <div className="mb-8">
                                 <NextStepSuggestion projectId={id} project={project} />
+                            </div>
+
+                            {/* Thumbnail manager */}
+                            <div className="mb-8">
+                                <ProjectThumbnailManager
+                                    projectId={id}
+                                    project={project}
+                                    panels={project.panels}
+                                />
                             </div>
 
                             {/* Entity overview cards */}

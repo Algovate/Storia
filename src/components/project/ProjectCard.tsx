@@ -20,10 +20,23 @@ export function ProjectCard({ project }: ProjectCardProps) {
         <div className="h-full relative group">
             <Link href={`/projects/${project.id}`} className="block h-full">
                 <Card variant="interactive" className="h-full overflow-hidden flex flex-col hover:ring-2 hover:ring-primary/20 transition-all duration-300">
-                    {/* Preview Thumbnail Placeholder */}
-                    <div className="h-32 bg-gradient-to-br from-primary/5 via-accent/5 to-primary/5 group-hover:from-primary/10 group-hover:to-accent/10 transition-colors flex items-center justify-center border-b relative overflow-hidden">
-                        <BookOpen className="h-8 w-8 text-muted-foreground/30 group-hover:text-primary/40 transition-colors relative z-10" />
-                        <div className="absolute inset-0 bg-gradient-to-br from-primary/0 to-primary/5 opacity-0 group-hover:opacity-100 transition-opacity" />
+                    {/* Preview Thumbnail */}
+                    <div className="h-32 border-b relative overflow-hidden bg-gradient-to-br from-primary/5 via-accent/5 to-primary/5">
+                        {project.thumbnailUrl ? (
+                            <>
+                                <img
+                                    src={project.thumbnailUrl}
+                                    alt={project.name}
+                                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                                />
+                                <div className="absolute inset-0 bg-gradient-to-br from-primary/0 to-primary/5 opacity-0 group-hover:opacity-100 transition-opacity" />
+                            </>
+                        ) : (
+                            <div className="h-full w-full flex items-center justify-center group-hover:from-primary/10 group-hover:to-accent/10 transition-colors">
+                                <BookOpen className="h-8 w-8 text-muted-foreground/30 group-hover:text-primary/40 transition-colors relative z-10" />
+                                <div className="absolute inset-0 bg-gradient-to-br from-primary/0 to-primary/5 opacity-0 group-hover:opacity-100 transition-opacity" />
+                            </div>
+                        )}
                     </div>
 
                 <CardHeader className="p-4 pb-2 space-y-2 flex-1">
