@@ -150,7 +150,9 @@ export async function generatePanelImage(
   dialogue: string | null,
   characterDescription: string,
   referenceImageData?: string, // Base64 encoded reference image
-  previousPanelData?: string // Base64 encoded previous panel
+  previousPanelData?: string, // Base64 encoded previous panel
+  actionSemantic?: { category: string; phase: string; intensity: string; camera: string; fx_profile: string } | null,
+  comicMode?: string
 ): Promise<{ imageData: string; mimeType: string }> {
   // Build the prompt
   let prompt = `Create a manga/comic panel:
@@ -161,15 +163,30 @@ Character: ${characterDescription}`;
     prompt += `\nEmotion: ${emotion}`;
   }
 
-  if (cameraType) {
-    prompt += `\nCamera angle: ${cameraType} shot`;
+  // Use actionSemantic camera if available, otherwise use cameraType
+  const effectiveCamera = (actionSemantic && actionSemantic.camera) || cameraType;
+  if (effectiveCamera) {
+    prompt += `\nCamera angle: ${effectiveCamera}`;
   }
 
+  // For dialogue: mention it for expression guidance but don't generate text in image
   if (dialogue) {
-    prompt += `\nThe character is saying: "${dialogue}"`;
+    prompt += `\nThe character is saying: "${dialogue}" (show appropriate facial expression and mouth shape, but DO NOT include any speech bubbles or text in the image)`;
+  }
+
+  // Enhance prompt for Action Comic Mode
+  if (comicMode === "action" && actionSemantic) {
+    prompt += `\n\nAction Comic Mode:
+- Action category: ${actionSemantic.category}
+- Action phase: ${actionSemantic.phase}
+- Intensity: ${actionSemantic.intensity}
+- Recommended camera: ${actionSemantic.camera}
+- Dynamic composition: Emphasize movement and impact
+- High energy: Show power and intensity in the action`;
   }
 
   prompt += `\n\nStyle: Professional manga panel, clean lines, expressive. Maintain consistency with the reference character design.`;
+  prompt += `\nIMPORTANT: Do not include any text, speech bubbles, sound effects, or written dialogue in the image. The image should be clean, showing only the visual elements.`;
 
   try {
     // Build content array with optional reference images

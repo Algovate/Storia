@@ -31,14 +31,16 @@ enum PanelStatus {
 
 // Main project model - represents a comic project
 model Project {
-  id           String        @id @default(cuid())
-  name         String
-  description  String?
-  status       ProjectStatus @default(INIT)
-  thumbnailUrl String?       // Project thumbnail image URL
-  thumbnailData Bytes?       // Optional: store thumbnail data directly
-  createdAt    DateTime      @default(now())
-  updatedAt    DateTime      @updatedAt
+  id                String        @id @default(cuid())
+  name              String
+  description       String?
+  status            ProjectStatus @default(INIT)
+  thumbnailUrl      String?       // Project thumbnail image URL
+  thumbnailData     Bytes?        // Optional: store thumbnail data directly
+  comicMode         String        @default("normal") // "normal" or "action"
+  consistencyProfile String?      // JSON: consistency profile configuration
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
 
   story      Story?
   characters Character[]
@@ -117,10 +119,16 @@ model Panel {
   action          String      // What's happening in this panel
   emotion         String?     // Character emotional state
   dialogue        String?     // Speech bubble content
-  imageUrl        String?
+  imageUrl        String?     // Backward compatibility: main image URL
   imageData       Bytes?      // Store image data directly
   status          PanelStatus @default(PENDING)
   previousPanelId String?
+  // Action Comic Mode fields (optional, only used in Action Mode)
+  actionSemantic  String?     // JSON: { category, phase, intensity, camera, fx_profile }
+  fxConfig        String?     // JSON: [{ type, strength, direction }]
+  sfxConfig       String?     // JSON: { text, style, position }
+  cleanImageUrl   String?     // Original image without text/bubbles/effects (for video export)
+  comicImageUrl   String?     // Final image with FX/SFX/dialogue bubbles (for comic display/export)
   createdAt       DateTime    @default(now())
   updatedAt       DateTime    @updatedAt
 

@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import prisma from "@/lib/db";
-import { Header, Sidebar, PageContainer, Breadcrumb } from "@/components/layout";
-import { NextStepSuggestion, EntityOverviewCard, ProjectHeader } from "@/components/project";
+import { Header, Sidebar, PageContainer } from "@/components/layout";
+import { EntityOverviewCard, ProjectStatusBadge, ProjectActions } from "@/components/project";
 import { BookText, Users, LayoutGrid } from "lucide-react";
 import { PROJECT_STATUS_CONFIG } from "@/lib/constants";
 import { getEntityNavigationSteps } from "@/lib/navigation";
@@ -51,30 +51,28 @@ export default async function ProjectPage({ params }: ProjectPageProps) {
                 <Sidebar projectId={id} steps={sidebarSteps} />
 
                 <main className="flex-1 overflow-y-auto">
-                    <div className="py-8">
+                    <div className="py-4">
                         <PageContainer>
-                            <Breadcrumb
-                                items={[
-                                    { label: "项目", href: "/" },
-                                    { label: project.name },
-                                ]}
-                                className="mb-6"
-                            />
-
-                            <ProjectHeader
-                                projectId={id}
-                                projectName={project.name}
-                                projectDescription={project.description}
-                                projectStatus={project.status}
-                            />
-
-                            {/* Next step suggestion */}
-                            <div className="mb-8">
-                                <NextStepSuggestion projectId={id} project={project} />
+                            {/* Compact header: Project name, description, and actions */}
+                            <div className="mb-4">
+                                <div className="flex items-center justify-between gap-4 flex-wrap">
+                                    <div className="flex items-center gap-3 min-w-0 flex-1">
+                                        <div className="min-w-0 flex-1">
+                                            <h1 className="text-xl font-semibold tracking-tight truncate">{project.name}</h1>
+                                            {project.description && (
+                                                <p className="text-xs text-muted-foreground truncate">{project.description}</p>
+                                            )}
+                                        </div>
+                                    </div>
+                                    <div className="flex items-center gap-2 flex-shrink-0">
+                                        <ProjectStatusBadge status={project.status} />
+                                        <ProjectActions projectId={id} projectName={project.name} />
+                                    </div>
+                                </div>
                             </div>
 
                             {/* Entity overview cards */}
-                            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                                 {/* Story card */}
                                 <EntityOverviewCard
                                     title="故事"

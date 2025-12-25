@@ -1,10 +1,9 @@
 "use client";
 
 import { useState, useEffect, useRef, use } from "react";
-import Link from "next/link";
-import { Button, Card, CardHeader, CardTitle, CardDescription, CardContent, Badge, ToastContainer, useToast, Skeleton } from "@/components/ui";
-import { Header, Sidebar, PageContainer, PageHeader, Breadcrumb } from "@/components/layout";
-import { Download, Loader2, FileImage, FileText, Smartphone, Check, BookText, Users, LayoutGrid, Wand2, Maximize2, ChevronLeft, ChevronRight, X } from "lucide-react";
+import { Button, Card, CardHeader, CardTitle, CardContent, Badge, ToastContainer, useToast } from "@/components/ui";
+import { Header, Sidebar, PageContainer } from "@/components/layout";
+import { Download, Loader2, FileImage, FileText, Smartphone, Maximize2, ChevronLeft, ChevronRight, X, Type } from "lucide-react";
 import { EXPORT_FORMATS } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 import { getEntityNavigationSteps } from "@/lib/navigation";
@@ -19,9 +18,12 @@ export default function ExportPage({ params }: ExportPageProps) {
     const [project, setProject] = useState<any>(null);
     const [panels, setPanels] = useState<any[]>([]);
     const [selectedFormat, setSelectedFormat] = useState<string>("webtoon");
+    const [selectedVersion, setSelectedVersion] = useState<"comic" | "clean">("comic"); // "comic" = with subtitles, "clean" = without
+    const [selectedSubtitleFormat, setSelectedSubtitleFormat] = useState<"png" | "json" | "svg">("png"); // For subtitle layer export
     const [isExporting, setIsExporting] = useState(false);
+    const [isExportingSubtitles, setIsExportingSubtitles] = useState(false);
+    const [subtitleExportProgress, setSubtitleExportProgress] = useState({ current: 0, total: 0 });
     const [expandedImage, setExpandedImage] = useState<string | null>(null);
-    const [previewIndex, setPreviewIndex] = useState(0);
     const toast = useToast();
     const toastRef = useRef(toast);
 
@@ -61,7 +63,7 @@ export default function ExportPage({ params }: ExportPageProps) {
             const res = await fetch(`/api/projects/${projectId}/export`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ format: selectedFormat }),
+                body: JSON.stringify({ format: selectedFormat, version: selectedVersion }),
             });
 
             if (!res.ok) {
@@ -86,19 +88,108 @@ export default function ExportPage({ params }: ExportPageProps) {
         }
     }
 
-    function handlePrevious() {
-        setPreviewIndex((prev) => (prev > 0 ? prev - 1 : panels.length - 1));
-    }
+    async function handleSubtitleExport() {
+        // Filter panels with subtitles
+        const panelsWithSubtitlesToExport = panels.filter((p: any) => 
+            project?.comicMode === "action" ? (p.dialogue || p.sfxConfig) : p.dialogue
+        );
 
-    function handleNext() {
-        setPreviewIndex((prev) => (prev < panels.length - 1 ? prev + 1 : 0));
+        if (panelsWithSubtitlesToExport.length === 0) {
+            toastRef.current.error("没有包含字幕的分镜");
+            return;
+        }
+
+        setIsExportingSubtitles(true);
+        setSubtitleExportProgress({ current: 0, total: panelsWithSubtitlesToExport.length });
+
+        try {
+            const results: Array<{ panelId: string; url?: string; data?: any; error?: string }> = [];
+            const jsonData: any[] = [];
+
+            for (let i = 0; i < panelsWithSubtitlesToExport.length; i++) {
+                const panel = panelsWithSubtitlesToExport[i];
+                setSubtitleExportProgress({ current: i + 1, total: panelsWithSubtitlesToExport.length });
+
+                try {
+                    const res = await fetch(
+                        `/api/projects/${projectId}/panels/${panel.id}/subtitle-layer?format=${selectedSubtitleFormat}`
+                    );
+
+                    if (!res.ok) {
+                        const errorData = await res.json();
+                        results.push({ panelId: panel.id, error: errorData.error || "导出失败" });
+                        continue;
+                    }
+
+                    const data = await res.json();
+
+                    if (selectedSubtitleFormat === "json") {
+                        jsonData.push(data);
+                    } else {
+                        // PNG or SVG - trigger download
+                        if (data.url) {
+                            const link = document.createElement("a");
+                            link.href = data.url;
+                            link.download = `panel_${panel.order + 1}_subtitle_layer.${selectedSubtitleFormat}`;
+                            document.body.appendChild(link);
+                            link.click();
+                            document.body.removeChild(link);
+                            results.push({ panelId: panel.id, url: data.url });
+                        }
+                    }
+                } catch (err) {
+                    results.push({ panelId: panel.id, error: err instanceof Error ? err.message : "导出失败" });
+                }
+
+                // Small delay to avoid overwhelming the server
+                if (i < panelsWithSubtitlesToExport.length - 1) {
+                    await new Promise(resolve => setTimeout(resolve, 100));
+                }
+            }
+
+            // For JSON format, download as single file
+            if (selectedSubtitleFormat === "json" && jsonData.length > 0) {
+                const jsonBlob = new Blob([JSON.stringify(jsonData, null, 2)], { type: "application/json" });
+                const url = URL.createObjectURL(jsonBlob);
+                const link = document.createElement("a");
+                link.href = url;
+                link.download = `${project?.name?.replace(/[^a-zA-Z0-9]/g, "_") || "subtitles"}_layers.json`;
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                URL.revokeObjectURL(url);
+            }
+
+            const successCount = results.filter(r => !r.error).length;
+            const failCount = results.filter(r => r.error).length;
+
+            if (successCount > 0) {
+                toastRef.current.success(
+                    `字幕层导出完成！成功 ${successCount} 个${failCount > 0 ? `，失败 ${failCount} 个` : ""}`
+                );
+            } else {
+                toastRef.current.error("字幕层导出失败");
+            }
+        } catch (err) {
+            toastRef.current.error("导出过程中出现错误，请稍后重试");
+        } finally {
+            setIsExportingSubtitles(false);
+            setSubtitleExportProgress({ current: 0, total: 0 });
+        }
     }
 
     const formatIcons: Record<string, typeof FileImage> = {
         webtoon: Smartphone,
         png: FileImage,
         pdf: FileText,
+        subtitle: Type,
     };
+
+    // Check if subtitle export is available (Action Mode or panels with dialogue)
+    const hasSubtitles = project?.comicMode === "action" || panels.some((p: any) => p.dialogue || p.sfxConfig);
+    const panelsWithSubtitles = panels.filter((p: any) => 
+        project?.comicMode === "action" ? (p.dialogue || p.sfxConfig) : p.dialogue
+    );
 
     if (isLoading) {
         return (
@@ -119,93 +210,170 @@ export default function ExportPage({ params }: ExportPageProps) {
                 <Sidebar projectId={projectId} steps={sidebarSteps} />
 
                 <main className="flex-1 overflow-y-auto">
-                    <div className="py-8">
+                    <div className="py-4">
                         <PageContainer maxWidth="6xl">
-                            <Breadcrumb
-                                items={[
-                                    { label: "项目", href: "/" },
-                                    { label: project?.name || "", href: `/projects/${projectId}` },
-                                    { label: "导出漫画" },
-                                ]}
-                                className="mb-6"
-                            />
-
-                            <PageHeader
-                                title="导出漫画"
-                                description="选择导出格式并下载你的漫画作品"
-                                icon={Download}
-                            />
-
-                            {/* Summary card */}
-                            {panels.length > 0 && (
-                                <Card className="mb-6">
-                                    <CardContent className="py-4">
-                                        <div className="flex items-center justify-between">
-                                            <div className="flex items-center gap-6">
-                                                <div>
-                                                    <div className="text-2xl font-bold text-primary">{panels.length}</div>
-                                                    <div className="text-xs text-muted-foreground">可导出分镜</div>
-                                                </div>
-                                                <div className="h-12 w-px bg-border" />
-                                                <div>
-                                                    <div className="text-2xl font-bold">{panels.filter(p => p.dialogue).length}</div>
-                                                    <div className="text-xs text-muted-foreground">包含台词</div>
-                                                </div>
-                                            </div>
+                            {/* Compact header: Title, description, and stats */}
+                            <div className="mb-4 space-y-3">
+                                <div className="flex items-center gap-3">
+                                    <div className="h-9 w-9 rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0">
+                                        <Download className="h-5 w-5 text-primary" />
+                                    </div>
+                                    <div className="min-w-0 flex-1">
+                                        <h1 className="text-xl font-semibold tracking-tight truncate">导出漫画</h1>
+                                        <p className="text-xs text-muted-foreground truncate">选择导出格式并下载你的漫画作品</p>
+                                    </div>
+                                </div>
+                                
+                                {/* Stats inline with title */}
+                                {panels.length > 0 && (
+                                    <div className="flex items-center gap-4 px-1">
+                                        <div className="flex items-center gap-2">
+                                            <div className="text-lg font-semibold text-primary">{panels.length}</div>
+                                            <div className="text-xs text-muted-foreground">可导出分镜</div>
                                         </div>
-                                    </CardContent>
-                                </Card>
-                            )}
+                                        <div className="h-4 w-px bg-border" />
+                                        <div className="flex items-center gap-2">
+                                            <div className="text-lg font-semibold">{panels.filter(p => p.dialogue).length}</div>
+                                            <div className="text-xs text-muted-foreground">包含台词</div>
+                                        </div>
+                                        {hasSubtitles && (
+                                            <>
+                                                <div className="h-4 w-px bg-border" />
+                                                <div className="flex items-center gap-2">
+                                                    <div className="text-lg font-semibold">{panelsWithSubtitles.length}</div>
+                                                    <div className="text-xs text-muted-foreground">含字幕层</div>
+                                                </div>
+                                            </>
+                                        )}
+                                    </div>
+                                )}
+                            </div>
 
-                            <div className="grid gap-8 lg:grid-cols-2">
-                                {/* Format selection */}
-                                <div className="space-y-4">
-                                    <h3 className="font-semibold text-lg">选择格式</h3>
-                                    {EXPORT_FORMATS.map((format) => {
-                                        const Icon = formatIcons[format.value];
-                                        const isSelected = selectedFormat === format.value;
-                                        return (
-                                            <Card
-                                                key={format.value}
-                                                variant="interactive"
-                                                className={cn(
-                                                    "cursor-pointer transition-all",
-                                                    isSelected && "ring-2 ring-primary border-primary shadow-md"
-                                                )}
-                                                onClick={() => setSelectedFormat(format.value)}
-                                            >
-                                                <CardContent className="p-5 flex items-center gap-4">
-                                                    <div
-                                                        className={cn(
-                                                            "h-14 w-14 rounded-xl flex items-center justify-center transition-all",
-                                                            isSelected
-                                                                ? "bg-primary text-primary-foreground shadow-lg scale-105"
-                                                                : "bg-muted text-muted-foreground"
-                                                        )}
-                                                    >
-                                                        <Icon className="h-7 w-7" />
-                                                    </div>
-                                                    <div className="flex-1">
-                                                        <div className="font-semibold text-base">{format.label}</div>
-                                                        <div className="text-sm text-muted-foreground mt-0.5">{format.description}</div>
-                                                    </div>
-                                                    {isSelected && (
-                                                        <div className="h-6 w-6 rounded-full bg-primary flex items-center justify-center">
-                                                            <Check className="h-4 w-4 text-primary-foreground" />
-                                                        </div>
+                            <div className="space-y-4">
+                                {/* Format selection - compact button group */}
+                                <div className="space-y-3">
+                                    <h3 className="font-semibold text-sm text-muted-foreground">选择导出格式</h3>
+                                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                                        {EXPORT_FORMATS.map((format) => {
+                                            const Icon = formatIcons[format.value];
+                                            const isSelected = selectedFormat === format.value;
+                                            return (
+                                                <Button
+                                                    key={format.value}
+                                                    variant={isSelected ? "default" : "outline"}
+                                                    className={cn(
+                                                        "h-auto py-3 px-4 flex flex-col items-center gap-2 transition-all",
+                                                        isSelected && "shadow-md"
                                                     )}
-                                                </CardContent>
-                                            </Card>
-                                        );
-                                    })}
+                                                    onClick={() => setSelectedFormat(format.value)}
+                                                >
+                                                    <Icon className={cn(
+                                                        "h-5 w-5",
+                                                        isSelected ? "text-primary-foreground" : "text-muted-foreground"
+                                                    )} />
+                                                    <div className="text-xs font-medium">{format.label}</div>
+                                                </Button>
+                                            );
+                                        })}
+                                        
+                                        {/* Subtitle layer export option */}
+                                        {hasSubtitles && (
+                                            <Button
+                                                variant={selectedFormat === "subtitle" ? "default" : "outline"}
+                                                className={cn(
+                                                    "h-auto py-3 px-4 flex flex-col items-center gap-2 transition-all",
+                                                    selectedFormat === "subtitle" && "shadow-md"
+                                                )}
+                                                onClick={() => setSelectedFormat("subtitle")}
+                                            >
+                                                <Type className={cn(
+                                                    "h-5 w-5",
+                                                    selectedFormat === "subtitle" ? "text-primary-foreground" : "text-muted-foreground"
+                                                )} />
+                                                <div className="text-xs font-medium">字幕层</div>
+                                            </Button>
+                                        )}
+                                    </div>
+                                </div>
 
+                                {/* Subtitle format selection (shown when subtitle is selected) */}
+                                {selectedFormat === "subtitle" && hasSubtitles && (
+                                    <div className="space-y-2 pt-3 border-t">
+                                        <h4 className="font-medium text-xs text-muted-foreground">字幕格式</h4>
+                                        <div className="flex gap-2">
+                                            {(["png", "json", "svg"] as const).map((format) => (
+                                                <Button
+                                                    key={format}
+                                                    variant={selectedSubtitleFormat === format ? "default" : "outline"}
+                                                    size="sm"
+                                                    className="flex-1 h-9"
+                                                    onClick={() => setSelectedSubtitleFormat(format)}
+                                                >
+                                                    <span className="text-xs font-medium">
+                                                        {format === "png" ? "PNG" : format === "json" ? "JSON" : "SVG"}
+                                                    </span>
+                                                </Button>
+                                            ))}
+                                        </div>
+                                        <p className="text-xs text-muted-foreground">
+                                            {selectedSubtitleFormat === "png" ? "透明图片" : selectedSubtitleFormat === "json" ? "数据格式" : "矢量图"} · {panelsWithSubtitles.length} 个分镜
+                                        </p>
+                                    </div>
+                                )}
+
+                                {/* Version selection (only for Action Mode projects, hidden when exporting subtitles) */}
+                                {project?.comicMode === "action" && selectedFormat !== "subtitle" && (
+                                    <div className="space-y-2 pt-3 border-t">
+                                        <h4 className="font-medium text-xs text-muted-foreground">选择版本</h4>
+                                        <div className="flex gap-2">
+                                            <Button
+                                                variant={selectedVersion === "comic" ? "default" : "outline"}
+                                                size="sm"
+                                                className="flex-1 h-9"
+                                                onClick={() => setSelectedVersion("comic")}
+                                            >
+                                                <span className="text-xs font-medium">有字幕</span>
+                                            </Button>
+                                            <Button
+                                                variant={selectedVersion === "clean" ? "default" : "outline"}
+                                                size="sm"
+                                                className="flex-1 h-9"
+                                                onClick={() => setSelectedVersion("clean")}
+                                            >
+                                                <span className="text-xs font-medium">无字幕</span>
+                                            </Button>
+                                        </div>
+                                        <p className="text-xs text-muted-foreground">
+                                            {selectedVersion === "comic" ? "包含对话和特效" : "纯图片，用于视频导出"}
+                                        </p>
+                                    </div>
+                                )}
+
+                                {/* Export button */}
+                                <div className="pt-3 border-t">
                                     <Button
-                                        className="w-full mt-6"
+                                        className="w-full"
                                         size="lg"
-                                        onClick={handleExport}
-                                        disabled={isExporting || panels.length === 0}
+                                        onClick={selectedFormat === "subtitle" ? handleSubtitleExport : handleExport}
+                                        disabled={
+                                            selectedFormat === "subtitle"
+                                                ? isExportingSubtitles || panelsWithSubtitles.length === 0
+                                                : isExporting || panels.length === 0
+                                        }
                                     >
-                                        {isExporting ? (
+                                        {selectedFormat === "subtitle" ? (
+                                            isExportingSubtitles ? (
+                                                <>
+                                                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                                    导出中 ({subtitleExportProgress.current}/{subtitleExportProgress.total})
+                                                </>
+                                            ) : (
+                                                <>
+                                                    <Download className="mr-2 h-4 w-4" />
+                                                    导出字幕层 ({selectedSubtitleFormat.toUpperCase()})
+                                                </>
+                                            )
+                                        ) : isExporting ? (
                                             <>
                                                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                                                 导出中...
@@ -217,33 +385,31 @@ export default function ExportPage({ params }: ExportPageProps) {
                                             </>
                                         )}
                                     </Button>
-
                                     {panels.length === 0 && (
-                                        <p className="text-sm text-muted-foreground text-center mt-2">
+                                        <p className="text-xs text-muted-foreground text-center mt-2">
                                             请先完成漫画生成
                                         </p>
                                     )}
                                 </div>
+                            </div>
 
-                                {/* Preview */}
-                                <div>
-                                    <h3 className="font-semibold text-lg mb-4">预览</h3>
-                                    <Card className="overflow-hidden">
+                            {/* Preview - collapsible */}
+                            {panels.length > 0 && (
+                                <div className="mt-6">
+                                    <Card>
+                                        <CardHeader className="pb-3">
+                                            <div className="flex items-center justify-between">
+                                                <CardTitle className="text-base">预览</CardTitle>
+                                                <Badge variant="secondary" className="text-xs">
+                                                    {panels.length} 个分镜
+                                                </Badge>
+                                            </div>
+                                        </CardHeader>
                                         <CardContent className="p-0">
-                                            {panels.length === 0 ? (
-                                                <div className="py-20 text-center">
-                                                    <div className="h-20 w-20 rounded-2xl bg-gradient-to-br from-primary/10 to-accent/10 flex items-center justify-center mx-auto mb-6 ring-1 ring-primary/20">
-                                                        <FileImage className="h-10 w-10 text-primary" />
-                                                    </div>
-                                                    <h3 className="text-lg font-semibold mb-2">还没有生成的图像</h3>
-                                                    <p className="text-muted-foreground mb-6 max-w-sm mx-auto">
-                                                        请先完成漫画生成
-                                                    </p>
-                                                </div>
-                                            ) : selectedFormat === "webtoon" ? (
+                                            {selectedFormat === "webtoon" ? (
                                                 // Webtoon preview - vertical scroll with navigation
                                                 <div className="relative">
-                                                    <div className="max-h-[600px] overflow-y-auto">
+                                                    <div className="max-h-[500px] overflow-y-auto">
                                                         {panels.map((panel, index) => (
                                                             <div key={panel.id} className="relative group">
                                                                 <img
@@ -252,12 +418,12 @@ export default function ExportPage({ params }: ExportPageProps) {
                                                                     className="w-full"
                                                                 />
                                                                 {panel.dialogue && (
-                                                                    <div className="absolute bottom-4 left-1/2 -translate-x-1/2 bg-white/95 backdrop-blur-sm text-black px-4 py-2 rounded-full text-sm shadow-xl max-w-[80%] text-center font-medium">
+                                                                    <div className="absolute bottom-3 left-1/2 -translate-x-1/2 bg-white/95 backdrop-blur-sm text-black px-3 py-1.5 rounded-full text-xs shadow-xl max-w-[80%] text-center font-medium">
                                                                         {panel.dialogue}
                                                                     </div>
                                                                 )}
-                                                                <div className="absolute top-4 left-4 bg-black/70 backdrop-blur-sm text-white px-3 py-1 rounded-lg text-xs font-medium">
-                                                                    分镜 {index + 1}
+                                                                <div className="absolute top-2 left-2 bg-black/70 backdrop-blur-sm text-white px-2 py-0.5 rounded text-[10px] font-medium">
+                                                                    {index + 1}
                                                                 </div>
                                                             </div>
                                                         ))}
@@ -266,11 +432,11 @@ export default function ExportPage({ params }: ExportPageProps) {
                                             ) : (
                                                 // Grid preview for PNG/PDF with expand
                                                 <div className="p-4">
-                                                    <div className="grid grid-cols-2 gap-3 mb-4">
-                                                        {panels.slice(0, 8).map((panel, index) => (
+                                                    <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+                                                        {panels.slice(0, 12).map((panel, index) => (
                                                             <div
                                                                 key={panel.id}
-                                                                className="aspect-[4/3] relative rounded-lg overflow-hidden group cursor-pointer"
+                                                                className="aspect-[4/3] relative rounded-lg overflow-hidden group cursor-pointer border"
                                                                 onClick={() => setExpandedImage(panel.imageUrl)}
                                                             >
                                                                 <img
@@ -279,41 +445,35 @@ export default function ExportPage({ params }: ExportPageProps) {
                                                                     className="w-full h-full object-cover transition-transform group-hover:scale-105"
                                                                 />
                                                                 <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors" />
-                                                                <div className="absolute top-2 right-2 bg-black/70 backdrop-blur-sm text-white text-xs px-2 py-1 rounded font-medium">
+                                                                <div className="absolute top-1 right-1 bg-black/70 backdrop-blur-sm text-white text-[10px] px-1.5 py-0.5 rounded font-medium">
                                                                     {index + 1}
                                                                 </div>
-                                                                <div className="absolute bottom-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                                                                    <div className="bg-white/90 backdrop-blur-sm p-1.5 rounded-lg">
-                                                                        <Maximize2 className="h-4 w-4 text-foreground" />
+                                                                <div className="absolute bottom-1 right-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                                                                    <div className="bg-white/90 backdrop-blur-sm p-1 rounded">
+                                                                        <Maximize2 className="h-3 w-3 text-foreground" />
                                                                     </div>
                                                                 </div>
                                                             </div>
                                                         ))}
                                                     </div>
-                                                    {panels.length > 8 && (
-                                                        <div className="text-center pt-2 border-t">
-                                                            <Badge variant="secondary" className="text-sm">
-                                                                还有 {panels.length - 8} 个分镜
+                                                    {panels.length > 12 && (
+                                                        <div className="text-center pt-3 mt-3 border-t">
+                                                            <Badge variant="secondary" className="text-xs">
+                                                                还有 {panels.length - 12} 个分镜
                                                             </Badge>
                                                         </div>
+                                                    )}
+                                                    {selectedFormat !== "webtoon" && (
+                                                        <p className="text-xs text-muted-foreground text-center mt-3">
+                                                            点击预览图可放大查看
+                                                        </p>
                                                     )}
                                                 </div>
                                             )}
                                         </CardContent>
                                     </Card>
-
-                                    <div className="mt-4 flex items-center justify-center gap-4">
-                                        <Badge variant="outline" className="text-sm px-4 py-1.5">
-                                            共 {panels.length} 个分镜
-                                        </Badge>
-                                        {selectedFormat !== "webtoon" && panels.length > 0 && (
-                                            <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                                                <span>点击预览图可放大查看</span>
-                                            </div>
-                                        )}
-                                    </div>
                                 </div>
-                            </div>
+                            )}
                         </PageContainer>
                     </div>
                 </main>

@@ -11,6 +11,8 @@ export interface Project {
     status: ProjectStatus;
     thumbnailUrl?: string | null;
     thumbnailData?: Uint8Array | null;
+    comicMode?: string; // "normal" | "action"
+    consistencyProfile?: string | null; // JSON string
     story?: Story | null;
     characters?: Character[];
     panels?: Panel[];
@@ -66,4 +68,10 @@ export interface Panel {
     imageUrl: string | null;
     status: PanelStatus;
     previousPanelId: string | null;
+    // Action Comic Mode fields (optional)
+    actionSemantic?: string | null; // JSON string
+    fxConfig?: string | null; // JSON string
+    sfxConfig?: string | null; // JSON string
+    cleanImageUrl?: string | null;
+    comicImageUrl?: string | null;
 }

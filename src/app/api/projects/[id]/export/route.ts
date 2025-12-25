@@ -11,7 +11,7 @@ export async function POST(
     try {
         const { id: projectId } = await params;
         const body = await request.json();
-        const { format = "webtoon" } = body;
+        const { format = "webtoon", version = "comic" } = body; // version: "comic" | "clean"
 
         // Get project with panels
         const project = await prisma.project.findUnique({
@@ -44,8 +44,20 @@ export async function POST(
             fs.mkdirSync(exportDir, { recursive: true });
         }
 
-        // Collect panel URLs
-        const panelUrls = project.panels.map(p => p.imageUrl).filter(Boolean) as string[];
+        // Collect panel URLs based on version parameter
+        const isActionMode = project.comicMode === "action";
+        const panelUrls = project.panels.map(p => {
+            if (isActionMode && version === "clean") {
+                // For clean version, use cleanImageUrl if available
+                return (p.cleanImageUrl || p.imageUrl || null);
+            } else if (isActionMode && version === "comic") {
+                // For comic version, use comicImageUrl if available
+                return (p.comicImageUrl || p.imageUrl || null);
+            } else {
+                // For Normal Mode, use imageUrl
+                return (p.imageUrl || null);
+            }
+        }).filter(Boolean) as string[];
 
         let exportUrl: string;
         let filename: string;
@@ -62,7 +74,7 @@ export async function POST(
             case "png":
                 // For PNG, create an HTML page with download links for all panels
                 filename = `${project.name.replace(/[^a-zA-Z0-9]/g, "_")}_panels.html`;
-                const pngHtml = generatePngDownloadHtml(project.name, project.panels);
+                const pngHtml = generatePngDownloadHtml(project.name, project.panels, panelUrls);
                 fs.writeFileSync(path.join(exportDir, filename), pngHtml);
                 exportUrl = `/exports/${projectId}/${filename}`;
                 break;
@@ -99,12 +111,16 @@ export async function POST(
 }
 
 function generateWebtoonHtml(title: string, panelUrls: string[], panels: any[]): string {
-    const panelsHtml = panels.map((panel, index) => `
+    const panelsHtml = panels.map((panel, index) => {
+        // Use URL from panelUrls array (which already uses comicImageUrl for Action Mode)
+        const imageUrl = panelUrls[index] || panel.imageUrl;
+        return `
     <div class="panel">
-      <img src="${panel.imageUrl}" alt="Panel ${index + 1}" />
+      <img src="${imageUrl}" alt="Panel ${index + 1}" />
       ${panel.dialogue ? `<div class="dialogue">${panel.dialogue}</div>` : ""}
     </div>
-  `).join("\n");
+  `;
+    }).join("\n");
 
     return `<!DOCTYPE html>
 <html lang="zh">
@@ -172,16 +188,19 @@ function generateWebtoonHtml(title: string, panelUrls: string[], panels: any[]):
 </html>`;
 }
 
-function generatePngDownloadHtml(title: string, panels: any[]): string {
-    const panelsHtml = panels.map((panel, index) => `
+function generatePngDownloadHtml(title: string, panels: any[], panelUrls: string[]): string {
+    const panelsHtml = panels.map((panel, index) => {
+        // Use URL from panelUrls array (which already uses comicImageUrl for Action Mode)
+        const imageUrl = panelUrls[index] || panel.imageUrl;
+        return `
     <div class="panel-item">
       <div class="panel-preview">
-        <img src="${panel.imageUrl}" alt="Panel ${index + 1}" />
+        <img src="${imageUrl}" alt="Panel ${index + 1}" />
       </div>
       <div class="panel-info">
         <h3>分镜 ${index + 1}</h3>
         ${panel.dialogue ? `<p class="dialogue">"${panel.dialogue}"</p>` : ""}
-        <a href="${panel.imageUrl}" download="panel_${index + 1}.png" class="download-btn">
+        <a href="${imageUrl}" download="panel_${index + 1}.png" class="download-btn">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
             <polyline points="7 10 12 15 17 10"></polyline>
@@ -191,7 +210,8 @@ function generatePngDownloadHtml(title: string, panels: any[]): string {
         </a>
       </div>
     </div>
-  `).join("\n");
+  `;
+    }).join("\n");
 
     return `<!DOCTYPE html>
 <html lang="zh">
@@ -340,12 +360,16 @@ function generatePngDownloadHtml(title: string, panels: any[]): string {
 }
 
 function generatePrintableHtml(title: string, panelUrls: string[], panels: any[]): string {
-    const panelsHtml = panels.map((panel, index) => `
+    const panelsHtml = panels.map((panel, index) => {
+        // Use URL from panelUrls array (which already uses comicImageUrl for Action Mode)
+        const imageUrl = panelUrls[index] || panel.imageUrl;
+        return `
     <div class="panel">
-      <img src="${panel.imageUrl}" alt="Panel ${index + 1}" />
+      <img src="${imageUrl}" alt="Panel ${index + 1}" />
       ${panel.dialogue ? `<div class="dialogue">"${panel.dialogue}"</div>` : ""}
     </div>
-  `).join("\n");
+  `;
+    }).join("\n");
 
     return `<!DOCTYPE html>
 <html lang="zh">

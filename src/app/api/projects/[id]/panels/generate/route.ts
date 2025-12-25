@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/db";
 import { generatePanelImage, saveImageToFile, calculateImageSimilarity, generateThumbnail } from "@/lib/gemini";
+import { analyzeActionSemantic } from "@/lib/actionPlanner";
+import { applyComicFX, FXConfig, FXType } from "@/lib/comicFxEngine";
+import { applyTextOverlay, DialogueConfig, SFXConfig } from "@/lib/textOverlay";
+import { getConsistencyProfile } from "@/lib/consistencyProfiles";
 import { z } from "zod";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -11,7 +15,6 @@ const generatePanelSchema = z.object({
 });
 
 const MAX_RETRIES = 3;
-const SIMILARITY_THRESHOLD = 0.7;
 
 // Helper to load image as base64 from URL
 async function loadImageAsBase64(imageUrl: string): Promise<string | undefined> {
@@ -29,6 +32,45 @@ async function loadImageAsBase64(imageUrl: string): Promise<string | undefined> 
     } catch {
         return undefined;
     }
+}
+
+// Helper function to derive FX configuration from action semantic
+function deriveFXFromSemantic(actionSemantic: { fx_profile: string; intensity: string }): FXConfig[] {
+    const fxConfigs: FXConfig[] = [];
+    
+    // Map fx_profile to FX types
+    const fxProfileMap: Record<string, FXType> = {
+        "impact_heavy": "impact_burst",
+        "speed_light": "speed_lines",
+        "explosion_large": "explosion",
+        "energy_glow": "energy_glow",
+    };
+    
+    const fxType = fxProfileMap[actionSemantic.fx_profile] || "impact_burst";
+    
+    // Determine strength based on intensity
+    const strengthMap: Record<string, number> = {
+        "low": 0.4,
+        "medium": 0.7,
+        "high": 1.0,
+    };
+    const strength = strengthMap[actionSemantic.intensity] || 0.7;
+    
+    fxConfigs.push({
+        type: fxType,
+        strength,
+    });
+    
+    // Add speed lines for high intensity actions
+    if (actionSemantic.intensity === "high" && fxType !== "speed_lines") {
+        fxConfigs.push({
+            type: "speed_lines",
+            strength: 0.5,
+            direction: "forward",
+        });
+    }
+    
+    return fxConfigs;
 }
 
 // POST /api/projects/[id]/panels/generate - Generate panel images
@@ -76,6 +118,10 @@ export async function POST(
         // Build character description
         const characterDescription = `${mainCharacter.name}: ${mainCharacter.appearance}. Wearing ${mainCharacter.clothing}. Colors: ${mainCharacter.colors}`;
 
+        // Get comic mode and consistency profile
+        const comicMode = (project.comicMode as string) || "normal";
+        const consistencyProfile = getConsistencyProfile(comicMode);
+
         // Determine panels to generate
         const panelsToGenerate = panelId
             ? project.panels.filter((p) => p.id === panelId)
@@ -117,7 +163,24 @@ export async function POST(
                 previousPanelData = await loadImageAsBase64(previousPanel.imageUrl);
             }
 
+            // Analyze action semantic for Action Mode
+            let actionSemantic = null;
+            if (comicMode === "action") {
+                actionSemantic = await analyzeActionSemantic(panel.action, comicMode);
+                // Save action semantic to panel
+                if (actionSemantic) {
+                    await prisma.panel.update({
+                        where: { id: panel.id },
+                        data: {
+                            actionSemantic: JSON.stringify(actionSemantic),
+                        },
+                    });
+                }
+            }
+
             let imageUrl: string | null = null;
+            let cleanImageUrl: string | null = null;
+            let comicImageUrl: string | null = null;
             let similarityScore = 0;
             let attempts = 0;
             let status = "PENDING";
@@ -135,14 +198,23 @@ export async function POST(
                         panel.dialogue,
                         characterDescription,
                         referenceImageData,
-                        previousPanelData
+                        previousPanelData,
+                        actionSemantic,
+                        comicMode
                     );
 
                     // Save image
-                    const filename = `panel_${panel.id}_${Date.now()}.png`;
-                    imageUrl = await saveImageToFile(result.imageData, filename);
+                    if (comicMode === "action") {
+                        // For Action Mode, save as clean image (will add FX/text later)
+                        const cleanFilename = `panel_${panel.id}_clean_${Date.now()}.png`;
+                        cleanImageUrl = await saveImageToFile(result.imageData, cleanFilename);
+                    } else {
+                        // For Normal Mode, save directly to imageUrl (backward compatibility)
+                        const filename = `panel_${panel.id}_${Date.now()}.png`;
+                        imageUrl = await saveImageToFile(result.imageData, filename);
+                    }
 
-                    // Check similarity with reference (continuity guard)
+                    // Check similarity with reference (continuity guard) using profile threshold
                     if (referenceImageData) {
                         similarityScore = await calculateImageSimilarity(
                             referenceImageData,
@@ -152,21 +224,68 @@ export async function POST(
                         similarityScore = 0.85; // Default if no reference
                     }
 
+                    // Use profile-aware threshold
+                    const similarityThreshold = consistencyProfile.character_similarity_threshold;
+
                     // Record generation attempt
+                    const historyImageUrl = comicMode === "action" ? cleanImageUrl : imageUrl;
                     await prisma.generationHistory.create({
                         data: {
                             panelId: panel.id,
                             attemptNumber: attempts,
-                            imageUrl,
+                            imageUrl: historyImageUrl,
                             similarityScore,
-                            status: similarityScore >= SIMILARITY_THRESHOLD ? "SUCCESS" : "RETRY",
+                            status: similarityScore >= similarityThreshold ? "SUCCESS" : "RETRY",
                         },
                     });
 
-                    if (similarityScore >= SIMILARITY_THRESHOLD) {
+                    if (similarityScore >= similarityThreshold) {
                         status = "APPROVED";
+                        
+                        // Apply post-processing for Action Mode
+                        if (comicMode === "action") {
+                            let processedImageData = result.imageData;
+                            
+                            // 1. Apply Comic FX if configured
+                            const fxConfig: FXConfig[] = panel.fxConfig 
+                                ? JSON.parse(panel.fxConfig) 
+                                : (actionSemantic ? deriveFXFromSemantic(actionSemantic) : []);
+                            
+                            if (fxConfig.length > 0) {
+                                processedImageData = await applyComicFX(processedImageData, fxConfig);
+                                
+                                // Save FX config if not already saved
+                                if (!panel.fxConfig) {
+                                    await prisma.panel.update({
+                                        where: { id: panel.id },
+                                        data: { fxConfig: JSON.stringify(fxConfig) },
+                                    });
+                                }
+                            }
+                            
+                            // 2. Apply dialogue bubble and SFX
+                            const dialogueConfig: DialogueConfig | undefined = panel.dialogue ? {
+                                text: panel.dialogue,
+                                position: "bottom_center",
+                                style: "speech_bubble",
+                            } : undefined;
+                            
+                            const sfxConfig: SFXConfig | undefined = panel.sfxConfig 
+                                ? JSON.parse(panel.sfxConfig) 
+                                : undefined;
+                            
+                            processedImageData = await applyTextOverlay(
+                                processedImageData,
+                                dialogueConfig,
+                                sfxConfig
+                            );
+                            
+                            // 3. Save final comic version
+                            const comicFilename = `panel_${panel.id}_comic_${Date.now()}.png`;
+                            comicImageUrl = await saveImageToFile(processedImageData, comicFilename);
+                        }
                     } else {
-                        console.log(`Panel ${panel.id}: Similarity ${similarityScore} < ${SIMILARITY_THRESHOLD}, retrying...`);
+                        console.log(`Panel ${panel.id}: Similarity ${similarityScore} < ${similarityThreshold}, retrying...`);
                     }
                 } catch (genError) {
                     console.error(`Panel generation attempt ${attempts} failed:`, genError);
@@ -183,7 +302,12 @@ export async function POST(
 
                     // Use placeholder on final failure
                     if (attempts >= MAX_RETRIES) {
-                        imageUrl = `https://picsum.photos/seed/${panel.id}/800/600`;
+                        const placeholderUrl = `https://picsum.photos/seed/${panel.id}/800/600`;
+                        cleanImageUrl = placeholderUrl;
+                        if (comicMode === "action") {
+                            comicImageUrl = placeholderUrl;
+                        }
+                        imageUrl = placeholderUrl;
                         status = "APPROVED"; // Accept placeholder
                         similarityScore = 0.5;
                     }
@@ -191,17 +315,24 @@ export async function POST(
             }
 
             // Update panel with generated image
+            // For Action Mode: use comicImageUrl if available, otherwise cleanImageUrl
+            // For Normal Mode: use imageUrl
+            const finalImageUrl = comicMode === "action" 
+                ? (comicImageUrl || cleanImageUrl) 
+                : imageUrl;
             await prisma.panel.update({
                 where: { id: panel.id },
                 data: {
-                    imageUrl,
+                    imageUrl: finalImageUrl, // Backward compatibility: use comic version for Action Mode, clean for Normal
+                    cleanImageUrl: comicMode === "action" ? cleanImageUrl : null,
+                    comicImageUrl: comicMode === "action" ? comicImageUrl : null,
                     status: status === "APPROVED" ? "APPROVED" : "REJECTED",
                     previousPanelId: previousPanel?.id,
                 },
             });
 
             // Auto-generate project thumbnail from first approved panel
-            if (status === "APPROVED" && imageUrl && !project.thumbnailUrl) {
+            if (status === "APPROVED" && finalImageUrl && !project.thumbnailUrl) {
                 try {
                     // Check if this is the first approved panel
                     const approvedPanelsCount = await prisma.panel.count({
@@ -214,7 +345,7 @@ export async function POST(
 
                     // Only generate thumbnail for the first approved panel
                     if (approvedPanelsCount === 1) {
-                        const panelImageData = await loadImageAsBase64(imageUrl);
+                        const panelImageData = await loadImageAsBase64(finalImageUrl);
                         if (panelImageData) {
                             const thumbnailFilename = `project_${projectId}.png`;
                             const thumbnailUrl = await generateThumbnail(
@@ -238,14 +369,17 @@ export async function POST(
                 }
             }
 
-            // Update previous panel data for next iteration
-            if (imageUrl) {
-                previousPanelData = await loadImageAsBase64(imageUrl);
+            // Update previous panel data for next iteration (use clean version for continuity)
+            const imageForContinuity = comicMode === "action" && cleanImageUrl ? cleanImageUrl : finalImageUrl;
+            if (imageForContinuity) {
+                previousPanelData = await loadImageAsBase64(imageForContinuity);
             }
 
             results.push({
                 panelId: panel.id,
-                imageUrl,
+                imageUrl: finalImageUrl,
+                cleanImageUrl: comicMode === "action" ? cleanImageUrl : undefined,
+                comicImageUrl: comicMode === "action" ? comicImageUrl : undefined,
                 attempts,
                 similarityScore,
                 status,

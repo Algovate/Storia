@@ -13,6 +13,7 @@ export default function NewProjectPage() {
     const [error, setError] = useState<string | null>(null);
     const [name, setName] = useState("");
     const [description, setDescription] = useState("");
+    const [comicMode, setComicMode] = useState<"normal" | "action">("normal");
 
     async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
         e.preventDefault();
@@ -23,7 +24,7 @@ export default function NewProjectPage() {
             const response = await fetch("/api/projects", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ name, description }),
+                body: JSON.stringify({ name, description, comicMode }),
             });
 
             if (!response.ok) {
@@ -111,6 +112,49 @@ export default function NewProjectPage() {
                                         />
                                         <p className="text-xs text-muted-foreground">
                                             {description.length}/500 字符
+                                        </p>
+                                    </div>
+
+                                    <div className="space-y-3">
+                                        <label className="text-sm font-medium">
+                                            漫画模式
+                                        </label>
+                                        <div className="grid grid-cols-2 gap-4">
+                                            <button
+                                                type="button"
+                                                onClick={() => setComicMode("normal")}
+                                                disabled={isLoading}
+                                                className={`p-4 rounded-lg border-2 text-left transition-all ${
+                                                    comicMode === "normal"
+                                                        ? "border-primary bg-primary/5"
+                                                        : "border-border hover:border-primary/50"
+                                                }`}
+                                            >
+                                                <div className="font-medium mb-1">普通模式</div>
+                                                <div className="text-sm text-muted-foreground">
+                                                    适合日常叙事、生活向、轻剧情内容
+                                                </div>
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => setComicMode("action")}
+                                                disabled={isLoading}
+                                                className={`p-4 rounded-lg border-2 text-left transition-all ${
+                                                    comicMode === "action"
+                                                        ? "border-primary bg-primary/5"
+                                                        : "border-border hover:border-primary/50"
+                                                }`}
+                                            >
+                                                <div className="font-medium mb-1">动作模式</div>
+                                                <div className="text-sm text-muted-foreground">
+                                                    适合机甲、战斗、动作等高表现力漫画
+                                                </div>
+                                            </button>
+                                        </div>
+                                        <p className="text-xs text-muted-foreground">
+                                            {comicMode === "action"
+                                                ? "动作模式将自动添加特效、拟声词和对话气泡，增强动作表现力"
+                                                : "普通模式专注于叙事连贯性和角色一致性"}
                                         </p>
                                     </div>
 

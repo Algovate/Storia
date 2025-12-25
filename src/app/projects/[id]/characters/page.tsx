@@ -4,8 +4,7 @@ import { useState, useEffect, useRef, use } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Button, Card, CardHeader, CardTitle, CardDescription, CardContent, Badge, ToastContainer, useToast } from "@/components/ui";
-import { Header, Sidebar, PageContainer, PageHeader, Breadcrumb } from "@/components/layout";
-import { NextStepSuggestion } from "@/components/project";
+import { Header, Sidebar, PageContainer } from "@/components/layout";
 import { Users, Loader2, Check, Wand2, AlertCircle, BookText, LayoutGrid, Sparkles, Download, Maximize2, ChevronDown, ChevronUp, X, ChevronLeft, ChevronRight, Zap } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { getEntityNavigationSteps } from "@/lib/navigation";
@@ -224,65 +223,55 @@ export default function CharactersPage({ params }: CharactersPageProps) {
                 <Sidebar projectId={projectId} steps={sidebarSteps} />
 
                 <main className="flex-1 overflow-y-auto">
-                    <div className="py-8">
+                    <div className="py-4">
                         <PageContainer maxWidth="6xl">
-                            <Breadcrumb
-                                items={[
-                                    { label: "项目", href: "/" },
-                                    { label: project?.name || "", href: `/projects/${projectId}` },
-                                    { label: "角色确认" },
-                                ]}
-                                className="mb-6"
-                            />
-
-                            <PageHeader
-                                title="角色管理"
-                                description="确认角色设定并生成角色母图，确保后续生成的一致性"
-                                icon={Users}
-                            />
-
-                            {/* Next step suggestion */}
-                            {project && (
-                                <div className="mb-6">
-                                    <NextStepSuggestion projectId={projectId} project={project} />
-                                </div>
-                            )}
-
-                            {/* Progress Bar and Batch Actions */}
-                            {characters.length > 0 && (
-                                <Card className="mb-6">
-                                    <CardContent className="p-4">
-                                        <div className="flex items-center justify-between mb-4">
-                                    <div className="flex-1">
-                                                <div className="flex items-center justify-between mb-2">
-                                                    <span className="text-sm font-medium">确认进度</span>
-                                                    <span className="text-sm text-muted-foreground">
-                                                        {confirmedCount} / {characters.length}
-                                                    </span>
-                                                </div>
-                                                <div className="w-full h-2 bg-muted rounded-full overflow-hidden">
-                                                    <div
-                                                        className="h-full bg-gradient-to-r from-primary to-primary/80 transition-all duration-500 rounded-full"
-                                                        style={{ width: `${(confirmedCount / characters.length) * 100}%` }}
-                                                    />
-                                                </div>
+                            {/* Compact header: Title and description */}
+                            <div className="mb-4 space-y-3">
+                                {/* First row: Title */}
+                                <div className="flex items-center gap-3">
+                                    <div className="h-9 w-9 rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0">
+                                        <Users className="h-5 w-5 text-primary" />
                                     </div>
-                        </div>
-                                        <div className="flex gap-2 pt-2 border-t">
+                                    <div className="min-w-0 flex-1">
+                                        <h1 className="text-xl font-semibold tracking-tight truncate">角色管理</h1>
+                                        <p className="text-xs text-muted-foreground truncate">确认角色设定并生成角色母图，确保后续生成的一致性</p>
+                                    </div>
+                                </div>
+
+                                {/* Second row: Progress and batch actions */}
+                                {characters.length > 0 && (
+                                    <div className="flex items-center gap-4 px-1">
+                                        <div className="flex items-baseline gap-2">
+                                            <span className="text-lg font-bold text-primary">{confirmedCount}</span>
+                                            <span className="text-xs text-muted-foreground">/ {characters.length}</span>
+                                        </div>
+                                        <div className="flex items-center gap-2 flex-1">
+                                            <div className="flex-1 min-w-[100px] h-1.5 bg-muted rounded-full overflow-hidden">
+                                                <div
+                                                    className="h-full bg-gradient-to-r from-primary to-primary/80 transition-all duration-300 rounded-full"
+                                                    style={{ width: `${(confirmedCount / characters.length) * 100}%` }}
+                                                />
+                                            </div>
+                                            <span className="text-xs font-semibold text-primary min-w-[2.5rem]">
+                                                {Math.round((confirmedCount / characters.length) * 100)}%
+                                            </span>
+                                        </div>
+                                        <div className="flex items-center gap-2 flex-shrink-0">
                                             <Button
                                                 variant="outline"
                                                 size="sm"
                                                 onClick={handleBatchGenerate}
                                                 disabled={isBatchGenerating || characters.every((c: any) => c.referenceImage?.imageUrl)}
+                                                className="gap-1.5 h-7"
                                             >
                                                 {isBatchGenerating ? (
                                                     <>
-                                                        <Loader2 className="mr-2 h-3 w-3 animate-spin" />
-                                                        批量生成中...
+                                                        <Loader2 className="h-3 w-3 animate-spin" />
+                                                        生成中...
                                                     </>
                                                 ) : (
                                                     <>
-                                                        <Zap className="mr-2 h-3 w-3" />
+                                                        <Zap className="h-3 w-3" />
                                                         批量生成
                                                     </>
                                                 )}
@@ -292,14 +281,15 @@ export default function CharactersPage({ params }: CharactersPageProps) {
                                                 size="sm"
                                                 onClick={handleBatchConfirm}
                                                 disabled={characters.every((c: any) => !c.referenceImage?.imageUrl || c.referenceImage?.isConfirmed)}
+                                                className="gap-1.5 h-7"
                                             >
-                                                <Check className="mr-2 h-3 w-3" />
+                                                <Check className="h-3 w-3" />
                                                 批量确认
                                             </Button>
                                         </div>
-                                    </CardContent>
-                                </Card>
-                    )}
+                                    </div>
+                                )}
+                            </div>
 
                     {characters.length === 0 ? (
                         <Card>

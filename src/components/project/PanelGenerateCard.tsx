@@ -2,7 +2,6 @@
 
 import { Button, Card, CardContent, Badge } from "@/components/ui";
 import { Loader2, Wand2, RotateCcw, CheckCircle, XCircle, Clock } from "lucide-react";
-import { PANEL_STATUS_CONFIG } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 import type { Panel } from "@/types/project";
 
@@ -12,6 +11,8 @@ interface PanelGenerateCardProps {
     isGenerating: boolean;
     isRegenerating: boolean;
     onRegenerate: () => void;
+    comicMode?: string; // "normal" | "action"
+    showComicVersion?: boolean; // true = show comic version, false = show clean version
 }
 
 export function PanelGenerateCard({
@@ -20,9 +21,18 @@ export function PanelGenerateCard({
     isGenerating,
     isRegenerating,
     onRegenerate,
+    comicMode,
+    showComicVersion = true,
 }: PanelGenerateCardProps) {
-    const statusConfig = PANEL_STATUS_CONFIG[panel.status];
     const hasImage = !!panel.imageUrl;
+    const isActionMode = comicMode === "action";
+    const hasCleanVersion = !!panel.cleanImageUrl;
+    const hasComicVersion = !!panel.comicImageUrl;
+    
+    // Determine which image to display
+    const displayImageUrl = isActionMode && hasCleanVersion && hasComicVersion
+        ? (showComicVersion ? panel.comicImageUrl : panel.cleanImageUrl)
+        : panel.imageUrl;
 
     return (
         <Card
@@ -36,7 +46,7 @@ export function PanelGenerateCard({
                 {hasImage && !isRegenerating ? (
                     <>
                         <img
-                            src={panel.imageUrl!}
+                            src={displayImageUrl!}
                             alt={`Panel ${index + 1}`}
                             className="w-full h-full object-cover"
                         />
@@ -106,43 +116,29 @@ export function PanelGenerateCard({
             {/* Panel info */}
             <CardContent className="p-4 space-y-2">
                 <p className="text-sm font-medium line-clamp-2 leading-snug">{panel.action}</p>
-                {panel.dialogue && (
+                {/* Only show dialogue text if it's not already in the image (Action Mode with comicImageUrl already has dialogue bubbles) */}
+                {panel.dialogue && !(isActionMode && hasComicVersion && showComicVersion) && (
                     <p className="text-xs text-muted-foreground italic line-clamp-1">
                         "{panel.dialogue}"
                     </p>
                 )}
-                <div className="flex items-center justify-between pt-2 border-t">
-                    <div className="flex items-center gap-2">
-                        {hasImage && !isRegenerating ? (
-                            <Badge variant="outline" className="text-xs">
-                                <CheckCircle className="h-3 w-3 mr-1" />
-                                已生成
-                            </Badge>
-                        ) : (
+                {/* Only show status badge for non-image states */}
+                {(!hasImage || isRegenerating) && (
+                    <div className="flex items-center gap-2 pt-2 border-t">
+                        {!hasImage && !isRegenerating && (
                             <Badge variant="outline" className="text-xs">
                                 <Clock className="h-3 w-3 mr-1" />
-                                {isRegenerating ? "重新生成中" : "待生成"}
+                                待生成
                             </Badge>
                         )}
-                        {statusConfig && (
-                            <Badge variant="secondary" className="text-xs">
-                                {statusConfig.label}
+                        {isRegenerating && (
+                            <Badge variant="outline" className="text-xs">
+                                <Clock className="h-3 w-3 mr-1" />
+                                重新生成中
                             </Badge>
                         )}
                     </div>
-                    {hasImage && !isRegenerating && (
-                        <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={onRegenerate}
-                            disabled={isRegenerating || isGenerating}
-                            className="h-6 text-xs"
-                        >
-                            <RotateCcw className="h-3 w-3 mr-1" />
-                            重新生成
-                        </Button>
-                    )}
-                </div>
+                )}
             </CardContent>
         </Card>
     );

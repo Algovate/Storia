@@ -3,8 +3,7 @@
 import { useState, useEffect, useRef, use } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Textarea, Card, CardHeader, CardTitle, CardDescription, CardContent, Badge, ToastContainer, useToast, Skeleton } from "@/components/ui";
-import { Header, Sidebar, PageContainer, PageHeader, Breadcrumb } from "@/components/layout";
-import { NextStepSuggestion } from "@/components/project";
+import { Header, Sidebar, PageContainer } from "@/components/layout";
 import { Sparkles, Loader2, BookOpen, Check, Users, MapPin, ChevronDown, ChevronUp, LayoutGrid, Download, FileText } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { getEntityNavigationSteps } from "@/lib/navigation";
@@ -119,31 +118,22 @@ export default function StoryPage({ params }: StoryPageProps) {
                 <Sidebar projectId={projectId} steps={sidebarSteps} />
 
                 <main className="flex-1 overflow-y-auto">
-                    <div className="py-8">
+                    <div className="py-4">
                         <PageContainer maxWidth="6xl">
-                            <Breadcrumb
-                                items={[
-                                    { label: "项目", href: "/" },
-                                    { label: project?.name || "", href: `/projects/${projectId}` },
-                                    { label: "故事输入" },
-                                ]}
-                                className="mb-6"
-                            />
-
-                            <PageHeader
-                                title="故事输入"
-                                description="输入或粘贴你的故事文本，AI 将自动解析为分镜、识别角色和场景"
-                                icon={BookOpen}
-                            />
-
-                            {/* Next step suggestion */}
-                            {project && (
-                                <div className="mb-6">
-                                    <NextStepSuggestion projectId={projectId} project={project} />
+                            {/* Compact header: Title and description */}
+                            <div className="mb-4">
+                                <div className="flex items-center gap-3">
+                                    <div className="h-9 w-9 rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0">
+                                        <BookOpen className="h-5 w-5 text-primary" />
+                                    </div>
+                                    <div className="min-w-0 flex-1">
+                                        <h1 className="text-xl font-semibold tracking-tight truncate">故事输入</h1>
+                                        <p className="text-xs text-muted-foreground truncate">输入或粘贴你的故事文本，AI 将自动解析为分镜、识别角色和场景</p>
+                                    </div>
                                 </div>
-                            )}
+                            </div>
 
-                            <div className="grid gap-6 lg:grid-cols-2">
+                            <div className="grid gap-4 lg:grid-cols-2">
                                 {/* Input section */}
                                 <Card className="lg:sticky lg:top-24">
                                     <CardHeader>

@@ -4,9 +4,9 @@ import { useState, useEffect, useRef, use } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Button, Card, CardHeader, CardTitle, CardContent, ToastContainer, useToast } from "@/components/ui";
-import { Header, Sidebar, PageContainer, PageHeader, Breadcrumb } from "@/components/layout";
-import { NextStepSuggestion, PanelEditCard, PanelGenerateCard } from "@/components/project";
-import { LayoutGrid, Loader2, Edit2, BookText, Users, ArrowRight, SaveAll, RotateCcw, AlertTriangle, Wand2, Play, Clock, AlertCircle } from "lucide-react";
+import { Header, Sidebar, PageContainer } from "@/components/layout";
+import { PanelEditCard, PanelGenerateCard } from "@/components/project";
+import { LayoutGrid, Loader2, Edit2, BookText, Users, SaveAll, RotateCcw, AlertTriangle, Wand2, Play, Clock, AlertCircle, Eye, EyeOff } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { getEntityNavigationSteps } from "@/lib/navigation";
 import type { Project, Panel } from "@/types/project";
@@ -32,6 +32,8 @@ export default function PanelsPage({ params }: PanelsPageProps) {
     const [isGenerating, setIsGenerating] = useState(false);
     const [regeneratingPanel, setRegeneratingPanel] = useState<string | null>(null);
     const [startTime, setStartTime] = useState<number | null>(null);
+    // Version toggle state (true = show comic version with subtitles, false = show clean version)
+    const [showComicVersion, setShowComicVersion] = useState(true);
     const toast = useToast();
     const pollingIntervalRef = useRef<NodeJS.Timeout | null>(null);
     const singlePanelPollIntervalRef = useRef<NodeJS.Timeout | null>(null);
@@ -408,51 +410,220 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                 <Sidebar projectId={projectId} steps={sidebarSteps} />
 
                 <main className="flex-1 overflow-y-auto">
-                    <div className="py-8">
+                    <div className="py-4">
                         <PageContainer maxWidth="6xl">
-                            <Breadcrumb
-                                items={[
-                                    { label: "项目", href: "/" },
-                                    { label: project?.name || "", href: `/projects/${projectId}` },
-                                    { label: "漫画格" },
-                                ]}
-                                className="mb-6"
-                            />
-
-                            <PageHeader
-                                title="漫画格管理"
-                                description="编辑分镜设置并生成漫画格图像"
-                                icon={LayoutGrid}
-                            />
-
-                            {/* Next step suggestion */}
-                            <div className="mb-6">
-                                <NextStepSuggestion projectId={projectId} project={project} />
+                            {/* Compact header: Title, description, progress, and controls */}
+                            <div className="mb-4 space-y-3">
+                                {/* First row: Title and controls */}
+                                <div className="flex items-center justify-between gap-4 flex-wrap">
+                                    {/* Left: Icon, title, description */}
+                                    <div className="flex items-center gap-3 min-w-0 flex-1">
+                                        <div className="h-9 w-9 rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0">
+                                            <LayoutGrid className="h-5 w-5 text-primary" />
+                                        </div>
+                                        <div className="min-w-0 flex-1">
+                                            <h1 className="text-xl font-semibold tracking-tight truncate">漫画格管理</h1>
+                                            <p className="text-xs text-muted-foreground truncate">编辑分镜设置并生成漫画格图像</p>
+                                        </div>
                             </div>
 
-                            {/* View mode switcher */}
-                            <Card className="mb-6">
-                                <CardContent className="p-4">
-                                    <div className="flex items-center gap-2">
+                                    {/* Right: View mode switcher and version toggle */}
+                                    <div className="flex items-center gap-2 flex-shrink-0">
+                                        <div className="inline-flex items-center gap-1 bg-muted/50 p-1 rounded-lg">
                                         <Button
-                                            variant={viewMode === "edit" ? "default" : "outline"}
+                                                variant={viewMode === "edit" ? "default" : "ghost"}
                                             onClick={() => setViewMode("edit")}
-                                            className="flex-1"
-                                        >
-                                            <Edit2 className="mr-2 h-4 w-4" />
+                                                size="sm"
+                                                className={cn(
+                                                    "gap-1.5 h-8 px-3",
+                                                    viewMode === "edit" ? "shadow-sm" : ""
+                                                )}
+                                            >
+                                                <Edit2 className="h-3.5 w-3.5" />
                                             分镜编辑
                                         </Button>
                                         <Button
-                                            variant={viewMode === "generate" ? "default" : "outline"}
+                                                variant={viewMode === "generate" ? "default" : "ghost"}
                                             onClick={() => setViewMode("generate")}
-                                            className="flex-1"
-                                        >
-                                            <Wand2 className="mr-2 h-4 w-4" />
+                                                size="sm"
+                                                className={cn(
+                                                    "gap-1.5 h-8 px-3",
+                                                    viewMode === "generate" ? "shadow-sm" : ""
+                                                )}
+                                            >
+                                                <Wand2 className="h-3.5 w-3.5" />
                                             生成漫画
                                         </Button>
                                     </div>
-                                </CardContent>
-                            </Card>
+                                        
+                                        {/* Version toggle (only for Action Mode projects) */}
+                                        {project?.comicMode === "action" && (
+                                            <Button
+                                                variant="outline"
+                                                size="sm"
+                                                onClick={() => setShowComicVersion(!showComicVersion)}
+                                                className="gap-1.5 h-8"
+                                            >
+                                                {showComicVersion ? (
+                                                    <>
+                                                        <EyeOff className="h-3.5 w-3.5" />
+                                                        无字幕
+                                                    </>
+                                                ) : (
+                                                    <>
+                                                        <Eye className="h-3.5 w-3.5" />
+                                                        有字幕
+                                                    </>
+                                                )}
+                                            </Button>
+                                        )}
+
+                                        {/* Re-parse story button */}
+                                        {project?.story?.rawText && (
+                                            <Button
+                                                variant="ghost"
+                                                size="sm"
+                                                onClick={handleRegeneratePanels}
+                                                disabled={isRegenerating}
+                                                className="gap-1.5 h-8 text-muted-foreground hover:text-foreground"
+                                            >
+                                                {isRegenerating ? (
+                                                    <>
+                                                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                                        重新生成中...
+                                                    </>
+                                                ) : (
+                                                    <>
+                                                        <RotateCcw className="h-3.5 w-3.5" />
+                                                        重新解析故事
+                                                    </>
+                                                )}
+                                            </Button>
+                                        )}
+                                    </div>
+                                </div>
+
+                                {/* Second row: Progress bar and metrics */}
+                                {panels.length > 0 && (
+                                    <div className="flex items-center gap-4 px-1">
+                                        {viewMode === "edit" ? (
+                                            <>
+                                                <div className="flex items-baseline gap-2">
+                                                    <span className="text-lg font-bold text-primary">{panels.length}</span>
+                                                    <span className="text-xs text-muted-foreground">总分镜</span>
+                                                </div>
+                                                <div className="flex items-center gap-2 flex-1">
+                                                    <div className="flex-1 min-w-[100px] h-1.5 bg-muted rounded-full overflow-hidden">
+                                                        <div 
+                                                            className="h-full bg-gradient-to-r from-primary to-primary/80 transition-all duration-300 rounded-full"
+                                                            style={{ width: `${completionRate}%` }}
+                                                        />
+                                                    </div>
+                                                    <span className="text-xs font-semibold text-primary min-w-[2.5rem]">{completionRate}%</span>
+                                                </div>
+                                                <div className="flex items-baseline gap-1.5">
+                                                    <span className="text-sm font-semibold">{completedCount}</span>
+                                                    <span className="text-xs text-muted-foreground">已完成</span>
+                                                </div>
+                                                {unsavedCount > 0 && (
+                                                    <>
+                                                        <div className="flex items-baseline gap-1.5">
+                                                            <span className="text-sm font-semibold text-yellow-600 dark:text-yellow-400">{unsavedCount}</span>
+                                                            <span className="text-xs text-muted-foreground">未保存</span>
+                                                        </div>
+                                                        <Button
+                                                            variant="default"
+                                                            onClick={handleBatchSave}
+                                                            disabled={isBatchSaving}
+                                                            size="sm"
+                                                            className="gap-1.5 h-7"
+                                                        >
+                                                            {isBatchSaving ? (
+                                                                <>
+                                                                    <Loader2 className="h-3 w-3 animate-spin" />
+                                                                    保存中...
+                                                                </>
+                                                            ) : (
+                                                                <>
+                                                                    <SaveAll className="h-3 w-3" />
+                                                                    保存所有
+                                                                </>
+                                                            )}
+                                                        </Button>
+                                                    </>
+                                                )}
+                                            </>
+                                        ) : (
+                                            <>
+                                                <div className="flex items-baseline gap-2">
+                                                    <span className="text-lg font-bold text-primary">{generatedCount}</span>
+                                                    <span className="text-xs text-muted-foreground">/ {panels.length}</span>
+                                                </div>
+                                                {isGenerating ? (
+                                                    <>
+                                                        <div className="flex items-center gap-2 flex-1">
+                                                            <div className="flex-1 min-w-[100px] h-1.5 bg-muted rounded-full overflow-hidden relative">
+                                                                <div
+                                                                    className={cn(
+                                                                        "h-full transition-all duration-500 rounded-full",
+                                                                        "bg-gradient-to-r from-primary via-primary/90 to-accent"
+                                                                    )}
+                                                                    style={{ width: `${progress}%` }}
+                                                                />
+                                                                <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/20 to-transparent animate-shimmer" />
+                                                            </div>
+                                                            <span className="text-xs font-semibold text-primary min-w-[2.5rem]">
+                                                                {Math.round(progress)}%
+                                                            </span>
+                                                        </div>
+                                                        <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                                                            <Clock className="h-3 w-3" />
+                                                            <span>{formatElapsedTime(elapsedTime)}</span>
+                                                        </div>
+                                                    </>
+                                                ) : (
+                                                    <>
+                                                        <div className="flex items-center gap-2 flex-1">
+                                                            <div className="flex-1 min-w-[100px] h-1.5 bg-muted rounded-full overflow-hidden">
+                                                                <div 
+                                                                    className="h-full bg-gradient-to-r from-primary to-primary/80 rounded-full"
+                                                                    style={{ width: `${(generatedCount / panels.length) * 100}%` }}
+                                                                />
+                                                            </div>
+                                                            <span className="text-xs font-semibold text-muted-foreground min-w-[2.5rem]">
+                                                                {panels.length > 0 ? Math.round((generatedCount / panels.length) * 100) : 0}%
+                                                            </span>
+                                                        </div>
+                                                    </>
+                                                )}
+                                                <Button
+                                                    onClick={startGeneration}
+                                                    disabled={isGenerating || panels.length === 0}
+                                                    size="sm"
+                                                    className="gap-1.5 h-7"
+                                                >
+                                                    {isGenerating ? (
+                                                        <>
+                                                            <Loader2 className="h-3 w-3 animate-spin" />
+                                                            生成中...
+                                                        </>
+                                                    ) : generatedCount === panels.length && panels.length > 0 ? (
+                                                        <>
+                                                            <RotateCcw className="h-3 w-3" />
+                                                            重新生成
+                                                        </>
+                                                    ) : (
+                                                        <>
+                                                            <Play className="h-3 w-3" />
+                                                            开始生成
+                                                        </>
+                                                    )}
+                                                </Button>
+                                            </>
+                                        )}
+                                    </div>
+                                )}
+                            </div>
 
                             {panels.length === 0 ? (
                                 <Card>
@@ -479,8 +650,8 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                         const hasConfirmedCharacters = project?.characters?.some((c: any) => c.referenceImage?.isConfirmed);
                                         if (!hasConfirmedCharacters) {
                                             return (
-                                                <Card className="mb-6 border-yellow-500/30 bg-yellow-50/50 dark:bg-yellow-900/10">
-                                                    <CardContent className="py-4">
+                                                <Card className="mb-4 border-yellow-500/30 bg-yellow-50/50 dark:bg-yellow-900/10">
+                                                    <CardContent className="py-3">
                                                         <div className="flex items-start gap-3">
                                                             <AlertTriangle className="h-5 w-5 text-yellow-600 dark:text-yellow-400 shrink-0 mt-0.5" />
                                                             <div className="flex-1">
@@ -505,89 +676,6 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                         return null;
                                     })()}
 
-                                    {/* Summary bar */}
-                                    <Card className="mb-6">
-                                        <CardContent className="py-4">
-                                            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-                                                <div className="flex items-center gap-6 flex-wrap">
-                                                    <div>
-                                                        <div className="text-2xl font-bold text-primary">{panels.length}</div>
-                                                        <div className="text-xs text-muted-foreground">总分镜数</div>
-                                                    </div>
-                                                    <div className="h-12 w-px bg-border" />
-                                                    <div>
-                                                        <div className="text-2xl font-bold">{completedCount}</div>
-                                                        <div className="text-xs text-muted-foreground">已完成设置</div>
-                                                    </div>
-                                                    <div className="h-12 w-px bg-border" />
-                                                    <div>
-                                                        <div className="text-2xl font-bold">{completionRate}%</div>
-                                                        <div className="text-xs text-muted-foreground">完成度</div>
-                                                    </div>
-                                                    {unsavedCount > 0 && (
-                                                        <>
-                                                            <div className="h-12 w-px bg-border" />
-                                                            <div>
-                                                                <div className="text-2xl font-bold text-yellow-600 dark:text-yellow-400">
-                                                                    {unsavedCount}
-                                                                </div>
-                                                                <div className="text-xs text-muted-foreground">未保存</div>
-                                                            </div>
-                                                        </>
-                                                    )}
-                                                </div>
-                                                <div className="flex items-center gap-2">
-                                                    {unsavedCount > 0 && (
-                                                        <Button
-                                                            variant="outline"
-                                                            onClick={handleBatchSave}
-                                                            disabled={isBatchSaving}
-                                                            size="lg"
-                                                        >
-                                                            {isBatchSaving ? (
-                                                                <>
-                                                                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                                                    保存中...
-                                                                </>
-                                                            ) : (
-                                                                <>
-                                                                    <SaveAll className="mr-2 h-4 w-4" />
-                                                                    保存所有更改
-                                                                </>
-                                                            )}
-                                                        </Button>
-                                                    )}
-                                                    <Button onClick={() => setViewMode("generate")} size="lg">
-                                                        <ArrowRight className="mr-2 h-4 w-4" />
-                                                        开始生成
-                                                    </Button>
-                                                </div>
-                                            </div>
-                                            {project?.story?.rawText && (
-                                                <div className="mt-3 pt-3 border-t">
-                                                    <Button
-                                                        variant="ghost"
-                                                        size="sm"
-                                                        onClick={handleRegeneratePanels}
-                                                        disabled={isRegenerating}
-                                                        className="text-muted-foreground hover:text-foreground"
-                                                    >
-                                                        {isRegenerating ? (
-                                                            <>
-                                                                <Loader2 className="mr-2 h-3 w-3 animate-spin" />
-                                                                重新生成中...
-                                                            </>
-                                                        ) : (
-                                                            <>
-                                                                <RotateCcw className="mr-2 h-3 w-3" />
-                                                                重新解析故事（将删除现有分镜）
-                                                            </>
-                                                        )}
-                                                    </Button>
-                                                </div>
-                                            )}
-                                        </CardContent>
-                                    </Card>
 
                                     {/* Panels grid for editing */}
                                     <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
@@ -629,8 +717,8 @@ export default function PanelsPage({ params }: PanelsPageProps) {
 
                                         if (needsRegeneration) {
                                             return (
-                                                <Card className="mb-6 border-yellow-200 dark:border-yellow-800 bg-yellow-50 dark:bg-yellow-900/20">
-                                                    <CardContent className="py-4">
+                                                <Card className="mb-4 border-yellow-200 dark:border-yellow-800 bg-yellow-50 dark:bg-yellow-900/20">
+                                                    <CardContent className="py-3">
                                                         <div className="flex items-start gap-3">
                                                             <AlertCircle className="h-5 w-5 text-yellow-600 dark:text-yellow-400 shrink-0 mt-0.5" />
                                                             <div className="flex-1">
@@ -649,8 +737,8 @@ export default function PanelsPage({ params }: PanelsPageProps) {
 
                                         if (!mainCharacter?.referenceImage?.isConfirmed) {
                                             return (
-                                                <Card className="mb-6 border-yellow-200 dark:border-yellow-800 bg-yellow-50 dark:bg-yellow-900/20">
-                                                    <CardContent className="py-4">
+                                                <Card className="mb-4 border-yellow-200 dark:border-yellow-800 bg-yellow-50 dark:bg-yellow-900/20">
+                                                    <CardContent className="py-3">
                                                         <div className="flex items-start gap-3">
                                                             <AlertCircle className="h-5 w-5 text-yellow-600 dark:text-yellow-400 shrink-0 mt-0.5" />
                                                             <div className="flex-1">
@@ -676,80 +764,6 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                         return null;
                                     })()}
 
-                                    {/* Progress card */}
-                                    <Card className="mb-8">
-                                        <CardContent className="py-6">
-                                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
-                                                <div className="flex items-center gap-6">
-                                                    <div>
-                                                        <div className="text-3xl font-bold mb-1 text-primary">
-                                                            {generatedCount} / {panels.length}
-                                                        </div>
-                                                        <div className="text-sm text-muted-foreground">已完成分镜</div>
-                                                    </div>
-                                                    {isGenerating && startTime && (
-                                                        <>
-                                                            <div className="h-12 w-px bg-border" />
-                                                            <div>
-                                                                <div className="text-lg font-semibold flex items-center gap-2">
-                                                                    <Clock className="h-4 w-4 text-muted-foreground" />
-                                                                    {formatElapsedTime(elapsedTime)}
-                                                                </div>
-                                                                <div className="text-xs text-muted-foreground">已用时</div>
-                                                            </div>
-                                                        </>
-                                                    )}
-                                                </div>
-                                                <Button
-                                                    onClick={startGeneration}
-                                                    disabled={isGenerating || panels.length === 0}
-                                                    size="lg"
-                                                >
-                                                    {isGenerating ? (
-                                                        <>
-                                                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                                            批量生成中...
-                                                        </>
-                                                    ) : generatedCount === panels.length && panels.length > 0 ? (
-                                                        <>
-                                                            <RotateCcw className="mr-2 h-4 w-4" />
-                                                            批量重新生成
-                                                        </>
-                                                    ) : (
-                                                        <>
-                                                            <Play className="mr-2 h-4 w-4" />
-                                                            批量生成所有分镜
-                                                        </>
-                                                    )}
-                                                </Button>
-                                            </div>
-
-                                            {/* Progress bar */}
-                                            <div className="space-y-2">
-                                                <div className="h-4 bg-muted rounded-full overflow-hidden relative">
-                                                    <div
-                                                        className={cn(
-                                                            "h-full transition-all duration-500 rounded-full",
-                                                            "bg-gradient-to-r from-primary via-primary/90 to-accent"
-                                                        )}
-                                                        style={{ width: `${progress}%` }}
-                                                    />
-                                                    {isGenerating && (
-                                                        <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/20 to-transparent animate-shimmer" />
-                                                    )}
-                                                </div>
-                                                <div className="flex items-center justify-between text-xs text-muted-foreground">
-                                                    <span>{Math.round(progress)}% 完成</span>
-                                                    {isGenerating && (
-                                                        <span className="flex items-center gap-1">
-                                                            <Loader2 className="h-3 w-3 animate-spin" />
-                                                            正在生成...
-                                                        </span>
-                                                    )}
-                                                </div>
-                                            </div>
-                                        </CardContent>
-                                    </Card>
 
                                     {/* Panels grid for generation */}
                                     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
@@ -766,6 +780,8 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                                     isGenerating={isGeneratingThis}
                                                     isRegenerating={isRegeneratingThis}
                                                     onRegenerate={() => regenerateSinglePanel(panel.id)}
+                                                    comicMode={project?.comicMode}
+                                                    showComicVersion={showComicVersion}
                                                 />
                                             );
                                         })}
