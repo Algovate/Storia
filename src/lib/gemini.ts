@@ -1,4 +1,3 @@
-import { GoogleGenerativeAI } from "@google/generative-ai";
 import { GoogleGenAI } from "@google/genai";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -8,21 +7,11 @@ import sharp from "sharp";
 const TEXT_MODEL = process.env.TEXT_MODEL || "gemini-2.0-flash-exp";
 const IMAGE_MODEL = process.env.IMAGE_MODEL || "gemini-2.0-flash-exp";
 
-// Text generation client (for story parsing)
-const genAI = new GoogleGenerativeAI(process.env.LLM_API_KEY || "");
-
-// Image generation client (for Nano Banana)
-const imageAI = new GoogleGenAI({ apiKey: process.env.LLM_API_KEY || "" });
-
-// Get text generation model
-export function getTextModel() {
-  return genAI.getGenerativeModel({ model: TEXT_MODEL });
-}
+// Unified Gemini client
+const genAI = new GoogleGenAI({ apiKey: process.env.LLM_API_KEY || "" });
 
 // Parse story into scenes and panels using Gemini
 export async function parseStory(storyText: string) {
-  const model = getTextModel();
-
   const prompt = `你是一个专业的漫画编剧。请将以下故事解析为场景和分镜。
 
 故事内容：
@@ -63,9 +52,12 @@ ${storyText}
 4. 识别主要角色（isMain: true）
 5. 只输出 JSON，不要其他解释`;
 
-  const result = await model.generateContent(prompt);
-  const response = await result.response;
-  const text = response.text();
+  const response = await genAI.models.generateContent({
+    model: TEXT_MODEL,
+    contents: prompt,
+  });
+
+  const text = response.text || "";
 
   // Extract JSON from response
   const jsonMatch = text.match(/\{[\s\S]*\}/);
@@ -123,7 +115,7 @@ Style: Clean manga/anime character design, front-facing portrait, white backgrou
       });
     }
 
-    const response = await imageAI.models.generateContent({
+    const response = await genAI.models.generateContent({
       model: IMAGE_MODEL,
       contents: contents,
       config: {
@@ -203,7 +195,7 @@ Character: ${characterDescription}`;
       });
     }
 
-    const response = await imageAI.models.generateContent({
+    const response = await genAI.models.generateContent({
       model: IMAGE_MODEL,
       contents: contents,
       config: {
@@ -236,9 +228,7 @@ export async function calculateImageSimilarity(
   image2Data: string
 ): Promise<number> {
   try {
-    const model = getTextModel();
-
-    const result = await model.generateContent([
+    const contents = [
       {
         inlineData: {
           mimeType: "image/png",
@@ -262,10 +252,14 @@ Return ONLY a number between 0.0 and 1.0 where:
 
 Just output the number, nothing else.`,
       },
-    ]);
+    ];
 
-    const response = await result.response;
-    const text = response.text().trim();
+    const response = await genAI.models.generateContent({
+      model: TEXT_MODEL,
+      contents: contents,
+    });
+
+    const text = (response.text || "").trim();
     const score = parseFloat(text);
 
     if (isNaN(score)) {
