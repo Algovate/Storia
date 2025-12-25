@@ -32,7 +32,7 @@ export function PanelGenerateCard({
     const isActionMode = comicMode === "action";
     const hasCleanVersion = !!panel.cleanImageUrl;
     const hasComicVersion = !!panel.comicImageUrl;
-    
+
     // Parse dialogue and SFX configs
     const dialogueConfig: DialogueConfig | undefined = useMemo(() => {
         if (!panel.dialogue) return undefined;
@@ -102,11 +102,11 @@ export function PanelGenerateCard({
 
         // Process image
         setIsProcessing(true);
-        
+
         // Determine which configs to pass based on subtitleType
         const dialogueToApply = subtitleType === "dialogue" ? dialogueConfig : undefined;
         const sfxToApply = subtitleType === "sfx" ? sfxConfig : undefined;
-        
+
         applySubtitleOverlayClient(
             panel.cleanImageUrl,
             dialogueToApply,
@@ -133,14 +133,35 @@ export function PanelGenerateCard({
         return baseImageUrl;
     }, [processedImageUrl, baseImageUrl]);
 
-    // Determine if dialogue text should be shown below image
+    /**
+     * Determine if dialogue text should be shown below the image card.
+     * 
+     * The goal is to avoid duplicate display - if dialogue is already rendered
+     * IN the image (via comic version or dynamic overlay), don't show it again below.
+     * 
+     * Decision matrix for Action Mode:
+     * | subtitleType | hasComicVersion | processedImage | Show Text Below? |
+     * |--------------|-----------------|----------------|------------------|
+     * | "all"        | true            | -              | NO (in comic)    |
+     * | "dialogue"   | -               | true           | NO (in overlay)  |
+     * | "sfx"        | -               | -              | YES              |
+     * | "none"       | -               | -              | YES              |
+     * 
+     * For Normal Mode (non-action), always show dialogue text below.
+     */
+    const isDialogueRenderedInImage = useMemo(() => {
+        if (!isActionMode) return false;
+        // Comic version has both dialogue and SFX baked in
+        if (subtitleType === "all" && hasComicVersion) return true;
+        // Dynamic overlay successfully rendered dialogue
+        if (subtitleType === "dialogue" && processedImageUrl) return true;
+        return false;
+    }, [isActionMode, subtitleType, hasComicVersion, processedImageUrl]);
+
     const shouldShowDialogueText = useMemo(() => {
         if (!panel.dialogue) return false;
-        // Don't show if already in image (comic version or when showing all subtitles)
-        if (isActionMode && subtitleType === "all" && hasComicVersion) return false;
-        if (isActionMode && subtitleType === "dialogue" && processedImageUrl) return false;
-        return true;
-    }, [panel.dialogue, isActionMode, subtitleType, hasComicVersion, processedImageUrl]);
+        return !isDialogueRenderedInImage;
+    }, [panel.dialogue, isDialogueRenderedInImage]);
 
     return (
         <Card

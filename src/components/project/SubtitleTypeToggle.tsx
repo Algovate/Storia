@@ -3,8 +3,10 @@
 import { Button } from "@/components/ui";
 import { Eye, EyeOff, Type, Zap } from "lucide-react";
 import { cn } from "@/lib/utils";
+import type { SubtitleType } from "@/types/subtitleTypes";
 
-export type SubtitleType = "all" | "dialogue" | "sfx" | "none";
+// Re-export for backward compatibility
+export type { SubtitleType };
 
 interface SubtitleTypeToggleProps {
     value: SubtitleType;

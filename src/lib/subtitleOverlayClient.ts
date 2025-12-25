@@ -4,8 +4,7 @@
  */
 
 import type { DialogueConfig, SFXConfig } from "./textOverlay";
-
-type SubtitleType = "all" | "dialogue" | "sfx" | "none";
+import type { SubtitleType } from "@/types/subtitleTypes";
 
 /**
  * Apply subtitle overlay to an image (client-side, browser environment)
@@ -30,7 +29,7 @@ export async function applySubtitleOverlayClient(
         // Load image
         const img = new Image();
         img.crossOrigin = "anonymous";
-        
+
         await new Promise<void>((resolve, reject) => {
             img.onload = () => resolve();
             img.onerror = () => reject(new Error("Failed to load image"));
@@ -45,7 +44,7 @@ export async function applySubtitleOverlayClient(
         canvas.width = width;
         canvas.height = height;
         const ctx = canvas.getContext("2d");
-        
+
         if (!ctx) {
             throw new Error("Failed to get canvas context");
         }
