@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/db";
 import { parseStory } from "@/lib/gemini";
+import { detectComicMode } from "@/lib/comicModeDetector";
 import { z } from "zod";
 
 const parseStorySchema = z.object({
@@ -27,6 +28,17 @@ export async function POST(
                 { error: "Project not found" },
                 { status: 404 }
             );
+        }
+
+        // Detect comic mode based on story content
+        let detectedComicMode = "normal";
+        try {
+            const modeDetection = await detectComicMode(rawText);
+            detectedComicMode = modeDetection.mode;
+            console.log(`Comic mode detected: ${detectedComicMode} (confidence: ${modeDetection.confidence}, reason: ${modeDetection.reason})`);
+        } catch (detectionError) {
+            console.error("Comic mode detection failed, using default:", detectionError);
+            // Continue with default "normal" mode if detection fails
         }
 
         // Parse story with Gemini
@@ -102,10 +114,13 @@ export async function POST(
             }
         }
 
-        // Update project status
+        // Update project status and comic mode
         await prisma.project.update({
             where: { id: projectId },
-            data: { status: "STORY_READY" },
+            data: { 
+                status: "STORY_READY",
+                comicMode: detectedComicMode,
+            },
         });
 
         // Fetch and return complete story with relations

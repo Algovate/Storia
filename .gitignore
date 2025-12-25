@@ -22,9 +22,7 @@
 /build
 
 # misc
-.DS_Store
 *.pem
-Thumbs.db
 
 # debug
 npm-debug.log*
@@ -39,13 +37,15 @@ lerna-debug.log*
 .env.development.local
 .env.test.local
 .env.production.local
+# Keep .env.example as template
+!.env.example
 
 # vercel
 .vercel
 
 # typescript
 *.tsbuildinfo
-next-env.d.ts
+# Note: next-env.d.ts should be committed (it's needed for TypeScript)
 
 # prisma
 prisma/dev.db
@@ -87,3 +87,4 @@ Desktop.ini
 .stylelintcache
 
 .cursor/
+.env

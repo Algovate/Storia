@@ -6,7 +6,6 @@ import { z } from "zod";
 const createProjectSchema = z.object({
     name: z.string().min(1, "项目名称不能为空").max(100),
     description: z.string().max(500).optional(),
-    comicMode: z.enum(["normal", "action"]).optional().default("normal"),
 });
 
 // GET /api/projects - List all projects
@@ -44,7 +43,7 @@ export async function POST(request: NextRequest) {
             data: {
                 name: validatedData.name,
                 description: validatedData.description,
-                comicMode: validatedData.comicMode || "normal",
+                // comicMode defaults to "normal" in schema, will be updated during story parsing
             },
         });
 

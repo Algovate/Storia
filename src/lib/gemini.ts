@@ -3,20 +3,107 @@ import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import sharp from "sharp";
 
-// Model configuration from environment - exported for shared use
-export const TEXT_MODEL = process.env.TEXT_MODEL || "gemini-2.0-flash-exp";
-export const IMAGE_MODEL = process.env.IMAGE_MODEL || "gemini-2.0-flash-exp";
+// ============================================================================
+// Types and Interfaces
+// ============================================================================
 
-// Default similarity score when calculation fails
+export interface ModelConfig {
+  storyParse: string;
+  actionAnalysis: string;
+  imageGeneration: string;
+  similarityCheck: string;
+  comicModeDetection: string;
+}
+
+interface ImageGenerationResult {
+  imageData: string;
+  mimeType: string;
+}
+
+interface ContentPart {
+  text?: string;
+  inlineData?: {
+    mimeType: string;
+    data: string;
+  };
+}
+
+// ============================================================================
+// Configuration
+// ============================================================================
+
+const DEFAULT_TEXT_MODEL = "gemini-2.0-flash-exp";
+const DEFAULT_IMAGE_MODEL = "gemini-2.0-flash-exp";
 export const DEFAULT_SIMILARITY_SCORE = 0.75;
 
-// Validate API key
+export const MODEL_CONFIG: ModelConfig = {
+  storyParse: process.env.STORY_PARSE_MODEL || DEFAULT_TEXT_MODEL,
+  actionAnalysis: process.env.ACTION_ANALYSIS_MODEL || DEFAULT_TEXT_MODEL,
+  imageGeneration: process.env.IMAGE_GEN_MODEL || DEFAULT_IMAGE_MODEL,
+  similarityCheck: process.env.SIMILARITY_MODEL || DEFAULT_TEXT_MODEL,
+  comicModeDetection: process.env.COMIC_MODE_DETECTION_MODEL || DEFAULT_TEXT_MODEL,
+};
+
+// Legacy exports for backward compatibility (deprecated)
+export const TEXT_MODEL = MODEL_CONFIG.storyParse;
+export const IMAGE_MODEL = MODEL_CONFIG.imageGeneration;
+
+// ============================================================================
+// Client Initialization
+// ============================================================================
+
 if (!process.env.LLM_API_KEY) {
   console.warn("Warning: LLM_API_KEY is not set. API calls will fail.");
 }
 
-// Unified Gemini client - exported for shared use
 export const genAI = new GoogleGenAI({ apiKey: process.env.LLM_API_KEY || "" });
+
+// ============================================================================
+// Utility Functions
+// ============================================================================
+
+/**
+ * Extract image data from Gemini API response
+ */
+function extractImageFromResponse(response: any): ImageGenerationResult | null {
+  if (!response.candidates?.[0]?.content?.parts) {
+    return null;
+  }
+
+  for (const part of response.candidates[0].content.parts) {
+    if (part.inlineData) {
+      return {
+        imageData: part.inlineData.data as string,
+        mimeType: part.inlineData.mimeType || "image/png",
+      };
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Build content array with text and optional images
+ */
+function buildContentArray(
+  text: string,
+  images?: Array<{ data: string; mimeType?: string }>
+): ContentPart[] {
+  const content: ContentPart[] = [{ text }];
+
+  if (images) {
+    for (const image of images) {
+      content.push({
+        inlineData: {
+          mimeType: image.mimeType || "image/png",
+          data: image.data,
+        },
+      });
+    }
+  }
+
+  return content;
+}
 
 /**
  * Retry helper with exponential backoff
@@ -41,7 +128,13 @@ async function withRetry<T>(
   throw lastError;
 }
 
-// Parse story into scenes and panels using Gemini
+// ============================================================================
+// Story Parsing
+// ============================================================================
+
+/**
+ * Parse story into scenes and panels using Gemini
+ */
 export async function parseStory(storyText: string) {
   const prompt = `你是一个专业的漫画编剧。请将以下故事解析为场景和分镜。
 
@@ -84,7 +177,7 @@ ${storyText}
 5. 只输出 JSON，不要其他解释`;
 
   const response = await genAI.models.generateContent({
-    model: TEXT_MODEL,
+    model: MODEL_CONFIG.storyParse,
     contents: prompt,
     config: {
       responseMimeType: "application/json",
@@ -100,14 +193,20 @@ ${storyText}
   return JSON.parse(text);
 }
 
-// Generate character reference image using Gemini 2.5 Flash Image
+// ============================================================================
+// Image Generation
+// ============================================================================
+
+/**
+ * Generate character reference image using Gemini
+ */
 export async function generateReferenceImage(
   characterName: string,
   appearance: string,
   clothing: string,
   colors: string,
-  styleReferenceImageData?: string // Base64 encoded reference image for style consistency
-): Promise<{ imageData: string; mimeType: string }> {
+  styleReferenceImageData?: string
+): Promise<ImageGenerationResult> {
   let prompt = `Create a character reference sheet for a manga/anime style character:
 Name: ${characterName}
 Appearance: ${appearance}
@@ -116,7 +215,6 @@ Colors: ${colors}
 
 Style: Clean manga/anime character design, front-facing portrait, white background, professional character sheet for animation production. Make it cute and expressive.`;
 
-  // If style reference is provided, emphasize style matching
   if (styleReferenceImageData) {
     prompt = `Create a character reference sheet for a manga/anime style character:
 Name: ${characterName}
@@ -133,60 +231,48 @@ IMPORTANT: Match the exact art style, line quality, coloring technique, and visu
 Style: Clean manga/anime character design, front-facing portrait, white background, professional character sheet for animation production. Make it cute and expressive.`;
   }
 
-  try {
-    // Build content array with optional style reference image
-    const contents: any[] = [{ text: prompt }];
+  const images = styleReferenceImageData
+    ? [{ data: styleReferenceImageData, mimeType: "image/png" }]
+    : undefined;
 
-    // Add style reference image if provided
-    if (styleReferenceImageData) {
-      contents.push({
-        inlineData: {
-          mimeType: "image/png",
-          data: styleReferenceImageData,
-        },
-      });
-    }
+  const contents = buildContentArray(prompt, images);
 
-    const response = await genAI.models.generateContent({
-      model: IMAGE_MODEL,
-      contents: contents,
-      config: {
-        responseModalities: ["Text", "Image"],
-      },
-    });
+  const response = await genAI.models.generateContent({
+    model: MODEL_CONFIG.imageGeneration,
+    contents,
+    config: {
+      responseModalities: ["Text", "Image"],
+    },
+  });
 
-    // Extract image from response
-    if (response.candidates && response.candidates[0]?.content?.parts) {
-      for (const part of response.candidates[0].content.parts) {
-        if (part.inlineData) {
-          return {
-            imageData: part.inlineData.data as string,
-            mimeType: part.inlineData.mimeType || "image/png",
-          };
-        }
-      }
-    }
-
+  const imageResult = extractImageFromResponse(response);
+  if (!imageResult) {
     throw new Error("No image generated in response");
-  } catch (error) {
-    console.error("Image generation failed:", error);
-    throw error;
   }
+
+  return imageResult;
 }
 
-// Generate panel image using edit-based approach
+/**
+ * Generate panel image using edit-based approach
+ */
 export async function generatePanelImage(
   action: string,
   emotion: string | null,
   cameraType: string | null,
   dialogue: string | null,
   characterDescription: string,
-  referenceImageData?: string, // Base64 encoded reference image
-  previousPanelData?: string, // Base64 encoded previous panel
-  actionSemantic?: { category: string; phase: string; intensity: string; camera: string; fx_profile: string } | null,
+  referenceImageData?: string,
+  previousPanelData?: string,
+  actionSemantic?: {
+    category: string;
+    phase: string;
+    intensity: string;
+    camera: string;
+    fx_profile: string;
+  } | null,
   comicMode?: string
-): Promise<{ imageData: string; mimeType: string }> {
-  // Build the prompt
+): Promise<ImageGenerationResult> {
   let prompt = `Create a manga/comic panel:
 Scene: ${action}
 Character: ${characterDescription}`;
@@ -195,18 +281,15 @@ Character: ${characterDescription}`;
     prompt += `\nEmotion: ${emotion}`;
   }
 
-  // Use actionSemantic camera if available, otherwise use cameraType
-  const effectiveCamera = (actionSemantic && actionSemantic.camera) || cameraType;
+  const effectiveCamera = actionSemantic?.camera || cameraType;
   if (effectiveCamera) {
     prompt += `\nCamera angle: ${effectiveCamera}`;
   }
 
-  // For dialogue: mention it for expression guidance but don't generate text in image
   if (dialogue) {
     prompt += `\nThe character is saying: "${dialogue}" (show appropriate facial expression and mouth shape, but DO NOT include any speech bubbles or text in the image)`;
   }
 
-  // Enhance prompt for Action Comic Mode
   if (comicMode === "action" && actionSemantic) {
     prompt += `\n\nAction Comic Mode:
 - Action category: ${actionSemantic.category}
@@ -220,78 +303,44 @@ Character: ${characterDescription}`;
   prompt += `\n\nStyle: Professional manga panel, clean lines, expressive. Maintain consistency with the reference character design.`;
   prompt += `\nIMPORTANT: Do not include any text, speech bubbles, sound effects, or written dialogue in the image. The image should be clean, showing only the visual elements.`;
 
-  try {
-    // Build content array with optional reference images
-    const contents: any[] = [{ text: prompt }];
-
-    // Add reference image for character consistency
-    if (referenceImageData) {
-      contents.push({
-        inlineData: {
-          mimeType: "image/png",
-          data: referenceImageData,
-        },
-      });
-    }
-
-    // Add previous panel for continuity
-    if (previousPanelData) {
-      contents.push({
-        inlineData: {
-          mimeType: "image/png",
-          data: previousPanelData,
-        },
-      });
-    }
-
-    const response = await genAI.models.generateContent({
-      model: IMAGE_MODEL,
-      contents: contents,
-      config: {
-        responseModalities: ["Text", "Image"],
-      },
-    });
-
-    // Extract image from response
-    if (response.candidates && response.candidates[0]?.content?.parts) {
-      for (const part of response.candidates[0].content.parts) {
-        if (part.inlineData) {
-          return {
-            imageData: part.inlineData.data as string,
-            mimeType: part.inlineData.mimeType || "image/png",
-          };
-        }
-      }
-    }
-
-    throw new Error("No image generated in response");
-  } catch (error) {
-    console.error("Panel generation failed:", error);
-    throw error;
+  const images: Array<{ data: string; mimeType?: string }> = [];
+  if (referenceImageData) {
+    images.push({ data: referenceImageData, mimeType: "image/png" });
   }
+  if (previousPanelData) {
+    images.push({ data: previousPanelData, mimeType: "image/png" });
+  }
+
+  const contents = buildContentArray(prompt, images.length > 0 ? images : undefined);
+
+  const response = await genAI.models.generateContent({
+    model: MODEL_CONFIG.imageGeneration,
+    contents,
+    config: {
+      responseModalities: ["Text", "Image"],
+    },
+  });
+
+  const imageResult = extractImageFromResponse(response);
+  if (!imageResult) {
+    throw new Error("No image generated in response");
+  }
+
+  return imageResult;
 }
 
-// Calculate similarity between two images using vision model
+// ============================================================================
+// Image Analysis
+// ============================================================================
+
+/**
+ * Calculate similarity between two images using vision model
+ */
 export async function calculateImageSimilarity(
   image1Data: string,
   image2Data: string
 ): Promise<number> {
-  try {
-    const contents = [
-      {
-        inlineData: {
-          mimeType: "image/png",
-          data: image1Data,
-        },
-      },
-      {
-        inlineData: {
-          mimeType: "image/png",
-          data: image2Data,
-        },
-      },
-      {
-        text: `Compare these two images and determine how similar the main character looks between them.
+  const similarityPrompt = `Compare these two images and determine how similar the main character looks between them.
 Consider: face shape, hair style, hair color, eye color, clothing, overall appearance.
 Return ONLY a number between 0.0 and 1.0 where:
 - 1.0 = identical character
@@ -299,49 +348,58 @@ Return ONLY a number between 0.0 and 1.0 where:
 - 0.6-0.8 = somewhat similar
 - <0.6 = different character
 
-Just output the number, nothing else.`,
-      },
-    ];
+Just output the number, nothing else.`;
 
+  const contents = buildContentArray(similarityPrompt, [
+    { data: image1Data, mimeType: "image/png" },
+    { data: image2Data, mimeType: "image/png" },
+  ]);
+
+  try {
     const response = await genAI.models.generateContent({
-      model: TEXT_MODEL,
-      contents: contents,
+      model: MODEL_CONFIG.similarityCheck,
+      contents,
     });
 
     const text = (response.text || "").trim();
     const score = parseFloat(text);
 
     if (isNaN(score)) {
-      return DEFAULT_SIMILARITY_SCORE; // Default if parsing fails
+      return DEFAULT_SIMILARITY_SCORE;
     }
 
     return Math.min(1.0, Math.max(0.0, score));
   } catch (error) {
     console.error("Similarity calculation failed:", error);
-    return DEFAULT_SIMILARITY_SCORE; // Default on error
+    return DEFAULT_SIMILARITY_SCORE;
   }
 }
 
-// Save base64 image to file and return path
+// ============================================================================
+// File Operations
+// ============================================================================
+
+/**
+ * Save base64 image to file and return URL path
+ */
 export async function saveImageToFile(
   imageData: string,
   filename: string,
   directory: string = "public/images"
 ): Promise<string> {
   const fullDir = path.join(process.cwd(), directory);
-
-  // Ensure directory exists (async)
   await fs.mkdir(fullDir, { recursive: true });
 
   const filePath = path.join(fullDir, filename);
   const buffer = Buffer.from(imageData, "base64");
   await fs.writeFile(filePath, buffer);
 
-  // Return URL path
   return `/${directory.replace("public/", "")}/${filename}`;
 }
 
-// Generate thumbnail from base64 image data
+/**
+ * Generate thumbnail from base64 image data
+ */
 export async function generateThumbnail(
   imageData: string,
   filename: string,
@@ -350,23 +408,19 @@ export async function generateThumbnail(
   height: number = 500
 ): Promise<string> {
   const fullDir = path.join(process.cwd(), directory);
-
-  // Ensure directory exists (async)
   await fs.mkdir(fullDir, { recursive: true });
 
   const thumbnailFilename = filename.replace(/\.(png|jpg|jpeg)$/i, "_thumb.$1");
   const filePath = path.join(fullDir, thumbnailFilename);
   const buffer = Buffer.from(imageData, "base64");
 
-  // Resize image to thumbnail size with contain fit (preserves aspect ratio)
   await sharp(buffer)
     .resize(width, height, {
       fit: "contain",
-      background: { r: 255, g: 255, b: 255, alpha: 1 }, // White background
+      background: { r: 255, g: 255, b: 255, alpha: 1 },
     })
     .png()
     .toFile(filePath);
 
-  // Return URL path
   return `/${directory.replace("public/", "")}/${thumbnailFilename}`;
 }
