@@ -1,5 +1,6 @@
 export { ProjectCard } from "./ProjectCard";
 export { ProjectStatusBadge } from "./ProjectStatusBadge";
+export { ComicModeBadge } from "./ComicModeBadge";
 export { WorkflowStepper } from "./WorkflowStepper";
 export { DeleteProjectButton } from "./DeleteProjectButton";
 export { ProjectActions } from "./ProjectActions";

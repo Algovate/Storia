@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import prisma from "@/lib/db";
 import { Header, Sidebar, PageContainer } from "@/components/layout";
-import { EntityOverviewCard, ProjectStatusBadge, ProjectActions } from "@/components/project";
+import { EntityOverviewCard, ProjectStatusBadge, ProjectActions, ComicModeBadge } from "@/components/project";
 import { BookText, Users, LayoutGrid } from "lucide-react";
 import { PROJECT_STATUS_CONFIG } from "@/lib/constants";
 import { getEntityNavigationSteps } from "@/lib/navigation";
@@ -58,9 +58,12 @@ export default async function ProjectPage({ params }: ProjectPageProps) {
                                 <div className="flex items-center justify-between gap-4 flex-wrap">
                                     <div className="flex items-center gap-3 min-w-0 flex-1">
                                         <div className="min-w-0 flex-1">
-                                            <h1 className="text-xl font-semibold tracking-tight truncate">{project.name}</h1>
+                                            <div className="flex items-center gap-2 flex-wrap">
+                                                <h1 className="text-xl font-semibold tracking-tight truncate">{project.name}</h1>
+                                                <ComicModeBadge mode={project.comicMode} size="sm" />
+                                            </div>
                                             {project.description && (
-                                                <p className="text-xs text-muted-foreground truncate">{project.description}</p>
+                                                <p className="text-xs text-muted-foreground truncate mt-1">{project.description}</p>
                                             )}
                                         </div>
                                     </div>

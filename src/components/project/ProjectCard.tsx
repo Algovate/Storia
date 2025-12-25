@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Project } from "@prisma/client";
 import { Card, CardHeader, CardTitle, CardDescription, CardFooter, Badge } from "@/components/ui";
 import { ProjectStatusBadge } from "./ProjectStatusBadge";
+import { ComicModeBadge } from "./ComicModeBadge";
 import { DeleteProjectButton } from "./DeleteProjectButton";
 import { formatRelativeTime } from "@/lib/utils";
 import { BookOpen, Clock, FileText } from "lucide-react";
@@ -49,6 +50,9 @@ export function ProjectCard({ project }: ProjectCardProps) {
                     <CardDescription className="line-clamp-2 text-xs min-h-[2.5rem]">
                         {project.description || "暂无描述"}
                     </CardDescription>
+                    <div className="mt-2">
+                        <ComicModeBadge mode={project.comicMode} size="sm" />
+                    </div>
                 </CardHeader>
 
                 <CardFooter className="p-4 pt-0 text-xs text-muted-foreground mt-auto border-t">
