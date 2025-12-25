@@ -5,8 +5,9 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Button, Card, CardHeader, CardTitle, CardContent, ToastContainer, useToast } from "@/components/ui";
 import { Header, Sidebar, PageContainer } from "@/components/layout";
-import { PanelEditCard, PanelGenerateCard } from "@/components/project";
-import { LayoutGrid, Loader2, Edit2, BookText, Users, SaveAll, RotateCcw, AlertTriangle, Wand2, Play, Clock, AlertCircle, Eye, EyeOff } from "lucide-react";
+import { PanelEditCard, PanelGenerateCard, SubtitleTypeToggle } from "@/components/project";
+import type { SubtitleType } from "@/components/project";
+import { LayoutGrid, Loader2, Edit2, BookText, Users, SaveAll, RotateCcw, AlertTriangle, Wand2, Play, Clock, AlertCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { getEntityNavigationSteps } from "@/lib/navigation";
 import type { Project, Panel } from "@/types/project";
@@ -32,8 +33,8 @@ export default function PanelsPage({ params }: PanelsPageProps) {
     const [isGenerating, setIsGenerating] = useState(false);
     const [regeneratingPanel, setRegeneratingPanel] = useState<string | null>(null);
     const [startTime, setStartTime] = useState<number | null>(null);
-    // Version toggle state (true = show comic version with subtitles, false = show clean version)
-    const [showComicVersion, setShowComicVersion] = useState(true);
+    // Subtitle type state (controls which subtitles to display)
+    const [subtitleType, setSubtitleType] = useState<SubtitleType>("all");
     const toast = useToast();
     const pollingIntervalRef = useRef<NodeJS.Timeout | null>(null);
     const singlePanelPollIntervalRef = useRef<NodeJS.Timeout | null>(null);
@@ -456,26 +457,13 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                         </Button>
                                     </div>
                                         
-                                        {/* Version toggle (only for Action Mode projects) */}
+                                        {/* Subtitle type toggle (only for Action Mode projects) */}
                                         {project?.comicMode === "action" && (
-                                            <Button
-                                                variant="outline"
+                                            <SubtitleTypeToggle
+                                                value={subtitleType}
+                                                onChange={setSubtitleType}
                                                 size="sm"
-                                                onClick={() => setShowComicVersion(!showComicVersion)}
-                                                className="gap-1.5 h-8"
-                                            >
-                                                {showComicVersion ? (
-                                                    <>
-                                                        <EyeOff className="h-3.5 w-3.5" />
-                                                        无字幕
-                                                    </>
-                                                ) : (
-                                                    <>
-                                                        <Eye className="h-3.5 w-3.5" />
-                                                        有字幕
-                                                    </>
-                                                )}
-                                            </Button>
+                                            />
                                         )}
 
                                         {/* Re-parse story button */}
@@ -781,7 +769,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                                     isRegenerating={isRegeneratingThis}
                                                     onRegenerate={() => regenerateSinglePanel(panel.id)}
                                                     comicMode={project?.comicMode}
-                                                    showComicVersion={showComicVersion}
+                                                    subtitleType={subtitleType}
                                                 />
                                             );
                                         })}

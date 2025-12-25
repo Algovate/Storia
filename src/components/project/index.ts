@@ -1,6 +1,8 @@
 export { ProjectCard } from "./ProjectCard";
 export { ProjectStatusBadge } from "./ProjectStatusBadge";
 export { ComicModeBadge } from "./ComicModeBadge";
+export { SubtitleTypeToggle } from "./SubtitleTypeToggle";
+export type { SubtitleType } from "./SubtitleTypeToggle";
 export { WorkflowStepper } from "./WorkflowStepper";
 export { DeleteProjectButton } from "./DeleteProjectButton";
 export { ProjectActions } from "./ProjectActions";

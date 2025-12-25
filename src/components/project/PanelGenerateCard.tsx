@@ -1,9 +1,13 @@
 "use client";
 
+import { useState, useEffect, useMemo } from "react";
 import { Button, Card, CardContent, Badge } from "@/components/ui";
 import { Loader2, Wand2, RotateCcw, CheckCircle, XCircle, Clock } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Panel } from "@/types/project";
+import type { SubtitleType } from "./SubtitleTypeToggle";
+import type { DialogueConfig, SFXConfig } from "@/lib/textOverlay";
+import { applySubtitleOverlayClient } from "@/lib/subtitleOverlayClient";
 
 interface PanelGenerateCardProps {
     panel: Panel;
@@ -12,7 +16,7 @@ interface PanelGenerateCardProps {
     isRegenerating: boolean;
     onRegenerate: () => void;
     comicMode?: string; // "normal" | "action"
-    showComicVersion?: boolean; // true = show comic version, false = show clean version
+    subtitleType?: SubtitleType; // "all" | "dialogue" | "sfx" | "none"
 }
 
 export function PanelGenerateCard({
@@ -22,17 +26,121 @@ export function PanelGenerateCard({
     isRegenerating,
     onRegenerate,
     comicMode,
-    showComicVersion = true,
+    subtitleType = "all",
 }: PanelGenerateCardProps) {
     const hasImage = !!panel.imageUrl;
     const isActionMode = comicMode === "action";
     const hasCleanVersion = !!panel.cleanImageUrl;
     const hasComicVersion = !!panel.comicImageUrl;
     
-    // Determine which image to display
-    const displayImageUrl = isActionMode && hasCleanVersion && hasComicVersion
-        ? (showComicVersion ? panel.comicImageUrl : panel.cleanImageUrl)
-        : panel.imageUrl;
+    // Parse dialogue and SFX configs
+    const dialogueConfig: DialogueConfig | undefined = useMemo(() => {
+        if (!panel.dialogue) return undefined;
+        return {
+            text: panel.dialogue,
+            position: "bottom_center",
+            style: "speech_bubble",
+        };
+    }, [panel.dialogue]);
+
+    const sfxConfig: SFXConfig | undefined = useMemo(() => {
+        if (!panel.sfxConfig) return undefined;
+        try {
+            return JSON.parse(panel.sfxConfig) as SFXConfig;
+        } catch {
+            return undefined;
+        }
+    }, [panel.sfxConfig]);
+
+    // State for dynamically processed image
+    const [processedImageUrl, setProcessedImageUrl] = useState<string | null>(null);
+    const [isProcessing, setIsProcessing] = useState(false);
+
+    // Determine base image URL based on subtitle type
+    const baseImageUrl = useMemo(() => {
+        if (!isActionMode || !hasCleanVersion || !hasComicVersion) {
+            return panel.imageUrl;
+        }
+
+        switch (subtitleType) {
+            case "none":
+                return panel.cleanImageUrl || panel.imageUrl;
+            case "all":
+                return panel.comicImageUrl || panel.imageUrl;
+            case "dialogue":
+            case "sfx":
+                // Will be processed dynamically
+                return panel.cleanImageUrl || panel.imageUrl;
+            default:
+                return panel.imageUrl;
+        }
+    }, [isActionMode, hasCleanVersion, hasComicVersion, subtitleType, panel.cleanImageUrl, panel.comicImageUrl, panel.imageUrl]);
+
+    // Process image when subtitle type requires dynamic overlay
+    useEffect(() => {
+        // Only process if we need dynamic overlay (dialogue or sfx only)
+        if (subtitleType !== "dialogue" && subtitleType !== "sfx") {
+            setProcessedImageUrl(null);
+            return;
+        }
+
+        // Need clean image as base
+        if (!panel.cleanImageUrl) {
+            setProcessedImageUrl(null);
+            return;
+        }
+
+        // Need at least one subtitle config
+        if (subtitleType === "dialogue" && !dialogueConfig) {
+            setProcessedImageUrl(null);
+            return;
+        }
+        if (subtitleType === "sfx" && !sfxConfig) {
+            setProcessedImageUrl(null);
+            return;
+        }
+
+        // Process image
+        setIsProcessing(true);
+        
+        // Determine which configs to pass based on subtitleType
+        const dialogueToApply = subtitleType === "dialogue" ? dialogueConfig : undefined;
+        const sfxToApply = subtitleType === "sfx" ? sfxConfig : undefined;
+        
+        applySubtitleOverlayClient(
+            panel.cleanImageUrl,
+            dialogueToApply,
+            sfxToApply,
+            subtitleType
+        )
+            .then((dataUrl) => {
+                setProcessedImageUrl(dataUrl);
+            })
+            .catch((error) => {
+                console.error("Failed to process subtitle overlay:", error);
+                setProcessedImageUrl(null);
+            })
+            .finally(() => {
+                setIsProcessing(false);
+            });
+    }, [subtitleType, panel.cleanImageUrl, dialogueConfig, sfxConfig]);
+
+    // Determine final display image URL
+    const displayImageUrl = useMemo(() => {
+        if (processedImageUrl) {
+            return processedImageUrl;
+        }
+        return baseImageUrl;
+    }, [processedImageUrl, baseImageUrl]);
+
+    // Determine if dialogue text should be shown below image
+    const shouldShowDialogueText = useMemo(() => {
+        if (!panel.dialogue) return false;
+        // Don't show if already in image (comic version or when showing all subtitles)
+        if (isActionMode && subtitleType === "all" && hasComicVersion) return false;
+        if (isActionMode && subtitleType === "dialogue" && processedImageUrl) return false;
+        return true;
+    }, [panel.dialogue, isActionMode, subtitleType, hasComicVersion, processedImageUrl]);
 
     return (
         <Card
@@ -43,10 +151,15 @@ export function PanelGenerateCard({
         >
             {/* Panel image */}
             <div className="aspect-[4/3] bg-gradient-to-br from-muted to-muted/50 relative group">
-                {hasImage && !isRegenerating ? (
+                {hasImage && !isRegenerating && displayImageUrl ? (
                     <>
+                        {isProcessing && (
+                            <div className="absolute inset-0 bg-black/20 flex items-center justify-center z-10">
+                                <Loader2 className="h-6 w-6 animate-spin text-white" />
+                            </div>
+                        )}
                         <img
-                            src={displayImageUrl!}
+                            src={displayImageUrl}
                             alt={`Panel ${index + 1}`}
                             className="w-full h-full object-cover"
                         />
@@ -116,8 +229,8 @@ export function PanelGenerateCard({
             {/* Panel info */}
             <CardContent className="p-4 space-y-2">
                 <p className="text-sm font-medium line-clamp-2 leading-snug">{panel.action}</p>
-                {/* Only show dialogue text if it's not already in the image (Action Mode with comicImageUrl already has dialogue bubbles) */}
-                {panel.dialogue && !(isActionMode && hasComicVersion && showComicVersion) && (
+                {/* Only show dialogue text if it's not already in the image */}
+                {shouldShowDialogueText && (
                     <p className="text-xs text-muted-foreground italic line-clamp-1">
                         "{panel.dialogue}"
                     </p>
