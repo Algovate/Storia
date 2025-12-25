@@ -30,52 +30,54 @@ export function PanelEditCard({
     onSave,
     onChange,
 }: PanelEditCardProps) {
+    const cameraLabel = CAMERA_TYPES.find((c) => c.value === panel.cameraType)?.label;
+    const emotionData = EMOTIONS.find((e) => e.value === panel.emotion);
+
     return (
         <Card
             className={cn(
-                "transition-all hover:shadow-lg",
-                isEditing && "ring-2 ring-primary shadow-xl",
+                "transition-all hover:shadow-md overflow-hidden",
+                isEditing && "ring-2 ring-primary shadow-lg",
                 hasUnsavedChanges && !isEditing && "ring-1 ring-yellow-500/50"
             )}
         >
-            <CardHeader className="pb-3">
+            {/* Compact header */}
+            <CardHeader className="py-2.5 px-3 border-b bg-muted/30">
                 <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
-                        <div className="h-8 w-8 rounded-lg bg-primary/10 flex items-center justify-center">
-                            <span className="text-sm font-bold text-primary">{index + 1}</span>
-                        </div>
-                        <span className="text-sm font-medium">分镜 {index + 1}</span>
+                        <span className="h-6 w-6 rounded-md bg-primary/10 flex items-center justify-center text-xs font-bold text-primary">
+                            {index + 1}
+                        </span>
+                        <span className="text-sm font-medium text-foreground">分镜 {index + 1}</span>
                         {hasUnsavedChanges && !isEditing && (
-                            <Badge variant="outline" className="text-xs bg-yellow-50 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400 border-yellow-500/30">
-                                未保存
-                            </Badge>
+                            <span className="h-1.5 w-1.5 rounded-full bg-yellow-500" title="未保存" />
                         )}
                     </div>
                     {isEditing ? (
                         <div className="flex gap-1">
-                            <Button size="sm" onClick={onSave} disabled={isSaving}>
+                            <Button size="sm" onClick={onSave} disabled={isSaving} className="h-7 px-2 text-xs">
                                 {isSaving ? (
-                                    <Loader2 className="h-3 w-3 mr-1 animate-spin" />
+                                    <Loader2 className="h-3 w-3 animate-spin" />
                                 ) : (
-                                    <Save className="h-3 w-3 mr-1" />
+                                    <Save className="h-3 w-3" />
                                 )}
-                                保存
                             </Button>
-                            <Button size="sm" variant="ghost" onClick={onCancel}>
+                            <Button size="sm" variant="ghost" onClick={onCancel} className="h-7 px-2">
                                 <X className="h-3 w-3" />
                             </Button>
                         </div>
                     ) : (
-                        <Button size="sm" variant="ghost" onClick={onEdit}>
-                            <Edit2 className="h-3 w-3 mr-1" />
+                        <Button size="sm" variant="ghost" onClick={onEdit} className="h-7 px-2 text-xs gap-1">
+                            <Edit2 className="h-3 w-3" />
                             编辑
                         </Button>
                     )}
                 </div>
             </CardHeader>
-            <CardContent className="space-y-4">
-                {/* Panel image placeholder */}
-                <div className="aspect-[4/3] rounded-lg bg-gradient-to-br from-muted to-muted/50 flex items-center justify-center border-2 border-dashed border-border overflow-hidden relative group">
+
+            <CardContent className="p-3 space-y-3">
+                {/* Panel image with dialogue overlay */}
+                <div className="aspect-[4/3] rounded-lg bg-gradient-to-br from-muted to-muted/50 flex items-center justify-center border border-border overflow-hidden relative group">
                     {panel.imageUrl ? (
                         <>
                             <img
@@ -83,143 +85,124 @@ export function PanelEditCard({
                                 alt={`Panel ${index + 1}`}
                                 className="w-full h-full object-cover"
                             />
-                            <div className="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-colors" />
+                            {/* Dialogue overlay on image */}
+                            {panel.dialogue && !isEditing && (
+                                <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/80 via-black/50 to-transparent p-3 pt-6">
+                                    <p className="text-white text-sm font-medium line-clamp-2 text-shadow">
+                                        "{panel.dialogue}"
+                                    </p>
+                                </div>
+                            )}
                         </>
                     ) : (
                         <div className="text-center">
-                            <LayoutGrid className="h-8 w-8 text-muted-foreground mx-auto mb-2" />
+                            <LayoutGrid className="h-6 w-6 text-muted-foreground mx-auto mb-1" />
                             <span className="text-xs text-muted-foreground">待生成</span>
                         </div>
                     )}
                 </div>
 
-                {/* Action */}
-                <div>
-                    <label className="text-xs font-semibold text-foreground flex items-center gap-1.5 mb-2">
-                        <Camera className="h-3.5 w-3.5 text-primary" />
-                        动作描述
-                    </label>
-                    {isEditing ? (
-                        <Textarea
-                            value={panel.action}
-                            onChange={(e) => onChange("action", e.target.value)}
-                            className="min-h-[80px] text-sm resize-none"
-                            placeholder="描述这个分镜的动作..."
-                        />
-                    ) : (
-                        <div className="min-h-[60px] p-3 rounded-lg bg-muted/50 text-sm leading-relaxed">
-                            {panel.action || <span className="text-muted-foreground italic">（未设置）</span>}
+                {isEditing ? (
+                    /* Editing mode: show all fields */
+                    <div className="space-y-3">
+                        {/* Action */}
+                        <div>
+                            <label className="text-xs font-medium text-muted-foreground mb-1.5 block">动作描述</label>
+                            <Textarea
+                                value={panel.action}
+                                onChange={(e) => onChange("action", e.target.value)}
+                                className="min-h-[70px] text-sm resize-none"
+                                placeholder="描述这个分镜的动作..."
+                            />
                         </div>
-                    )}
-                </div>
 
-                {/* Camera & Emotion */}
-                <div className="grid grid-cols-2 gap-3">
-                    <div>
-                        <label className="text-xs font-semibold text-foreground mb-2 block">镜头类型</label>
-                        {isEditing ? (
-                            <select
-                                value={panel.cameraType || ""}
-                                onChange={(e) => onChange("cameraType", e.target.value)}
-                                className="w-full h-9 rounded-md border border-input bg-background px-3 py-1 text-sm focus:ring-2 focus:ring-primary/20"
-                            >
-                                <option value="">选择镜头</option>
-                                {CAMERA_TYPES.map((ct) => (
-                                    <option key={ct.value} value={ct.value}>
-                                        {ct.label}
-                                    </option>
-                                ))}
-                            </select>
-                        ) : (
-                            <div className="p-2 rounded-lg bg-muted/50 text-sm min-h-[36px] flex items-center">
-                                {CAMERA_TYPES.find((c) => c.value === panel.cameraType)?.label || (
-                                    <span className="text-muted-foreground italic">未设置</span>
-                                )}
+                        {/* Camera & Emotion */}
+                        <div className="grid grid-cols-2 gap-2">
+                            <div>
+                                <label className="text-xs font-medium text-muted-foreground mb-1.5 block">镜头</label>
+                                <select
+                                    value={panel.cameraType || ""}
+                                    onChange={(e) => onChange("cameraType", e.target.value)}
+                                    className="w-full h-8 rounded-md border border-input bg-background px-2 text-sm focus:ring-2 focus:ring-primary/20"
+                                >
+                                    <option value="">选择</option>
+                                    {CAMERA_TYPES.map((ct) => (
+                                        <option key={ct.value} value={ct.value}>
+                                            {ct.label}
+                                        </option>
+                                    ))}
+                                </select>
                             </div>
-                        )}
-                    </div>
-                    <div>
-                        <label className="text-xs font-semibold text-foreground flex items-center gap-1.5 mb-2">
-                            <Heart className="h-3.5 w-3.5 text-primary" />
-                            情绪
-                        </label>
-                        {isEditing ? (
-                            <select
-                                value={panel.emotion || ""}
-                                onChange={(e) => onChange("emotion", e.target.value)}
-                                className="w-full h-9 rounded-md border border-input bg-background px-3 py-1 text-sm focus:ring-2 focus:ring-primary/20"
-                            >
-                                <option value="">选择情绪</option>
-                                {EMOTIONS.map((em) => (
-                                    <option key={em.value} value={em.value}>
-                                        {em.emoji} {em.label}
-                                    </option>
-                                ))}
-                            </select>
-                        ) : (
-                            <div className="p-2 rounded-lg bg-muted/50 text-sm min-h-[36px] flex items-center">
-                                {panel.emotion ? (
-                                    <>
-                                        <span className="mr-1.5">{EMOTIONS.find((e) => e.value === panel.emotion)?.emoji}</span>
-                                        <span>{EMOTIONS.find((e) => e.value === panel.emotion)?.label}</span>
-                                    </>
-                                ) : (
-                                    <span className="text-muted-foreground italic">未设置</span>
-                                )}
+                            <div>
+                                <label className="text-xs font-medium text-muted-foreground mb-1.5 block">情绪</label>
+                                <select
+                                    value={panel.emotion || ""}
+                                    onChange={(e) => onChange("emotion", e.target.value)}
+                                    className="w-full h-8 rounded-md border border-input bg-background px-2 text-sm focus:ring-2 focus:ring-primary/20"
+                                >
+                                    <option value="">选择</option>
+                                    {EMOTIONS.map((em) => (
+                                        <option key={em.value} value={em.value}>
+                                            {em.emoji} {em.label}
+                                        </option>
+                                    ))}
+                                </select>
                             </div>
-                        )}
-                    </div>
-                </div>
+                        </div>
 
-                {/* Dialogue */}
-                <div>
-                    <label className="text-xs font-semibold text-foreground flex items-center gap-1.5 mb-2">
-                        <MessageCircle className="h-3.5 w-3.5 text-primary" />
-                        台词
-                    </label>
-                    {isEditing ? (
-                        <Input
-                            value={panel.dialogue || ""}
-                            onChange={(e) => onChange("dialogue", e.target.value)}
-                            placeholder="（可选）输入台词..."
-                            className="text-sm"
-                        />
-                    ) : (
-                        <div className="p-3 rounded-lg bg-muted/50 text-sm min-h-[36px] flex items-center">
-                            {panel.dialogue ? (
-                                <span className="italic">"{panel.dialogue}"</span>
+                        {/* Dialogue */}
+                        <div>
+                            <label className="text-xs font-medium text-muted-foreground mb-1.5 block">台词</label>
+                            <Input
+                                value={panel.dialogue || ""}
+                                onChange={(e) => onChange("dialogue", e.target.value)}
+                                placeholder="输入台词..."
+                                className="h-8 text-sm"
+                            />
+                        </div>
+                    </div>
+                ) : (
+                    /* View mode: compact display */
+                    <div className="space-y-2">
+                        {/* Action description - direct text, 2 line clamp */}
+                        <p className="text-sm text-foreground/90 line-clamp-2 leading-relaxed">
+                            {panel.action || <span className="text-muted-foreground italic">无动作描述</span>}
+                        </p>
+
+                        {/* Inline attribute badges */}
+                        <div className="flex flex-wrap items-center gap-1.5">
+                            {cameraLabel ? (
+                                <Badge variant="secondary" className="text-xs h-5 px-1.5 font-normal gap-1">
+                                    <Camera className="h-3 w-3" />
+                                    {cameraLabel}
+                                </Badge>
                             ) : (
-                                <span className="text-muted-foreground italic">（无台词）</span>
+                                <Badge variant="outline" className="text-xs h-5 px-1.5 font-normal text-muted-foreground">
+                                    <Camera className="h-3 w-3 mr-1" />
+                                    未设置
+                                </Badge>
+                            )}
+                            {emotionData ? (
+                                <Badge variant="secondary" className="text-xs h-5 px-1.5 font-normal gap-1">
+                                    <span>{emotionData.emoji}</span>
+                                    {emotionData.label}
+                                </Badge>
+                            ) : (
+                                <Badge variant="outline" className="text-xs h-5 px-1.5 font-normal text-muted-foreground">
+                                    <Heart className="h-3 w-3 mr-1" />
+                                    未设置
+                                </Badge>
+                            )}
+                            {panel.dialogue && (
+                                <Badge variant="secondary" className="text-xs h-5 px-1.5 font-normal gap-1">
+                                    <MessageCircle className="h-3 w-3" />
+                                    有台词
+                                </Badge>
                             )}
                         </div>
-                    )}
-                </div>
-
-                {/* Status badges */}
-                {!isEditing && (
-                    <div className="flex flex-wrap gap-2 pt-2 border-t">
-                        {panel.cameraType && (
-                            <Badge variant="outline" className="text-xs">
-                                <Camera className="h-3 w-3 mr-1" />
-                                镜头已设置
-                            </Badge>
-                        )}
-                        {panel.emotion && (
-                            <Badge variant="outline" className="text-xs">
-                                <Heart className="h-3 w-3 mr-1" />
-                                情绪已设置
-                            </Badge>
-                        )}
-                        {panel.dialogue && (
-                            <Badge variant="outline" className="text-xs">
-                                <MessageCircle className="h-3 w-3 mr-1" />
-                                有台词
-                            </Badge>
-                        )}
                     </div>
                 )}
             </CardContent>
         </Card>
     );
 }
-
