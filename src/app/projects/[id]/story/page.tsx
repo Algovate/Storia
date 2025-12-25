@@ -32,7 +32,7 @@ export default function StoryPage({ params }: StoryPageProps) {
     });
     const toast = useToast();
     const toastRef = useRef(toast);
-    
+
     // Update ref when toast changes
     useEffect(() => {
         toastRef.current = toast;
@@ -415,11 +415,11 @@ export default function StoryPage({ params }: StoryPageProps) {
                                                                     const isEditing = editingScene === scene.id;
                                                                     const isSaving = savingScene === scene.id;
                                                                     const original = originalScenes.find((s) => s.id === scene.id);
-                                                                    const hasUnsavedChanges = original && (
+                                                                    const hasUnsavedChanges = original ? (
                                                                         scene.description !== original.description ||
                                                                         scene.mood !== original.mood ||
                                                                         scene.setting !== original.setting
-                                                                    );
+                                                                    ) : false;
 
                                                                     return (
                                                                         <SceneEditCard

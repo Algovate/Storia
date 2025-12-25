@@ -8,6 +8,7 @@ import { getConsistencyProfile } from "@/lib/consistencyProfiles";
 import { z } from "zod";
 import * as fs from "node:fs";
 import * as path from "node:path";
+import type { Character, ReferenceImage, Panel } from "@prisma/client";
 
 const generatePanelSchema = z.object({
     panelId: z.string().optional(),
@@ -104,7 +105,8 @@ export async function POST(
         }
 
         // Check for confirmed reference images
-        const mainCharacter = project.characters.find((c) => c.isMain);
+        type CharacterWithRef = Character & { referenceImage: ReferenceImage | null };
+        const mainCharacter = project.characters.find((c: CharacterWithRef) => c.isMain);
         if (!mainCharacter?.referenceImage?.isConfirmed) {
             return NextResponse.json(
                 { error: "Main character reference image not confirmed" },
@@ -124,10 +126,10 @@ export async function POST(
 
         // Determine panels to generate
         const panelsToGenerate = panelId
-            ? project.panels.filter((p) => p.id === panelId)
+            ? project.panels.filter((p: Panel) => p.id === panelId)
             : generateAll
-                ? project.panels.filter((p) => !p.imageUrl || p.status !== "APPROVED")
-                : project.panels.filter((p) => p.status === "PENDING").slice(0, 1);
+                ? project.panels.filter((p: Panel) => !p.imageUrl || p.status !== "APPROVED")
+                : project.panels.filter((p: Panel) => p.status === "PENDING").slice(0, 1);
 
         if (panelsToGenerate.length === 0) {
             return NextResponse.json(
@@ -157,7 +159,7 @@ export async function POST(
 
             // Get previous panel for continuity
             const previousPanel = project.panels.find(
-                (p) => p.order === panel.order - 1
+                (p: Panel) => p.order === panel.order - 1
             );
             if (previousPanel?.imageUrl) {
                 previousPanelData = await loadImageAsBase64(previousPanel.imageUrl);
@@ -416,7 +418,7 @@ export async function POST(
             where: { projectId },
         });
 
-        const allDone = updatedPanels.every((p) => p.status === "APPROVED");
+        const allDone = updatedPanels.every((p: Panel) => p.status === "APPROVED");
         if (allDone) {
             await prisma.project.update({
                 where: { id: projectId },

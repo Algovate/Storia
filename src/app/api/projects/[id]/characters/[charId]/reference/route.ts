@@ -4,10 +4,13 @@ import { generateReferenceImage, saveImageToFile, generateThumbnail } from "@/li
 import { z } from "zod";
 import * as fs from "node:fs";
 import * as path from "node:path";
+import type { Character, ReferenceImage } from "@prisma/client";
 
 const confirmReferenceSchema = z.object({
     isConfirmed: z.boolean(),
 });
+
+type CharacterWithRef = Character & { referenceImage: ReferenceImage | null };
 
 // POST /api/projects/[id]/characters/[charId]/reference - Generate reference image
 export async function POST(
@@ -39,10 +42,10 @@ export async function POST(
 
         // Prefer main character's confirmed reference, otherwise use any confirmed reference
         const mainCharacterWithRef = allCharacters.find(
-            (c) => c.isMain && c.id !== charId && c.referenceImage?.isConfirmed
+            (c: CharacterWithRef) => c.isMain && c.id !== charId && c.referenceImage?.isConfirmed
         );
         const styleReferenceCharacter = mainCharacterWithRef || allCharacters.find(
-            (c) => c.id !== charId && c.referenceImage?.isConfirmed
+            (c: CharacterWithRef) => c.id !== charId && c.referenceImage?.isConfirmed
         );
 
         if (styleReferenceCharacter?.referenceImage?.imageUrl) {
@@ -101,7 +104,7 @@ export async function POST(
                 where: { id: character.referenceImage.id },
                 data: {
                     imageUrl,
-                    thumbnailUrl,
+                    ...(thumbnailUrl && { thumbnailUrl }),
                     isConfirmed: false,
                 },
             });
@@ -110,7 +113,7 @@ export async function POST(
                 data: {
                     characterId: charId,
                     imageUrl,
-                    thumbnailUrl,
+                    ...(thumbnailUrl && { thumbnailUrl }),
                     isConfirmed: false,
                 },
             });
@@ -223,7 +226,7 @@ export async function PATCH(
             });
 
             const allConfirmed = allCharacters.every(
-                (c) => c.referenceImage?.isConfirmed
+                (c: CharacterWithRef) => c.referenceImage?.isConfirmed
             );
 
             if (allConfirmed) {

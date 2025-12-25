@@ -46,7 +46,7 @@ export async function POST(
 
         // Collect panel URLs based on version parameter
         const isActionMode = project.comicMode === "action";
-        const panelUrls = project.panels.map(p => {
+        const panelUrls = project.panels.map((p: { cleanImageUrl?: string | null; comicImageUrl?: string | null; imageUrl?: string | null }) => {
             if (isActionMode && version === "clean") {
                 // For clean version, use cleanImageUrl if available
                 return (p.cleanImageUrl || p.imageUrl || null);

@@ -5,6 +5,7 @@ import { EntityOverviewCard, ProjectStatusBadge, ProjectActions, ComicModeBadge 
 import { BookText, Users, LayoutGrid } from "lucide-react";
 import { PROJECT_STATUS_CONFIG } from "@/lib/constants";
 import { getEntityNavigationSteps } from "@/lib/navigation";
+import type { Character, ReferenceImage, Panel } from "@prisma/client";
 
 interface ProjectPageProps {
     params: Promise<{ id: string }>;
@@ -36,7 +37,7 @@ export default async function ProjectPage({ params }: ProjectPageProps) {
         notFound();
     }
 
-    const statusConfig = PROJECT_STATUS_CONFIG[project.status];
+    const statusConfig = PROJECT_STATUS_CONFIG[project.status as keyof typeof PROJECT_STATUS_CONFIG];
     const sidebarSteps = getEntityNavigationSteps(id, project);
 
     return (
@@ -118,14 +119,14 @@ export default async function ProjectPage({ params }: ProjectPageProps) {
                                         },
                                         {
                                             label: "母图确认",
-                                            value: `${project.characters.filter((c) => c.referenceImage?.isConfirmed).length} / ${project.characters.length}`,
+                                            value: `${project.characters.filter((c: Character & { referenceImage: ReferenceImage | null }) => c.referenceImage?.isConfirmed).length} / ${project.characters.length}`,
                                         },
                                     ]}
                                     footerText="管理角色"
                                 >
                                     {project.characters.length > 0 && (
                                         <div className="mt-3 space-y-1">
-                                            {project.characters.slice(0, 2).map((char) => (
+                                            {project.characters.slice(0, 2).map((char: Character) => (
                                                 <div key={char.id} className="text-xs text-muted-foreground">
                                                     • {char.name}
                                                 </div>
@@ -152,7 +153,7 @@ export default async function ProjectPage({ params }: ProjectPageProps) {
                                         },
                                         {
                                             label: "已生成",
-                                            value: project.panels.filter((p) => p.imageUrl).length,
+                                            value: project.panels.filter((p: Panel) => p.imageUrl).length,
                                         },
                                     ]}
                                     footerText="查看分镜"
@@ -163,7 +164,7 @@ export default async function ProjectPage({ params }: ProjectPageProps) {
                                                 <div
                                                     className="h-full bg-green-500 transition-all duration-300"
                                                     style={{
-                                                        width: `${(project.panels.filter((p) => p.imageUrl).length / project.panels.length) * 100}%`,
+                                                        width: `${(project.panels.filter((p: Panel) => p.imageUrl).length / project.panels.length) * 100}%`,
                                                     }}
                                                 />
                                             </div>

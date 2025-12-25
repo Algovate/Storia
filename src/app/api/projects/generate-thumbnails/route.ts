@@ -144,13 +144,13 @@ export async function GET() {
             },
         });
 
-        const projectsWithPanels = projectsWithoutThumbnails.filter((p) => p._count.panels > 0);
+        const projectsWithPanels = projectsWithoutThumbnails.filter((p: { _count: { panels: number } }) => p._count.panels > 0);
 
         return NextResponse.json({
             totalProjectsWithoutThumbnails: projectsWithoutThumbnails.length,
             projectsWithApprovedPanels: projectsWithPanels.length,
             projectsWithoutPanels: projectsWithoutThumbnails.length - projectsWithPanels.length,
-            projects: projectsWithoutThumbnails.map((p) => ({
+            projects: projectsWithoutThumbnails.map((p: { id: string; name: string; _count: { panels: number } }) => ({
                 id: p.id,
                 name: p.name,
                 hasApprovedPanels: p._count.panels > 0,

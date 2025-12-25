@@ -5,6 +5,7 @@ import { DashboardToastProvider } from "./DashboardToastProvider";
 import { Button, Card, CardContent } from "@/components/ui";
 import { Header, PageContainer, PageHeader } from "@/components/layout";
 import { Plus, BookOpen, Search, Filter, TrendingUp, Clock } from "lucide-react";
+import type { Project } from "@prisma/client";
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +15,7 @@ export default async function DashboardPage() {
     });
 
     const inProgressCount = projects.filter(
-        (p) => p.status !== "DONE" && p.status !== "INIT"
+        (p: Project) => p.status !== "DONE" && p.status !== "INIT"
     ).length;
 
     return (
@@ -67,7 +68,7 @@ export default async function DashboardPage() {
                                             <div>
                                                 <p className="text-sm text-muted-foreground">已完成</p>
                                                 <p className="text-2xl font-bold mt-1">
-                                                    {projects.filter((p) => p.status === "DONE").length}
+                                                    {projects.filter((p: Project) => p.status === "DONE").length}
                                                 </p>
                                             </div>
                                             <div className="h-12 w-12 rounded-lg bg-green-500/10 flex items-center justify-center">
@@ -120,7 +121,7 @@ export default async function DashboardPage() {
                         </Card>
                     ) : (
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-                            {projects.map((project, index) => (
+                            {projects.map((project: Project, index: number) => (
                                 <div
                                     key={project.id}
                                     className="h-64 animate-in slide-up"
