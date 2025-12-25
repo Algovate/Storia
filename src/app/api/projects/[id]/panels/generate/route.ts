@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/db";
-import { generatePanelImage, saveImageToFile, calculateImageSimilarity, generateThumbnail } from "@/lib/gemini";
+import { generatePanelImage, saveImageToFile, calculateImageSimilarity, generateThumbnail, type SimilarityResult } from "@/lib/gemini";
 import { analyzeActionSemantic } from "@/lib/actionPlanner";
 import { applyComicFX, FXConfig, FXType } from "@/lib/comicFxEngine";
 import { applyTextOverlay, DialogueConfig, SFXConfig } from "@/lib/textOverlay";
@@ -181,16 +181,23 @@ export async function POST(
             let imageUrl: string | null = null;
             let cleanImageUrl: string | null = null;
             let comicImageUrl: string | null = null;
+            let similarityResult: SimilarityResult | null = null;
             let similarityScore = 0;
             let attempts = 0;
             let status = "PENDING";
 
-            // Retry loop for consistency
+            // Retry loop for consistency with progressive strategies
             while (attempts < MAX_RETRIES && status !== "APPROVED") {
                 attempts++;
 
                 try {
-                    // Generate image
+                    // Progressive retry strategy:
+                    // Attempt 1: Standard (previous panel + reference)
+                    // Attempt 2: Strengthened prompt (previous panel + reference)
+                    // Attempt 3: Maximum prompt + fallback to reference-only
+                    const usePreviousPanel = attempts < 3; // Fallback on attempt 3
+
+                    // Generate image with retry strategy
                     const result = await generatePanelImage(
                         panel.action,
                         panel.emotion,
@@ -200,7 +207,9 @@ export async function POST(
                         referenceImageData,
                         previousPanelData,
                         actionSemantic,
-                        comicMode
+                        comicMode,
+                        attempts, // Pass attempt number for prompt strengthening
+                        usePreviousPanel // Control whether to use previous panel
                     );
 
                     // Save image
@@ -216,16 +225,28 @@ export async function POST(
 
                     // Check similarity with reference (continuity guard) using profile threshold
                     if (referenceImageData) {
-                        similarityScore = await calculateImageSimilarity(
+                        similarityResult = await calculateImageSimilarity(
                             referenceImageData,
                             result.imageData
                         );
+                        similarityScore = similarityResult.combined;
                     } else {
-                        similarityScore = 0.85; // Default if no reference
+                        // Default if no reference
+                        similarityResult = {
+                            vision: 0.85,
+                            color: 0.85,
+                            combined: 0.85,
+                        };
+                        similarityScore = 0.85;
                     }
 
-                    // Use profile-aware threshold
-                    const similarityThreshold = consistencyProfile.character_similarity_threshold;
+                    // Use profile-aware thresholds
+                    const characterThreshold = consistencyProfile.character_similarity_threshold;
+                    const colorThreshold = consistencyProfile.color_similarity_threshold;
+
+                    // Hard Fail checks (PRD 7.7)
+                    const characterPass = similarityScore >= characterThreshold;
+                    const colorPass = similarityResult.color >= colorThreshold;
 
                     // Record generation attempt
                     const historyImageUrl = comicMode === "action" ? cleanImageUrl : imageUrl;
@@ -234,12 +255,13 @@ export async function POST(
                             panelId: panel.id,
                             attemptNumber: attempts,
                             imageUrl: historyImageUrl,
-                            similarityScore,
-                            status: similarityScore >= similarityThreshold ? "SUCCESS" : "RETRY",
+                            similarityScore: similarityScore,
+                            status: characterPass && colorPass ? "SUCCESS" : "RETRY",
                         },
                     });
 
-                    if (similarityScore >= similarityThreshold) {
+                    // Both character and color must pass (Hard Fail for color)
+                    if (characterPass && colorPass) {
                         status = "APPROVED";
                         
                         // Apply post-processing for Action Mode
@@ -285,7 +307,10 @@ export async function POST(
                             comicImageUrl = await saveImageToFile(processedImageData, comicFilename);
                         }
                     } else {
-                        console.log(`Panel ${panel.id}: Similarity ${similarityScore} < ${similarityThreshold}, retrying...`);
+                        const failures = [];
+                        if (!characterPass) failures.push(`character (${similarityScore.toFixed(2)} < ${characterThreshold})`);
+                        if (!colorPass) failures.push(`color (${similarityResult.color.toFixed(2)} < ${colorThreshold})`);
+                        console.log(`Panel ${panel.id}: Similarity check failed - ${failures.join(", ")}, retrying...`);
                     }
                 } catch (genError) {
                     console.error(`Panel generation attempt ${attempts} failed:`, genError);

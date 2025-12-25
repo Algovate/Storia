@@ -254,7 +254,54 @@ Style: Clean manga/anime character design, front-facing portrait, white backgrou
 }
 
 /**
+ * Strengthen prompt based on retry attempt
+ * Adds more specific character details on each retry
+ */
+function strengthenPrompt(
+  basePrompt: string,
+  characterDescription: string,
+  attempt: number
+): string {
+  if (attempt === 1) {
+    return basePrompt; // First attempt: use base prompt
+  }
+
+  // Attempt 2: Add more character details
+  if (attempt === 2) {
+    return basePrompt + `\n\nCRITICAL CONSISTENCY REQUIREMENT:
+The character MUST maintain exact appearance matching: ${characterDescription}
+Pay extremely close attention to:
+- Hair color, style, and length (must match exactly)
+- Eye color and shape (must match exactly)
+- Clothing colors and style (must match exactly)
+- Facial features and proportions (must match exactly)
+- Overall character design (must be identical to reference)`;
+  }
+
+  // Attempt 3: Maximum specificity
+  if (attempt >= 3) {
+    return basePrompt + `\n\nMAXIMUM CONSISTENCY REQUIRED - FINAL ATTEMPT:
+The character appearance is CRITICAL and must be IDENTICAL to the reference.
+
+Character specification: ${characterDescription}
+
+MANDATORY REQUIREMENTS:
+1. Face shape and features: Must match reference exactly
+2. Hair style and color: Must match reference exactly - no variations
+3. Eye color and shape: Must match reference exactly - no changes
+4. Clothing style and colors: Must match reference exactly - same outfit, same colors
+5. Overall proportions: Must match reference exactly
+6. Character design consistency: The character must look like the SAME person in every panel
+
+DO NOT deviate from the reference character design. Consistency is more important than artistic variation.`;
+  }
+
+  return basePrompt;
+}
+
+/**
  * Generate panel image using edit-based approach
+ * Supports retry strategies: prompt strengthening and fallback to reference-only
  */
 export async function generatePanelImage(
   action: string,
@@ -271,8 +318,13 @@ export async function generatePanelImage(
     camera: string;
     fx_profile: string;
   } | null,
-  comicMode?: string
+  comicMode?: string,
+  retryAttempt?: number,
+  usePreviousPanel?: boolean
 ): Promise<ImageGenerationResult> {
+  // Determine if we should use previous panel (fallback strategy)
+  const shouldUsePreviousPanel = usePreviousPanel !== false && previousPanelData !== undefined;
+
   let prompt = `Create a manga/comic panel:
 Scene: ${action}
 Character: ${characterDescription}`;
@@ -303,11 +355,17 @@ Character: ${characterDescription}`;
   prompt += `\n\nStyle: Professional manga panel, clean lines, expressive. Maintain consistency with the reference character design.`;
   prompt += `\nIMPORTANT: Do not include any text, speech bubbles, sound effects, or written dialogue in the image. The image should be clean, showing only the visual elements.`;
 
+  // Strengthen prompt based on retry attempt
+  if (retryAttempt && retryAttempt > 1) {
+    prompt = strengthenPrompt(prompt, characterDescription, retryAttempt);
+  }
+
   const images: Array<{ data: string; mimeType?: string }> = [];
   if (referenceImageData) {
     images.push({ data: referenceImageData, mimeType: "image/png" });
   }
-  if (previousPanelData) {
+  // Only include previous panel if allowed (fallback strategy: skip on attempt 3)
+  if (shouldUsePreviousPanel && previousPanelData) {
     images.push({ data: previousPanelData, mimeType: "image/png" });
   }
 
@@ -333,14 +391,27 @@ Character: ${characterDescription}`;
 // Image Analysis
 // ============================================================================
 
+import { calculateColorSimilarity } from "./imageAnalysis";
+
 /**
- * Calculate similarity between two images using vision model
+ * Similarity result with breakdown
+ */
+export interface SimilarityResult {
+  vision: number; // Vision embedding similarity (0.0-1.0)
+  color: number; // Histogram color similarity (0.0-1.0)
+  combined: number; // Combined score (weighted average)
+}
+
+/**
+ * Calculate similarity between two images using vision model and color histogram
+ * Returns detailed similarity breakdown
  */
 export async function calculateImageSimilarity(
   image1Data: string,
   image2Data: string
-): Promise<number> {
-  const similarityPrompt = `Compare these two images and determine how similar the main character looks between them.
+): Promise<SimilarityResult> {
+  // 1. Vision embedding similarity (existing method)
+  const visionPrompt = `Compare these two images and determine how similar the main character looks between them.
 Consider: face shape, hair style, hair color, eye color, clothing, overall appearance.
 Return ONLY a number between 0.0 and 1.0 where:
 - 1.0 = identical character
@@ -350,11 +421,12 @@ Return ONLY a number between 0.0 and 1.0 where:
 
 Just output the number, nothing else.`;
 
-  const contents = buildContentArray(similarityPrompt, [
+  const contents = buildContentArray(visionPrompt, [
     { data: image1Data, mimeType: "image/png" },
     { data: image2Data, mimeType: "image/png" },
   ]);
 
+  let visionScore = DEFAULT_SIMILARITY_SCORE;
   try {
     const response = await genAI.models.generateContent({
       model: MODEL_CONFIG.similarityCheck,
@@ -364,15 +436,41 @@ Just output the number, nothing else.`;
     const text = (response.text || "").trim();
     const score = parseFloat(text);
 
-    if (isNaN(score)) {
-      return DEFAULT_SIMILARITY_SCORE;
+    if (!isNaN(score)) {
+      visionScore = Math.min(1.0, Math.max(0.0, score));
     }
-
-    return Math.min(1.0, Math.max(0.0, score));
   } catch (error) {
-    console.error("Similarity calculation failed:", error);
-    return DEFAULT_SIMILARITY_SCORE;
+    console.error("Vision similarity calculation failed:", error);
   }
+
+  // 2. Histogram color similarity (new method)
+  let colorScore = 0.5; // Default if calculation fails
+  try {
+    colorScore = await calculateColorSimilarity(image1Data, image2Data);
+  } catch (error) {
+    console.error("Color similarity calculation failed:", error);
+  }
+
+  // 3. Combined score: 70% vision + 30% color
+  const combinedScore = visionScore * 0.7 + colorScore * 0.3;
+
+  return {
+    vision: visionScore,
+    color: colorScore,
+    combined: Math.min(1.0, Math.max(0.0, combinedScore)),
+  };
+}
+
+/**
+ * Legacy function for backward compatibility
+ * Returns combined similarity score
+ */
+export async function calculateImageSimilarityLegacy(
+  image1Data: string,
+  image2Data: string
+): Promise<number> {
+  const result = await calculateImageSimilarity(image1Data, image2Data);
+  return result.combined;
 }
 
 // ============================================================================

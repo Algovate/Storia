@@ -4,7 +4,9 @@ import { useState, useEffect, useRef, use } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Textarea, Card, CardHeader, CardTitle, CardDescription, CardContent, Badge, ToastContainer, useToast, Skeleton } from "@/components/ui";
 import { Header, Sidebar, PageContainer } from "@/components/layout";
+import { SceneEditCard } from "@/components/project";
 import { Sparkles, Loader2, BookOpen, Check, Users, MapPin, ChevronDown, ChevronUp, LayoutGrid, Download, FileText } from "lucide-react";
+import type { Scene } from "@/types/project";
 import { cn } from "@/lib/utils";
 import { getEntityNavigationSteps } from "@/lib/navigation";
 
@@ -20,6 +22,10 @@ export default function StoryPage({ params }: StoryPageProps) {
     const [isParsing, setIsParsing] = useState(false);
     const [parseResult, setParseResult] = useState<any>(null);
     const [project, setProject] = useState<any>(null);
+    const [scenes, setScenes] = useState<Scene[]>([]);
+    const [originalScenes, setOriginalScenes] = useState<Scene[]>([]);
+    const [editingScene, setEditingScene] = useState<string | null>(null);
+    const [savingScene, setSavingScene] = useState<string | null>(null);
     const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({
         characters: true,
         scenes: false,
@@ -78,6 +84,10 @@ export default function StoryPage({ params }: StoryPageProps) {
             }
 
             setParseResult(data);
+            if (data.story?.scenes) {
+                setScenes(data.story.scenes);
+                setOriginalScenes(JSON.parse(JSON.stringify(data.story.scenes)));
+            }
             toast.success("故事解析成功！");
         } catch (err) {
             toast.error(err instanceof Error ? err.message : "解析故事失败");
@@ -88,6 +98,42 @@ export default function StoryPage({ params }: StoryPageProps) {
 
     function handleContinue() {
         router.push(`/projects/${projectId}/characters`);
+    }
+
+    function handleSceneChange(sceneId: string, field: string, value: string | null) {
+        setScenes((prev) =>
+            prev.map((s) => (s.id === sceneId ? { ...s, [field]: value } : s))
+        );
+    }
+
+    async function handleSaveScene(sceneId: string) {
+        const scene = scenes.find((s) => s.id === sceneId);
+        if (!scene) return;
+
+        setSavingScene(sceneId);
+        try {
+            const res = await fetch(`/api/projects/${projectId}/scenes/${sceneId}`, {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    description: scene.description,
+                    mood: scene.mood,
+                    setting: scene.setting,
+                }),
+            });
+
+            if (!res.ok) {
+                throw new Error("保存失败");
+            }
+
+            setOriginalScenes((prev) => prev.map((s) => (s.id === sceneId ? { ...scene } : s)));
+            setEditingScene(null);
+            toastRef.current.success("场景已保存");
+        } catch (err) {
+            toastRef.current.error("保存场景失败，请稍后重试");
+        } finally {
+            setSavingScene(null);
+        }
     }
 
     const wordCount = storyText.length;
@@ -365,28 +411,39 @@ export default function StoryPage({ params }: StoryPageProps) {
                                                         </button>
                                                         {expandedSections.scenes && (
                                                             <div className="space-y-2">
-                                                                {parseResult.story.scenes.map((scene: any, idx: number) => (
-                                                                    <Card key={scene.id} variant="interactive" className="p-3">
-                                                                        <div className="flex items-start gap-3">
-                                                                            <div className="h-10 w-10 rounded-lg bg-blue-500/10 flex items-center justify-center shrink-0">
-                                                                                <span className="text-sm font-bold text-blue-600 dark:text-blue-400">{idx + 1}</span>
-                                                                            </div>
-                                                                            <div className="flex-1 min-w-0">
-                                                                                <div className="font-semibold text-sm">
-                                                                                    {scene.setting || "未知地点"}
-                                                                                </div>
-                                                                                <div className="text-xs text-muted-foreground mt-1 line-clamp-2">
-                                                                                    {scene.description}
-                                                                                </div>
-                                                                                <div className="flex items-center gap-2 mt-2">
-                                                                                    <Badge variant="outline" className="text-xs">
-                                                                                        {scene.panels?.length || 0} 个分镜
-                                                                                    </Badge>
-                                                                                </div>
-                                                                            </div>
-                                                                        </div>
-                                                                    </Card>
-                                                                ))}
+                                                                {(scenes.length > 0 ? scenes : parseResult.story.scenes || []).map((scene: any, idx: number) => {
+                                                                    const isEditing = editingScene === scene.id;
+                                                                    const isSaving = savingScene === scene.id;
+                                                                    const original = originalScenes.find((s) => s.id === scene.id);
+                                                                    const hasUnsavedChanges = original && (
+                                                                        scene.description !== original.description ||
+                                                                        scene.mood !== original.mood ||
+                                                                        scene.setting !== original.setting
+                                                                    );
+
+                                                                    return (
+                                                                        <SceneEditCard
+                                                                            key={scene.id}
+                                                                            scene={scene}
+                                                                            index={idx}
+                                                                            isEditing={isEditing}
+                                                                            isSaving={isSaving}
+                                                                            hasUnsavedChanges={hasUnsavedChanges}
+                                                                            onEdit={() => setEditingScene(scene.id)}
+                                                                            onCancel={() => {
+                                                                                setEditingScene(null);
+                                                                                // Restore original values
+                                                                                if (original) {
+                                                                                    setScenes((prev) =>
+                                                                                        prev.map((s) => (s.id === scene.id ? original : s))
+                                                                                    );
+                                                                                }
+                                                                            }}
+                                                                            onSave={() => handleSaveScene(scene.id)}
+                                                                            onChange={(field, value) => handleSceneChange(scene.id, field, value)}
+                                                                        />
+                                                                    );
+                                                                })}
                                                             </div>
                                                         )}
                                                     </div>

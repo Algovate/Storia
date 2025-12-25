@@ -69,6 +69,7 @@ model Scene {
   mood        String?
   setting     String?
   createdAt   DateTime @default(now())
+  updatedAt   DateTime @default(now()) @updatedAt
 
   panels Panel[]
 

@@ -9,6 +9,7 @@ export { ProjectActions } from "./ProjectActions";
 export { NextStepSuggestion } from "./NextStepSuggestion";
 export { PanelEditCard } from "./PanelEditCard";
 export { PanelGenerateCard } from "./PanelGenerateCard";
+export { SceneEditCard } from "./SceneEditCard";
 export { ProjectThumbnailManager } from "./ProjectThumbnailManager";
 export { EntityOverviewCard } from "./EntityOverviewCard";
 export { ProjectHeader } from "./ProjectHeader";
