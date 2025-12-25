@@ -1,14 +1,45 @@
 import { GoogleGenAI } from "@google/genai";
-import * as fs from "node:fs";
+import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import sharp from "sharp";
 
-// Model configuration from environment
-const TEXT_MODEL = process.env.TEXT_MODEL || "gemini-2.0-flash-exp";
-const IMAGE_MODEL = process.env.IMAGE_MODEL || "gemini-2.0-flash-exp";
+// Model configuration from environment - exported for shared use
+export const TEXT_MODEL = process.env.TEXT_MODEL || "gemini-2.0-flash-exp";
+export const IMAGE_MODEL = process.env.IMAGE_MODEL || "gemini-2.0-flash-exp";
 
-// Unified Gemini client
-const genAI = new GoogleGenAI({ apiKey: process.env.LLM_API_KEY || "" });
+// Default similarity score when calculation fails
+export const DEFAULT_SIMILARITY_SCORE = 0.75;
+
+// Validate API key
+if (!process.env.LLM_API_KEY) {
+  console.warn("Warning: LLM_API_KEY is not set. API calls will fail.");
+}
+
+// Unified Gemini client - exported for shared use
+export const genAI = new GoogleGenAI({ apiKey: process.env.LLM_API_KEY || "" });
+
+/**
+ * Retry helper with exponential backoff
+ */
+async function withRetry<T>(
+  fn: () => Promise<T>,
+  maxRetries: number = 3,
+  baseDelayMs: number = 1000
+): Promise<T> {
+  let lastError: Error | undefined;
+  for (let attempt = 0; attempt < maxRetries; attempt++) {
+    try {
+      return await fn();
+    } catch (error) {
+      lastError = error as Error;
+      if (attempt < maxRetries - 1) {
+        const delay = baseDelayMs * Math.pow(2, attempt);
+        await new Promise((resolve) => setTimeout(resolve, delay));
+      }
+    }
+  }
+  throw lastError;
+}
 
 // Parse story into scenes and panels using Gemini
 export async function parseStory(storyText: string) {
@@ -281,13 +312,13 @@ Just output the number, nothing else.`,
     const score = parseFloat(text);
 
     if (isNaN(score)) {
-      return 0.75; // Default if parsing fails
+      return DEFAULT_SIMILARITY_SCORE; // Default if parsing fails
     }
 
     return Math.min(1.0, Math.max(0.0, score));
   } catch (error) {
     console.error("Similarity calculation failed:", error);
-    return 0.75; // Default on error
+    return DEFAULT_SIMILARITY_SCORE; // Default on error
   }
 }
 
@@ -299,14 +330,12 @@ export async function saveImageToFile(
 ): Promise<string> {
   const fullDir = path.join(process.cwd(), directory);
 
-  // Ensure directory exists
-  if (!fs.existsSync(fullDir)) {
-    fs.mkdirSync(fullDir, { recursive: true });
-  }
+  // Ensure directory exists (async)
+  await fs.mkdir(fullDir, { recursive: true });
 
   const filePath = path.join(fullDir, filename);
   const buffer = Buffer.from(imageData, "base64");
-  fs.writeFileSync(filePath, buffer);
+  await fs.writeFile(filePath, buffer);
 
   // Return URL path
   return `/${directory.replace("public/", "")}/${filename}`;
@@ -322,10 +351,8 @@ export async function generateThumbnail(
 ): Promise<string> {
   const fullDir = path.join(process.cwd(), directory);
 
-  // Ensure directory exists
-  if (!fs.existsSync(fullDir)) {
-    fs.mkdirSync(fullDir, { recursive: true });
-  }
+  // Ensure directory exists (async)
+  await fs.mkdir(fullDir, { recursive: true });
 
   const thumbnailFilename = filename.replace(/\.(png|jpg|jpeg)$/i, "_thumb.$1");
   const filePath = path.join(fullDir, thumbnailFilename);

@@ -1,7 +1,4 @@
-import { GoogleGenAI } from "@google/genai";
-
-const TEXT_MODEL = process.env.TEXT_MODEL || "gemini-2.0-flash-exp";
-const genAI = new GoogleGenAI({ apiKey: process.env.LLM_API_KEY || "" });
+import { genAI, TEXT_MODEL } from "./gemini";
 
 /**
  * Action Semantic Analysis Result
@@ -51,18 +48,19 @@ export async function analyzeActionSemantic(
     const response = await genAI.models.generateContent({
       model: TEXT_MODEL,
       contents: prompt,
+      config: {
+        responseMimeType: "application/json",
+      },
     });
 
     const text = response.text || "";
 
-    // Extract JSON from response
-    const jsonMatch = text.match(/\{[\s\S]*\}/);
-    if (!jsonMatch) {
-      console.error("Failed to parse action semantic: Invalid response format");
+    if (!text.trim()) {
+      console.error("Failed to parse action semantic: Empty response");
       return null;
     }
 
-    const result = JSON.parse(jsonMatch[0]) as ActionSemantic;
+    const result = JSON.parse(text) as ActionSemantic;
 
     // Validate result
     if (!result.category || !result.phase || !result.intensity || !result.camera || !result.fx_profile) {
