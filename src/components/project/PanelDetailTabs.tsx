@@ -515,7 +515,14 @@ export function PanelDetailTabs({
                                     {panel.status === "CHECKING" && "一致性检测中"}
                                     {panel.status === "APPROVED" && "已通过一致性检测"}
                                     {panel.status === "REJECTED" && "未通过一致性检测，需要重试"}
+                                    {panel.status === "FAILED" && "图片生成失败，请查看错误信息并重试"}
                                 </p>
+                                {panel.status === "FAILED" && panel.errorMessage && (
+                                    <div className="mt-2 p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-md">
+                                        <p className="text-xs font-medium text-red-800 dark:text-red-200 mb-1">错误信息：</p>
+                                        <p className="text-xs text-red-700 dark:text-red-300">{panel.errorMessage}</p>
+                                    </div>
+                                )}
                             </CardContent>
                         </Card>
 

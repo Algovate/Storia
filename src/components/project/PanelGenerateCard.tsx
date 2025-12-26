@@ -261,6 +261,10 @@ export function PanelGenerateCard({
                             <div className="h-7 w-7 rounded-lg bg-red-500 flex items-center justify-center shadow-lg">
                                 <XCircle className="h-4 w-4 text-white" />
                             </div>
+                        ) : panel.status === "FAILED" ? (
+                            <div className="h-7 w-7 rounded-lg bg-red-600 flex items-center justify-center shadow-lg">
+                                <XCircle className="h-4 w-4 text-white" />
+                            </div>
                         ) : (
                             <div className="h-7 w-7 rounded-lg bg-blue-500 flex items-center justify-center shadow-lg">
                                 <CheckCircle className="h-4 w-4 text-white" />

@@ -133,7 +133,8 @@ export function UnifiedTimeline({
                                 panel.status === "GENERATING" && !isSelected && "border-blue-400/50 animate-pulse",
                                 panel.status === "CHECKING" && !isSelected && "border-yellow-400/50",
                                 panel.status === "APPROVED" && !isSelected && "border-green-400/50",
-                                panel.status === "REJECTED" && !isSelected && "border-red-400/50"
+                                panel.status === "REJECTED" && !isSelected && "border-red-400/50",
+                                panel.status === "FAILED" && !isSelected && "border-red-600/50"
                             )}
                         >
                             {hasImage ? (
@@ -201,6 +202,11 @@ export function UnifiedTimeline({
                             )}
                             {panel.status === "REJECTED" && (
                                 <div className="absolute top-1 left-1 h-3.5 w-3.5 rounded-full bg-red-500 flex items-center justify-center shadow-sm">
+                                    <XCircle className="h-2.5 w-2.5 text-white" />
+                                </div>
+                            )}
+                            {panel.status === "FAILED" && (
+                                <div className="absolute top-1 left-1 h-3.5 w-3.5 rounded-full bg-red-600 flex items-center justify-center shadow-sm">
                                     <XCircle className="h-2.5 w-2.5 text-white" />
                                 </div>
                             )}

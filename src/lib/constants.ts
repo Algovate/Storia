@@ -47,6 +47,7 @@ export const PANEL_STATUS_CONFIG: Record<
     CHECKING: { label: "检测中", color: "bg-yellow-400" },
     APPROVED: { label: "已通过", color: "bg-green-400" },
     REJECTED: { label: "已拒绝", color: "bg-red-400" },
+    FAILED: { label: "生成失败", color: "bg-red-600" },
 };
 
 // Camera types for panel composition

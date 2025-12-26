@@ -85,6 +85,7 @@ export interface Panel {
     dialogue: string | null;
     imageUrl: string | null;
     status: PanelStatus;
+    errorMessage?: string | null; // Error message when generation fails
     previousPanelId: string | null;
     // Action Comic Mode fields (optional)
     actionSemantic?: string | null; // JSON string

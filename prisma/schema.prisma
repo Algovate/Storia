@@ -27,6 +27,7 @@ enum PanelStatus {
   CHECKING   // Similarity check in progress
   APPROVED   // Passed consistency check
   REJECTED   // Failed consistency check
+  FAILED     // Generation failed (different from REJECTED which is consistency check failure)
 }
 
 // Main project model - represents a comic project
@@ -139,6 +140,7 @@ model Panel {
   imageUrl        String?     // Backward compatibility: main image URL
   imageData       Bytes?      // Store image data directly
   status          PanelStatus @default(PENDING)
+  errorMessage    String?     // Error message when generation fails
   previousPanelId String?
   // Action Comic Mode fields (optional, only used in Action Mode)
   actionSemantic  String?     // JSON: { category, phase, intensity, camera, fx_profile }

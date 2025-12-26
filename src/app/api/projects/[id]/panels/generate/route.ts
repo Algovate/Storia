@@ -394,26 +394,36 @@ export async function POST(
                 } catch (genError) {
                     console.error(`Panel generation attempt ${attempts} failed:`, genError);
 
+                    const errorMessage = genError instanceof Error ? genError.message : "Unknown error";
+
                     // Record failed attempt
                     await prisma.generationHistory.create({
                         data: {
                             panelId: panel.id,
                             attemptNumber: attempts,
                             status: "FAILED",
-                            errorMessage: genError instanceof Error ? genError.message : "Unknown error",
+                            errorMessage: errorMessage,
                         },
                     });
 
-                    // Use placeholder on final failure
+                    // Use local placeholder on final failure
                     if (attempts >= MAX_RETRIES) {
-                        const placeholderUrl = `https://picsum.photos/seed/${panel.id}/800/600`;
+                        const placeholderUrl = "/images/placeholder-panel.svg";
                         cleanImageUrl = placeholderUrl;
                         if (comicMode === "action") {
                             comicImageUrl = placeholderUrl;
                         }
                         imageUrl = placeholderUrl;
-                        status = "APPROVED"; // Accept placeholder
-                        similarityScore = 0.5;
+                        status = "FAILED"; // Set to FAILED status instead of APPROVED
+                        similarityScore = 0.0; // No similarity score for failed generation
+                        
+                        // Store error message in panel
+                        await prisma.panel.update({
+                            where: { id: panel.id },
+                            data: {
+                                errorMessage: `生成失败（已重试 ${MAX_RETRIES} 次）: ${errorMessage}`,
+                            },
+                        });
                     }
                 }
             }
