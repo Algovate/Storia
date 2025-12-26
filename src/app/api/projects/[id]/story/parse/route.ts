@@ -1,8 +1,15 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest } from "next/server";
 import prisma from "@/lib/db";
 import { parseStory } from "@/lib/gemini";
 import { detectComicMode } from "@/lib/comicModeDetector";
 import { z } from "zod";
+import {
+    getProjectId,
+    handleApiError,
+    successResponse,
+    notFoundResponse,
+    errorResponse,
+} from "@/lib/apiUtils";
 
 const parseStorySchema = z.object({
     rawText: z.string().min(10, "故事内容至少需要10个字符"),
@@ -14,56 +21,45 @@ export async function POST(
     { params }: { params: Promise<{ id: string }> }
 ) {
     try {
-        const { id: projectId } = await params;
+        const projectId = await getProjectId(params);
         const body = await request.json();
         const { rawText } = parseStorySchema.parse(body);
 
-        // Check if project exists
         const project = await prisma.project.findUnique({
             where: { id: projectId },
         });
 
         if (!project) {
-            return NextResponse.json(
-                { error: "Project not found" },
-                { status: 404 }
-            );
+            return notFoundResponse("Project");
         }
 
-        // Detect comic mode based on story content
+        // Detect comic mode
         let detectedComicMode = "normal";
         try {
             const modeDetection = await detectComicMode(rawText);
             detectedComicMode = modeDetection.mode;
-            console.log(`Comic mode detected: ${detectedComicMode} (confidence: ${modeDetection.confidence}, reason: ${modeDetection.reason})`);
-        } catch (detectionError) {
-            console.error("Comic mode detection failed, using default:", detectionError);
-            // Continue with default "normal" mode if detection fails
+            console.log(`Comic mode: ${detectedComicMode} (${modeDetection.confidence})`);
+        } catch (err) {
+            console.error("Comic mode detection failed:", err);
         }
 
-        // Parse story with Gemini
+        // Parse story
         let parsedData;
         try {
             parsedData = await parseStory(rawText);
-        } catch (parseError) {
-            console.error("Story parsing failed:", parseError);
-            return NextResponse.json(
-                { error: "故事解析失败，请检查内容后重试" },
-                { status: 422 }
-            );
+        } catch (err) {
+            console.error("Story parsing failed:", err);
+            return errorResponse("故事解析失败，请检查内容后重试", 422);
         }
 
-        // Delete existing story, characters, and panels
+        // Clear existing data
         await prisma.story.deleteMany({ where: { projectId } });
         await prisma.character.deleteMany({ where: { projectId } });
         await prisma.panel.deleteMany({ where: { projectId } });
 
-        // Create new story
+        // Create story
         const story = await prisma.story.create({
-            data: {
-                projectId,
-                rawText,
-            },
+            data: { projectId, rawText },
         });
 
         // Create characters
@@ -77,7 +73,7 @@ export async function POST(
                         appearance: char.appearance,
                         clothing: char.clothing,
                         colors: char.colors,
-                        isMain: index === 0, // First character is main
+                        isMain: index === 0,
                     },
                 })
             )
@@ -98,7 +94,6 @@ export async function POST(
                 },
             });
 
-            // Create panels for this scene
             for (const panelData of sceneData.panels) {
                 await prisma.panel.create({
                     data: {
@@ -114,47 +109,31 @@ export async function POST(
             }
         }
 
-        // Update project status and comic mode
+        // Update project
         await prisma.project.update({
             where: { id: projectId },
-            data: { 
-                status: "STORY_READY",
-                comicMode: detectedComicMode,
-            },
+            data: { status: "STORY_READY", comicMode: detectedComicMode },
         });
 
-        // Fetch and return complete story with relations
+        // Return complete data
         const completeStory = await prisma.story.findUnique({
             where: { id: story.id },
             include: {
                 scenes: {
                     orderBy: { order: "asc" },
                     include: {
-                        panels: {
-                            orderBy: { order: "asc" },
-                        },
+                        panels: { orderBy: { order: "asc" } },
                     },
                 },
             },
         });
 
-        return NextResponse.json({
+        return successResponse({
             story: completeStory,
             characters,
             message: `成功解析 ${parsedData.scenes.length} 个场景，${panelOrder} 个分镜`,
         });
     } catch (error) {
-        if (error instanceof z.ZodError) {
-            return NextResponse.json(
-                { error: "验证失败", details: error.errors },
-                { status: 400 }
-            );
-        }
-
-        console.error("Failed to parse story:", error);
-        return NextResponse.json(
-            { error: "解析故事失败" },
-            { status: 500 }
-        );
+        return handleApiError(error, "parse story");
     }
 }

@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest } from "next/server";
 import prisma from "@/lib/db";
 import { generatePanelImage, saveImageToFile, calculateImageSimilarity, generateThumbnail, type SimilarityResult } from "@/lib/gemini";
 import { analyzeActionSemantic } from "@/lib/actionPlanner";
@@ -9,6 +9,7 @@ import { z } from "zod";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import type { Character, ReferenceImage, Panel } from "@prisma/client";
+import { getProjectId, handleApiError, successResponse, notFoundResponse, badRequestResponse } from "@/lib/apiUtils";
 
 const generatePanelSchema = z.object({
     panelId: z.string().optional(),
@@ -38,7 +39,7 @@ async function loadImageAsBase64(imageUrl: string): Promise<string | undefined> 
 // Helper function to derive FX configuration from action semantic
 function deriveFXFromSemantic(actionSemantic: { fx_profile: string; intensity: string }): FXConfig[] {
     const fxConfigs: FXConfig[] = [];
-    
+
     // Map fx_profile to FX types
     const fxProfileMap: Record<string, FXType> = {
         "impact_heavy": "impact_burst",
@@ -46,9 +47,9 @@ function deriveFXFromSemantic(actionSemantic: { fx_profile: string; intensity: s
         "explosion_large": "explosion",
         "energy_glow": "energy_glow",
     };
-    
+
     const fxType = fxProfileMap[actionSemantic.fx_profile] || "impact_burst";
-    
+
     // Determine strength based on intensity
     const strengthMap: Record<string, number> = {
         "low": 0.4,
@@ -56,12 +57,12 @@ function deriveFXFromSemantic(actionSemantic: { fx_profile: string; intensity: s
         "high": 1.0,
     };
     const strength = strengthMap[actionSemantic.intensity] || 0.7;
-    
+
     fxConfigs.push({
         type: fxType,
         strength,
     });
-    
+
     // Add speed lines for high intensity actions
     if (actionSemantic.intensity === "high" && fxType !== "speed_lines") {
         fxConfigs.push({
@@ -70,7 +71,7 @@ function deriveFXFromSemantic(actionSemantic: { fx_profile: string; intensity: s
             direction: "forward",
         });
     }
-    
+
     return fxConfigs;
 }
 
@@ -80,7 +81,7 @@ export async function POST(
     { params }: { params: Promise<{ id: string }> }
 ) {
     try {
-        const { id: projectId } = await params;
+        const projectId = await getProjectId(params);
         const body = await request.json();
         const { panelId, generateAll } = generatePanelSchema.parse(body);
 
@@ -98,20 +99,14 @@ export async function POST(
         });
 
         if (!project) {
-            return NextResponse.json(
-                { error: "Project not found" },
-                { status: 404 }
-            );
+            return notFoundResponse("Project");
         }
 
         // Check for confirmed reference images
         type CharacterWithRef = Character & { referenceImage: ReferenceImage | null };
         const mainCharacter = project.characters.find((c: CharacterWithRef) => c.isMain);
         if (!mainCharacter?.referenceImage?.isConfirmed) {
-            return NextResponse.json(
-                { error: "Main character reference image not confirmed" },
-                { status: 400 }
-            );
+            return badRequestResponse("Main character reference image not confirmed");
         }
 
         // Get reference image data from URL
@@ -132,10 +127,7 @@ export async function POST(
                 : project.panels.filter((p: Panel) => p.status === "PENDING").slice(0, 1);
 
         if (panelsToGenerate.length === 0) {
-            return NextResponse.json(
-                { error: "No panels to generate" },
-                { status: 400 }
-            );
+            return badRequestResponse("No panels to generate");
         }
 
         // Update project status
@@ -265,19 +257,19 @@ export async function POST(
                     // Both character and color must pass (Hard Fail for color)
                     if (characterPass && colorPass) {
                         status = "APPROVED";
-                        
+
                         // Apply post-processing for Action Mode
                         if (comicMode === "action") {
                             let processedImageData = result.imageData;
-                            
+
                             // 1. Apply Comic FX if configured
-                            const fxConfig: FXConfig[] = panel.fxConfig 
-                                ? JSON.parse(panel.fxConfig) 
+                            const fxConfig: FXConfig[] = panel.fxConfig
+                                ? JSON.parse(panel.fxConfig)
                                 : (actionSemantic ? deriveFXFromSemantic(actionSemantic) : []);
-                            
+
                             if (fxConfig.length > 0) {
                                 processedImageData = await applyComicFX(processedImageData, fxConfig);
-                                
+
                                 // Save FX config if not already saved
                                 if (!panel.fxConfig) {
                                     await prisma.panel.update({
@@ -286,24 +278,24 @@ export async function POST(
                                     });
                                 }
                             }
-                            
+
                             // 2. Apply dialogue bubble and SFX
                             const dialogueConfig: DialogueConfig | undefined = panel.dialogue ? {
                                 text: panel.dialogue,
                                 position: "bottom_center",
                                 style: "speech_bubble",
                             } : undefined;
-                            
-                            const sfxConfig: SFXConfig | undefined = panel.sfxConfig 
-                                ? JSON.parse(panel.sfxConfig) 
+
+                            const sfxConfig: SFXConfig | undefined = panel.sfxConfig
+                                ? JSON.parse(panel.sfxConfig)
                                 : undefined;
-                            
+
                             processedImageData = await applyTextOverlay(
                                 processedImageData,
                                 dialogueConfig,
                                 sfxConfig
                             );
-                            
+
                             // 3. Save final comic version
                             const comicFilename = `panel_${panel.id}_comic_${Date.now()}.png`;
                             comicImageUrl = await saveImageToFile(processedImageData, comicFilename);
@@ -344,8 +336,8 @@ export async function POST(
             // Update panel with generated image
             // For Action Mode: use comicImageUrl if available, otherwise cleanImageUrl
             // For Normal Mode: use imageUrl
-            const finalImageUrl = comicMode === "action" 
-                ? (comicImageUrl || cleanImageUrl) 
+            const finalImageUrl = comicMode === "action"
+                ? (comicImageUrl || cleanImageUrl)
                 : imageUrl;
             await prisma.panel.update({
                 where: { id: panel.id },
@@ -431,23 +423,12 @@ export async function POST(
             });
         }
 
-        return NextResponse.json({
+        return successResponse({
             results,
             message: `Generated ${results.length} panel(s)`,
             allDone,
         });
     } catch (error) {
-        if (error instanceof z.ZodError) {
-            return NextResponse.json(
-                { error: "Validation failed", details: error.errors },
-                { status: 400 }
-            );
-        }
-
-        console.error("Failed to generate panels:", error);
-        return NextResponse.json(
-            { error: "Failed to generate panels" },
-            { status: 500 }
-        );
+        return handleApiError(error, "generate panels");
     }
 }

@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/db";
 import { z } from "zod";
+import { handleApiError, successResponse } from "@/lib/apiUtils";
 
-// Validation schema for creating a project
 const createProjectSchema = z.object({
     name: z.string().min(1, "项目名称不能为空").max(100),
     description: z.string().max(500).optional(),
@@ -15,21 +15,14 @@ export async function GET() {
             orderBy: { updatedAt: "desc" },
             include: {
                 _count: {
-                    select: {
-                        panels: true,
-                        characters: true,
-                    },
+                    select: { panels: true, characters: true },
                 },
             },
         });
 
-        return NextResponse.json(projects);
+        return successResponse(projects);
     } catch (error) {
-        console.error("Failed to fetch projects:", error);
-        return NextResponse.json(
-            { error: "Failed to fetch projects" },
-            { status: 500 }
-        );
+        return handleApiError(error, "fetch projects");
     }
 }
 
@@ -43,23 +36,11 @@ export async function POST(request: NextRequest) {
             data: {
                 name: validatedData.name,
                 description: validatedData.description,
-                // comicMode defaults to "normal" in schema, will be updated during story parsing
             },
         });
 
         return NextResponse.json(project, { status: 201 });
     } catch (error) {
-        if (error instanceof z.ZodError) {
-            return NextResponse.json(
-                { error: "Validation failed", details: error.errors },
-                { status: 400 }
-            );
-        }
-
-        console.error("Failed to create project:", error);
-        return NextResponse.json(
-            { error: "Failed to create project" },
-            { status: 500 }
-        );
+        return handleApiError(error, "create project");
     }
 }
