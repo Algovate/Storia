@@ -1,8 +1,9 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState, useRef, useEffect } from "react";
+import Image from "next/image";
 import { Button, Card, CardContent, Badge } from "@/components/ui";
-import { Loader2, Wand2, RotateCcw, CheckCircle, XCircle, Clock, Mic, Video as VideoIcon, Play, FileVideo } from "lucide-react";
+import { Loader2, Wand2, RotateCcw, CheckCircle, XCircle, Clock, Mic, Video as VideoIcon, Play, Pause, FileVideo } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Panel } from "@/types/project";
 import type { SubtitleType } from "@/types/subtitleTypes";
@@ -36,6 +37,67 @@ export function PanelGenerateCard({
     const isActionMode = comicMode === "action";
     const hasCleanVersion = !!panel.cleanImageUrl;
     const hasComicVersion = !!panel.comicImageUrl;
+
+    const [isAudioLoading, setIsAudioLoading] = useState(false);
+    const [isVideoLoading, setIsVideoLoading] = useState(false);
+    const [isPlaying, setIsPlaying] = useState(false);
+    const audioRef = useRef<HTMLAudioElement | null>(null);
+
+    // Cleanup audio on unmount
+    useEffect(() => {
+        return () => {
+            if (audioRef.current) {
+                audioRef.current.pause();
+                audioRef.current = null;
+            }
+        };
+    }, []);
+
+    // Stop playing if audio url changes
+    useEffect(() => {
+        if (audioRef.current) {
+            audioRef.current.pause();
+            setIsPlaying(false);
+            audioRef.current = null;
+        }
+    }, [panel.audioUrl]);
+
+    const handleGenerateAudio = async () => {
+        if (!onGenerateAudio) return;
+        setIsAudioLoading(true);
+        try {
+            await onGenerateAudio();
+        } finally {
+            setIsAudioLoading(false);
+        }
+    };
+
+    const handleGenerateVideo = async () => {
+        if (!onGenerateVideo) return;
+        setIsVideoLoading(true);
+        try {
+            await onGenerateVideo();
+        } finally {
+            setIsVideoLoading(false);
+        }
+    };
+
+    const toggleAudio = () => {
+        if (!panel.audioUrl) return;
+
+        if (isPlaying) {
+            audioRef.current?.pause();
+            setIsPlaying(false);
+        } else {
+            if (!audioRef.current) {
+                audioRef.current = new Audio(panel.audioUrl);
+                audioRef.current.onended = () => setIsPlaying(false);
+                audioRef.current.onerror = () => setIsPlaying(false);
+            }
+            audioRef.current.play().catch(() => setIsPlaying(false));
+            setIsPlaying(true);
+        }
+    };
 
     // Parse dialogue and SFX configs
     const dialogueConfig: DialogueConfig | undefined = useMemo(() => {
@@ -138,10 +200,12 @@ export function PanelGenerateCard({
                                 <Loader2 className="h-6 w-6 animate-spin text-white" />
                             </div>
                         )}
-                        <img
+                        <Image
                             src={displayImageUrl}
                             alt={`Panel ${index + 1}`}
-                            className="w-full h-full object-cover"
+                            fill
+                            className="object-cover"
+                            sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
                         />
                         <div className="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-colors" />
                         <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors flex items-center justify-center opacity-0 group-hover:opacity-100">
@@ -239,24 +303,42 @@ export function PanelGenerateCard({
                         {/* Audio Control */}
                         {panel.audioUrl ? (
                             <Button
-                                variant="outline"
+                                variant={isPlaying ? "secondary" : "outline"}
                                 size="sm"
                                 className="h-7 text-xs px-2 flex-1"
-                                onClick={() => window.open(panel.audioUrl!, '_blank')}
+                                onClick={toggleAudio}
                             >
-                                <Play className="h-3 w-3 mr-1 text-blue-500" />
-                                播放旁白
+                                {isPlaying ? (
+                                    <>
+                                        <Pause className="h-3 w-3 mr-1 text-primary animate-pulse" />
+                                        播放中...
+                                    </>
+                                ) : (
+                                    <>
+                                        <Play className="h-3 w-3 mr-1 text-blue-500" />
+                                        播放旁白
+                                    </>
+                                )}
                             </Button>
                         ) : (
                             <Button
                                 variant="outline"
                                 size="sm"
                                 className="h-7 text-xs px-2 flex-1"
-                                onClick={onGenerateAudio}
-                                disabled={!onGenerateAudio}
+                                onClick={handleGenerateAudio}
+                                disabled={!onGenerateAudio || isAudioLoading}
                             >
-                                <Mic className="h-3 w-3 mr-1" />
-                                生成旁白
+                                {isAudioLoading ? (
+                                    <>
+                                        <Loader2 className="h-3 w-3 mr-1 animate-spin" />
+                                        生成中
+                                    </>
+                                ) : (
+                                    <>
+                                        <Mic className="h-3 w-3 mr-1" />
+                                        生成旁白
+                                    </>
+                                )}
                             </Button>
                         )}
 
@@ -276,11 +358,20 @@ export function PanelGenerateCard({
                                 variant="outline"
                                 size="sm"
                                 className="h-7 text-xs px-2 flex-1"
-                                onClick={onGenerateVideo}
-                                disabled={!onGenerateVideo}
+                                onClick={handleGenerateVideo}
+                                disabled={!onGenerateVideo || isVideoLoading}
                             >
-                                <VideoIcon className="h-3 w-3 mr-1" />
-                                生成动画
+                                {isVideoLoading ? (
+                                    <>
+                                        <Loader2 className="h-3 w-3 mr-1 animate-spin" />
+                                        生成中
+                                    </>
+                                ) : (
+                                    <>
+                                        <VideoIcon className="h-3 w-3 mr-1" />
+                                        生成动画
+                                    </>
+                                )}
                             </Button>
                         )}
                     </div>

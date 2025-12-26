@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { Project } from "@prisma/client";
-import { Card, CardHeader, CardTitle, CardDescription, CardFooter, Badge } from "@/components/ui";
+import { Card, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui";
 import { ProjectStatusBadge } from "./ProjectStatusBadge";
 import { ComicModeBadge } from "./ComicModeBadge";
 import { DeleteProjectButton } from "./DeleteProjectButton";
@@ -25,10 +26,12 @@ export function ProjectCard({ project }: ProjectCardProps) {
                     <div className="h-32 border-b relative overflow-hidden bg-gradient-to-br from-primary/5 via-accent/5 to-primary/5">
                         {project.thumbnailUrl ? (
                             <>
-                                <img
+                                <Image
                                     src={project.thumbnailUrl}
                                     alt={project.name}
-                                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                                    fill
+                                    className="object-cover group-hover:scale-105 transition-transform duration-300"
+                                    sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
                                 />
                                 <div className="absolute inset-0 bg-gradient-to-br from-primary/0 to-primary/5 opacity-0 group-hover:opacity-100 transition-opacity" />
                             </>
@@ -40,49 +43,49 @@ export function ProjectCard({ project }: ProjectCardProps) {
                         )}
                     </div>
 
-                <CardHeader className="p-4 pb-2 space-y-2 flex-1">
-                    <div className="flex items-start justify-between gap-2">
-                        <CardTitle className="text-base font-semibold line-clamp-1 group-hover:text-primary transition-colors flex-1">
-                            {project.name}
-                        </CardTitle>
-                        <ProjectStatusBadge status={project.status} size="sm" showLabel={false} />
-                    </div>
-                    <CardDescription className="line-clamp-2 text-xs min-h-[2.5rem]">
-                        {project.description || "暂无描述"}
-                    </CardDescription>
-                    <div className="mt-2">
-                        <ComicModeBadge mode={project.comicMode} size="sm" />
-                    </div>
-                </CardHeader>
-
-                <CardFooter className="p-4 pt-0 text-xs text-muted-foreground mt-auto border-t">
-                    <div className="flex items-center justify-between w-full">
-                        <div className="flex items-center gap-1.5 bg-secondary/50 px-2 py-1 rounded-md">
-                            <Clock className="h-3 w-3" />
-                            <span>{formatRelativeTime(project.updatedAt)}</span>
+                    <CardHeader className="p-4 pb-2 space-y-2 flex-1">
+                        <div className="flex items-start justify-between gap-2">
+                            <CardTitle className="text-base font-semibold line-clamp-1 group-hover:text-primary transition-colors flex-1">
+                                {project.name}
+                            </CardTitle>
+                            <ProjectStatusBadge status={project.status} size="sm" showLabel={false} />
                         </div>
-                        <div className="flex items-center gap-1 text-muted-foreground/70">
-                            <FileText className="h-3 w-3" />
-                            <span className="text-xs">项目</span>
+                        <CardDescription className="line-clamp-2 text-xs min-h-[2.5rem]">
+                            {project.description || "暂无描述"}
+                        </CardDescription>
+                        <div className="mt-2">
+                            <ComicModeBadge mode={project.comicMode} size="sm" />
                         </div>
-                    </div>
-                </CardFooter>
-            </Card>
-        </Link>
+                    </CardHeader>
 
-        {/* Delete button - appears on hover */}
-        <div className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity z-10">
-            <DeleteProjectButton
-                projectId={project.id}
-                projectName={project.name}
-                variant="destructive"
-                size="icon"
-                className="h-8 w-8 shadow-lg"
-                onDeleted={() => {
-                    router.refresh();
-                }}
-            />
+                    <CardFooter className="p-4 pt-0 text-xs text-muted-foreground mt-auto border-t">
+                        <div className="flex items-center justify-between w-full">
+                            <div className="flex items-center gap-1.5 bg-secondary/50 px-2 py-1 rounded-md">
+                                <Clock className="h-3 w-3" />
+                                <span>{formatRelativeTime(project.updatedAt)}</span>
+                            </div>
+                            <div className="flex items-center gap-1 text-muted-foreground/70">
+                                <FileText className="h-3 w-3" />
+                                <span className="text-xs">项目</span>
+                            </div>
+                        </div>
+                    </CardFooter>
+                </Card>
+            </Link>
+
+            {/* Delete button - appears on hover */}
+            <div className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity z-10">
+                <DeleteProjectButton
+                    projectId={project.id}
+                    projectName={project.name}
+                    variant="destructive"
+                    size="icon"
+                    className="h-8 w-8 shadow-lg"
+                    onDeleted={() => {
+                        router.refresh();
+                    }}
+                />
+            </div>
         </div>
-    </div>
     );
 }

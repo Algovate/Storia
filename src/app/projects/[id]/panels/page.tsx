@@ -73,7 +73,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                 const fetchedPanels = data.panels || [];
                 setPanels(fetchedPanels);
                 setOriginalPanels(JSON.parse(JSON.stringify(fetchedPanels)));
-            } catch (err) {
+            } catch {
                 toastRef.current.error("加载项目失败");
             } finally {
                 setIsLoading(false);
@@ -164,7 +164,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
             setOriginalPanels((prev) => prev.map((p) => (p.id === panelId ? { ...panel } : p)));
             setEditingPanel(null);
             toastRef.current.success("分镜已保存");
-        } catch (err) {
+        } catch {
             toastRef.current.error("保存分镜失败，请稍后重试");
         } finally {
             setSavingPanel(null);
@@ -210,7 +210,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                 } else {
                     failCount++;
                 }
-            } catch (err) {
+            } catch {
                 failCount++;
             }
         }
@@ -298,7 +298,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
             const projectData = await projectRes.json();
             setProject(projectData);
             setPanels(projectData.panels || []);
-        } catch (err) {
+        } catch {
             toastRef.current.error("生成过程中出现错误，请稍后重试");
             setIsGenerating(false);
             if (pollingIntervalRef.current) {
@@ -390,7 +390,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
             // Refresh panel data
             setPanels(prev => prev.map(p => p.id === panelId ? { ...p, audioUrl: data.audioUrl } : p));
             toastRef.current.success("旁白生成成功");
-        } catch (err) {
+        } catch {
             toastRef.current.error("旁白生成过程中出现错误");
         }
     }
@@ -412,7 +412,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
             setPanels(prev => prev.map(p => p.id === panelId ? { ...p, videoUrl: data.videoUrl } : p));
             toastRef.current.success("动效视频生成成功");
 
-        } catch (err) {
+        } catch {
             toastRef.current.error("视频生成过程中出现错误");
         }
     }

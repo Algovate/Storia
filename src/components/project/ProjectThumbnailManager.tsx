@@ -2,9 +2,10 @@
 
 import { useState, useRef } from "react";
 import { useRouter } from "next/navigation";
+import Image from "next/image";
 import { Button, Card, CardHeader, CardTitle, CardContent, CardDescription } from "@/components/ui";
 import { useToast } from "@/components/ui";
-import { Upload, Image as ImageIcon, X, Loader2, Check } from "lucide-react";
+import { Upload, Image as ImageIcon, X, Loader2 } from "lucide-react";
 import type { Project, Panel } from "@/types/project";
 import { cn } from "@/lib/utils";
 
@@ -131,10 +132,12 @@ export function ProjectThumbnailManager({
                 <CardContent className="pt-0">
                     {project?.thumbnailUrl ? (
                         <div className="relative w-[120px] h-[90px] rounded-lg overflow-hidden border bg-muted">
-                            <img
+                            <Image
                                 src={project.thumbnailUrl}
                                 alt="项目缩略图"
-                                className="w-full h-full object-cover"
+                                fill
+                                className="object-cover"
+                                sizes="120px"
                             />
                         </div>
                     ) : (
@@ -162,10 +165,12 @@ export function ProjectThumbnailManager({
                     {/* Thumbnail preview - small size */}
                     {project?.thumbnailUrl ? (
                         <div className="relative w-[120px] h-[90px] rounded-lg overflow-hidden border bg-muted flex-shrink-0">
-                            <img
+                            <Image
                                 src={project.thumbnailUrl}
                                 alt="项目缩略图"
-                                className="w-full h-full object-cover"
+                                fill
+                                className="object-cover"
+                                sizes="120px"
                             />
                         </div>
                     ) : (
@@ -251,18 +256,20 @@ export function ProjectThumbnailManager({
                                     )}
                                 >
                                     {panel.imageUrl && (
-                                        <img
+                                        <Image
                                             src={panel.imageUrl}
                                             alt={`Panel ${panel.order + 1}`}
-                                            className="w-full h-full object-cover"
+                                            fill
+                                            className="object-cover"
+                                            sizes="80px"
                                         />
                                     )}
                                     {isSettingFromPanel === panel.id && (
-                                        <div className="absolute inset-0 bg-primary/20 flex items-center justify-center">
+                                        <div className="absolute inset-0 bg-primary/20 flex items-center justify-center z-10">
                                             <Loader2 className="h-4 w-4 animate-spin text-primary" />
                                         </div>
                                     )}
-                                    <div className="absolute bottom-0.5 right-0.5 bg-black/70 text-white text-[10px] px-1 py-0.5 rounded">
+                                    <div className="absolute bottom-0.5 right-0.5 bg-black/70 text-white text-[10px] px-1 py-0.5 rounded z-10">
                                         {panel.order + 1}
                                     </div>
                                 </button>

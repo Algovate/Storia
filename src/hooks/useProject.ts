@@ -21,7 +21,7 @@ export function useProject(projectId: string | null) {
                 if (!res.ok) throw new Error("Failed to fetch project");
                 const data = await res.json();
                 setProject(data);
-            } catch (err) {
+            } catch {
                 toastRef.current.error("加载项目失败");
             } finally {
                 setIsLoading(false);

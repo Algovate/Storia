@@ -16,9 +16,9 @@ interface NextStepSuggestionProps {
 }
 
 export function NextStepSuggestion({ projectId, project }: NextStepSuggestionProps) {
-    if (!project) return null;
-
     const suggestion = useMemo(() => {
+        if (!project) return null;
+
         const hasStory = !!project.story;
         const hasConfirmedRefs = project.characters?.some((c) => c.referenceImage?.isConfirmed) ?? false;
         const hasPanels = (project.panels?.length ?? 0) > 0;
@@ -55,7 +55,9 @@ export function NextStepSuggestion({ projectId, project }: NextStepSuggestionPro
                 href: `/projects/${projectId}/export`,
             };
         }
-    }, [projectId, project.story, project.characters, project.panels]);
+    }, [projectId, project]);
+
+    if (!project || !suggestion) return null;
 
     return (
         <Card className="border-primary/20 bg-primary/5">
