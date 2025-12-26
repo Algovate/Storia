@@ -13,13 +13,14 @@ export function getEntityNavigationSteps(
     projectId: string,
     project: {
         story?: { scenes?: unknown[] } | null;
-        characters?: Array<{ referenceImage?: { isConfirmed: boolean } | null }>;
+        characters?: Array<{ referenceImage?: { isConfirmed?: boolean } | null }>;
         panels?: Array<{ imageUrl?: string | null; videoUrl?: string | null }>;
         fullMovieUrl?: string | null;
     } | null
 ): EntityNavigationStep[] {
     const hasStory = !!project?.story;
     const hasConfirmedRefs = project?.characters?.some((c) => c.referenceImage?.isConfirmed) ?? false;
+    const allConfirmed = project?.characters?.length ? project.characters.every((c) => c.referenceImage?.isConfirmed) : false;
     const hasPanels = (project?.panels?.length ?? 0) > 0;
     const hasGeneratedPanels = project?.panels?.some((p) => p.imageUrl) ?? false;
     const hasVideos = project?.panels?.some((p) => p.videoUrl) ?? false;
@@ -28,23 +29,15 @@ export function getEntityNavigationSteps(
     return [
         {
             id: "story",
-            title: "故事",
-            description: "故事内容与场景",
+            title: "故事工坊",
+            description: "故事·角色·场景",
             icon: "BookText",
             href: `/projects/${projectId}/story`,
-            status: hasStory ? "completed" : "current",
-        },
-        {
-            id: "characters",
-            title: "角色",
-            description: "角色与母图",
-            icon: "Users",
-            href: `/projects/${projectId}/characters`,
-            status: hasConfirmedRefs
+            status: allConfirmed
                 ? "completed"
-                : hasStory
+                : hasConfirmedRefs || hasStory
                     ? "current"
-                    : "disabled",
+                    : "current",
         },
         {
             id: "panels",
@@ -56,11 +49,9 @@ export function getEntityNavigationSteps(
                 ? "completed"
                 : hasGeneratedPanels || hasVideos
                     ? "current"
-                    : hasPanels
+                    : hasPanels || allConfirmed
                         ? "current"
-                        : hasConfirmedRefs
-                            ? "current"
-                            : "disabled",
+                        : "disabled",
         },
     ];
 }

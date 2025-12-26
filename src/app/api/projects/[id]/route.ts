@@ -30,7 +30,15 @@ export async function GET(
             include: {
                 story: {
                     include: {
-                        scenes: { orderBy: { order: "asc" } },
+                        scenes: {
+                            orderBy: { order: "asc" },
+                            include: {
+                                panels: {
+                                    select: { id: true, imageUrl: true },
+                                    orderBy: { order: "asc" },
+                                },
+                            },
+                        },
                     },
                 },
                 characters: {
