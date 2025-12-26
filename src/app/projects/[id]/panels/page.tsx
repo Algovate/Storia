@@ -53,6 +53,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
     // Generation state
     const [isGenerating, setIsGenerating] = useState(false);
     const [regeneratingPanel, setRegeneratingPanel] = useState<string | null>(null);
+    const [approvingPanel, setApprovingPanel] = useState<string | null>(null);
 
     // Media generation state
     const [generatingAudioPanel, setGeneratingAudioPanel] = useState<string | null>(null);
@@ -354,6 +355,42 @@ export default function PanelsPage({ params }: PanelsPageProps) {
             const errorMessage = error instanceof Error ? error.message : "重新生成失败";
             toastRef.current.error(`重新生成失败: ${errorMessage}`);
             setRegeneratingPanel(null);
+        }
+    }
+
+    async function handleApprovePanel() {
+        if (!selectedPanel) return;
+
+        setApprovingPanel(selectedPanel.id);
+        try {
+            const res = await fetch(`/api/projects/${projectId}/panels/${selectedPanel.id}/approve`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+            });
+
+            if (!res.ok) {
+                const errorData = await res.json().catch(() => ({}));
+                const errorMessage = errorData.error || errorData.message || `HTTP ${res.status}: ${res.statusText}`;
+                throw new Error(errorMessage);
+            }
+
+            const data = await res.json();
+            
+            // Refresh project data to get updated panel and project status
+            const projectRes = await fetch(`/api/projects/${projectId}`);
+            if (projectRes.ok) {
+                const projectData = await projectRes.json();
+                setProject(projectData);
+                setPanels(projectData.panels || []);
+                setOriginalPanels(JSON.parse(JSON.stringify(projectData.panels || [])));
+            }
+
+            toastRef.current.success("分镜已手动批准通过");
+        } catch (error) {
+            const errorMessage = error instanceof Error ? error.message : "批准失败";
+            toastRef.current.error(`批准失败: ${errorMessage}`);
+        } finally {
+            setApprovingPanel(null);
         }
     }
 
@@ -1058,6 +1095,8 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                         isSaving={savingPanel === selectedPanel.id}
                                         onRegenerate={handleRegeneratePanel}
                                         isRegenerating={regeneratingPanel === selectedPanel.id}
+                                        onApprove={handleApprovePanel}
+                                        isApproving={approvingPanel === selectedPanel.id}
                                         onGenerateAudio={handleGenerateAudio}
                                         onGenerateVideo={handleGenerateVideo}
                                         isGeneratingAudio={generatingAudioPanel === selectedPanel.id}

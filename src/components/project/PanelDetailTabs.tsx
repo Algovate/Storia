@@ -21,6 +21,9 @@ interface PanelDetailTabsProps {
     // Generate
     onRegenerate: () => void;
     isRegenerating: boolean;
+    // Manual approval
+    onApprove?: () => Promise<void>;
+    isApproving?: boolean;
     // Audio/Video
     onGenerateAudio?: () => Promise<void>;
     onGenerateVideo?: () => Promise<void>;
@@ -73,6 +76,8 @@ export function PanelDetailTabs({
     isSaving,
     onRegenerate,
     isRegenerating,
+    onApprove,
+    isApproving = false,
     onGenerateAudio,
     onGenerateVideo,
     isGeneratingAudio = false,
@@ -85,9 +90,12 @@ export function PanelDetailTabs({
     const [activeTab, setActiveTab] = useState<TabType>("edit");
     const [showDeleteDialog, setShowDeleteDialog] = useState(false);
 
-    const hasImage = !!panel.imageUrl;
+    const hasImage = !!(panel.imageUrl || panel.cleanImageUrl || panel.comicImageUrl);
     const hasAudio = !!panel.audioUrl;
     const hasVideo = !!panel.videoUrl;
+    
+    // Helper: Check if panel can be manually approved
+    const canManuallyApprove = panel.status === "REJECTED" && hasImage && !!onApprove;
 
     const tabs: { id: TabType; label: string; icon: React.ElementType }[] = [
         { id: "edit", label: "编辑", icon: Edit2 },
@@ -545,6 +553,33 @@ export function PanelDetailTabs({
                                                     : "text-green-700 dark:text-green-300"
                                         )}>
                                             {panel.errorMessage}
+                                        </p>
+                                    </div>
+                                )}
+                                {/* Manual Approval Button - Only show for REJECTED panels with images */}
+                                {canManuallyApprove && (
+                                    <div className="mt-3 pt-3 border-t">
+                                        <Button
+                                            onClick={onApprove}
+                                            disabled={isApproving}
+                                            variant="default"
+                                            size="sm"
+                                            className="w-full bg-green-600 hover:bg-green-700 text-white"
+                                        >
+                                            {isApproving ? (
+                                                <>
+                                                    <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
+                                                    批准中...
+                                                </>
+                                            ) : (
+                                                <>
+                                                    <CheckCircle2 className="h-3.5 w-3.5 mr-1.5" />
+                                                    手动批准通过
+                                                </>
+                                            )}
+                                        </Button>
+                                        <p className="text-[10px] text-muted-foreground mt-1.5 text-center">
+                                            手动批准将忽略一致性检查结果
                                         </p>
                                     </div>
                                 )}

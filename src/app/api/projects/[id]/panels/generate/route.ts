@@ -11,6 +11,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import type { Character, ReferenceImage, Panel } from "@prisma/client";
 import { getProjectId, handleApiError, successResponse, notFoundResponse, badRequestResponse } from "@/lib/apiUtils";
+import { updateProjectStatusFromPanels } from "@/lib/panelUtils";
 
 const generatePanelSchema = z.object({
     panelId: z.string().optional(),
@@ -749,23 +750,14 @@ export async function POST(
         fetch('http://127.0.0.1:7253/ingest/07f30325-8649-4468-a99b-593b7b570318', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ location: 'route.ts:570', message: 'Final generation summary', data: { projectId, comicMode, totalPanels: panelsToGenerate.length, successCount, rejectedCount, failedCount, characterThreshold: consistencyProfile.character_similarity_threshold, colorThreshold: consistencyProfile.color_similarity_threshold, allRejected: rejectedCount === panelsToGenerate.length }, timestamp: Date.now(), sessionId: 'debug-session', runId: 'run1', hypothesisId: 'A' }) }).catch(() => { });
         // #endregion
 
-        // Check if all panels are done
+        // Update project status based on all panels
+        await updateProjectStatusFromPanels(projectId);
+        
+        // Check if all panels are done for response
         const updatedPanels = await prisma.panel.findMany({
             where: { projectId },
         });
-
         const allDone = updatedPanels.every((p: Panel) => p.status === "APPROVED");
-        if (allDone) {
-            await prisma.project.update({
-                where: { id: projectId },
-                data: { status: "DONE" },
-            });
-        } else {
-            await prisma.project.update({
-                where: { id: projectId },
-                data: { status: "VERIFYING" },
-            });
-        }
 
         return successResponse({
             results,
