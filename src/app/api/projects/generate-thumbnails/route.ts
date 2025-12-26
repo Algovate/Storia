@@ -1,17 +1,17 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest } from "next/server";
 import prisma from "@/lib/db";
 import { generateThumbnail } from "@/lib/gemini";
 import * as fs from "node:fs";
 import * as path from "node:path";
+import { handleApiError, successResponse } from "@/lib/apiUtils";
 
-// Helper to load image as base64 from URL
-async function loadImageAsBase64(imageUrl: string): Promise<string | undefined> {
+// Helper to load image as base64
+function loadImageAsBase64(imageUrl: string): string | undefined {
     try {
         if (imageUrl.startsWith("/")) {
             const filePath = path.join(process.cwd(), "public", imageUrl);
             if (fs.existsSync(filePath)) {
-                const data = fs.readFileSync(filePath);
-                return data.toString("base64");
+                return fs.readFileSync(filePath).toString("base64");
             }
         }
         return undefined;
@@ -20,14 +20,11 @@ async function loadImageAsBase64(imageUrl: string): Promise<string | undefined> 
     }
 }
 
-// POST /api/projects/generate-thumbnails - Generate thumbnails for projects that don't have one
+// POST /api/projects/generate-thumbnails - Generate thumbnails for projects without one
 export async function POST(request: NextRequest) {
     try {
-        // Get all projects without thumbnails
         const projectsWithoutThumbnails = await prisma.project.findMany({
-            where: {
-                thumbnailUrl: null,
-            },
+            where: { thumbnailUrl: null },
         });
 
         const results = [];
@@ -35,7 +32,6 @@ export async function POST(request: NextRequest) {
         let failCount = 0;
 
         for (const project of projectsWithoutThumbnails) {
-            // Find the first approved panel with an image for this project
             const firstPanel = await prisma.panel.findFirst({
                 where: {
                     projectId: project.id,
@@ -56,41 +52,21 @@ export async function POST(request: NextRequest) {
             }
 
             try {
-                // Load panel image as base64
-                const panelImageData = await loadImageAsBase64(firstPanel.imageUrl);
+                const panelImageData = loadImageAsBase64(firstPanel.imageUrl);
                 if (!panelImageData) {
-                    results.push({
-                        projectId: project.id,
-                        projectName: project.name,
-                        status: "failed",
-                        reason: "Failed to load panel image",
-                    });
+                    results.push({ projectId: project.id, projectName: project.name, status: "failed", reason: "Failed to load panel image" });
                     failCount++;
                     continue;
                 }
 
-                // Generate thumbnail
-                const thumbnailFilename = `project_${project.id}.png`;
-                const thumbnailUrl = await generateThumbnail(
-                    panelImageData,
-                    thumbnailFilename,
-                    "public/images",
-                    400,
-                    300
-                );
+                const thumbnailUrl = await generateThumbnail(panelImageData, `project_${project.id}.png`, "public/images", 400, 300);
 
-                // Update project with thumbnail
                 await prisma.project.update({
                     where: { id: project.id },
                     data: { thumbnailUrl },
                 });
 
-                results.push({
-                    projectId: project.id,
-                    projectName: project.name,
-                    status: "success",
-                    thumbnailUrl,
-                });
+                results.push({ projectId: project.id, projectName: project.name, status: "success", thumbnailUrl });
                 successCount++;
             } catch (error) {
                 console.error(`Failed to generate thumbnail for project ${project.id}:`, error);
@@ -104,7 +80,7 @@ export async function POST(request: NextRequest) {
             }
         }
 
-        return NextResponse.json({
+        return successResponse({
             message: `Processed ${projectsWithoutThumbnails.length} projects`,
             summary: {
                 total: projectsWithoutThumbnails.length,
@@ -115,11 +91,7 @@ export async function POST(request: NextRequest) {
             results,
         });
     } catch (error) {
-        console.error("Failed to generate thumbnails:", error);
-        return NextResponse.json(
-            { error: "Failed to generate thumbnails", details: error instanceof Error ? error.message : "Unknown error" },
-            { status: 500 }
-        );
+        return handleApiError(error, "generate thumbnails");
     }
 }
 
@@ -127,18 +99,11 @@ export async function POST(request: NextRequest) {
 export async function GET() {
     try {
         const projectsWithoutThumbnails = await prisma.project.findMany({
-            where: {
-                thumbnailUrl: null,
-            },
+            where: { thumbnailUrl: null },
             include: {
                 _count: {
                     select: {
-                        panels: {
-                            where: {
-                                imageUrl: { not: null },
-                                status: "APPROVED",
-                            },
-                        },
+                        panels: { where: { imageUrl: { not: null }, status: "APPROVED" } },
                     },
                 },
             },
@@ -146,7 +111,7 @@ export async function GET() {
 
         const projectsWithPanels = projectsWithoutThumbnails.filter((p: { _count: { panels: number } }) => p._count.panels > 0);
 
-        return NextResponse.json({
+        return successResponse({
             totalProjectsWithoutThumbnails: projectsWithoutThumbnails.length,
             projectsWithApprovedPanels: projectsWithPanels.length,
             projectsWithoutPanels: projectsWithoutThumbnails.length - projectsWithPanels.length,
@@ -158,11 +123,6 @@ export async function GET() {
             })),
         });
     } catch (error) {
-        console.error("Failed to fetch projects without thumbnails:", error);
-        return NextResponse.json(
-            { error: "Failed to fetch projects" },
-            { status: 500 }
-        );
+        return handleApiError(error, "fetch projects without thumbnails");
     }
 }
-
