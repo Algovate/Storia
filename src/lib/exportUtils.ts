@@ -2,6 +2,10 @@ import archiver from "archiver";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import sharp from "sharp";
+import ffmpeg from "fluent-ffmpeg";
+import ffmpegInstaller from "@ffmpeg-installer/ffmpeg";
+
+ffmpeg.setFfmpegPath(ffmpegInstaller.path);
 
 // ============================================================================
 // Types
@@ -13,6 +17,8 @@ export interface PanelData {
   imageUrl?: string | null;
   cleanImageUrl?: string | null;
   comicImageUrl?: string | null;
+  audioUrl?: string | null;
+  videoUrl?: string | null;
   dialogue?: string | null;
 }
 
@@ -94,6 +100,177 @@ async function addPanelImages(
     }
   }
   return filesAdded;
+}
+
+/**
+ * Create a ZIP file containing audio files
+ * @param audioPanels - Array of {order, url} to preserve original panel numbering
+ */
+export async function createAudioZip(
+  audioPanels: { order: number; url: string }[],
+  outputPath: string,
+  projectName: string
+): Promise<void> {
+  ensureDirectoryExists(path.dirname(outputPath));
+
+  if (audioPanels.length === 0) {
+    throw new Error("没有可导出的音频文件");
+  }
+
+  const output = fs.createWriteStream(outputPath);
+  const archive = archiver("zip", { zlib: { level: 6 } });
+
+  const archivePromise = new Promise<void>((resolve, reject) => {
+    output.on("close", () => resolve());
+    output.on("error", (err) => reject(err));
+    archive.on("error", (err) => reject(err));
+  });
+
+  archive.pipe(output);
+
+  let filesAdded = 0;
+  for (const { order, url } of audioPanels) {
+    const filePath = path.join(process.cwd(), "public", url);
+    if (fs.existsSync(filePath)) {
+      // Use original panel order for filename
+      const fileName = `panel_${String(order).padStart(3, "0")}.mp3`;
+      archive.file(filePath, { name: `${projectName}/audio/${fileName}` });
+      filesAdded++;
+    }
+  }
+
+  if (filesAdded === 0) {
+    archive.abort();
+    throw new Error("音频文件不存在或已被删除");
+  }
+
+  archive.finalize();
+  await archivePromise;
+}
+
+/**
+ * Create a ZIP file containing video files
+ * @param videoPanels - Array of {order, url} to preserve original panel numbering
+ */
+export async function createVideoZip(
+  videoPanels: { order: number; url: string }[],
+  outputPath: string,
+  projectName: string
+): Promise<void> {
+  ensureDirectoryExists(path.dirname(outputPath));
+
+  if (videoPanels.length === 0) {
+    throw new Error("没有可导出的视频文件");
+  }
+
+  const output = fs.createWriteStream(outputPath);
+  const archive = archiver("zip", { zlib: { level: 0 } }); // Store only for faster export
+
+  const archivePromise = new Promise<void>((resolve, reject) => {
+    output.on("close", () => resolve());
+    output.on("error", (err) => reject(err));
+    archive.on("error", (err) => reject(err));
+  });
+
+  archive.pipe(output);
+
+  let filesAdded = 0;
+  for (const { order, url } of videoPanels) {
+    const filePath = path.join(process.cwd(), "public", url);
+    if (fs.existsSync(filePath)) {
+      // Use original panel order for filename
+      const fileName = `panel_${String(order).padStart(3, "0")}.mp4`;
+      archive.file(filePath, { name: `${projectName}/video/${fileName}` });
+      filesAdded++;
+    }
+  }
+
+  if (filesAdded === 0) {
+    archive.abort();
+    throw new Error("视频文件不存在或已被删除");
+  }
+
+  archive.finalize();
+  await archivePromise;
+}
+
+/**
+ * Stitch multiple videos into one
+ * First attempts stream copy for speed, falls back to re-encoding if needed
+ */
+export async function stitchVideo(
+  videoUrls: string[],
+  outputPath: string
+): Promise<void> {
+  ensureDirectoryExists(path.dirname(outputPath));
+
+  const videoPaths = videoUrls
+    .map((url) => path.join(process.cwd(), "public", url))
+    .filter((p) => fs.existsSync(p));
+
+  if (videoPaths.length === 0) {
+    throw new Error("没有可拼接的视频文件");
+  }
+
+  // Create a temporary file list for ffmpeg concat demuxer
+  const listFileName = `concat_list_${Date.now()}.txt`;
+  const listFilePath = path.join(path.dirname(outputPath), listFileName);
+
+  const fileContent = videoPaths.map((p) => `file '${p}'`).join("\n");
+  fs.writeFileSync(listFilePath, fileContent);
+
+  const cleanup = () => {
+    try {
+      if (fs.existsSync(listFilePath)) fs.unlinkSync(listFilePath);
+    } catch (e) {
+      console.warn("Failed to delete temp concat list:", e);
+    }
+  };
+
+  // Try stream copy first (fast, but requires same codec)
+  try {
+    await new Promise<void>((resolve, reject) => {
+      ffmpeg()
+        .input(listFilePath)
+        .inputOptions(["-f concat", "-safe 0"])
+        .outputOptions(["-c copy"])
+        .output(outputPath)
+        .on("end", () => resolve())
+        .on("error", (err) => reject(err))
+        .run();
+    });
+    cleanup();
+    return;
+  } catch (streamCopyError) {
+    console.warn("Stream copy failed, falling back to re-encoding:", streamCopyError);
+    // Remove failed output if exists
+    if (fs.existsSync(outputPath)) fs.unlinkSync(outputPath);
+  }
+
+  // Fallback: Re-encode for compatibility
+  return new Promise((resolve, reject) => {
+    ffmpeg()
+      .input(listFilePath)
+      .inputOptions(["-f concat", "-safe 0"])
+      .outputOptions([
+        "-c:v libx264",
+        "-preset fast",
+        "-crf 23",
+        "-c:a aac",
+        "-b:a 192k",
+        "-movflags +faststart"
+      ])
+      .output(outputPath)
+      .on("end", () => {
+        cleanup();
+        resolve();
+      })
+      .on("error", (err) => {
+        cleanup();
+        reject(new Error(`视频拼接失败: ${err.message}`));
+      })
+      .run();
+  });
 }
 
 

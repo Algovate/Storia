@@ -4,6 +4,9 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import {
   createPanelsZip,
+  createAudioZip,
+  createVideoZip,
+  stitchVideo,
   generateWebtoonHtml,
   cleanupOldExports,
   sanitizeProjectName,
@@ -95,6 +98,54 @@ export async function POST(
           Number(width),
           Number(height)
         );
+        exportUrl = `/exports/${projectId}/${filename}`;
+        break;
+
+      case "audio-zip":
+        filename = `${safeProjectName}_audio.zip`;
+        const audioZipPath = path.join(exportDir, filename);
+        // Extract audio URLs with panel order for proper numbering
+        const audioPanels = project.panels
+          .filter((p) => p.audioUrl)
+          .map((p) => ({ order: p.order, url: p.audioUrl as string }));
+
+        if (audioPanels.length === 0) {
+          return badRequestResponse("没有可导出的音频文件");
+        }
+
+        await createAudioZip(audioPanels, audioZipPath, safeProjectName);
+        exportUrl = `/exports/${projectId}/${filename}`;
+        break;
+
+      case "video-zip":
+        filename = `${safeProjectName}_videos.zip`;
+        const videoZipPath = path.join(exportDir, filename);
+        // Extract video URLs with panel order for proper numbering
+        const videoPanels = project.panels
+          .filter((p) => p.videoUrl)
+          .map((p) => ({ order: p.order, url: p.videoUrl as string }));
+
+        if (videoPanels.length === 0) {
+          return badRequestResponse("没有可导出的视频文件");
+        }
+
+        await createVideoZip(videoPanels, videoZipPath, safeProjectName);
+        exportUrl = `/exports/${projectId}/${filename}`;
+        break;
+
+      case "video-full":
+        filename = `${safeProjectName}_full_movie.mp4`;
+        const moviePath = path.join(exportDir, filename);
+        // Extract video URLs in order
+        const movieUrls = project.panels
+          .filter((p) => p.videoUrl)
+          .map((p) => p.videoUrl as string);
+
+        if (movieUrls.length === 0) {
+          return badRequestResponse("没有可拼接的视频文件");
+        }
+
+        await stitchVideo(movieUrls, moviePath);
         exportUrl = `/exports/${projectId}/${filename}`;
         break;
 
