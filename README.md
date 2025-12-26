@@ -148,23 +148,93 @@ src/
 
 创建 `.env` 文件（参考 `.env.example`）：
 
+### 必需配置
+
 ```env
-# 必需配置
-DATABASE_URL="file:./dev.db"
+# Gemini API 密钥（必需）
+# 获取方式：https://ai.google.dev/
 LLM_API_KEY="your-gemini-api-key"
 
-# AI 模型配置（可选，每个任务可独立配置）
-STORY_PARSE_MODEL="gemini-2.0-flash-exp"           # 故事解析模型
-ACTION_ANALYSIS_MODEL="gemini-2.0-flash-exp"      # 动作分析模型
-IMAGE_GEN_MODEL="gemini-2.0-flash-exp"            # 图像生成模型
-SIMILARITY_MODEL="gemini-2.0-flash-exp"           # 相似度检查模型
-COMIC_MODE_DETECTION_MODEL="gemini-2.0-flash-exp" # 漫画模式检测模型
+# 数据库连接字符串（必需）
+DATABASE_URL="file:./dev.db"
 ```
 
-**说明**：
-- 所有模型配置都是可选的，未设置时使用默认值 `gemini-2.0-flash-exp`
+### AI 模型配置（可选）
+
+每个功能可以独立配置不同的模型，未设置时使用默认值：
+
+```env
+# 故事解析模型 - 用于将自然语言故事解析为场景和分镜
+# 推荐：models/gemini-3-pro-preview（更准确）或 models/gemini-3-flash-preview（更快）
+STORY_PARSE_MODEL="models/gemini-3-flash-preview"
+
+# 故事生成模型 - 用于根据用户想法生成完整故事
+# 推荐：models/gemini-3-pro-preview（更高质量、更有创意）
+STORY_GENERATION_MODEL="models/gemini-3-flash-preview"
+
+# 故事优化模型 - 用于优化和改进现有故事文本
+# 推荐：models/gemini-3-pro-preview（更好的语言润色能力）
+STORY_IMPROVEMENT_MODEL="models/gemini-3-flash-preview"
+
+# 动作分析模型 - 用于分析动作语义（类别、阶段、强度、镜头、特效等）
+# 推荐：models/gemini-3-flash-preview（快速响应）
+ACTION_ANALYSIS_MODEL="models/gemini-3-flash-preview"
+
+# 图像生成模型 - 用于生成角色参考图、场景图和分镜图像
+# 推荐：models/gemini-3-pro-image-preview（专门优化）或 models/gemini-3-flash-preview
+IMAGE_GEN_MODEL="models/gemini-3-flash-preview"
+
+# 相似度检查模型 - 用于检查生成图像与参考图像的角色一致性
+# 推荐：models/gemini-3-flash-preview（快速检查）
+SIMILARITY_MODEL="models/gemini-3-flash-preview"
+
+# 漫画模式检测模型 - 用于自动检测故事类型（日常叙事 / 动作战斗）
+# 推荐：models/gemini-3-flash-preview（快速检测）
+COMIC_MODE_DETECTION_MODEL="models/gemini-3-flash-preview"
+
+# 视频分析模型 - 用于分析分镜并优化视频参数（时长、镜头运动、转场、音效、BGM氛围等）
+# 推荐：models/gemini-3-pro-preview（更好的分析和推理能力）
+VIDEO_ANALYSIS_MODEL="models/gemini-3-flash-preview"
+
+# 文本转语音模型 - 用于生成分镜配音
+# 注意：TTS 模型不使用 "models/" 前缀
+# 推荐：gemini-2.5-flash-preview-tts（快速）或 gemini-2.5-pro-preview-tts（更高质量）
+TTS_MODEL="gemini-2.5-flash-preview-tts"
+```
+
+### AI 参数配置（可选）
+
+```env
+# 通用最大重试次数 - 用于 withRetry 辅助函数的默认重试次数
+# 默认值：3
+AI_MAX_RETRIES=3
+
+# 重试基础延迟（毫秒）- 用于指数退避重试策略的基础延迟时间
+# 默认值：1000（1秒）
+AI_RETRY_BASE_DELAY_MS=1000
+
+# 分镜生成最大重试次数 - 用于分镜生成时的一致性检查重试次数
+# 默认值：3
+AI_PANEL_GENERATION_MAX_RETRIES=3
+
+# 模型温度参数（可选）- 控制模型输出的随机性，范围：0.0-2.0
+# 较低值（0.0-0.5）：更确定、更一致
+# 较高值（1.0-2.0）：更随机、更有创造性
+# 默认：不设置，使用模型默认值
+# AI_TEMPERATURE=0.7
+
+# 最大 token 数（可选）- 限制模型响应的最大 token 数
+# 默认：不设置，使用模型默认值
+# AI_MAX_TOKENS=4096
+```
+
+**配置说明**：
+- 所有配置项都是可选的，未设置时使用合理的默认值
 - 每个任务可以独立配置不同的模型，互不依赖
 - 支持为不同任务选择最适合的模型（例如：故事解析用文本模型，图像生成用图像模型）
+- 模型命名规范：
+  - 文本/图像模型：使用 `models/` 前缀（如 `models/gemini-3-pro-preview`）
+  - TTS 模型：不使用 `models/` 前缀（如 `gemini-2.5-flash-preview-tts`）
 
 ## 📝 开发指南
 

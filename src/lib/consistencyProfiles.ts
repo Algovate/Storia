@@ -15,8 +15,8 @@ export interface ConsistencyProfile {
  * Stricter thresholds for consistent character appearance
  */
 export const NORMAL_PROFILE: ConsistencyProfile = {
-  character_similarity_threshold: 0.75,
-  color_similarity_threshold: 0.80,
+  character_similarity_threshold: 0.65,
+  color_similarity_threshold: 0.75,
   pose_weight: 0.3,
   style_weight: 0.5,
 };
@@ -26,8 +26,8 @@ export const NORMAL_PROFILE: ConsistencyProfile = {
  * Relaxed thresholds to allow for dynamic poses and action sequences
  */
 export const ACTION_COMIC_PROFILE: ConsistencyProfile = {
-  character_similarity_threshold: 0.85, // Still high for character identity
-  color_similarity_threshold: 0.9, // Color should remain consistent
+  character_similarity_threshold: 0.75, // Still high for character identity
+  color_similarity_threshold: 0.40, // Lowered for B&W vs Color comparison
   pose_weight: 0.2, // Lower weight on pose (allows more variation)
   style_weight: 0.4, // Moderate style consistency
 };

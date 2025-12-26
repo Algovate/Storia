@@ -121,7 +121,7 @@ ${batch.map((p) => `
 
             try {
                 const response = await client.models.generateContent({
-                    model: MODEL_CONFIG.storyParse,
+                    model: MODEL_CONFIG.videoAnalysis,
                     contents: [{ role: "user", parts: [{ text: prompt }] }],
                     config: {
                         temperature: 0.3,

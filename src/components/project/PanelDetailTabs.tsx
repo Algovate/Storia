@@ -517,10 +517,35 @@ export function PanelDetailTabs({
                                     {panel.status === "REJECTED" && "未通过一致性检测，需要重试"}
                                     {panel.status === "FAILED" && "图片生成失败，请查看错误信息并重试"}
                                 </p>
-                                {panel.status === "FAILED" && panel.errorMessage && (
-                                    <div className="mt-2 p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-md">
-                                        <p className="text-xs font-medium text-red-800 dark:text-red-200 mb-1">错误信息：</p>
-                                        <p className="text-xs text-red-700 dark:text-red-300">{panel.errorMessage}</p>
+                                {(panel.status === "FAILED" || panel.status === "REJECTED" || (panel.status === "APPROVED" && panel.errorMessage?.includes("一致性"))) && panel.errorMessage && (
+                                    <div className={cn(
+                                        "mt-2 p-3 rounded-md border",
+                                        panel.status === "FAILED"
+                                            ? "bg-red-50 dark:bg-red-900/20 border-red-200 dark:border-red-800"
+                                            : panel.status === "REJECTED"
+                                                ? "bg-yellow-50 dark:bg-yellow-900/20 border-yellow-200 dark:border-yellow-800"
+                                                : "bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-800"
+                                    )}>
+                                        <p className={cn(
+                                            "text-xs font-medium mb-1",
+                                            panel.status === "FAILED"
+                                                ? "text-red-800 dark:text-red-200"
+                                                : panel.status === "REJECTED"
+                                                    ? "text-yellow-800 dark:text-yellow-200"
+                                                    : "text-green-800 dark:text-green-200"
+                                        )}>
+                                            {panel.status === "FAILED" ? "错误信息：" : (panel.status === "REJECTED" ? "未通过原因：" : "一致性检测信息：")}
+                                        </p>
+                                        <p className={cn(
+                                            "text-xs",
+                                            panel.status === "FAILED"
+                                                ? "text-red-700 dark:text-red-300"
+                                                : panel.status === "REJECTED"
+                                                    ? "text-yellow-700 dark:text-yellow-300"
+                                                    : "text-green-700 dark:text-green-300"
+                                        )}>
+                                            {panel.errorMessage}
+                                        </p>
                                     </div>
                                 )}
                             </CardContent>

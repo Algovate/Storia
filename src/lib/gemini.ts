@@ -42,6 +42,15 @@ export interface SimilarityResult {
   vision: number;
   color: number;
   combined: number;
+  // Error information
+  visionError?: {
+    type: "quota_exceeded" | "api_error" | "invalid_response" | "unknown";
+    message?: string;
+  };
+  colorError?: {
+    type: "api_error" | "unknown";
+    message?: string;
+  };
 }
 
 // ============================================================================
@@ -120,7 +129,7 @@ export async function generateStory(prompt: string): Promise<string> {
 5. 直接输出故事内容，不要标题，不要其他解释。`;
 
   const response = await genAI.models.generateContent({
-    model: MODEL_CONFIG.storyParse, // Using the text model for story generation
+    model: MODEL_CONFIG.storyGeneration,
     contents: systemPrompt,
   });
 
@@ -150,7 +159,7 @@ ${currentText}
 4. 直接输出优化后的故事内容，不要其他解释。`;
 
   const response = await genAI.models.generateContent({
-    model: MODEL_CONFIG.storyParse,
+    model: MODEL_CONFIG.storyImprovement,
     contents: systemPrompt,
   });
 
@@ -387,6 +396,8 @@ Return ONLY a number between 0.0 and 1.0 representing the character similarity s
   // If vision calculation fails, we want to fail the check rather than approve incorrectly
   let visionScore = 0.5; // Conservative fallback below normal mode threshold (0.75)
   let visionCalculationFailed = false;
+  let visionError: SimilarityResult["visionError"] | undefined = undefined;
+  
   try {
     const response = await genAI.models.generateContent({
       model: MODEL_CONFIG.similarityCheck,
@@ -398,20 +409,54 @@ Return ONLY a number between 0.0 and 1.0 representing the character similarity s
       visionScore = Math.min(1.0, Math.max(0.0, score));
     } else {
       visionCalculationFailed = true;
+      visionError = {
+        type: "invalid_response",
+        message: "Invalid score returned from API",
+      };
       console.warn("Vision similarity calculation returned invalid score, using conservative fallback");
     }
-  } catch (error) {
+  } catch (error: any) {
     visionCalculationFailed = true;
-    console.error("Vision similarity calculation failed:", error);
+    
+    // Distinguish error types
+    const errorCode = error?.status || error?.code || error?.error?.code;
+    const errorMessage = error?.message || error?.error?.message || String(error);
+    
+    if (errorCode === 429 || errorMessage?.includes("quota") || errorMessage?.includes("RESOURCE_EXHAUSTED")) {
+      visionError = {
+        type: "quota_exceeded",
+        message: errorMessage,
+      };
+      console.error("Vision similarity calculation failed due to quota exceeded:", errorMessage);
+    } else if (errorCode || errorMessage) {
+      visionError = {
+        type: "api_error",
+        message: errorMessage,
+      };
+      console.error("Vision similarity calculation failed with API error:", errorMessage);
+    } else {
+      visionError = {
+        type: "unknown",
+        message: errorMessage,
+      };
+      console.error("Vision similarity calculation failed with unknown error:", error);
+    }
   }
 
   let colorScore = 0.5;
   let colorCalculationFailed = false;
+  let colorError: SimilarityResult["colorError"] | undefined = undefined;
+  
   try {
     colorScore = await calculateColorSimilarity(image1Data, image2Data);
-  } catch (error) {
+  } catch (error: any) {
     colorCalculationFailed = true;
-    console.error("Color similarity calculation failed:", error);
+    const errorMessage = error?.message || String(error);
+    colorError = {
+      type: error?.code ? "api_error" : "unknown",
+      message: errorMessage,
+    };
+    console.error("Color similarity calculation failed:", errorMessage);
   }
 
   // Log warnings if calculations failed
@@ -427,6 +472,8 @@ Return ONLY a number between 0.0 and 1.0 representing the character similarity s
     vision: visionScore,
     color: colorScore,
     combined: Math.min(1.0, Math.max(0.0, combinedScore)),
+    ...(visionError && { visionError }),
+    ...(colorError && { colorError }),
   };
 }
 
