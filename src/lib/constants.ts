@@ -73,7 +73,7 @@ export const EMOTIONS = [
 
 // Export format options
 export const EXPORT_FORMATS = [
-    { value: "webtoon", label: "Webtoon", description: "纵向连续条漫" },
-    { value: "png", label: "PNG 合集", description: "单独图片打包" },
-    { value: "pdf", label: "PDF", description: "适合打印" },
+    { value: "png", label: "PNG 打包", description: "下载 ZIP 文件" },
+    { value: "webtoon", label: "Webtoon 预览", description: "在线预览" },
 ] as const;
+
