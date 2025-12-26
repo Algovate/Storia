@@ -16,6 +16,8 @@ const generatePanelSchema = z.object({
     generateAll: z.boolean().optional(),
 });
 
+
+// const MAX_RETRIES = 3;
 const MAX_RETRIES = 3;
 
 // Helper to load image as base64 from URL
@@ -83,11 +85,11 @@ export async function POST(
     try {
         const projectId = await getProjectId(params);
         const body = await request.json();
-        
+
         // Validate request body (aspectRatio is now read from project, not from request)
         let panelId: string | undefined;
         let generateAll: boolean | undefined;
-        
+
         try {
             const parsed = generatePanelSchema.parse(body);
             panelId = parsed.panelId;
@@ -109,6 +111,13 @@ export async function POST(
                 },
                 panels: {
                     orderBy: { order: "asc" },
+                    include: {
+                        scene: {
+                            include: {
+                                referenceImage: true
+                            }
+                        }
+                    }
                 },
             },
         });
@@ -122,18 +131,20 @@ export async function POST(
 
         // Check for confirmed reference images
         type CharacterWithRef = Character & { referenceImage: ReferenceImage | null };
+
+
         const mainCharacter = project.characters.find((c: CharacterWithRef) => c.isMain);
-        
+
         if (!mainCharacter) {
             console.error(`[panels/generate] No main character found for project ${projectId}`);
             return badRequestResponse("Main character not found. Please set a main character first.");
         }
-        
+
         if (!mainCharacter.referenceImage) {
             console.error(`[panels/generate] Main character ${mainCharacter.id} has no reference image`);
             return badRequestResponse("Main character reference image not uploaded. Please upload and confirm a reference image first.");
         }
-        
+
         if (!mainCharacter.referenceImage.isConfirmed) {
             console.error(`[panels/generate] Main character reference image ${mainCharacter.referenceImage.id} is not confirmed`);
             return badRequestResponse("Main character reference image not confirmed. Please confirm the reference image before generating panels.");
@@ -156,12 +167,17 @@ export async function POST(
         const panelsToGenerate = panelId
             ? project.panels.filter((p: Panel) => p.id === panelId)
             : generateAll
+
                 ? project.panels // Generate all panels when generateAll is true
+
                 : project.panels.filter((p: Panel) => p.status === "PENDING").slice(0, 1);
 
         if (panelsToGenerate.length === 0) {
+
             const totalPanels = project.panels.length;
+
             const pendingPanels = project.panels.filter((p: Panel) => p.status === "PENDING").length;
+
             const approvedPanels = project.panels.filter((p: Panel) => p.status === "APPROVED").length;
             console.error(`[panels/generate] No panels to generate. Total: ${totalPanels}, Pending: ${pendingPanels}, Approved: ${approvedPanels}, panelId: ${panelId}, generateAll: ${generateAll}`);
             return badRequestResponse(`No panels to generate. ${panelId ? `Panel ${panelId} not found.` : generateAll ? `All panels are already approved.` : `No pending panels available.`}`);
@@ -187,6 +203,7 @@ export async function POST(
             });
 
             // Get previous panel for continuity
+
             const previousPanel = project.panels.find(
                 (p: Panel) => p.order === panel.order - 1
             );
@@ -207,6 +224,12 @@ export async function POST(
                         },
                     });
                 }
+            }
+
+            // Get scene reference image if available
+            let sceneReferenceImageData: string | undefined;
+            if (panel.scene?.referenceImage?.imageUrl && panel.scene.referenceImage.isConfirmed) {
+                sceneReferenceImageData = await loadImageAsBase64(panel.scene.referenceImage.imageUrl);
             }
 
             let imageUrl: string | null = null;
@@ -236,6 +259,7 @@ export async function POST(
                         panel.dialogue,
                         characterDescription,
                         referenceImageData,
+                        sceneReferenceImageData,
                         previousPanelData,
                         actionSemantic,
                         comicMode,
@@ -255,13 +279,30 @@ export async function POST(
                         imageUrl = await saveImageToFile(result.imageData, filename);
                     }
 
+                    // Update panel status to CHECKING before similarity calculation
+                    await prisma.panel.update({
+                        where: { id: panel.id },
+                        data: { status: "CHECKING" },
+                    });
+
                     // Check similarity with reference (continuity guard) using profile threshold
                     if (referenceImageData) {
-                        similarityResult = await calculateImageSimilarity(
-                            referenceImageData,
-                            result.imageData
-                        );
-                        similarityScore = similarityResult.combined;
+                        try {
+                            similarityResult = await calculateImageSimilarity(
+                                referenceImageData,
+                                result.imageData
+                            );
+                            similarityScore = similarityResult.combined;
+                        } catch (similarityError) {
+                            console.error(`[panels/generate] Similarity calculation failed for panel ${panel.id}, attempt ${attempts}:`, similarityError);
+                            // Fail the check if similarity calculation fails (safer than false positive)
+                            similarityResult = {
+                                vision: 0.0,
+                                color: 0.0,
+                                combined: 0.0,
+                            };
+                            similarityScore = 0.0;
+                        }
                     } else {
                         // Default if no reference
                         similarityResult = {
@@ -277,7 +318,8 @@ export async function POST(
                     const colorThreshold = consistencyProfile.color_similarity_threshold;
 
                     // Hard Fail checks (PRD 7.7)
-                    const characterPass = similarityScore >= characterThreshold;
+                    // Use vision score for character check (not combined, which includes color)
+                    const characterPass = similarityResult.vision >= characterThreshold;
                     const colorPass = similarityResult.color >= colorThreshold;
 
                     // Record generation attempt
@@ -295,6 +337,9 @@ export async function POST(
                     // Both character and color must pass (Hard Fail for color)
                     if (characterPass && colorPass) {
                         status = "APPROVED";
+                        console.log(
+                            `[panels/generate] Panel ${panel.id} passed consistency check - Vision: ${similarityResult.vision.toFixed(3)} (threshold: ${characterThreshold}), Color: ${similarityResult.color.toFixed(3)} (threshold: ${colorThreshold})`
+                        );
 
                         // Apply post-processing for Action Mode
                         if (comicMode === "action") {
@@ -340,9 +385,11 @@ export async function POST(
                         }
                     } else {
                         const failures = [];
-                        if (!characterPass) failures.push(`character (${similarityScore.toFixed(2)} < ${characterThreshold})`);
-                        if (!colorPass) failures.push(`color (${similarityResult.color.toFixed(2)} < ${colorThreshold})`);
-                        console.log(`Panel ${panel.id}: Similarity check failed - ${failures.join(", ")}, retrying...`);
+                        if (!characterPass) failures.push(`character (vision: ${similarityResult.vision.toFixed(3)} < threshold: ${characterThreshold})`);
+                        if (!colorPass) failures.push(`color (${similarityResult.color.toFixed(3)} < threshold: ${colorThreshold})`);
+                        console.warn(
+                            `[panels/generate] Panel ${panel.id}, attempt ${attempts}: Consistency check failed - ${failures.join(", ")}. Combined score: ${similarityScore.toFixed(3)}. Retrying...`
+                        );
                     }
                 } catch (genError) {
                     console.error(`Panel generation attempt ${attempts} failed:`, genError);

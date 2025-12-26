@@ -346,8 +346,6 @@ export function SceneList({
         return <EmptyState />;
     }
 
-    const totalPanels = scenes.reduce((acc, s) => acc + (s.panels?.length || 0), 0);
-    const generatedPanels = scenes.reduce((acc, s) => acc + (s.panels?.filter(p => p.imageUrl).length || 0), 0);
     const confirmedRefs = scenes.filter(s => s.referenceImage?.isConfirmed).length;
     const pendingRefs = scenes.filter(s => s.referenceImage?.imageUrl && !s.referenceImage?.isConfirmed).length;
     const missingRefs = scenes.filter(s => !s.referenceImage?.imageUrl).length;

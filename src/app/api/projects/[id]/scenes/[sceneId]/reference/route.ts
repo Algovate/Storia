@@ -14,8 +14,6 @@ const confirmReferenceSchema = z.object({
     isConfirmed: z.boolean(),
 });
 
-type SceneWithRef = Scene & { referenceImage: SceneReferenceImage | null };
-
 // POST /api/projects/[id]/scenes/[sceneId]/reference - Generate scene reference image
 export async function POST(
     request: NextRequest,

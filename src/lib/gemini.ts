@@ -276,6 +276,7 @@ export async function generatePanelImage(
   dialogue: string | null,
   characterDescription: string,
   referenceImageData?: string,
+  sceneReferenceImageData?: string,
   previousPanelData?: string,
   actionSemantic?: {
     category: string;
@@ -312,6 +313,11 @@ Character: ${characterDescription}`;
   }
 
   prompt += `\n\nStyle: Professional manga panel, clean lines, expressive. Maintain consistency with the reference character design.`;
+
+  if (sceneReferenceImageData) {
+    prompt += `\nIMPORTANT: Use the provided scene reference image for the background/environment. Adapt the angle/perspective as needed for the shot, but keep the architectural/environmental details consistent.`;
+  }
+
   prompt += `\nIMPORTANT: Do not include any text, speech bubbles, or written dialogue in the image.`;
 
   if (retryAttempt && retryAttempt > 1) {
@@ -320,6 +326,7 @@ Character: ${characterDescription}`;
 
   const images: Array<{ data: string; mimeType?: string }> = [];
   if (referenceImageData) images.push({ data: referenceImageData, mimeType: "image/png" });
+  if (sceneReferenceImageData) images.push({ data: sceneReferenceImageData, mimeType: "image/png" });
   if (shouldUsePreviousPanel && previousPanelData) {
     images.push({ data: previousPanelData, mimeType: "image/png" });
   }
@@ -354,15 +361,32 @@ export async function calculateImageSimilarity(
   image1Data: string,
   image2Data: string
 ): Promise<SimilarityResult> {
-  const visionPrompt = `Compare these two images and determine how similar the main character looks between them.
-Return ONLY a number between 0.0 and 1.0.`;
+  const visionPrompt = `You are a character consistency checker for comic generation. Compare these two images and evaluate how similar the main character appears between them.
+
+Focus on these key aspects:
+1. Facial features (eyes, nose, mouth, face shape)
+2. Hair style and color
+3. Clothing and outfit design
+4. Overall body proportions and build
+5. Character's distinctive visual traits
+
+Score guidelines:
+- 0.9-1.0: Nearly identical character appearance
+- 0.75-0.89: Same character with minor variations (acceptable)
+- 0.60-0.74: Similar but noticeable differences (may need review)
+- 0.0-0.59: Different character or significant inconsistency (reject)
+
+Return ONLY a number between 0.0 and 1.0 representing the character similarity score.`;
 
   const contents = buildContentArray(visionPrompt, [
     { data: image1Data, mimeType: "image/png" },
     { data: image2Data, mimeType: "image/png" },
   ]);
 
-  let visionScore = DEFAULT_SIMILARITY_SCORE;
+  // Use conservative fallback (below lowest threshold of 0.75) to avoid false positives
+  // If vision calculation fails, we want to fail the check rather than approve incorrectly
+  let visionScore = 0.5; // Conservative fallback below normal mode threshold (0.75)
+  let visionCalculationFailed = false;
   try {
     const response = await genAI.models.generateContent({
       model: MODEL_CONFIG.similarityCheck,
@@ -372,16 +396,29 @@ Return ONLY a number between 0.0 and 1.0.`;
     const score = parseFloat((response.text || "").trim());
     if (!isNaN(score)) {
       visionScore = Math.min(1.0, Math.max(0.0, score));
+    } else {
+      visionCalculationFailed = true;
+      console.warn("Vision similarity calculation returned invalid score, using conservative fallback");
     }
   } catch (error) {
+    visionCalculationFailed = true;
     console.error("Vision similarity calculation failed:", error);
   }
 
   let colorScore = 0.5;
+  let colorCalculationFailed = false;
   try {
     colorScore = await calculateColorSimilarity(image1Data, image2Data);
   } catch (error) {
+    colorCalculationFailed = true;
     console.error("Color similarity calculation failed:", error);
+  }
+
+  // Log warnings if calculations failed
+  if (visionCalculationFailed || colorCalculationFailed) {
+    console.warn(
+      `Similarity calculation issues - Vision failed: ${visionCalculationFailed}, Color failed: ${colorCalculationFailed}`
+    );
   }
 
   const combinedScore = visionScore * 0.7 + colorScore * 0.3;
