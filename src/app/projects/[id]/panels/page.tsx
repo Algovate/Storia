@@ -14,7 +14,7 @@ import {
 } from "@/components/project";
 import {
     Loader2, Wand2, Image as ImageIcon,
-    Music, Video, ChevronLeft, ChevronRight, Sparkles, LayoutGrid, RotateCcw,
+    Music, Video, ChevronLeft, ChevronRight, LayoutGrid, RotateCcw,
     CheckSquare, Square, Trash2 as TrashIcon
 } from "lucide-react";
 

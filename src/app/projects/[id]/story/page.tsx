@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef, use } from "react";
 import { useRouter } from "next/navigation";
 import {
-    Button, Textarea, ToastContainer, useToast, Badge
+    Button, Textarea, ToastContainer, useToast
 } from "@/components/ui";
 import { ProjectHeader } from "@/components/project";
 import { CharacterGrid, SceneList } from "@/components/project";
@@ -323,6 +323,30 @@ export default function StoryPage({ params }: StoryPageProps) {
         toast.success(`批量确认完成！成功 ${successCount} 个`);
     }
 
+    // Update character details
+    async function handleCharacterUpdate(characterId: string, updates: Partial<Character>) {
+        try {
+            const res = await fetch(`/api/projects/${projectId}/characters/${characterId}`, {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(updates),
+            });
+
+            if (!res.ok) {
+                const data = await res.json();
+                throw new Error(data.error || "更新失败");
+            }
+
+            // Update local state
+            setCharacters((prev) =>
+                prev.map((c) => (c.id === characterId ? { ...c, ...updates } : c))
+            );
+            toast.success("角色信息已更新");
+        } catch (err) {
+            toast.error(err instanceof Error ? err.message : "更新角色信息失败");
+        }
+    }
+
     // Scene handlers
     function handleSceneChange(sceneId: string, field: string, value: string | null) {
         setScenes((prev) =>
@@ -592,6 +616,7 @@ export default function StoryPage({ params }: StoryPageProps) {
                                                     onBatchConfirm={handleBatchConfirm}
                                                     isBatchGenerating={isBatchGenerating}
                                                     onImageClick={setExpandedImage}
+                                                    onCharacterUpdate={handleCharacterUpdate}
                                                     compact={true}
                                                 />
                                             </div>
@@ -624,15 +649,28 @@ export default function StoryPage({ params }: StoryPageProps) {
                             </div>
 
                             {/* Sidebar Footer Actions */}
-                            <div className="p-4 border-t bg-background/50 backdrop-blur shrink-0">
+                            <div className="p-4 border-t bg-gradient-to-t from-background to-transparent shrink-0">
                                 {allConfirmed ? (
-                                    <Button onClick={handleContinue} size="sm" className="w-full bg-primary text-primary-foreground shadow-sm hover:translate-y-[-1px] transition-transform">
+                                    <Button
+                                        onClick={handleContinue}
+                                        className="w-full bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-600 hover:to-blue-700 text-white shadow-lg shadow-blue-500/25 hover:shadow-blue-500/40 hover:-translate-y-0.5 transition-all duration-200 font-medium"
+                                    >
                                         进入创作工坊
-                                        <ChevronRight className="h-3.5 w-3.5 ml-2" />
+                                        <ChevronRight className="h-4 w-4 ml-1.5" />
                                     </Button>
                                 ) : (
-                                    <div className="text-center text-xs text-muted-foreground">
-                                        请先确认所有角色设定
+                                    <div className="flex flex-col items-center gap-2">
+                                        <Button
+                                            variant="outline"
+                                            className="w-full opacity-50 cursor-not-allowed"
+                                            disabled
+                                        >
+                                            进入创作工坊
+                                            <ChevronRight className="h-4 w-4 ml-1.5" />
+                                        </Button>
+                                        <p className="text-[10px] text-muted-foreground">
+                                            请先确认所有角色设定
+                                        </p>
                                     </div>
                                 )}
                             </div>

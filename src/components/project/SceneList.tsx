@@ -1,7 +1,7 @@
 "use client";
 
-import { Button, Card, CardContent, Badge, Textarea, Input } from "@/components/ui";
-import { MapPin, Edit2, Save, X, Loader2 } from "lucide-react";
+import { Button, Badge, Textarea, Input } from "@/components/ui";
+import { MapPin, Edit2, Save, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface Scene {
@@ -138,6 +138,12 @@ export function SceneList({
                                                 {scene.description}
                                             </p>
                                             <div className="flex items-center flex-wrap gap-2 pt-1">
+                                                {/* Panel count */}
+                                                {scene.panels && scene.panels.length > 0 && (
+                                                    <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-cyan-50 text-cyan-700 border border-cyan-100 dark:bg-cyan-900/20 dark:text-cyan-300 dark:border-cyan-800">
+                                                        {scene.panels.filter(p => p.imageUrl).length}/{scene.panels.length} 分镜
+                                                    </span>
+                                                )}
                                                 {scene.mood && (
                                                     <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-purple-50 text-purple-700 border border-purple-100 dark:bg-purple-900/20 dark:text-purple-300 dark:border-purple-800">
                                                         {scene.mood}

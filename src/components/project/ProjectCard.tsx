@@ -1,5 +1,6 @@
 "use client";
 
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
@@ -13,6 +14,24 @@ import { BookOpen, Clock, FileText } from "lucide-react";
 
 interface ProjectCardProps {
     project: Project;
+}
+
+// Client-only time display component to avoid hydration mismatch
+function RelativeTime({ date }: { date: Date | string }) {
+    const [timeString, setTimeString] = useState<string>("");
+
+    useEffect(() => {
+        setTimeString(formatRelativeTime(date));
+        // Update every minute
+        const interval = setInterval(() => {
+            setTimeString(formatRelativeTime(date));
+        }, 60000);
+        return () => clearInterval(interval);
+    }, [date]);
+
+    // Return empty during SSR, actual value only on client
+    if (!timeString) return <span className="w-12" />;
+    return <span>{timeString}</span>;
 }
 
 export function ProjectCard({ project }: ProjectCardProps) {
@@ -62,7 +81,7 @@ export function ProjectCard({ project }: ProjectCardProps) {
                         <div className="flex items-center justify-between w-full">
                             <div className="flex items-center gap-1.5 bg-secondary/50 px-2 py-1 rounded-md">
                                 <Clock className="h-3 w-3" />
-                                <span>{formatRelativeTime(project.updatedAt)}</span>
+                                <RelativeTime date={project.updatedAt} />
                             </div>
                             <div className="flex items-center gap-1 text-muted-foreground/70">
                                 <FileText className="h-3 w-3" />
