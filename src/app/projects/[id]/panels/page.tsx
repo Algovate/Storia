@@ -1,9 +1,8 @@
 "use client";
 
 import { useState, useEffect, useRef, use } from "react";
-import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Button, Card, CardHeader, CardTitle, CardContent, ToastContainer, useToast } from "@/components/ui";
+import { Button, Card, CardContent, ToastContainer, useToast } from "@/components/ui";
 import { Header, Sidebar, PageContainer } from "@/components/layout";
 import { PanelEditCard, PanelGenerateCard, SubtitleTypeToggle } from "@/components/project";
 import type { SubtitleType } from "@/components/project";
@@ -21,7 +20,6 @@ interface PanelsPageProps {
 type ViewMode = "edit" | "generate";
 
 export default function PanelsPage({ params }: PanelsPageProps) {
-    const router = useRouter();
     const { id: projectId } = use(params);
     const [viewMode, setViewMode] = useState<ViewMode>("edit");
     const [isLoading, setIsLoading] = useState(true);

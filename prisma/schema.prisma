@@ -138,6 +138,13 @@ model Panel {
   videoUrl        String?     // URL to the generated motion comic video
   narration       String?     // Optional narration text if different from dialogue
   
+  // Video Director Config (AI-assisted)
+  videoDuration   Float?      // Duration in seconds (default 5)
+  cameraMotion    String?     // zoom_in | zoom_out | pan_left | pan_right | shake | static
+  transitionType  String?     // cut | fade | dissolve | wipe
+  sfxType         String?     // Sound effect type identifier
+  bgmMood         String?     // tense | sad | epic | calm | mysterious
+  
   createdAt       DateTime    @default(now())
   updatedAt       DateTime    @updatedAt
 

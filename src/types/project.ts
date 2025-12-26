@@ -76,4 +76,11 @@ export interface Panel {
     audioUrl?: string | null;
     videoUrl?: string | null;
     narration?: string | null;
+
+    // Video Director Config (AI-assisted)
+    videoDuration?: number | null;    // Duration in seconds
+    cameraMotion?: string | null;     // zoom_in | zoom_out | pan_left | pan_right | shake | static
+    transitionType?: string | null;   // cut | fade | dissolve | wipe
+    sfxType?: string | null;          // Sound effect type identifier
+    bgmMood?: string | null;          // tense | sad | epic | calm | mysterious
 }

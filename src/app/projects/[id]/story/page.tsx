@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Button, Textarea, Card, CardHeader, CardTitle, CardDescription, CardContent, Badge, ToastContainer, useToast, Skeleton } from "@/components/ui";
 import { Header, Sidebar, PageContainer } from "@/components/layout";
 import { SceneEditCard } from "@/components/project";
-import { Sparkles, Loader2, BookOpen, Check, Users, MapPin, ChevronDown, ChevronUp, LayoutGrid, Download, FileText } from "lucide-react";
+import { Sparkles, Loader2, BookOpen, Check, Users, MapPin, ChevronDown, ChevronUp, FileText } from "lucide-react";
 import type { Scene } from "@/types/project";
 import { cn } from "@/lib/utils";
 import { getEntityNavigationSteps } from "@/lib/navigation";
@@ -461,7 +461,7 @@ export default function StoryPage({ params }: StoryPageProps) {
                                                 </div>
                                                 <h3 className="text-lg font-semibold mb-2">等待解析</h3>
                                                 <p className="text-muted-foreground text-sm max-w-sm">
-                                                    输入故事后点击"解析故事"
+                                                    输入故事后点击&quot;解析故事&quot;
                                                     <br />
                                                     AI 将自动识别角色、场景和分镜
                                                 </p>

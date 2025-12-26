@@ -1,4 +1,4 @@
-export type IconName = "BookText" | "Users" | "LayoutGrid" | "Download";
+export type IconName = "BookText" | "Users" | "LayoutGrid" | "Clapperboard" | "Download";
 
 export interface EntityNavigationStep {
     id: string;
@@ -14,13 +14,14 @@ export function getEntityNavigationSteps(
     project: {
         story?: { scenes?: unknown[] } | null;
         characters?: Array<{ referenceImage?: { isConfirmed: boolean } | null }>;
-        panels?: Array<{ imageUrl?: string | null }>;
+        panels?: Array<{ imageUrl?: string | null; videoUrl?: string | null }>;
     } | null
 ): EntityNavigationStep[] {
     const hasStory = !!project?.story;
     const hasConfirmedRefs = project?.characters?.some((c) => c.referenceImage?.isConfirmed) ?? false;
     const hasPanels = (project?.panels?.length ?? 0) > 0;
     const hasGeneratedPanels = project?.panels?.some((p) => p.imageUrl) ?? false;
+    const hasVideos = project?.panels?.some((p) => p.videoUrl) ?? false;
 
     return [
         {
@@ -58,12 +59,24 @@ export function getEntityNavigationSteps(
                         : "disabled",
         },
         {
+            id: "video",
+            title: "视频",
+            description: "剪辑与配置",
+            icon: "Clapperboard",
+            href: `/projects/${projectId}/video`,
+            status: hasVideos
+                ? "completed"
+                : hasGeneratedPanels
+                    ? "current"
+                    : "disabled",
+        },
+        {
             id: "export",
             title: "导出",
             description: "下载作品",
             icon: "Download",
             href: `/projects/${projectId}/export`,
-            status: hasGeneratedPanels ? "current" : "disabled",
+            status: hasVideos ? "current" : "disabled",
         },
     ];
 }

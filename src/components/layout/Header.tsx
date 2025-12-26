@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { Button } from "@/components/ui";
 import { Sparkles, Plus, Settings, Menu, X } from "lucide-react";
 import { useState } from "react";
@@ -13,14 +12,12 @@ interface HeaderProps {
     onMenuClick?: () => void;
 }
 
-export function Header({ 
-    showNewProject = true, 
+export function Header({
+    showNewProject = true,
     projectName,
     projectStatus,
-    onMenuClick 
+    onMenuClick
 }: HeaderProps) {
-    const pathname = usePathname();
-    const isDashboard = pathname === "/";
     const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
     return (
@@ -29,8 +26,8 @@ export function Header({
                 <div className="flex h-16 items-center justify-between">
                     {/* Left: Logo/Brand */}
                     <div className="flex items-center gap-4">
-                        <Link 
-                            href="/" 
+                        <Link
+                            href="/"
                             className="flex items-center gap-3 hover:opacity-80 transition-opacity"
                         >
                             <div className="h-9 w-9 rounded-xl gradient-primary flex items-center justify-center shadow-lg shadow-primary/20 ring-1 ring-white/20">
@@ -71,8 +68,8 @@ export function Header({
                         )}
 
                         {onMenuClick && (
-                            <Button 
-                                variant="ghost" 
+                            <Button
+                                variant="ghost"
                                 size="icon"
                                 onClick={onMenuClick}
                                 className="hidden sm:flex"

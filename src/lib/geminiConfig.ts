@@ -79,6 +79,13 @@ if (!process.env.LLM_API_KEY) {
 
 export const genAI = new GoogleGenAI({ apiKey: process.env.LLM_API_KEY || "" });
 
+/**
+ * Get the Gemini client instance
+ */
+export function getGeminiClient(): GoogleGenAI {
+    return genAI;
+}
+
 // ============================================================================
 // Utility Functions
 // ============================================================================

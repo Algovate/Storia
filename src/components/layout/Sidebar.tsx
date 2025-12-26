@@ -9,6 +9,7 @@ import {
     BookText,
     Users,
     LayoutGrid,
+    Clapperboard,
     Download,
     ChevronRight,
     ChevronLeft,
@@ -22,18 +23,17 @@ const iconMap: Record<IconName, React.ComponentType<{ className?: string }>> = {
     BookText,
     Users,
     LayoutGrid,
+    Clapperboard,
     Download,
 };
 
-interface SidebarStep extends EntityNavigationStep { }
-
 interface SidebarProps {
     projectId: string;
-    steps: SidebarStep[];
+    steps: EntityNavigationStep[];
     className?: string;
 }
 
-export function Sidebar({ projectId, steps, className }: SidebarProps) {
+export function Sidebar({ steps, className }: SidebarProps) {
     const pathname = usePathname();
     const [isCollapsed, setIsCollapsed] = useState(false);
 
