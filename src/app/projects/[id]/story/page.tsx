@@ -3,18 +3,16 @@
 import { useState, useEffect, useRef, use } from "react";
 import { useRouter } from "next/navigation";
 import {
-    Button, Textarea, Card, CardHeader, CardTitle, CardDescription, CardContent,
-    Badge, ToastContainer, useToast, Skeleton
+    Button, Textarea, ToastContainer, useToast, Badge
 } from "@/components/ui";
-import { Header, Sidebar, PageContainer } from "@/components/layout";
+import { ProjectHeader } from "@/components/project";
 import { CharacterGrid, SceneList } from "@/components/project";
 import {
-    Sparkles, Loader2, BookOpen, Users, MapPin, FileText,
-    ChevronRight, LayoutGrid, X, ChevronLeft
+    Sparkles, Loader2, Users, MapPin, FileText,
+    ChevronRight, X, ChevronLeft
 } from "lucide-react";
 import type { Scene } from "@/types/project";
 import { cn } from "@/lib/utils";
-import { getEntityNavigationSteps } from "@/lib/navigation";
 
 interface StoryPageProps {
     params: Promise<{ id: string }>;
@@ -345,7 +343,7 @@ export default function StoryPage({ params }: StoryPageProps) {
     const allConfirmed = characters.length > 0 && characters.every((c) => c.referenceImage?.isConfirmed);
     const hasParsed = parseResult !== null || (characters.length > 0 || scenes.length > 0);
 
-    const sidebarSteps = getEntityNavigationSteps(projectId, project || {});
+
 
     if (isLoading) {
         return (
@@ -356,233 +354,157 @@ export default function StoryPage({ params }: StoryPageProps) {
     }
 
     return (
-        <div className="min-h-screen bg-background flex flex-col">
+        <div className="h-screen w-full bg-background flex flex-col overflow-hidden">
             <ToastContainer toasts={toast.toasts} onClose={toast.removeToast} />
-            <Header showNewProject={true} projectName={project?.name} projectStatus={project?.status} />
+            <ProjectHeader projectId={projectId} projectName={project?.name} />
 
-            <div className="flex flex-1 overflow-hidden">
-                <Sidebar projectId={projectId} steps={sidebarSteps} />
+            <main className="flex-1 flex overflow-hidden">
+                <div className="flex-1 flex w-full h-full">
+                    {/* Left Pane: Story Input */}
+                    <div className="w-[45%] border-r bg-background flex flex-col">
+                        <div className="p-4 border-b bg-muted/20 flex items-center justify-between shrink-0 h-14">
+                            <div className="flex items-center gap-2">
+                                <FileText className="h-4 w-4 text-primary" />
+                                <span className="font-semibold text-sm">故事剧本</span>
+                                {wordCount > 0 && (
+                                    <Badge variant="outline" className={cn(
+                                        "ml-2 text-xs",
+                                        isRecommendedLength ? "text-green-600 border-green-200" : "text-muted-foreground"
+                                    )}>
+                                        {wordCount} 字
+                                    </Badge>
+                                )}
+                            </div>
+                            <Button
+                                onClick={handleParse}
+                                disabled={isParsing || storyText.length < 10}
+                                size="sm"
+                                className="h-8 text-xs"
+                            >
+                                {isParsing ? (
+                                    <>
+                                        <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                                        解析中
+                                    </>
+                                ) : (
+                                    <>
+                                        <Sparkles className="mr-1.5 h-3.5 w-3.5" />
+                                        {hasParsed ? "重新解析" : "开始解析"}
+                                    </>
+                                )}
+                            </Button>
+                        </div>
+                        <div className="flex-1 relative">
+                            <Textarea
+                                value={storyText}
+                                onChange={(e) => setStoryText(e.target.value)}
+                                placeholder="在此输入故事内容..."
+                                className="absolute inset-0 w-full h-full resize-none border-0 focus-visible:ring-0 rounded-none p-6 text-base leading-relaxed"
+                                disabled={isParsing}
+                            />
+                        </div>
+                    </div>
 
-                <main className="flex-1 overflow-y-auto">
-                    <div className="py-4">
-                        <PageContainer maxWidth="6xl">
-                            {/* Page header */}
-                            <div className="mb-4">
-                                <div className="flex items-center gap-3">
-                                    <div className="h-9 w-9 rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0">
-                                        <BookOpen className="h-5 w-5 text-primary" />
+                    {/* Right Pane: Analysis Results */}
+                    <div className="flex-1 flex flex-col bg-muted/10">
+                        {/* Tabs Header */}
+                        <div className="border-b bg-background px-4 shrink-0 h-14 flex items-center justify-between">
+                            <div className="flex h-full">
+                                {[
+                                    { id: "characters" as const, label: "角色设定", icon: Users, count: characters.length },
+                                    { id: "scenes" as const, label: "场景分镜", icon: MapPin, count: scenes.length },
+                                ].map((tab) => (
+                                    <button
+                                        key={tab.id}
+                                        onClick={() => setActiveTab(tab.id)}
+                                        className={cn(
+                                            "flex items-center gap-2 px-4 h-full text-sm font-medium transition-colors border-b-2",
+                                            activeTab === tab.id
+                                                ? "border-primary text-primary bg-primary/5"
+                                                : "border-transparent text-muted-foreground hover:text-foreground hover:bg-muted/50"
+                                        )}
+                                    >
+                                        <tab.icon className="h-4 w-4" />
+                                        {tab.label}
+                                        {tab.count > 0 && (
+                                            <Badge variant="secondary" className="text-xs px-1.5 py-0 h-5">
+                                                {tab.count}
+                                            </Badge>
+                                        )}
+                                    </button>
+                                ))}
+                            </div>
+
+                            {/* Actions area */}
+                            <div className="flex items-center gap-2">
+                                {allConfirmed && (
+                                    <Button onClick={handleContinue} size="sm" className="h-8 gap-1.5">
+                                        进入创作工坊
+                                        <ChevronRight className="h-3.5 w-3.5" />
+                                    </Button>
+                                )}
+                            </div>
+                        </div>
+
+                        {/* Tab Content Area */}
+                        <div className="flex-1 overflow-y-auto p-6 scrollbar-thin">
+                            {isParsing ? (
+                                <div className="h-full flex flex-col items-center justify-center p-8 space-y-4">
+                                    <Loader2 className="h-10 w-10 animate-spin text-primary" />
+                                    <p className="text-muted-foreground animate-pulse">正在智能解析故事结构...</p>
+                                </div>
+                            ) : !hasParsed ? (
+                                <div className="h-full flex flex-col items-center justify-center text-center p-8">
+                                    <div className="h-20 w-20 rounded-2xl bg-muted/50 flex items-center justify-center mb-6">
+                                        <Sparkles className="h-10 w-10 text-muted-foreground/30" />
                                     </div>
-                                    <div className="min-w-0 flex-1">
-                                        <h1 className="text-xl font-semibold tracking-tight truncate">故事工坊</h1>
-                                        <p className="text-xs text-muted-foreground truncate">
-                                            输入故事 → 解析内容 → 确认角色与场景
-                                        </p>
-                                    </div>
+                                    <h3 className="text-lg font-semibold mb-2">等待解析</h3>
+                                    <p className="text-muted-foreground max-w-sm">
+                                        AI 将自动提取角色并拆分场景。
+                                    </p>
+                                </div>
+                            ) : (
+                                <div className="max-w-3xl mx-auto w-full">
+                                    {activeTab === "characters" && (
+                                        <CharacterGrid
+                                            characters={characters}
+                                            generatingId={generatingRef}
+                                            onGenerate={handleGenerateReference}
+                                            onConfirm={handleConfirmReference}
+                                            onBatchGenerate={handleBatchGenerate}
+                                            onBatchConfirm={handleBatchConfirm}
+                                            isBatchGenerating={isBatchGenerating}
+                                            onImageClick={setExpandedImage}
+                                            compact={true}
+                                        />
+                                    )}
 
-                                    {/* Continue button */}
-                                    {allConfirmed && (
-                                        <Button onClick={handleContinue} className="gap-1.5">
-                                            <LayoutGrid className="h-4 w-4" />
-                                            进入创作工坊
-                                            <ChevronRight className="h-4 w-4" />
-                                        </Button>
+                                    {activeTab === "scenes" && (
+                                        <SceneList
+                                            scenes={scenes}
+                                            editingId={editingScene}
+                                            savingId={savingScene}
+                                            onEdit={setEditingScene}
+                                            onCancel={() => {
+                                                setEditingScene(null);
+                                                const original = originalScenes.find((s) => s.id === editingScene);
+                                                if (original && editingScene) {
+                                                    setScenes((prev) =>
+                                                        prev.map((s) => (s.id === editingScene ? original : s))
+                                                    );
+                                                }
+                                            }}
+                                            onSave={handleSaveScene}
+                                            onChange={handleSceneChange}
+                                            hasChanges={hasSceneChanges}
+                                        />
                                     )}
                                 </div>
-                            </div>
-
-                            <div className="grid gap-4 lg:grid-cols-2">
-                                {/* Left: Story input */}
-                                <Card className="lg:sticky lg:top-4 lg:self-start">
-                                    <CardHeader className="pb-3">
-                                        <CardTitle className="text-base">故事内容</CardTitle>
-                                        <CardDescription className="text-xs">
-                                            支持中文故事，建议 500-2000 字获得最佳效果
-                                        </CardDescription>
-                                    </CardHeader>
-                                    <CardContent className="space-y-4">
-                                        <div className="relative">
-                                            <Textarea
-                                                value={storyText}
-                                                onChange={(e) => setStoryText(e.target.value)}
-                                                placeholder={`例如：
-
-在一间安静的小屋里，天花板上挂着许多灯泡。它们每天一到晚上就亮起来，把屋子照得亮堂堂的。
-
-可在角落里，有一颗小灯泡却常常假装自己睡着了...`}
-                                                className={cn(
-                                                    "min-h-[400px] text-sm leading-relaxed resize-none",
-                                                    "focus:ring-2 focus:ring-primary/20"
-                                                )}
-                                                disabled={isParsing}
-                                            />
-                                            <div className={cn(
-                                                "absolute bottom-3 right-3 flex items-center gap-1.5 px-2 py-1 rounded-full text-xs font-medium",
-                                                isRecommendedLength
-                                                    ? "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400"
-                                                    : wordCount < recommendedMin
-                                                        ? "bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400"
-                                                        : "bg-muted text-muted-foreground"
-                                            )}>
-                                                <FileText className="h-3 w-3" />
-                                                <span>{wordCount} 字</span>
-                                            </div>
-                                        </div>
-
-                                        {/* Progress bar */}
-                                        {wordCount > 0 && (
-                                            <div className="space-y-1.5">
-                                                <div className="flex items-center justify-between text-xs">
-                                                    <span className="text-muted-foreground">建议长度</span>
-                                                    <span className={cn(
-                                                        "font-medium",
-                                                        isRecommendedLength ? "text-green-600 dark:text-green-400" : "text-muted-foreground"
-                                                    )}>
-                                                        {recommendedMin} - {recommendedMax} 字
-                                                    </span>
-                                                </div>
-                                                <div className="h-1.5 bg-muted rounded-full overflow-hidden">
-                                                    <div
-                                                        className={cn(
-                                                            "h-full transition-all duration-300 rounded-full",
-                                                            isRecommendedLength
-                                                                ? "bg-green-500"
-                                                                : wordCount < recommendedMin
-                                                                    ? "bg-yellow-500"
-                                                                    : "bg-blue-500"
-                                                        )}
-                                                        style={{
-                                                            width: `${Math.min((wordCount / recommendedMax) * 100, 100)}%`
-                                                        }}
-                                                    />
-                                                </div>
-                                            </div>
-                                        )}
-
-                                        <Button
-                                            onClick={handleParse}
-                                            disabled={isParsing || storyText.length < 10}
-                                            className="w-full"
-                                            size="lg"
-                                        >
-                                            {isParsing ? (
-                                                <>
-                                                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                                    解析中...
-                                                </>
-                                            ) : (
-                                                <>
-                                                    <Sparkles className="mr-2 h-4 w-4" />
-                                                    {hasParsed ? "重新解析" : "解析故事"}
-                                                </>
-                                            )}
-                                        </Button>
-                                    </CardContent>
-                                </Card>
-
-                                {/* Right: Tabs for Characters and Scenes */}
-                                <Card>
-                                    <CardHeader className="pb-2">
-                                        {/* Tab buttons */}
-                                        <div className="flex border-b -mx-6 px-6">
-                                            {[
-                                                { id: "characters" as const, label: "角色", icon: Users, count: characters.length },
-                                                { id: "scenes" as const, label: "场景", icon: MapPin, count: scenes.length },
-                                            ].map((tab) => (
-                                                <button
-                                                    key={tab.id}
-                                                    onClick={() => setActiveTab(tab.id)}
-                                                    className={cn(
-                                                        "flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium transition-colors relative",
-                                                        activeTab === tab.id
-                                                            ? "text-primary"
-                                                            : "text-muted-foreground hover:text-foreground"
-                                                    )}
-                                                >
-                                                    <tab.icon className="h-4 w-4" />
-                                                    {tab.label}
-                                                    {tab.count > 0 && (
-                                                        <Badge variant="secondary" className="ml-1 text-xs px-1.5 py-0">
-                                                            {tab.count}
-                                                        </Badge>
-                                                    )}
-                                                    {activeTab === tab.id && (
-                                                        <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-primary" />
-                                                    )}
-                                                </button>
-                                            ))}
-                                        </div>
-                                    </CardHeader>
-
-                                    <CardContent className="pt-4">
-                                        {isParsing ? (
-                                            <div className="space-y-4 py-8">
-                                                <div className="flex items-center justify-center mb-4">
-                                                    <Loader2 className="h-8 w-8 animate-spin text-primary" />
-                                                </div>
-                                                <div className="space-y-3">
-                                                    <Skeleton className="h-20 w-full" />
-                                                    <Skeleton className="h-20 w-full" />
-                                                    <Skeleton className="h-20 w-full" />
-                                                </div>
-                                            </div>
-                                        ) : !hasParsed ? (
-                                            <div className="flex flex-col items-center justify-center py-16 text-center">
-                                                <div className="h-16 w-16 rounded-2xl bg-gradient-to-br from-primary/10 to-accent/10 flex items-center justify-center mb-4 ring-1 ring-primary/20">
-                                                    <Sparkles className="h-8 w-8 text-primary" />
-                                                </div>
-                                                <h3 className="text-base font-semibold mb-1">等待解析</h3>
-                                                <p className="text-sm text-muted-foreground max-w-xs">
-                                                    输入故事后点击&quot;解析故事&quot;
-                                                    <br />
-                                                    AI 将自动识别角色和场景
-                                                </p>
-                                            </div>
-                                        ) : (
-                                            <>
-                                                {activeTab === "characters" && (
-                                                    <CharacterGrid
-                                                        characters={characters}
-                                                        generatingId={generatingRef}
-                                                        onGenerate={handleGenerateReference}
-                                                        onConfirm={handleConfirmReference}
-                                                        onBatchGenerate={handleBatchGenerate}
-                                                        onBatchConfirm={handleBatchConfirm}
-                                                        isBatchGenerating={isBatchGenerating}
-                                                        onImageClick={setExpandedImage}
-                                                        compact={true}
-                                                    />
-                                                )}
-
-                                                {activeTab === "scenes" && (
-                                                    <SceneList
-                                                        scenes={scenes}
-                                                        editingId={editingScene}
-                                                        savingId={savingScene}
-                                                        onEdit={setEditingScene}
-                                                        onCancel={() => {
-                                                            setEditingScene(null);
-                                                            // Restore original
-                                                            const original = originalScenes.find((s) => s.id === editingScene);
-                                                            if (original && editingScene) {
-                                                                setScenes((prev) =>
-                                                                    prev.map((s) => (s.id === editingScene ? original : s))
-                                                                );
-                                                            }
-                                                        }}
-                                                        onSave={handleSaveScene}
-                                                        onChange={handleSceneChange}
-                                                        hasChanges={hasSceneChanges}
-                                                    />
-                                                )}
-                                            </>
-                                        )}
-                                    </CardContent>
-                                </Card>
-                            </div>
-                        </PageContainer>
+                            )}
+                        </div>
                     </div>
-                </main>
-            </div>
+                </div>
+            </main>
 
             {/* Image Modal */}
             {expandedImage && (() => {

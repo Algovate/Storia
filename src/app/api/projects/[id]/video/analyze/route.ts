@@ -93,7 +93,7 @@ export async function POST(
 ${sceneMood}
 
 ## 分镜列表
-${batch.map((p, idx) => `
+${batch.map((p) => `
 ### 分镜 ${p.order}
 - 动作: ${p.action}
 - 情绪: ${p.emotion || "未指定"}

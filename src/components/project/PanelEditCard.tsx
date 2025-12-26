@@ -93,7 +93,7 @@ export function PanelEditCard({
                             {panel.dialogue && !isEditing && (
                                 <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/80 via-black/50 to-transparent p-3 pt-6">
                                     <p className="text-white text-sm font-medium line-clamp-2 text-shadow">
-                                        "{panel.dialogue}"
+                                        &quot;{panel.dialogue}&quot;
                                     </p>
                                 </div>
                             )}

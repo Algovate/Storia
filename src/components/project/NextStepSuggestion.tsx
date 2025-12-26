@@ -9,7 +9,7 @@ import Link from "next/link";
 interface NextStepSuggestionProps {
     projectId: string;
     project: {
-        story?: { scenes?: any[] } | null;
+        story?: { scenes?: unknown[] } | null;
         characters?: Array<{ referenceImage?: { isConfirmed: boolean } | null }>;
         panels?: Array<{ imageUrl?: string | null }>;
     } | null;

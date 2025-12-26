@@ -64,7 +64,13 @@ export async function POST(
 
         // Create characters
         const characters = await Promise.all(
-            parsedData.characters.map((char: any, index: number) =>
+            parsedData.characters.map((char: {
+                name: string;
+                description: string;
+                appearance: string;
+                clothing: string;
+                colors: string[];
+            }, index: number) =>
                 prisma.character.create({
                     data: {
                         projectId,
@@ -72,7 +78,7 @@ export async function POST(
                         description: char.description,
                         appearance: char.appearance,
                         clothing: char.clothing,
-                        colors: char.colors,
+                        colors: char.colors.join(", "),
                         isMain: index === 0,
                     },
                 })

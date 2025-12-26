@@ -276,7 +276,7 @@ export function PanelGenerateCard({
                 {/* Only show dialogue text if it's not already in the image */}
                 {shouldShowDialogueText && (
                     <p className="text-xs text-muted-foreground italic line-clamp-1">
-                        "{panel.dialogue}"
+                        &quot;{panel.dialogue}&quot;
                     </p>
                 )}
                 {/* Only show status badge for non-image states */}

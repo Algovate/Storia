@@ -49,8 +49,16 @@ export async function generateSpeech(text: string, voiceId: string, outputFilena
         fs.mkdirSync(path.join(process.cwd(), outputDir), { recursive: true });
     }
 
+    interface SpeechConfigType {
+        voiceConfig: {
+            prebuiltVoiceConfig: {
+                voiceName: string;
+            };
+        };
+    }
+
     try {
-        const config: GenerateContentConfig & { speechConfig: any } = {
+        const config: GenerateContentConfig & { speechConfig: SpeechConfigType } = {
             responseModalities: ["Audio"],
             speechConfig: {
                 voiceConfig: {

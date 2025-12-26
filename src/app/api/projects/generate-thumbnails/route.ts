@@ -21,7 +21,7 @@ function loadImageAsBase64(imageUrl: string): string | undefined {
 }
 
 // POST /api/projects/generate-thumbnails - Generate thumbnails for projects without one
-export async function POST(request: NextRequest) {
+export async function POST() {
     try {
         const projectsWithoutThumbnails = await prisma.project.findMany({
             where: { thumbnailUrl: null },

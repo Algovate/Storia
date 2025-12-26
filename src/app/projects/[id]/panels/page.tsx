@@ -3,17 +3,21 @@
 import { useState, useEffect, useRef, useCallback, use } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { Button, Card, CardContent, ToastContainer, useToast, Badge } from "@/components/ui";
-import { Header, Sidebar } from "@/components/layout";
-import { UnifiedTimeline, PanelDetailTabs, QuickExportBar, SubtitleTypeToggle } from "@/components/project";
+import { Button, useToast, Badge } from "@/components/ui";
+
+import {
+    UnifiedTimeline,
+    PanelDetailTabs,
+    QuickExportBar,
+    ProjectHeader,
+    SubtitleTypeToggle
+} from "@/components/project";
 import type { SubtitleType } from "@/components/project";
 import {
-    LayoutGrid, Loader2, Wand2, Clock,
-    Music, Video, ChevronLeft, ChevronRight,
-    Sparkles
+    Loader2, Wand2, Image as ImageIcon,
+    Music, Video, ChevronLeft, ChevronRight, Sparkles, LayoutGrid
 } from "lucide-react";
 
-import { getEntityNavigationSteps } from "@/lib/navigation";
 import { isSpeakableText } from "@/lib/ttsUtils";
 import type { Project, Panel } from "@/types/project";
 import { ASPECT_RATIOS, type AspectRatioValue } from "@/lib/constants";
@@ -28,6 +32,9 @@ interface VideoConfig {
     transitionType: string;
     bgmMood: string;
 }
+
+
+
 
 export default function PanelsPage({ params }: PanelsPageProps) {
     const { id: projectId } = use(params);
@@ -45,7 +52,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
     // Generation state
     const [isGenerating, setIsGenerating] = useState(false);
     const [regeneratingPanel, setRegeneratingPanel] = useState<string | null>(null);
-    const [startTime, setStartTime] = useState<number | null>(null);
+
     const [selectedAspectRatio, setSelectedAspectRatio] = useState<AspectRatioValue>("1:1");
 
     // Media generation state
@@ -164,7 +171,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
     const panelsWithAudio = panels.filter((p) => p.audioUrl).length;
     const panelsWithVideo = panels.filter((p) => p.videoUrl).length;
     const progress = panels.length > 0 ? (generatedCount / panels.length) * 100 : 0;
-    const elapsedTime = startTime ? Date.now() - startTime : 0;
+
 
     // Check for unsaved changes
     const hasUnsavedChanges = useCallback((panelId: string) => {
@@ -211,7 +218,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
 
     async function handleStartGeneration() {
         setIsGenerating(true);
-        setStartTime(Date.now());
+        setIsGenerating(true);
         try {
             const res = await fetch(`/api/projects/${projectId}/panels/generate`, {
                 method: "POST",
@@ -458,12 +465,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
         }
     }
 
-    function formatElapsedTime(ms: number): string {
-        const seconds = Math.floor(ms / 1000);
-        const minutes = Math.floor(seconds / 60);
-        const remainingSeconds = seconds % 60;
-        return minutes > 0 ? `${minutes}分${remainingSeconds}秒` : `${remainingSeconds}秒`;
-    }
+
 
     // Loading state
     if (isLoading) {
@@ -474,25 +476,25 @@ export default function PanelsPage({ params }: PanelsPageProps) {
         );
     }
 
-    const sidebarSteps = getEntityNavigationSteps(projectId, project);
+    // Derived state
+
+
+    // Check if we have any generated content to decide on initial tab or button states
 
     return (
-        <div className="min-h-screen bg-background flex flex-col">
-            <ToastContainer toasts={toast.toasts} onClose={toast.removeToast} />
-            <Header showNewProject={true} projectName={project?.name} projectStatus={project?.status} />
+        <div className="h-screen w-full bg-background flex flex-col overflow-hidden">
+            <ProjectHeader projectId={projectId} projectName={project?.name} />
 
-            <div className="flex flex-1 overflow-hidden">
-                <Sidebar projectId={projectId} steps={sidebarSteps} />
-
-                <main className="flex-1 flex flex-col overflow-hidden">
+            <div className="flex flex-1 overflow-hidden min-h-0">
+                <main className="flex-1 flex flex-col h-full min-h-0 overflow-hidden">
                     {/* Page header */}
-                    <div className="px-6 py-3 border-b bg-background/95 backdrop-blur-sm">
+                    <div className="px-4 py-2 border-b bg-background/95 backdrop-blur-sm shrink-0">
                         <div className="flex items-center justify-between gap-4">
                             {/* Left: Title and stats */}
                             <div className="flex items-center gap-4">
                                 <div className="flex items-center gap-2">
                                     <div className="h-8 w-8 rounded-lg bg-primary/10 flex items-center justify-center">
-                                        <LayoutGrid className="h-4 w-4 text-primary" />
+                                        <ImageIcon className="h-4 w-4 text-primary" />
                                     </div>
                                     <div>
                                         <h1 className="text-lg font-semibold">创作工坊</h1>
@@ -500,15 +502,15 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                 </div>
 
                                 {panels.length > 0 && (
-                                    <div className="flex items-center gap-3">
-                                        <Badge variant="outline" className="gap-1">
+                                    <div className="flex items-center gap-2">
+                                        <Badge variant="secondary" className="gap-1 h-6">
                                             {generatedCount}/{panels.length} 图
                                         </Badge>
-                                        <Badge variant="outline" className="gap-1">
+                                        <Badge variant="secondary" className="gap-1 h-6">
                                             <Music className="h-3 w-3" />
                                             {panelsWithAudio}
                                         </Badge>
-                                        <Badge variant="outline" className="gap-1">
+                                        <Badge variant="secondary" className="gap-1 h-6">
                                             <Video className="h-3 w-3" />
                                             {panelsWithVideo}
                                         </Badge>
@@ -522,7 +524,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                 <select
                                     value={selectedAspectRatio}
                                     onChange={(e) => setSelectedAspectRatio(e.target.value as AspectRatioValue)}
-                                    className="h-8 text-xs bg-background border border-input rounded-md px-2"
+                                    className="h-8 text-xs bg-background border border-input rounded-md px-2 focus:ring-1 focus:ring-primary"
                                     disabled={isGenerating}
                                 >
                                     {ASPECT_RATIOS.map((ratio) => (
@@ -542,7 +544,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                     onClick={handleStartGeneration}
                                     disabled={isGenerating || panels.length === 0}
                                     size="sm"
-                                    className="gap-1.5"
+                                    className="gap-1.5 h-8"
                                 >
                                     {isGenerating ? (
                                         <>
@@ -564,7 +566,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                         disabled={isBatchGenerating}
                                         variant="outline"
                                         size="sm"
-                                        className="gap-1.5"
+                                        className="gap-1.5 h-8"
                                     >
                                         {isBatchGenerating ? (
                                             <>
@@ -585,97 +587,89 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                         {/* Progress bar during generation */}
                         {isGenerating && (
                             <div className="flex items-center gap-3 mt-2">
-                                <div className="flex-1 h-1.5 bg-muted rounded-full overflow-hidden relative">
+                                <div className="flex-1 h-1 bg-muted rounded-full overflow-hidden relative">
                                     <div
-                                        className="h-full bg-gradient-to-r from-primary via-primary/90 to-accent transition-all duration-500 rounded-full"
+                                        className="h-full bg-primary transition-all duration-500 rounded-full"
                                         style={{ width: `${progress}%` }}
                                     />
-                                    <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/20 to-transparent animate-shimmer" />
                                 </div>
-                                <span className="text-xs font-semibold">{Math.round(progress)}%</span>
-                                <div className="flex items-center gap-1 text-xs text-muted-foreground">
-                                    <Clock className="h-3 w-3" />
-                                    {formatElapsedTime(elapsedTime)}
-                                </div>
+                                <span className="text-xs font-medium w-8 text-right">{Math.round(progress)}%</span>
                             </div>
                         )}
                     </div>
 
                     {/* Main content area */}
                     {panels.length === 0 ? (
-                        <div className="flex-1 flex items-center justify-center p-8">
-                            <Card className="border-dashed border-2 max-w-md">
-                                <CardContent className="text-center py-12">
-                                    <LayoutGrid className="h-12 w-12 mx-auto mb-4 text-muted-foreground/30" />
-                                    <h3 className="text-lg font-semibold mb-2">暂无分镜</h3>
-                                    <p className="text-sm text-muted-foreground mb-4">
-                                        请先在故事页面解析故事以生成分镜
-                                    </p>
-                                    <Link href={`/projects/${projectId}/story`}>
-                                        <Button>前往故事页面</Button>
-                                    </Link>
-                                </CardContent>
-                            </Card>
+                        <div className="flex-1 flex items-center justify-center p-8 bg-muted/10">
+                            <div className="text-center max-w-sm">
+                                <div className="h-16 w-16 bg-muted rounded-2xl flex items-center justify-center mx-auto mb-4">
+                                    <LayoutGrid className="h-8 w-8 text-muted-foreground/50" />
+                                </div>
+                                <h3 className="text-lg font-medium mb-2">暂无分镜</h3>
+                                <p className="text-sm text-muted-foreground mb-6">
+                                    请先在故事页面解析故事以生成分镜内容
+                                </p>
+                                <Link href={`/projects/${projectId}/story`}>
+                                    <Button>前往故事工坊</Button>
+                                </Link>
+                            </div>
                         </div>
                     ) : (
-                        <div className="flex-1 flex overflow-hidden">
+                        <div className="flex-1 flex overflow-hidden min-h-0">
                             {/* Left: Preview + Timeline */}
-                            <div className="flex-1 flex flex-col min-w-0">
+                            <div className="flex-1 flex flex-col min-w-0 bg-muted/5 min-h-0">
                                 {/* Main preview */}
-                                <div className="flex-1 relative bg-muted/30 flex items-center justify-center p-4">
+                                <div className="flex-1 relative flex items-center justify-center p-4 overflow-hidden min-h-0">
                                     {selectedPanel && (
-                                        <div className="relative max-w-full max-h-full">
+                                        <div className="relative w-full h-full flex items-center justify-center">
                                             {selectedPanel.imageUrl ? (
-                                                <div className="relative rounded-xl overflow-hidden shadow-2xl">
+                                                <div className="relative rounded-lg shadow-2xl border border-border/50 bg-background max-h-full max-w-full overflow-hidden flex items-center justify-center">
                                                     <Image
                                                         src={selectedPanel.cleanImageUrl || selectedPanel.imageUrl}
                                                         alt={`Panel ${selectedPanelIndex + 1}`}
-                                                        width={600}
-                                                        height={800}
-                                                        className="object-contain max-h-[60vh]"
+                                                        width={1024}
+                                                        height={1024}
+                                                        className="object-contain max-h-[calc(100vh-280px)] w-auto"
                                                     />
 
                                                     {/* Panel info overlay */}
                                                     <div className="absolute top-3 left-3 flex gap-2">
-                                                        <Badge className="bg-black/60 text-white">
+                                                        <Badge variant="secondary" className="backdrop-blur-md bg-background/50 border-white/20">
                                                             #{selectedPanelIndex + 1}
                                                         </Badge>
                                                         {selectedPanel.audioUrl && (
-                                                            <Badge className="bg-purple-500/80 text-white gap-1">
+                                                            <Badge variant="secondary" className="backdrop-blur-md bg-purple-500/20 text-purple-200 border-purple-500/30 gap-1">
                                                                 <Music className="h-3 w-3" />
-                                                                配音
                                                             </Badge>
                                                         )}
                                                         {selectedPanel.videoUrl && (
-                                                            <Badge className="bg-green-500/80 text-white gap-1">
+                                                            <Badge variant="secondary" className="backdrop-blur-md bg-green-500/20 text-green-200 border-green-500/30 gap-1">
                                                                 <Video className="h-3 w-3" />
-                                                                视频
                                                             </Badge>
                                                         )}
                                                     </div>
 
                                                     {/* Regenerating overlay */}
                                                     {regeneratingPanel === selectedPanel.id && (
-                                                        <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
-                                                            <div className="text-center text-white">
-                                                                <Loader2 className="h-8 w-8 animate-spin mx-auto mb-2" />
-                                                                <p className="text-sm">正在重新生成...</p>
+                                                        <div className="absolute inset-0 bg-background/50 backdrop-blur-sm flex items-center justify-center">
+                                                            <div className="flex flex-col items-center gap-2">
+                                                                <Loader2 className="h-8 w-8 animate-spin text-primary" />
                                                             </div>
                                                         </div>
                                                     )}
                                                 </div>
                                             ) : (
-                                                <div className="w-80 aspect-[3/4] rounded-xl bg-muted flex items-center justify-center">
+                                                <div className="h-[400px] aspect-[3/4] rounded-xl border-2 border-dashed flex flex-col items-center justify-center gap-3 bg-muted/20">
                                                     {regeneratingPanel === selectedPanel.id || isGenerating ? (
-                                                        <div className="text-center">
-                                                            <Loader2 className="h-8 w-8 animate-spin mx-auto mb-2 text-primary" />
-                                                            <p className="text-sm text-muted-foreground">生成中...</p>
-                                                        </div>
+                                                        <>
+                                                            <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                                                            <p className="text-sm text-muted-foreground animate-pulse">正在生成画面...</p>
+                                                        </>
                                                     ) : (
-                                                        <div className="text-center p-6">
-                                                            <LayoutGrid className="h-12 w-12 mx-auto mb-3 text-muted-foreground/30" />
+                                                        <>
+                                                            <LayoutGrid className="h-10 w-10 text-muted-foreground/30" />
                                                             <p className="text-sm text-muted-foreground">待生成</p>
-                                                        </div>
+                                                        </>
                                                     )}
                                                 </div>
                                             )}
@@ -686,14 +680,14 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                                     <button
                                                         onClick={() => setSelectedPanelIndex(Math.max(0, selectedPanelIndex - 1))}
                                                         disabled={selectedPanelIndex === 0}
-                                                        className="absolute left-2 top-1/2 -translate-y-1/2 h-10 w-10 rounded-full bg-black/50 hover:bg-black/70 text-white flex items-center justify-center disabled:opacity-30 transition-all"
+                                                        className="absolute left-4 top-1/2 -translate-y-1/2 h-12 w-12 rounded-full bg-background/10 backdrop-blur-md hover:bg-background/20 border border-white/10 text-foreground flex items-center justify-center disabled:opacity-0 transition-all hover:scale-105 active:scale-95 z-10"
                                                     >
                                                         <ChevronLeft className="h-6 w-6" />
                                                     </button>
                                                     <button
                                                         onClick={() => setSelectedPanelIndex(Math.min(panels.length - 1, selectedPanelIndex + 1))}
                                                         disabled={selectedPanelIndex === panels.length - 1}
-                                                        className="absolute right-2 top-1/2 -translate-y-1/2 h-10 w-10 rounded-full bg-black/50 hover:bg-black/70 text-white flex items-center justify-center disabled:opacity-30 transition-all"
+                                                        className="absolute right-4 top-1/2 -translate-y-1/2 h-12 w-12 rounded-full bg-background/10 backdrop-blur-md hover:bg-background/20 border border-white/10 text-foreground flex items-center justify-center disabled:opacity-0 transition-all hover:scale-105 active:scale-95 z-10"
                                                     >
                                                         <ChevronRight className="h-6 w-6" />
                                                     </button>
@@ -704,7 +698,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                 </div>
 
                                 {/* Timeline */}
-                                <Card className="border-x-0 border-b-0 rounded-none shadow-none">
+                                <div className="shrink-0 border-t bg-background">
                                     <UnifiedTimeline
                                         panels={panels}
                                         selectedIndex={selectedPanelIndex}
@@ -712,11 +706,11 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                         isGenerating={isGenerating}
                                         regeneratingPanelId={regeneratingPanel}
                                     />
-                                </Card>
+                                </div>
                             </div>
 
                             {/* Right: Detail panel */}
-                            <Card className="w-80 border-t-0 border-r-0 border-b-0 rounded-none shadow-none flex-shrink-0">
+                            <div className="w-[400px] border-l bg-background flex flex-col shrink-0">
                                 {selectedPanel && (
                                     <PanelDetailTabs
                                         panel={selectedPanel}
@@ -735,7 +729,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                         onVideoConfigChange={handleVideoConfigChange}
                                     />
                                 )}
-                            </Card>
+                            </div>
                         </div>
                     )}
 

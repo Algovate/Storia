@@ -20,7 +20,7 @@ export function ProjectCard({ project }: ProjectCardProps) {
 
     return (
         <div className="h-full relative group">
-            <Link href={`/projects/${project.id}`} className="block h-full">
+            <Link href={`/projects/${project.id}?redirect=true`} className="block h-full">
                 <Card variant="interactive" className="h-full overflow-hidden flex flex-col hover:ring-2 hover:ring-primary/20 transition-all duration-300">
                     {/* Preview Thumbnail */}
                     <div className="h-32 border-b relative overflow-hidden bg-gradient-to-br from-primary/5 via-accent/5 to-primary/5">
