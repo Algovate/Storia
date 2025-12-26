@@ -12,7 +12,7 @@ export async function POST(
         if (!id) throw new Error("Project ID is required");
 
         const body = await request.json();
-        const { type, prompt, currentText, context } = body;
+        const { type, prompt, currentText } = body;
 
         if (!type || !["create", "improve"].includes(type)) {
             throw new Error("Invalid generation type. Must be 'create' or 'improve'.");

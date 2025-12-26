@@ -61,57 +61,41 @@ export function CharacterGrid({
 
     return (
         <div className="space-y-4">
-            {/* Header with progress and batch actions */}
-            <div className="flex items-center justify-between gap-4 px-1">
-                <div className="flex items-center gap-3">
-                    <div className="flex items-baseline gap-1.5">
-                        <span className="text-lg font-bold text-primary">{confirmedCount}</span>
-                        <span className="text-xs text-muted-foreground">/ {characters.length}</span>
-                    </div>
-                    <div className="flex-1 min-w-[60px] h-1.5 bg-muted rounded-full overflow-hidden">
-                        <div
-                            className="h-full bg-gradient-to-r from-primary to-primary/80 transition-all duration-300 rounded-full"
-                            style={{ width: `${(confirmedCount / characters.length) * 100}%` }}
-                        />
-                    </div>
+            {/* Header with stats */}
+            <div className="flex items-center justify-between px-1">
+                <div className="flex items-baseline gap-2">
+                    <span className="text-sm font-medium text-foreground">角色列表</span>
+                    <span className="text-xs text-muted-foreground">{confirmedCount} / {characters.length} 已确认</span>
                 </div>
-                <div className="flex items-center gap-2">
+
+                <div className="flex gap-1">
                     <Button
-                        variant="outline"
-                        size="sm"
+                        variant="ghost"
+                        size="icon"
+                        className="h-7 w-7 text-muted-foreground hover:text-foreground"
                         onClick={onBatchGenerate}
                         disabled={isBatchGenerating || characters.every((c) => c.referenceImage?.imageUrl)}
-                        className="gap-1.5 h-7"
+                        title="批量生成"
                     >
-                        {isBatchGenerating ? (
-                            <>
-                                <Loader2 className="h-3 w-3 animate-spin" />
-                                生成中
-                            </>
-                        ) : (
-                            <>
-                                <Zap className="h-3 w-3" />
-                                批量生成
-                            </>
-                        )}
+                        {isBatchGenerating ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Zap className="h-3.5 w-3.5" />}
                     </Button>
                     <Button
-                        variant="outline"
-                        size="sm"
+                        variant="ghost"
+                        size="icon"
+                        className="h-7 w-7 text-muted-foreground hover:text-foreground"
                         onClick={onBatchConfirm}
                         disabled={characters.every((c) => !c.referenceImage?.imageUrl || c.referenceImage?.isConfirmed)}
-                        className="gap-1.5 h-7"
+                        title="批量确认"
                     >
-                        <Check className="h-3 w-3" />
-                        批量确认
+                        <Check className="h-3.5 w-3.5" />
                     </Button>
                 </div>
             </div>
 
-            {/* Character cards */}
+            {/* Grid */}
             <div className={cn(
-                "grid gap-4",
-                compact ? "grid-cols-2 sm:grid-cols-3" : "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3"
+                "grid gap-3",
+                compact ? "grid-cols-2" : "grid-cols-2 sm:grid-cols-3 lg:grid-cols-4"
             )}>
                 {characters.map((character) => {
                     const hasImage = !!character.referenceImage?.imageUrl;
@@ -119,121 +103,97 @@ export function CharacterGrid({
                     const isGenerating = generatingId === character.id;
 
                     return (
-                        <Card
+                        <div
                             key={character.id}
-                            className={cn(
-                                "overflow-hidden transition-all duration-300",
-                                isConfirmed
-                                    ? "ring-2 ring-green-500/50 border-green-500/30"
-                                    : hasImage
-                                        ? "ring-2 ring-yellow-500/50 border-yellow-500/30"
-                                        : "border-border"
-                            )}
+                            className="group relative aspect-square rounded-xl overflow-hidden border bg-muted/30 hover:border-primary/50 transition-all duration-300 shadow-sm hover:shadow-md"
                         >
-                            {/* Status Badge */}
-                            <div className="absolute top-2 right-2 z-10">
+                            {/* Image Layer */}
+                            {hasImage && character.referenceImage?.thumbnailUrl ? (
+                                <Image
+                                    src={character.referenceImage.thumbnailUrl}
+                                    alt={character.name}
+                                    fill
+                                    className={cn(
+                                        "object-cover transition-transform duration-500 group-hover:scale-110",
+                                        !isConfirmed && "grayscale-[0.3]"
+                                    )}
+                                    sizes="(max-width: 768px) 50vw, 33vw"
+                                    onClick={() => onImageClick?.(character.id)}
+                                />
+                            ) : (
+                                <div className="absolute inset-0 flex items-center justify-center bg-muted/50">
+                                    {isGenerating ? (
+                                        <Loader2 className="h-6 w-6 animate-spin text-primary" />
+                                    ) : (
+                                        <Users className="h-8 w-8 text-muted-foreground/30" />
+                                    )}
+                                </div>
+                            )}
+
+                            {/* Status Indicator (Top Right) */}
+                            <div className="absolute top-2 right-2 z-20">
                                 {isConfirmed ? (
-                                    <Badge className="bg-green-500 text-white text-xs">
-                                        <Check className="h-2.5 w-2.5 mr-0.5" />
-                                        已确认
-                                    </Badge>
+                                    <div className="h-2 w-2 rounded-full bg-green-500 shadow-[0_0_8px_rgba(34,197,94,0.6)]" />
                                 ) : hasImage ? (
-                                    <Badge variant="outline" className="bg-yellow-500/10 text-yellow-700 dark:text-yellow-400 border-yellow-500/30 text-xs">
-                                        待确认
-                                    </Badge>
+                                    <div className="h-2 w-2 rounded-full bg-yellow-500 shadow-[0_0_8px_rgba(234,179,8,0.6)] animate-pulse" />
                                 ) : null}
                             </div>
 
-                            {/* Image Section */}
-                            <div className={cn(
-                                "relative bg-gradient-to-br from-muted/50 to-muted overflow-hidden",
-                                compact ? "aspect-square" : "aspect-[4/5]"
-                            )}>
-                                {isGenerating ? (
-                                    <div className="absolute inset-0 flex items-center justify-center bg-muted/80">
-                                        <div className="text-center">
-                                            <Loader2 className="h-8 w-8 animate-spin text-primary mx-auto mb-2" />
-                                            <p className="text-xs text-muted-foreground">生成中...</p>
-                                        </div>
-                                    </div>
-                                ) : hasImage && character.referenceImage?.thumbnailUrl ? (
-                                    <div
-                                        className="w-full h-full cursor-pointer"
-                                        onClick={() => onImageClick?.(character.id)}
+                            {/* Overlay Controls (Hover) */}
+                            <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex items-center justify-center gap-2 z-20 backdrop-blur-[1px]">
+                                <Button
+                                    size="icon"
+                                    variant="secondary"
+                                    className="h-8 w-8 rounded-full shadow-lg"
+                                    onClick={(e) => {
+                                        e.stopPropagation();
+                                        onGenerate(character.id);
+                                    }}
+                                    disabled={isGenerating}
+                                    title={hasImage ? "重新生成" : "生成头像"}
+                                >
+                                    {isGenerating ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Wand2 className="h-3.5 w-3.5" />}
+                                </Button>
+                                {hasImage && !isConfirmed && (
+                                    <Button
+                                        size="icon"
+                                        variant="default"
+                                        className="h-8 w-8 rounded-full shadow-lg bg-green-600 hover:bg-green-700 text-white"
+                                        onClick={(e) => {
+                                            e.stopPropagation();
+                                            onConfirm(character.id);
+                                        }}
+                                        title="确认设定"
                                     >
-                                        <Image
-                                            src={character.referenceImage.thumbnailUrl}
-                                            alt={character.name}
-                                            fill
-                                            className="object-contain"
-                                            sizes="(max-width: 768px) 50vw, 33vw"
-                                        />
-                                    </div>
-                                ) : (
-                                    <div className="absolute inset-0 flex items-center justify-center">
-                                        <div className="text-center p-4">
-                                            <div className="h-12 w-12 rounded-full bg-muted flex items-center justify-center mx-auto mb-2">
-                                                <Wand2 className="h-6 w-6 text-muted-foreground" />
-                                            </div>
-                                            <p className="text-xs text-muted-foreground">生成角色母图</p>
-                                        </div>
-                                    </div>
+                                        <Check className="h-3.5 w-3.5" />
+                                    </Button>
                                 )}
                             </div>
 
-                            <CardContent className="p-3 space-y-2">
-                                <div className="flex items-center gap-2">
-                                    <span className="font-semibold text-sm truncate">{character.name}</span>
-                                    {character.isMain && (
-                                        <Badge variant="default" className="text-[10px] px-1.5 py-0">主角</Badge>
-                                    )}
-                                </div>
-                                {character.description && !compact && (
-                                    <p className="text-xs text-muted-foreground line-clamp-2">
-                                        {character.description}
-                                    </p>
-                                )}
-                                <div className="flex gap-2 pt-1">
-                                    <Button
-                                        variant="outline"
-                                        size="sm"
-                                        className="flex-1 h-7 text-xs"
-                                        onClick={() => onGenerate(character.id)}
-                                        disabled={isGenerating}
-                                    >
-                                        {isGenerating ? (
-                                            <Loader2 className="h-3 w-3 animate-spin" />
-                                        ) : (
-                                            <>
-                                                <Wand2 className="h-3 w-3 mr-1" />
-                                                {hasImage ? "重新生成" : "生成"}
-                                            </>
+                            {/* Text Detail Overlay (Bottom) */}
+                            <div className="absolute inset-x-0 bottom-0 p-3 bg-gradient-to-t from-black/90 via-black/50 to-transparent z-10 pointer-events-none">
+                                <div className="flex items-end justify-between">
+                                    <div className="min-w-0">
+                                        <h4 className="text-white font-semibold text-xs leading-none truncate mb-0.5 text-shadow-sm">
+                                            {character.name}
+                                        </h4>
+                                        {character.isMain && (
+                                            <span className="text-[10px] text-white/70 font-medium bg-white/10 px-1.5 rounded-sm inline-block backdrop-blur-sm">
+                                                主角
+                                            </span>
                                         )}
-                                    </Button>
-                                    {hasImage && !isConfirmed && (
-                                        <Button
-                                            size="sm"
-                                            className="flex-1 h-7 text-xs"
-                                            onClick={() => onConfirm(character.id)}
-                                        >
-                                            <Check className="h-3 w-3 mr-1" />
-                                            确认
-                                        </Button>
-                                    )}
+                                    </div>
                                 </div>
-                            </CardContent>
-                        </Card>
+                            </div>
+                        </div>
                     );
                 })}
             </div>
 
-            {/* Warning if not all confirmed */}
             {!allConfirmed && characters.length > 0 && (
-                <div className="p-3 rounded-lg bg-yellow-50 dark:bg-yellow-900/10 border border-yellow-200 dark:border-yellow-800 text-center">
-                    <p className="text-xs text-yellow-700 dark:text-yellow-300">
-                        请为所有角色生成并确认母图后继续
-                    </p>
-                </div>
+                <p className="text-xs text-center text-muted-foreground mt-2">
+                    完成所有角色确认以解锁下一步
+                </p>
             )}
         </div>
     );

@@ -42,7 +42,7 @@ interface ParseResult {
     };
 }
 
-type TabType = "characters" | "scenes";
+type TabType = "characters" | "scenes" | null;
 
 export default function StoryPage({ params }: StoryPageProps) {
     const router = useRouter();
@@ -398,127 +398,44 @@ export default function StoryPage({ params }: StoryPageProps) {
             <ToastContainer toasts={toast.toasts} onClose={toast.removeToast} />
             <ProjectHeader projectId={projectId} projectName={project?.name} />
 
-            <main className="flex-1 flex overflow-hidden">
-                <div className="flex-1 flex w-full h-full">
-                    {/* Left Pane: Story Input */}
-                    <div className="w-[45%] border-r bg-background flex flex-col relative">
-                        {/* New Smart Assistant Panel */}
-                        <div className="absolute right-4 top-16 z-10 flex flex-col gap-2">
+            <main className="flex-1 flex overflow-hidden relative">
+                {/* Center: Immersive Editor */}
+                <div className="flex-1 flex flex-col h-full bg-background transition-all duration-300 ease-in-out relative z-0">
+                    {/* Editor Toolbar */}
+                    <div className="h-14 border-b flex items-center justify-between px-6 bg-background/80 backdrop-blur z-20 sticky top-0">
+                        <div className="flex items-center gap-4">
+                            <span className="font-semibold text-sm flex items-center text-muted-foreground">
+                                <FileText className="h-4 w-4 mr-2" />
+                                故事剧本
+                            </span>
+                            {wordCount > 0 && (
+                                <span className={cn(
+                                    "text-xs font-medium px-2 py-0.5 rounded-full",
+                                    isRecommendedLength ? "bg-green-100 text-green-700" : "bg-muted text-muted-foreground"
+                                )}>
+                                    {wordCount} 字
+                                </span>
+                            )}
+                        </div>
+
+                        <div className="flex items-center gap-2">
                             <Button
                                 variant="outline"
                                 size="sm"
-                                className="h-8 shadow-sm bg-background/80 backdrop-blur"
+                                className="h-8 shadow-sm"
                                 onClick={() => setIsSmartAssistantOpen(!isSmartAssistantOpen)}
                             >
                                 <Sparkles className="mr-1.5 h-3.5 w-3.5 text-purple-500" />
-                                智能助手
+                                {isSmartAssistantOpen ? "关闭助手" : "AI 助手"}
                             </Button>
-                        </div>
 
-                        {isSmartAssistantOpen && (
-                            <div className="absolute right-4 top-24 z-20 w-80 bg-card border rounded-lg shadow-xl p-4 flex flex-col gap-4 animate-in fade-in zoom-in-95 duration-200">
-                                <div className="flex items-center justify-between border-b pb-2">
-                                    <h3 className="font-semibold text-sm flex items-center gap-2">
-                                        <Sparkles className="h-4 w-4 text-purple-500" />
-                                        AI 创作助手
-                                    </h3>
-                                    <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => setIsSmartAssistantOpen(false)}>
-                                        <X className="h-3 w-3" />
-                                    </Button>
-                                </div>
+                            <div className="h-4 w-[1px] bg-border mx-2" />
 
-                                <Tabs defaultValue="create" className="w-full">
-                                    <TabsList className="grid w-full grid-cols-2 h-8">
-                                        <TabsTrigger value="create" className="text-xs">灵感生成</TabsTrigger>
-                                        <TabsTrigger value="improve" className="text-xs">润色优化</TabsTrigger>
-                                    </TabsList>
-
-                                    <TabsContent value="create" className="space-y-3 mt-3">
-                                        <div className="space-y-2">
-                                            <Label className="text-xs text-muted-foreground">输入你的灵感或简要想法</Label>
-                                            <Textarea
-                                                placeholder="例如：一个发生在2077年的赛博朋克侦探故事，主角是一个寻找失踪机器猫的仿生人..."
-                                                className="h-24 text-sm resize-none"
-                                                value={smartPrompt}
-                                                onChange={(e) => setSmartPrompt(e.target.value)}
-                                            />
-                                        </div>
-                                        <Button
-                                            className="w-full"
-                                            size="sm"
-                                            disabled={isGeneratingStory || !smartPrompt.trim()}
-                                            onClick={() => handleSmartGenerate("create")}
-                                        >
-                                            {isGeneratingStory ? (
-                                                <>
-                                                    <Loader2 className="mr-2 h-3 w-3 animate-spin" />
-                                                    生成中...
-                                                </>
-                                            ) : (
-                                                <>
-                                                    <Wand2 className="mr-2 h-3 w-3" />
-                                                    生成故事
-                                                </>
-                                            )}
-                                        </Button>
-                                    </TabsContent>
-
-                                    <TabsContent value="improve" className="space-y-3 mt-3">
-                                        <div className="space-y-2">
-                                            <Label className="text-xs text-muted-foreground">选择优化方向</Label>
-                                            <div className="grid grid-cols-2 gap-2">
-                                                <Button variant="outline" size="sm" className="justify-start h-8 text-xs font-normal" onClick={() => setSmartPrompt("润色这段文字，使其文笔更优美流畅")}>✨ 润色文笔</Button>
-                                                <Button variant="outline" size="sm" className="justify-start h-8 text-xs font-normal" onClick={() => setSmartPrompt("扩写这段情节，增加更多细节描写")}>🔥 扩写细节</Button>
-                                                <Button variant="outline" size="sm" className="justify-start h-8 text-xs font-normal" onClick={() => setSmartPrompt("增加对话的张力和冲突感")}>🎭 增加戏剧性</Button>
-                                                <Button variant="outline" size="sm" className="justify-start h-8 text-xs font-normal" onClick={() => setSmartPrompt("改为更加口语化、自然的对白")}>💬 优化对白</Button>
-                                            </div>
-                                            <Textarea
-                                                placeholder="或输入自定义指令..."
-                                                className="h-20 text-sm resize-none mt-2"
-                                                value={smartPrompt}
-                                                onChange={(e) => setSmartPrompt(e.target.value)}
-                                            />
-                                        </div>
-                                        <Button
-                                            className="w-full"
-                                            size="sm"
-                                            disabled={isGeneratingStory || !storyText.trim() || !smartPrompt.trim()}
-                                            onClick={() => handleSmartGenerate("improve")}
-                                        >
-                                            {isGeneratingStory ? (
-                                                <>
-                                                    <Loader2 className="mr-2 h-3 w-3 animate-spin" />
-                                                    优化中...
-                                                </>
-                                            ) : (
-                                                <>
-                                                    <Sparkles className="mr-2 h-3 w-3" />
-                                                    开始优化
-                                                </>
-                                            )}
-                                        </Button>
-                                    </TabsContent>
-                                </Tabs>
-                            </div>
-                        )}
-
-                        <div className="p-4 border-b bg-muted/20 flex items-center justify-between shrink-0 h-14">
-                            <div className="flex items-center gap-2">
-                                <FileText className="h-4 w-4 text-primary" />
-                                <span className="font-semibold text-sm">故事剧本</span>
-                                {wordCount > 0 && (
-                                    <Badge variant="outline" className={cn(
-                                        "ml-2 text-xs",
-                                        isRecommendedLength ? "text-green-600 border-green-200" : "text-muted-foreground"
-                                    )}>
-                                        {wordCount} 字
-                                    </Badge>
-                                )}
-                            </div>
                             <Button
                                 onClick={handleParse}
                                 disabled={isParsing || storyText.length < 10}
                                 size="sm"
+                                variant="secondary"
                                 className="h-8 text-xs"
                             >
                                 {isParsing ? (
@@ -528,121 +445,233 @@ export default function StoryPage({ params }: StoryPageProps) {
                                     </>
                                 ) : (
                                     <>
-                                        <Sparkles className="mr-1.5 h-3.5 w-3.5" />
-                                        {hasParsed ? "重新解析" : "开始解析"}
+                                        <Wand2 className="mr-1.5 h-3.5 w-3.5" />
+                                        {hasParsed ? "重新解析" : "自动拆解场景"}
                                     </>
                                 )}
                             </Button>
                         </div>
-                        <div className="flex-1 relative">
+                    </div>
+
+                    {/* Editor Canvas */}
+                    <div className="flex-1 overflow-y-auto relative no-scrollbar">
+                        <div className="max-w-[80ch] mx-auto py-12 px-8 min-h-full">
                             <Textarea
                                 value={storyText}
                                 onChange={(e) => setStoryText(e.target.value)}
-                                placeholder="在此输入故事内容..."
-                                className="absolute inset-0 w-full h-full resize-none border-0 focus-visible:ring-0 rounded-none p-6 text-base leading-relaxed"
-                                disabled={isParsing || isGeneratingStory}
+                                placeholder="在这里开始创作你的故事...\n\n提示：\n1. 简单描述你的想法，或者直接粘贴剧本\n2. 点击右上角的「AI 助手」获取灵感\n3. 完成后点击「自动拆解场景」"
+                                className="w-full h-full min-h-[60vh] resize-none border-0 focus-visible:ring-0 p-0 text-lg leading-loose text-foreground/90 bg-transparent placeholder:text-muted-foreground/40 font-serif"
+                                disabled={isParsing}
+                                spellCheck={false}
                             />
                         </div>
                     </div>
 
-                    {/* Right Pane: Analysis Results */}
-                    <div className="flex-1 flex flex-col bg-muted/10">
-                        {/* Tabs Header */}
-                        <div className="border-b bg-background px-4 shrink-0 h-14 flex items-center justify-between">
-                            <div className="flex h-full">
-                                {[
-                                    { id: "characters" as const, label: "角色设定", icon: Users, count: characters.length },
-                                    { id: "scenes" as const, label: "场景分镜", icon: MapPin, count: scenes.length },
-                                ].map((tab) => (
+                    {/* Smart Assistant - Floating Panel */}
+                    {isSmartAssistantOpen && (
+                        <div className="absolute right-6 top-20 z-30 w-80 bg-card/95 backdrop-blur-md border rounded-xl shadow-2xl p-4 flex flex-col gap-4 animate-in slide-in-from-right-5 fade-in duration-300 ring-1 ring-black/5">
+                            <div className="flex items-center justify-between pb-2 border-b border-border/50">
+                                <h3 className="font-semibold text-sm flex items-center gap-2 text-foreground">
+                                    <Sparkles className="h-4 w-4 text-purple-500" />
+                                    创作助手
+                                </h3>
+                                <Button variant="ghost" size="icon" className="h-6 w-6 rounded-full hover:bg-muted" onClick={() => setIsSmartAssistantOpen(false)}>
+                                    <X className="h-3 w-3" />
+                                </Button>
+                            </div>
+
+                            <Tabs defaultValue="create" className="w-full">
+                                <TabsList className="grid w-full grid-cols-2 h-8 bg-muted/50 p-0.5">
+                                    <TabsTrigger value="create" className="text-xs rounded-sm data-[state=active]:bg-background data-[state=active]:shadow-sm">灵感生成</TabsTrigger>
+                                    <TabsTrigger value="improve" className="text-xs rounded-sm data-[state=active]:bg-background data-[state=active]:shadow-sm">润色优化</TabsTrigger>
+                                </TabsList>
+
+                                <TabsContent value="create" className="space-y-3 mt-3">
+                                    <div className="space-y-2">
+                                        <Label className="text-xs text-muted-foreground">简述你的想法</Label>
+                                        <Textarea
+                                            placeholder="例：赛博朋克风格的侦探故事，雨夜，霓虹灯..."
+                                            className="h-24 text-sm resize-none bg-background/50 focus:bg-background transition-colors"
+                                            value={smartPrompt}
+                                            onChange={(e) => setSmartPrompt(e.target.value)}
+                                        />
+                                    </div>
+                                    <Button
+                                        className="w-full bg-purple-600 hover:bg-purple-700 text-white shadow-md shadow-purple-500/20"
+                                        size="sm"
+                                        disabled={isGeneratingStory || !smartPrompt.trim()}
+                                        onClick={() => handleSmartGenerate("create")}
+                                    >
+                                        {isGeneratingStory ? <Loader2 className="mr-2 h-3 w-3 animate-spin" /> : <Wand2 className="mr-2 h-3 w-3" />}
+                                        {isGeneratingStory ? "生成中..." : "生成故事大纲"}
+                                    </Button>
+                                </TabsContent>
+
+                                <TabsContent value="improve" className="space-y-3 mt-3">
+                                    <div className="space-y-2">
+                                        <Label className="text-xs text-muted-foreground">优化选项</Label>
+                                        <div className="grid grid-cols-2 gap-2">
+                                            <Button variant="outline" size="sm" className="justify-start h-7 text-xs px-2 bg-background/50" onClick={() => setSmartPrompt("润色文笔，使其更优美")}>✨ 润色文笔</Button>
+                                            <Button variant="outline" size="sm" className="justify-start h-7 text-xs px-2 bg-background/50" onClick={() => setSmartPrompt("扩写细节，增加画面感")}>🔥 扩写细节</Button>
+                                            <Button variant="outline" size="sm" className="justify-start h-7 text-xs px-2 bg-background/50" onClick={() => setSmartPrompt("强化冲突和戏剧性")}>🎭 增加张力</Button>
+                                            <Button variant="outline" size="sm" className="justify-start h-7 text-xs px-2 bg-background/50" onClick={() => setSmartPrompt("优化对白，使其更自然")}>💬 优化对白</Button>
+                                        </div>
+                                        <Textarea
+                                            placeholder="自定义指令..."
+                                            className="h-16 text-sm resize-none mt-2 bg-background/50 focus:bg-background transition-colors"
+                                            value={smartPrompt}
+                                            onChange={(e) => setSmartPrompt(e.target.value)}
+                                        />
+                                    </div>
+                                    <Button
+                                        className="w-full bg-purple-600 hover:bg-purple-700 text-white shadow-md shadow-purple-500/20"
+                                        size="sm"
+                                        disabled={isGeneratingStory || !storyText.trim() || !smartPrompt.trim()}
+                                        onClick={() => handleSmartGenerate("improve")}
+                                    >
+                                        {isGeneratingStory ? <Loader2 className="mr-2 h-3 w-3 animate-spin" /> : <Sparkles className="mr-2 h-3 w-3" />}
+                                        {isGeneratingStory ? "优化中..." : "执行优化"}
+                                    </Button>
+                                </TabsContent>
+                            </Tabs>
+                        </div>
+                    )}
+                </div>
+
+                {/* Right Pane: Context Sidebar (Collapsible) */}
+                <div className={cn(
+                    "border-l bg-muted/10 flex flex-col transition-all duration-300 ease-in-out h-full",
+                    activeTab ? "w-[400px]" : "w-12 items-center py-4"
+                )}>
+                    {activeTab ? (
+                        <>
+                            {/* Expanded Sidebar Header */}
+                            <div className="h-14 border-b bg-background/50 backdrop-blur px-4 flex items-center justify-between shrink-0">
+                                <div className="flex bg-muted/50 p-1 rounded-lg">
                                     <button
-                                        key={tab.id}
-                                        onClick={() => setActiveTab(tab.id)}
+                                        onClick={() => setActiveTab("characters")}
                                         className={cn(
-                                            "flex items-center gap-2 px-4 h-full text-sm font-medium transition-colors border-b-2",
-                                            activeTab === tab.id
-                                                ? "border-primary text-primary bg-primary/5"
-                                                : "border-transparent text-muted-foreground hover:text-foreground hover:bg-muted/50"
+                                            "px-3 py-1 rounded-md text-xs font-medium transition-all",
+                                            activeTab === "characters" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
                                         )}
                                     >
-                                        <tab.icon className="h-4 w-4" />
-                                        {tab.label}
-                                        {tab.count > 0 && (
-                                            <Badge variant="secondary" className="text-xs px-1.5 py-0 h-5">
-                                                {tab.count}
-                                            </Badge>
-                                        )}
+                                        角色 ({characters.length})
                                     </button>
-                                ))}
+                                    <button
+                                        onClick={() => setActiveTab("scenes")}
+                                        className={cn(
+                                            "px-3 py-1 rounded-md text-xs font-medium transition-all",
+                                            activeTab === "scenes" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
+                                        )}
+                                    >
+                                        场景 ({scenes.length})
+                                    </button>
+                                </div>
+                                <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground" onClick={() => setActiveTab(null)}>
+                                    <ChevronRight className="h-4 w-4" />
+                                </Button>
                             </div>
 
-                            {/* Actions area */}
-                            <div className="flex items-center gap-2">
-                                {allConfirmed && (
-                                    <Button onClick={handleContinue} size="sm" className="h-8 gap-1.5">
-                                        进入创作工坊
-                                        <ChevronRight className="h-3.5 w-3.5" />
-                                    </Button>
+                            {/* Sidebar Content */}
+                            <div className="flex-1 overflow-y-auto p-4 scrollbar-thin">
+                                {!hasParsed ? (
+                                    <div className="h-full flex flex-col items-center justify-center text-center p-8 space-y-4 text-muted-foreground">
+                                        <Sparkles className="h-12 w-12 opacity-20" />
+                                        <p className="text-sm">点击上方「自动拆解」<br />生成角色和场景列表</p>
+                                    </div>
+                                ) : (
+                                    <>
+                                        {activeTab === "characters" && (
+                                            <div className="animate-in fade-in slide-in-from-right-4 duration-300">
+                                                <CharacterGrid
+                                                    characters={characters}
+                                                    generatingId={generatingRef}
+                                                    onGenerate={handleGenerateReference}
+                                                    onConfirm={handleConfirmReference}
+                                                    onBatchGenerate={handleBatchGenerate}
+                                                    onBatchConfirm={handleBatchConfirm}
+                                                    isBatchGenerating={isBatchGenerating}
+                                                    onImageClick={setExpandedImage}
+                                                    compact={true}
+                                                />
+                                            </div>
+                                        )}
+
+                                        {activeTab === "scenes" && (
+                                            <div className="animate-in fade-in slide-in-from-right-4 duration-300">
+                                                <SceneList
+                                                    scenes={scenes}
+                                                    editingId={editingScene}
+                                                    savingId={savingScene}
+                                                    onEdit={setEditingScene}
+                                                    onCancel={() => {
+                                                        setEditingScene(null);
+                                                        const original = originalScenes.find((s) => s.id === editingScene);
+                                                        if (original && editingScene) {
+                                                            setScenes((prev) =>
+                                                                prev.map((s) => (s.id === editingScene ? original : s))
+                                                            );
+                                                        }
+                                                    }}
+                                                    onSave={handleSaveScene}
+                                                    onChange={handleSceneChange}
+                                                    hasChanges={hasSceneChanges}
+                                                />
+                                            </div>
+                                        )}
+                                    </>
                                 )}
                             </div>
-                        </div>
 
-                        {/* Tab Content Area */}
-                        <div className="flex-1 overflow-y-auto p-6 scrollbar-thin">
-                            {isParsing ? (
-                                <div className="h-full flex flex-col items-center justify-center p-8 space-y-4">
-                                    <Loader2 className="h-10 w-10 animate-spin text-primary" />
-                                    <p className="text-muted-foreground animate-pulse">正在智能解析故事结构...</p>
-                                </div>
-                            ) : !hasParsed ? (
-                                <div className="h-full flex flex-col items-center justify-center text-center p-8">
-                                    <div className="h-20 w-20 rounded-2xl bg-muted/50 flex items-center justify-center mb-6">
-                                        <Sparkles className="h-10 w-10 text-muted-foreground/30" />
+                            {/* Sidebar Footer Actions */}
+                            <div className="p-4 border-t bg-background/50 backdrop-blur shrink-0">
+                                {allConfirmed ? (
+                                    <Button onClick={handleContinue} size="sm" className="w-full bg-primary text-primary-foreground shadow-sm hover:translate-y-[-1px] transition-transform">
+                                        进入创作工坊
+                                        <ChevronRight className="h-3.5 w-3.5 ml-2" />
+                                    </Button>
+                                ) : (
+                                    <div className="text-center text-xs text-muted-foreground">
+                                        请先确认所有角色设定
                                     </div>
-                                    <h3 className="text-lg font-semibold mb-2">等待解析</h3>
-                                    <p className="text-muted-foreground max-w-sm">
-                                        AI 将自动提取角色并拆分场景。
-                                    </p>
-                                </div>
-                            ) : (
-                                <div className="max-w-3xl mx-auto w-full">
-                                    {activeTab === "characters" && (
-                                        <CharacterGrid
-                                            characters={characters}
-                                            generatingId={generatingRef}
-                                            onGenerate={handleGenerateReference}
-                                            onConfirm={handleConfirmReference}
-                                            onBatchGenerate={handleBatchGenerate}
-                                            onBatchConfirm={handleBatchConfirm}
-                                            isBatchGenerating={isBatchGenerating}
-                                            onImageClick={setExpandedImage}
-                                            compact={true}
-                                        />
-                                    )}
-
-                                    {activeTab === "scenes" && (
-                                        <SceneList
-                                            scenes={scenes}
-                                            editingId={editingScene}
-                                            savingId={savingScene}
-                                            onEdit={setEditingScene}
-                                            onCancel={() => {
-                                                setEditingScene(null);
-                                                const original = originalScenes.find((s) => s.id === editingScene);
-                                                if (original && editingScene) {
-                                                    setScenes((prev) =>
-                                                        prev.map((s) => (s.id === editingScene ? original : s))
-                                                    );
-                                                }
-                                            }}
-                                            onSave={handleSaveScene}
-                                            onChange={handleSceneChange}
-                                            hasChanges={hasSceneChanges}
-                                        />
-                                    )}
-                                </div>
+                                )}
+                            </div>
+                        </>
+                    ) : (
+                        /* Collapsed Sidebar */
+                        <div className="flex flex-col gap-4 mt-2">
+                            <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-9 w-9 rounded-full hover:bg-muted"
+                                onClick={() => setActiveTab("characters")}
+                                title="Characters"
+                            >
+                                <Users className="h-4 w-4" />
+                            </Button>
+                            <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-9 w-9 rounded-full hover:bg-muted"
+                                onClick={() => setActiveTab("scenes")}
+                                title="Scenes"
+                            >
+                                <MapPin className="h-4 w-4" />
+                            </Button>
+                            <div className="w-full h-[1px] bg-border/50 my-1" />
+                            {allConfirmed && (
+                                <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    className="h-9 w-9 rounded-full hover:bg-green-100 dark:hover:bg-green-900/20 text-green-600"
+                                    onClick={handleContinue}
+                                    title="Continue"
+                                >
+                                    <ChevronRight className="h-4 w-4" />
+                                </Button>
                             )}
                         </div>
-                    </div>
+                    )}
                 </div>
             </main>
 
