@@ -32,6 +32,7 @@ interface Project {
     name: string;
     status: string;
     comicMode?: string;
+    fullMovieUrl?: string | null;
     panels?: Panel[];
 }
 
@@ -559,6 +560,27 @@ export default function ExportPage({ params }: ExportPageProps) {
 
                                             {activeCategory === "video" && (
                                                 <>
+                                                    {/* Video Preview Player */}
+                                                    {project?.fullMovieUrl && (
+                                                        <div className="mb-4 rounded-lg overflow-hidden bg-black">
+                                                            <video
+                                                                src={project.fullMovieUrl}
+                                                                controls
+                                                                className="w-full max-h-[200px]"
+                                                                poster={panels[0] ? getPanelUrl(panels[0]) : undefined}
+                                                            >
+                                                                Your browser does not support the video tag.
+                                                            </video>
+                                                            <div className="flex items-center justify-between px-3 py-2 bg-gradient-to-r from-green-500/10 to-emerald-500/10">
+                                                                <div className="flex items-center gap-2">
+                                                                    <Check className="h-4 w-4 text-green-500" />
+                                                                    <span className="text-xs text-green-600 dark:text-green-400 font-medium">完整影片已生成</span>
+                                                                </div>
+                                                                <span className="text-xs text-muted-foreground">{panelsWithVideo} 帧</span>
+                                                            </div>
+                                                        </div>
+                                                    )}
+
                                                     <ExportOption
                                                         icon={Video}
                                                         title="视频切片"
@@ -568,16 +590,51 @@ export default function ExportPage({ params }: ExportPageProps) {
                                                         accent="orange"
                                                         disabled={panelsWithVideo === 0}
                                                     />
-                                                    <ExportOption
-                                                        icon={Clapperboard}
-                                                        title="完整影片"
-                                                        description="自动拼接为完整视频"
-                                                        format="video-full"
-                                                        itemKey="video-full"
-                                                        accent="red"
-                                                        badge="推荐"
-                                                        disabled={panelsWithVideo === 0}
-                                                    />
+
+                                                    {project?.fullMovieUrl ? (
+                                                        <button
+                                                            onClick={() => {
+                                                                if (project.fullMovieUrl) {
+                                                                    window.location.href = project.fullMovieUrl;
+                                                                    toastRef.current.success("下载已开始");
+                                                                }
+                                                            }}
+                                                            className={cn(
+                                                                "w-full p-4 rounded-xl border transition-all text-left",
+                                                                "hover:border-red-500/50 hover:bg-red-500/5",
+                                                                "group relative"
+                                                            )}
+                                                        >
+                                                            <div className="flex items-start gap-4">
+                                                                <div className={cn(
+                                                                    "h-10 w-10 rounded-lg flex items-center justify-center flex-shrink-0",
+                                                                    "bg-red-500/10 text-red-500"
+                                                                )}>
+                                                                    <Clapperboard className="h-5 w-5" />
+                                                                </div>
+                                                                <div className="flex-1 min-w-0">
+                                                                    <div className="flex items-center gap-2">
+                                                                        <span className="font-medium">完整影片</span>
+                                                                        <Badge variant="default" className="text-[10px] bg-green-500">已生成</Badge>
+                                                                    </div>
+                                                                    <p className="text-xs text-muted-foreground mt-0.5">点击直接下载</p>
+                                                                </div>
+                                                                <Download className="h-4 w-4 text-muted-foreground group-hover:text-red-500 transition-colors" />
+                                                            </div>
+                                                        </button>
+                                                    ) : (
+                                                        <ExportOption
+                                                            icon={Clapperboard}
+                                                            title="完整影片"
+                                                            description="没有预生成的影片，点击实时拼接"
+                                                            format="video-full"
+                                                            itemKey="video-full"
+                                                            accent="red"
+                                                            badge="推荐"
+                                                            disabled={panelsWithVideo === 0}
+                                                        />
+                                                    )}
+
                                                     {panelsWithVideo === 0 && (
                                                         <div className="text-center py-6 text-muted-foreground">
                                                             <Film className="h-8 w-8 mx-auto mb-2 opacity-30" />

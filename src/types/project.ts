@@ -9,6 +9,7 @@ export interface Project {
     thumbnailData?: Uint8Array | null;
     comicMode?: string; // "normal" | "action"
     consistencyProfile?: string | null; // JSON string
+    fullMovieUrl?: string | null; // Pre-generated full movie
     story?: Story | null;
     characters?: Character[];
     panels?: Panel[];

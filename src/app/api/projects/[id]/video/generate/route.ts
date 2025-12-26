@@ -29,8 +29,9 @@ export async function POST(
             return notFoundResponse("Panel");
         }
 
-        // Use comicImageUrl (final with effects) -> cleanImageUrl -> imageUrl
-        const imageUrl = panel.comicImageUrl || panel.cleanImageUrl || panel.imageUrl;
+        // Use cleanImageUrl (without subtitles) -> imageUrl -> comicImageUrl as fallback
+        // For video, we want clean images since subtitles will be in separate SRT file
+        const imageUrl = panel.cleanImageUrl || panel.imageUrl || panel.comicImageUrl;
         if (!imageUrl) {
             return badRequestResponse("Panel has no image generated");
         }

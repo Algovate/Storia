@@ -46,23 +46,39 @@ export async function generatePanelVideo(options: VideoGenerationOptions): Promi
     }
 
     // Determine audio path if exists
-    let absoluteAudioPath = null;
+    let absoluteAudioPath: string | null = null;
     if (audioUrl) {
         absoluteAudioPath = resolvePath(audioUrl);
         if (!fs.existsSync(absoluteAudioPath)) {
             console.warn(`Audio file not found: ${absoluteAudioPath}, generating silent video`);
             absoluteAudioPath = null;
+        } else {
+            // Verify the audio file is not empty
+            const stats = fs.statSync(absoluteAudioPath);
+            if (stats.size === 0) {
+                console.warn(`Audio file is empty: ${absoluteAudioPath}, generating silent video`);
+                absoluteAudioPath = null;
+            }
         }
     }
 
     return new Promise((resolve, reject) => {
         let command = ffmpeg(absoluteImagePath)
             .loop(duration)
-            .fps(30)
-            // Simple zoom effect: Start at 1.0, zoom to 1.1 over duration
-            // This is a basic "Ken Burns" effect
-            .videoFilters(`scale=1280:720,zoompan=z='min(zoom+0.0015,1.5)':d=700:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'`)
-            .outputOptions([
+            .fps(30);
+
+        // Add audio input BEFORE setting output options
+        if (absoluteAudioPath) {
+            command = command.input(absoluteAudioPath);
+        }
+
+        // Simple zoom effect: Start at 1.0, zoom to 1.1 over duration
+        // This is a basic "Ken Burns" effect
+        command = command.videoFilters(`scale=1280:720,zoompan=z='min(zoom+0.0015,1.5)':d=700:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'`);
+
+        // Set output options based on whether we have audio
+        if (absoluteAudioPath) {
+            command = command.outputOptions([
                 '-c:v libx264',
                 '-tune stillimage',
                 '-c:a aac',
@@ -70,15 +86,14 @@ export async function generatePanelVideo(options: VideoGenerationOptions): Promi
                 '-pix_fmt yuv420p',
                 '-shortest'
             ]);
-
-        if (absoluteAudioPath) {
-            command = command.input(absoluteAudioPath).audioCodec('aac');
         } else {
-            // Generate silent audio if no audio provided (needed for some players or compatibility)
-            // Actually, if we don't have audio input, we shouldn't set aac codec unless we generate silence.
-            // But -c:a aac with no audio input might fail or just produce no audio stream.
-            // Let's stick to video only if no audio, or use anullsrc if we want silence.
-            // For simplicity, generate video only if no audio.
+            // No audio input - don't set audio codec
+            command = command.outputOptions([
+                '-c:v libx264',
+                '-tune stillimage',
+                '-pix_fmt yuv420p',
+                `-t ${duration}`
+            ]);
         }
 
         command

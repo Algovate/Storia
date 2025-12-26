@@ -35,8 +35,20 @@ export interface ContentPart {
 // Configuration
 // ============================================================================
 
+/**
+ * Model naming conventions:
+ * - Text/Image models: Use "models/" prefix (e.g., "models/gemini-3-pro-preview")
+ * - TTS models: NO prefix (e.g., "gemini-2.5-pro-preview-tts")
+ * 
+ * Available models (as of 2024-12):
+ * - Text: models/gemini-3-pro-preview, models/gemini-3-flash-preview
+ * - Image: models/gemini-3-pro-image-preview
+ * - TTS: gemini-2.5-pro-preview-tts, gemini-2.5-flash-preview-tts
+ */
 const DEFAULT_TEXT_MODEL = "models/gemini-3-flash-preview";
 const DEFAULT_IMAGE_MODEL = "models/gemini-3-flash-preview";
+const DEFAULT_TTS_MODEL = "gemini-2.5-flash-preview-tts";
+
 export const DEFAULT_SIMILARITY_SCORE = 0.75;
 
 export const MODEL_CONFIG: ModelConfig = {
@@ -45,7 +57,7 @@ export const MODEL_CONFIG: ModelConfig = {
     imageGeneration: process.env.IMAGE_GEN_MODEL || DEFAULT_IMAGE_MODEL,
     similarityCheck: process.env.SIMILARITY_MODEL || DEFAULT_TEXT_MODEL,
     comicModeDetection: process.env.COMIC_MODE_DETECTION_MODEL || DEFAULT_TEXT_MODEL,
-    tts: process.env.TTS_MODEL || "models/gemini-2.5-pro-preview-tts",
+    tts: process.env.TTS_MODEL || DEFAULT_TTS_MODEL,
 };
 
 // Legacy exports for backward compatibility

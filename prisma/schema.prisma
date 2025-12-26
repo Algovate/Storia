@@ -39,6 +39,7 @@ model Project {
   thumbnailData     Bytes?        // Optional: store thumbnail data directly
   comicMode         String        @default("normal") // "normal" or "action"
   consistencyProfile String?      // JSON: consistency profile configuration
+  fullMovieUrl      String?       // Pre-generated full movie URL
   createdAt         DateTime      @default(now())
   updatedAt         DateTime      @updatedAt
 

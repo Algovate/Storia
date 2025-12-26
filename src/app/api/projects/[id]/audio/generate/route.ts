@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import prisma from "@/lib/db";
 import { generateSpeech } from "@/lib/audio";
 import { getProjectId, handleApiError, successResponse, notFoundResponse, badRequestResponse } from "@/lib/apiUtils";
+import { validateSpeakableText } from "@/lib/ttsUtils";
 import { z } from "zod";
 import path from "path";
 
@@ -21,10 +22,10 @@ export async function POST(
         const body = await request.json();
         const { panelId, text, voiceId } = generateAudioSchema.parse(body);
 
-        // Fetch panel to get dialogue and character info (we might need to infer character)
+        // Fetch panel to get dialogue and character info
         const panel = await prisma.panel.findUnique({
             where: { id: panelId },
-            include: { project: true } // Could verify project match
+            include: { project: true }
         });
 
         if (!panel) {
@@ -42,25 +43,19 @@ export async function POST(
             selectedVoiceId: voiceId
         });
 
-        if (!textToSpeak) {
-            return badRequestResponse("No text available for narration/dialogue");
+        // Validate text is speakable
+        const validation = validateSpeakableText(textToSpeak);
+        if (!validation.isValid) {
+            return badRequestResponse(validation.reason || "无法生成语音");
         }
 
-        // Validate that text has actual content (not just punctuation)
-        const hasContent = /[a-zA-Z0-9\u4e00-\u9fa5]/.test(textToSpeak);
-        if (!hasContent) {
-            return badRequestResponse("Text contains only punctuation, cannot generate audio. Please edit the dialogue or adding specific narration text.");
-        }
-
-        // Determine voice: Use provided -> Character's voice (if we can link it) -> Default
-        // Linking Panel -> Character is hard without explicit link. 
-        // For now, default to "alloy" if not provided.
-        const selectedVoiceId = voiceId || "alloy";
+        // Determine voice: Use provided -> Character's voice -> Default
+        const selectedVoiceId = voiceId || "Puck";
 
         const filename = `audio_${panelId}_${Date.now()}.mp3`;
         const outputDir = path.join("public", "audio", projectId);
 
-        const audioUrl = await generateSpeech(textToSpeak, selectedVoiceId, filename, outputDir);
+        const audioUrl = await generateSpeech(textToSpeak!, selectedVoiceId, filename, outputDir);
 
         // Update Panel
         await prisma.panel.update({

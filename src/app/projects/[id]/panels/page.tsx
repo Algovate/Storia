@@ -7,9 +7,10 @@ import { Button, Card, CardHeader, CardTitle, CardContent, ToastContainer, useTo
 import { Header, Sidebar, PageContainer } from "@/components/layout";
 import { PanelEditCard, PanelGenerateCard, SubtitleTypeToggle } from "@/components/project";
 import type { SubtitleType } from "@/components/project";
-import { LayoutGrid, Loader2, Edit2, BookText, Users, SaveAll, RotateCcw, AlertTriangle, Wand2, Play, Clock, AlertCircle } from "lucide-react";
+import { LayoutGrid, Loader2, Edit2, BookText, Users, SaveAll, RotateCcw, AlertTriangle, Wand2, Play, Clock, AlertCircle, Music, Video, Headphones, Film } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { getEntityNavigationSteps } from "@/lib/navigation";
+import { isSpeakableText } from "@/lib/ttsUtils";
 import type { Project, Panel } from "@/types/project";
 import { ASPECT_RATIOS, type AspectRatioValue } from "@/lib/constants";
 
@@ -37,6 +38,10 @@ export default function PanelsPage({ params }: PanelsPageProps) {
     // Subtitle type state (controls which subtitles to display)
     const [subtitleType, setSubtitleType] = useState<SubtitleType>("all");
     const [selectedAspectRatio, setSelectedAspectRatio] = useState<AspectRatioValue>("1:1");
+    // Batch audio/video generation
+    const [isBatchGeneratingAudio, setIsBatchGeneratingAudio] = useState(false);
+    const [isBatchGeneratingVideo, setIsBatchGeneratingVideo] = useState(false);
+    const [batchProgress, setBatchProgress] = useState({ current: 0, total: 0 });
     const toast = useToast();
     const pollingIntervalRef = useRef<NodeJS.Timeout | null>(null);
     const singlePanelPollIntervalRef = useRef<NodeJS.Timeout | null>(null);
@@ -417,6 +422,231 @@ export default function PanelsPage({ params }: PanelsPageProps) {
         }
     }
 
+    // Batch generate audio for all panels with dialogue/narration
+    async function handleBatchGenerateAudio() {
+        // Filter panels that have speakable content and no audio yet
+        const eligiblePanels = panels.filter(p =>
+            !p.audioUrl && isSpeakableText(p.dialogue || p.narration)
+        );
+        if (eligiblePanels.length === 0) {
+            toastRef.current.info("没有需要生成旁白的分镜（已全部生成或无可朗读对话）");
+            return;
+        }
+
+        setIsBatchGeneratingAudio(true);
+        setBatchProgress({ current: 0, total: eligiblePanels.length });
+        toastRef.current.info(`开始批量生成 ${eligiblePanels.length} 个旁白...`);
+
+        let successCount = 0;
+        for (let i = 0; i < eligiblePanels.length; i++) {
+            const panel = eligiblePanels[i];
+            setBatchProgress({ current: i + 1, total: eligiblePanels.length });
+
+            try {
+                const res = await fetch(`/api/projects/${projectId}/audio/generate`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ panelId: panel.id }),
+                });
+
+                if (res.ok) {
+                    const data = await res.json();
+                    setPanels(prev => prev.map(p => p.id === panel.id ? { ...p, audioUrl: data.audioUrl } : p));
+                    successCount++;
+                }
+            } catch {
+                console.error(`Failed to generate audio for panel ${panel.id}`);
+            }
+        }
+
+        setIsBatchGeneratingAudio(false);
+        setBatchProgress({ current: 0, total: 0 });
+        toastRef.current.success(`批量旁白生成完成：${successCount}/${eligiblePanels.length} 成功`);
+    }
+
+    // Batch regenerate audio for all panels (including those with existing audio)
+    async function handleBatchRegenerateAudio() {
+        const eligiblePanels = panels.filter(p => p.dialogue || p.narration);
+        if (eligiblePanels.length === 0) {
+            toastRef.current.info("没有可生成旁白的分镜（无对话内容）");
+            return;
+        }
+
+        setIsBatchGeneratingAudio(true);
+        setBatchProgress({ current: 0, total: eligiblePanels.length });
+        toastRef.current.info(`开始重新生成 ${eligiblePanels.length} 个旁白...`);
+
+        let successCount = 0;
+        for (let i = 0; i < eligiblePanels.length; i++) {
+            const panel = eligiblePanels[i];
+            setBatchProgress({ current: i + 1, total: eligiblePanels.length });
+
+            try {
+                const res = await fetch(`/api/projects/${projectId}/audio/generate`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ panelId: panel.id }),
+                });
+
+                if (res.ok) {
+                    const data = await res.json();
+                    setPanels(prev => prev.map(p => p.id === panel.id ? { ...p, audioUrl: data.audioUrl } : p));
+                    successCount++;
+                }
+            } catch {
+                console.error(`Failed to regenerate audio for panel ${panel.id}`);
+            }
+        }
+
+        setIsBatchGeneratingAudio(false);
+        setBatchProgress({ current: 0, total: 0 });
+        toastRef.current.success(`批量旁白重新生成完成：${successCount}/${eligiblePanels.length} 成功`);
+    }
+
+    // Batch generate video for all panels with images
+    async function handleBatchGenerateVideo() {
+        const eligiblePanels = panels.filter(p => p.imageUrl && !p.videoUrl);
+        if (eligiblePanels.length === 0) {
+            toastRef.current.info("没有需要生成视频的分镜（已全部生成或无图片）");
+            return;
+        }
+
+        // Check if any panels need audio generated first (only for speakable content)
+        const panelsNeedingAudio = eligiblePanels.filter(p =>
+            !p.audioUrl && isSpeakableText(p.dialogue || p.narration)
+        );
+
+        setIsBatchGeneratingVideo(true);
+
+        // Step 1: Auto-generate audio for panels that need it
+        if (panelsNeedingAudio.length > 0) {
+            toastRef.current.info(`先为 ${panelsNeedingAudio.length} 个分镜生成旁白...`);
+            setBatchProgress({ current: 0, total: panelsNeedingAudio.length });
+
+            for (let i = 0; i < panelsNeedingAudio.length; i++) {
+                const panel = panelsNeedingAudio[i];
+                setBatchProgress({ current: i + 1, total: panelsNeedingAudio.length });
+
+                try {
+                    const res = await fetch(`/api/projects/${projectId}/audio/generate`, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ panelId: panel.id }),
+                    });
+
+                    if (res.ok) {
+                        const data = await res.json();
+                        setPanels(prev => prev.map(p => p.id === panel.id ? { ...p, audioUrl: data.audioUrl } : p));
+                    }
+                } catch {
+                    console.error(`Failed to generate audio for panel ${panel.id}`);
+                }
+            }
+        }
+
+        // Step 2: Generate videos
+        toastRef.current.info(`开始批量生成 ${eligiblePanels.length} 个动效视频...`);
+        setBatchProgress({ current: 0, total: eligiblePanels.length });
+
+        let successCount = 0;
+        for (let i = 0; i < eligiblePanels.length; i++) {
+            const panel = eligiblePanels[i];
+            setBatchProgress({ current: i + 1, total: eligiblePanels.length });
+
+            try {
+                const res = await fetch(`/api/projects/${projectId}/video/generate`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ panelId: panel.id, duration: 5 }),
+                });
+
+                if (res.ok) {
+                    const data = await res.json();
+                    setPanels(prev => prev.map(p => p.id === panel.id ? { ...p, videoUrl: data.videoUrl } : p));
+                    successCount++;
+                }
+            } catch {
+                console.error(`Failed to generate video for panel ${panel.id}`);
+            }
+        }
+
+        setIsBatchGeneratingVideo(false);
+        setBatchProgress({ current: 0, total: 0 });
+        toastRef.current.success(`批量视频生成完成：${successCount}/${eligiblePanels.length} 成功`);
+
+        // Auto-stitch full movie if any videos were generated
+        if (successCount > 0) {
+            await handleStitchFullMovie();
+        }
+    }
+
+    // Batch regenerate video for all panels (including those with existing video)
+    async function handleBatchRegenerateVideo() {
+        const eligiblePanels = panels.filter(p => p.imageUrl);
+        if (eligiblePanels.length === 0) {
+            toastRef.current.info("没有可生成视频的分镜（无图片）");
+            return;
+        }
+
+        setIsBatchGeneratingVideo(true);
+        setBatchProgress({ current: 0, total: eligiblePanels.length });
+        toastRef.current.info(`开始重新生成 ${eligiblePanels.length} 个动效视频...`);
+
+        let successCount = 0;
+        for (let i = 0; i < eligiblePanels.length; i++) {
+            const panel = eligiblePanels[i];
+            setBatchProgress({ current: i + 1, total: eligiblePanels.length });
+
+            try {
+                const res = await fetch(`/api/projects/${projectId}/video/generate`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ panelId: panel.id, duration: 5 }),
+                });
+
+                if (res.ok) {
+                    const data = await res.json();
+                    setPanels(prev => prev.map(p => p.id === panel.id ? { ...p, videoUrl: data.videoUrl } : p));
+                    successCount++;
+                }
+            } catch {
+                console.error(`Failed to regenerate video for panel ${panel.id}`);
+            }
+        }
+
+        setIsBatchGeneratingVideo(false);
+        setBatchProgress({ current: 0, total: 0 });
+        toastRef.current.success(`批量视频重新生成完成：${successCount}/${eligiblePanels.length} 成功`);
+
+        // Auto-stitch full movie if any videos were generated
+        if (successCount > 0) {
+            await handleStitchFullMovie();
+        }
+    }
+
+    // Stitch full movie from all panel videos
+    async function handleStitchFullMovie() {
+        toastRef.current.info("正在合成完整影片...");
+        try {
+            const res = await fetch(`/api/projects/${projectId}/video/stitch`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+            });
+
+            if (res.ok) {
+                const data = await res.json();
+                // Update project with full movie URL
+                setProject(prev => prev ? { ...prev, fullMovieUrl: data.fullMovieUrl } : prev);
+                toastRef.current.success("完整影片合成成功！");
+            } else {
+                const err = await res.json();
+                toastRef.current.error(`合成失败: ${err.error || "未知错误"}`);
+            }
+        } catch {
+            toastRef.current.error("完整影片合成失败");
+        }
+    }
+
     function formatElapsedTime(ms: number): string {
         const seconds = Math.floor(ms / 1000);
         const minutes = Math.floor(seconds / 60);
@@ -679,6 +909,93 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                                 </Button>
                                             </>
                                         )}
+                                    </div>
+                                )}
+
+                                {/* Third row: Batch Audio/Video Actions */}
+                                {panels.length > 0 && viewMode === "edit" && (
+                                    <div className="flex items-center gap-2 px-1 flex-wrap">
+                                        <span className="text-xs text-muted-foreground mr-1">批量操作:</span>
+
+                                        {/* Batch Audio */}
+                                        <div className="flex items-center gap-1">
+                                            <Button
+                                                variant="outline"
+                                                size="sm"
+                                                onClick={handleBatchGenerateAudio}
+                                                disabled={isBatchGeneratingAudio || isBatchGeneratingVideo}
+                                                className="gap-1.5 h-7 text-xs"
+                                            >
+                                                {isBatchGeneratingAudio ? (
+                                                    <>
+                                                        <Loader2 className="h-3 w-3 animate-spin" />
+                                                        {batchProgress.current}/{batchProgress.total}
+                                                    </>
+                                                ) : (
+                                                    <>
+                                                        <Headphones className="h-3 w-3" />
+                                                        生成旁白
+                                                    </>
+                                                )}
+                                            </Button>
+                                            <Button
+                                                variant="ghost"
+                                                size="sm"
+                                                onClick={handleBatchRegenerateAudio}
+                                                disabled={isBatchGeneratingAudio || isBatchGeneratingVideo}
+                                                className="gap-1 h-7 text-xs px-2"
+                                                title="重新生成所有旁白"
+                                            >
+                                                <RotateCcw className="h-3 w-3" />
+                                            </Button>
+                                        </div>
+
+                                        <div className="h-4 w-px bg-border" />
+
+                                        {/* Batch Video */}
+                                        <div className="flex items-center gap-1">
+                                            <Button
+                                                variant="outline"
+                                                size="sm"
+                                                onClick={handleBatchGenerateVideo}
+                                                disabled={isBatchGeneratingAudio || isBatchGeneratingVideo}
+                                                className="gap-1.5 h-7 text-xs"
+                                            >
+                                                {isBatchGeneratingVideo ? (
+                                                    <>
+                                                        <Loader2 className="h-3 w-3 animate-spin" />
+                                                        {batchProgress.current}/{batchProgress.total}
+                                                    </>
+                                                ) : (
+                                                    <>
+                                                        <Film className="h-3 w-3" />
+                                                        生成视频
+                                                    </>
+                                                )}
+                                            </Button>
+                                            <Button
+                                                variant="ghost"
+                                                size="sm"
+                                                onClick={handleBatchRegenerateVideo}
+                                                disabled={isBatchGeneratingAudio || isBatchGeneratingVideo}
+                                                className="gap-1 h-7 text-xs px-2"
+                                                title="重新生成所有视频"
+                                            >
+                                                <RotateCcw className="h-3 w-3" />
+                                            </Button>
+                                        </div>
+
+                                        {/* Stats */}
+                                        <div className="flex items-center gap-3 ml-auto text-xs text-muted-foreground">
+                                            <span className="flex items-center gap-1">
+                                                <Music className="h-3 w-3" />
+                                                {panels.filter(p => p.audioUrl).length}/{panels.length}
+                                            </span>
+                                            <span className="flex items-center gap-1">
+                                                <Video className="h-3 w-3" />
+                                                {panels.filter(p => p.videoUrl).length}/{panels.length}
+                                            </span>
+                                        </div>
                                     </div>
                                 )}
                             </div>
