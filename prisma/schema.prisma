@@ -73,9 +73,22 @@ model Scene {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @default(now()) @updatedAt
 
-  panels Panel[]
+  panels         Panel[]
+  referenceImage SceneReferenceImage?
 
   @@index([storyId, order])
+}
+
+// Scene reference image - 场景母图 for visual consistency
+model SceneReferenceImage {
+  id           String   @id @default(cuid())
+  sceneId      String   @unique
+  scene        Scene    @relation(fields: [sceneId], references: [id], onDelete: Cascade)
+  imageUrl     String
+  thumbnailUrl String?
+  imageData    Bytes?
+  isConfirmed  Boolean  @default(false)
+  createdAt    DateTime @default(now())
 }
 
 // Character with locked visual attributes

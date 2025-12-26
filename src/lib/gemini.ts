@@ -216,6 +216,46 @@ Style: Clean manga/anime character design, front-facing portrait, white backgrou
   return imageResult;
 }
 
+export async function generateSceneImage(
+  description: string,
+  setting?: string,
+  mood?: string,
+  comicMode?: string
+): Promise<ImageGenerationResult> {
+  let prompt = `Create a background/environment illustration for a manga/comic scene.
+
+Scene description: ${description}`;
+
+  if (setting) prompt += `\nLocation: ${setting}`;
+  if (mood) prompt += `\nMood/Atmosphere: ${mood}`;
+
+  prompt += `\n\nStyle: ${comicMode === "action" ? "Dynamic, high-contrast manga background with dramatic lighting" : "Clean, atmospheric manga/anime background illustration"}.
+  
+Requirements:
+- NO characters or people in the image
+- Focus on environment, architecture, and atmosphere
+- Establish the visual tone and lighting for this scene
+- Professional quality background art suitable for comic panels`;
+
+  const contents = buildContentArray(prompt);
+
+  const response = await genAI.models.generateContent({
+    model: MODEL_CONFIG.imageGeneration,
+    contents,
+    config: {
+      responseModalities: ["Text", "Image"],
+      imageConfig: { aspectRatio: IMAGE_GENERATION_CONFIG.aspectRatio },
+    },
+  });
+
+  const imageResult = extractImageFromResponse(response);
+  if (!imageResult) {
+    throw new Error("No image generated in response");
+  }
+
+  return imageResult;
+}
+
 function strengthenPrompt(basePrompt: string, characterDescription: string, attempt: number): string {
   if (attempt === 1) return basePrompt;
 

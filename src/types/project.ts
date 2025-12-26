@@ -31,6 +31,15 @@ export interface Scene {
     mood: string | null;
     setting: string | null;
     panels?: Panel[];
+    referenceImage?: SceneReferenceImage | null;
+}
+
+export interface SceneReferenceImage {
+    id: string;
+    sceneId: string;
+    imageUrl: string;
+    thumbnailUrl: string | null;
+    isConfirmed: boolean;
 }
 
 export interface Character {
@@ -95,7 +104,7 @@ export interface Panel {
     transitionType?: string | null;   // cut | fade | dissolve | wipe
     sfxType?: string | null;          // Sound effect type identifier
     bgmMood?: string | null;          // tense | sad | epic | calm | mysterious
-    
+
     // Generation history
     generations?: GenerationHistory[];
     createdAt?: Date;

@@ -42,7 +42,6 @@ interface ParseResult {
     };
 }
 
-type TabType = "characters" | "scenes" | null;
 
 export default function StoryPage({ params }: StoryPageProps) {
     const router = useRouter();
@@ -61,8 +60,6 @@ export default function StoryPage({ params }: StoryPageProps) {
         panels?: Array<{ id: string; imageUrl?: string | null }>;
     } | null>(null);
 
-    // Tabs
-    const [activeTab, setActiveTab] = useState<TabType>("characters");
 
     // Characters state
     const [characters, setCharacters] = useState<Character[]>([]);
@@ -74,6 +71,7 @@ export default function StoryPage({ params }: StoryPageProps) {
     const [originalScenes, setOriginalScenes] = useState<Scene[]>([]);
     const [editingScene, setEditingScene] = useState<string | null>(null);
     const [savingScene, setSavingScene] = useState<string | null>(null);
+    const [generatingSceneRef, setGeneratingSceneRef] = useState<string | null>(null);
 
     // Image modal
     const [expandedImage, setExpandedImage] = useState<string | null>(null);
@@ -395,6 +393,135 @@ export default function StoryPage({ params }: StoryPageProps) {
         );
     }
 
+    // Scene reference image handlers
+    async function handleGenerateSceneRef(sceneId: string) {
+        setGeneratingSceneRef(sceneId);
+        try {
+            const res = await fetch(`/api/projects/${projectId}/scenes/${sceneId}/reference`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+            });
+
+            if (!res.ok) {
+                const data = await res.json();
+                throw new Error(data.error || "生成失败");
+            }
+
+            // Refresh project data to get updated scene references
+            const projectRes = await fetch(`/api/projects/${projectId}`);
+            const projectData = await projectRes.json();
+            if (projectData.story?.scenes) {
+                setScenes(projectData.story.scenes);
+                setOriginalScenes(JSON.parse(JSON.stringify(projectData.story.scenes)));
+            }
+            toast.success("场景母图生成成功");
+        } catch (err) {
+            toast.error(err instanceof Error ? err.message : "生成场景母图失败");
+        } finally {
+            setGeneratingSceneRef(null);
+        }
+    }
+
+    async function handleConfirmSceneRef(sceneId: string) {
+        try {
+            const res = await fetch(`/api/projects/${projectId}/scenes/${sceneId}/reference`, {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ isConfirmed: true }),
+            });
+
+            if (!res.ok) {
+                throw new Error("确认失败");
+            }
+
+            // Update local state
+            setScenes((prev) =>
+                prev.map((s) =>
+                    s.id === sceneId && s.referenceImage
+                        ? { ...s, referenceImage: { ...s.referenceImage, isConfirmed: true } }
+                        : s
+                )
+            );
+            toast.success("场景母图已确认");
+        } catch {
+            toast.error("确认场景母图失败");
+        }
+    }
+
+    // Batch scene reference handlers
+    const [isBatchSceneGenerating, setIsBatchSceneGenerating] = useState(false);
+
+    async function handleBatchGenerateSceneRef() {
+        const scenesToGenerate = scenes.filter(s => !s.referenceImage?.imageUrl);
+        if (scenesToGenerate.length === 0) {
+            toast.info("所有场景都已有母图");
+            return;
+        }
+
+        setIsBatchSceneGenerating(true);
+        let successCount = 0;
+
+        for (const scene of scenesToGenerate) {
+            try {
+                setGeneratingSceneRef(scene.id);
+                const res = await fetch(`/api/projects/${projectId}/scenes/${scene.id}/reference`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                });
+
+                if (res.ok) {
+                    successCount++;
+                    // Update local state immediately
+                    const data = await res.json();
+                    setScenes(prev => prev.map(s =>
+                        s.id === scene.id
+                            ? { ...s, referenceImage: data.referenceImage }
+                            : s
+                    ));
+                }
+            } catch (e) {
+                console.error(`Failed to generate scene ref for ${scene.id}:`, e);
+            }
+        }
+
+        setGeneratingSceneRef(null);
+        setIsBatchSceneGenerating(false);
+        toast.success(`已生成 ${successCount}/${scenesToGenerate.length} 个场景母图`);
+    }
+
+    async function handleBatchConfirmSceneRef() {
+        const scenesToConfirm = scenes.filter(s => s.referenceImage?.imageUrl && !s.referenceImage?.isConfirmed);
+        if (scenesToConfirm.length === 0) {
+            toast.info("所有场景母图都已确认");
+            return;
+        }
+
+        let successCount = 0;
+        for (const scene of scenesToConfirm) {
+            try {
+                const res = await fetch(`/api/projects/${projectId}/scenes/${scene.id}/reference`, {
+                    method: "PATCH",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ isConfirmed: true }),
+                });
+
+                if (res.ok) {
+                    successCount++;
+                }
+            } catch (e) {
+                console.error(`Failed to confirm scene ref for ${scene.id}:`, e);
+            }
+        }
+
+        // Update local state
+        setScenes(prev => prev.map(s =>
+            s.referenceImage?.imageUrl
+                ? { ...s, referenceImage: { ...s.referenceImage, isConfirmed: true } }
+                : s
+        ));
+        toast.success(`已确认 ${successCount}/${scenesToConfirm.length} 个场景母图`);
+    }
+
     function handleContinue() {
         router.push(`/projects/${projectId}/panels`);
     }
@@ -423,8 +550,44 @@ export default function StoryPage({ params }: StoryPageProps) {
             <ProjectHeader projectId={projectId} projectName={project?.name} />
 
             <main className="flex-1 flex overflow-hidden relative">
+                {/* Left Sidebar: Characters */}
+                <div className="w-[360px] border-r bg-muted/10 flex flex-col h-full shrink-0">
+                    <div className="h-14 border-b bg-background/50 backdrop-blur px-4 flex items-center justify-between shrink-0">
+                        <span className="font-semibold text-sm flex items-center gap-2">
+                            <Users className="h-4 w-4" />
+                            角色列表
+                        </span>
+                        {characters.length > 0 && (
+                            <span className="text-xs text-muted-foreground">
+                                {characters.filter(c => c.referenceImage?.isConfirmed).length}/{characters.length}
+                            </span>
+                        )}
+                    </div>
+                    <div className="flex-1 overflow-y-auto p-3 scrollbar-thin">
+                        {!hasParsed ? (
+                            <div className="h-full flex flex-col items-center justify-center text-center p-4 space-y-2 text-muted-foreground">
+                                <Users className="h-8 w-8 opacity-20" />
+                                <p className="text-xs">解析故事后自动生成角色</p>
+                            </div>
+                        ) : (
+                            <CharacterGrid
+                                characters={characters}
+                                generatingId={generatingRef}
+                                onGenerate={handleGenerateReference}
+                                onConfirm={handleConfirmReference}
+                                onBatchGenerate={handleBatchGenerate}
+                                onBatchConfirm={handleBatchConfirm}
+                                isBatchGenerating={isBatchGenerating}
+                                onImageClick={setExpandedImage}
+                                onCharacterUpdate={handleCharacterUpdate}
+                                compact={true}
+                            />
+                        )}
+                    </div>
+                </div>
+
                 {/* Center: Immersive Editor */}
-                <div className="flex-1 flex flex-col h-full bg-background transition-all duration-300 ease-in-out relative z-0">
+                <div className="flex-1 flex flex-col h-full bg-background transition-all duration-300 ease-in-out relative z-0 min-w-0">
                     {/* Editor Toolbar */}
                     <div className="h-14 border-b flex items-center justify-between px-6 bg-background/80 backdrop-blur z-20 sticky top-0">
                         <div className="flex items-center gap-4">
@@ -562,154 +725,82 @@ export default function StoryPage({ params }: StoryPageProps) {
                     )}
                 </div>
 
-                {/* Right Pane: Context Sidebar (Collapsible) */}
-                <div className={cn(
-                    "border-l bg-muted/10 flex flex-col transition-all duration-300 ease-in-out h-full",
-                    activeTab ? "w-[400px]" : "w-12 items-center py-4"
-                )}>
-                    {activeTab ? (
-                        <>
-                            {/* Expanded Sidebar Header */}
-                            <div className="h-14 border-b bg-background/50 backdrop-blur px-4 flex items-center justify-between shrink-0">
-                                <div className="flex bg-muted/50 p-1 rounded-lg">
-                                    <button
-                                        onClick={() => setActiveTab("characters")}
-                                        className={cn(
-                                            "px-3 py-1 rounded-md text-xs font-medium transition-all",
-                                            activeTab === "characters" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
-                                        )}
-                                    >
-                                        角色 ({characters.length})
-                                    </button>
-                                    <button
-                                        onClick={() => setActiveTab("scenes")}
-                                        className={cn(
-                                            "px-3 py-1 rounded-md text-xs font-medium transition-all",
-                                            activeTab === "scenes" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
-                                        )}
-                                    >
-                                        场景 ({scenes.length})
-                                    </button>
-                                </div>
-                                <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground" onClick={() => setActiveTab(null)}>
-                                    <ChevronRight className="h-4 w-4" />
-                                </Button>
-                            </div>
+                {/* Right Sidebar: Scenes */}
+                <div className="w-[400px] border-l bg-muted/10 flex flex-col h-full shrink-0">
+                    {/* Scenes Header */}
+                    <div className="h-14 border-b bg-background/50 backdrop-blur px-4 flex items-center justify-between shrink-0">
+                        <span className="font-semibold text-sm flex items-center gap-2">
+                            <MapPin className="h-4 w-4" />
+                            场景大纲
+                        </span>
+                        {scenes.length > 0 && (
+                            <span className="text-xs text-muted-foreground">
+                                {scenes.length} 个场景
+                            </span>
+                        )}
+                    </div>
 
-                            {/* Sidebar Content */}
-                            <div className="flex-1 overflow-y-auto p-4 scrollbar-thin">
-                                {!hasParsed ? (
-                                    <div className="h-full flex flex-col items-center justify-center text-center p-8 space-y-4 text-muted-foreground">
-                                        <Sparkles className="h-12 w-12 opacity-20" />
-                                        <p className="text-sm">点击上方「自动拆解」<br />生成角色和场景列表</p>
-                                    </div>
-                                ) : (
-                                    <>
-                                        {activeTab === "characters" && (
-                                            <div className="animate-in fade-in slide-in-from-right-4 duration-300">
-                                                <CharacterGrid
-                                                    characters={characters}
-                                                    generatingId={generatingRef}
-                                                    onGenerate={handleGenerateReference}
-                                                    onConfirm={handleConfirmReference}
-                                                    onBatchGenerate={handleBatchGenerate}
-                                                    onBatchConfirm={handleBatchConfirm}
-                                                    isBatchGenerating={isBatchGenerating}
-                                                    onImageClick={setExpandedImage}
-                                                    onCharacterUpdate={handleCharacterUpdate}
-                                                    compact={true}
-                                                />
-                                            </div>
-                                        )}
-
-                                        {activeTab === "scenes" && (
-                                            <div className="animate-in fade-in slide-in-from-right-4 duration-300">
-                                                <SceneList
-                                                    scenes={scenes}
-                                                    editingId={editingScene}
-                                                    savingId={savingScene}
-                                                    onEdit={setEditingScene}
-                                                    onCancel={() => {
-                                                        setEditingScene(null);
-                                                        const original = originalScenes.find((s) => s.id === editingScene);
-                                                        if (original && editingScene) {
-                                                            setScenes((prev) =>
-                                                                prev.map((s) => (s.id === editingScene ? original : s))
-                                                            );
-                                                        }
-                                                    }}
-                                                    onSave={handleSaveScene}
-                                                    onChange={handleSceneChange}
-                                                    hasChanges={hasSceneChanges}
-                                                />
-                                            </div>
-                                        )}
-                                    </>
-                                )}
+                    {/* Scenes Content */}
+                    <div className="flex-1 overflow-y-auto p-3 scrollbar-thin">
+                        {!hasParsed ? (
+                            <div className="h-full flex flex-col items-center justify-center text-center p-4 space-y-2 text-muted-foreground">
+                                <MapPin className="h-8 w-8 opacity-20" />
+                                <p className="text-xs">解析故事后自动生成场景</p>
                             </div>
+                        ) : (
+                            <SceneList
+                                scenes={scenes}
+                                editingId={editingScene}
+                                savingId={savingScene}
+                                generatingRefId={generatingSceneRef}
+                                onEdit={setEditingScene}
+                                onCancel={() => {
+                                    setEditingScene(null);
+                                    const original = originalScenes.find((s) => s.id === editingScene);
+                                    if (original && editingScene) {
+                                        setScenes((prev) =>
+                                            prev.map((s) => (s.id === editingScene ? original : s))
+                                        );
+                                    }
+                                }}
+                                onSave={handleSaveScene}
+                                onChange={handleSceneChange}
+                                hasChanges={hasSceneChanges}
+                                onGenerateRef={handleGenerateSceneRef}
+                                onConfirmRef={handleConfirmSceneRef}
+                                onBatchGenerateRef={handleBatchGenerateSceneRef}
+                                onBatchConfirmRef={handleBatchConfirmSceneRef}
+                                isBatchGenerating={isBatchSceneGenerating}
+                            />
+                        )}
+                    </div>
 
-                            {/* Sidebar Footer Actions */}
-                            <div className="p-4 border-t bg-gradient-to-t from-background to-transparent shrink-0">
-                                {allConfirmed ? (
-                                    <Button
-                                        onClick={handleContinue}
-                                        className="w-full bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-600 hover:to-blue-700 text-white shadow-lg shadow-blue-500/25 hover:shadow-blue-500/40 hover:-translate-y-0.5 transition-all duration-200 font-medium"
-                                    >
-                                        进入创作工坊
-                                        <ChevronRight className="h-4 w-4 ml-1.5" />
-                                    </Button>
-                                ) : (
-                                    <div className="flex flex-col items-center gap-2">
-                                        <Button
-                                            variant="outline"
-                                            className="w-full opacity-50 cursor-not-allowed"
-                                            disabled
-                                        >
-                                            进入创作工坊
-                                            <ChevronRight className="h-4 w-4 ml-1.5" />
-                                        </Button>
-                                        <p className="text-[10px] text-muted-foreground">
-                                            请先确认所有角色设定
-                                        </p>
-                                    </div>
-                                )}
-                            </div>
-                        </>
-                    ) : (
-                        /* Collapsed Sidebar */
-                        <div className="flex flex-col gap-4 mt-2">
+                    {/* Sidebar Footer Actions */}
+                    <div className="p-4 border-t bg-gradient-to-t from-background to-transparent shrink-0">
+                        {allConfirmed ? (
                             <Button
-                                variant="ghost"
-                                size="icon"
-                                className="h-9 w-9 rounded-full hover:bg-muted"
-                                onClick={() => setActiveTab("characters")}
-                                title="Characters"
+                                onClick={handleContinue}
+                                className="w-full bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-600 hover:to-blue-700 text-white shadow-lg shadow-blue-500/25 hover:shadow-blue-500/40 hover:-translate-y-0.5 transition-all duration-200 font-medium"
                             >
-                                <Users className="h-4 w-4" />
+                                进入创作工坊
+                                <ChevronRight className="h-4 w-4 ml-1.5" />
                             </Button>
-                            <Button
-                                variant="ghost"
-                                size="icon"
-                                className="h-9 w-9 rounded-full hover:bg-muted"
-                                onClick={() => setActiveTab("scenes")}
-                                title="Scenes"
-                            >
-                                <MapPin className="h-4 w-4" />
-                            </Button>
-                            <div className="w-full h-[1px] bg-border/50 my-1" />
-                            {allConfirmed && (
+                        ) : (
+                            <div className="flex flex-col items-center gap-2">
                                 <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    className="h-9 w-9 rounded-full hover:bg-green-100 dark:hover:bg-green-900/20 text-green-600"
-                                    onClick={handleContinue}
-                                    title="Continue"
+                                    variant="outline"
+                                    className="w-full opacity-50 cursor-not-allowed"
+                                    disabled
                                 >
-                                    <ChevronRight className="h-4 w-4" />
+                                    进入创作工坊
+                                    <ChevronRight className="h-4 w-4 ml-1.5" />
                                 </Button>
-                            )}
-                        </div>
-                    )}
+                                <p className="text-[10px] text-muted-foreground">
+                                    请先确认所有角色设定
+                                </p>
+                            </div>
+                        )}
+                    </div>
                 </div>
             </main>
 

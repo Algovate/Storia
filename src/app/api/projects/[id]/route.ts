@@ -34,6 +34,7 @@ export async function GET(
                         scenes: {
                             orderBy: { order: "asc" },
                             include: {
+                                referenceImage: true,
                                 panels: {
                                     select: { id: true, imageUrl: true },
                                     orderBy: { order: "asc" },
