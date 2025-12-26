@@ -1,13 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Card, CardContent, Textarea, Badge } from "@/components/ui";
+import { Button, Card, CardContent, Textarea, Badge, ConfirmDialog } from "@/components/ui";
 import {
     Edit2, Camera, MessageCircle, Loader2, Save, RotateCcw,
-    Music, Video, Clock, Zap, Wand2
+    Music, Video, Clock, Zap, Wand2, Info, CheckCircle2, XCircle, AlertCircle, Trash2
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { CAMERA_TYPES, EMOTIONS } from "@/lib/constants";
+import { CAMERA_TYPES, EMOTIONS, PANEL_STATUS_CONFIG } from "@/lib/constants";
 import type { Panel } from "@/types/project";
 
 interface PanelDetailTabsProps {
@@ -34,9 +34,12 @@ interface PanelDetailTabsProps {
         bgmMood: string;
     };
     onVideoConfigChange?: (field: string, value: string | number) => void;
+    // Delete
+    onDelete?: () => Promise<void>;
+    isDeleting?: boolean;
 }
 
-type TabType = "edit" | "media" | "video";
+type TabType = "edit" | "media" | "video" | "info";
 
 const CAMERA_MOTIONS = [
     { value: "static", label: "静止", icon: "□" },
@@ -76,8 +79,11 @@ export function PanelDetailTabs({
     isGeneratingVideo = false,
     videoConfig,
     onVideoConfigChange,
+    onDelete,
+    isDeleting = false,
 }: PanelDetailTabsProps) {
     const [activeTab, setActiveTab] = useState<TabType>("edit");
+    const [showDeleteDialog, setShowDeleteDialog] = useState(false);
 
     const hasImage = !!panel.imageUrl;
     const hasAudio = !!panel.audioUrl;
@@ -87,6 +93,7 @@ export function PanelDetailTabs({
         { id: "edit", label: "编辑", icon: Edit2 },
         { id: "media", label: "媒体", icon: Music },
         { id: "video", label: "视频", icon: Video },
+        { id: "info", label: "信息", icon: Info },
     ];
 
     return (
@@ -117,7 +124,7 @@ export function PanelDetailTabs({
             <div className="flex-1 overflow-y-auto p-4">
                 {activeTab === "edit" && (
                     <div className="space-y-4">
-                        {/* Action */}
+                        {/* Action description - compact */}
                         <div>
                             <label className="text-xs font-medium text-muted-foreground flex items-center gap-1.5 mb-1.5">
                                 <Camera className="h-3 w-3" />
@@ -127,97 +134,154 @@ export function PanelDetailTabs({
                                 value={panel.action || ""}
                                 onChange={(e) => onPanelChange("action", e.target.value)}
                                 placeholder="描述画面内容..."
-                                className="min-h-[80px] text-sm resize-none"
+                                className="min-h-[60px] text-sm resize-none bg-muted/30 focus:bg-background transition-colors"
                             />
                         </div>
 
-                        {/* Camera & Emotion grid */}
-                        <div className="grid grid-cols-2 gap-3">
-                            <div>
-                                <label className="text-xs font-medium text-muted-foreground mb-1.5 block">
-                                    镜头类型
-                                </label>
-                                <select
-                                    value={panel.cameraType || ""}
-                                    onChange={(e) => onPanelChange("cameraType", e.target.value)}
-                                    className="w-full h-9 text-sm bg-background border border-input rounded-md px-2"
-                                >
-                                    <option value="">选择...</option>
-                                    {CAMERA_TYPES.map((type) => (
-                                        <option key={type.value} value={type.value}>
-                                            {type.label}
-                                        </option>
-                                    ))}
-                                </select>
-                            </div>
-                            <div>
-                                <label className="text-xs font-medium text-muted-foreground mb-1.5 block">
-                                    情感表达
-                                </label>
-                                <select
-                                    value={panel.emotion || ""}
-                                    onChange={(e) => onPanelChange("emotion", e.target.value)}
-                                    className="w-full h-9 text-sm bg-background border border-input rounded-md px-2"
-                                >
-                                    <option value="">选择...</option>
-                                    {EMOTIONS.map((emotion) => (
-                                        <option key={emotion.value} value={emotion.value}>
-                                            {emotion.label}
-                                        </option>
-                                    ))}
-                                </select>
+                        {/* Camera Type - Visual Button Grid */}
+                        <div>
+                            <label className="text-xs font-medium text-muted-foreground mb-2 block">
+                                镜头类型
+                            </label>
+                            <div className="grid grid-cols-3 gap-1.5">
+                                {CAMERA_TYPES.map((type) => (
+                                    <button
+                                        key={type.value}
+                                        onClick={() => onPanelChange("cameraType", type.value)}
+                                        className={cn(
+                                            "py-2 px-2 rounded-lg text-xs font-medium transition-all border",
+                                            panel.cameraType === type.value
+                                                ? "bg-primary text-primary-foreground border-primary shadow-sm"
+                                                : "bg-muted/30 hover:bg-muted border-transparent hover:border-muted-foreground/20"
+                                        )}
+                                    >
+                                        {type.label}
+                                    </button>
+                                ))}
                             </div>
                         </div>
 
-                        {/* Dialogue */}
+                        {/* Emotion - Colorful Tag Selector */}
                         <div>
-                            <label className="text-xs font-medium text-muted-foreground flex items-center gap-1.5 mb-1.5">
-                                <MessageCircle className="h-3 w-3" />
-                                对话/旁白
+                            <label className="text-xs font-medium text-muted-foreground mb-2 block">
+                                情感表达
                             </label>
+                            <div className="flex flex-wrap gap-1.5">
+                                {EMOTIONS.map((emotion, idx) => {
+                                    const colors = [
+                                        "bg-red-500", "bg-orange-500", "bg-yellow-500",
+                                        "bg-green-500", "bg-blue-500", "bg-purple-500",
+                                        "bg-pink-500", "bg-slate-500"
+                                    ];
+                                    const color = colors[idx % colors.length];
+                                    const isSelected = panel.emotion === emotion.value;
+                                    return (
+                                        <button
+                                            key={emotion.value}
+                                            onClick={() => onPanelChange("emotion", emotion.value)}
+                                            className={cn(
+                                                "flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-medium transition-all",
+                                                isSelected
+                                                    ? `${color} text-white shadow-sm`
+                                                    : "bg-muted/50 hover:bg-muted text-muted-foreground hover:text-foreground"
+                                            )}
+                                        >
+                                            <span className={cn(
+                                                "h-2 w-2 rounded-full",
+                                                isSelected ? "bg-white/50" : color
+                                            )} />
+                                            {emotion.label}
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        </div>
+
+                        {/* Dialogue - Compact with character count */}
+                        <div>
+                            <div className="flex items-center justify-between mb-1.5">
+                                <label className="text-xs font-medium text-muted-foreground flex items-center gap-1.5">
+                                    <MessageCircle className="h-3 w-3" />
+                                    对话/旁白
+                                </label>
+                                {(panel.dialogue?.length || 0) > 0 && (
+                                    <span className="text-[10px] text-muted-foreground">
+                                        {panel.dialogue?.length || 0} 字
+                                    </span>
+                                )}
+                            </div>
                             <Textarea
                                 value={panel.dialogue || ""}
                                 onChange={(e) => onPanelChange("dialogue", e.target.value)}
                                 placeholder="添加对话或旁白..."
-                                className="min-h-[60px] text-sm resize-none"
+                                className="min-h-[50px] text-sm resize-none bg-muted/30 focus:bg-background transition-colors"
                             />
                         </div>
 
-                        {/* Save / Regenerate */}
-                        <div className="flex gap-2 pt-2">
-                            {hasUnsavedChanges && (
+                        {/* Action Buttons - Fixed at bottom */}
+                        <div className="flex gap-2 pt-2 border-t">
+                            <Button
+                                onClick={onRegenerate}
+                                disabled={isRegenerating || !hasImage}
+                                variant="outline"
+                                size="sm"
+                                className="flex-1"
+                            >
+                                {isRegenerating ? (
+                                    <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
+                                ) : (
+                                    <RotateCcw className="h-3.5 w-3.5 mr-1.5" />
+                                )}
+                                重新生成
+                            </Button>
+                            {onDelete && (
                                 <Button
-                                    onClick={onSavePanel}
-                                    disabled={isSaving}
-                                    size="sm"
-                                    className="flex-1"
-                                >
-                                    {isSaving ? (
-                                        <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
-                                    ) : (
-                                        <Save className="h-3.5 w-3.5 mr-1.5" />
-                                    )}
-                                    保存
-                                </Button>
-                            )}
-                            {hasImage && (
-                                <Button
-                                    onClick={onRegenerate}
-                                    disabled={isRegenerating}
+                                    onClick={() => setShowDeleteDialog(true)}
+                                    disabled={isDeleting}
                                     variant="outline"
                                     size="sm"
-                                    className="flex-1"
+                                    className="text-red-600 border-red-200 hover:bg-red-50 hover:border-red-300"
                                 >
-                                    {isRegenerating ? (
-                                        <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
-                                    ) : (
-                                        <RotateCcw className="h-3.5 w-3.5 mr-1.5" />
-                                    )}
-                                    重新生成
+                                    <Trash2 className="h-3.5 w-3.5" />
                                 </Button>
                             )}
                         </div>
+
+                        {/* Save indicator - only show when has changes */}
+                        {hasUnsavedChanges && (
+                            <Button
+                                onClick={onSavePanel}
+                                disabled={isSaving}
+                                size="sm"
+                                className="w-full bg-green-600 hover:bg-green-700 text-white"
+                            >
+                                {isSaving ? (
+                                    <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
+                                ) : (
+                                    <Save className="h-3.5 w-3.5 mr-1.5" />
+                                )}
+                                保存更改
+                            </Button>
+                        )}
                     </div>
+                )}
+
+                {/* Delete confirmation dialog */}
+                {onDelete && (
+                    <ConfirmDialog
+                        open={showDeleteDialog}
+                        onClose={() => setShowDeleteDialog(false)}
+                        onConfirm={async () => {
+                            await onDelete();
+                            setShowDeleteDialog(false);
+                        }}
+                        title="删除分镜"
+                        message={`确定要删除分镜 #${panel.order} 吗？此操作无法撤销。`}
+                        confirmText="删除"
+                        cancelText="取消"
+                        variant="destructive"
+                        isLoading={isDeleting}
+                    />
                 )}
 
                 {activeTab === "media" && (
@@ -422,6 +486,126 @@ export function PanelDetailTabs({
                                 </div>
                             </>
                         )}
+                    </div>
+                )}
+
+                {activeTab === "info" && (
+                    <div className="space-y-4">
+                        {/* Status */}
+                        <Card className="border shadow-sm">
+                            <CardContent className="p-4">
+                                <div className="flex items-center justify-between mb-3">
+                                    <label className="text-xs font-medium text-muted-foreground flex items-center gap-1.5">
+                                        <Info className="h-3 w-3" />
+                                        状态
+                                    </label>
+                                    <Badge
+                                        variant="secondary"
+                                        className={cn(
+                                            PANEL_STATUS_CONFIG[panel.status]?.color || "bg-gray-400",
+                                            "text-white"
+                                        )}
+                                    >
+                                        {PANEL_STATUS_CONFIG[panel.status]?.label || panel.status}
+                                    </Badge>
+                                </div>
+                                <p className="text-xs text-muted-foreground">
+                                    {panel.status === "PENDING" && "等待生成"}
+                                    {panel.status === "GENERATING" && "正在生成中"}
+                                    {panel.status === "CHECKING" && "一致性检测中"}
+                                    {panel.status === "APPROVED" && "已通过一致性检测"}
+                                    {panel.status === "REJECTED" && "未通过一致性检测，需要重试"}
+                                </p>
+                            </CardContent>
+                        </Card>
+
+                        {/* Generation History */}
+                        {panel.generations && panel.generations.length > 0 && (
+                            <Card className="border shadow-sm">
+                                <CardContent className="p-4">
+                                    <label className="text-xs font-medium text-muted-foreground flex items-center gap-1.5 mb-3">
+                                        <Wand2 className="h-3 w-3" />
+                                        生成历史 ({panel.generations.length} 次尝试)
+                                    </label>
+                                    <div className="space-y-2 max-h-[300px] overflow-y-auto">
+                                        {panel.generations.map((gen) => (
+                                            <div
+                                                key={gen.id}
+                                                className="flex items-center gap-2 p-2 rounded border bg-muted/30"
+                                            >
+                                                <div className="flex-1 min-w-0">
+                                                    <div className="flex items-center gap-2 mb-1">
+                                                        <span className="text-xs font-mono text-muted-foreground">
+                                                            尝试 #{gen.attemptNumber}
+                                                        </span>
+                                                        <Badge
+                                                            variant="secondary"
+                                                            className={cn(
+                                                                "text-xs",
+                                                                gen.status === "SUCCESS" && "bg-green-500/10 text-green-600",
+                                                                gen.status === "FAILED" && "bg-red-500/10 text-red-600",
+                                                                gen.status === "RETRY" && "bg-yellow-500/10 text-yellow-600"
+                                                            )}
+                                                        >
+                                                            {gen.status === "SUCCESS" && <CheckCircle2 className="h-3 w-3 mr-1" />}
+                                                            {gen.status === "FAILED" && <XCircle className="h-3 w-3 mr-1" />}
+                                                            {gen.status === "RETRY" && <AlertCircle className="h-3 w-3 mr-1" />}
+                                                            {gen.status}
+                                                        </Badge>
+                                                    </div>
+                                                    {typeof gen.similarityScore === 'number' && (
+                                                        <div className="text-xs text-muted-foreground">
+                                                            相似度: {(gen.similarityScore * 100).toFixed(1)}%
+                                                        </div>
+                                                    )}
+                                                    {gen.errorMessage && (
+                                                        <div className="text-xs text-red-600 mt-1">
+                                                            {gen.errorMessage}
+                                                        </div>
+                                                    )}
+                                                    <div className="text-xs text-muted-foreground mt-1">
+                                                        {new Date(gen.createdAt).toLocaleString("zh-CN")}
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </CardContent>
+                            </Card>
+                        )}
+
+                        {/* Metadata */}
+                        <Card className="border shadow-sm">
+                            <CardContent className="p-4">
+                                <label className="text-xs font-medium text-muted-foreground mb-3 block">
+                                    元数据
+                                </label>
+                                <div className="space-y-2 text-xs">
+                                    {panel.createdAt && (
+                                        <div className="flex justify-between">
+                                            <span className="text-muted-foreground">创建时间:</span>
+                                            <span>{new Date(panel.createdAt).toLocaleString("zh-CN")}</span>
+                                        </div>
+                                    )}
+                                    {panel.updatedAt && (
+                                        <div className="flex justify-between">
+                                            <span className="text-muted-foreground">更新时间:</span>
+                                            <span>{new Date(panel.updatedAt).toLocaleString("zh-CN")}</span>
+                                        </div>
+                                    )}
+                                    <div className="flex justify-between">
+                                        <span className="text-muted-foreground">分镜编号:</span>
+                                        <span className="font-mono">#{panel.order}</span>
+                                    </div>
+                                    {panel.previousPanelId && (
+                                        <div className="flex justify-between">
+                                            <span className="text-muted-foreground">前一分镜:</span>
+                                            <span className="font-mono text-xs">{panel.previousPanelId.slice(0, 8)}...</span>
+                                        </div>
+                                    )}
+                                </div>
+                            </CardContent>
+                        </Card>
                     </div>
                 )}
             </div>

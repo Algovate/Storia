@@ -7,7 +7,6 @@ import path from "path";
 
 const generateVideoSchema = z.object({
     panelId: z.string(),
-    duration: z.number().optional().default(5),
 });
 
 // POST /api/projects/[id]/video/generate
@@ -18,9 +17,9 @@ export async function POST(
     try {
         const projectId = await getProjectId(params);
         const body = await request.json();
-        const { panelId, duration } = generateVideoSchema.parse(body);
+        const { panelId } = generateVideoSchema.parse(body);
 
-        // Fetch panel
+        // Fetch panel with video config
         const panel = await prisma.panel.findUnique({
             where: { id: panelId },
         });
@@ -36,6 +35,11 @@ export async function POST(
             return badRequestResponse("Panel has no image generated");
         }
 
+        // Get video config from panel (saved from UI) or use defaults
+        const duration = panel.videoDuration || 5;
+        // Note: cameraMotion, transitionType, and bgmMood are saved but not yet used in video generation
+        // They are available for future enhancements
+
         const filename = `video_${panelId}_${Date.now()}.mp4`;
         const outputDir = path.join("public", "video", projectId);
 
@@ -48,7 +52,7 @@ export async function POST(
             outputDir
         });
 
-        // Update Panel
+        // Update Panel with video URL (config already saved when user changes it)
         await prisma.panel.update({
             where: { id: panelId },
             data: {

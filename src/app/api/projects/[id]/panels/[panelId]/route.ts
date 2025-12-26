@@ -19,6 +19,11 @@ const updatePanelSchema = z.object({
     cameraType: z.enum(cameraTypeValues as [string, ...string[]]).optional(),
     dialogue: z.string().optional(),
     order: z.number().optional(),
+    // Video config fields
+    videoDuration: z.number().optional(),
+    cameraMotion: z.string().optional(),
+    transitionType: z.string().optional(),
+    bgmMood: z.string().optional(),
 });
 
 // GET /api/projects/[id]/panels/[panelId] - Get panel details

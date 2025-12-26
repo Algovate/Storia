@@ -8,6 +8,7 @@ export interface Project {
     thumbnailUrl?: string | null;
     thumbnailData?: Uint8Array | null;
     comicMode?: string; // "normal" | "action"
+    aspectRatio?: string; // Aspect ratio for all panels (default "16:9")
     consistencyProfile?: string | null; // JSON string
     fullMovieUrl?: string | null; // Pre-generated full movie
     story?: Story | null;
@@ -53,6 +54,17 @@ export interface ReferenceImage {
     isConfirmed: boolean;
 }
 
+export interface GenerationHistory {
+    id: string;
+    panelId: string;
+    attemptNumber: number;
+    imageUrl?: string | null;
+    similarityScore?: number | null;
+    status: string; // SUCCESS, FAILED, RETRY
+    errorMessage?: string | null;
+    createdAt: Date;
+}
+
 export interface Panel {
     id: string;
     projectId: string;
@@ -83,4 +95,9 @@ export interface Panel {
     transitionType?: string | null;   // cut | fade | dissolve | wipe
     sfxType?: string | null;          // Sound effect type identifier
     bgmMood?: string | null;          // tense | sad | epic | calm | mysterious
+    
+    // Generation history
+    generations?: GenerationHistory[];
+    createdAt?: Date;
+    updatedAt?: Date;
 }

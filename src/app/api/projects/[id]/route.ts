@@ -15,6 +15,7 @@ const updateProjectSchema = z.object({
     name: z.string().min(1).max(100).optional(),
     description: z.string().max(500).optional(),
     status: z.enum(["INIT", "STORY_READY", "REF_READY", "GENERATING", "VERIFYING", "DONE"]).optional(),
+    aspectRatio: z.string().optional(), // Aspect ratio for all panels (e.g., "16:9", "1:1", "9:16")
 });
 
 // GET /api/projects/[id] - Get project details
@@ -49,7 +50,6 @@ export async function GET(
                     include: {
                         generations: {
                             orderBy: { attemptNumber: "desc" },
-                            take: 1,
                         },
                     },
                 },

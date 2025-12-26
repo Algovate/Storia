@@ -84,18 +84,14 @@ export async function POST(
         const projectId = await getProjectId(params);
         const body = await request.json();
         
-        // Validate request body
+        // Validate request body (aspectRatio is now read from project, not from request)
         let panelId: string | undefined;
         let generateAll: boolean | undefined;
-        let aspectRatio: string | undefined;
         
         try {
-            const parsed = generatePanelSchema.extend({
-                aspectRatio: z.string().optional()
-            }).parse(body);
+            const parsed = generatePanelSchema.parse(body);
             panelId = parsed.panelId;
             generateAll = parsed.generateAll;
-            aspectRatio = parsed.aspectRatio;
         } catch (validationError) {
             console.error(`[panels/generate] Validation error for project ${projectId}:`, validationError);
             if (validationError instanceof z.ZodError) {
@@ -116,6 +112,9 @@ export async function POST(
                 },
             },
         });
+
+        // Get aspectRatio from project (default to "16:9" if not set)
+        const aspectRatio = project?.aspectRatio || "16:9";
 
         if (!project) {
             return notFoundResponse("Project");

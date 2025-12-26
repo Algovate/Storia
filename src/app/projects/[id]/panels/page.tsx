@@ -10,12 +10,12 @@ import {
     PanelDetailTabs,
     QuickExportBar,
     ProjectHeader,
-    SubtitleTypeToggle
+    ComicModeBadge
 } from "@/components/project";
-import type { SubtitleType } from "@/components/project";
 import {
     Loader2, Wand2, Image as ImageIcon,
-    Music, Video, ChevronLeft, ChevronRight, Sparkles, LayoutGrid
+    Music, Video, ChevronLeft, ChevronRight, Sparkles, LayoutGrid, RotateCcw,
+    CheckSquare, Square, Trash2 as TrashIcon
 } from "lucide-react";
 
 import { isSpeakableText } from "@/lib/ttsUtils";
@@ -48,24 +48,25 @@ export default function PanelsPage({ params }: PanelsPageProps) {
 
     // Edit state
     const [savingPanel, setSavingPanel] = useState<string | null>(null);
+    const [deletingPanel, setDeletingPanel] = useState<string | null>(null);
 
     // Generation state
     const [isGenerating, setIsGenerating] = useState(false);
     const [regeneratingPanel, setRegeneratingPanel] = useState<string | null>(null);
 
-    const [selectedAspectRatio, setSelectedAspectRatio] = useState<AspectRatioValue>("1:1");
-
     // Media generation state
     const [generatingAudioPanel, setGeneratingAudioPanel] = useState<string | null>(null);
     const [generatingVideoPanel, setGeneratingVideoPanel] = useState<string | null>(null);
     const [isBatchGenerating, setIsBatchGenerating] = useState(false);
-    const [batchProgress, setBatchProgress] = useState({ current: 0, total: 0, type: "" });
+    const [batchProgress, setBatchProgress] = useState({ current: 0, total: 0, type: "", currentPanelOrder: 0 });
+    const [currentGeneratingPanelOrder, setCurrentGeneratingPanelOrder] = useState<number | null>(null);
 
     // Video config state
     const [videoConfigs, setVideoConfigs] = useState<Map<string, VideoConfig>>(new Map());
 
-    // Display options
-    const [subtitleType, setSubtitleType] = useState<SubtitleType>("all");
+    // Batch selection state
+    const [selectedPanelIds, setSelectedPanelIds] = useState<Set<string>>(new Set());
+    const [isBatchMode, setIsBatchMode] = useState(false);
 
     // Refs
     const toast = useToast();
@@ -137,12 +138,23 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                     const newPanels = data.panels || [];
                     const completedCount = newPanels.filter((p: Panel) => p.imageUrl || p.status === "APPROVED").length;
 
+                    // Find currently generating panel
+                    const generatingPanel = newPanels.find((p: Panel) =>
+                        p.status === "GENERATING" || p.status === "CHECKING"
+                    );
+                    if (generatingPanel) {
+                        setCurrentGeneratingPanelOrder(generatingPanel.order + 1);
+                    } else {
+                        setCurrentGeneratingPanelOrder(null);
+                    }
+
                     setPanels(newPanels);
                     setProject(data);
                     setOriginalPanels(JSON.parse(JSON.stringify(newPanels)));
 
                     if (completedCount === newPanels.length && newPanels.length > 0) {
                         setIsGenerating(false);
+                        setCurrentGeneratingPanelOrder(null);
                         if (pollingIntervalRef.current) {
                             clearInterval(pollingIntervalRef.current);
                             pollingIntervalRef.current = null;
@@ -218,26 +230,80 @@ export default function PanelsPage({ params }: PanelsPageProps) {
 
     async function handleStartGeneration() {
         setIsGenerating(true);
-        setIsGenerating(true);
         try {
+            // Step 1: Generate all panel images
+            toastRef.current.info("开始生成分镜图片...");
             const res = await fetch(`/api/projects/${projectId}/panels/generate`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ generateAll: true, aspectRatio: selectedAspectRatio }),
+                body: JSON.stringify({ generateAll: true }),
             });
             if (!res.ok) {
-                const errorData = await res.json();
-                toastRef.current.error(`生成失败: ${errorData.error || "未知错误"}`);
+                const errorData = await res.json().catch(() => ({}));
+                const errorMessage = errorData.error || errorData.message || `HTTP ${res.status}: ${res.statusText}`;
+                toastRef.current.error(`生成图片失败: ${errorMessage}`);
                 setIsGenerating(false);
                 return;
             }
-            toastRef.current.success("开始批量生成漫画...");
-            const projectRes = await fetch(`/api/projects/${projectId}`);
-            const projectData = await projectRes.json();
-            setProject(projectData);
-            setPanels(projectData.panels || []);
-        } catch {
-            toastRef.current.error("生成过程中出现错误");
+
+            // Poll for image generation completion
+            // Use existing polling mechanism - the useEffect will handle updates
+            // Just wait a bit and then trigger audio/video generation
+            // The existing polling in useEffect will update the panels
+            toastRef.current.success("开始批量生成漫画图片...");
+
+            // Wait for image generation to complete (polling is handled by existing useEffect)
+            // After a reasonable delay, check and generate audio/video
+            const checkAndGenerateAudioVideo = async () => {
+                // Wait a bit for initial generation to start
+                await new Promise(resolve => setTimeout(resolve, 10000)); // Wait 10 seconds
+
+                let attempts = 0;
+                const maxAttempts = 30; // Check for up to 5 minutes (30 * 10 seconds)
+
+                while (attempts < maxAttempts) {
+                    await new Promise(resolve => setTimeout(resolve, 10000)); // Check every 10 seconds
+                    attempts++;
+
+                    try {
+                        const projectRes = await fetch(`/api/projects/${projectId}`);
+                        if (projectRes.ok) {
+                            const projectData = await projectRes.json();
+                            const updatedPanels = projectData.panels || [];
+
+                            // Check if all panels have finished (not GENERATING or CHECKING)
+                            const noPanelsGenerating = !updatedPanels.some((p: Panel) =>
+                                p.status === "GENERATING" || p.status === "CHECKING"
+                            );
+
+                            // Check if we have at least some panels with images
+                            const hasGeneratedPanels = updatedPanels.some((p: Panel) => p.imageUrl);
+
+                            if (noPanelsGenerating && hasGeneratedPanels) {
+                                toastRef.current.success("分镜图片生成完成，开始生成配音和视频...");
+
+                                // Step 2: Auto-generate audio and video for all panels with images
+                                await handleBatchGenerateAudioVideo();
+                                setIsGenerating(false);
+                                return;
+                            }
+                        }
+                    } catch (error) {
+                        console.error("Error checking generation status:", error);
+                    }
+                }
+
+                // Timeout - generate audio/video for what we have
+                toastRef.current.warning("图片生成超时，为已生成的分镜继续生成配音和视频...");
+                await handleBatchGenerateAudioVideo();
+                setIsGenerating(false);
+            };
+
+            // Start checking in background
+            checkAndGenerateAudioVideo();
+        } catch (error) {
+            const errorMessage = error instanceof Error ? error.message : "生成过程中出现错误";
+            toastRef.current.error(`生成失败: ${errorMessage}`);
             setIsGenerating(false);
         }
     }
@@ -251,9 +317,13 @@ export default function PanelsPage({ params }: PanelsPageProps) {
             const res = await fetch(`/api/projects/${projectId}/panels/generate`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ panelId: selectedPanel.id, aspectRatio: selectedAspectRatio }),
+                body: JSON.stringify({ panelId: selectedPanel.id }),
             });
-            if (!res.ok) throw new Error("生成失败");
+            if (!res.ok) {
+                const errorData = await res.json().catch(() => ({}));
+                const errorMessage = errorData.error || errorData.message || `HTTP ${res.status}: ${res.statusText}`;
+                throw new Error(errorMessage);
+            }
             toastRef.current.success("开始重新生成该分镜...");
 
             singlePanelPollRef.current = setInterval(async () => {
@@ -280,8 +350,9 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                 if (singlePanelPollRef.current) clearInterval(singlePanelPollRef.current);
                 setRegeneratingPanel(null);
             }, 60000);
-        } catch {
-            toastRef.current.error("重新生成失败");
+        } catch (error) {
+            const errorMessage = error instanceof Error ? error.message : "重新生成失败";
+            toastRef.current.error(`重新生成失败: ${errorMessage}`);
             setRegeneratingPanel(null);
         }
     }
@@ -312,10 +383,11 @@ export default function PanelsPage({ params }: PanelsPageProps) {
         setGeneratingVideoPanel(selectedPanel.id);
         try {
             toastRef.current.info("开始生成动效视频...");
+            // Video config is now read from panel data (saved when user changes it)
             const res = await fetch(`/api/projects/${projectId}/video/generate`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ panelId: selectedPanel.id, duration: selectedVideoConfig?.duration || 5 }),
+                body: JSON.stringify({ panelId: selectedPanel.id }),
             });
             if (!res.ok) throw new Error("生成视频失败");
             const data = await res.json();
@@ -328,8 +400,10 @@ export default function PanelsPage({ params }: PanelsPageProps) {
         }
     }
 
-    function handleVideoConfigChange(field: string, value: string | number) {
+    async function handleVideoConfigChange(field: string, value: string | number) {
         if (!selectedPanel) return;
+
+        // Update local state immediately for responsive UI
         setVideoConfigs((prev) => {
             const newConfigs = new Map(prev);
             const current = newConfigs.get(selectedPanel.id) || {
@@ -338,6 +412,126 @@ export default function PanelsPage({ params }: PanelsPageProps) {
             newConfigs.set(selectedPanel.id, { ...current, [field]: value });
             return newConfigs;
         });
+
+        // Save to database
+        try {
+            const res = await fetch(`/api/projects/${projectId}/panels/${selectedPanel.id}`, {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ [field]: value }),
+            });
+            if (!res.ok) {
+                // Revert on error
+                setVideoConfigs((prev) => {
+                    const newConfigs = new Map(prev);
+                    const current = newConfigs.get(selectedPanel.id);
+                    if (current) {
+                        // Revert to previous value - we'd need to track previous value for this
+                        // For now, just log the error
+                        console.error("Failed to save video config");
+                    }
+                    return newConfigs;
+                });
+            }
+        } catch (error) {
+            console.error("Failed to save video config:", error);
+        }
+    }
+
+    async function handleAspectRatioChange(newAspectRatio: AspectRatioValue) {
+        if (!project) return;
+        try {
+            const res = await fetch(`/api/projects/${projectId}`, {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ aspectRatio: newAspectRatio }),
+            });
+            if (!res.ok) throw new Error("更新失败");
+            const updatedProject = await res.json();
+            setProject(updatedProject);
+            toastRef.current.success("长宽比已更新");
+        } catch {
+            toastRef.current.error("更新长宽比失败");
+        }
+    }
+
+    async function handleReorderPanels(newOrder: Panel[]) {
+        try {
+            const panelOrders = newOrder.map((panel, index) => ({
+                panelId: panel.id,
+                order: index,
+            }));
+
+            const res = await fetch(`/api/projects/${projectId}/panels/reorder`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ panelOrders }),
+            });
+
+            if (!res.ok) {
+                const errorData = await res.json().catch(() => ({}));
+                throw new Error(errorData.error || errorData.message || "重新排序失败");
+            }
+
+            // Update local state
+            setPanels(newOrder);
+            setOriginalPanels(JSON.parse(JSON.stringify(newOrder)));
+
+            // Adjust selected index if needed
+            const selectedPanelId = selectedPanel?.id;
+            if (selectedPanelId) {
+                const newIndex = newOrder.findIndex((p) => p.id === selectedPanelId);
+                if (newIndex >= 0) {
+                    setSelectedPanelIndex(newIndex);
+                }
+            }
+
+            toastRef.current.success("分镜顺序已更新");
+        } catch (error) {
+            const errorMessage = error instanceof Error ? error.message : "重新排序失败";
+            toastRef.current.error(`重新排序失败: ${errorMessage}`);
+            // Refresh to get correct order
+            const projectRes = await fetch(`/api/projects/${projectId}`);
+            if (projectRes.ok) {
+                const projectData = await projectRes.json();
+                setPanels(projectData.panels || []);
+            }
+        }
+    }
+
+    async function handleDeletePanel() {
+        if (!selectedPanel) return;
+        setDeletingPanel(selectedPanel.id);
+        try {
+            const res = await fetch(`/api/projects/${projectId}/panels/${selectedPanel.id}`, {
+                method: "DELETE",
+            });
+            if (!res.ok) {
+                const errorData = await res.json().catch(() => ({}));
+                throw new Error(errorData.error || errorData.message || "删除失败");
+            }
+            toastRef.current.success("分镜已删除");
+
+            // Refresh project data
+            const projectRes = await fetch(`/api/projects/${projectId}`);
+            if (projectRes.ok) {
+                const projectData = await projectRes.json();
+                setProject(projectData);
+                const updatedPanels = projectData.panels || [];
+                setPanels(updatedPanels);
+                setOriginalPanels(JSON.parse(JSON.stringify(updatedPanels)));
+
+                // Adjust selected index if needed
+                if (selectedPanelIndex >= updatedPanels.length) {
+                    setSelectedPanelIndex(Math.max(0, updatedPanels.length - 1));
+                }
+            }
+        } catch (error) {
+            const errorMessage = error instanceof Error ? error.message : "删除失败";
+            toastRef.current.error(`删除分镜失败: ${errorMessage}`);
+        } finally {
+            setDeletingPanel(null);
+        }
     }
 
     // Batch generation
@@ -353,10 +547,10 @@ export default function PanelsPage({ params }: PanelsPageProps) {
         // Step 1: Generate audio for panels without it
         const panelsNeedingAudio = eligiblePanels.filter((p) => !p.audioUrl && isSpeakableText(p.dialogue || p.narration));
         if (panelsNeedingAudio.length > 0) {
-            setBatchProgress({ current: 0, total: panelsNeedingAudio.length, type: "配音" });
+            setBatchProgress({ current: 0, total: panelsNeedingAudio.length, type: "配音", currentPanelOrder: 0 });
             for (let i = 0; i < panelsNeedingAudio.length; i++) {
                 const panel = panelsNeedingAudio[i];
-                setBatchProgress({ current: i + 1, total: panelsNeedingAudio.length, type: "配音" });
+                setBatchProgress({ current: i + 1, total: panelsNeedingAudio.length, type: "配音", currentPanelOrder: panel.order + 1 });
                 try {
                     const res = await fetch(`/api/projects/${projectId}/audio/generate`, {
                         method: "POST",
@@ -374,11 +568,11 @@ export default function PanelsPage({ params }: PanelsPageProps) {
         }
 
         // Step 2: Generate video
-        setBatchProgress({ current: 0, total: eligiblePanels.length, type: "视频" });
+        setBatchProgress({ current: 0, total: eligiblePanels.length, type: "视频", currentPanelOrder: 0 });
         let successCount = 0;
         for (let i = 0; i < eligiblePanels.length; i++) {
             const panel = eligiblePanels[i];
-            setBatchProgress({ current: i + 1, total: eligiblePanels.length, type: "视频" });
+            setBatchProgress({ current: i + 1, total: eligiblePanels.length, type: "视频", currentPanelOrder: panel.order + 1 });
             try {
                 const config = videoConfigs.get(panel.id);
                 const res = await fetch(`/api/projects/${projectId}/video/generate`, {
@@ -397,7 +591,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
         }
 
         setIsBatchGenerating(false);
-        setBatchProgress({ current: 0, total: 0, type: "" });
+        setBatchProgress({ current: 0, total: 0, type: "", currentPanelOrder: 0 });
         toastRef.current.success(`批量生成完成：${successCount}/${eligiblePanels.length} 成功`);
 
         // Auto-stitch full movie
@@ -477,7 +671,41 @@ export default function PanelsPage({ params }: PanelsPageProps) {
     }
 
     // Derived state
+    const rejectedPanels = panels.filter((p) => p.status === "REJECTED");
+    const hasRejectedPanels = rejectedPanels.length > 0;
 
+    // Retry all rejected panels
+    async function handleRetryRejectedPanels() {
+        if (rejectedPanels.length === 0) return;
+        setIsGenerating(true);
+        try {
+            // Generate all rejected panels
+            for (const panel of rejectedPanels) {
+                const res = await fetch(`/api/projects/${projectId}/panels/generate`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ panelId: panel.id }),
+                });
+                if (!res.ok) {
+                    const errorData = await res.json().catch(() => ({}));
+                    console.error(`Failed to retry panel ${panel.id}:`, errorData);
+                }
+            }
+            toastRef.current.success(`已开始重试 ${rejectedPanels.length} 个失败的分镜`);
+            // Refresh project data
+            const projectRes = await fetch(`/api/projects/${projectId}`);
+            if (projectRes.ok) {
+                const projectData = await projectRes.json();
+                setProject(projectData);
+                setPanels(projectData.panels || []);
+            }
+        } catch (error) {
+            const errorMessage = error instanceof Error ? error.message : "重试失败";
+            toastRef.current.error(`重试失败分镜时出错: ${errorMessage}`);
+        } finally {
+            setIsGenerating(false);
+        }
+    }
 
     // Check if we have any generated content to decide on initial tab or button states
 
@@ -501,6 +729,11 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                     </div>
                                 </div>
 
+                                {/* Comic Mode Badge */}
+                                {project && (
+                                    <ComicModeBadge mode={project.comicMode} size="sm" />
+                                )}
+
                                 {panels.length > 0 && (
                                     <div className="flex items-center gap-2">
                                         <Badge variant="secondary" className="gap-1 h-6">
@@ -520,12 +753,13 @@ export default function PanelsPage({ params }: PanelsPageProps) {
 
                             {/* Right: Controls */}
                             <div className="flex items-center gap-2">
-                                {/* Aspect ratio */}
+                                {/* Aspect ratio - project level setting */}
                                 <select
-                                    value={selectedAspectRatio}
-                                    onChange={(e) => setSelectedAspectRatio(e.target.value as AspectRatioValue)}
+                                    value={project?.aspectRatio || "16:9"}
+                                    onChange={(e) => handleAspectRatioChange(e.target.value as AspectRatioValue)}
                                     className="h-8 text-xs bg-background border border-input rounded-md px-2 focus:ring-1 focus:ring-primary"
                                     disabled={isGenerating}
+                                    title="项目长宽比设置（所有分镜统一使用）"
                                 >
                                     {ASPECT_RATIOS.map((ratio) => (
                                         <option key={ratio.value} value={ratio.value}>
@@ -534,9 +768,19 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                     ))}
                                 </select>
 
-                                {/* Subtitle toggle */}
-                                {project?.comicMode === "action" && (
-                                    <SubtitleTypeToggle value={subtitleType} onChange={setSubtitleType} size="sm" />
+                                {/* Retry rejected panels button */}
+                                {hasRejectedPanels && (
+                                    <Button
+                                        onClick={handleRetryRejectedPanels}
+                                        disabled={isGenerating}
+                                        size="sm"
+                                        variant="outline"
+                                        className="gap-1.5 h-8 text-orange-600 border-orange-300 hover:bg-orange-50"
+                                        title={`重试 ${rejectedPanels.length} 个失败的分镜`}
+                                    >
+                                        <RotateCcw className="h-3.5 w-3.5" />
+                                        重试失败 ({rejectedPanels.length})
+                                    </Button>
                                 )}
 
                                 {/* Generation button */}
@@ -549,38 +793,116 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                     {isGenerating ? (
                                         <>
                                             <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                                            生成中...
+                                            {currentGeneratingPanelOrder ? `生成中 #${currentGeneratingPanelOrder}` : "生成中..."}
                                         </>
                                     ) : (
                                         <>
                                             <Wand2 className="h-3.5 w-3.5" />
-                                            生成全部
+                                            一键生成全部
                                         </>
                                     )}
                                 </Button>
 
-                                {/* Batch media generation */}
-                                {generatedCount > 0 && (
-                                    <Button
-                                        onClick={handleBatchGenerateAudioVideo}
-                                        disabled={isBatchGenerating}
-                                        variant="outline"
-                                        size="sm"
-                                        className="gap-1.5 h-8"
-                                    >
-                                        {isBatchGenerating ? (
-                                            <>
-                                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                                                {batchProgress.type} {batchProgress.current}/{batchProgress.total}
-                                            </>
-                                        ) : (
-                                            <>
-                                                <Sparkles className="h-3.5 w-3.5" />
-                                                配音+视频
-                                            </>
-                                        )}
-                                    </Button>
+                                {/* Batch selection toggle */}
+                                <Button
+                                    onClick={() => {
+                                        setIsBatchMode(!isBatchMode);
+                                        if (isBatchMode) {
+                                            setSelectedPanelIds(new Set());
+                                        }
+                                    }}
+                                    variant={isBatchMode ? "default" : "outline"}
+                                    size="sm"
+                                    className="gap-1.5 h-8"
+                                    title={isBatchMode ? "退出批量选择模式" : "进入批量选择模式"}
+                                >
+                                    {isBatchMode ? (
+                                        <>
+                                            <CheckSquare className="h-3.5 w-3.5" />
+                                            批量 ({selectedPanelIds.size})
+                                        </>
+                                    ) : (
+                                        <>
+                                            <Square className="h-3.5 w-3.5" />
+                                            批量
+                                        </>
+                                    )}
+                                </Button>
+
+                                {/* Batch operations - only show in batch mode */}
+                                {isBatchMode && selectedPanelIds.size > 0 && (
+                                    <>
+                                        <Button
+                                            onClick={async () => {
+                                                const selectedPanels = panels.filter((p) => selectedPanelIds.has(p.id));
+                                                for (const panel of selectedPanels) {
+                                                    try {
+                                                        const res = await fetch(`/api/projects/${projectId}/panels/generate`, {
+                                                            method: "POST",
+                                                            headers: { "Content-Type": "application/json" },
+                                                            body: JSON.stringify({ panelId: panel.id }),
+                                                        });
+                                                        if (!res.ok) {
+                                                            console.error(`Failed to regenerate panel ${panel.id}`);
+                                                        }
+                                                    } catch (error) {
+                                                        console.error(`Failed to regenerate panel ${panel.id}:`, error);
+                                                    }
+                                                }
+                                                toastRef.current.success(`已开始重新生成 ${selectedPanels.length} 个分镜`);
+                                                setSelectedPanelIds(new Set());
+                                                // Refresh
+                                                const projectRes = await fetch(`/api/projects/${projectId}`);
+                                                if (projectRes.ok) {
+                                                    const projectData = await projectRes.json();
+                                                    setPanels(projectData.panels || []);
+                                                }
+                                            }}
+                                            disabled={isGenerating}
+                                            variant="outline"
+                                            size="sm"
+                                            className="gap-1.5 h-8"
+                                            title={`重新生成 ${selectedPanelIds.size} 个分镜`}
+                                        >
+                                            <RotateCcw className="h-3.5 w-3.5" />
+                                            重新生成 ({selectedPanelIds.size})
+                                        </Button>
+                                        <Button
+                                            onClick={async () => {
+                                                if (!confirm(`确定要删除 ${selectedPanelIds.size} 个分镜吗？此操作无法撤销。`)) return;
+                                                for (const panelId of selectedPanelIds) {
+                                                    try {
+                                                        await fetch(`/api/projects/${projectId}/panels/${panelId}`, {
+                                                            method: "DELETE",
+                                                        });
+                                                    } catch (error) {
+                                                        console.error(`Failed to delete panel ${panelId}:`, error);
+                                                    }
+                                                }
+                                                toastRef.current.success(`已删除 ${selectedPanelIds.size} 个分镜`);
+                                                setSelectedPanelIds(new Set());
+                                                // Refresh
+                                                const projectRes = await fetch(`/api/projects/${projectId}`);
+                                                if (projectRes.ok) {
+                                                    const projectData = await projectRes.json();
+                                                    setProject(projectData);
+                                                    const updatedPanels = projectData.panels || [];
+                                                    setPanels(updatedPanels);
+                                                    setOriginalPanels(JSON.parse(JSON.stringify(updatedPanels)));
+                                                }
+                                            }}
+                                            disabled={isGenerating}
+                                            variant="outline"
+                                            size="sm"
+                                            className="gap-1.5 h-8 text-red-600 border-red-300 hover:bg-red-50"
+                                            title={`删除 ${selectedPanelIds.size} 个分镜`}
+                                        >
+                                            <TrashIcon className="h-3.5 w-3.5" />
+                                            删除 ({selectedPanelIds.size})
+                                        </Button>
+                                    </>
                                 )}
+
                             </div>
                         </div>
 
@@ -619,21 +941,22 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                             {/* Left: Preview + Timeline */}
                             <div className="flex-1 flex flex-col min-w-0 bg-muted/5 min-h-0">
                                 {/* Main preview */}
-                                <div className="flex-1 relative flex items-center justify-center p-4 overflow-hidden min-h-0">
+                                <div className="flex-1 relative flex items-center justify-center p-0 overflow-hidden min-h-0">
                                     {selectedPanel && (
                                         <div className="relative w-full h-full flex items-center justify-center">
                                             {selectedPanel.imageUrl ? (
-                                                <div className="relative rounded-lg shadow-2xl border border-border/50 bg-background max-h-full max-w-full overflow-hidden flex items-center justify-center">
+                                                <div className="relative h-[calc(100%-2rem)] w-[calc(100%-2rem)] max-w-[90%] max-h-[90%]">
                                                     <Image
                                                         src={selectedPanel.cleanImageUrl || selectedPanel.imageUrl}
                                                         alt={`Panel ${selectedPanelIndex + 1}`}
-                                                        width={1024}
-                                                        height={1024}
-                                                        className="object-contain max-h-[calc(100vh-280px)] w-auto"
+                                                        fill
+                                                        className="object-contain"
+                                                        sizes="(max-width: 768px) 100vw, 60vw"
+                                                        priority
                                                     />
 
                                                     {/* Panel info overlay */}
-                                                    <div className="absolute top-3 left-3 flex gap-2">
+                                                    <div className="absolute top-2 left-2 flex gap-2">
                                                         <Badge variant="secondary" className="backdrop-blur-md bg-background/50 border-white/20">
                                                             #{selectedPanelIndex + 1}
                                                         </Badge>
@@ -705,6 +1028,20 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                         onSelect={setSelectedPanelIndex}
                                         isGenerating={isGenerating}
                                         regeneratingPanelId={regeneratingPanel}
+                                        onReorder={handleReorderPanels}
+                                        isBatchMode={isBatchMode}
+                                        selectedPanelIds={selectedPanelIds}
+                                        onToggleSelect={(panelId) => {
+                                            setSelectedPanelIds((prev) => {
+                                                const newSet = new Set(prev);
+                                                if (newSet.has(panelId)) {
+                                                    newSet.delete(panelId);
+                                                } else {
+                                                    newSet.add(panelId);
+                                                }
+                                                return newSet;
+                                            });
+                                        }}
                                     />
                                 </div>
                             </div>
@@ -727,6 +1064,8 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                         isGeneratingVideo={generatingVideoPanel === selectedPanel.id}
                                         videoConfig={selectedVideoConfig}
                                         onVideoConfigChange={handleVideoConfigChange}
+                                        onDelete={handleDeletePanel}
+                                        isDeleting={deletingPanel === selectedPanel.id}
                                     />
                                 )}
                             </div>

@@ -38,6 +38,7 @@ model Project {
   thumbnailUrl      String?       // Project thumbnail image URL
   thumbnailData     Bytes?        // Optional: store thumbnail data directly
   comicMode         String        @default("normal") // "normal" or "action"
+  aspectRatio       String        @default("16:9") // Aspect ratio for all panels in this project
   consistencyProfile String?      // JSON: consistency profile configuration
   fullMovieUrl      String?       // Pre-generated full movie URL
   createdAt         DateTime      @default(now())
