@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest } from "next/server";
 import prisma from "@/lib/db";
 import { z } from "zod";
 import { handleApiError, successResponse } from "@/lib/apiUtils";
@@ -39,7 +39,7 @@ export async function POST(request: NextRequest) {
             },
         });
 
-        return NextResponse.json(project, { status: 201 });
+        return successResponse(project, 201);
     } catch (error) {
         return handleApiError(error, "create project");
     }

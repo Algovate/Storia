@@ -1,13 +1,13 @@
 "use client";
 
-import { useState, useEffect, useMemo } from "react";
+import { useMemo } from "react";
 import { Button, Card, CardContent, Badge } from "@/components/ui";
 import { Loader2, Wand2, RotateCcw, CheckCircle, XCircle, Clock } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Panel } from "@/types/project";
-import type { SubtitleType } from "./SubtitleTypeToggle";
+import type { SubtitleType } from "@/types/subtitleTypes";
 import type { DialogueConfig, SFXConfig } from "@/lib/textOverlay";
-import { applySubtitleOverlayClient } from "@/lib/subtitleOverlayClient";
+import { useSubtitleImageProcessing } from "@/hooks/useSubtitleImageProcessing";
 
 interface PanelGenerateCardProps {
     panel: Panel;
@@ -52,10 +52,6 @@ export function PanelGenerateCard({
         }
     }, [panel.sfxConfig]);
 
-    // State for dynamically processed image
-    const [processedImageUrl, setProcessedImageUrl] = useState<string | null>(null);
-    const [isProcessing, setIsProcessing] = useState(false);
-
     // Determine base image URL based on subtitle type
     const baseImageUrl = useMemo(() => {
         if (!isActionMode || !hasCleanVersion || !hasComicVersion) {
@@ -76,54 +72,13 @@ export function PanelGenerateCard({
         }
     }, [isActionMode, hasCleanVersion, hasComicVersion, subtitleType, panel.cleanImageUrl, panel.comicImageUrl, panel.imageUrl]);
 
-    // Process image when subtitle type requires dynamic overlay
-    useEffect(() => {
-        // Only process if we need dynamic overlay (dialogue or sfx only)
-        if (subtitleType !== "dialogue" && subtitleType !== "sfx") {
-            setProcessedImageUrl(null);
-            return;
-        }
-
-        // Need clean image as base
-        if (!panel.cleanImageUrl) {
-            setProcessedImageUrl(null);
-            return;
-        }
-
-        // Need at least one subtitle config
-        if (subtitleType === "dialogue" && !dialogueConfig) {
-            setProcessedImageUrl(null);
-            return;
-        }
-        if (subtitleType === "sfx" && !sfxConfig) {
-            setProcessedImageUrl(null);
-            return;
-        }
-
-        // Process image
-        setIsProcessing(true);
-
-        // Determine which configs to pass based on subtitleType
-        const dialogueToApply = subtitleType === "dialogue" ? dialogueConfig : undefined;
-        const sfxToApply = subtitleType === "sfx" ? sfxConfig : undefined;
-
-        applySubtitleOverlayClient(
-            panel.cleanImageUrl,
-            dialogueToApply,
-            sfxToApply,
-            subtitleType
-        )
-            .then((dataUrl) => {
-                setProcessedImageUrl(dataUrl);
-            })
-            .catch((error) => {
-                console.error("Failed to process subtitle overlay:", error);
-                setProcessedImageUrl(null);
-            })
-            .finally(() => {
-                setIsProcessing(false);
-            });
-    }, [subtitleType, panel.cleanImageUrl, dialogueConfig, sfxConfig]);
+    // Use custom hook for subtitle image processing
+    const { processedImageUrl, isProcessing } = useSubtitleImageProcessing({
+        cleanImageUrl: panel.cleanImageUrl,
+        dialogueConfig,
+        sfxConfig,
+        subtitleType,
+    });
 
     // Determine final display image URL
     const displayImageUrl = useMemo(() => {
