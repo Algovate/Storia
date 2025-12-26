@@ -13,3 +13,6 @@ export { SceneEditCard } from "./SceneEditCard";
 export { ProjectThumbnailManager } from "./ProjectThumbnailManager";
 export { EntityOverviewCard } from "./EntityOverviewCard";
 export { ProjectHeader } from "./ProjectHeader";
+export { UnifiedTimeline } from "./UnifiedTimeline";
+export { PanelDetailTabs } from "./PanelDetailTabs";
+export { QuickExportBar } from "./QuickExportBar";

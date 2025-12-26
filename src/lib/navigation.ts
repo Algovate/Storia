@@ -15,6 +15,7 @@ export function getEntityNavigationSteps(
         story?: { scenes?: unknown[] } | null;
         characters?: Array<{ referenceImage?: { isConfirmed: boolean } | null }>;
         panels?: Array<{ imageUrl?: string | null; videoUrl?: string | null }>;
+        fullMovieUrl?: string | null;
     } | null
 ): EntityNavigationStep[] {
     const hasStory = !!project?.story;
@@ -22,6 +23,7 @@ export function getEntityNavigationSteps(
     const hasPanels = (project?.panels?.length ?? 0) > 0;
     const hasGeneratedPanels = project?.panels?.some((p) => p.imageUrl) ?? false;
     const hasVideos = project?.panels?.some((p) => p.videoUrl) ?? false;
+    const hasFullMovie = !!project?.fullMovieUrl;
 
     return [
         {
@@ -46,38 +48,19 @@ export function getEntityNavigationSteps(
         },
         {
             id: "panels",
-            title: "漫画格",
-            description: "分镜与生成",
+            title: "创作工坊",
+            description: "分镜·视频·导出",
             icon: "LayoutGrid",
             href: `/projects/${projectId}/panels`,
-            status: hasGeneratedPanels
+            status: hasFullMovie
                 ? "completed"
-                : hasPanels
+                : hasGeneratedPanels || hasVideos
                     ? "current"
-                    : hasConfirmedRefs
+                    : hasPanels
                         ? "current"
-                        : "disabled",
-        },
-        {
-            id: "video",
-            title: "视频",
-            description: "剪辑与配置",
-            icon: "Clapperboard",
-            href: `/projects/${projectId}/video`,
-            status: hasVideos
-                ? "completed"
-                : hasGeneratedPanels
-                    ? "current"
-                    : "disabled",
-        },
-        {
-            id: "export",
-            title: "导出",
-            description: "下载作品",
-            icon: "Download",
-            href: `/projects/${projectId}/export`,
-            status: hasVideos ? "current" : "disabled",
+                        : hasConfirmedRefs
+                            ? "current"
+                            : "disabled",
         },
     ];
 }
-
