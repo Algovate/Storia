@@ -52,7 +52,6 @@ prisma/dev.db
 prisma/dev.db-journal
 prisma/*.db
 prisma/*.db-journal
-prisma/migrations/
 
 # generated user content
 /public/images/
@@ -93,6 +92,10 @@ Desktop.ini
 /public/audio/
 *.mp3
 *.wav
+
+# Generated video
+/public/video/
+*.mp4
 
 # Debug scripts
 debug_*.js
