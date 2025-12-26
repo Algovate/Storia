@@ -83,9 +83,26 @@ export async function POST(
     try {
         const projectId = await getProjectId(params);
         const body = await request.json();
-        const { panelId, generateAll, aspectRatio } = generatePanelSchema.extend({
-            aspectRatio: z.string().optional()
-        }).parse(body);
+        
+        // Validate request body
+        let panelId: string | undefined;
+        let generateAll: boolean | undefined;
+        let aspectRatio: string | undefined;
+        
+        try {
+            const parsed = generatePanelSchema.extend({
+                aspectRatio: z.string().optional()
+            }).parse(body);
+            panelId = parsed.panelId;
+            generateAll = parsed.generateAll;
+            aspectRatio = parsed.aspectRatio;
+        } catch (validationError) {
+            console.error(`[panels/generate] Validation error for project ${projectId}:`, validationError);
+            if (validationError instanceof z.ZodError) {
+                return badRequestResponse(`Invalid request: ${validationError.errors.map(e => `${e.path.join('.')}: ${e.message}`).join(', ')}`);
+            }
+            throw validationError;
+        }
 
         // Get project with characters and panels
         const project = await prisma.project.findUnique({
@@ -107,8 +124,20 @@ export async function POST(
         // Check for confirmed reference images
         type CharacterWithRef = Character & { referenceImage: ReferenceImage | null };
         const mainCharacter = project.characters.find((c: CharacterWithRef) => c.isMain);
-        if (!mainCharacter?.referenceImage?.isConfirmed) {
-            return badRequestResponse("Main character reference image not confirmed");
+        
+        if (!mainCharacter) {
+            console.error(`[panels/generate] No main character found for project ${projectId}`);
+            return badRequestResponse("Main character not found. Please set a main character first.");
+        }
+        
+        if (!mainCharacter.referenceImage) {
+            console.error(`[panels/generate] Main character ${mainCharacter.id} has no reference image`);
+            return badRequestResponse("Main character reference image not uploaded. Please upload and confirm a reference image first.");
+        }
+        
+        if (!mainCharacter.referenceImage.isConfirmed) {
+            console.error(`[panels/generate] Main character reference image ${mainCharacter.referenceImage.id} is not confirmed`);
+            return badRequestResponse("Main character reference image not confirmed. Please confirm the reference image before generating panels.");
         }
 
         // Get reference image data from URL
@@ -122,14 +151,21 @@ export async function POST(
         const consistencyProfile = getConsistencyProfile(comicMode);
 
         // Determine panels to generate
+        // When generateAll is true, regenerate ALL panels regardless of status
+        // When panelId is provided, generate only that specific panel
+        // Otherwise, generate only the first pending panel
         const panelsToGenerate = panelId
             ? project.panels.filter((p: Panel) => p.id === panelId)
             : generateAll
-                ? project.panels.filter((p: Panel) => !p.imageUrl || p.status !== "APPROVED")
+                ? project.panels // Generate all panels when generateAll is true
                 : project.panels.filter((p: Panel) => p.status === "PENDING").slice(0, 1);
 
         if (panelsToGenerate.length === 0) {
-            return badRequestResponse("No panels to generate");
+            const totalPanels = project.panels.length;
+            const pendingPanels = project.panels.filter((p: Panel) => p.status === "PENDING").length;
+            const approvedPanels = project.panels.filter((p: Panel) => p.status === "APPROVED").length;
+            console.error(`[panels/generate] No panels to generate. Total: ${totalPanels}, Pending: ${pendingPanels}, Approved: ${approvedPanels}, panelId: ${panelId}, generateAll: ${generateAll}`);
+            return badRequestResponse(`No panels to generate. ${panelId ? `Panel ${panelId} not found.` : generateAll ? `All panels are already approved.` : `No pending panels available.`}`);
         }
 
         // Update project status
