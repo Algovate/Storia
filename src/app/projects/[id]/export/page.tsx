@@ -1,11 +1,13 @@
 "use client";
 
-import { useState, useEffect, useRef, use, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback, use } from "react";
+import Link from "next/link";
 import { Button, Card, CardContent, Badge, ToastContainer, useToast } from "@/components/ui";
 import { Header, Sidebar, PageContainer } from "@/components/layout";
-import { Download, Loader2, FileImage, Smartphone, X, ChevronLeft, ChevronRight, Package, ExternalLink } from "lucide-react";
+import { Loader2, Download, FileImage, Package, Smartphone, ExternalLink, X, ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { getEntityNavigationSteps } from "@/lib/navigation";
+import { ASPECT_RATIOS, type AspectRatioValue } from "@/lib/constants";
 
 interface ExportPageProps {
     params: Promise<{ id: string }>;
@@ -32,9 +34,10 @@ export default function ExportPage({ params }: ExportPageProps) {
     const [isLoading, setIsLoading] = useState(true);
     const [project, setProject] = useState<Project | null>(null);
     const [panels, setPanels] = useState<Panel[]>([]);
-    const [selectedVersion, setSelectedVersion] = useState<"comic" | "clean">("comic");
+    const [selectedVersion, setSelectedVersion] = useState<"comic" | "clean">("clean");
     const [isExportingPng, setIsExportingPng] = useState(false);
     const [isExportingWebtoon, setIsExportingWebtoon] = useState(false);
+    const [selectedResolution, setSelectedResolution] = useState<AspectRatioValue>("16:9");
     const [expandedImage, setExpandedImage] = useState<string | null>(null);
     const [expandedIndex, setExpandedIndex] = useState<number>(0);
 
@@ -103,10 +106,17 @@ export default function ExportPage({ params }: ExportPageProps) {
         setIsExportingPng(true);
 
         try {
+            const resolution = ASPECT_RATIOS.find(r => r.value === selectedResolution) || ASPECT_RATIOS[0];
+
             const res = await fetch(`/api/projects/${projectId}/export`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ format: "png", version: selectedVersion }),
+                body: JSON.stringify({
+                    format: "png",
+                    version: selectedVersion,
+                    width: resolution.width,
+                    height: resolution.height
+                }),
             });
 
             if (!res.ok) {
@@ -298,43 +308,60 @@ export default function ExportPage({ params }: ExportPageProps) {
                             {/* Export Actions */}
                             <Card>
                                 <CardContent className="p-6">
-                                    {/* Version Toggle (Action Mode only) */}
-                                    {isActionMode && (
-                                        <div className="mb-6 pb-6 border-b">
-                                            <div className="flex items-center justify-between">
-                                                <div>
-                                                    <h3 className="text-sm font-medium mb-1">导出版本</h3>
-                                                    <p className="text-xs text-muted-foreground">
-                                                        选择包含或不包含字幕的版本
-                                                    </p>
-                                                </div>
-                                                <div className="flex bg-muted rounded-lg p-1">
-                                                    <button
-                                                        onClick={() => setSelectedVersion("comic")}
-                                                        className={cn(
-                                                            "px-4 py-2 text-sm font-medium rounded-md transition-all",
-                                                            selectedVersion === "comic"
-                                                                ? "bg-background shadow-sm text-foreground"
-                                                                : "text-muted-foreground hover:text-foreground"
-                                                        )}
-                                                    >
-                                                        有字幕
-                                                    </button>
-                                                    <button
-                                                        onClick={() => setSelectedVersion("clean")}
-                                                        className={cn(
-                                                            "px-4 py-2 text-sm font-medium rounded-md transition-all",
-                                                            selectedVersion === "clean"
-                                                                ? "bg-background shadow-sm text-foreground"
-                                                                : "text-muted-foreground hover:text-foreground"
-                                                        )}
-                                                    >
-                                                        无字幕
-                                                    </button>
+                                    {/* Export Options */}
+                                    <div className="space-y-4 mb-6 pb-6 border-b">
+                                        {isActionMode && (
+                                            <div>
+                                                <div className="flex items-center justify-between mb-2">
+                                                    <div>
+                                                        <h3 className="text-sm font-medium mb-1">导出版本</h3>
+                                                        <p className="text-xs text-muted-foreground">
+                                                            选择包含或不包含字幕的版本
+                                                        </p>
+                                                    </div>
+                                                    <div className="flex bg-muted rounded-lg p-1">
+                                                        <button
+                                                            onClick={() => setSelectedVersion("comic")}
+                                                            className={cn(
+                                                                "px-3 py-1.5 text-xs font-medium rounded-md transition-all",
+                                                                selectedVersion === "comic"
+                                                                    ? "bg-background shadow-sm text-foreground"
+                                                                    : "text-muted-foreground hover:text-foreground"
+                                                            )}
+                                                        >
+                                                            有字幕
+                                                        </button>
+                                                        <button
+                                                            onClick={() => setSelectedVersion("clean")}
+                                                            className={cn(
+                                                                "px-3 py-1.5 text-xs font-medium rounded-md transition-all",
+                                                                selectedVersion === "clean"
+                                                                    ? "bg-background shadow-sm text-foreground"
+                                                                    : "text-muted-foreground hover:text-foreground"
+                                                            )}
+                                                        >
+                                                            无字幕
+                                                        </button>
+                                                    </div>
                                                 </div>
                                             </div>
+                                        )}
+
+                                        <div>
+                                            <label className="text-sm font-medium mb-2 block">图片尺寸</label>
+                                            <select
+                                                value={selectedResolution}
+                                                onChange={(e) => setSelectedResolution(e.target.value as AspectRatioValue)}
+                                                className="w-full bg-background border border-input rounded-lg py-2 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                                            >
+                                                {ASPECT_RATIOS.map((ratio) => (
+                                                    <option key={ratio.value} value={ratio.value}>
+                                                        {ratio.label} ({ratio.width}x{ratio.height})
+                                                    </option>
+                                                ))}
+                                            </select>
                                         </div>
-                                    )}
+                                    </div>
 
                                     {/* Export Buttons */}
                                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

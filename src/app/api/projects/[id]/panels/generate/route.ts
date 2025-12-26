@@ -83,7 +83,9 @@ export async function POST(
     try {
         const projectId = await getProjectId(params);
         const body = await request.json();
-        const { panelId, generateAll } = generatePanelSchema.parse(body);
+        const { panelId, generateAll, aspectRatio } = generatePanelSchema.extend({
+            aspectRatio: z.string().optional()
+        }).parse(body);
 
         // Get project with characters and panels
         const project = await prisma.project.findUnique({
@@ -203,7 +205,8 @@ export async function POST(
                         actionSemantic,
                         comicMode,
                         attempts, // Pass attempt number for prompt strengthening
-                        usePreviousPanel // Control whether to use previous panel
+                        usePreviousPanel, // Control whether to use previous panel
+                        aspectRatio // Pass aspect ratio
                     );
 
                     // Save image

@@ -11,6 +11,7 @@ import { LayoutGrid, Loader2, Edit2, BookText, Users, SaveAll, RotateCcw, AlertT
 import { cn } from "@/lib/utils";
 import { getEntityNavigationSteps } from "@/lib/navigation";
 import type { Project, Panel } from "@/types/project";
+import { ASPECT_RATIOS, type AspectRatioValue } from "@/lib/constants";
 
 interface PanelsPageProps {
     params: Promise<{ id: string }>;
@@ -35,6 +36,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
     const [startTime, setStartTime] = useState<number | null>(null);
     // Subtitle type state (controls which subtitles to display)
     const [subtitleType, setSubtitleType] = useState<SubtitleType>("all");
+    const [selectedAspectRatio, setSelectedAspectRatio] = useState<AspectRatioValue>("1:1");
     const toast = useToast();
     const pollingIntervalRef = useRef<NodeJS.Timeout | null>(null);
     const singlePanelPollIntervalRef = useRef<NodeJS.Timeout | null>(null);
@@ -273,7 +275,10 @@ export default function PanelsPage({ params }: PanelsPageProps) {
             const res = await fetch(`/api/projects/${projectId}/panels/generate`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ generateAll: true }),
+                body: JSON.stringify({
+                    generateAll: true,
+                    aspectRatio: selectedAspectRatio
+                }),
             });
 
             if (!res.ok) {
@@ -315,7 +320,10 @@ export default function PanelsPage({ params }: PanelsPageProps) {
             const res = await fetch(`/api/projects/${projectId}/panels/generate`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ panelId }),
+                body: JSON.stringify({
+                    panelId,
+                    aspectRatio: selectedAspectRatio
+                }),
             });
 
             if (!res.ok) {
@@ -426,14 +434,33 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                             <h1 className="text-xl font-semibold tracking-tight truncate">漫画格管理</h1>
                                             <p className="text-xs text-muted-foreground truncate">编辑分镜设置并生成漫画格图像</p>
                                         </div>
-                            </div>
+                                    </div>
 
                                     {/* Right: View mode switcher and version toggle */}
                                     <div className="flex items-center gap-2 flex-shrink-0">
+                                        {/* Aspect Ratio Selector (visible in generate mode) */}
+                                        {viewMode === "generate" && (
+                                            <div className="flex items-center gap-2 mr-2">
+                                                <span className="text-xs text-muted-foreground whitespace-nowrap">比例:</span>
+                                                <select
+                                                    value={selectedAspectRatio}
+                                                    onChange={(e) => setSelectedAspectRatio(e.target.value as AspectRatioValue)}
+                                                    className="h-8 text-xs bg-background border border-input rounded-md px-2 focus:outline-none focus:ring-2 focus:ring-primary w-24"
+                                                    disabled={isGenerating || isRegenerating}
+                                                >
+                                                    {ASPECT_RATIOS.map((ratio) => (
+                                                        <option key={ratio.value} value={ratio.value}>
+                                                            {ratio.label.split(" ")[0]}
+                                                        </option>
+                                                    ))}
+                                                </select>
+                                            </div>
+                                        )}
+
                                         <div className="inline-flex items-center gap-1 bg-muted/50 p-1 rounded-lg">
-                                        <Button
+                                            <Button
                                                 variant={viewMode === "edit" ? "default" : "ghost"}
-                                            onClick={() => setViewMode("edit")}
+                                                onClick={() => setViewMode("edit")}
                                                 size="sm"
                                                 className={cn(
                                                     "gap-1.5 h-8 px-3",
@@ -441,11 +468,11 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                                 )}
                                             >
                                                 <Edit2 className="h-3.5 w-3.5" />
-                                            分镜编辑
-                                        </Button>
-                                        <Button
+                                                分镜编辑
+                                            </Button>
+                                            <Button
                                                 variant={viewMode === "generate" ? "default" : "ghost"}
-                                            onClick={() => setViewMode("generate")}
+                                                onClick={() => setViewMode("generate")}
                                                 size="sm"
                                                 className={cn(
                                                     "gap-1.5 h-8 px-3",
@@ -453,10 +480,10 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                                 )}
                                             >
                                                 <Wand2 className="h-3.5 w-3.5" />
-                                            生成漫画
-                                        </Button>
-                                    </div>
-                                        
+                                                生成漫画
+                                            </Button>
+                                        </div>
+
                                         {/* Subtitle type toggle (only for Action Mode projects) */}
                                         {project?.comicMode === "action" && (
                                             <SubtitleTypeToggle
@@ -502,7 +529,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                                 </div>
                                                 <div className="flex items-center gap-2 flex-1">
                                                     <div className="flex-1 min-w-[100px] h-1.5 bg-muted rounded-full overflow-hidden">
-                                                        <div 
+                                                        <div
                                                             className="h-full bg-gradient-to-r from-primary to-primary/80 transition-all duration-300 rounded-full"
                                                             style={{ width: `${completionRate}%` }}
                                                         />
@@ -573,7 +600,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                                     <>
                                                         <div className="flex items-center gap-2 flex-1">
                                                             <div className="flex-1 min-w-[100px] h-1.5 bg-muted rounded-full overflow-hidden">
-                                                                <div 
+                                                                <div
                                                                     className="h-full bg-gradient-to-r from-primary to-primary/80 rounded-full"
                                                                     style={{ width: `${(generatedCount / panels.length) * 100}%` }}
                                                                 />

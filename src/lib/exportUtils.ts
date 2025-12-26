@@ -1,6 +1,7 @@
 import archiver from "archiver";
 import * as fs from "node:fs";
 import * as path from "node:path";
+import sharp from "sharp";
 
 // ============================================================================
 // Types
@@ -26,14 +27,17 @@ export async function createPanelsZip(
   panelUrls: string[],
   outputPath: string,
   projectName: string,
-  panels?: PanelData[]
+  panels?: PanelData[],
+  width: number = 1024,
+  height: number = 1024
 ): Promise<void> {
-  return new Promise((resolve, reject) => {
-    ensureDirectoryExists(path.dirname(outputPath));
+  ensureDirectoryExists(path.dirname(outputPath));
 
-    const output = fs.createWriteStream(outputPath);
-    const archive = archiver("zip", { zlib: { level: 6 } });
+  const output = fs.createWriteStream(outputPath);
+  const archive = archiver("zip", { zlib: { level: 6 } });
 
+  // Set up promise to wait for archive completion
+  const archivePromise = new Promise<void>((resolve, reject) => {
     output.on("close", () => resolve());
     output.on("error", (err) => reject(err));
     archive.on("error", (err) => reject(err));
@@ -42,45 +46,56 @@ export async function createPanelsZip(
         console.warn("Archiver warning:", err);
       }
     });
-
-    archive.pipe(output);
-
-    // Add panel images
-    const filesAdded = addPanelImages(archive, panelUrls, projectName);
-
-    if (filesAdded === 0) {
-      reject(new Error("No files to add to archive"));
-      return;
-    }
-
-    // Add subtitle files
-    if (panels && panels.length > 0) {
-      addSubtitleFiles(archive, panels, projectName);
-    }
-
-    archive.finalize();
   });
+
+  archive.pipe(output);
+
+  // Add panel images (async with resize)
+  const filesAdded = await addPanelImages(archive, panelUrls, projectName, width, height);
+
+  if (filesAdded === 0) {
+    throw new Error("No files to add to archive");
+  }
+
+  // Add subtitle files
+  if (panels && panels.length > 0) {
+    addSubtitleFiles(archive, panels, projectName);
+  }
+
+  archive.finalize();
+  await archivePromise;
 }
 
-function addPanelImages(
+async function addPanelImages(
   archive: archiver.Archiver,
   panelUrls: string[],
-  projectName: string
-): number {
+  projectName: string,
+  width: number,
+  height: number
+): Promise<number> {
   let filesAdded = 0;
-  panelUrls.forEach((url, index) => {
-    if (!url) return;
+  for (let index = 0; index < panelUrls.length; index++) {
+    const url = panelUrls[index];
+    if (!url) continue;
 
     const filePath = path.join(process.cwd(), "public", url);
     if (fs.existsSync(filePath)) {
-      const ext = path.extname(filePath) || ".png";
-      const fileName = `panel_${String(index + 1).padStart(3, "0")}${ext}`;
-      archive.file(filePath, { name: `${projectName}/images/${fileName}` });
+      const fileName = `panel_${String(index + 1).padStart(3, "0")}.png`;
+      // Resize to specified size for consistent export dimensions
+      const resizedBuffer = await sharp(filePath)
+        .resize(width, height, {
+          fit: "contain",
+          background: { r: 255, g: 255, b: 255, alpha: 1 },
+        })
+        .png()
+        .toBuffer();
+      archive.append(resizedBuffer, { name: `${projectName}/images/${fileName}` });
       filesAdded++;
     }
-  });
+  }
   return filesAdded;
 }
+
 
 function addSubtitleFiles(
   archive: archiver.Archiver,

@@ -50,6 +50,11 @@ export const MODEL_CONFIG: ModelConfig = {
 export const TEXT_MODEL = MODEL_CONFIG.storyParse;
 export const IMAGE_MODEL = MODEL_CONFIG.imageGeneration;
 
+// Image generation configuration for consistent output dimensions
+export const IMAGE_GENERATION_CONFIG = {
+    aspectRatio: "1:1" as const,  // Square images (1024x1024 default)
+};
+
 // ============================================================================
 // Client Initialization
 // ============================================================================

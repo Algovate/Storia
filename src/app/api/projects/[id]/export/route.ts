@@ -25,7 +25,7 @@ export async function POST(
   try {
     const projectId = await getProjectId(params);
     const body = await request.json();
-    const { format = "webtoon", version = "comic" } = body;
+    const { format = "webtoon", version = "comic", width = 1024, height = 1024 } = body;
 
     // Get project with panels
     const project = await prisma.project.findUnique({
@@ -87,7 +87,14 @@ export async function POST(
       case "png":
         filename = `${safeProjectName}_panels.zip`;
         const zipPath = path.join(exportDir, filename);
-        await createPanelsZip(panelUrls, zipPath, safeProjectName, project.panels as PanelData[]);
+        await createPanelsZip(
+          panelUrls,
+          zipPath,
+          safeProjectName,
+          project.panels as PanelData[],
+          Number(width),
+          Number(height)
+        );
         exportUrl = `/exports/${projectId}/${filename}`;
         break;
 

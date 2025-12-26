@@ -28,6 +28,7 @@ import {
   genAI,
   MODEL_CONFIG,
   DEFAULT_SIMILARITY_SCORE,
+  IMAGE_GENERATION_CONFIG,
   type ImageGenerationResult,
   extractImageFromResponse,
   buildContentArray,
@@ -142,7 +143,10 @@ Style: Clean manga/anime character design, front-facing portrait, white backgrou
   const response = await genAI.models.generateContent({
     model: MODEL_CONFIG.imageGeneration,
     contents,
-    config: { responseModalities: ["Text", "Image"] },
+    config: {
+      responseModalities: ["Text", "Image"],
+      imageConfig: { aspectRatio: IMAGE_GENERATION_CONFIG.aspectRatio },
+    },
   });
 
   const imageResult = extractImageFromResponse(response);
@@ -183,7 +187,8 @@ export async function generatePanelImage(
   } | null,
   comicMode?: string,
   retryAttempt?: number,
-  usePreviousPanel?: boolean
+  usePreviousPanel?: boolean,
+  aspectRatio?: string
 ): Promise<ImageGenerationResult> {
   const shouldUsePreviousPanel = usePreviousPanel !== false && previousPanelData !== undefined;
 
@@ -222,10 +227,16 @@ Character: ${characterDescription}`;
 
   const contents = buildContentArray(prompt, images.length > 0 ? images : undefined);
 
+  // Use provided aspect ratio or fall back to config default
+  const targetAspectRatio = aspectRatio || IMAGE_GENERATION_CONFIG.aspectRatio;
+
   const response = await genAI.models.generateContent({
     model: MODEL_CONFIG.imageGeneration,
     contents,
-    config: { responseModalities: ["Text", "Image"] },
+    config: {
+      responseModalities: ["Text", "Image"],
+      imageConfig: { aspectRatio: targetAspectRatio },
+    },
   });
 
   const imageResult = extractImageFromResponse(response);
