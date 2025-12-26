@@ -1,8 +1,15 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest } from "next/server";
 import prisma from "@/lib/db";
 import { z } from "zod";
 import * as fs from "node:fs";
 import * as path from "node:path";
+import {
+    getProjectId,
+    handleApiError,
+    successResponse,
+    notFoundResponse,
+    noContentResponse,
+} from "@/lib/apiUtils";
 
 const updateProjectSchema = z.object({
     name: z.string().min(1).max(100).optional(),
@@ -16,22 +23,18 @@ export async function GET(
     { params }: { params: Promise<{ id: string }> }
 ) {
     try {
-        const { id } = await params;
+        const id = await getProjectId(params);
 
         const project = await prisma.project.findUnique({
             where: { id },
             include: {
                 story: {
                     include: {
-                        scenes: {
-                            orderBy: { order: "asc" },
-                        },
+                        scenes: { orderBy: { order: "asc" } },
                     },
                 },
                 characters: {
-                    include: {
-                        referenceImage: true,
-                    },
+                    include: { referenceImage: true },
                 },
                 panels: {
                     orderBy: { order: "asc" },
@@ -46,19 +49,12 @@ export async function GET(
         });
 
         if (!project) {
-            return NextResponse.json(
-                { error: "Project not found" },
-                { status: 404 }
-            );
+            return notFoundResponse("Project");
         }
 
-        return NextResponse.json(project);
+        return successResponse(project);
     } catch (error) {
-        console.error("Failed to fetch project:", error);
-        return NextResponse.json(
-            { error: "Failed to fetch project" },
-            { status: 500 }
-        );
+        return handleApiError(error, "fetch project");
     }
 }
 
@@ -68,7 +64,7 @@ export async function PATCH(
     { params }: { params: Promise<{ id: string }> }
 ) {
     try {
-        const { id } = await params;
+        const id = await getProjectId(params);
         const body = await request.json();
         const validatedData = updateProjectSchema.parse(body);
 
@@ -77,20 +73,9 @@ export async function PATCH(
             data: validatedData,
         });
 
-        return NextResponse.json(project);
+        return successResponse(project);
     } catch (error) {
-        if (error instanceof z.ZodError) {
-            return NextResponse.json(
-                { error: "Validation failed", details: error.errors },
-                { status: 400 }
-            );
-        }
-
-        console.error("Failed to update project:", error);
-        return NextResponse.json(
-            { error: "Failed to update project" },
-            { status: 500 }
-        );
+        return handleApiError(error, "update project");
     }
 }
 
@@ -100,7 +85,7 @@ export async function DELETE(
     { params }: { params: Promise<{ id: string }> }
 ) {
     try {
-        const { id } = await params;
+        const id = await getProjectId(params);
 
         // Get project to check for thumbnail
         const project = await prisma.project.findUnique({
@@ -109,30 +94,21 @@ export async function DELETE(
         });
 
         // Delete thumbnail file if exists
-        if (project?.thumbnailUrl) {
+        if (project?.thumbnailUrl?.startsWith("/")) {
             try {
-                if (project.thumbnailUrl.startsWith("/")) {
-                    const filePath = path.join(process.cwd(), "public", project.thumbnailUrl);
-                    if (fs.existsSync(filePath)) {
-                        fs.unlinkSync(filePath);
-                    }
+                const filePath = path.join(process.cwd(), "public", project.thumbnailUrl);
+                if (fs.existsSync(filePath)) {
+                    fs.unlinkSync(filePath);
                 }
             } catch (fileError) {
                 console.error("Failed to delete thumbnail file:", fileError);
-                // Continue with project deletion even if thumbnail deletion fails
             }
         }
 
-        await prisma.project.delete({
-            where: { id },
-        });
+        await prisma.project.delete({ where: { id } });
 
-        return new NextResponse(null, { status: 204 });
+        return noContentResponse();
     } catch (error) {
-        console.error("Failed to delete project:", error);
-        return NextResponse.json(
-            { error: "Failed to delete project" },
-            { status: 500 }
-        );
+        return handleApiError(error, "delete project");
     }
 }
