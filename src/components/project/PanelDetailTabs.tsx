@@ -40,6 +40,9 @@ interface PanelDetailTabsProps {
     // Delete
     onDelete?: () => Promise<void>;
     isDeleting?: boolean;
+    // Smart video adjust
+    onSmartVideoAdjust?: () => Promise<void>;
+    isAnalyzingVideo?: boolean;
 }
 
 type TabType = "edit" | "media" | "video" | "info";
@@ -86,6 +89,8 @@ export function PanelDetailTabs({
     onVideoConfigChange,
     onDelete,
     isDeleting = false,
+    onSmartVideoAdjust,
+    isAnalyzingVideo = false,
 }: PanelDetailTabsProps) {
     const [activeTab, setActiveTab] = useState<TabType>("edit");
     const [showDeleteDialog, setShowDeleteDialog] = useState(false);
@@ -397,6 +402,34 @@ export function PanelDetailTabs({
                             </div>
                         ) : (
                             <>
+                                {/* Smart Adjust Button */}
+                                {onSmartVideoAdjust && (
+                                    <div className="mb-4 pb-4 border-b">
+                                        <Button
+                                            onClick={onSmartVideoAdjust}
+                                            disabled={isAnalyzingVideo}
+                                            variant="default"
+                                            size="sm"
+                                            className="w-full bg-primary hover:bg-primary/90"
+                                        >
+                                            {isAnalyzingVideo ? (
+                                                <>
+                                                    <Loader2 className="h-3.5 w-3.5 mr-2 animate-spin" />
+                                                    智能分析中...
+                                                </>
+                                            ) : (
+                                                <>
+                                                    <Wand2 className="h-3.5 w-3.5 mr-2" />
+                                                    智能调整所有分镜参数
+                                                </>
+                                            )}
+                                        </Button>
+                                        <p className="text-[10px] text-muted-foreground mt-1.5 text-center">
+                                            AI 将分析所有分镜并智能优化视频参数
+                                        </p>
+                                    </div>
+                                )}
+
                                 {/* Duration */}
                                 <div>
                                     <div className="flex items-center justify-between mb-2">

@@ -10,7 +10,8 @@ import {
     PanelDetailTabs,
     QuickExportBar,
     ProjectHeader,
-    ComicModeBadge
+    ComicModeBadge,
+    SmartVideoConfigDialog,
 } from "@/components/project";
 import {
     Loader2, Wand2, Image as ImageIcon,
@@ -68,6 +69,12 @@ export default function PanelsPage({ params }: PanelsPageProps) {
     // Batch selection state
     const [selectedPanelIds, setSelectedPanelIds] = useState<Set<string>>(new Set());
     const [isBatchMode, setIsBatchMode] = useState(false);
+
+    // Smart video config state
+    const [isAnalyzingVideo, setIsAnalyzingVideo] = useState(false);
+    const [showVideoConfigDialog, setShowVideoConfigDialog] = useState(false);
+    const [videoConfigsResult, setVideoConfigsResult] = useState<any[]>([]);
+    const [isApplyingVideoConfigs, setIsApplyingVideoConfigs] = useState(false);
 
     // Refs
     const toast = useToast();
@@ -452,10 +459,11 @@ export default function PanelsPage({ params }: PanelsPageProps) {
 
         // Save to database
         try {
+            const fieldName = field === "duration" ? "videoDuration" : field;
             const res = await fetch(`/api/projects/${projectId}/panels/${selectedPanel.id}`, {
                 method: "PATCH",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ [field]: value }),
+                body: JSON.stringify({ [fieldName]: value }),
             });
             if (!res.ok) {
                 // Revert on error
@@ -472,6 +480,89 @@ export default function PanelsPage({ params }: PanelsPageProps) {
             }
         } catch (error) {
             console.error("Failed to save video config:", error);
+        }
+    }
+
+    async function handleSmartVideoAdjust() {
+        if (panels.length === 0) {
+            toastRef.current.warning("没有可分析的分镜");
+            return;
+        }
+
+        setIsAnalyzingVideo(true);
+        try {
+            const res = await fetch(`/api/projects/${projectId}/video/analyze`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+            });
+
+            if (!res.ok) {
+                const errorData = await res.json().catch(() => ({}));
+                throw new Error(errorData.error || "分析失败");
+            }
+
+            const data = await res.json();
+            setVideoConfigsResult(data.configs || []);
+            setShowVideoConfigDialog(true);
+            toastRef.current.success(`已分析 ${data.configs?.length || 0} 个分镜的视频参数`);
+        } catch (error) {
+            const errorMessage = error instanceof Error ? error.message : "分析失败";
+            toastRef.current.error(`智能调整失败: ${errorMessage}`);
+        } finally {
+            setIsAnalyzingVideo(false);
+        }
+    }
+
+    async function handleApplyVideoConfigs(selectedPanelIds: Set<string>) {
+        if (selectedPanelIds.size === 0) {
+            toastRef.current.warning("请至少选择一个分镜");
+            return;
+        }
+
+        setIsApplyingVideoConfigs(true);
+        try {
+            // Filter configs to only selected panels
+            const configsToApply = videoConfigsResult.filter(c => selectedPanelIds.has(c.panelId));
+
+            const res = await fetch(`/api/projects/${projectId}/video/analyze`, {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ configs: configsToApply }),
+            });
+
+            if (!res.ok) {
+                const errorData = await res.json().catch(() => ({}));
+                throw new Error(errorData.error || "应用失败");
+            }
+
+            // Refresh project data
+            const projectRes = await fetch(`/api/projects/${projectId}`);
+            if (projectRes.ok) {
+                const projectData = await projectRes.json();
+                setProject(projectData);
+                setPanels(projectData.panels || []);
+                setOriginalPanels(JSON.parse(JSON.stringify(projectData.panels || [])));
+
+                // Update video configs
+                const configs = new Map<string, VideoConfig>();
+                projectData.panels.forEach((p: Panel) => {
+                    configs.set(p.id, {
+                        duration: p.videoDuration || 5,
+                        cameraMotion: p.cameraMotion || "static",
+                        transitionType: p.transitionType || "cut",
+                        bgmMood: p.bgmMood || "calm",
+                    });
+                });
+                setVideoConfigs(configs);
+            }
+
+            setShowVideoConfigDialog(false);
+            toastRef.current.success(`已应用 ${configsToApply.length} 个分镜的视频参数`);
+        } catch (error) {
+            const errorMessage = error instanceof Error ? error.message : "应用失败";
+            toastRef.current.error(`应用失败: ${errorMessage}`);
+        } finally {
+            setIsApplyingVideoConfigs(false);
         }
     }
 
@@ -1105,6 +1196,8 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                         onVideoConfigChange={handleVideoConfigChange}
                                         onDelete={handleDeletePanel}
                                         isDeleting={deletingPanel === selectedPanel.id}
+                                        onSmartVideoAdjust={handleSmartVideoAdjust}
+                                        isAnalyzingVideo={isAnalyzingVideo}
                                     />
                                 )}
                             </div>
@@ -1123,6 +1216,16 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                             onExport={handleExport}
                         />
                     )}
+
+                    {/* Smart Video Config Dialog */}
+                    <SmartVideoConfigDialog
+                        isOpen={showVideoConfigDialog}
+                        onClose={() => setShowVideoConfigDialog(false)}
+                        panels={panels}
+                        configs={videoConfigsResult}
+                        onApply={handleApplyVideoConfigs}
+                        isApplying={isApplyingVideoConfigs}
+                    />
                 </main>
             </div>
         </div>
