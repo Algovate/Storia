@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import prisma from "@/lib/db";
 import { generateSceneImage, saveImageToFile, generateThumbnail } from "@/lib/gemini";
 import { z } from "zod";
-import type { Scene, SceneReferenceImage } from "@prisma/client";
+
 import {
     getRouteParams,
     handleApiError,

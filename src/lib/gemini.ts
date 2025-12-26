@@ -27,7 +27,7 @@ export { saveImageToFile, generateThumbnail } from "./imageOperations";
 import {
   genAI,
   MODEL_CONFIG,
-  DEFAULT_SIMILARITY_SCORE,
+
   IMAGE_GENERATION_CONFIG,
   type ImageGenerationResult,
   extractImageFromResponse,

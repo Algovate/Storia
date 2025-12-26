@@ -57,9 +57,9 @@ export default function PanelsPage({ params }: PanelsPageProps) {
     // Media generation state
     const [generatingAudioPanel, setGeneratingAudioPanel] = useState<string | null>(null);
     const [generatingVideoPanel, setGeneratingVideoPanel] = useState<string | null>(null);
-    const [isBatchGenerating, setIsBatchGenerating] = useState(false);
-    const [batchProgress, setBatchProgress] = useState({ current: 0, total: 0, type: "", currentPanelOrder: 0 });
     const [currentGeneratingPanelOrder, setCurrentGeneratingPanelOrder] = useState<number | null>(null);
+    const [, setIsBatchGenerating] = useState(false);
+    const [, setBatchProgress] = useState({ current: 0, total: 0, type: "", currentPanelOrder: 0 });
 
     // Video config state
     const [videoConfigs, setVideoConfigs] = useState<Map<string, VideoConfig>>(new Map());

@@ -1,4 +1,4 @@
-import { NextRequest } from "next/server";
+import { NextResponse } from "next/server";
 import prisma from "@/lib/db";
 import { generateThumbnail } from "@/lib/gemini";
 import * as fs from "node:fs";
@@ -69,7 +69,7 @@ export async function POST() {
                 results.push({ projectId: project.id, projectName: project.name, status: "success", thumbnailUrl });
                 successCount++;
             } catch (error) {
-                console.error(`Failed to generate thumbnail for project ${project.id}:`, error);
+                console.error(`Failed to generate thumbnail for project ${project.id}: `, error);
                 results.push({
                     projectId: project.id,
                     projectName: project.name,
