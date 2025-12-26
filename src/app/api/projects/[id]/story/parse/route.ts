@@ -69,7 +69,7 @@ export async function POST(
                 description: string;
                 appearance: string;
                 clothing: string;
-                colors: string[];
+                colors: string[] | string;
             }, index: number) =>
                 prisma.character.create({
                     data: {
@@ -78,7 +78,7 @@ export async function POST(
                         description: char.description,
                         appearance: char.appearance,
                         clothing: char.clothing,
-                        colors: char.colors.join(", "),
+                        colors: Array.isArray(char.colors) ? char.colors.join(", ") : (char.colors || ""),
                         isMain: index === 0,
                     },
                 })
