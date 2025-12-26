@@ -355,60 +355,60 @@ export function SceneList({
 
     return (
         <div className="space-y-3">
-            {/* Header with stats */}
-            <div className="flex items-center justify-between px-1">
-                <div className="flex items-center gap-2">
-                    <Badge variant="secondary" className="text-xs font-normal">
-                        {scenes.length} 场景
-                    </Badge>
-                    {totalPanels > 0 && (
-                        <Badge variant="secondary" className="text-xs font-normal bg-cyan-500/10 text-cyan-600">
-                            {generatedPanels}/{totalPanels} 分镜
-                        </Badge>
-                    )}
-                </div>
-                {onGenerateRef && (
-                    <Badge
-                        variant="secondary"
-                        className={cn(
-                            "text-xs font-normal",
-                            hasAllRefs ? "bg-green-500/10 text-green-600" : ""
-                        )}
-                    >
-                        {confirmedRefs}/{scenes.length} 母图
-                    </Badge>
-                )}
-            </div>
 
-            {/* Batch Actions */}
-            {(onBatchGenerateRef || onBatchConfirmRef) && (
-                <div className="flex gap-2">
+            {/* Header with stats and actions */}
+            <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                    <span className="text-xs font-semibold text-foreground">场景列表</span>
+                    <span className={cn(
+                        "text-[10px] px-1.5 py-0.5 rounded-full font-medium",
+                        hasAllRefs
+                            ? "bg-green-500/10 text-green-600"
+                            : "bg-muted text-muted-foreground"
+                    )}>
+                        {confirmedRefs} / {scenes.length} 已确认
+                    </span>
+                </div>
+
+                <div className="flex gap-1">
                     {onBatchGenerateRef && missingRefs > 0 && (
                         <Button
-                            variant="outline"
+                            variant="ghost"
                             size="sm"
-                            className="flex-1 h-8 text-xs"
+                            className="h-6 px-2 text-xs gap-1"
                             onClick={onBatchGenerateRef}
                             disabled={isBatchGenerating}
+                            title="批量生成"
                         >
-                            {isBatchGenerating ? (
-                                <Loader2 className="h-3 w-3 mr-1.5 animate-spin" />
-                            ) : (
-                                <Wand2 className="h-3 w-3 mr-1.5" />
-                            )}
-                            批量生成 ({missingRefs})
+                            {isBatchGenerating ? <Loader2 className="h-3 w-3 animate-spin" /> : <Wand2 className="h-3 w-3" />}
+                            生成
                         </Button>
                     )}
                     {onBatchConfirmRef && pendingRefs > 0 && (
                         <Button
+                            variant="ghost"
                             size="sm"
-                            className="flex-1 h-8 text-xs bg-green-600 hover:bg-green-700 text-white"
+                            className="h-6 px-2 text-xs gap-1"
                             onClick={onBatchConfirmRef}
+                            title="批量确认"
                         >
-                            <Check className="h-3 w-3 mr-1.5" />
-                            全部确认 ({pendingRefs})
+                            <Check className="h-3 w-3" />
+                            确认
                         </Button>
                     )}
+                </div>
+            </div>
+
+            {/* Progress bar */}
+            {scenes.length > 0 && (
+                <div className="h-1 bg-muted rounded-full overflow-hidden">
+                    <div
+                        className={cn(
+                            "h-full transition-all duration-500 rounded-full",
+                            hasAllRefs ? "bg-green-500" : "bg-primary"
+                        )}
+                        style={{ width: `${(confirmedRefs / scenes.length) * 100}%` }}
+                    />
                 </div>
             )}
 
