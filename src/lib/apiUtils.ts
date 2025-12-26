@@ -90,9 +90,21 @@ export function notFoundResponse(resourceType: string) {
     return errorResponse(`${resourceType} not found`, 404);
 }
 
+
 /**
  * Create a "bad request" response
  */
 export function badRequestResponse(message: string) {
     return errorResponse(message, 400);
+}
+
+/**
+ * Higher-order function to wrap API route handlers with consistent error handling
+ */
+export async function apiHandler(handler: () => Promise<NextResponse>) {
+    try {
+        return await handler();
+    } catch (error) {
+        return handleApiError(error, "process request");
+    }
 }

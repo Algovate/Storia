@@ -104,6 +104,65 @@ ${storyText}
 }
 
 // ============================================================================
+// Story Generation & Improvement
+// ============================================================================
+
+export async function generateStory(prompt: string): Promise<string> {
+  const systemPrompt = `你是一个专业的创意写作助手。请根据用户的简单想法，创作一个引人入胜的短篇故事。
+  
+用户想法：${prompt}
+
+要求：
+1. 故事结构完整（起承转合）。
+2. 描写生动，富有画面感（适合改编漫画）。
+3. 篇幅适中（500-1000字）。
+4. 包含生动的对话和具体的动作描写。
+5. 直接输出故事内容，不要标题，不要其他解释。`;
+
+  const response = await genAI.models.generateContent({
+    model: MODEL_CONFIG.storyParse, // Using the text model for story generation
+    contents: systemPrompt,
+  });
+
+  const text = response.text || "";
+  if (!text.trim()) {
+    throw new Error("Failed to generate story: Empty response");
+  }
+
+  return text.trim();
+}
+
+export async function improveStory(
+  currentText: string,
+  instruction: string
+): Promise<string> {
+  const systemPrompt = `你是一个专业的剧本润色师。请根据用户的指令，优化以下故事文本。
+
+原始故事：
+${currentText}
+
+优化指令：${instruction}
+
+要求：
+1. 严格遵循用户的优化指令。
+2. 保持原故事的核心情节不变（除非指令要求修改）。
+3. 增强语言感染力和画面感。
+4. 直接输出优化后的故事内容，不要其他解释。`;
+
+  const response = await genAI.models.generateContent({
+    model: MODEL_CONFIG.storyParse,
+    contents: systemPrompt,
+  });
+
+  const text = response.text || "";
+  if (!text.trim()) {
+    throw new Error("Failed to improve story: Empty response");
+  }
+
+  return text.trim();
+}
+
+// ============================================================================
 // Image Generation
 // ============================================================================
 

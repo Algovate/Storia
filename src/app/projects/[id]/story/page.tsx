@@ -9,8 +9,9 @@ import { ProjectHeader } from "@/components/project";
 import { CharacterGrid, SceneList } from "@/components/project";
 import {
     Sparkles, Loader2, Users, MapPin, FileText,
-    ChevronRight, X, ChevronLeft
+    ChevronRight, X, ChevronLeft, Wand2
 } from "lucide-react";
+import { Tabs, TabsContent, TabsList, TabsTrigger, Label } from "@/components/ui";
 import type { Scene } from "@/types/project";
 import { cn } from "@/lib/utils";
 
@@ -80,6 +81,45 @@ export default function StoryPage({ params }: StoryPageProps) {
     // Toast
     const toast = useToast();
     const toastRef = useRef(toast);
+
+    // Smart Assistant State
+    const [isSmartAssistantOpen, setIsSmartAssistantOpen] = useState(false);
+    const [smartPrompt, setSmartPrompt] = useState("");
+    const [isGeneratingStory, setIsGeneratingStory] = useState(false);
+
+    async function handleSmartGenerate(type: "create" | "improve") {
+        if (!smartPrompt.trim()) return;
+
+        setIsGeneratingStory(true);
+        try {
+            const res = await fetch(`/api/projects/${projectId}/story/generate`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    type,
+                    prompt: smartPrompt,
+                    currentText: type === "improve" ? storyText : undefined
+                }),
+            });
+
+            const data = await res.json();
+
+            if (!res.ok) {
+                throw new Error(data.error || "生成失败");
+            }
+
+            if (data.result) {
+                setStoryText(data.result);
+                toast.success(type === "create" ? "故事生成成功！" : "故事优化成功！");
+                setIsSmartAssistantOpen(false);
+                setSmartPrompt("");
+            }
+        } catch (err) {
+            toast.error(err instanceof Error ? err.message : "请求失败，请稍后重试");
+        } finally {
+            setIsGeneratingStory(false);
+        }
+    }
 
     useEffect(() => {
         toastRef.current = toast;
@@ -361,7 +401,107 @@ export default function StoryPage({ params }: StoryPageProps) {
             <main className="flex-1 flex overflow-hidden">
                 <div className="flex-1 flex w-full h-full">
                     {/* Left Pane: Story Input */}
-                    <div className="w-[45%] border-r bg-background flex flex-col">
+                    <div className="w-[45%] border-r bg-background flex flex-col relative">
+                        {/* New Smart Assistant Panel */}
+                        <div className="absolute right-4 top-16 z-10 flex flex-col gap-2">
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                className="h-8 shadow-sm bg-background/80 backdrop-blur"
+                                onClick={() => setIsSmartAssistantOpen(!isSmartAssistantOpen)}
+                            >
+                                <Sparkles className="mr-1.5 h-3.5 w-3.5 text-purple-500" />
+                                智能助手
+                            </Button>
+                        </div>
+
+                        {isSmartAssistantOpen && (
+                            <div className="absolute right-4 top-24 z-20 w-80 bg-card border rounded-lg shadow-xl p-4 flex flex-col gap-4 animate-in fade-in zoom-in-95 duration-200">
+                                <div className="flex items-center justify-between border-b pb-2">
+                                    <h3 className="font-semibold text-sm flex items-center gap-2">
+                                        <Sparkles className="h-4 w-4 text-purple-500" />
+                                        AI 创作助手
+                                    </h3>
+                                    <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => setIsSmartAssistantOpen(false)}>
+                                        <X className="h-3 w-3" />
+                                    </Button>
+                                </div>
+
+                                <Tabs defaultValue="create" className="w-full">
+                                    <TabsList className="grid w-full grid-cols-2 h-8">
+                                        <TabsTrigger value="create" className="text-xs">灵感生成</TabsTrigger>
+                                        <TabsTrigger value="improve" className="text-xs">润色优化</TabsTrigger>
+                                    </TabsList>
+
+                                    <TabsContent value="create" className="space-y-3 mt-3">
+                                        <div className="space-y-2">
+                                            <Label className="text-xs text-muted-foreground">输入你的灵感或简要想法</Label>
+                                            <Textarea
+                                                placeholder="例如：一个发生在2077年的赛博朋克侦探故事，主角是一个寻找失踪机器猫的仿生人..."
+                                                className="h-24 text-sm resize-none"
+                                                value={smartPrompt}
+                                                onChange={(e) => setSmartPrompt(e.target.value)}
+                                            />
+                                        </div>
+                                        <Button
+                                            className="w-full"
+                                            size="sm"
+                                            disabled={isGeneratingStory || !smartPrompt.trim()}
+                                            onClick={() => handleSmartGenerate("create")}
+                                        >
+                                            {isGeneratingStory ? (
+                                                <>
+                                                    <Loader2 className="mr-2 h-3 w-3 animate-spin" />
+                                                    生成中...
+                                                </>
+                                            ) : (
+                                                <>
+                                                    <Wand2 className="mr-2 h-3 w-3" />
+                                                    生成故事
+                                                </>
+                                            )}
+                                        </Button>
+                                    </TabsContent>
+
+                                    <TabsContent value="improve" className="space-y-3 mt-3">
+                                        <div className="space-y-2">
+                                            <Label className="text-xs text-muted-foreground">选择优化方向</Label>
+                                            <div className="grid grid-cols-2 gap-2">
+                                                <Button variant="outline" size="sm" className="justify-start h-8 text-xs font-normal" onClick={() => setSmartPrompt("润色这段文字，使其文笔更优美流畅")}>✨ 润色文笔</Button>
+                                                <Button variant="outline" size="sm" className="justify-start h-8 text-xs font-normal" onClick={() => setSmartPrompt("扩写这段情节，增加更多细节描写")}>🔥 扩写细节</Button>
+                                                <Button variant="outline" size="sm" className="justify-start h-8 text-xs font-normal" onClick={() => setSmartPrompt("增加对话的张力和冲突感")}>🎭 增加戏剧性</Button>
+                                                <Button variant="outline" size="sm" className="justify-start h-8 text-xs font-normal" onClick={() => setSmartPrompt("改为更加口语化、自然的对白")}>💬 优化对白</Button>
+                                            </div>
+                                            <Textarea
+                                                placeholder="或输入自定义指令..."
+                                                className="h-20 text-sm resize-none mt-2"
+                                                value={smartPrompt}
+                                                onChange={(e) => setSmartPrompt(e.target.value)}
+                                            />
+                                        </div>
+                                        <Button
+                                            className="w-full"
+                                            size="sm"
+                                            disabled={isGeneratingStory || !storyText.trim() || !smartPrompt.trim()}
+                                            onClick={() => handleSmartGenerate("improve")}
+                                        >
+                                            {isGeneratingStory ? (
+                                                <>
+                                                    <Loader2 className="mr-2 h-3 w-3 animate-spin" />
+                                                    优化中...
+                                                </>
+                                            ) : (
+                                                <>
+                                                    <Sparkles className="mr-2 h-3 w-3" />
+                                                    开始优化
+                                                </>
+                                            )}
+                                        </Button>
+                                    </TabsContent>
+                                </Tabs>
+                            </div>
+                        )}
+
                         <div className="p-4 border-b bg-muted/20 flex items-center justify-between shrink-0 h-14">
                             <div className="flex items-center gap-2">
                                 <FileText className="h-4 w-4 text-primary" />
@@ -400,7 +540,7 @@ export default function StoryPage({ params }: StoryPageProps) {
                                 onChange={(e) => setStoryText(e.target.value)}
                                 placeholder="在此输入故事内容..."
                                 className="absolute inset-0 w-full h-full resize-none border-0 focus-visible:ring-0 rounded-none p-6 text-base leading-relaxed"
-                                disabled={isParsing}
+                                disabled={isParsing || isGeneratingStory}
                             />
                         </div>
                     </div>

@@ -6,3 +6,5 @@ export { Badge } from "./Badge";
 export { Skeleton } from "./Skeleton";
 export { ToastContainer, useToast } from "./Toast";
 export { ConfirmDialog } from "./ConfirmDialog";
+export { Tabs, TabsContent, TabsList, TabsTrigger } from "./Tabs";
+export { Label } from "./Label";
