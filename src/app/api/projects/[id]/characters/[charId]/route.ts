@@ -10,7 +10,7 @@ export async function PATCH(
         const { charId } = await params;
         const body = await request.json();
 
-        const { name, description, appearance, clothing, colors } = body;
+        const { name, description, appearance, clothing, colors, voiceId } = body;
 
         const character = await prisma.character.update({
             where: { id: charId },
@@ -20,6 +20,7 @@ export async function PATCH(
                 ...(appearance !== undefined && { appearance }),
                 ...(clothing !== undefined && { clothing }),
                 ...(colors !== undefined && { colors }),
+                ...(voiceId !== undefined && { voiceId }),
             },
             include: {
                 referenceImage: true,

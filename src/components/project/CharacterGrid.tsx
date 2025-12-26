@@ -13,6 +13,15 @@ import { cn } from "@/lib/utils";
 // Types
 // ============================================================================
 
+// Google Gemini Voices
+const VOICES = [
+    { id: "Puck", name: "Puck", gender: "male" },
+    { id: "Charon", name: "Charon", gender: "male" },
+    { id: "Kore", name: "Kore", gender: "female" },
+    { id: "Fenrir", name: "Fenrir", gender: "male" },
+    { id: "Aoede", name: "Aoede", gender: "female" },
+] as const;
+
 interface Character {
     id: string;
     name: string;
@@ -21,6 +30,7 @@ interface Character {
     clothing?: string;
     colors?: string;
     isMain?: boolean;
+    voiceId?: string;
     referenceImage?: {
         imageUrl?: string;
         thumbnailUrl?: string;
@@ -86,6 +96,7 @@ function CharacterCard({
         appearance: character.appearance || "",
         clothing: character.clothing || "",
         colors: character.colors || "",
+        voiceId: character.voiceId || "",
     });
 
     const hasImage = !!character.referenceImage?.imageUrl;
@@ -103,6 +114,7 @@ function CharacterCard({
             appearance: character.appearance || "",
             clothing: character.clothing || "",
             colors: character.colors || "",
+            voiceId: character.voiceId || "",
         });
         setIsEditing(false);
     };
@@ -269,6 +281,21 @@ function CharacterCard({
                                     placeholder="如: 蓝色, 白色"
                                 />
                             </div>
+                            <div>
+                                <label className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">配音</label>
+                                <select
+                                    value={editData.voiceId}
+                                    onChange={(e) => setEditData({ ...editData, voiceId: e.target.value })}
+                                    className="flex h-8 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 mt-1"
+                                >
+                                    <option value="">默认 (Puck)</option>
+                                    {VOICES.map(voice => (
+                                        <option key={voice.id} value={voice.id}>
+                                            {voice.name} ({voice.gender === 'male' ? '男' : '女'})
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
                             <div className="flex gap-2 pt-2">
                                 <Button size="sm" variant="outline" onClick={handleCancel} className="flex-1">
                                     <X className="h-3.5 w-3.5 mr-1" />
@@ -304,6 +331,15 @@ function CharacterCard({
                                 <div>
                                     <label className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">配色</label>
                                     <p className="text-sm text-foreground mt-1">{character.colors}</p>
+                                </div>
+                            )}
+                            {character.voiceId && (
+                                <div>
+                                    <label className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">配音</label>
+                                    <p className="text-sm text-foreground mt-1">
+                                        {VOICES.find(v => v.id === character.voiceId)?.name || character.voiceId}
+                                        {VOICES.find(v => v.id === character.voiceId)?.gender === 'male' ? ' (男)' : ' (女)'}
+                                    </p>
                                 </div>
                             )}
                             {onUpdate && (

@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import prisma from "@/lib/db";
-import { generateSpeech } from "@/lib/audio";
+import { generateSpeech, VOICES } from "@/lib/audio";
 import { getProjectId, handleApiError, successResponse, notFoundResponse, badRequestResponse } from "@/lib/apiUtils";
 import { validateSpeakableText } from "@/lib/ttsUtils";
 import { z } from "zod";
@@ -25,7 +25,13 @@ export async function POST(
         // Fetch panel to get dialogue and character info
         const panel = await prisma.panel.findUnique({
             where: { id: panelId },
-            include: { project: true }
+            include: {
+                project: {
+                    include: {
+                        characters: true
+                    }
+                }
+            }
         });
 
         if (!panel) {
@@ -50,7 +56,30 @@ export async function POST(
         }
 
         // Determine voice: Use provided -> Character's voice -> Default
-        const selectedVoiceId = voiceId || "Puck";
+        let selectedVoiceId = voiceId;
+
+        if (!selectedVoiceId) {
+            // Try to detect character from speaker name
+            // Dialogue format usually: "Name: Content" or just "Content"
+            const match = textToSpeak!.match(/^([^:：]+)[:：]/);
+            if (match) {
+                const speakerName = match[1].trim();
+                const character = panel.project.characters.find(c => c.name === speakerName);
+                if (character?.voiceId) {
+                    selectedVoiceId = character.voiceId;
+                }
+            }
+        }
+
+        // Fallback to default if still no voice selected
+        if (!selectedVoiceId) {
+            selectedVoiceId = "Puck";
+        }
+
+        // Validate voice ID exists
+        if (!VOICES.some(v => v.id === selectedVoiceId)) {
+            selectedVoiceId = "Puck";
+        }
 
         const filename = `audio_${panelId}_${Date.now()}.mp3`;
         const outputDir = path.join("public", "audio", projectId);
