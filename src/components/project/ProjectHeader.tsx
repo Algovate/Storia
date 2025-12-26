@@ -37,7 +37,7 @@ export function ProjectHeader({ projectId, projectName, className }: ProjectHead
             <div className="flex h-14 items-center px-4 sm:px-6">
                 {/* Left: Back and Project Name */}
                 <div className="flex items-center mr-8">
-                    <Link href={`/projects/${projectId}`} className="mr-3">
+                    <Link href="/" className="mr-3">
                         <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-foreground">
                             <Home className="h-4 w-4" />
                         </Button>
