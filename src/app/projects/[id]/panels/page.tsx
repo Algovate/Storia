@@ -374,6 +374,49 @@ export default function PanelsPage({ params }: PanelsPageProps) {
         }
     }
 
+    async function handleGenerateAudio(panelId: string) {
+        try {
+            toastRef.current.info("开始生成旁白...");
+            const res = await fetch(`/api/projects/${projectId}/audio/generate`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ panelId }),
+            });
+
+            if (!res.ok) throw new Error("生成旁白失败");
+
+            const data = await res.json();
+
+            // Refresh panel data
+            setPanels(prev => prev.map(p => p.id === panelId ? { ...p, audioUrl: data.audioUrl } : p));
+            toastRef.current.success("旁白生成成功");
+        } catch (err) {
+            toastRef.current.error("旁白生成过程中出现错误");
+        }
+    }
+
+    async function handleGenerateVideo(panelId: string) {
+        try {
+            toastRef.current.info("开始生成动效视频...");
+            const res = await fetch(`/api/projects/${projectId}/video/generate`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ panelId, duration: 5 }),
+            });
+
+            if (!res.ok) throw new Error("生成视频失败");
+
+            const data = await res.json();
+
+            // Refresh panel data
+            setPanels(prev => prev.map(p => p.id === panelId ? { ...p, videoUrl: data.videoUrl } : p));
+            toastRef.current.success("动效视频生成成功");
+
+        } catch (err) {
+            toastRef.current.error("视频生成过程中出现错误");
+        }
+    }
+
     function formatElapsedTime(ms: number): string {
         const seconds = Math.floor(ms / 1000);
         const minutes = Math.floor(seconds / 60);
@@ -795,6 +838,8 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                                     isGenerating={isGeneratingThis}
                                                     isRegenerating={isRegeneratingThis}
                                                     onRegenerate={() => regenerateSinglePanel(panel.id)}
+                                                    onGenerateAudio={() => handleGenerateAudio(panel.id)}
+                                                    onGenerateVideo={() => handleGenerateVideo(panel.id)}
                                                     comicMode={project?.comicMode}
                                                     subtitleType={subtitleType}
                                                 />

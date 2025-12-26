@@ -88,3 +88,15 @@ Desktop.ini
 
 .cursor/
 .env
+
+# Generated audio
+/public/audio/
+*.mp3
+*.wav
+
+# Debug scripts
+debug_*.js
+test_*.js
+
+# Agent artifacts
+.gemini/

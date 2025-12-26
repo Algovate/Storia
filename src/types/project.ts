@@ -1,8 +1,4 @@
 import { ProjectStatus, PanelStatus } from "@prisma/client";
-import { CAMERA_TYPES, EMOTIONS } from "@/lib/constants";
-
-type CameraType = (typeof CAMERA_TYPES)[number]["value"];
-type Emotion = (typeof EMOTIONS)[number]["value"];
 
 export interface Project {
     id: string;
@@ -74,4 +70,9 @@ export interface Panel {
     sfxConfig?: string | null; // JSON string
     cleanImageUrl?: string | null;
     comicImageUrl?: string | null;
+
+    // Audio/Video Generation
+    audioUrl?: string | null;
+    videoUrl?: string | null;
+    narration?: string | null;
 }

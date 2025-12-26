@@ -1,0 +1,66 @@
+import { NextRequest } from "next/server";
+import prisma from "@/lib/db";
+import { generatePanelVideo } from "@/lib/video";
+import { getProjectId, handleApiError, successResponse, notFoundResponse, badRequestResponse } from "@/lib/apiUtils";
+import { z } from "zod";
+import path from "path";
+
+const generateVideoSchema = z.object({
+    panelId: z.string(),
+    duration: z.number().optional().default(5),
+});
+
+// POST /api/projects/[id]/video/generate
+export async function POST(
+    request: NextRequest,
+    { params }: { params: Promise<{ id: string }> }
+) {
+    try {
+        const projectId = await getProjectId(params);
+        const body = await request.json();
+        const { panelId, duration } = generateVideoSchema.parse(body);
+
+        // Fetch panel
+        const panel = await prisma.panel.findUnique({
+            where: { id: panelId },
+        });
+
+        if (!panel) {
+            return notFoundResponse("Panel");
+        }
+
+        // Use comicImageUrl (final with effects) -> cleanImageUrl -> imageUrl
+        const imageUrl = panel.comicImageUrl || panel.cleanImageUrl || panel.imageUrl;
+        if (!imageUrl) {
+            return badRequestResponse("Panel has no image generated");
+        }
+
+        const filename = `video_${panelId}_${Date.now()}.mp4`;
+        const outputDir = path.join("public", "video", projectId);
+
+        // Call Video Service
+        const videoUrl = await generatePanelVideo({
+            imageUrl,
+            audioUrl: panel.audioUrl || undefined,
+            duration,
+            outputFilename: filename,
+            outputDir
+        });
+
+        // Update Panel
+        await prisma.panel.update({
+            where: { id: panelId },
+            data: {
+                videoUrl
+            }
+        });
+
+        return successResponse({
+            videoUrl,
+            message: "Video generated successfully"
+        });
+
+    } catch (error) {
+        return handleApiError(error, "generate video");
+    }
+}

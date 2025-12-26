@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Button, Card, CardHeader, CardTitle, CardDescription, CardContent, Badge, ToastContainer, useToast } from "@/components/ui";
 import { Header, Sidebar, PageContainer } from "@/components/layout";
-import { Users, Loader2, Check, Wand2, AlertCircle, BookText, LayoutGrid, Sparkles, Download, Maximize2, ChevronDown, ChevronUp, X, ChevronLeft, ChevronRight, Zap } from "lucide-react";
+import { Users, Loader2, Check, Wand2, AlertCircle, Maximize2, ChevronDown, ChevronUp, X, ChevronLeft, ChevronRight, Zap } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { getEntityNavigationSteps } from "@/lib/navigation";
 
@@ -40,7 +40,7 @@ export default function CharactersPage({ params }: CharactersPageProps) {
                 if (!res.ok) throw new Error("Failed to fetch project");
                 const data = await res.json();
                 setProject(data);
-            } catch (err) {
+            } catch {
                 toastRef.current.error("加载项目失败");
             } finally {
                 setIsLoading(false);
@@ -291,23 +291,23 @@ export default function CharactersPage({ params }: CharactersPageProps) {
                                 )}
                             </div>
 
-                    {characters.length === 0 ? (
-                        <Card>
+                            {characters.length === 0 ? (
+                                <Card>
                                     <CardContent className="py-16 text-center">
-                                <div className="h-16 w-16 rounded-full bg-muted flex items-center justify-center mx-auto mb-4">
-                                    <Users className="h-8 w-8 text-muted-foreground" />
-                                </div>
-                                <p className="text-muted-foreground mb-4">
+                                        <div className="h-16 w-16 rounded-full bg-muted flex items-center justify-center mx-auto mb-4">
+                                            <Users className="h-8 w-8 text-muted-foreground" />
+                                        </div>
+                                        <p className="text-muted-foreground mb-4">
                                             还没有识别的角色
                                             <br />
-                                    请先完成故事解析
-                                </p>
-                                <Link href={`/projects/${projectId}/story`}>
-                                    <Button>返回故事输入</Button>
-                                </Link>
-                            </CardContent>
-                        </Card>
-                    ) : (
+                                            请先完成故事解析
+                                        </p>
+                                        <Link href={`/projects/${projectId}/story`}>
+                                            <Button>返回故事输入</Button>
+                                        </Link>
+                                    </CardContent>
+                                </Card>
+                            ) : (
                                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                                     {characters.map((character: any) => {
                                         const hasImage = !!character.referenceImage?.imageUrl;
@@ -331,9 +331,9 @@ export default function CharactersPage({ params }: CharactersPageProps) {
                                                 <div className="absolute top-3 right-3 z-10">
                                                     {isConfirmed ? (
                                                         <Badge className="bg-green-500 text-white">
-                                                                    <Check className="h-3 w-3 mr-1" />
-                                                                    已确认
-                                                                </Badge>
+                                                            <Check className="h-3 w-3 mr-1" />
+                                                            已确认
+                                                        </Badge>
                                                     ) : hasImage ? (
                                                         <Badge variant="outline" className="bg-yellow-500/10 text-yellow-700 dark:text-yellow-400 border-yellow-500/30">
                                                             待确认
@@ -348,23 +348,23 @@ export default function CharactersPage({ params }: CharactersPageProps) {
                                                             <div className="text-center">
                                                                 <Loader2 className="h-12 w-12 animate-spin text-primary mx-auto mb-3" />
                                                                 <p className="text-sm text-muted-foreground">生成中...</p>
-                                                </div>
-                                            </div>
+                                                            </div>
+                                                        </div>
                                                     ) : hasImage ? (
                                                         character.referenceImage.thumbnailUrl ? (
-                                                                    <>
-                                                        <img
-                                                            src={character.referenceImage.thumbnailUrl}
-                                                            alt={character.name}
-                                                            className="w-full h-full object-contain"
-                                                        />
-                                                                        <button
-                                                                onClick={() => setExpandedImage(character.id)}
-                                                                className="absolute inset-0 bg-black/0 hover:bg-black/20 transition-colors flex items-center justify-center opacity-0 hover:opacity-100 group"
-                                                            >
-                                                                <Maximize2 className="h-8 w-8 text-white opacity-0 group-hover:opacity-100 transition-opacity" />
-                                                                        </button>
-                                                                    </>
+                                                            <>
+                                                                <img
+                                                                    src={character.referenceImage.thumbnailUrl}
+                                                                    alt={character.name}
+                                                                    className="w-full h-full object-contain"
+                                                                />
+                                                                <button
+                                                                    onClick={() => setExpandedImage(character.id)}
+                                                                    className="absolute inset-0 bg-black/0 hover:bg-black/20 transition-colors flex items-center justify-center opacity-0 hover:opacity-100 group"
+                                                                >
+                                                                    <Maximize2 className="h-8 w-8 text-white opacity-0 group-hover:opacity-100 transition-opacity" />
+                                                                </button>
+                                                            </>
                                                         ) : (
                                                             <div className="absolute inset-0 flex items-center justify-center bg-muted/50">
                                                                 <div className="text-center p-6">
@@ -388,7 +388,7 @@ export default function CharactersPage({ params }: CharactersPageProps) {
                                                                 <div className="h-16 w-16 rounded-full bg-muted flex items-center justify-center mx-auto mb-3">
                                                                     <Wand2 className="h-8 w-8 text-muted-foreground" />
                                                                 </div>
-                                                                        <p className="text-sm text-muted-foreground">生成角色标准形象</p>
+                                                                <p className="text-sm text-muted-foreground">生成角色标准形象</p>
                                                             </div>
                                                         </div>
                                                     )}
@@ -446,28 +446,28 @@ export default function CharactersPage({ params }: CharactersPageProps) {
                                                                 </div>
                                                             </div>
                                                         )}
-                                                </div>
+                                                    </div>
 
                                                     {/* Action Buttons */}
                                                     <div className="flex gap-2 pt-2">
-                                                    <Button
-                                                        variant="outline"
-                                                        className="flex-1"
-                                                        onClick={() => handleGenerateReference(character.id)}
+                                                        <Button
+                                                            variant="outline"
+                                                            className="flex-1"
+                                                            onClick={() => handleGenerateReference(character.id)}
                                                             disabled={isGenerating}
                                                             size="sm"
-                                                    >
+                                                        >
                                                             {isGenerating ? (
-                                                            <>
+                                                                <>
                                                                     <Loader2 className="mr-2 h-3 w-3 animate-spin" />
                                                                     生成中
-                                                            </>
-                                                        ) : (
-                                                            <>
+                                                                </>
+                                                            ) : (
+                                                                <>
                                                                     <Wand2 className="mr-2 h-3 w-3" />
                                                                     {hasImage ? "重新生成" : "生成"}
-                                                            </>
-                                                        )}
+                                                                </>
+                                                            )}
                                                         </Button>
                                                         {hasImage && !isConfirmed && (
                                                             <Button
@@ -477,14 +477,14 @@ export default function CharactersPage({ params }: CharactersPageProps) {
                                                             >
                                                                 <Check className="mr-2 h-3 w-3" />
                                                                 确认
-                                                        </Button>
-                                                    )}
-                                                </div>
+                                                            </Button>
+                                                        )}
+                                                    </div>
                                                 </CardContent>
                                             </Card>
                                         );
                                     })}
-                                            </div>
+                                </div>
                             )}
 
                             {!allConfirmed && characters.length > 0 && (
@@ -507,8 +507,8 @@ export default function CharactersPage({ params }: CharactersPageProps) {
                                 return (
                                     <div
                                         className="fixed inset-0 z-50 bg-black/90 backdrop-blur-sm flex items-center justify-center p-4"
-                                    onClick={() => setExpandedImage(null)}
-                                >
+                                        onClick={() => setExpandedImage(null)}
+                                    >
                                         <button
                                             onClick={() => setExpandedImage(null)}
                                             className="absolute top-4 right-4 h-10 w-10 rounded-full bg-white/10 backdrop-blur-sm hover:bg-white/20 flex items-center justify-center transition-colors z-10"
@@ -522,8 +522,8 @@ export default function CharactersPage({ params }: CharactersPageProps) {
                                                         src={currentCharacter.referenceImage.imageUrl}
                                                         alt={currentCharacter.name}
                                                         className="max-w-full max-h-[90vh] object-contain rounded-lg shadow-2xl"
-                                                onClick={(e) => e.stopPropagation()}
-                                            />
+                                                        onClick={(e) => e.stopPropagation()}
+                                                    />
                                                     <div className="absolute bottom-4 left-1/2 -translate-x-1/2 bg-black/70 backdrop-blur-sm text-white px-4 py-2 rounded-lg text-sm">
                                                         {currentCharacter.name} - {currentIndex + 1} / {characters.length}
                                                     </div>
@@ -556,8 +556,8 @@ export default function CharactersPage({ params }: CharactersPageProps) {
                                 );
                             })()}
                         </PageContainer>
-                </div>
-            </main>
+                    </div>
+                </main>
             </div>
         </div>
     );

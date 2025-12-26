@@ -3,7 +3,7 @@
  * Shared by all AI-related modules
  */
 
-import { GoogleGenAI } from "@google/genai";
+import { GoogleGenAI, GenerateContentResponse } from "@google/genai";
 
 // ============================================================================
 // Types and Interfaces
@@ -15,6 +15,7 @@ export interface ModelConfig {
     imageGeneration: string;
     similarityCheck: string;
     comicModeDetection: string;
+    tts: string;
 }
 
 export interface ImageGenerationResult {
@@ -44,6 +45,7 @@ export const MODEL_CONFIG: ModelConfig = {
     imageGeneration: process.env.IMAGE_GEN_MODEL || DEFAULT_IMAGE_MODEL,
     similarityCheck: process.env.SIMILARITY_MODEL || DEFAULT_TEXT_MODEL,
     comicModeDetection: process.env.COMIC_MODE_DETECTION_MODEL || DEFAULT_TEXT_MODEL,
+    tts: process.env.TTS_MODEL || "models/gemini-2.5-pro-preview-tts",
 };
 
 // Legacy exports for backward compatibility
@@ -72,7 +74,7 @@ export const genAI = new GoogleGenAI({ apiKey: process.env.LLM_API_KEY || "" });
 /**
  * Extract image data from Gemini API response
  */
-export function extractImageFromResponse(response: any): ImageGenerationResult | null {
+export function extractImageFromResponse(response: GenerateContentResponse): ImageGenerationResult | null {
     if (!response.candidates?.[0]?.content?.parts) {
         return null;
     }

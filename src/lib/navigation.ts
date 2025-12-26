@@ -1,5 +1,3 @@
-import { BookText, Users, LayoutGrid, Download } from "lucide-react";
-
 export type IconName = "BookText" | "Users" | "LayoutGrid" | "Download";
 
 export interface EntityNavigationStep {
@@ -14,14 +12,12 @@ export interface EntityNavigationStep {
 export function getEntityNavigationSteps(
     projectId: string,
     project: {
-        story?: { scenes?: any[] } | null;
+        story?: { scenes?: unknown[] } | null;
         characters?: Array<{ referenceImage?: { isConfirmed: boolean } | null }>;
         panels?: Array<{ imageUrl?: string | null }>;
     } | null
 ): EntityNavigationStep[] {
     const hasStory = !!project?.story;
-    const hasScenes = (project?.story?.scenes?.length ?? 0) > 0;
-    const hasCharacters = (project?.characters?.length ?? 0) > 0;
     const hasConfirmedRefs = project?.characters?.some((c) => c.referenceImage?.isConfirmed) ?? false;
     const hasPanels = (project?.panels?.length ?? 0) > 0;
     const hasGeneratedPanels = project?.panels?.some((p) => p.imageUrl) ?? false;
@@ -44,8 +40,8 @@ export function getEntityNavigationSteps(
             status: hasConfirmedRefs
                 ? "completed"
                 : hasStory
-                  ? "current"
-                  : "disabled",
+                    ? "current"
+                    : "disabled",
         },
         {
             id: "panels",
@@ -56,10 +52,10 @@ export function getEntityNavigationSteps(
             status: hasGeneratedPanels
                 ? "completed"
                 : hasPanels
-                  ? "current"
-                  : hasConfirmedRefs
                     ? "current"
-                    : "disabled",
+                    : hasConfirmedRefs
+                        ? "current"
+                        : "disabled",
         },
         {
             id: "export",

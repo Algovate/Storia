@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import { Button, Card, CardContent, Badge } from "@/components/ui";
-import { Loader2, Wand2, RotateCcw, CheckCircle, XCircle, Clock } from "lucide-react";
+import { Loader2, Wand2, RotateCcw, CheckCircle, XCircle, Clock, Mic, Video as VideoIcon, Play, FileVideo } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Panel } from "@/types/project";
 import type { SubtitleType } from "@/types/subtitleTypes";
@@ -15,6 +15,8 @@ interface PanelGenerateCardProps {
     isGenerating: boolean;
     isRegenerating: boolean;
     onRegenerate: () => void;
+    onGenerateAudio?: () => Promise<void>;
+    onGenerateVideo?: () => Promise<void>;
     comicMode?: string; // "normal" | "action"
     subtitleType?: SubtitleType; // "all" | "dialogue" | "sfx" | "none"
 }
@@ -25,6 +27,8 @@ export function PanelGenerateCard({
     isGenerating,
     isRegenerating,
     onRegenerate,
+    onGenerateAudio,
+    onGenerateVideo,
     comicMode,
     subtitleType = "all",
 }: PanelGenerateCardProps) {
@@ -225,6 +229,59 @@ export function PanelGenerateCard({
                                 <Clock className="h-3 w-3 mr-1" />
                                 重新生成中
                             </Badge>
+                        )}
+                    </div>
+                )}
+
+                {/* Audio/Video Controls */}
+                {hasImage && !isGenerating && !isRegenerating && (
+                    <div className="flex items-center gap-2 pt-2 border-t mt-2">
+                        {/* Audio Control */}
+                        {panel.audioUrl ? (
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                className="h-7 text-xs px-2 flex-1"
+                                onClick={() => window.open(panel.audioUrl!, '_blank')}
+                            >
+                                <Play className="h-3 w-3 mr-1 text-blue-500" />
+                                播放旁白
+                            </Button>
+                        ) : (
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                className="h-7 text-xs px-2 flex-1"
+                                onClick={onGenerateAudio}
+                                disabled={!onGenerateAudio}
+                            >
+                                <Mic className="h-3 w-3 mr-1" />
+                                生成旁白
+                            </Button>
+                        )}
+
+                        {/* Video Control */}
+                        {panel.videoUrl ? (
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                className="h-7 text-xs px-2 flex-1"
+                                onClick={() => window.open(panel.videoUrl!, '_blank')}
+                            >
+                                <FileVideo className="h-3 w-3 mr-1 text-purple-500" />
+                                观看动画
+                            </Button>
+                        ) : (
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                className="h-7 text-xs px-2 flex-1"
+                                onClick={onGenerateVideo}
+                                disabled={!onGenerateVideo}
+                            >
+                                <VideoIcon className="h-3 w-3 mr-1" />
+                                生成动画
+                            </Button>
                         )}
                     </div>
                 )}

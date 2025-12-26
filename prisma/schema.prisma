@@ -88,6 +88,7 @@ model Character {
   colors      String  // Locked - JSON color palette
   personality String? // Not locked - reference only
   isMain      Boolean @default(false)
+  voiceId     String? // ID of the voice to use for this character
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
@@ -130,6 +131,12 @@ model Panel {
   sfxConfig       String?     // JSON: { text, style, position }
   cleanImageUrl   String?     // Original image without text/bubbles/effects (for video export)
   comicImageUrl   String?     // Final image with FX/SFX/dialogue bubbles (for comic display/export)
+  
+  // Audio/Video Generation
+  audioUrl        String?     // URL to the generated narration/dialogue audio
+  videoUrl        String?     // URL to the generated motion comic video
+  narration       String?     // Optional narration text if different from dialogue
+  
   createdAt       DateTime    @default(now())
   updatedAt       DateTime    @updatedAt
 

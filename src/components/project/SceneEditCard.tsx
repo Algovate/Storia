@@ -1,9 +1,7 @@
 "use client";
 
-import { useState } from "react";
 import { Button, Card, CardHeader, CardContent, Textarea, Input, Badge } from "@/components/ui";
 import { MapPin, Loader2, Save, Edit2, X, BookOpen } from "lucide-react";
-import { cn } from "@/lib/utils";
 import type { Scene } from "@/types/project";
 
 interface SceneEditCardProps {

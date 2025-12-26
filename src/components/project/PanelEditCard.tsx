@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+
 import { Button, Card, CardHeader, CardContent, Textarea, Input, Badge } from "@/components/ui";
 import { LayoutGrid, Loader2, Camera, MessageCircle, Heart, Save, Edit2, X } from "lucide-react";
 import { CAMERA_TYPES, EMOTIONS } from "@/lib/constants";
