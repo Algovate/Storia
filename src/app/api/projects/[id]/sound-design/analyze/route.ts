@@ -89,6 +89,8 @@ export async function POST(
                 ...suggested,
                 // Preserve existing voiceLine if manually set
                 voiceLine: existing?.voiceLine || suggested.voiceLine,
+                // Preserve existing narration if manually set
+                narration: existing?.narration || suggested.narration,
                 // Merge sound effects
                 soundEffects: [
                     ...(existing?.soundEffects || []),

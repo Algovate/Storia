@@ -126,7 +126,8 @@ ${storyText}
           "action": "动作描述",
           "emotion": "角色情绪",
           "cameraType": "镜头类型（close-up/medium/wide）",
-          "dialogue": "台词（可选）"
+          "dialogue": "角色台词（可选，如果是角色对话）",
+          "narration": "旁白文本（可选，如果是旁白场景）"
         }
       ]
     }
@@ -141,7 +142,8 @@ ${storyText}
 5. 根据故事描述推断角色的性别（gender）和年龄感（ageRange）
 6. 尝试从角色描述中提取职业（profession）和剧情定位（storyRole），用于声音特征生成
 7. 提取角色的性格特征（personality），用于声音个性化
-8. 只输出 JSON，不要其他解释`;
+8. 区分对话和旁白：如果分镜是角色对话，使用 dialogue 字段；如果是旁白/叙述性文字，使用 narration 字段。dialogue 和 narration 互斥，一个分镜只能有其中一个
+9. 只输出 JSON，不要其他解释`;
 
   const response = await genAI.models.generateContent({
     model: MODEL_CONFIG.storyParse,
@@ -342,7 +344,8 @@ export async function generatePanelImage(
   comicMode?: string,
   retryAttempt?: number,
   usePreviousPanel?: boolean,
-  aspectRatio?: string
+  aspectRatio?: string,
+  narration?: string | null
 ): Promise<ImageGenerationResult> {
   const shouldUsePreviousPanel = usePreviousPanel !== false && previousPanelData !== undefined;
 
@@ -355,7 +358,11 @@ Character: ${characterDescription}`;
   const effectiveCamera = actionSemantic?.camera || cameraType;
   if (effectiveCamera) prompt += `\nCamera angle: ${effectiveCamera}`;
 
-  if (dialogue) {
+  // Handle dialogue or narration
+  if (narration) {
+    // Narration scenes: focus on visual storytelling, may not need character speaking
+    prompt += `\nNarration context: "${narration}" (this is a narration panel - emphasize visual storytelling and atmosphere, character may be shown in context but not necessarily speaking)`;
+  } else if (dialogue) {
     prompt += `\nThe character is saying: "${dialogue}" (show appropriate facial expression, but DO NOT include any speech bubbles or text)`;
   }
 
@@ -364,6 +371,19 @@ Character: ${characterDescription}`;
 - Action category: ${actionSemantic.category}
 - Intensity: ${actionSemantic.intensity}
 - Dynamic composition: Emphasize movement and impact`;
+  }
+
+  // Enhance prompt based on character attributes in description
+  // The characterDescription already includes profession, storyRole, personality, and description
+  // Add contextual guidance based on these attributes
+  if (characterDescription.includes('Profession:')) {
+    prompt += `\n\nCharacter Context: Consider the character's profession when depicting their appearance, posture, and any relevant props or accessories.`;
+  }
+  if (characterDescription.includes('Story role:')) {
+    prompt += `\n\nNarrative Context: The character's story role should influence their visual presence and expression in the scene.`;
+  }
+  if (characterDescription.includes('Personality:')) {
+    prompt += `\n\nPersonality Expression: Reflect the character's personality in their facial expression, body language, and overall demeanor.`;
   }
 
   prompt += `\n\nStyle: Professional manga panel, clean lines, expressive. Maintain consistency with the reference character design.`;

@@ -85,8 +85,29 @@ export async function POST(
             return badRequestResponse("Failed to load main character reference image. Please check if the image file exists.");
         }
 
-        // Build character description
-        const characterDescription = `${mainCharacter.name}: ${mainCharacter.appearance}. Wearing ${mainCharacter.clothing}. Colors: ${mainCharacter.colors}`;
+        // Build enhanced character description with all available attributes
+        // This helps generate more contextually appropriate and character-consistent images
+        let characterDescription = `${mainCharacter.name}: ${mainCharacter.appearance}. Wearing ${mainCharacter.clothing}. Colors: ${mainCharacter.colors}`;
+        
+        // Add profession for contextual visual cues (e.g., warrior might have weapons, mage might have staff)
+        if (mainCharacter.profession) {
+            characterDescription += `. Profession: ${mainCharacter.profession}`;
+        }
+        
+        // Add story role for narrative context (e.g., protagonist might have more heroic presence)
+        if (mainCharacter.storyRole) {
+            characterDescription += `. Story role: ${mainCharacter.storyRole}`;
+        }
+        
+        // Add personality for expression and body language guidance
+        if (mainCharacter.personality) {
+            characterDescription += `. Personality: ${mainCharacter.personality}`;
+        }
+        
+        // Add description if available for additional context
+        if (mainCharacter.description) {
+            characterDescription += `. ${mainCharacter.description}`;
+        }
 
         // Get config
         const aspectRatio = project.aspectRatio || "16:9";

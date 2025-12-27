@@ -431,7 +431,8 @@ export async function processSinglePanel(
                 comicMode,
                 attempts,
                 usePreviousPanel,
-                aspectRatio
+                aspectRatio,
+                panel.narration // Pass narration for special handling
             );
 
             // Save image

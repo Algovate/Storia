@@ -112,6 +112,11 @@ export async function POST(
             });
 
             for (const panelData of sceneData.panels) {
+                // Ensure dialogue and narration are mutually exclusive
+                // If both exist, prefer dialogue (character speech takes precedence)
+                const dialogue = panelData.dialogue || null;
+                const narration = (!dialogue && panelData.narration) ? panelData.narration : null;
+                
                 await prisma.panel.create({
                     data: {
                         projectId,
@@ -120,7 +125,8 @@ export async function POST(
                         action: panelData.action,
                         emotion: panelData.emotion,
                         cameraType: panelData.cameraType,
-                        dialogue: panelData.dialogue,
+                        dialogue,
+                        narration,
                     },
                 });
             }
