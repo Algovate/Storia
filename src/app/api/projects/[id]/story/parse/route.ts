@@ -116,7 +116,7 @@ export async function POST(
                 // If both exist, prefer dialogue (character speech takes precedence)
                 const dialogue = panelData.dialogue || null;
                 const narration = (!dialogue && panelData.narration) ? panelData.narration : null;
-                
+
                 await prisma.panel.create({
                     data: {
                         projectId,
@@ -125,6 +125,8 @@ export async function POST(
                         action: panelData.action,
                         emotion: panelData.emotion,
                         cameraType: panelData.cameraType,
+                        cameraAngle: panelData.cameraAngle || "eye-level",
+                        rhythmTag: panelData.rhythmTag || "normal",
                         dialogue,
                         narration,
                     },

@@ -422,6 +422,7 @@ export async function processSinglePanel(
                 panel.action,
                 panel.emotion,
                 panel.cameraType,
+                panel.cameraAngle,
                 panel.dialogue,
                 characterDescription,
                 referenceImageData,

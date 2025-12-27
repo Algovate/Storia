@@ -17,6 +17,8 @@ const updatePanelSchema = z.object({
     action: z.string().optional(),
     emotion: z.enum(emotionValues as [string, ...string[]]).optional(),
     cameraType: z.enum(cameraTypeValues as [string, ...string[]]).optional(),
+    cameraAngle: z.enum(["eye-level", "high-angle", "low-angle", "dutch", "bird-eye", "worm-eye"]).optional().nullable(),
+    rhythmTag: z.enum(["slow", "normal", "fast", "dramatic", "pause"]).optional().nullable(),
     dialogue: z.string().optional(),
     order: z.number().optional(),
     // Video config fields
@@ -26,6 +28,10 @@ const updatePanelSchema = z.object({
     bgmMood: z.string().optional(),
     // Sound Design
     soundDesignSpec: z.string().optional().nullable(),
+    // Timeline Control (PRD 6.2)
+    timelineStart: z.number().optional().nullable(),
+    subtitleInTime: z.number().optional().nullable(),
+    subtitleOutTime: z.number().optional().nullable(),
 });
 
 // GET /api/projects/[id]/panels/[panelId] - Get panel details

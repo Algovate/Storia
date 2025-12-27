@@ -38,7 +38,7 @@ model Project {
   status            ProjectStatus @default(INIT)
   thumbnailUrl      String?       // Project thumbnail image URL
   thumbnailData     Bytes?        // Optional: store thumbnail data directly
-  comicMode         String        @default("normal") // "normal" or "action"
+  comicMode         String        @default("normal") // "normal" | "action" | "industrial" (PRD 6.2)
   aspectRatio       String        @default("16:9") // Aspect ratio for all panels in this project
   consistencyProfile String?      // JSON: consistency profile configuration
   fullMovieUrl      String?       // Pre-generated full movie URL
@@ -139,9 +139,11 @@ model Panel {
   sceneId         String?
   scene           Scene?      @relation(fields: [sceneId], references: [id])
   order           Int
-  cameraType      String?     // close-up, medium, wide, etc.
+  cameraType      String?     // 景别: close-up, medium, wide, etc. (PRD 6.2)
+  cameraAngle     String?     // 机位角度: eye-level, high-angle, low-angle, dutch, bird-eye, worm-eye (PRD 6.2)
   action          String      // What's happening in this panel
   emotion         String?     // Character emotional state
+  rhythmTag       String?     // 节奏标签: slow | normal | fast | dramatic | pause (PRD 6.2)
   dialogue        String?     // Speech bubble content
   imageUrl        String?     // Backward compatibility: main image URL
   imageData       Bytes?      // Store image data directly
@@ -169,6 +171,11 @@ model Panel {
   
   // Sound Design (新增)
   soundDesignSpec String?     // JSON: SoundDesignSpec { voiceLine?, soundEffects?, bgm? }
+  
+  // Timeline Control (PRD 6.2 - 时间轴精确控制)
+  timelineStart     Float?    // Panel start time in video timeline (seconds)
+  subtitleInTime    Float?    // Subtitle fade-in time relative to panel start (seconds)
+  subtitleOutTime   Float?    // Subtitle fade-out time relative to panel start (seconds)
   
   createdAt       DateTime    @default(now())
   updatedAt       DateTime    @updatedAt

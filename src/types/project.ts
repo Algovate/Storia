@@ -97,17 +97,17 @@ export interface SoundDesignSpec {
         voiceConfig?: VoiceConfig;  // 可覆盖角色的默认配置
         emotionOverride?: string;   // 当前Panel的情绪覆盖
     };
-    
+
     // 旁白配置
     narration?: {
         voiceConfig?: VoiceConfig;  // 旁白专用声音配置
         emotionOverride?: string;   // 旁白情绪（通常为 null 或 "calm"）
         volume?: number;            // 旁白音量（0-1，用于与BGM平衡）
     };
-    
+
     // 音效触发点
     soundEffects?: SoundEffectTrigger[];
-    
+
     // BGM 规划
     bgm?: BGMPlan;
 }
@@ -126,7 +126,7 @@ export interface BGMPlan {
     climaxPoint?: number;      // 高潮点（秒，相对于Panel开始）
     fadeIn?: boolean;          // 是否淡入
     fadeOut?: boolean;         // 是否淡出
-    
+
     // 旁白协调（可选）
     narrationAdjustment?: {
         volumeReduction?: number;  // 0-1，旁白期间音量降低比例（默认 0.3）
@@ -140,9 +140,11 @@ export interface Panel {
     projectId: string;
     sceneId: string | null;
     order: number;
-    cameraType: string | null;
+    cameraType: string | null;   // 景别 (PRD 6.2)
+    cameraAngle: string | null;  // 机位角度 (PRD 6.2)
     action: string;
     emotion: string | null;
+    rhythmTag: string | null;  // 节奏标签: slow | normal | fast | dramatic | pause (PRD 6.2)
     dialogue: string | null;
     imageUrl: string | null;
     status: PanelStatus;
@@ -169,6 +171,11 @@ export interface Panel {
 
     // Sound Design (新增)
     soundDesignSpec?: SoundDesignSpec | null; // JSON: SoundDesignSpec
+
+    // Timeline Control (PRD 6.2 - 时间轴精确控制)
+    timelineStart?: number | null;    // Panel start time in video timeline (seconds)
+    subtitleInTime?: number | null;   // Subtitle fade-in time relative to panel start (seconds)
+    subtitleOutTime?: number | null;  // Subtitle fade-out time relative to panel start (seconds)
 
     // Generation history
     generations?: GenerationHistory[];

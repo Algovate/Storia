@@ -14,33 +14,33 @@ import { calculateColorSimilarity } from "./imageAnalysis";
  * Extract error information from unknown error type
  */
 interface ErrorInfo {
-    code?: number;
-    message: string;
-    status?: number;
+  code?: number;
+  message: string;
+  status?: number;
 }
 
 function extractErrorInfo(error: unknown): ErrorInfo {
-    if (error instanceof Error) {
-        return {
-            message: error.message,
-        };
-    }
-    
-    const errorObj = error as { status?: number; code?: number; error?: { code?: number; message?: string }; message?: string };
+  if (error instanceof Error) {
     return {
-        code: errorObj?.status || errorObj?.code || errorObj?.error?.code,
-        status: errorObj?.status,
-        message: errorObj?.message || errorObj?.error?.message || String(error),
+      message: error.message,
     };
+  }
+
+  const errorObj = error as { status?: number; code?: number; error?: { code?: number; message?: string }; message?: string };
+  return {
+    code: errorObj?.status || errorObj?.code || errorObj?.error?.code,
+    status: errorObj?.status,
+    message: errorObj?.message || errorObj?.error?.message || String(error),
+  };
 }
 
 /**
  * Check if error is quota-related
  */
 function isQuotaError(errorInfo: ErrorInfo): boolean {
-    return errorInfo.code === 429 || 
-           errorInfo.message?.includes("quota") || 
-           errorInfo.message?.includes("RESOURCE_EXHAUSTED") || false;
+  return errorInfo.code === 429 ||
+    errorInfo.message?.includes("quota") ||
+    errorInfo.message?.includes("RESOURCE_EXHAUSTED") || false;
 }
 
 // Re-export config, types, and utilities
@@ -125,7 +125,9 @@ ${storyText}
         {
           "action": "动作描述",
           "emotion": "角色情绪",
-          "cameraType": "镜头类型（close-up/medium/wide）",
+          "cameraType": "景别（close-up/medium-close/medium/medium-wide/wide）",
+          "cameraAngle": "机位角度（eye-level/high-angle/low-angle/dutch/bird-eye，可选，默认eye-level）",
+          "rhythmTag": "节奏标签（slow/normal/fast/dramatic/pause）",
           "dialogue": "角色台词（可选，如果是角色对话）",
           "narration": "旁白文本（可选，如果是旁白场景）"
         }
@@ -143,7 +145,19 @@ ${storyText}
 6. 尝试从角色描述中提取职业（profession）和剧情定位（storyRole），用于声音特征生成
 7. 提取角色的性格特征（personality），用于声音个性化
 8. 区分对话和旁白：如果分镜是角色对话，使用 dialogue 字段；如果是旁白/叙述性文字，使用 narration 字段。dialogue 和 narration 互斥，一个分镜只能有其中一个
-9. 只输出 JSON，不要其他解释`;
+9. 为每个分镜标注节奏（rhythmTag）：
+   - slow: 情感沉淀、回忆、独白场景（推荐时长 7-10 秒）
+   - normal: 标准叙事、对话场景（推荐时长 4-6 秒）
+   - fast: 动作、追逐、紧张场景（推荐时长 2-3 秒）
+   - dramatic: 高潮、转折、揭示场景（推荐时长 5-8 秒）
+   - pause: 反应、过渡、静止画面（推荐时长 1-2 秒）
+10. 为有戏剧效果的分镜标注机位角度（cameraAngle）：
+    - high-angle（俯视）：角色弱小、被压迫
+    - low-angle（仰视）：角色强大、威严
+    - dutch（倾斜）：紧张、不安、追逐
+    - bird-eye（鸟瞰）：全局俯视、战场概览
+    - eye-level（默认）：标准平视
+11. 只输出 JSON，不要其他解释`;
 
   const response = await genAI.models.generateContent({
     model: MODEL_CONFIG.storyParse,
@@ -329,6 +343,7 @@ export async function generatePanelImage(
   action: string,
   emotion: string | null,
   cameraType: string | null,
+  cameraAngle: string | null,
   dialogue: string | null,
   characterDescription: string,
   referenceImageData?: string,
@@ -355,8 +370,26 @@ Character: ${characterDescription}`;
 
   if (emotion) prompt += `\nEmotion: ${emotion}`;
 
+  // Build camera description with shot type and angle
   const effectiveCamera = actionSemantic?.camera || cameraType;
-  if (effectiveCamera) prompt += `\nCamera angle: ${effectiveCamera}`;
+  const cameraAngleDescriptions: Record<string, string> = {
+    "eye-level": "eye level shot",
+    "high-angle": "high angle shot (looking down)",
+    "low-angle": "low angle shot (looking up, character appears powerful)",
+    "dutch": "dutch angle (tilted, creates tension)",
+    "bird-eye": "bird's eye view (looking straight down)",
+    "worm-eye": "worm's eye view (extreme low angle)",
+  };
+
+  let cameraPrompt = "";
+  if (effectiveCamera) {
+    cameraPrompt = `Camera: ${effectiveCamera}`;
+  }
+  if (cameraAngle && cameraAngle !== "eye-level") {
+    const angleDesc = cameraAngleDescriptions[cameraAngle] || cameraAngle;
+    cameraPrompt += cameraPrompt ? `, ${angleDesc}` : `Camera angle: ${angleDesc}`;
+  }
+  if (cameraPrompt) prompt += `\n${cameraPrompt}`;
 
   // Handle dialogue or narration
   if (narration) {
@@ -366,11 +399,21 @@ Character: ${characterDescription}`;
     prompt += `\nThe character is saying: "${dialogue}" (show appropriate facial expression, but DO NOT include any speech bubbles or text)`;
   }
 
+  // Mode-specific styling
   if (comicMode === "action" && actionSemantic) {
     prompt += `\n\nAction Comic Mode:
 - Action category: ${actionSemantic.category}
 - Intensity: ${actionSemantic.intensity}
 - Dynamic composition: Emphasize movement and impact`;
+  } else if (comicMode === "industrial") {
+    // Industrial mode: PRD 6.2 - 工业化/可读性优先，不追求插画精度
+    prompt += `\n\nIndustrial Comic Style (PRD 6.2 compliant):
+- Clean, simplified linework - prioritize readability over detail
+- Manga-style B&W or light color palette, avoid complex shading
+- Clear silhouettes and high contrast for quick scanning
+- Minimal background detail - focus on character action
+- Production-ready, storyboard-grade quality
+- Consistent visual language suitable for rapid iteration`;
   }
 
   // Enhance prompt based on character attributes in description
@@ -386,7 +429,12 @@ Character: ${characterDescription}`;
     prompt += `\n\nPersonality Expression: Reflect the character's personality in their facial expression, body language, and overall demeanor.`;
   }
 
-  prompt += `\n\nStyle: Professional manga panel, clean lines, expressive. Maintain consistency with the reference character design.`;
+  // Style guidance based on mode
+  if (comicMode === "industrial") {
+    prompt += `\n\nStyle: Clean manga panel, simplified linework, high readability. B&W or light color only. Focus on clarity over artistic detail.`;
+  } else {
+    prompt += `\n\nStyle: Professional manga panel, clean lines, expressive. Maintain consistency with the reference character design.`;
+  }
 
   if (sceneReferenceImageData) {
     prompt += `\nIMPORTANT: Use the provided scene reference image for the background/environment. Adapt the angle/perspective as needed for the shot, but keep the architectural/environmental details consistent.`;
@@ -462,7 +510,7 @@ Return ONLY a number between 0.0 and 1.0 representing the character similarity s
   let visionScore = 0.5; // Conservative fallback below normal mode threshold (0.75)
   let visionCalculationFailed = false;
   let visionError: SimilarityResult["visionError"] | undefined = undefined;
-  
+
   try {
     const response = await genAI.models.generateContent({
       model: MODEL_CONFIG.similarityCheck,
@@ -483,7 +531,7 @@ Return ONLY a number between 0.0 and 1.0 representing the character similarity s
   } catch (error: unknown) {
     visionCalculationFailed = true;
     const errorInfo = extractErrorInfo(error);
-    
+
     if (isQuotaError(errorInfo)) {
       visionError = {
         type: "quota_exceeded",
@@ -508,7 +556,7 @@ Return ONLY a number between 0.0 and 1.0 representing the character similarity s
   let colorScore = 0.5;
   let colorCalculationFailed = false;
   let colorError: SimilarityResult["colorError"] | undefined = undefined;
-  
+
   try {
     colorScore = await calculateColorSimilarity(image1Data, image2Data);
   } catch (error: unknown) {
