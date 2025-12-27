@@ -10,6 +10,7 @@ import {
     notFoundResponse,
     noContentResponse,
 } from "@/lib/apiUtils";
+import { transformCharacters } from "@/lib/characterUtils";
 
 const updateProjectSchema = z.object({
     name: z.string().min(1).max(100).optional(),
@@ -61,7 +62,13 @@ export async function GET(
             return notFoundResponse("Project");
         }
 
-        return successResponse(project);
+        // Transform characters to parse voiceConfig
+        const transformedProject = {
+            ...project,
+            characters: transformCharacters(project.characters),
+        };
+
+        return successResponse(transformedProject);
     } catch (error) {
         return handleApiError(error, "fetch project");
     }

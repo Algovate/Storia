@@ -19,4 +19,15 @@ export { QuickExportBar } from "./QuickExportBar";
 export { CharacterGrid } from "./CharacterGrid";
 export { SceneList } from "./SceneList";
 export { SmartVideoConfigDialog } from "./SmartVideoConfigDialog";
+export { StoryEditorToolbar } from "./StoryEditorToolbar";
+export { StoryEditor } from "./StoryEditor";
+export { SmartAssistant } from "./SmartAssistant";
+export { CharacterSidebar } from "./CharacterSidebar";
+export { SceneSidebar } from "./SceneSidebar";
+export { SidebarHeader } from "./SidebarHeader";
+export { Sidebar } from "./Sidebar";
+export { EmptyState } from "./EmptyState";
+export { ContinueButton } from "./ContinueButton";
+export { StoryPreview } from "./StoryPreview";
+export { CharacterImageModal } from "./CharacterImageModal";
 

@@ -1,0 +1,54 @@
+flowchart LR
+  %% ============ Nodes ============
+  U["创作者/运营"] --> ST["Storia<br/>漫画分镜内容引擎"]
+
+  %% Storia core deliverables
+  ST --> D1[("制品：Story<br/>剧情大纲/结构/情绪曲线")]
+  ST --> D2[("制品：Character Set<br/>角色设定/音线设计")]
+  ST --> D3[("制品：Panel Storyboard<br/>漫画分镜图序列+台词/独白")]
+  ST --> D4[("制品：Sound Design<br/>音效点/SFX提示+BGM规划")]
+  ST --> RS[("制品：RenderSpec<br/>静态漫时间轴规范")]
+  ST --> SS[("制品：ShotSpec<br/>动画镜头结构规范")]
+
+  %% Static comic path (MVP)
+  RS --> RENDER["Storia 静态漫渲染器<br/>(合成/非创作)"]
+  D3 --> RENDER
+  D4 --> RENDER
+  RENDER --> MP4[("产物：静态漫 MP4<br/>可预览/可发布")]
+
+  %% Static comic structure export
+  RS --> PKG[("产物：静态漫工程包<br/>Panels + SRT + RenderSpec.json")]
+  D3 --> PKG
+  D4 --> PKG
+
+  %% Editing layer
+  MP4 --> CAP["剪映/CapCut<br/>后期剪辑/特效/字幕微调"]
+  PKG --> CAP
+  CAP --> FINAL[("产物：最终发布视频")]
+
+  %% Video generation engine layer (engine-agnostic)
+  SS --> ENG_HINT[("可选：VideoGen Hint<br/>图生视频/镜头运动/一致性参数")]
+  ENG_HINT --> JIM["即梦<br/>视频生成引擎"]
+  ENG_HINT --> SORA["Sora<br/>视频生成引擎"]
+  ENG_HINT --> VEO["Veo<br/>视频生成引擎"]
+
+  %% Generated clips to editing
+  JIM --> CLIP[("产物：生成视频片段")]
+  SORA --> CLIP
+  VEO --> CLIP
+  CLIP --> CAP
+
+  %% Publishing
+  FINAL --> RF["红果平台<br/>发布/分发/推荐"]
+
+  %% Notes / Grouping
+  subgraph EngineLayer["视频生成引擎层（同一层级）"]
+    JIM
+    SORA
+    VEO
+  end
+
+  subgraph OutputModes["静态漫双输出（MVP）"]
+    MP4
+    PKG
+  end

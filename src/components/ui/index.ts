@@ -4,6 +4,7 @@ export { Input } from "./Input";
 export { Textarea } from "./Textarea";
 export { Badge } from "./Badge";
 export { Skeleton } from "./Skeleton";
+export { LoadingSpinner } from "./LoadingSpinner";
 export { ToastContainer, useToast } from "./Toast";
 export { ConfirmDialog } from "./ConfirmDialog";
 export { Tabs, TabsContent, TabsList, TabsTrigger } from "./Tabs";

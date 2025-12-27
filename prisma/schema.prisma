@@ -104,7 +104,10 @@ model Character {
   colors      String  // Locked - JSON color palette
   personality String? // Not locked - reference only
   isMain      Boolean @default(false)
-  voiceId     String? // ID of the voice to use for this character
+  gender      String? // Gender: "male", "female", "other"
+  ageRange    String? // Age range: "child", "teen", "adult", "elder"
+  voiceId     String? // Deprecated: use voiceConfig instead, kept for backward compatibility
+  voiceConfig String? // JSON: VoiceConfig { voiceId, timbre?, speed?, emotionVariation?, speechHabits? }
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 

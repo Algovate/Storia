@@ -5,6 +5,7 @@ import ffmpegInstaller from '@ffmpeg-installer/ffmpeg';
 import { Readable } from 'stream';
 import { GenerateContentConfig } from '@google/genai';
 import { genAI, MODEL_CONFIG } from './geminiConfig';
+import { VoiceConfig } from '@/types/project';
 
 // Set ffmpeg path
 ffmpeg.setFfmpegPath(ffmpegInstaller.path);
@@ -32,10 +33,25 @@ const VOICE_MAPPING: Record<string, string> = {
 
 /**
  * Generates speech from text using Gemini AI.
+ * 
+ * @param text - Text to convert to speech
+ * @param voiceConfigOrId - VoiceConfig object or legacy voiceId string
+ * @param outputFilename - Output filename for the audio file
+ * @param outputDir - Output directory for the audio file
  */
-export async function generateSpeech(text: string, voiceId: string, outputFilename: string, outputDir: string): Promise<string> {
+export async function generateSpeech(
+    text: string, 
+    voiceConfigOrId: VoiceConfig | string, 
+    outputFilename: string, 
+    outputDir: string
+): Promise<string> {
     const fullPath = path.join(process.cwd(), outputDir, outputFilename);
     const audioUrl = `/${path.relative(path.join(process.cwd(), 'public'), fullPath)}`;
+
+    // Extract voiceId from VoiceConfig or use string directly (backward compatibility)
+    const voiceId = typeof voiceConfigOrId === 'string' 
+        ? voiceConfigOrId 
+        : voiceConfigOrId.voiceId;
 
     // Resolve voice ID (handle legacy or default)
     let selectedVoice = VOICE_MAPPING[voiceId] || voiceId;
@@ -43,6 +59,9 @@ export async function generateSpeech(text: string, voiceId: string, outputFilena
     if (!VOICES.some(v => v.id === selectedVoice)) {
         selectedVoice = "Puck";
     }
+
+    // Note: voiceConfig is available for future use if TTS API supports additional parameters
+    // Currently only voiceId (voiceName) is used
 
     // Create directory if not exists
     if (!fs.existsSync(path.join(process.cwd(), outputDir))) {
@@ -68,6 +87,11 @@ export async function generateSpeech(text: string, voiceId: string, outputFilena
                 }
             }
         };
+
+        // Note: Gemini TTS API currently only supports voice selection (voiceName)
+        // Speed, timbre, and emotion variation are not directly supported by the API
+        // These are stored for future use or client-side processing (e.g., speech habits)
+        // If the API adds support for these parameters in the future, they can be added here
 
         const response = await genAI.models.generateContent({
             model: MODEL_CONFIG.tts,

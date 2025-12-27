@@ -10,6 +10,7 @@ import {
     notFoundResponse,
     errorResponse,
 } from "@/lib/apiUtils";
+import { transformCharacters } from "@/lib/characterUtils";
 
 const parseStorySchema = z.object({
     rawText: z.string().min(10, "故事内容至少需要10个字符"),
@@ -70,6 +71,8 @@ export async function POST(
                 appearance: string;
                 clothing: string;
                 colors: string[] | string;
+                gender?: string;
+                ageRange?: string;
             }, index: number) =>
                 prisma.character.create({
                     data: {
@@ -80,6 +83,8 @@ export async function POST(
                         clothing: char.clothing,
                         colors: Array.isArray(char.colors) ? char.colors.join(", ") : (char.colors || ""),
                         isMain: index === 0,
+                        gender: char.gender || null,
+                        ageRange: char.ageRange || null,
                     },
                 })
             )
@@ -136,7 +141,7 @@ export async function POST(
 
         return successResponse({
             story: completeStory,
-            characters,
+            characters: transformCharacters(characters),
             message: `成功解析 ${parsedData.scenes.length} 个场景，${panelOrder} 个分镜`,
         });
     } catch (error) {

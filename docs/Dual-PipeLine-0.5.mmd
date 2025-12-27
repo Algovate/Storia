@@ -1,0 +1,79 @@
+flowchart LR
+  %% =========================
+  %% Actors / Platforms
+  %% =========================
+  U["创作者/运营"]:::actor
+  RF["红果平台"]:::platform
+  ST["Storia<br/>漫画内容引擎"]:::core
+  CAP["剪映/CapCut<br/>后期编辑"]:::tool
+
+  %% Video generation engines (same layer)
+  JIM["即梦<br/>视频生成引擎"]:::engine
+  SORA["Sora<br/>视频生成引擎"]:::engine
+  VEO["Veo<br/>视频生成引擎"]:::engine
+
+  %% =========================
+  %% Reverse pipeline: Hongguo -> Storia (Curation / IP)
+  %% =========================
+  RF -->|"内容线索/热门内容/潜力IP"| INTAKE["内容引入与筛选<br/>(Curation)"]:::module
+  U -->|"人工筛选/标签/运营策略"| INTAKE
+
+  INTAKE --> SC[("制品：SourceContent<br/>原始剧本/视频引用/主题")]:::artifact
+  INTAKE --> IP[("制品：IPProfile<br/>角色/世界观/受众画像")]:::artifact
+  INTAKE --> ADAPT["结构化改编<br/>(结构重建)"]:::module
+
+  ADAPT --> STORY[("制品：AdaptedStory<br/>剧情结构/冲突/情绪曲线")]:::artifact
+  ADAPT --> CHAR[("制品：Character Set<br/>角色设定/音线设计")]:::artifact
+
+  %% =========================
+  %% Forward pipeline: Storia production
+  %% =========================
+  U -->|"创意/Prompt/题材约束"| ST
+  STORY --> ST
+  CHAR --> ST
+
+  ST --> PANEL[("制品：Panel Storyboard<br/>漫画分镜图+台词/独白")]:::artifact
+  ST --> SD[("制品：Sound Design<br/>音效点+BGM规划+音线")]:::artifact
+
+  %% --- Static comic dual outputs ---
+  ST --> RS[("制品：RenderSpec<br/>静态漫时间轴")]:::artifact
+  PANEL --> RS
+  SD --> RS
+
+  RS --> RENDER["静态漫自身渲染器<br/>(合成/非创作)"]:::module
+  RENDER --> MP4[("产物：静态漫MP4<br/>可预览/可发布")]:::artifact
+
+  RS --> PKG[("产物：静态漫工程包<br/>Panels+SRT+RenderSpec.json")]:::artifact
+
+  %% --- Animation structure output (no rendering) ---
+  ST --> SS[("制品：ShotSpec<br/>镜头结构/动作描述/对白节奏")]:::artifact
+  SS -->|"结构输出(JSON/CSV)"| OUT_ANIM["动漫结构导出"]:::module
+
+  %% --- Optional: engine hints for video generation engines ---
+  SS --> HINT[("制品：VideoGen Hint<br/>图生视频/镜头运动/一致性参数")]:::artifact
+  HINT --> JIM
+  HINT --> SORA
+  HINT --> VEO
+  JIM --> CLIP[("产物：生成视频片段")]:::artifact
+  SORA --> CLIP
+  VEO --> CLIP
+
+  %% =========================
+  %% Post-production and publish
+  %% =========================
+  MP4 --> CAP
+  PKG --> CAP
+  CLIP --> CAP
+  CAP --> FINAL[("产物：最终发布视频")]:::artifact
+  FINAL --> RF
+
+  %% =========================
+  %% Styling
+  %% =========================
+  classDef core fill:#1f2937,stroke:#111827,color:#fff;
+  classDef platform fill:#0ea5e9,stroke:#0284c7,color:#fff;
+  classDef tool fill:#22c55e,stroke:#16a34a,color:#fff;
+  classDef engine fill:#a855f7,stroke:#7e22ce,color:#fff;
+  classDef module fill:#f59e0b,stroke:#d97706,color:#111827;
+  classDef artifact fill:#e5e7eb,stroke:#9ca3af,color:#111827;
+  classDef actor fill:#94a3b8,stroke:#64748b,color:#111827;

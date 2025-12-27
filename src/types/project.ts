@@ -42,6 +42,14 @@ export interface SceneReferenceImage {
     isConfirmed: boolean;
 }
 
+export interface VoiceConfig {
+    voiceId: string;           // 基础音色ID（保持兼容）
+    timbre?: 'light' | 'thick'; // 音色（轻/厚）
+    speed?: 'slow' | 'normal' | 'fast'; // 语速
+    emotionVariation?: boolean; // 是否支持情绪变化
+    speechHabits?: string;     // 说话习惯描述（如：喜欢用"嗯"开头）
+}
+
 export interface Character {
     id: string;
     projectId: string;
@@ -52,6 +60,10 @@ export interface Character {
     colors: string;
     personality: string | null;
     isMain: boolean;
+    gender?: string | null;     // "male" | "female" | "other"
+    ageRange?: string | null;   // "child" | "teen" | "adult" | "elder"
+    voiceId?: string | null;    // Deprecated: use voiceConfig instead
+    voiceConfig?: VoiceConfig | null; // JSON parsed VoiceConfig
     referenceImage?: ReferenceImage | null;
 }
 

@@ -8,6 +8,7 @@ import {
     ChevronDown, ChevronUp, Edit2, Save, X, Eye, Mic
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import type { Character, VoiceConfig } from "@/types/project";
 
 // ============================================================================
 // Types
@@ -21,22 +22,6 @@ const VOICES = [
     { id: "Fenrir", name: "Fenrir", gender: "male" },
     { id: "Aoede", name: "Aoede", gender: "female" },
 ] as const;
-
-interface Character {
-    id: string;
-    name: string;
-    description?: string;
-    appearance?: string;
-    clothing?: string;
-    colors?: string;
-    isMain?: boolean;
-    voiceId?: string;
-    referenceImage?: {
-        imageUrl?: string;
-        thumbnailUrl?: string;
-        isConfirmed?: boolean;
-    } | null;
-}
 
 interface CharacterGridProps {
     characters: Character[];
@@ -90,31 +75,53 @@ function CharacterCard({
     onUpdate,
 }: CharacterCardProps) {
     const [isEditing, setIsEditing] = useState(false);
+    
+    // Initialize voiceConfig from character, or create from voiceId for backward compatibility
+    const initialVoiceConfig: VoiceConfig = character.voiceConfig || 
+        (character.voiceId ? { voiceId: character.voiceId } : { voiceId: "Puck" });
+    
     const [editData, setEditData] = useState({
         name: character.name,
         description: character.description || "",
         appearance: character.appearance || "",
         clothing: character.clothing || "",
         colors: character.colors || "",
-        voiceId: character.voiceId || "",
+        gender: character.gender || "",
+        ageRange: character.ageRange || "",
+        voiceConfig: initialVoiceConfig,
     });
 
     const hasImage = !!character.referenceImage?.imageUrl;
     const isConfirmed = character.referenceImage?.isConfirmed;
 
     const handleSave = () => {
-        onUpdate?.(editData);
+        // Convert voiceConfig to the format expected by API
+        const updates: Partial<Character> = {
+            name: editData.name,
+            description: editData.description || null,
+            appearance: editData.appearance,
+            clothing: editData.clothing,
+            colors: editData.colors,
+            gender: editData.gender || null,
+            ageRange: editData.ageRange || null,
+            voiceConfig: editData.voiceConfig,
+        };
+        onUpdate?.(updates);
         setIsEditing(false);
     };
 
     const handleCancel = () => {
+        const initialVoiceConfig: VoiceConfig = character.voiceConfig || 
+            (character.voiceId ? { voiceId: character.voiceId } : { voiceId: "Puck" });
         setEditData({
             name: character.name,
-            description: character.description || "",
+            description: character.description ?? "",
             appearance: character.appearance || "",
             clothing: character.clothing || "",
             colors: character.colors || "",
-            voiceId: character.voiceId || "",
+            gender: character.gender ?? "",
+            ageRange: character.ageRange ?? "",
+            voiceConfig: initialVoiceConfig,
         });
         setIsEditing(false);
     };
@@ -173,10 +180,10 @@ function CharacterCard({
                                 主角
                             </Badge>
                         )}
-                        {character.voiceId && (
+                        {(character.voiceConfig?.voiceId || character.voiceId) && (
                             <Badge variant="secondary" className="h-4 px-1.5 text-[9px] bg-purple-500/10 text-purple-600 border-purple-500/30">
                                 <Mic className="h-2.5 w-2.5 mr-0.5" />
-                                {VOICES.find(v => v.id === character.voiceId)?.name || character.voiceId}
+                                {VOICES.find(v => v.id === (character.voiceConfig?.voiceId || character.voiceId))?.name || (character.voiceConfig?.voiceId || character.voiceId)}
                             </Badge>
                         )}
                     </div>
@@ -288,19 +295,130 @@ function CharacterCard({
                                 />
                             </div>
                             <div>
-                                <label className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">配音</label>
+                                <label className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">性别</label>
                                 <select
-                                    value={editData.voiceId}
-                                    onChange={(e) => setEditData({ ...editData, voiceId: e.target.value })}
+                                    value={editData.gender}
+                                    onChange={(e) => setEditData({ ...editData, gender: e.target.value })}
                                     className="flex h-8 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 mt-1"
                                 >
-                                    <option value="">默认 (Puck)</option>
-                                    {VOICES.map(voice => (
-                                        <option key={voice.id} value={voice.id}>
-                                            {voice.name} ({voice.gender === 'male' ? '男' : '女'})
-                                        </option>
-                                    ))}
+                                    <option value="">未设置</option>
+                                    <option value="male">男</option>
+                                    <option value="female">女</option>
+                                    <option value="other">其他</option>
                                 </select>
+                            </div>
+                            <div>
+                                <label className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">年龄感</label>
+                                <select
+                                    value={editData.ageRange}
+                                    onChange={(e) => setEditData({ ...editData, ageRange: e.target.value })}
+                                    className="flex h-8 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 mt-1"
+                                >
+                                    <option value="">未设置</option>
+                                    <option value="child">儿童</option>
+                                    <option value="teen">青少年</option>
+                                    <option value="adult">成人</option>
+                                    <option value="elder">老年</option>
+                                </select>
+                            </div>
+                            
+                            {/* Voice Configuration Section */}
+                            <div className="pt-2 border-t">
+                                <label className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider mb-2 block">音线配置</label>
+                                
+                                <div className="space-y-2">
+                                    <div>
+                                        <label className="text-[10px] text-muted-foreground">基础音色</label>
+                                        <select
+                                            value={editData.voiceConfig.voiceId}
+                                            onChange={(e) => setEditData({ 
+                                                ...editData, 
+                                                voiceConfig: { ...editData.voiceConfig, voiceId: e.target.value }
+                                            })}
+                                            className="flex h-8 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 mt-1"
+                                        >
+                                            {VOICES.map(voice => (
+                                                <option key={voice.id} value={voice.id}>
+                                                    {voice.name} ({voice.gender === 'male' ? '男' : '女'})
+                                                </option>
+                                            ))}
+                                        </select>
+                                    </div>
+                                    
+                                    <div>
+                                        <label className="text-[10px] text-muted-foreground">音色</label>
+                                        <select
+                                            value={editData.voiceConfig.timbre || ""}
+                                            onChange={(e) => setEditData({ 
+                                                ...editData, 
+                                                voiceConfig: { 
+                                                    ...editData.voiceConfig, 
+                                                    timbre: e.target.value ? (e.target.value as 'light' | 'thick') : undefined 
+                                                }
+                                            })}
+                                            className="flex h-8 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 mt-1"
+                                        >
+                                            <option value="">默认</option>
+                                            <option value="light">轻</option>
+                                            <option value="thick">厚</option>
+                                        </select>
+                                    </div>
+                                    
+                                    <div>
+                                        <label className="text-[10px] text-muted-foreground">语速</label>
+                                        <select
+                                            value={editData.voiceConfig.speed || ""}
+                                            onChange={(e) => setEditData({ 
+                                                ...editData, 
+                                                voiceConfig: { 
+                                                    ...editData.voiceConfig, 
+                                                    speed: e.target.value ? (e.target.value as 'slow' | 'normal' | 'fast') : undefined 
+                                                }
+                                            })}
+                                            className="flex h-8 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 mt-1"
+                                        >
+                                            <option value="">默认 (normal)</option>
+                                            <option value="slow">慢</option>
+                                            <option value="normal">中</option>
+                                            <option value="fast">快</option>
+                                        </select>
+                                    </div>
+                                    
+                                    <div className="flex items-center gap-2">
+                                        <input
+                                            type="checkbox"
+                                            id="emotionVariation"
+                                            checked={editData.voiceConfig.emotionVariation || false}
+                                            onChange={(e) => setEditData({ 
+                                                ...editData, 
+                                                voiceConfig: { 
+                                                    ...editData.voiceConfig, 
+                                                    emotionVariation: e.target.checked 
+                                                }
+                                            })}
+                                            className="h-4 w-4 rounded border-gray-300"
+                                        />
+                                        <label htmlFor="emotionVariation" className="text-[10px] text-muted-foreground">
+                                            支持情绪变化
+                                        </label>
+                                    </div>
+                                    
+                                    <div>
+                                        <label className="text-[10px] text-muted-foreground">说话习惯</label>
+                                        <Input
+                                            value={editData.voiceConfig.speechHabits || ""}
+                                            onChange={(e) => setEditData({ 
+                                                ...editData, 
+                                                voiceConfig: { 
+                                                    ...editData.voiceConfig, 
+                                                    speechHabits: e.target.value || undefined 
+                                                }
+                                            })}
+                                            className="h-8 text-sm mt-1"
+                                            placeholder="如：喜欢用'嗯'开头"
+                                        />
+                                    </div>
+                                </div>
                             </div>
                             <div className="flex gap-2 pt-2">
                                 <Button size="sm" variant="outline" onClick={handleCancel} className="flex-1">
@@ -339,13 +457,50 @@ function CharacterCard({
                                     <p className="text-sm text-foreground mt-1">{character.colors}</p>
                                 </div>
                             )}
-                            {character.voiceId && (
+                            {character.gender && (
+                                <div>
+                                    <label className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">性别</label>
+                                    <p className="text-sm text-foreground mt-1">
+                                        {character.gender === 'male' ? '男' : character.gender === 'female' ? '女' : '其他'}
+                                    </p>
+                                </div>
+                            )}
+                            {character.ageRange && (
+                                <div>
+                                    <label className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">年龄感</label>
+                                    <p className="text-sm text-foreground mt-1">
+                                        {character.ageRange === 'child' ? '儿童' : 
+                                         character.ageRange === 'teen' ? '青少年' : 
+                                         character.ageRange === 'adult' ? '成人' : 
+                                         character.ageRange === 'elder' ? '老年' : character.ageRange}
+                                    </p>
+                                </div>
+                            )}
+                            {(character.voiceConfig?.voiceId || character.voiceId) && (
                                 <div>
                                     <label className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">配音</label>
-                                    <p className="text-sm text-foreground mt-1">
-                                        {VOICES.find(v => v.id === character.voiceId)?.name || character.voiceId}
-                                        {VOICES.find(v => v.id === character.voiceId)?.gender === 'male' ? ' (男)' : ' (女)'}
-                                    </p>
+                                    <div className="text-sm text-foreground mt-1 space-y-1">
+                                        <p>
+                                            {VOICES.find(v => v.id === (character.voiceConfig?.voiceId || character.voiceId))?.name || (character.voiceConfig?.voiceId || character.voiceId)}
+                                            {VOICES.find(v => v.id === (character.voiceConfig?.voiceId || character.voiceId))?.gender === 'male' ? ' (男)' : ' (女)'}
+                                        </p>
+                                        {character.voiceConfig && (
+                                            <div className="text-xs text-muted-foreground space-y-0.5">
+                                                {character.voiceConfig.timbre && (
+                                                    <p>音色: {character.voiceConfig.timbre === 'light' ? '轻' : '厚'}</p>
+                                                )}
+                                                {character.voiceConfig.speed && (
+                                                    <p>语速: {character.voiceConfig.speed === 'slow' ? '慢' : character.voiceConfig.speed === 'fast' ? '快' : '中'}</p>
+                                                )}
+                                                {character.voiceConfig.emotionVariation && (
+                                                    <p>支持情绪变化</p>
+                                                )}
+                                                {character.voiceConfig.speechHabits && (
+                                                    <p>说话习惯: {character.voiceConfig.speechHabits}</p>
+                                                )}
+                                            </div>
+                                        )}
+                                    </div>
                                 </div>
                             )}
                             {onUpdate && (

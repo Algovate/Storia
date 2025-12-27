@@ -3,6 +3,8 @@ import prisma from "@/lib/db";
 import { generateSpeech, VOICES } from "@/lib/audio";
 import { getProjectId, handleApiError, successResponse, notFoundResponse, badRequestResponse } from "@/lib/apiUtils";
 import { validateSpeakableText } from "@/lib/ttsUtils";
+import { VoiceConfig } from "@/types/project";
+import { parseVoiceConfig } from "@/lib/characterUtils";
 import { z } from "zod";
 import path from "path";
 
@@ -57,6 +59,7 @@ export async function POST(
 
         // Determine voice: Use provided -> Character's voice -> Default
         let selectedVoiceId = voiceId;
+        let selectedVoiceConfig: VoiceConfig | null = null;
 
         if (!selectedVoiceId) {
             // Try to detect character from speaker name
@@ -65,8 +68,14 @@ export async function POST(
             if (match) {
                 const speakerName = match[1].trim();
                 const character = panel.project.characters.find(c => c.name === speakerName);
-                if (character?.voiceId) {
-                    selectedVoiceId = character.voiceId;
+                if (character) {
+                    // Use voiceConfig if available, otherwise fall back to voiceId
+                    selectedVoiceConfig = parseVoiceConfig(character.voiceConfig, character.voiceId);
+                    if (selectedVoiceConfig?.voiceId) {
+                        selectedVoiceId = selectedVoiceConfig.voiceId;
+                    } else if (character.voiceId) {
+                        selectedVoiceId = character.voiceId;
+                    }
                 }
             }
         }
@@ -74,17 +83,35 @@ export async function POST(
         // Fallback to default if still no voice selected
         if (!selectedVoiceId) {
             selectedVoiceId = "Puck";
+            selectedVoiceConfig = { voiceId: "Puck" };
+        } else if (!selectedVoiceConfig) {
+            selectedVoiceConfig = { voiceId: selectedVoiceId };
         }
 
         // Validate voice ID exists
         if (!VOICES.some(v => v.id === selectedVoiceId)) {
             selectedVoiceId = "Puck";
+            selectedVoiceConfig = { voiceId: "Puck" };
+        }
+
+        // Apply speech habits if configured
+        let processedText = textToSpeak!;
+        if (selectedVoiceConfig?.speechHabits) {
+            // Apply speech habits as a simple prefix/suffix for now
+            // More sophisticated processing could be added later
+            // For example, if speechHabits contains "喜欢用'嗯'开头", prepend it
+            if (selectedVoiceConfig.speechHabits.includes('开头')) {
+                const prefix = selectedVoiceConfig.speechHabits.match(/['"]([^'"]+)['"]/)?.[1] || '';
+                if (prefix && !processedText.startsWith(prefix)) {
+                    processedText = `${prefix}，${processedText}`;
+                }
+            }
         }
 
         const filename = `audio_${panelId}_${Date.now()}.mp3`;
         const outputDir = path.join("public", "audio", projectId);
 
-        const audioUrl = await generateSpeech(textToSpeak!, selectedVoiceId, filename, outputDir);
+        const audioUrl = await generateSpeech(processedText, selectedVoiceConfig, filename, outputDir);
 
         // Update Panel
         await prisma.panel.update({

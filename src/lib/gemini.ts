@@ -71,7 +71,9 @@ ${storyText}
       "description": "角色简介",
       "appearance": "外貌描述（发型、眼睛、脸型等）",
       "clothing": "服装描述",
-      "colors": "主要颜色（如：金色头发，蓝色眼睛，白色衣服）"
+      "colors": "主要颜色（如：金色头发，蓝色眼睛，白色衣服）",
+      "gender": "性别（male/female/other，根据描述推断）",
+      "ageRange": "年龄感（child/teen/adult/elder，根据描述推断）"
     }
   ],
   "scenes": [
@@ -96,7 +98,8 @@ ${storyText}
 2. 总分镜数控制在 10-20 格
 3. 保持叙事连贯性
 4. 识别主要角色（isMain: true）
-5. 只输出 JSON，不要其他解释`;
+5. 根据故事描述推断角色的性别（gender）和年龄感（ageRange）
+6. 只输出 JSON，不要其他解释`;
 
   const response = await genAI.models.generateContent({
     model: MODEL_CONFIG.storyParse,
