@@ -968,7 +968,9 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                             className="gap-1.5 h-8"
                                             title="AI智能调整视频参数"
                                         >
-                                            {isAnalyzingVideo ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Wand2 className="h-3.5 w-3.5" />}
+                                            <span className="flex items-center">
+                                                {isAnalyzingVideo ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Wand2 className="h-3.5 w-3.5" />}
+                                            </span>
                                             智能调参
                                         </Button>
 
