@@ -129,7 +129,7 @@ export function QuickExportBar({
                         ) : (
                             <Package className="h-3.5 w-3.5" />
                         )}
-                        PNG
+                        结构导出
                     </Button>
                 </div>
             </div>

@@ -111,7 +111,8 @@ export async function POST(
           project.panels as PanelData[],
           Number(width),
           Number(height),
-          projectId
+          projectId,
+          { description: project.description, thumbnailUrl: project.thumbnailUrl }
         );
         exportUrl = `/exports/${projectId}/${filename}`;
         break;

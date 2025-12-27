@@ -43,7 +43,8 @@ export async function createPanelsZip(
   panels?: PanelData[],
   width: number = 1024,
   height: number = 1024,
-  projectId?: string
+  projectId?: string,
+  projectDetails?: { description?: string | null; thumbnailUrl?: string | null }
 ): Promise<void> {
   ensureDirectoryExists(path.dirname(outputPath));
 
@@ -88,6 +89,21 @@ export async function createPanelsZip(
       archive.append(Buffer.from(soundDesign, "utf-8"), {
         name: `${projectName}/sound_design.json`,
       });
+    }
+  }
+
+  // Add publish_copy.txt (Story Abstract)
+  if (projectDetails?.description) {
+    archive.append(Buffer.from(projectDetails.description, "utf-8"), {
+      name: `${projectName}/publish_copy.txt`,
+    });
+  }
+
+  // Add cover.png (Thumbnail)
+  if (projectDetails?.thumbnailUrl) {
+    const thumbPath = path.join(process.cwd(), "public", projectDetails.thumbnailUrl);
+    if (fs.existsSync(thumbPath)) {
+      archive.file(thumbPath, { name: `${projectName}/cover.png` });
     }
   }
 
