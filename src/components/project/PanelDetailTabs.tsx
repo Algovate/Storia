@@ -98,7 +98,7 @@ export function PanelDetailTabs({
     const hasImage = !!(panel.imageUrl || panel.cleanImageUrl || panel.comicImageUrl);
     const hasAudio = !!panel.audioUrl;
     const hasVideo = !!panel.videoUrl;
-    
+
     // Helper: Check if panel can be manually approved
     const canManuallyApprove = panel.status === "REJECTED" && hasImage && !!onApprove;
 
@@ -240,11 +240,13 @@ export function PanelDetailTabs({
                                 size="sm"
                                 className="flex-1"
                             >
-                                {isRegenerating ? (
-                                    <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
-                                ) : (
-                                    <RotateCcw className="h-3.5 w-3.5 mr-1.5" />
-                                )}
+                                <span className="inline-flex items-center">
+                                    {isRegenerating ? (
+                                        <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
+                                    ) : (
+                                        <RotateCcw className="h-3.5 w-3.5 mr-1.5" />
+                                    )}
+                                </span>
                                 重新生成
                             </Button>
                             {onDelete && (
@@ -268,11 +270,13 @@ export function PanelDetailTabs({
                                 size="sm"
                                 className="w-full bg-green-600 hover:bg-green-700 text-white"
                             >
-                                {isSaving ? (
-                                    <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
-                                ) : (
-                                    <Save className="h-3.5 w-3.5 mr-1.5" />
-                                )}
+                                <span className="inline-flex items-center">
+                                    {isSaving ? (
+                                        <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
+                                    ) : (
+                                        <Save className="h-3.5 w-3.5 mr-1.5" />
+                                    )}
+                                </span>
                                 保存更改
                             </Button>
                         )}
@@ -335,11 +339,13 @@ export function PanelDetailTabs({
                                             size="sm"
                                             className="w-full"
                                         >
-                                            {isGeneratingAudio ? (
-                                                <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
-                                            ) : (
-                                                <Wand2 className="h-3.5 w-3.5 mr-1.5" />
-                                            )}
+                                            <span className="inline-flex items-center">
+                                                {isGeneratingAudio ? (
+                                                    <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
+                                                ) : (
+                                                    <Wand2 className="h-3.5 w-3.5 mr-1.5" />
+                                                )}
+                                            </span>
                                             {hasAudio ? "重新生成" : "生成配音"}
                                         </Button>
                                         {!panel.dialogue && (
@@ -380,11 +386,13 @@ export function PanelDetailTabs({
                                             size="sm"
                                             className="w-full"
                                         >
-                                            {isGeneratingVideo ? (
-                                                <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
-                                            ) : (
-                                                <Wand2 className="h-3.5 w-3.5 mr-1.5" />
-                                            )}
+                                            <span className="inline-flex items-center">
+                                                {isGeneratingVideo ? (
+                                                    <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
+                                                ) : (
+                                                    <Wand2 className="h-3.5 w-3.5 mr-1.5" />
+                                                )}
+                                            </span>
                                             {hasVideo ? "重新生成" : "生成视频"}
                                         </Button>
                                     </CardContent>
