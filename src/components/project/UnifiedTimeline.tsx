@@ -144,6 +144,7 @@ export function UnifiedTimeline({
                                     fill
                                     className="object-cover"
                                     sizes="96px"
+                                    priority={index === 0}
                                 />
                             ) : (
                                 <div className="absolute inset-0 flex items-center justify-center">

@@ -20,6 +20,7 @@ interface PanelGenerateCardProps {
     onGenerateVideo?: () => Promise<void>;
     comicMode?: string; // "normal" | "action"
     subtitleType?: SubtitleType; // "all" | "dialogue" | "sfx" | "none"
+    priority?: boolean; // Add priority for LCP optimization
 }
 
 export function PanelGenerateCard({
@@ -32,6 +33,7 @@ export function PanelGenerateCard({
     onGenerateVideo,
     comicMode,
     subtitleType = "all",
+    priority = false,
 }: PanelGenerateCardProps) {
     const hasImage = !!panel.imageUrl;
     const isActionMode = comicMode === "action";
@@ -206,6 +208,7 @@ export function PanelGenerateCard({
                             fill
                             className="object-cover"
                             sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+                            priority={priority}
                         />
                         <div className="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-colors" />
                         <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors flex items-center justify-center opacity-0 group-hover:opacity-100">

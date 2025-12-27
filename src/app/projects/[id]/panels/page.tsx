@@ -390,7 +390,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                 },
             };
             const serialized = serializeSoundDesignSpec(updatedSpec);
-            
+
             // Update local state
             setVideoConfigs((prev) => {
                 const newConfigs = new Map(prev);
@@ -1160,7 +1160,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                     {selectedPanel && (
                                         <div className="relative w-full h-full flex items-center justify-center">
                                             {selectedPanel.imageUrl ? (
-                                                <div className="relative h-[calc(100%-2rem)] w-[calc(100%-2rem)] max-w-[90%] max-h-[90%]">
+                                                <div className="relative h-[calc(100%-2rem)] w-[calc(100%-2rem)] max-w-[90%] max-h-[90%] min-h-[200px]">
                                                     <Image
                                                         src={selectedPanel.cleanImageUrl || selectedPanel.imageUrl}
                                                         alt={`Panel ${selectedPanelIndex + 1}`}
