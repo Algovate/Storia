@@ -239,7 +239,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
     async function handleStartGeneration() {
         setIsGenerating(true);
         try {
-            // Step 1: Generate all panel images
+            // Generate all panel images only (no auto audio/video)
             toastRef.current.info("开始生成分镜图片...");
             const res = await fetch(`/api/projects/${projectId}/panels/generate`, {
                 method: "POST",
@@ -254,61 +254,8 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                 return;
             }
 
-            // Poll for image generation completion
-            // Use existing polling mechanism - the useEffect will handle updates
-            // Just wait a bit and then trigger audio/video generation
-            // The existing polling in useEffect will update the panels
-            toastRef.current.success("开始批量生成漫画图片...");
-
-            // Wait for image generation to complete (polling is handled by existing useEffect)
-            // After a reasonable delay, check and generate audio/video
-            const checkAndGenerateAudioVideo = async () => {
-                // Wait a bit for initial generation to start
-                await new Promise(resolve => setTimeout(resolve, 10000)); // Wait 10 seconds
-
-                let attempts = 0;
-                const maxAttempts = 30; // Check for up to 5 minutes (30 * 10 seconds)
-
-                while (attempts < maxAttempts) {
-                    await new Promise(resolve => setTimeout(resolve, 10000)); // Check every 10 seconds
-                    attempts++;
-
-                    try {
-                        const projectRes = await fetch(`/api/projects/${projectId}`);
-                        if (projectRes.ok) {
-                            const projectData = await projectRes.json();
-                            const updatedPanels = projectData.panels || [];
-
-                            // Check if all panels have finished (not GENERATING or CHECKING)
-                            const noPanelsGenerating = !updatedPanels.some((p: Panel) =>
-                                p.status === "GENERATING" || p.status === "CHECKING"
-                            );
-
-                            // Check if we have at least some panels with images
-                            const hasGeneratedPanels = updatedPanels.some((p: Panel) => p.imageUrl);
-
-                            if (noPanelsGenerating && hasGeneratedPanels) {
-                                toastRef.current.success("分镜图片生成完成，开始生成配音和视频...");
-
-                                // Step 2: Auto-generate audio and video for all panels with images
-                                await handleBatchGenerateAudioVideo();
-                                setIsGenerating(false);
-                                return;
-                            }
-                        }
-                    } catch (error) {
-                        console.error("Error checking generation status:", error);
-                    }
-                }
-
-                // Timeout - generate audio/video for what we have
-                toastRef.current.warning("图片生成超时，为已生成的分镜继续生成配音和视频...");
-                await handleBatchGenerateAudioVideo();
-                setIsGenerating(false);
-            };
-
-            // Start checking in background
-            checkAndGenerateAudioVideo();
+            // The existing polling in useEffect will handle updates and set isGenerating to false when done
+            toastRef.current.success("开始批量生成漫画图片，完成后请手动生成音频和视频");
         } catch (error) {
             const errorMessage = error instanceof Error ? error.message : "生成过程中出现错误";
             toastRef.current.error(`生成失败: ${errorMessage}`);
@@ -382,7 +329,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
             }
 
             const data = await res.json();
-            
+
             // Refresh project data to get updated panel and project status
             const projectRes = await fetch(`/api/projects/${projectId}`);
             if (projectRes.ok) {
@@ -1027,6 +974,95 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                         >
                                             <TrashIcon className="h-3.5 w-3.5" />
                                             删除 ({selectedPanelIds.size})
+                                        </Button>
+                                        {/* Smart Video Config for selected panels */}
+                                        <Button
+                                            onClick={handleSmartVideoAdjust}
+                                            disabled={isAnalyzingVideo || selectedPanelIds.size === 0}
+                                            variant="outline"
+                                            size="sm"
+                                            className="gap-1.5 h-8"
+                                            title="AI智能调整视频参数"
+                                        >
+                                            {isAnalyzingVideo ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Wand2 className="h-3.5 w-3.5" />}
+                                            智能调参
+                                        </Button>
+                                        {/* Batch Generate Audio */}
+                                        <Button
+                                            onClick={async () => {
+                                                const selectedPanels = panels.filter((p) => selectedPanelIds.has(p.id) && p.imageUrl && isSpeakableText(p.dialogue || p.narration));
+                                                if (selectedPanels.length === 0) {
+                                                    toastRef.current.warning("所选分镜没有可生成音频的内容");
+                                                    return;
+                                                }
+                                                toastRef.current.info(`开始为 ${selectedPanels.length} 个分镜生成音频...`);
+                                                let successCount = 0;
+                                                for (const panel of selectedPanels) {
+                                                    try {
+                                                        const res = await fetch(`/api/projects/${projectId}/audio/generate`, {
+                                                            method: "POST",
+                                                            headers: { "Content-Type": "application/json" },
+                                                            body: JSON.stringify({ panelId: panel.id }),
+                                                        });
+                                                        if (res.ok) {
+                                                            const data = await res.json();
+                                                            setPanels((prev) => prev.map((p) => (p.id === panel.id ? { ...p, audioUrl: data.audioUrl } : p)));
+                                                            successCount++;
+                                                        }
+                                                    } catch (error) {
+                                                        console.error(`Failed to generate audio for panel ${panel.id}:`, error);
+                                                    }
+                                                }
+                                                toastRef.current.success(`音频生成完成：${successCount}/${selectedPanels.length} 成功`);
+                                                setSelectedPanelIds(new Set());
+                                            }}
+                                            disabled={isGenerating}
+                                            variant="outline"
+                                            size="sm"
+                                            className="gap-1.5 h-8"
+                                            title="批量生成音频"
+                                        >
+                                            <Music className="h-3.5 w-3.5" />
+                                            生成音频
+                                        </Button>
+                                        {/* Batch Generate Video */}
+                                        <Button
+                                            onClick={async () => {
+                                                const selectedPanels = panels.filter((p) => selectedPanelIds.has(p.id) && p.imageUrl);
+                                                if (selectedPanels.length === 0) {
+                                                    toastRef.current.warning("所选分镜没有图片，无法生成视频");
+                                                    return;
+                                                }
+                                                toastRef.current.info(`开始为 ${selectedPanels.length} 个分镜生成视频...`);
+                                                let successCount = 0;
+                                                for (const panel of selectedPanels) {
+                                                    try {
+                                                        const config = videoConfigs.get(panel.id);
+                                                        const res = await fetch(`/api/projects/${projectId}/video/generate`, {
+                                                            method: "POST",
+                                                            headers: { "Content-Type": "application/json" },
+                                                            body: JSON.stringify({ panelId: panel.id, duration: config?.duration || 5 }),
+                                                        });
+                                                        if (res.ok) {
+                                                            const data = await res.json();
+                                                            setPanels((prev) => prev.map((p) => (p.id === panel.id ? { ...p, videoUrl: data.videoUrl } : p)));
+                                                            successCount++;
+                                                        }
+                                                    } catch (error) {
+                                                        console.error(`Failed to generate video for panel ${panel.id}:`, error);
+                                                    }
+                                                }
+                                                toastRef.current.success(`视频生成完成：${successCount}/${selectedPanels.length} 成功`);
+                                                setSelectedPanelIds(new Set());
+                                            }}
+                                            disabled={isGenerating}
+                                            variant="outline"
+                                            size="sm"
+                                            className="gap-1.5 h-8"
+                                            title="批量生成视频"
+                                        >
+                                            <Video className="h-3.5 w-3.5" />
+                                            生成视频
                                         </Button>
                                     </>
                                 )}

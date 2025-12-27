@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Button, Textarea, Input, Badge } from "@/components/ui";
 import {
     Loader2, Check, Wand2, Zap, Users, Star,
-    ChevronDown, ChevronUp, Edit2, Save, X, Eye
+    ChevronDown, ChevronUp, Edit2, Save, X, Eye, Mic
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -171,6 +171,12 @@ function CharacterCard({
                             <Badge variant="secondary" className="h-4 px-1.5 text-[9px] bg-yellow-500/10 text-yellow-600 border-yellow-500/30">
                                 <Star className="h-2.5 w-2.5 mr-0.5" />
                                 主角
+                            </Badge>
+                        )}
+                        {character.voiceId && (
+                            <Badge variant="secondary" className="h-4 px-1.5 text-[9px] bg-purple-500/10 text-purple-600 border-purple-500/30">
+                                <Mic className="h-2.5 w-2.5 mr-0.5" />
+                                {VOICES.find(v => v.id === character.voiceId)?.name || character.voiceId}
                             </Badge>
                         )}
                     </div>
