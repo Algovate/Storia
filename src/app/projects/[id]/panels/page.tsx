@@ -164,14 +164,17 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                     setProject(data);
                     setOriginalPanels(JSON.parse(JSON.stringify(newPanels)));
 
-                    if (completedCount === newPanels.length && newPanels.length > 0) {
+                    if (!generatingPanel) {
                         setIsGenerating(false);
                         setCurrentGeneratingPanelOrder(null);
                         if (pollingIntervalRef.current) {
                             clearInterval(pollingIntervalRef.current);
                             pollingIntervalRef.current = null;
                         }
-                        toastRef.current.success(`所有分镜生成完成！共 ${newPanels.length} 个`);
+                        // Only show success message if we actually have new completed items
+                        if (completedCount > panels.filter(p => p.imageUrl || p.status === "APPROVED").length) {
+                            toastRef.current.success("生成任务结束");
+                        }
                     }
                 }
             } catch (err) {
@@ -737,7 +740,137 @@ export default function PanelsPage({ params }: PanelsPageProps) {
         }
     }
 
-    // Check if we have any generated content to decide on initial tab or button states
+    // Unified generation handler
+    async function handleBatchGenerate(type: 'image' | 'audio' | 'video', mode: 'fill' | 'force') {
+        // Determine target panels based on type and mode
+        let targetPanels: Panel[] = [];
+
+        // Base scope: All panels or Selected panels (if in batch mode and has selection)
+        const scope = (isBatchMode && selectedPanelIds.size > 0)
+            ? panels.filter(p => selectedPanelIds.has(p.id))
+            : panels;
+
+        switch (type) {
+            case 'image':
+                if (mode === 'fill') {
+                    // Fill: No image OR rejected/failed
+                    targetPanels = scope.filter(p => !p.imageUrl || p.status === 'REJECTED' || p.status === 'FAILED');
+                } else {
+                    // Force: All selected
+                    targetPanels = scope;
+                }
+                break;
+            case 'audio':
+                // Audio requires text and image
+                const audioCandidates = scope.filter(p => p.imageUrl && isSpeakableText(p.dialogue || p.narration));
+                if (mode === 'fill') {
+                    targetPanels = audioCandidates.filter(p => !p.audioUrl);
+                } else {
+                    targetPanels = audioCandidates;
+                }
+                break;
+            case 'video':
+                // Video requires image
+                const videoCandidates = scope.filter(p => p.imageUrl);
+                if (mode === 'fill') {
+                    targetPanels = videoCandidates.filter(p => !p.videoUrl);
+                } else {
+                    targetPanels = videoCandidates;
+                }
+                break;
+        }
+
+        if (targetPanels.length === 0) {
+            const typeNames = { image: "图片", audio: "音频", video: "视频" };
+            const actionName = mode === 'fill' ? "生成" : "重新生成";
+            toastRef.current.warning(`没有可${actionName}${typeNames[type]}的分镜`);
+            return;
+        }
+
+        // Set state
+        if (type === 'image') {
+            setIsGenerating(true);
+        } else {
+            setIsBatchOperating(true);
+            setBatchProgress({ current: 0, total: targetPanels.length, type: type === 'audio' ? "音频" : "视频", currentPanelOrder: 0 });
+        }
+
+        const typeNames = { image: "图片", audio: "音频", video: "视频" };
+        toastRef.current.info(`开始${mode === 'fill' ? "" : "重新"}生成 ${targetPanels.length} 个分镜${typeNames[type]}...`);
+
+        // Process loop
+        let successCount = 0;
+        for (let i = 0; i < targetPanels.length; i++) {
+            const panel = targetPanels[i];
+
+            if (type !== 'image') {
+                setBatchProgress({
+                    current: i + 1,
+                    total: targetPanels.length,
+                    type: type === 'audio' ? "音频" : "视频",
+                    currentPanelOrder: panel.order + 1
+                });
+            } else {
+                // For images, we track calling the API, but actual completion is tracked via polling
+                setCurrentGeneratingPanelOrder(panel.order + 1);
+            }
+
+            try {
+                let res;
+                if (type === 'image') {
+                    res = await fetch(`/api/projects/${projectId}/panels/generate`, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ panelId: panel.id }),
+                    });
+                } else if (type === 'audio') {
+                    res = await fetch(`/api/projects/${projectId}/audio/generate`, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ panelId: panel.id }),
+                    });
+                } else { // video
+                    const config = videoConfigs.get(panel.id);
+                    res = await fetch(`/api/projects/${projectId}/video/generate`, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ panelId: panel.id, duration: config?.duration || 5 }),
+                    });
+                }
+
+                if (res.ok) {
+                    // For audio/video, we get immediate result. For image, it's async (polling handles status update)
+                    if (type !== 'image') {
+                        const data = await res.json();
+                        setPanels((prev) => prev.map((p) => {
+                            if (p.id !== panel.id) return p;
+                            if (type === 'audio') return { ...p, audioUrl: data.audioUrl };
+                            if (type === 'video') return { ...p, videoUrl: data.videoUrl };
+                            return p;
+                        }));
+                        successCount++;
+                    } else {
+                        // Image generation initiated successfully
+                        successCount++;
+                    }
+                } else {
+                    console.error(`Failed to generate ${type} for panel ${panel.id}`);
+                }
+            } catch (error) {
+                console.error(`Failed to generate ${type} for panel ${panel.id}:`, error);
+            }
+        }
+
+        // Cleanup
+        if (type !== 'image') {
+            setIsBatchOperating(false);
+            setBatchProgress({ current: 0, total: 0, type: "", currentPanelOrder: 0 });
+            toastRef.current.success(`${type === 'audio' ? "音频" : "视频"}生成完成：${successCount}/${targetPanels.length} 成功`);
+        } else {
+            // For images, polling will handle the rest. Just show a start message.
+            toastRef.current.success(`已开始生成 ${targetPanels.length} 个分镜图片`);
+        }
+    }
 
     return (
         <div className="h-screen w-full bg-background flex flex-col overflow-hidden">
@@ -868,38 +1001,13 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                 {/* Action buttons - behavior depends on batch mode */}
                                 {panels.length > 0 && (
                                     <>
-                                        {/* Generate Images */}
+                                        {/* Generate Images (Fill) */}
                                         <Button
-                                            onClick={async () => {
-                                                const targetPanels = isBatchMode
-                                                    ? panels.filter((p) => selectedPanelIds.has(p.id) && !p.imageUrl)
-                                                    : panels.filter((p) => !p.imageUrl);
-                                                if (targetPanels.length === 0) {
-                                                    toastRef.current.warning(isBatchMode ? "所选分镜都已有图片" : "所有分镜都已有图片");
-                                                    return;
-                                                }
-                                                setIsGenerating(true);
-                                                toastRef.current.info(`开始为 ${targetPanels.length} 个分镜生成图片...`);
-                                                for (const panel of targetPanels) {
-                                                    try {
-                                                        const res = await fetch(`/api/projects/${projectId}/panels/generate`, {
-                                                            method: "POST",
-                                                            headers: { "Content-Type": "application/json" },
-                                                            body: JSON.stringify({ panelId: panel.id }),
-                                                        });
-                                                        if (!res.ok) {
-                                                            console.error(`Failed to generate panel ${panel.id}`);
-                                                        }
-                                                    } catch (error) {
-                                                        console.error(`Failed to generate panel ${panel.id}:`, error);
-                                                    }
-                                                }
-                                                toastRef.current.success(`已开始生成 ${targetPanels.length} 个分镜图片`);
-                                            }}
+                                            onClick={() => handleBatchGenerate('image', 'fill')}
                                             disabled={isGenerating || (isBatchMode && selectedPanelIds.size === 0)}
                                             size="sm"
                                             className="gap-1.5 h-8"
-                                            title={isBatchMode ? `为 ${selectedPanelIds.size} 个分镜生成图片` : "为所有分镜生成图片"}
+                                            title={isBatchMode ? `为 ${selectedPanelIds.size} 个分镜生成图片 (跳过已有)` : "为所有分镜生成图片 (跳过已有)"}
                                         >
                                             {isGenerating ? (
                                                 <>
@@ -929,46 +1037,14 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                             智能调参
                                         </Button>
 
-                                        {/* Generate Audio */}
+                                        {/* Generate Audio (Fill) */}
                                         <Button
-                                            onClick={async () => {
-                                                const targetPanels = isBatchMode
-                                                    ? panels.filter((p) => selectedPanelIds.has(p.id) && p.imageUrl && isSpeakableText(p.dialogue || p.narration))
-                                                    : panels.filter((p) => p.imageUrl && isSpeakableText(p.dialogue || p.narration));
-                                                if (targetPanels.length === 0) {
-                                                    toastRef.current.warning("没有可生成音频的分镜");
-                                                    return;
-                                                }
-                                                setIsBatchOperating(true);
-                                                setBatchProgress({ current: 0, total: targetPanels.length, type: "音频", currentPanelOrder: 0 });
-                                                let successCount = 0;
-                                                for (let i = 0; i < targetPanels.length; i++) {
-                                                    const panel = targetPanels[i];
-                                                    setBatchProgress({ current: i + 1, total: targetPanels.length, type: "音频", currentPanelOrder: panel.order + 1 });
-                                                    try {
-                                                        const res = await fetch(`/api/projects/${projectId}/audio/generate`, {
-                                                            method: "POST",
-                                                            headers: { "Content-Type": "application/json" },
-                                                            body: JSON.stringify({ panelId: panel.id }),
-                                                        });
-                                                        if (res.ok) {
-                                                            const data = await res.json();
-                                                            setPanels((prev) => prev.map((p) => (p.id === panel.id ? { ...p, audioUrl: data.audioUrl } : p)));
-                                                            successCount++;
-                                                        }
-                                                    } catch (error) {
-                                                        console.error(`Failed to generate audio for panel ${panel.id}:`, error);
-                                                    }
-                                                }
-                                                setIsBatchOperating(false);
-                                                setBatchProgress({ current: 0, total: 0, type: "", currentPanelOrder: 0 });
-                                                toastRef.current.success(`音频生成完成：${successCount}/${targetPanels.length} 成功`);
-                                            }}
+                                            onClick={() => handleBatchGenerate('audio', 'fill')}
                                             disabled={isGenerating || isBatchOperating || (isBatchMode && selectedPanelIds.size === 0)}
                                             variant="outline"
                                             size="sm"
                                             className="gap-1.5 h-8"
-                                            title={isBatchMode ? "批量生成音频" : "为所有分镜生成音频"}
+                                            title={isBatchMode ? "批量生成音频 (跳过已有)" : "为所有分镜生成音频 (跳过已有)"}
                                         >
                                             {isBatchOperating && batchProgress.type === "音频" ? (
                                                 <>
@@ -978,52 +1054,19 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                             ) : (
                                                 <>
                                                     <Music className="h-3.5 w-3.5" />
-                                                    生成音频{isBatchMode && selectedPanelIds.size < panels.length ? ` (${selectedPanelIds.size})` : ""}
+                                                    生成音频
                                                 </>
                                             )}
                                         </Button>
 
-                                        {/* Generate Video */}
+                                        {/* Generate Video (Fill) */}
                                         <Button
-                                            onClick={async () => {
-                                                const targetPanels = isBatchMode
-                                                    ? panels.filter((p) => selectedPanelIds.has(p.id) && p.imageUrl)
-                                                    : panels.filter((p) => p.imageUrl);
-                                                if (targetPanels.length === 0) {
-                                                    toastRef.current.warning("没有可生成视频的分镜");
-                                                    return;
-                                                }
-                                                setIsBatchOperating(true);
-                                                setBatchProgress({ current: 0, total: targetPanels.length, type: "视频", currentPanelOrder: 0 });
-                                                let successCount = 0;
-                                                for (let i = 0; i < targetPanels.length; i++) {
-                                                    const panel = targetPanels[i];
-                                                    setBatchProgress({ current: i + 1, total: targetPanels.length, type: "视频", currentPanelOrder: panel.order + 1 });
-                                                    try {
-                                                        const config = videoConfigs.get(panel.id);
-                                                        const res = await fetch(`/api/projects/${projectId}/video/generate`, {
-                                                            method: "POST",
-                                                            headers: { "Content-Type": "application/json" },
-                                                            body: JSON.stringify({ panelId: panel.id, duration: config?.duration || 5 }),
-                                                        });
-                                                        if (res.ok) {
-                                                            const data = await res.json();
-                                                            setPanels((prev) => prev.map((p) => (p.id === panel.id ? { ...p, videoUrl: data.videoUrl } : p)));
-                                                            successCount++;
-                                                        }
-                                                    } catch (error) {
-                                                        console.error(`Failed to generate video for panel ${panel.id}:`, error);
-                                                    }
-                                                }
-                                                setIsBatchOperating(false);
-                                                setBatchProgress({ current: 0, total: 0, type: "", currentPanelOrder: 0 });
-                                                toastRef.current.success(`视频生成完成：${successCount}/${targetPanels.length} 成功`);
-                                            }}
+                                            onClick={() => handleBatchGenerate('video', 'fill')}
                                             disabled={isGenerating || isBatchOperating || (isBatchMode && selectedPanelIds.size === 0)}
                                             variant="outline"
                                             size="sm"
                                             className="gap-1.5 h-8"
-                                            title={isBatchMode ? "批量生成视频" : "为所有分镜生成视频"}
+                                            title={isBatchMode ? "批量生成视频 (跳过已有)" : "为所有分镜生成视频 (跳过已有)"}
                                         >
                                             {isBatchOperating && batchProgress.type === "视频" ? (
                                                 <>
@@ -1033,7 +1076,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                             ) : (
                                                 <>
                                                     <Video className="h-3.5 w-3.5" />
-                                                    生成视频{isBatchMode && selectedPanelIds.size < panels.length ? ` (${selectedPanelIds.size})` : ""}
+                                                    生成视频
                                                 </>
                                             )}
                                         </Button>
@@ -1041,39 +1084,41 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                         {/* These only show in batch mode */}
                                         {isBatchMode && selectedPanelIds.size > 0 && (
                                             <>
-                                                {/* Regenerate Images */}
+                                                {/* Regenerate Buttons (Force Mode) */}
                                                 <Button
-                                                    onClick={async () => {
-                                                        const selectedPanels = panels.filter((p) => selectedPanelIds.has(p.id));
-                                                        for (const panel of selectedPanels) {
-                                                            try {
-                                                                const res = await fetch(`/api/projects/${projectId}/panels/generate`, {
-                                                                    method: "POST",
-                                                                    headers: { "Content-Type": "application/json" },
-                                                                    body: JSON.stringify({ panelId: panel.id }),
-                                                                });
-                                                                if (!res.ok) {
-                                                                    console.error(`Failed to regenerate panel ${panel.id}`);
-                                                                }
-                                                            } catch (error) {
-                                                                console.error(`Failed to regenerate panel ${panel.id}:`, error);
-                                                            }
-                                                        }
-                                                        toastRef.current.success(`已开始重新生成 ${selectedPanels.length} 个分镜`);
-                                                        const projectRes = await fetch(`/api/projects/${projectId}`);
-                                                        if (projectRes.ok) {
-                                                            const projectData = await projectRes.json();
-                                                            setPanels(projectData.panels || []);
-                                                        }
-                                                    }}
+                                                    onClick={() => handleBatchGenerate('image', 'force')}
                                                     disabled={isGenerating}
                                                     variant="outline"
                                                     size="sm"
                                                     className="gap-1.5 h-8"
-                                                    title={`重新生成 ${selectedPanelIds.size} 个分镜`}
+                                                    title={`重新生成 ${selectedPanelIds.size} 个分镜图片`}
                                                 >
                                                     <RotateCcw className="h-3.5 w-3.5" />
-                                                    重新生成 ({selectedPanelIds.size})
+                                                    重绘 ({selectedPanelIds.size})
+                                                </Button>
+
+                                                <Button
+                                                    onClick={() => handleBatchGenerate('audio', 'force')}
+                                                    disabled={isGenerating || isBatchOperating}
+                                                    variant="outline"
+                                                    size="sm"
+                                                    className="gap-1.5 h-8"
+                                                    title={`重新生成 ${selectedPanelIds.size} 个分镜音频`}
+                                                >
+                                                    <RotateCcw className="h-3.5 w-3.5" />
+                                                    重配音 ({selectedPanelIds.size})
+                                                </Button>
+
+                                                <Button
+                                                    onClick={() => handleBatchGenerate('video', 'force')}
+                                                    disabled={isGenerating || isBatchOperating}
+                                                    variant="outline"
+                                                    size="sm"
+                                                    className="gap-1.5 h-8"
+                                                    title={`重新生成 ${selectedPanelIds.size} 个分镜视频`}
+                                                >
+                                                    <RotateCcw className="h-3.5 w-3.5" />
+                                                    重制作 ({selectedPanelIds.size})
                                                 </Button>
                                                 {/* Delete */}
                                                 <Button
