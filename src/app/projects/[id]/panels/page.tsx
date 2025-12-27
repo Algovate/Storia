@@ -858,59 +858,74 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                     </Button>
                                 )}
 
-                                {/* Generation button */}
-                                <Button
-                                    onClick={handleStartGeneration}
-                                    disabled={isGenerating || panels.length === 0}
-                                    size="sm"
-                                    className="gap-1.5 h-8"
-                                >
-                                    {isGenerating ? (
-                                        <>
-                                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                                            {currentGeneratingPanelOrder ? `生成中 #${currentGeneratingPanelOrder}` : "生成中..."}
-                                        </>
-                                    ) : (
-                                        <>
-                                            <Wand2 className="h-3.5 w-3.5" />
-                                            一键生成全部
-                                        </>
-                                    )}
-                                </Button>
+                                {/* Batch mode toggle */}
+                                {panels.length > 0 && (
+                                    <Button
+                                        onClick={() => {
+                                            if (!isBatchMode) {
+                                                // Entering batch mode - select all by default
+                                                setIsBatchMode(true);
+                                                setSelectedPanelIds(new Set(panels.map(p => p.id)));
+                                            } else {
+                                                // Exiting batch mode
+                                                setIsBatchMode(false);
+                                                setSelectedPanelIds(new Set());
+                                            }
+                                        }}
+                                        variant={isBatchMode ? "default" : "outline"}
+                                        size="sm"
+                                        className="gap-1.5 h-8"
+                                        title={isBatchMode ? "退出批量模式" : "进入批量模式"}
+                                    >
+                                        {isBatchMode ? (
+                                            <>
+                                                <CheckSquare className="h-3.5 w-3.5" />
+                                                批量模式 ({selectedPanelIds.size}/{panels.length})
+                                            </>
+                                        ) : (
+                                            <>
+                                                <Square className="h-3.5 w-3.5" />
+                                                批量模式
+                                            </>
+                                        )}
+                                    </Button>
+                                )}
 
-                                {/* Batch selection toggle */}
-                                <Button
-                                    onClick={() => {
-                                        setIsBatchMode(!isBatchMode);
-                                        if (isBatchMode) {
-                                            setSelectedPanelIds(new Set());
-                                        }
-                                    }}
-                                    variant={isBatchMode ? "default" : "outline"}
-                                    size="sm"
-                                    className="gap-1.5 h-8"
-                                    title={isBatchMode ? "退出批量选择模式" : "进入批量选择模式"}
-                                >
-                                    {isBatchMode ? (
-                                        <>
-                                            <CheckSquare className="h-3.5 w-3.5" />
-                                            批量 ({selectedPanelIds.size})
-                                        </>
-                                    ) : (
-                                        <>
-                                            <Square className="h-3.5 w-3.5" />
-                                            批量
-                                        </>
-                                    )}
-                                </Button>
+                                {/* Batch mode: Select All / Deselect All */}
+                                {isBatchMode && (
+                                    <Button
+                                        onClick={() => {
+                                            if (selectedPanelIds.size === panels.length) {
+                                                setSelectedPanelIds(new Set());
+                                            } else {
+                                                setSelectedPanelIds(new Set(panels.map(p => p.id)));
+                                            }
+                                        }}
+                                        variant="outline"
+                                        size="sm"
+                                        className="gap-1.5 h-8"
+                                        title={selectedPanelIds.size === panels.length ? "取消全选" : "全选"}
+                                    >
+                                        {selectedPanelIds.size === panels.length ? "取消全选" : "全选"}
+                                    </Button>
+                                )}
 
-                                {/* Batch operations - only show in batch mode */}
-                                {isBatchMode && selectedPanelIds.size > 0 && (
+                                {/* Action buttons - behavior depends on batch mode */}
+                                {panels.length > 0 && (
                                     <>
+                                        {/* Generate Images */}
                                         <Button
                                             onClick={async () => {
-                                                const selectedPanels = panels.filter((p) => selectedPanelIds.has(p.id));
-                                                for (const panel of selectedPanels) {
+                                                const targetPanels = isBatchMode
+                                                    ? panels.filter((p) => selectedPanelIds.has(p.id) && !p.imageUrl)
+                                                    : panels.filter((p) => !p.imageUrl);
+                                                if (targetPanels.length === 0) {
+                                                    toastRef.current.warning(isBatchMode ? "所选分镜都已有图片" : "所有分镜都已有图片");
+                                                    return;
+                                                }
+                                                setIsGenerating(true);
+                                                toastRef.current.info(`开始为 ${targetPanels.length} 个分镜生成图片...`);
+                                                for (const panel of targetPanels) {
                                                     try {
                                                         const res = await fetch(`/api/projects/${projectId}/panels/generate`, {
                                                             method: "POST",
@@ -918,67 +933,36 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                                             body: JSON.stringify({ panelId: panel.id }),
                                                         });
                                                         if (!res.ok) {
-                                                            console.error(`Failed to regenerate panel ${panel.id}`);
+                                                            console.error(`Failed to generate panel ${panel.id}`);
                                                         }
                                                     } catch (error) {
-                                                        console.error(`Failed to regenerate panel ${panel.id}:`, error);
+                                                        console.error(`Failed to generate panel ${panel.id}:`, error);
                                                     }
                                                 }
-                                                toastRef.current.success(`已开始重新生成 ${selectedPanels.length} 个分镜`);
-                                                setSelectedPanelIds(new Set());
-                                                // Refresh
-                                                const projectRes = await fetch(`/api/projects/${projectId}`);
-                                                if (projectRes.ok) {
-                                                    const projectData = await projectRes.json();
-                                                    setPanels(projectData.panels || []);
-                                                }
+                                                toastRef.current.success(`已开始生成 ${targetPanels.length} 个分镜图片`);
                                             }}
-                                            disabled={isGenerating}
-                                            variant="outline"
+                                            disabled={isGenerating || (isBatchMode && selectedPanelIds.size === 0)}
                                             size="sm"
                                             className="gap-1.5 h-8"
-                                            title={`重新生成 ${selectedPanelIds.size} 个分镜`}
+                                            title={isBatchMode ? `为 ${selectedPanelIds.size} 个分镜生成图片` : "为所有分镜生成图片"}
                                         >
-                                            <RotateCcw className="h-3.5 w-3.5" />
-                                            重新生成 ({selectedPanelIds.size})
+                                            {isGenerating ? (
+                                                <>
+                                                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                                    {currentGeneratingPanelOrder ? `生成中 #${currentGeneratingPanelOrder}` : "生成中..."}
+                                                </>
+                                            ) : (
+                                                <>
+                                                    <ImageIcon className="h-3.5 w-3.5" />
+                                                    生成图片{isBatchMode && selectedPanelIds.size < panels.length ? ` (${selectedPanelIds.size})` : ""}
+                                                </>
+                                            )}
                                         </Button>
-                                        <Button
-                                            onClick={async () => {
-                                                if (!confirm(`确定要删除 ${selectedPanelIds.size} 个分镜吗？此操作无法撤销。`)) return;
-                                                for (const panelId of selectedPanelIds) {
-                                                    try {
-                                                        await fetch(`/api/projects/${projectId}/panels/${panelId}`, {
-                                                            method: "DELETE",
-                                                        });
-                                                    } catch (error) {
-                                                        console.error(`Failed to delete panel ${panelId}:`, error);
-                                                    }
-                                                }
-                                                toastRef.current.success(`已删除 ${selectedPanelIds.size} 个分镜`);
-                                                setSelectedPanelIds(new Set());
-                                                // Refresh
-                                                const projectRes = await fetch(`/api/projects/${projectId}`);
-                                                if (projectRes.ok) {
-                                                    const projectData = await projectRes.json();
-                                                    setProject(projectData);
-                                                    const updatedPanels = projectData.panels || [];
-                                                    setPanels(updatedPanels);
-                                                    setOriginalPanels(JSON.parse(JSON.stringify(updatedPanels)));
-                                                }
-                                            }}
-                                            disabled={isGenerating}
-                                            variant="outline"
-                                            size="sm"
-                                            className="gap-1.5 h-8 text-red-600 border-red-300 hover:bg-red-50"
-                                            title={`删除 ${selectedPanelIds.size} 个分镜`}
-                                        >
-                                            <TrashIcon className="h-3.5 w-3.5" />
-                                            删除 ({selectedPanelIds.size})
-                                        </Button>
-                                        {/* Smart Video Config for selected panels */}
+
+                                        {/* Smart Video Config */}
                                         <Button
                                             onClick={handleSmartVideoAdjust}
-                                            disabled={isAnalyzingVideo || selectedPanelIds.size === 0}
+                                            disabled={isAnalyzingVideo || (isBatchMode && selectedPanelIds.size === 0)}
                                             variant="outline"
                                             size="sm"
                                             className="gap-1.5 h-8"
@@ -987,17 +971,20 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                             {isAnalyzingVideo ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Wand2 className="h-3.5 w-3.5" />}
                                             智能调参
                                         </Button>
-                                        {/* Batch Generate Audio */}
+
+                                        {/* Generate Audio */}
                                         <Button
                                             onClick={async () => {
-                                                const selectedPanels = panels.filter((p) => selectedPanelIds.has(p.id) && p.imageUrl && isSpeakableText(p.dialogue || p.narration));
-                                                if (selectedPanels.length === 0) {
-                                                    toastRef.current.warning("所选分镜没有可生成音频的内容");
+                                                const targetPanels = isBatchMode
+                                                    ? panels.filter((p) => selectedPanelIds.has(p.id) && p.imageUrl && isSpeakableText(p.dialogue || p.narration))
+                                                    : panels.filter((p) => p.imageUrl && isSpeakableText(p.dialogue || p.narration));
+                                                if (targetPanels.length === 0) {
+                                                    toastRef.current.warning("没有可生成音频的分镜");
                                                     return;
                                                 }
-                                                toastRef.current.info(`开始为 ${selectedPanels.length} 个分镜生成音频...`);
+                                                toastRef.current.info(`开始为 ${targetPanels.length} 个分镜生成音频...`);
                                                 let successCount = 0;
-                                                for (const panel of selectedPanels) {
+                                                for (const panel of targetPanels) {
                                                     try {
                                                         const res = await fetch(`/api/projects/${projectId}/audio/generate`, {
                                                             method: "POST",
@@ -1013,29 +1000,31 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                                         console.error(`Failed to generate audio for panel ${panel.id}:`, error);
                                                     }
                                                 }
-                                                toastRef.current.success(`音频生成完成：${successCount}/${selectedPanels.length} 成功`);
-                                                setSelectedPanelIds(new Set());
+                                                toastRef.current.success(`音频生成完成：${successCount}/${targetPanels.length} 成功`);
                                             }}
-                                            disabled={isGenerating}
+                                            disabled={isGenerating || (isBatchMode && selectedPanelIds.size === 0)}
                                             variant="outline"
                                             size="sm"
                                             className="gap-1.5 h-8"
-                                            title="批量生成音频"
+                                            title={isBatchMode ? "批量生成音频" : "为所有分镜生成音频"}
                                         >
                                             <Music className="h-3.5 w-3.5" />
-                                            生成音频
+                                            生成音频{isBatchMode && selectedPanelIds.size < panels.length ? ` (${selectedPanelIds.size})` : ""}
                                         </Button>
-                                        {/* Batch Generate Video */}
+
+                                        {/* Generate Video */}
                                         <Button
                                             onClick={async () => {
-                                                const selectedPanels = panels.filter((p) => selectedPanelIds.has(p.id) && p.imageUrl);
-                                                if (selectedPanels.length === 0) {
-                                                    toastRef.current.warning("所选分镜没有图片，无法生成视频");
+                                                const targetPanels = isBatchMode
+                                                    ? panels.filter((p) => selectedPanelIds.has(p.id) && p.imageUrl)
+                                                    : panels.filter((p) => p.imageUrl);
+                                                if (targetPanels.length === 0) {
+                                                    toastRef.current.warning("没有可生成视频的分镜");
                                                     return;
                                                 }
-                                                toastRef.current.info(`开始为 ${selectedPanels.length} 个分镜生成视频...`);
+                                                toastRef.current.info(`开始为 ${targetPanels.length} 个分镜生成视频...`);
                                                 let successCount = 0;
-                                                for (const panel of selectedPanels) {
+                                                for (const panel of targetPanels) {
                                                     try {
                                                         const config = videoConfigs.get(panel.id);
                                                         const res = await fetch(`/api/projects/${projectId}/video/generate`, {
@@ -1052,18 +1041,90 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                                         console.error(`Failed to generate video for panel ${panel.id}:`, error);
                                                     }
                                                 }
-                                                toastRef.current.success(`视频生成完成：${successCount}/${selectedPanels.length} 成功`);
-                                                setSelectedPanelIds(new Set());
+                                                toastRef.current.success(`视频生成完成：${successCount}/${targetPanels.length} 成功`);
                                             }}
-                                            disabled={isGenerating}
+                                            disabled={isGenerating || (isBatchMode && selectedPanelIds.size === 0)}
                                             variant="outline"
                                             size="sm"
                                             className="gap-1.5 h-8"
-                                            title="批量生成视频"
+                                            title={isBatchMode ? "批量生成视频" : "为所有分镜生成视频"}
                                         >
                                             <Video className="h-3.5 w-3.5" />
-                                            生成视频
+                                            生成视频{isBatchMode && selectedPanelIds.size < panels.length ? ` (${selectedPanelIds.size})` : ""}
                                         </Button>
+
+                                        {/* These only show in batch mode */}
+                                        {isBatchMode && selectedPanelIds.size > 0 && (
+                                            <>
+                                                {/* Regenerate Images */}
+                                                <Button
+                                                    onClick={async () => {
+                                                        const selectedPanels = panels.filter((p) => selectedPanelIds.has(p.id));
+                                                        for (const panel of selectedPanels) {
+                                                            try {
+                                                                const res = await fetch(`/api/projects/${projectId}/panels/generate`, {
+                                                                    method: "POST",
+                                                                    headers: { "Content-Type": "application/json" },
+                                                                    body: JSON.stringify({ panelId: panel.id }),
+                                                                });
+                                                                if (!res.ok) {
+                                                                    console.error(`Failed to regenerate panel ${panel.id}`);
+                                                                }
+                                                            } catch (error) {
+                                                                console.error(`Failed to regenerate panel ${panel.id}:`, error);
+                                                            }
+                                                        }
+                                                        toastRef.current.success(`已开始重新生成 ${selectedPanels.length} 个分镜`);
+                                                        const projectRes = await fetch(`/api/projects/${projectId}`);
+                                                        if (projectRes.ok) {
+                                                            const projectData = await projectRes.json();
+                                                            setPanels(projectData.panels || []);
+                                                        }
+                                                    }}
+                                                    disabled={isGenerating}
+                                                    variant="outline"
+                                                    size="sm"
+                                                    className="gap-1.5 h-8"
+                                                    title={`重新生成 ${selectedPanelIds.size} 个分镜`}
+                                                >
+                                                    <RotateCcw className="h-3.5 w-3.5" />
+                                                    重新生成 ({selectedPanelIds.size})
+                                                </Button>
+                                                {/* Delete */}
+                                                <Button
+                                                    onClick={async () => {
+                                                        if (!confirm(`确定要删除 ${selectedPanelIds.size} 个分镜吗？此操作无法撤销。`)) return;
+                                                        for (const panelId of selectedPanelIds) {
+                                                            try {
+                                                                await fetch(`/api/projects/${projectId}/panels/${panelId}`, {
+                                                                    method: "DELETE",
+                                                                });
+                                                            } catch (error) {
+                                                                console.error(`Failed to delete panel ${panelId}:`, error);
+                                                            }
+                                                        }
+                                                        toastRef.current.success(`已删除 ${selectedPanelIds.size} 个分镜`);
+                                                        setSelectedPanelIds(new Set());
+                                                        const projectRes = await fetch(`/api/projects/${projectId}`);
+                                                        if (projectRes.ok) {
+                                                            const projectData = await projectRes.json();
+                                                            setProject(projectData);
+                                                            const updatedPanels = projectData.panels || [];
+                                                            setPanels(updatedPanels);
+                                                            setOriginalPanels(JSON.parse(JSON.stringify(updatedPanels)));
+                                                        }
+                                                    }}
+                                                    disabled={isGenerating}
+                                                    variant="outline"
+                                                    size="sm"
+                                                    className="gap-1.5 h-8 text-red-600 border-red-300 hover:bg-red-50"
+                                                    title={`删除 ${selectedPanelIds.size} 个分镜`}
+                                                >
+                                                    <TrashIcon className="h-3.5 w-3.5" />
+                                                    删除 ({selectedPanelIds.size})
+                                                </Button>
+                                            </>
+                                        )}
                                     </>
                                 )}
 
