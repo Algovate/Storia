@@ -98,6 +98,13 @@ export interface SoundDesignSpec {
         emotionOverride?: string;   // 当前Panel的情绪覆盖
     };
     
+    // 旁白配置
+    narration?: {
+        voiceConfig?: VoiceConfig;  // 旁白专用声音配置
+        emotionOverride?: string;   // 旁白情绪（通常为 null 或 "calm"）
+        volume?: number;            // 旁白音量（0-1，用于与BGM平衡）
+    };
+    
     // 音效触发点
     soundEffects?: SoundEffectTrigger[];
     
@@ -119,6 +126,13 @@ export interface BGMPlan {
     climaxPoint?: number;      // 高潮点（秒，相对于Panel开始）
     fadeIn?: boolean;          // 是否淡入
     fadeOut?: boolean;         // 是否淡出
+    
+    // 旁白协调（可选）
+    narrationAdjustment?: {
+        volumeReduction?: number;  // 0-1，旁白期间音量降低比例（默认 0.3）
+        fadeOutBeforeNarration?: boolean;  // 旁白前是否淡出（默认 true）
+        fadeInAfterNarration?: boolean;    // 旁白后是否淡入（默认 true）
+    };
 }
 
 export interface Panel {

@@ -220,12 +220,12 @@ export function PanelDetailTabs({
                             </div>
                         </div>
 
-                        {/* Dialogue - Compact with character count */}
+                        {/* Dialogue */}
                         <div>
                             <div className="flex items-center justify-between mb-1.5">
                                 <label className="text-xs font-medium text-muted-foreground flex items-center gap-1.5">
                                     <MessageCircle className="h-3 w-3" />
-                                    对话/旁白
+                                    对话
                                 </label>
                                 {(panel.dialogue?.length || 0) > 0 && (
                                     <span className="text-[10px] text-muted-foreground">
@@ -236,7 +236,28 @@ export function PanelDetailTabs({
                             <Textarea
                                 value={panel.dialogue || ""}
                                 onChange={(e) => onPanelChange("dialogue", e.target.value)}
-                                placeholder="添加对话或旁白..."
+                                placeholder="添加角色对话..."
+                                className="min-h-[50px] text-sm resize-none bg-muted/30 focus:bg-background transition-colors"
+                            />
+                        </div>
+
+                        {/* Narration */}
+                        <div>
+                            <div className="flex items-center justify-between mb-1.5">
+                                <label className="text-xs font-medium text-muted-foreground flex items-center gap-1.5">
+                                    <MessageCircle className="h-3 w-3" />
+                                    旁白
+                                </label>
+                                {(panel.narration?.length || 0) > 0 && (
+                                    <span className="text-[10px] text-muted-foreground">
+                                        {panel.narration?.length || 0} 字
+                                    </span>
+                                )}
+                            </div>
+                            <Textarea
+                                value={panel.narration || ""}
+                                onChange={(e) => onPanelChange("narration", e.target.value)}
+                                placeholder="添加旁白/解说..."
                                 className="min-h-[50px] text-sm resize-none bg-muted/30 focus:bg-background transition-colors"
                             />
                         </div>
@@ -358,9 +379,9 @@ export function PanelDetailTabs({
                                             </span>
                                             {hasAudio ? "重新生成" : "生成配音"}
                                         </Button>
-                                        {!panel.dialogue && (
+                                        {!panel.dialogue && !panel.narration && (
                                             <p className="text-xs text-muted-foreground mt-2">
-                                                需要添加对话/旁白才能生成配音
+                                                需要添加对话或旁白才能生成配音
                                             </p>
                                         )}
                                     </CardContent>

@@ -112,9 +112,13 @@ export async function POST(
                         actionSemantic: panel.actionSemantic,
                         videoDuration: panel.videoDuration || 5.0,
                         order: panel.order,
+                        narration: panel.narration,
+                        dialogue: panel.dialogue,
                     },
                     character || undefined,
-                    panel.scene?.mood || undefined
+                    panel.scene?.mood || undefined,
+                    project.comicMode || null,
+                    project.comicMode || null
                 );
 
                 const mergedSpec = mergeSoundDesignSpecs(existingSpec, newSpec);

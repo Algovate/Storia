@@ -5,6 +5,15 @@
  */
 
 import { VoiceConfig, Character } from '@/types/project';
+import {
+    EMOTION_PROMPT_MAP,
+    IDENTITY_MAP,
+    PROFESSION_VOICE_STYLE_MAP,
+    PERSONALITY_TRAIT_MAP,
+    STORY_ROLE_MAP,
+    findInMap,
+    findInMapBySubstring,
+} from './ttsPromptMappings';
 
 // ============================================================================
 // Type Definitions
@@ -19,221 +28,6 @@ export interface SpeakerInfo {
     voiceConfig: VoiceConfig;
     emotion?: string | null;
     character?: Character | null;
-}
-
-// ============================================================================
-// Constants - Emotion Mapping
-// ============================================================================
-
-/**
- * Maps common emotions (both English and Chinese) to natural language descriptions
- */
-const EMOTION_PROMPT_MAP: Readonly<Record<string, string>> = {
-    // Positive emotions
-    'excited': 'enthusiastically and energetically',
-    'happy': 'cheerfully and joyfully',
-    'joyful': 'joyfully and warmly',
-    'cheerful': 'cheerfully',
-    
-    // Negative emotions
-    'sad': 'slowly and somberly',
-    'sorrowful': 'sorrowfully and with sadness',
-    'angry': 'forcefully and with intensity',
-    'furious': 'fiercely and angrily',
-    
-    // Neutral/calm emotions
-    'calm': 'calmly and thoughtfully',
-    'peaceful': 'peacefully and gently',
-    'serious': 'seriously and solemnly',
-    'thoughtful': 'thoughtfully',
-    
-    // Dramatic emotions
-    'dramatic': 'dramatically',
-    'intense': 'intensely',
-    'mysterious': 'mysteriously and in a low voice',
-    'suspenseful': 'in a suspenseful and tense manner',
-    
-    // Surprise
-    'surprised': 'with surprise and astonishment',
-    'shocked': 'with shock and disbelief',
-    
-    // Fear
-    'fearful': 'fearfully and nervously',
-    'anxious': 'anxiously',
-    
-    // Chinese emotion labels (common in the system)
-    '兴奋': 'enthusiastically and energetically',
-    '开心': 'cheerfully and joyfully',
-    '悲伤': 'slowly and somberly',
-    '愤怒': 'forcefully and with intensity',
-    '平静': 'calmly and thoughtfully',
-    '严肃': 'seriously and solemnly',
-    '神秘': 'mysteriously and in a low voice',
-    '紧张': 'in a tense and nervous manner',
-    '惊讶': 'with surprise and astonishment',
-};
-
-// ============================================================================
-// Constants - Character Identity Mapping
-// ============================================================================
-
-/**
- * Maps gender and ageRange combinations to identity descriptions
- */
-const IDENTITY_MAP: Readonly<Record<string, string>> = {
-    'child-male': 'young boy',
-    'child-female': 'young girl',
-    'teen-male': 'teenage boy',
-    'teen-female': 'teenage girl',
-    'adult-male': 'adult male',
-    'adult-female': 'adult female',
-    'elder-male': 'elderly man',
-    'elder-female': 'elderly woman',
-};
-
-// ============================================================================
-// Constants - Profession Mapping
-// ============================================================================
-
-/**
- * Maps professions to voice style descriptions
- */
-const PROFESSION_VOICE_STYLE_MAP: Readonly<Record<string, string>> = {
-    // Chinese professions
-    '教师': 'speak in an authoritative and patient manner, as a teacher',
-    '老师': 'speak in an authoritative and patient manner, as a teacher',
-    '医生': 'speak professionally and calmly, as a doctor',
-    '战士': 'speak with strength and determination, as a warrior',
-    '魔法师': 'speak mysteriously and with wisdom, as a mage',
-    '法师': 'speak mysteriously and with wisdom, as a mage',
-    '商人': 'speak persuasively and smoothly, as a merchant',
-    '学生': 'speak with youthful energy, as a student',
-    '骑士': 'speak with honor and courage, as a knight',
-    '盗贼': 'speak slyly and quickly, as a thief',
-    '刺客': 'speak slyly and quickly, as a rogue',
-    
-    // English professions
-    'teacher': 'speak in an authoritative and patient manner, as a teacher',
-    'doctor': 'speak professionally and calmly, as a doctor',
-    'warrior': 'speak with strength and determination, as a warrior',
-    'mage': 'speak mysteriously and with wisdom, as a mage',
-    'wizard': 'speak mysteriously and with wisdom, as a wizard',
-    'merchant': 'speak persuasively and smoothly, as a merchant',
-    'student': 'speak with youthful energy, as a student',
-    'knight': 'speak with honor and courage, as a knight',
-    'thief': 'speak slyly and quickly, as a thief',
-    'rogue': 'speak slyly and quickly, as a rogue',
-    'guard': 'speak with authority and vigilance, as a guard',
-    'priest': 'speak with wisdom and compassion, as a priest',
-    'noble': 'speak with elegance and refinement, as a noble',
-};
-
-// ============================================================================
-// Constants - Personality Traits Mapping
-// ============================================================================
-
-/**
- * Maps personality trait keywords to voice descriptions
- */
-const PERSONALITY_TRAIT_MAP: Readonly<Record<string, string>> = {
-    // Chinese traits
-    '活泼': 'lively and energetic',
-    '沉稳': 'calm and composed',
-    '温柔': 'gentle and warm',
-    '严厉': 'stern and authoritative',
-    '开朗': 'cheerful and outgoing',
-    '内向': 'quiet and reserved',
-    '勇敢': 'brave and courageous',
-    '胆小': 'timid and cautious',
-    '聪明': 'intelligent and articulate',
-    '天真': 'innocent and naive',
-    
-    // English traits
-    'lively': 'lively and energetic',
-    'calm': 'calm and composed',
-    'gentle': 'gentle and warm',
-    'stern': 'stern and authoritative',
-    'cheerful': 'cheerful and outgoing',
-    'reserved': 'quiet and reserved',
-    'brave': 'brave and courageous',
-    'timid': 'timid and cautious',
-    'intelligent': 'intelligent and articulate',
-    'naive': 'innocent and naive',
-};
-
-// ============================================================================
-// Constants - Story Role Mapping
-// ============================================================================
-
-/**
- * Maps story roles to voice descriptions
- */
-const STORY_ROLE_MAP: Readonly<Record<string, string>> = {
-    'protagonist': 'As the protagonist',
-    'mentor': 'As a mentor figure',
-    'antagonist': 'As an antagonist',
-    'guardian': 'As a guardian',
-    'companion': 'As a companion',
-    '主角': 'As the protagonist',
-    '导师': 'As a mentor figure',
-    '反派': 'As an antagonist',
-    '守护者': 'As a guardian',
-    '伙伴': 'As a companion',
-    '神秘': 'As a mysterious character',
-    'mysterious': 'As a mysterious character',
-};
-
-// ============================================================================
-// Utility Functions - Map Lookup
-// ============================================================================
-
-/**
- * Find a value in a map by case-insensitive key matching
- */
-function findInMap(
-    map: Record<string, string>,
-    key: string,
-    fallback?: string
-): string {
-    const keyLower = key.toLowerCase();
-    
-    // Try exact match first
-    if (map[keyLower]) {
-        return map[keyLower];
-    }
-    
-    // Try original case
-    if (map[key]) {
-        return map[key];
-    }
-    
-    // Try case-insensitive search in keys
-    for (const [mapKey, value] of Object.entries(map)) {
-        if (mapKey.toLowerCase() === keyLower) {
-            return value;
-        }
-    }
-    
-    return fallback || '';
-}
-
-/**
- * Find a value in a map by checking if the search text contains any key
- */
-function findInMapBySubstring(
-    map: Record<string, string>,
-    searchText: string
-): string {
-    if (!searchText) return '';
-    
-    const searchLower = searchText.toLowerCase();
-    for (const [key, value] of Object.entries(map)) {
-        if (searchLower.includes(key.toLowerCase())) {
-            return value;
-        }
-    }
-    
-    return '';
 }
 
 // ============================================================================
@@ -453,8 +247,10 @@ export function buildContextualVoiceTraits(
 /**
  * Build style instruction parts from VoiceConfig
  * Note: emotion is handled separately to avoid duplication
+ * @param voiceConfig - Voice configuration
+ * @param skipSpeechHabits - Whether to skip speech habits (e.g., for narration where it's already included)
  */
-function buildStyleInstructionParts(voiceConfig: VoiceConfig): string[] {
+function buildStyleInstructionParts(voiceConfig: VoiceConfig, skipSpeechHabits?: boolean): string[] {
     const parts: string[] = [];
 
     // Speed instruction (skip if normal pace)
@@ -469,8 +265,8 @@ function buildStyleInstructionParts(voiceConfig: VoiceConfig): string[] {
         parts.push(timbrePrompt);
     }
 
-    // Speech habits (if enabled)
-    if (voiceConfig.emotionVariation && voiceConfig.speechHabits) {
+    // Speech habits (if enabled and not skipped)
+    if (!skipSpeechHabits && voiceConfig.emotionVariation && voiceConfig.speechHabits) {
         const habitsPrompt = applySpeechHabitsToPrompt(voiceConfig.speechHabits);
         if (habitsPrompt) {
             parts.push(habitsPrompt);
@@ -489,6 +285,7 @@ function buildStyleInstructionParts(voiceConfig: VoiceConfig): string[] {
  * @param emotion - Emotion string (from panel or override)
  * @param character - Optional character object for richer voice traits
  * @param sceneMood - Optional scene mood for contextual adjustment
+ * @param isNarration - Whether this is narration (uses narrator identity instead of character)
  * @returns Formatted prompt text with style instructions
  */
 export function buildTTSPrompt(
@@ -496,24 +293,40 @@ export function buildTTSPrompt(
     text: string,
     emotion?: string | null,
     character?: Character | null,
-    sceneMood?: string | null
+    sceneMood?: string | null,
+    isNarration?: boolean
 ): string {
     const parts: string[] = [];
 
-    // Priority 1: Character identity and contextual traits
-    if (character) {
+    // Priority 1: Narration identity or Character identity
+    if (isNarration) {
+        // Narration uses narrator identity
+        parts.push('As a narrator');
+        
+        // Add narration-specific style from speechHabits if available
+        if (voiceConfig.speechHabits) {
+            parts.push(voiceConfig.speechHabits);
+        } else {
+            // Default narration style
+            parts.push('speak clearly and objectively, with a neutral tone');
+        }
+    } else if (character) {
+        // Character dialogue uses character identity and contextual traits
         const contextualTraits = buildContextualVoiceTraits(character, sceneMood);
         parts.push(...contextualTraits);
     }
 
-    // Priority 2: Emotion
-    const emotionPrompt = convertEmotionToPrompt(emotion);
-    if (emotionPrompt) {
-        parts.push(emotionPrompt);
+    // Priority 2: Emotion (for narration, usually calm or null)
+    if (!isNarration || emotion) {
+        const emotionPrompt = convertEmotionToPrompt(emotion);
+        if (emotionPrompt) {
+            parts.push(emotionPrompt);
+        }
     }
 
-    // Priority 3: VoiceConfig style instructions (speed, timbre, habits)
-    const styleParts = buildStyleInstructionParts(voiceConfig);
+    // Priority 3: VoiceConfig style instructions (speed, timbre)
+    // For narration, skip speechHabits as it's already included above
+    const styleParts = buildStyleInstructionParts(voiceConfig, isNarration);
     parts.push(...styleParts);
 
     // Build the final prompt
@@ -595,7 +408,7 @@ export function buildMultiSpeakerPrompt(
         }
 
         // VoiceConfig style (speed, timbre, habits)
-        const configParts = buildStyleInstructionParts(speaker.voiceConfig);
+        const configParts = buildStyleInstructionParts(speaker.voiceConfig, false);
         styleParts.push(...configParts);
 
         // Build the prompt for this speaker
@@ -608,5 +421,53 @@ export function buildMultiSpeakerPrompt(
     }
 
     return parts.join('\n\n');
+}
+
+/**
+ * Build narration-specific TTS prompt
+ * Creates a prompt optimized for narration/storytelling
+ * 
+ * @param voiceConfig - Voice configuration object for narration
+ * @param text - Narration text to be spoken
+ * @param sceneMood - Optional scene mood for contextual adjustment
+ * @param narrationStyle - Optional narration style (objective, dramatic, warm, epic)
+ * @returns Formatted narration prompt with style instructions
+ */
+export function buildNarrationPrompt(
+    voiceConfig: VoiceConfig,
+    text: string,
+    sceneMood?: string | null,
+    narrationStyle?: 'objective' | 'dramatic' | 'warm' | 'epic'
+): string {
+    const parts: string[] = [];
+    
+    // Narration identity
+    const style = narrationStyle || 'objective';
+    if (style === 'dramatic' || style === 'epic') {
+        parts.push('As a storyteller');
+    } else {
+        parts.push('As a narrator');
+    }
+    
+    // Narration style description
+    const styleDescriptions: Record<string, string> = {
+        objective: 'speak clearly and objectively, with a neutral tone',
+        dramatic: 'speak dramatically and with emphasis',
+        warm: 'speak warmly and gently',
+        epic: 'speak with grandeur and authority',
+    };
+    parts.push(styleDescriptions[style] || styleDescriptions.objective);
+    
+    // Speed and timbre (if specified)
+    const styleParts = buildStyleInstructionParts(voiceConfig);
+    parts.push(...styleParts);
+    
+    // Build the final prompt
+    if (parts.length > 0) {
+        const instruction = parts.join(', ');
+        return `${instruction}: "${text}"`;
+    }
+    
+    return text;
 }
 

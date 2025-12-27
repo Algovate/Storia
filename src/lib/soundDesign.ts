@@ -6,6 +6,9 @@
 import { Character, VoiceConfig, SoundDesignSpec, SoundEffectTrigger, BGMPlan } from "@/types/project";
 import { getVoiceNameForCharacter } from "./voiceRecommendation";
 import { recommendVoiceParameters } from "./voiceParameterRecommendation";
+import { recommendNarrationVoiceConfig } from "./narrationRecommendation";
+import { transformCharacter } from "./characterUtils";
+import type { Prisma } from "@prisma/client";
 
 // ============================================================================
 // Sound Effect Types
@@ -55,6 +58,17 @@ export const BGM_MOODS = [
 ] as const;
 
 export type BGMMood = typeof BGM_MOODS[number]["value"];
+
+// ============================================================================
+// Type Definitions
+// ============================================================================
+
+/**
+ * Character from Prisma with related data (as returned from prisma queries with include)
+ */
+type CharacterWithReferenceImage = Prisma.CharacterGetPayload<{
+    include: { referenceImage: true }
+}>;
 
 // ============================================================================
 // Voice Line Utilities
@@ -145,6 +159,103 @@ export function getEffectiveVoiceConfig(
     // Get scene mood from panel sound design if available
     const sceneMood = panelSoundDesign?.bgm?.mood || null;
     return recommendVoiceParameters(character, finalConfig, sceneMood);
+}
+
+/**
+ * Find character from dialogue text by speaker name
+ */
+export function findCharacterFromDialogue(
+    text: string,
+    characters: CharacterWithReferenceImage[]
+): CharacterWithReferenceImage | null {
+    const match = text.match(/^([^:：]+)[:：]/);
+    if (!match) return null;
+    
+    const speakerName = match[1].trim();
+    return characters.find(c => c.name === speakerName) || null;
+}
+
+/**
+ * Determine voice configuration and emotion for audio generation
+ * Priority: soundDesignSpec.voiceLine > provided voiceId > character detection > default
+ * 
+ * @param soundDesignSpec - Parsed sound design spec from panel
+ * @param providedVoiceId - Optional voice ID provided in request
+ * @param panelEmotion - Panel emotion
+ * @param textToSpeak - Text to speak (for character detection)
+ * @param characters - Available characters
+ * @returns Voice config and emotion
+ */
+export function determineVoiceConfig(
+    soundDesignSpec: ReturnType<typeof parseSoundDesignSpec>,
+    providedVoiceId: string | undefined,
+    panelEmotion: string | null,
+    textToSpeak: string | null,
+    characters: CharacterWithReferenceImage[]
+): { voiceConfig: VoiceConfig; emotion: string | null } {
+    // Priority 1: Use voice config from sound design spec
+    if (soundDesignSpec?.voiceLine?.voiceConfig) {
+        return {
+            voiceConfig: soundDesignSpec.voiceLine.voiceConfig,
+            emotion: soundDesignSpec.voiceLine.emotionOverride || panelEmotion,
+        };
+    }
+
+    // Priority 2: Use provided voiceId
+    if (providedVoiceId) {
+        // Try to find character for intelligent parameter recommendation
+        let character = null;
+        if (soundDesignSpec?.voiceLine?.characterId) {
+            character = characters.find(c => c.id === soundDesignSpec.voiceLine!.characterId);
+        }
+        if (!character && textToSpeak) {
+            character = findCharacterFromDialogue(textToSpeak, characters);
+        }
+        
+        const baseConfig: VoiceConfig = { voiceId: providedVoiceId };
+        
+        // If character found, use intelligent recommendation for missing parameters
+        if (character) {
+            const transformedCharacter = transformCharacter(character);
+            const sceneMood = soundDesignSpec?.bgm?.mood || null;
+            return {
+                voiceConfig: recommendVoiceParameters(transformedCharacter, baseConfig, sceneMood),
+                emotion: panelEmotion,
+            };
+        }
+        
+        // If no character found, use provided voiceId as-is
+        return {
+            voiceConfig: baseConfig,
+            emotion: panelEmotion,
+        };
+    }
+
+    // Priority 3: Try to detect character from soundDesignSpec or dialogue
+    let character = null;
+    
+    if (soundDesignSpec?.voiceLine?.characterId) {
+        character = characters.find(c => c.id === soundDesignSpec.voiceLine!.characterId);
+    }
+    
+    if (!character && textToSpeak) {
+        character = findCharacterFromDialogue(textToSpeak, characters);
+    }
+
+    if (character) {
+        // Character already includes referenceImage from the query
+        const transformedCharacter = transformCharacter(character);
+        return {
+            voiceConfig: getEffectiveVoiceConfig(transformedCharacter, soundDesignSpec),
+            emotion: soundDesignSpec?.voiceLine?.emotionOverride || panelEmotion,
+        };
+    }
+
+    // Priority 4: Fallback to default
+    return {
+        voiceConfig: { voiceId: "Puck" },
+        emotion: panelEmotion,
+    };
 }
 
 // ============================================================================
@@ -337,12 +448,14 @@ function calculateClimaxRatio(panelOrder?: number): number {
 
 /**
  * Infer BGM plan from panel emotion and scene mood
+ * Optionally adjusts for narration presence
  */
 export function inferBGMPlan(
     panelEmotion?: string | null,
     sceneMood?: string | null,
     panelOrder?: number,
-    videoDuration: number = 5.0
+    videoDuration: number = 5.0,
+    hasNarration?: boolean
 ): BGMPlan {
     // Determine mood from panel emotion or scene mood
     const emotion = panelEmotion || sceneMood || DEFAULT_BGM_MOOD;
@@ -350,7 +463,7 @@ export function inferBGMPlan(
     const bpmRange = getBPMRangeForMood(bgmMood);
     const climaxRatio = calculateClimaxRatio(panelOrder);
 
-    return {
+    const bgmPlan: BGMPlan = {
         mood: bgmMood,
         bpmRange,
         entryPoint: 0.0,
@@ -358,6 +471,17 @@ export function inferBGMPlan(
         fadeIn: true,
         fadeOut: panelOrder ? panelOrder % 3 === 0 : false, // Fade out every 3rd panel
     };
+
+    // Add narration adjustment if narration is present
+    if (hasNarration) {
+        bgmPlan.narrationAdjustment = {
+            volumeReduction: 0.3, // Reduce BGM volume by 30% during narration
+            fadeOutBeforeNarration: true,
+            fadeInAfterNarration: true,
+        };
+    }
+
+    return bgmPlan;
 }
 
 /**
@@ -415,30 +539,12 @@ export function validateBGMPlan(plan: BGMPlan, videoDuration: number): { valid: 
 // ============================================================================
 
 /**
- * Helper to get parsed sound design spec from panel
- * Handles both string (from DB) and parsed object (from API)
- */
-function getParsedSoundDesignSpec(
-    panel: { soundDesignSpec?: string | SoundDesignSpec | null }
-): SoundDesignSpec | null {
-    if (!panel.soundDesignSpec) return null;
-    
-    // If already parsed (object), return directly
-    if (typeof panel.soundDesignSpec === 'object') {
-        return panel.soundDesignSpec;
-    }
-    
-    // If string, parse it
-    return parseSoundDesignSpec(panel.soundDesignSpec);
-}
-
-/**
  * Get BGM mood from panel's soundDesignSpec
  * Returns null if not found (no fallback to deprecated fields)
  * Accepts both string (from DB) and parsed object (from API)
  */
 export function getBgmMoodFromPanel(panel: { soundDesignSpec?: string | SoundDesignSpec | null }): string | null {
-    const spec = getParsedSoundDesignSpec(panel);
+    const spec = parseSoundDesignSpec(panel.soundDesignSpec);
     return spec?.bgm?.mood || null;
 }
 
@@ -448,7 +554,7 @@ export function getBgmMoodFromPanel(panel: { soundDesignSpec?: string | SoundDes
  * Accepts both string (from DB) and parsed object (from API)
  */
 export function getSoundEffectsFromPanel(panel: { soundDesignSpec?: string | SoundDesignSpec | null }): SoundEffectTrigger[] {
-    const spec = getParsedSoundDesignSpec(panel);
+    const spec = parseSoundDesignSpec(panel.soundDesignSpec);
     return spec?.soundEffects || [];
 }
 
@@ -507,17 +613,33 @@ export function createDefaultSoundDesignSpec(
         actionSemantic?: string | null;
         videoDuration?: number | null;
         order?: number;
+        narration?: string | null;
+        dialogue?: string | null;
     },
     character?: Character | null,
-    sceneMood?: string | null
+    sceneMood?: string | null,
+    projectStyle?: string | null,
+    comicMode?: string | null
 ): SoundDesignSpec {
     const duration = panel.videoDuration || DEFAULT_VIDEO_DURATION;
     
     const spec: SoundDesignSpec = {};
 
-    // Voice line from character
-    if (character) {
+    // Determine if this panel has narration
+    const hasNarration = !panel.dialogue && !!panel.narration;
+
+    // Voice line from character (only if not narration)
+    if (character && !hasNarration) {
         spec.voiceLine = createVoiceLineSpec(character, panel.emotion || undefined);
+    }
+
+    // Narration configuration (if narration exists)
+    if (hasNarration) {
+        spec.narration = {
+            voiceConfig: recommendNarrationVoiceConfig(projectStyle, comicMode),
+            emotionOverride: undefined, // Narration typically has no emotion
+            volume: 1.0, // Default full volume
+        };
     }
 
     // Infer sound effects
@@ -526,8 +648,8 @@ export function createDefaultSoundDesignSpec(
         spec.soundEffects = soundEffects;
     }
 
-    // Infer BGM plan
-    spec.bgm = inferBGMPlan(panel.emotion, sceneMood, panel.order, duration);
+    // Infer BGM plan (with narration adjustment if needed)
+    spec.bgm = inferBGMPlan(panel.emotion, sceneMood, panel.order, duration, hasNarration);
 
     return spec;
 }

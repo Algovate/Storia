@@ -93,6 +93,7 @@ export type { VoiceId };
  * @param characters - Optional array of characters for multi-speaker dialogue resolution
  * @param character - Optional character object for richer voice traits (identity, profession, story role)
  * @param sceneMood - Optional scene mood for contextual voice adjustment
+ * @param isNarration - Whether this is narration (uses narrator identity instead of character)
  */
 export async function generateSpeech(
     text: string, 
@@ -103,7 +104,8 @@ export async function generateSpeech(
     multiSpeakerConfig?: MultiSpeakerConfig,
     characters?: Character[],
     character?: Character | null,
-    sceneMood?: string | null
+    sceneMood?: string | null,
+    isNarration?: boolean
 ): Promise<string> {
     const fullPath = path.join(process.cwd(), outputDir, outputFilename);
     const audioUrl = `/${path.relative(path.join(process.cwd(), 'public'), fullPath)}`;
@@ -147,11 +149,11 @@ export async function generateSpeech(
             speechConfig = buildMultiSpeakerSpeechConfig(speakers);
         } else {
             // Fallback to single speaker
-            ({ promptText, speechConfig } = buildSingleSpeakerConfig(voiceConfig, text, emotion, selectedVoice, character, sceneMood));
+            ({ promptText, speechConfig } = buildSingleSpeakerConfig(voiceConfig, text, emotion, selectedVoice, character, sceneMood, isNarration));
         }
     } else {
         // Single speaker scenario - use natural language prompts
-        ({ promptText, speechConfig } = buildSingleSpeakerConfig(voiceConfig, text, emotion, selectedVoice, character, sceneMood));
+        ({ promptText, speechConfig } = buildSingleSpeakerConfig(voiceConfig, text, emotion, selectedVoice, character, sceneMood, isNarration));
     }
 
     // Create directory if not exists
@@ -260,10 +262,11 @@ function buildSingleSpeakerConfig(
     emotion: string | null | undefined,
     voiceName: string,
     character?: Character | null,
-    sceneMood?: string | null
+    sceneMood?: string | null,
+    isNarration?: boolean
 ): { promptText: string; speechConfig: SingleSpeakerSpeechConfig } {
     return {
-        promptText: buildTTSPrompt(voiceConfig, text, emotion, character, sceneMood),
+        promptText: buildTTSPrompt(voiceConfig, text, emotion, character, sceneMood, isNarration),
         speechConfig: {
             voiceConfig: {
                 prebuiltVoiceConfig: {

@@ -6,16 +6,14 @@ import { getProjectId, handleApiError, successResponse, notFoundResponse, badReq
 import { validateSpeakableText } from "@/lib/ttsUtils";
 import { VoiceConfig } from "@/types/project";
 import { transformCharacter } from "@/lib/characterUtils";
-import { parseSoundDesignSpec, getEffectiveVoiceConfig } from "@/lib/soundDesign";
-import { recommendVoiceParameters } from "@/lib/voiceParameterRecommendation";
+import { 
+    parseSoundDesignSpec, 
+    determineVoiceConfig,
+    findCharacterFromDialogue 
+} from "@/lib/soundDesign";
+import { recommendNarrationVoiceConfig } from "@/lib/narrationRecommendation";
 import { z } from "zod";
 import path from "path";
-import type { Prisma } from "@prisma/client";
-
-// Type for character with referenceImage (as returned from Prisma query)
-type CharacterWithReferenceImage = Prisma.CharacterGetPayload<{
-    include: { referenceImage: true }
-}>;
 
 const generateAudioSchema = z.object({
     panelId: z.string(),
@@ -28,93 +26,32 @@ const generateAudioSchema = z.object({
 // ============================================================================
 
 /**
- * Find character from dialogue text by speaker name
+ * Find character for panel based on sound design spec or dialogue text
  */
-function findCharacterFromDialogue(
-    text: string,
-    characters: CharacterWithReferenceImage[]
-): CharacterWithReferenceImage | null {
-    const match = text.match(/^([^:：]+)[:：]/);
-    if (!match) return null;
-    
-    const speakerName = match[1].trim();
-    return characters.find(c => c.name === speakerName) || null;
-}
-
-/**
- * Determine voice configuration and emotion for audio generation
- * Priority: soundDesignSpec.voiceLine > provided voiceId > character detection > default
- */
-function determineVoiceConfig(
+function findCharacterForPanel(
     soundDesignSpec: ReturnType<typeof parseSoundDesignSpec>,
-    providedVoiceId: string | undefined,
-    panelEmotion: string | null,
     textToSpeak: string | null,
-    characters: CharacterWithReferenceImage[]
-): { voiceConfig: VoiceConfig; emotion: string | null } {
-    // Priority 1: Use voice config from sound design spec
-    if (soundDesignSpec?.voiceLine?.voiceConfig) {
-        return {
-            voiceConfig: soundDesignSpec.voiceLine.voiceConfig,
-            emotion: soundDesignSpec.voiceLine.emotionOverride || panelEmotion,
-        };
-    }
-
-    // Priority 2: Use provided voiceId
-    if (providedVoiceId) {
-        // Try to find character for intelligent parameter recommendation
-        let character = null;
-        if (soundDesignSpec?.voiceLine?.characterId) {
-            character = characters.find(c => c.id === soundDesignSpec.voiceLine!.characterId);
-        }
-        if (!character && textToSpeak) {
-            character = findCharacterFromDialogue(textToSpeak, characters);
-        }
-        
-        const baseConfig: VoiceConfig = { voiceId: providedVoiceId };
-        
-        // If character found, use intelligent recommendation for missing parameters
-        if (character) {
-            const transformedCharacter = transformCharacter(character);
-            const sceneMood = soundDesignSpec?.bgm?.mood || null;
-            return {
-                voiceConfig: recommendVoiceParameters(transformedCharacter, baseConfig, sceneMood),
-                emotion: panelEmotion,
-            };
-        }
-        
-        // If no character found, use provided voiceId as-is
-        return {
-            voiceConfig: baseConfig,
-            emotion: panelEmotion,
-        };
-    }
-
-    // Priority 3: Try to detect character from soundDesignSpec or dialogue
-    let character = null;
-    
+    characters: Parameters<typeof findCharacterFromDialogue>[1]
+): ReturnType<typeof transformCharacter> | null {
+    // Try from sound design spec first
     if (soundDesignSpec?.voiceLine?.characterId) {
-        character = characters.find(c => c.id === soundDesignSpec.voiceLine!.characterId);
+        const prismaCharacter = characters.find(
+            c => c.id === soundDesignSpec.voiceLine!.characterId
+        );
+        if (prismaCharacter) {
+            return transformCharacter(prismaCharacter);
+        }
     }
     
-    if (!character && textToSpeak) {
-        character = findCharacterFromDialogue(textToSpeak, characters);
+    // Try to detect from dialogue
+    if (textToSpeak) {
+        const prismaCharacter = findCharacterFromDialogue(textToSpeak, characters);
+        if (prismaCharacter) {
+            return transformCharacter(prismaCharacter);
+        }
     }
-
-    if (character) {
-        // Character already includes referenceImage from the query
-        const transformedCharacter = transformCharacter(character);
-        return {
-            voiceConfig: getEffectiveVoiceConfig(transformedCharacter, soundDesignSpec),
-            emotion: soundDesignSpec?.voiceLine?.emotionOverride || panelEmotion,
-        };
-    }
-
-    // Priority 4: Fallback to default
-    return {
-        voiceConfig: { voiceId: "Puck" },
-        emotion: panelEmotion,
-    };
+    
+    return null;
 }
 
 // POST /api/projects/[id]/audio/generate
@@ -152,6 +89,8 @@ export async function POST(
             return notFoundResponse("Panel");
         }
 
+        // Determine if this is narration or dialogue
+        const isNarration = !panel.dialogue && !!panel.narration;
         const textToSpeak = text || panel.dialogue || panel.narration;
 
         console.log("Audio Generate Request:", {
@@ -160,6 +99,7 @@ export async function POST(
             panelDialogue: panel.dialogue,
             panelNarration: panel.narration,
             textToSpeak,
+            isNarration,
             selectedVoiceId: voiceId,
             panelEmotion: panel.emotion,
             soundDesignSpec: panel.soundDesignSpec
@@ -171,32 +111,46 @@ export async function POST(
             return badRequestResponse(validation.reason || "无法生成语音");
         }
 
-        // Parse sound design spec and determine voice configuration
+        // Parse sound design spec
         const soundDesignSpec = parseSoundDesignSpec(panel.soundDesignSpec);
-        const { voiceConfig: selectedVoiceConfig, emotion } = determineVoiceConfig(
-            soundDesignSpec,
-            voiceId,
-            panel.emotion,
-            textToSpeak,
-            panel.project.characters
-        );
+        
+        // Determine voice configuration based on narration or dialogue
+        let selectedVoiceConfig: VoiceConfig;
+        let emotion: string | null;
+        
+        if (isNarration) {
+            // Narration: use narration-specific configuration
+            if (soundDesignSpec?.narration?.voiceConfig) {
+                selectedVoiceConfig = soundDesignSpec.narration.voiceConfig;
+                emotion = soundDesignSpec.narration.emotionOverride || null;
+            } else {
+                // Recommend narration voice config
+                const projectStyle = panel.project.comicMode || null;
+                selectedVoiceConfig = recommendNarrationVoiceConfig(
+                    projectStyle,
+                    panel.project.comicMode || null,
+                    undefined // narrationStyle - can be enhanced later
+                );
+                emotion = null; // Narration typically has no emotion
+            }
+        } else {
+            // Dialogue: use character-based configuration
+            const voiceConfigResult = determineVoiceConfig(
+                soundDesignSpec,
+                voiceId,
+                panel.emotion,
+                textToSpeak,
+                panel.project.characters
+            );
+            selectedVoiceConfig = voiceConfigResult.voiceConfig;
+            emotion = voiceConfigResult.emotion;
+        }
 
         // Find the character for this panel (for richer voice traits)
-        let character: ReturnType<typeof transformCharacter> | null = null;
-        if (soundDesignSpec?.voiceLine?.characterId) {
-            const prismaCharacter = panel.project.characters.find(
-                c => c.id === soundDesignSpec.voiceLine!.characterId
-            );
-            if (prismaCharacter) {
-                character = transformCharacter(prismaCharacter);
-            }
-        } else if (textToSpeak) {
-            // Try to detect character from dialogue
-            const prismaCharacter = findCharacterFromDialogue(textToSpeak, panel.project.characters);
-            if (prismaCharacter) {
-                character = transformCharacter(prismaCharacter);
-            }
-        }
+        // Only needed for dialogue, not narration
+        const character = !isNarration 
+            ? findCharacterForPanel(soundDesignSpec, textToSpeak, panel.project.characters)
+            : null;
 
         // Get scene mood for contextual voice adjustment
         const sceneMood = panel.scene?.mood || null;
@@ -212,7 +166,8 @@ export async function POST(
             selectedVoiceConfig.voiceId = "Puck";
         }
 
-        // Generate speech with full configuration including character traits and scene mood
+        // Generate speech with full configuration
+        // For narration, pass isNarration flag; for dialogue, pass character
         const audioUrl = await generateSpeech(
             textToSpeak!,
             selectedVoiceConfig,
@@ -221,8 +176,9 @@ export async function POST(
             emotion,
             undefined, // multiSpeakerConfig - can be enhanced later
             transformedCharacters,
-            character, // Pass character for richer voice traits
-            sceneMood // Pass scene mood for contextual adjustment
+            isNarration ? null : character, // No character for narration
+            sceneMood, // Pass scene mood for contextual adjustment
+            isNarration // Pass narration flag
         );
 
         // Update Panel
