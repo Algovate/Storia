@@ -132,21 +132,20 @@ export default function PanelsPage({ params }: PanelsPageProps) {
         fetchProject();
     }, [projectId]);
 
-    // Poll for generation updates
+    const panelsRef = useRef(panels);
     useEffect(() => {
-        if (!isGenerating || !projectId) {
-            if (pollingIntervalRef.current) {
-                clearInterval(pollingIntervalRef.current);
-                pollingIntervalRef.current = null;
-            }
-            return;
-        }
+        panelsRef.current = panels;
+    }, [panels]);
 
+    useEffect(() => {
+        if (!isGenerating) return;
+
+        // Poll for updates
         pollingIntervalRef.current = setInterval(async () => {
             try {
-                const res = await fetch(`/api/projects/${projectId}`);
-                if (res.ok) {
-                    const data = await res.json();
+                const response = await fetch(`/api/projects/${projectId}?timestamp=${Date.now()}`);
+                if (response.ok) {
+                    const data = await response.json();
                     const newPanels = data.panels || [];
                     const completedCount = newPanels.filter((p: Panel) => p.imageUrl || p.status === "APPROVED").length;
 
@@ -172,7 +171,8 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                             pollingIntervalRef.current = null;
                         }
                         // Only show success message if we actually have new completed items
-                        if (completedCount > panels.filter(p => p.imageUrl || p.status === "APPROVED").length) {
+                        const currentCompleted = panelsRef.current.filter((p) => p.imageUrl || p.status === "APPROVED").length;
+                        if (completedCount > currentCompleted) {
                             toastRef.current.success("生成任务结束");
                         }
                     }

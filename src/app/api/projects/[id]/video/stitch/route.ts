@@ -21,10 +21,13 @@ export async function POST(
                     where: { videoUrl: { not: null } },
                     orderBy: { order: "asc" },
                     select: {
+                        id: true,
                         order: true,
                         videoUrl: true,
                         dialogue: true,
                         narration: true,
+                        soundDesignSpec: true,
+                        videoDuration: true,
                     },
                 },
             },
@@ -65,8 +68,8 @@ export async function POST(
             }
         }
 
-        // Stitch videos
-        await stitchVideo(videoUrls, outputPath);
+        // Stitch videos with audio mixing
+        await stitchVideo(videoUrls, outputPath, projectId, project.panels);
 
         // Generate SRT subtitle file
         const videoDuration = 5; // Default duration per panel in seconds

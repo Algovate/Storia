@@ -1,4 +1,7 @@
 import archiver from "archiver";
+
+
+import { SoundDesignSpec } from "@/types/soundDesign";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import sharp from "sharp";
@@ -71,7 +74,7 @@ export async function createPanelsZip(
   // Add subtitle files
   if (panels && panels.length > 0) {
     addSubtitleFiles(archive, panels, projectName);
-    
+
     // Add render_spec.json
     const renderSpec = generateRenderSpec(panels, projectName);
     archive.append(Buffer.from(renderSpec, "utf-8"), {
@@ -218,9 +221,17 @@ export async function createVideoZip(
  * Stitch multiple videos into one
  * First attempts stream copy for speed, falls back to re-encoding if needed
  */
+/**
+ * Stitch multiple videos into one with complex audio mixing (Speech + BGM + SFX)
+ * @param videoUrls List of panel video URLs
+ * @param outputPath Destination file path
+ * @param renderSpec Optional RenderSpec to drive audio mixing (if null, falls back to simple stitch)
+ */
 export async function stitchVideo(
   videoUrls: string[],
-  outputPath: string
+  outputPath: string,
+  projectId?: string,
+  panels?: PanelData[]
 ): Promise<void> {
   ensureDirectoryExists(path.dirname(outputPath));
 
@@ -232,10 +243,9 @@ export async function stitchVideo(
     throw new Error("没有可拼接的视频文件");
   }
 
-  // Create a temporary file list for ffmpeg concat demuxer
+  // 1. Generate Concatenation List (Visuals)
   const listFileName = `concat_list_${Date.now()}.txt`;
   const listFilePath = path.join(path.dirname(outputPath), listFileName);
-
   const fileContent = videoPaths.map((p) => `file '${p}'`).join("\n");
   fs.writeFileSync(listFilePath, fileContent);
 
@@ -247,27 +257,76 @@ export async function stitchVideo(
     }
   };
 
-  // Try stream copy first (fast, but requires same codec)
+  // If no projectId or advanced features, use simple fallback
+  // For MVP BGM support, we assume advanced mode if we have project context
+  if (!projectId) {
+    return simpleStitch(listFilePath, outputPath, cleanup);
+  }
+
+  // 2. Advanced Audio Mixing Logic
+  // Strategy: Stitch Video (Visuals+Speech) -> Generate BGM/SFX Track -> Mix
+
+  // Step A: Create base video (Visuals + Speech)
+  const tempVideoPath = path.join(path.dirname(outputPath), `temp_base_${Date.now()}.mp4`);
+  await simpleStitch(listFilePath, tempVideoPath, () => { }); // Don't cleanup list yet
+
   try {
+    // Step B: Generate BGM/SFX Mix Track
+    const mixedAudioPath = await generateMixedAudioTrack(panels || [], projectId, path.dirname(outputPath));
+
+    if (!mixedAudioPath) {
+      // No BGM/SFX, just move temp video to output
+      fs.renameSync(tempVideoPath, outputPath);
+      cleanup();
+      return;
+    }
+
+    // Step C: Mix Base Video Audio + Generated Track
+    // [0:a] is speech from video, [1:a] is generated music/sfx
+    // We lower music volume slightly to ensure speech is clear (controlled in generateMixedAudioTrack ideally, but we can do it here too)
+    // amix default handles volume, but explicit weights are safer.
+    // Weights: 1.0 for Speech, 0.8 for Music (to be safe)
     await new Promise<void>((resolve, reject) => {
       ffmpeg()
-        .input(listFilePath)
-        .inputOptions(["-f concat", "-safe 0"])
-        .outputOptions(["-c copy"])
+        .input(tempVideoPath)
+        .input(mixedAudioPath)
+        .complexFilter([
+          {
+            filter: 'amix',
+            options: { inputs: 2, duration: 'first', dropout_transition: 2, weights: '1 0.8' }
+          }
+        ])
+        .outputOptions([
+          "-c:v copy", // Copy video stream (no re-encode)
+          "-c:a aac",
+          "-b:a 192k"
+        ])
         .output(outputPath)
         .on("end", () => resolve())
         .on("error", (err) => reject(err))
         .run();
     });
-    cleanup();
-    return;
-  } catch (streamCopyError) {
-    console.warn("Stream copy failed, falling back to re-encoding:", streamCopyError);
-    // Remove failed output if exists
-    if (fs.existsSync(outputPath)) fs.unlinkSync(outputPath);
-  }
 
-  // Fallback: Re-encode for compatibility
+    // Cleanup temps
+    if (fs.existsSync(tempVideoPath)) fs.unlinkSync(tempVideoPath);
+    if (fs.existsSync(mixedAudioPath)) fs.unlinkSync(mixedAudioPath);
+    cleanup();
+
+  } catch (error) {
+    console.error("Audio mixing failed, falling back to simple stitch", error);
+    // Fallback: just use the temp video
+    if (fs.existsSync(tempVideoPath)) {
+      if (fs.existsSync(outputPath)) fs.unlinkSync(outputPath);
+      fs.renameSync(tempVideoPath, outputPath);
+    }
+    cleanup();
+  }
+}
+
+/**
+ * Simple FFmpeg concat fallback
+ */
+function simpleStitch(listFilePath: string, outputPath: string, cleanup: () => void): Promise<void> {
   return new Promise((resolve, reject) => {
     ffmpeg()
       .input(listFilePath)
@@ -330,7 +389,7 @@ export function generateRenderSpec(
   projectName: string
 ): string {
   let currentTime = 0;
-  
+
   const renderSpec = {
     projectName,
     panels: panels.map((panel) => {
@@ -555,4 +614,107 @@ export function sanitizeProjectName(name: string): string {
     return `project_${Date.now()}`;
   }
   return sanitized;
+}
+
+
+/**
+ * Generates a single mixed audio file containing BGM and SFX for the timeline
+ */
+async function generateMixedAudioTrack(panels: PanelData[], projectId: string, workDir: string): Promise<string | null> {
+  if (!panels || panels.length === 0) return null;
+
+  // Check if we have any sound design
+  const hasSoundDesign = panels.some(p => p.soundDesignSpec);
+  if (!hasSoundDesign) return null;
+
+  const inputs: string[] = [];
+  const filterComplex: string[] = [];
+  let currentTime = 0;
+  let inputIndex = 0;
+
+  // Calculate total duration (unused for now but useful for future)
+  // let totalDuration = 0;
+  // panels.forEach(p => { totalDuration += (p.videoDuration || 5); });
+
+  // Filter parts
+  const mixOutputs: string[] = [];
+
+  // 1. Process BGM
+  for (const panel of panels) {
+    const duration = panel.videoDuration || 5;
+    let spec: SoundDesignSpec = {};
+    try {
+      if (panel.soundDesignSpec) spec = JSON.parse(panel.soundDesignSpec);
+    } catch { }
+
+    // Simple BGM Logic: If new track starts, add it
+    if (spec.bgm && spec.bgm.action === 'start' && spec.bgm.trackId) {
+      // Map trackId to filename (simple mapping for MVP)
+      // We assume trackId corresponds to a filename in public/music
+      // Specifically handling the IDs we defined in musicLibrary
+      const filename = `${spec.bgm.trackId}.mp3`;
+      const trackPath = path.join(process.cwd(), 'public/music', filename);
+
+      if (fs.existsSync(trackPath)) {
+        inputs.push(trackPath);
+        // adelay: delayed start (in ms)
+        const delayMs = Math.round(currentTime * 1000);
+        // volume: adjust level
+        const vol = spec.bgm.volume || 0.3;
+        filterComplex.push(`[${inputIndex}:a]adelay=${delayMs}|${delayMs},volume=${vol}[bgm${inputIndex}]`);
+        mixOutputs.push(`[bgm${inputIndex}]`);
+        inputIndex++;
+      }
+    }
+
+    // 2. Process SFX
+    if (spec.soundEffects && Array.isArray(spec.soundEffects)) {
+      for (const sfx of spec.soundEffects) {
+        let filename = `${sfx.trackId}.mp3`;
+        // Simple mapping based on our setup script
+        if (sfx.trackId.startsWith('impact_')) filename = `sfx_${sfx.trackId.replace('impact_', '')}.mp3`;
+        else if (sfx.trackId.startsWith('ambient_')) filename = `sfx_${sfx.trackId.replace('ambient_', '')}.mp3`;
+        else if (sfx.trackId.startsWith('foley_')) filename = `sfx_${sfx.trackId.replace('foley_', '')}.mp3`;
+
+        const sfxPath = path.join(process.cwd(), 'public/music', filename);
+
+        if (fs.existsSync(sfxPath)) {
+          inputs.push(sfxPath);
+          const startTime = currentTime + (sfx.startTime || 0);
+          const delayMs = Math.round(startTime * 1000);
+          const vol = sfx.volume || 1.0;
+          filterComplex.push(`[${inputIndex}:a]adelay=${delayMs}|${delayMs},volume=${vol}[sfx${inputIndex}]`);
+          mixOutputs.push(`[sfx${inputIndex}]`);
+          inputIndex++;
+        }
+      }
+    }
+
+    currentTime += duration;
+  }
+
+  if (inputs.length === 0) return null;
+
+  // Create mix command
+  // amix all outputs
+  // We add 'inputs=N' and 'dropout_transition=0' to maintain volume
+  const mixFilter = `${mixOutputs.join('')}amix=inputs=${mixOutputs.length}:duration=first:dropout_transition=0[out]`;
+  filterComplex.push(mixFilter);
+
+  const outputMixPath = path.join(workDir, `mixed_audio_${Date.now()}.mp3`);
+
+  return new Promise((resolve) => {
+    const cmd = ffmpeg();
+    inputs.forEach(i => cmd.input(i));
+
+    cmd.complexFilter(filterComplex)
+      .map('[out]')
+      .output(outputMixPath)
+      .on('end', () => resolve(outputMixPath))
+      .on('error', (err) => {
+        console.error("Mixed audio generation error:", err);
+        resolve(null); // Fail gracefully
+      })
+      .run();
+  });
 }

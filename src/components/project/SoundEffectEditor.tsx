@@ -5,7 +5,7 @@ import { Button, Card, CardContent, Input } from "@/components/ui";
 import { Plus, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { SoundEffectTrigger } from "@/types/project";
-import { SOUND_EFFECT_TYPES } from "@/lib/soundDesign";
+import { SFX_LIBRARY } from "@/lib/musicLibrary";
 
 interface SoundEffectEditorProps {
     soundEffects: SoundEffectTrigger[];
@@ -33,7 +33,9 @@ export function SoundEffectEditor({
             type: newEffect.type,
             triggerTime: Math.max(0, Math.min(videoDuration, newEffect.triggerTime)),
             intensity: newEffect.intensity || "medium",
+
             description: newEffect.description,
+            trackId: newEffect.trackId, // Ensure trackId is passed
         };
 
         onChange([...soundEffects, effect]);
@@ -101,17 +103,22 @@ export function SoundEffectEditor({
                             <div className="flex items-center justify-between gap-2">
                                 <div className="flex-1 grid grid-cols-3 gap-2">
                                     <div>
-                                        <label className="text-xs text-muted-foreground">类型</label>
+                                        <label className="text-xs text-muted-foreground">音效</label>
                                         <select
-                                            value={effect.type}
-                                            onChange={(e) =>
-                                                updateEffect(index, { type: e.target.value })
-                                            }
+                                            value={effect.trackId || ""}
+                                            onChange={(e) => {
+                                                const sfx = SFX_LIBRARY.find(s => s.id === e.target.value);
+                                                updateEffect(index, {
+                                                    trackId: e.target.value,
+                                                    type: sfx?.category || "impact"
+                                                });
+                                            }}
                                             className="w-full h-8 rounded-md border border-input bg-background px-2 text-xs"
                                         >
-                                            {SOUND_EFFECT_TYPES.map((type) => (
-                                                <option key={type} value={type}>
-                                                    {type}
+                                            <option value="">选择音效...</option>
+                                            {SFX_LIBRARY.map((sfx) => (
+                                                <option key={sfx.id} value={sfx.id}>
+                                                    {sfx.name}
                                                 </option>
                                             ))}
                                         </select>
@@ -161,18 +168,16 @@ export function SoundEffectEditor({
                                     <Trash2 className="h-4 w-4" />
                                 </Button>
                             </div>
-                            {effect.description && (
-                                <div className="mt-2">
-                                    <Input
-                                        placeholder="描述（可选）"
-                                        value={effect.description}
-                                        onChange={(e) =>
-                                            updateEffect(index, { description: e.target.value })
-                                        }
-                                        className="h-7 text-xs"
-                                    />
-                                </div>
-                            )}
+                            <div className="mt-2">
+                                <Input
+                                    placeholder="描述（可选）"
+                                    value={effect.description || ""}
+                                    onChange={(e) =>
+                                        updateEffect(index, { description: e.target.value })
+                                    }
+                                    className="h-7 text-xs"
+                                />
+                            </div>
                         </CardContent>
                     </Card>
                 ))}
@@ -183,15 +188,21 @@ export function SoundEffectEditor({
                 <CardContent className="p-3">
                     <div className="flex items-center gap-2">
                         <select
-                            value={newEffect.type || "impact"}
-                            onChange={(e) =>
-                                setNewEffect({ ...newEffect, type: e.target.value })
-                            }
+                            value={newEffect.trackId || ""}
+                            onChange={(e) => {
+                                const sfx = SFX_LIBRARY.find(s => s.id === e.target.value);
+                                setNewEffect({
+                                    ...newEffect,
+                                    trackId: e.target.value,
+                                    type: sfx?.category || "impact"
+                                });
+                            }}
                             className="flex-1 h-8 rounded-md border border-input bg-background px-2 text-xs"
                         >
-                            {SOUND_EFFECT_TYPES.map((type) => (
-                                <option key={type} value={type}>
-                                    {type}
+                            <option value="">选择音效...</option>
+                            {SFX_LIBRARY.map((sfx) => (
+                                <option key={sfx.id} value={sfx.id}>
+                                    {sfx.name}
                                 </option>
                             ))}
                         </select>

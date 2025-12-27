@@ -113,13 +113,21 @@ export interface SoundDesignSpec {
 }
 
 export interface SoundEffectTrigger {
-    type: string;              // 音效类型（如：impact, explosion, whoosh）
+    type: string;              // 音效类型 (e.g., impact, explosion)
+    trackId?: string;          // Specific track ID from library
     triggerTime: number;       // 触发时间（秒，相对于Panel开始）
     intensity?: 'low' | 'medium' | 'high';
+    volume?: number;           // 0.0 to 1.0
     description?: string;      // 音效描述
 }
 
 export interface BGMPlan {
+    // Execution fields
+    action?: 'start' | 'stop' | 'continue';
+    trackId?: string;          // ID from library
+    volume?: number;           // 0.0 to 1.0
+
+    // Planning fields
     mood: string;              // 情绪类型（现有 bgmMood）
     bpmRange?: [number, number]; // BPM 区间 [min, max]
     entryPoint?: number;       // 进入点（秒，相对于Panel开始）

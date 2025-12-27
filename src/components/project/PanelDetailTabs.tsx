@@ -76,7 +76,7 @@ const TRANSITIONS_CONFIG = [
 export function PanelDetailTabs({
     panel,
     // characters prop kept for API compatibility but not used in this component
-    characters: _characters = [],
+
     onPanelChange,
     onSavePanel,
     hasUnsavedChanges,

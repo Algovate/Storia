@@ -2,12 +2,14 @@
 
 
 import { Button, Card, CardHeader, CardContent, Textarea, Input, Badge } from "@/components/ui";
-import { LayoutGrid, Loader2, Camera, MessageCircle, Heart, Save, Edit2, X } from "lucide-react";
+import { LayoutGrid, Loader2, Camera, MessageCircle, Heart, Save, Edit2, X, Music } from "lucide-react";
 import { CAMERA_TYPES, EMOTIONS } from "@/lib/constants";
 import { PANEL_UI } from "@/lib/ui-constants";
 import { cn } from "@/lib/utils";
 import Image from "next/image";
 import type { Panel } from "@/types/project";
+import { BGM_LIBRARY, SFX_LIBRARY } from "@/lib/musicLibrary";
+import { SoundDesignSpec } from "@/types/soundDesign";
 
 interface PanelEditCardProps {
     panel: Panel;
@@ -164,6 +166,108 @@ export function PanelEditCard({
                                 className="h-8 text-sm"
                             />
                         </div>
+
+
+                        {/* Audio (BGM & SFX) */}
+                        <div className="pt-2 border-t border-border">
+                            <label className="text-xs font-medium text-muted-foreground mb-1.5 flex items-center gap-1">
+                                <Music className="h-3 w-3" />
+                                Audio Design
+                            </label>
+
+                            {/* BGM Selector */}
+                            <div className="mb-2">
+                                <span className="text-[10px] uppercase text-muted-foreground tracking-wider mb-1 block">Background Music</span>
+                                <select
+                                    className="w-full h-8 rounded-md border border-input bg-background px-2 text-sm focus:ring-2 focus:ring-primary/20"
+                                    value={(() => {
+                                        try {
+                                            const spec = (panel.soundDesignSpec || {}) as SoundDesignSpec;
+                                            if (spec.bgm?.action === 'start') return spec.bgm.trackId || "";
+                                            if (spec.bgm?.action === 'stop') return "STOP";
+                                            return ""; // Continue (default)
+                                        } catch { return ""; }
+                                    })()}
+                                    onChange={(e) => {
+                                        try {
+                                            // Handle shallow copy carefully
+                                            const currentSpec = (panel.soundDesignSpec || {}) as SoundDesignSpec;
+                                            const spec: SoundDesignSpec = { ...currentSpec };
+
+                                            const val = e.target.value;
+
+                                            if (val === "") {
+                                                delete spec.bgm; // Default to continue/none
+                                            } else if (val === "STOP") {
+                                                spec.bgm = { action: 'stop' };
+                                            } else {
+                                                spec.bgm = { action: 'start', trackId: val, volume: 0.3 };
+                                            }
+                                            // Note: Panel type expects object, but onChange expects string. 
+                                            // Ideally we should update the type or the handler.
+                                            // Assuming the parent handles the parsing if strictly typed only in UI.
+                                            // BUT wait, onChange takes value: string.
+                                            onChange("soundDesignSpec", JSON.stringify(spec));
+                                        } catch { }
+                                    }}
+                                >
+                                    <option value="">Continue Previous</option>
+                                    <option value="STOP">Stop Music</option>
+                                    <optgroup label="Select Track">
+                                        {BGM_LIBRARY.map(bgm => (
+                                            <option key={bgm.id} value={bgm.id}>{bgm.name} ({bgm.mood})</option>
+                                        ))}
+                                    </optgroup>
+                                </select>
+                            </div>
+
+                            {/* SFX Selector (Simple Toggle for MVP) */}
+                            <div>
+                                <span className="text-[10px] uppercase text-muted-foreground tracking-wider mb-1 block">Sound Effects</span>
+                                <div className="flex flex-wrap gap-1.5">
+                                    {SFX_LIBRARY.map(sfx => {
+                                        const isSelected = (() => {
+                                            try {
+                                                const spec = (panel.soundDesignSpec || {}) as SoundDesignSpec;
+                                                return spec.soundEffects?.some(s => s.trackId === sfx.id);
+                                            } catch { return false; }
+                                        })();
+
+                                        return (
+                                            <Badge
+                                                key={sfx.id}
+                                                variant={isSelected ? "default" : "outline"}
+                                                className="cursor-pointer hover:bg-primary/20"
+                                                onClick={() => {
+                                                    try {
+                                                        const currentSpec = (panel.soundDesignSpec || {}) as SoundDesignSpec;
+                                                        const spec: SoundDesignSpec = {
+                                                            ...currentSpec,
+                                                            soundEffects: [...(currentSpec.soundEffects || [])]
+                                                        };
+
+                                                        if (isSelected) {
+                                                            spec.soundEffects = spec.soundEffects?.filter(s => s.trackId !== sfx.id);
+                                                        } else {
+                                                            if (!spec.soundEffects) spec.soundEffects = [];
+                                                            spec.soundEffects.push({
+                                                                id: `sfx_${Date.now()}`,
+                                                                trackId: sfx.id,
+                                                                startTime: 0, // Default to start
+                                                                volume: 0.8
+                                                            });
+                                                        }
+                                                        onChange("soundDesignSpec", JSON.stringify(spec));
+                                                    } catch { }
+                                                }}
+                                            >
+                                                {sfx.name}
+                                            </Badge>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+                        </div>
                     </div>
                 ) : (
                     /* View mode: compact display */
@@ -204,9 +308,32 @@ export function PanelEditCard({
                                 </Badge>
                             )}
                         </div>
+
+                        {/* Audio Badge in View Mode */}
+                        {(panel.soundDesignSpec) && (
+                            <div className="mt-2 pt-2 border-t border-border/50 flex gap-1 items-center">
+                                <Music className="h-3 w-3 text-muted-foreground" />
+                                <span className="text-[10px] text-muted-foreground truncate max-w-[150px]">
+                                    {(() => {
+                                        try {
+                                            const spec = (panel.soundDesignSpec || {}) as SoundDesignSpec;
+                                            const parts = [];
+                                            if (spec.bgm?.action === 'start') {
+                                                const track = BGM_LIBRARY.find(t => t.id === spec.bgm?.trackId);
+                                                if (track) parts.push(`♫ ${track.name}`);
+                                            }
+                                            if (spec.soundEffects?.length) {
+                                                parts.push(`${spec.soundEffects.length} SFX`);
+                                            }
+                                            return parts.join(' • ') || "";
+                                        } catch { return ""; }
+                                    })()}
+                                </span>
+                            </div>
+                        )}
                     </div>
                 )}
             </CardContent>
-        </Card>
+        </Card >
     );
 }
