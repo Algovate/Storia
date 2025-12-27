@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import Image from "next/image";
 import { Button, Card, CardContent, Badge } from "@/components/ui";
-import { CheckCircle2, XCircle, Loader2, Wand2, Clock, Camera, Zap, Music } from "lucide-react";
+import { CheckCircle2, XCircle, Loader2, Wand2, Clock, Camera, Zap, Music, ChevronDown, ChevronRight, Filter } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Panel } from "@/types/project";
 
@@ -60,8 +61,45 @@ export function SmartVideoConfigDialog({
     const [selectedPanelIds, setSelectedPanelIds] = useState<Set<string>>(
         new Set(configs.map(c => c.panelId))
     );
+    const [expandedReasoning, setExpandedReasoning] = useState<Set<string>>(new Set());
+    const [showOnlyChanges, setShowOnlyChanges] = useState(false);
 
     if (!isOpen) return null;
+
+    // Create maps for quick lookup
+    const panelMap = new Map(panels.map(p => [p.id, p]));
+
+    // Count panels with changes
+    const panelsWithChanges = configs.filter(config => {
+        const panel = panelMap.get(config.panelId);
+        if (!panel) return false;
+        const currentConfig = {
+            duration: panel.videoDuration || 5,
+            cameraMotion: panel.cameraMotion || "static",
+            transitionType: panel.transitionType || "cut",
+            bgmMood: panel.bgmMood || "calm",
+        };
+        return Math.abs(currentConfig.duration - config.duration) > 0.5 ||
+            currentConfig.cameraMotion !== config.cameraMotion ||
+            currentConfig.transitionType !== config.transitionType ||
+            currentConfig.bgmMood !== config.bgmMood;
+    });
+
+    const filteredConfigs = showOnlyChanges
+        ? configs.filter(c => panelsWithChanges.some(p => p.panelId === c.panelId))
+        : configs;
+
+    const toggleReasoning = (panelId: string) => {
+        setExpandedReasoning(prev => {
+            const next = new Set(prev);
+            if (next.has(panelId)) {
+                next.delete(panelId);
+            } else {
+                next.add(panelId);
+            }
+            return next;
+        });
+    };
 
     const handleTogglePanel = (panelId: string) => {
         setSelectedPanelIds(prev => {
@@ -79,6 +117,10 @@ export function SmartVideoConfigDialog({
         setSelectedPanelIds(new Set(configs.map(c => c.panelId)));
     };
 
+    const handleSelectChangesOnly = () => {
+        setSelectedPanelIds(new Set(panelsWithChanges.map(c => c.panelId)));
+    };
+
     const handleDeselectAll = () => {
         setSelectedPanelIds(new Set());
     };
@@ -86,10 +128,6 @@ export function SmartVideoConfigDialog({
     const handleApply = async () => {
         await onApply(selectedPanelIds);
     };
-
-    // Create a map for quick lookup
-    const configMap = new Map(configs.map(c => [c.panelId, c]));
-    const panelMap = new Map(panels.map(p => [p.id, p]));
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
@@ -115,7 +153,7 @@ export function SmartVideoConfigDialog({
                     </div>
 
                     {/* Selection controls */}
-                    <div className="flex items-center gap-2 mb-4 pb-4 border-b">
+                    <div className="flex items-center gap-2 mb-4 pb-4 border-b flex-wrap">
                         <Button
                             variant="outline"
                             size="sm"
@@ -124,6 +162,18 @@ export function SmartVideoConfigDialog({
                         >
                             全选
                         </Button>
+                        {panelsWithChanges.length > 0 && panelsWithChanges.length < configs.length && (
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={handleSelectChangesOnly}
+                                disabled={isApplying}
+                                className="gap-1"
+                            >
+                                <Filter className="h-3 w-3" />
+                                仅选有变更 ({panelsWithChanges.length})
+                            </Button>
+                        )}
                         <Button
                             variant="outline"
                             size="sm"
@@ -132,6 +182,16 @@ export function SmartVideoConfigDialog({
                         >
                             取消全选
                         </Button>
+                        <Button
+                            variant={showOnlyChanges ? "default" : "outline"}
+                            size="sm"
+                            onClick={() => setShowOnlyChanges(!showOnlyChanges)}
+                            disabled={isApplying || panelsWithChanges.length === 0}
+                            className="gap-1"
+                        >
+                            <Filter className="h-3 w-3" />
+                            {showOnlyChanges ? "显示全部" : "仅显示变更"}
+                        </Button>
                         <span className="text-sm text-muted-foreground ml-auto">
                             已选择 {selectedPanelIds.size} / {configs.length} 个分镜
                         </span>
@@ -139,9 +199,14 @@ export function SmartVideoConfigDialog({
 
                     {/* Config list */}
                     <div className="flex-1 overflow-y-auto space-y-3 pr-2">
-                        {configs.map((config) => {
+                        {filteredConfigs.length === 0 ? (
+                            <div className="text-center text-muted-foreground py-8">
+                                没有符合条件的分镜
+                            </div>
+                        ) : filteredConfigs.map((config) => {
                             const panel = panelMap.get(config.panelId);
                             const isSelected = selectedPanelIds.has(config.panelId);
+                            const isReasoningExpanded = expandedReasoning.has(config.panelId);
                             const currentConfig = panel ? {
                                 duration: panel.videoDuration || 5,
                                 cameraMotion: panel.cameraMotion || "static",
@@ -162,15 +227,16 @@ export function SmartVideoConfigDialog({
                                     className={cn(
                                         "border-2 transition-all cursor-pointer",
                                         isSelected
-                                            ? "border-primary bg-primary/5"
-                                            : "border-transparent hover:border-muted"
+                                            ? "border-primary bg-primary/20"
+                                            : "border-transparent hover:border-muted",
+                                        hasChanges && "ring-1 ring-primary/30"
                                     )}
                                     onClick={() => handleTogglePanel(config.panelId)}
                                 >
                                     <CardContent className="p-4">
                                         <div className="flex items-start gap-3">
                                             {/* Checkbox */}
-                                            <div className="mt-1">
+                                            <div className="mt-1 shrink-0">
                                                 {isSelected ? (
                                                     <CheckCircle2 className="h-5 w-5 text-primary" />
                                                 ) : (
@@ -178,18 +244,30 @@ export function SmartVideoConfigDialog({
                                                 )}
                                             </div>
 
+                                            {/* Thumbnail */}
+                                            {panel?.imageUrl && (
+                                                <div className="relative w-16 h-16 shrink-0 rounded overflow-hidden bg-muted">
+                                                    <Image
+                                                        src={panel.imageUrl}
+                                                        alt={`分镜 ${panel.order + 1}`}
+                                                        fill
+                                                        className="object-cover"
+                                                        sizes="64px"
+                                                    />
+                                                </div>
+                                            )}
+
                                             {/* Content */}
                                             <div className="flex-1 min-w-0">
                                                 <div className="flex items-center gap-2 mb-2">
                                                     <span className="font-medium">
-                                                        分镜 {panel?.order || "?"}
+                                                        分镜 {panel ? panel.order + 1 : "?"}
                                                     </span>
-                                                    {hasChanges && (
-                                                        <Badge variant="outline" className="text-xs">
+                                                    {hasChanges ? (
+                                                        <Badge variant="default" className="text-xs bg-primary text-primary-foreground">
                                                             有变更
                                                         </Badge>
-                                                    )}
-                                                    {!hasChanges && (
+                                                    ) : (
                                                         <Badge variant="secondary" className="text-xs">
                                                             无变更
                                                         </Badge>
@@ -209,14 +287,14 @@ export function SmartVideoConfigDialog({
                                                             <span className="font-medium">时长</span>
                                                         </div>
                                                         <div className="flex items-center gap-2">
-                                                            {currentConfig && currentConfig.duration !== config.duration && (
+                                                            {currentConfig && Math.abs(currentConfig.duration - config.duration) > 0.5 && (
                                                                 <span className="text-muted-foreground line-through">
                                                                     {currentConfig.duration}s
                                                                 </span>
                                                             )}
                                                             <span className={cn(
                                                                 "font-semibold",
-                                                                currentConfig && currentConfig.duration !== config.duration
+                                                                currentConfig && Math.abs(currentConfig.duration - config.duration) > 0.5
                                                                     ? "text-primary"
                                                                     : "text-foreground"
                                                             )}>
@@ -295,11 +373,29 @@ export function SmartVideoConfigDialog({
                                                     </div>
                                                 </div>
 
-                                                {/* Reasoning */}
+                                                {/* Collapsible Reasoning */}
                                                 {config.reasoning && (
-                                                    <div className="mt-3 p-2 bg-muted/50 rounded text-xs text-muted-foreground">
-                                                        <span className="font-medium">推理：</span>
-                                                        {config.reasoning}
+                                                    <div className="mt-3">
+                                                        <button
+                                                            type="button"
+                                                            onClick={(e) => {
+                                                                e.stopPropagation();
+                                                                toggleReasoning(config.panelId);
+                                                            }}
+                                                            className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors"
+                                                        >
+                                                            {isReasoningExpanded ? (
+                                                                <ChevronDown className="h-3 w-3" />
+                                                            ) : (
+                                                                <ChevronRight className="h-3 w-3" />
+                                                            )}
+                                                            <span className="font-medium">AI推理</span>
+                                                        </button>
+                                                        {isReasoningExpanded && (
+                                                            <div className="mt-2 p-2 bg-muted rounded text-xs text-foreground">
+                                                                {config.reasoning}
+                                                            </div>
+                                                        )}
                                                     </div>
                                                 )}
                                             </div>
