@@ -6,6 +6,43 @@
 
 import { calculateColorSimilarity } from "./imageAnalysis";
 
+// ============================================================================
+// Error Handling Utilities
+// ============================================================================
+
+/**
+ * Extract error information from unknown error type
+ */
+interface ErrorInfo {
+    code?: number;
+    message: string;
+    status?: number;
+}
+
+function extractErrorInfo(error: unknown): ErrorInfo {
+    if (error instanceof Error) {
+        return {
+            message: error.message,
+        };
+    }
+    
+    const errorObj = error as { status?: number; code?: number; error?: { code?: number; message?: string }; message?: string };
+    return {
+        code: errorObj?.status || errorObj?.code || errorObj?.error?.code,
+        status: errorObj?.status,
+        message: errorObj?.message || errorObj?.error?.message || String(error),
+    };
+}
+
+/**
+ * Check if error is quota-related
+ */
+function isQuotaError(errorInfo: ErrorInfo): boolean {
+    return errorInfo.code === 429 || 
+           errorInfo.message?.includes("quota") || 
+           errorInfo.message?.includes("RESOURCE_EXHAUSTED") || false;
+}
+
 // Re-export config, types, and utilities
 export {
   genAI,
@@ -418,29 +455,26 @@ Return ONLY a number between 0.0 and 1.0 representing the character similarity s
       };
       console.warn("Vision similarity calculation returned invalid score, using conservative fallback");
     }
-  } catch (error: any) {
+  } catch (error: unknown) {
     visionCalculationFailed = true;
+    const errorInfo = extractErrorInfo(error);
     
-    // Distinguish error types
-    const errorCode = error?.status || error?.code || error?.error?.code;
-    const errorMessage = error?.message || error?.error?.message || String(error);
-    
-    if (errorCode === 429 || errorMessage?.includes("quota") || errorMessage?.includes("RESOURCE_EXHAUSTED")) {
+    if (isQuotaError(errorInfo)) {
       visionError = {
         type: "quota_exceeded",
-        message: errorMessage,
+        message: errorInfo.message,
       };
-      console.error("Vision similarity calculation failed due to quota exceeded:", errorMessage);
-    } else if (errorCode || errorMessage) {
+      console.error("Vision similarity calculation failed due to quota exceeded:", errorInfo.message);
+    } else if (errorInfo.code || errorInfo.message) {
       visionError = {
         type: "api_error",
-        message: errorMessage,
+        message: errorInfo.message,
       };
-      console.error("Vision similarity calculation failed with API error:", errorMessage);
+      console.error("Vision similarity calculation failed with API error:", errorInfo.message);
     } else {
       visionError = {
         type: "unknown",
-        message: errorMessage,
+        message: errorInfo.message,
       };
       console.error("Vision similarity calculation failed with unknown error:", error);
     }
@@ -452,14 +486,14 @@ Return ONLY a number between 0.0 and 1.0 representing the character similarity s
   
   try {
     colorScore = await calculateColorSimilarity(image1Data, image2Data);
-  } catch (error: any) {
+  } catch (error: unknown) {
     colorCalculationFailed = true;
-    const errorMessage = error?.message || String(error);
+    const errorInfo = extractErrorInfo(error);
     colorError = {
-      type: error?.code ? "api_error" : "unknown",
-      message: errorMessage,
+      type: errorInfo.code ? "api_error" : "unknown",
+      message: errorInfo.message,
     };
-    console.error("Color similarity calculation failed:", errorMessage);
+    console.error("Color similarity calculation failed:", errorInfo.message);
   }
 
   // Log warnings if calculations failed

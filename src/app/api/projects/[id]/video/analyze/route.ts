@@ -2,14 +2,32 @@ import { NextRequest } from "next/server";
 import prisma from "@/lib/db";
 import { getProjectId, handleApiError, successResponse, notFoundResponse } from "@/lib/apiUtils";
 import { getGeminiClient, MODEL_CONFIG } from "@/lib/geminiConfig";
+import type { SoundDesignSpec, SoundEffectTrigger, BGMPlan } from "@/types/project";
+import { serializeSoundDesignSpec, isValidBGMMood, getBPMRangeForMood, SOUND_EFFECT_TYPES, type BGMMood, type SoundEffectType } from "@/lib/soundDesign";
 
 interface VideoDirectorConfig {
     panelId: string;
     duration: number;
     cameraMotion: string;
     transitionType: string;
-    sfxSuggestions: string[];
     bgmMood: string;
+    // Sound design parameters
+    soundDesign?: {
+        soundEffects?: Array<{
+            type: string;
+            triggerTime: number;
+            intensity?: "low" | "medium" | "high";
+            description?: string;
+        }>;
+        bgm?: {
+            mood: string;
+            bpmRange?: [number, number];
+            entryPoint?: number;
+            climaxPoint?: number;
+            fadeIn?: boolean;
+            fadeOut?: boolean;
+        };
+    };
     reasoning: string;
 }
 
@@ -37,8 +55,9 @@ interface PanelAnalysisInput {
         duration: number | null;
         cameraMotion: string | null;
         transitionType: string | null;
-        bgmMood: string | null;
+        // bgmMood is deprecated - use soundDesignSpec instead
     } | null;
+    soundDesignSpec?: string | null; // Current sound design spec
 }
 
 // POST /api/projects/[id]/video/analyze
@@ -68,7 +87,16 @@ export async function POST(
                         videoDuration: true,
                         cameraMotion: true,
                         transitionType: true,
-                        bgmMood: true,
+                        soundDesignSpec: true,
+                        // bgmMood and sfxType are deprecated - not needed
+                    }
+                },
+                characters: {
+                    select: {
+                        id: true,
+                        name: true,
+                        voiceConfig: true,
+                        voiceId: true,
                     }
                 },
                 story: {
@@ -128,8 +156,9 @@ export async function POST(
                     duration: p.videoDuration,
                     cameraMotion: p.cameraMotion,
                     transitionType: p.transitionType,
-                    bgmMood: p.bgmMood,
+                    // bgmMood is deprecated - use soundDesignSpec instead
                 },
+                soundDesignSpec: p.soundDesignSpec,
             };
         });
 
@@ -169,7 +198,21 @@ export async function POST(
    - 考虑情绪变化：从紧张到平静用 calm，从平静到紧张用 tense
    - 战斗场景用 epic，悲伤场景用 sad
 
-5. **上下文连贯性**:
+5. **声音设计 (soundDesign)**:
+   - **音效 (soundEffects)**: 根据动作类型推荐音效触发点
+     - 战斗/冲击动作：impact, explosion（在动作发生时刻触发，约30-50%时长位置）
+     - 移动动作：footstep, whoosh（在动作开始，约20%时长位置）
+     - 开门/关门：door（在动作时刻，约40%时长位置）
+     - 强度根据动作强度：高强度用 high，中等用 medium，轻微用 low
+   - **BGM 规划 (bgm)**:
+     - mood: 与 bgmMood 保持一致
+     - bpmRange: 根据 mood 设置（tense: [120,140], epic: [100,120], calm: [60,80], sad: [50,70], mysterious: [70,90]）
+     - entryPoint: 通常为 0（从开始）
+     - climaxPoint: 根据动作高潮点设置（约60-70%时长位置）
+     - fadeIn: 通常为 true（淡入）
+     - fadeOut: 根据是否为场景结束决定（通常 false，除非是最后一个分镜）
+
+6. **上下文连贯性**:
    - 考虑前一帧的 cameraMotion 和 transitionType
    - 避免突然的镜头切换（如从 shake 直接到 static）
    - 保持节奏感：快慢交替
@@ -195,7 +238,8 @@ ${batch.map((p) => {
 - **动作语义**: ${actionSemantic ? `强度=${actionSemantic.intensity}, 类别=${actionSemantic.category}, 阶段=${actionSemantic.phase}` : "未分析"}
 - **前一帧**: ${p.prevPanel ? `动作="${p.prevPanel.action}", 情绪=${p.prevPanel.emotion || "无"}, 镜头=${p.prevPanel.cameraMotion || "无"}, 转场=${p.prevPanel.transitionType || "无"}` : "无（第一帧）"}
 - **后一帧**: ${p.nextPanel ? `动作="${p.nextPanel.action}", 情绪=${p.nextPanel.emotion || "无"}` : "无（最后一帧）"}
-- **当前配置**: ${p.currentConfig ? `时长=${p.currentConfig.duration || "无"}s, 镜头=${p.currentConfig.cameraMotion || "无"}, 转场=${p.currentConfig.transitionType || "无"}, BGM=${p.currentConfig.bgmMood || "无"}` : "无"}
+- **当前配置**: ${p.currentConfig ? `时长=${p.currentConfig.duration || "无"}s, 镜头=${p.currentConfig.cameraMotion || "无"}, 转场=${p.currentConfig.transitionType || "无"}` : "无"}
+- **声音设计**: ${p.soundDesignSpec ? "已配置" : "未配置"}
 `;
 }).join("\n")}
 
@@ -207,9 +251,26 @@ ${batch.map((p) => {
     "duration": 5,         // 2-8秒，根据动作强度和情绪调整
     "cameraMotion": "zoom_in",  // zoom_in | zoom_out | pan_left | pan_right | shake | static
     "transitionType": "cut",    // cut | fade | dissolve | wipe
-    "sfxSuggestions": ["whoosh", "impact"], // 推荐音效类型（可选）
     "bgmMood": "tense",    // tense | sad | epic | calm | mysterious
-    "reasoning": "详细说明推理逻辑，包括：为什么选择这个时长、镜头运动的原因、转场选择的考虑、BGM选择的依据"
+    "soundDesign": {
+      "soundEffects": [
+        {
+          "type": "impact",
+          "triggerTime": 1.5,
+          "intensity": "high",
+          "description": "战斗冲击音效"
+        }
+      ],
+      "bgm": {
+        "mood": "tense",
+        "bpmRange": [120, 140],
+        "entryPoint": 0,
+        "climaxPoint": 3.0,
+        "fadeIn": true,
+        "fadeOut": false
+      }
+    },
+    "reasoning": "详细说明推理逻辑，包括：为什么选择这个时长、镜头运动的原因、转场选择的考虑、BGM选择的依据、音效触发点的理由"
   }
 ]
 
@@ -237,9 +298,26 @@ ${batch.map((p) => {
                     duration: number;
                     cameraMotion: string;
                     transitionType: string;
-                    sfxSuggestions: string[];
                     bgmMood: string;
+                    soundDesign?: {
+                        soundEffects?: Array<{
+                            type: string;
+                            triggerTime: number;
+                            intensity?: "low" | "medium" | "high";
+                            description?: string;
+                        }>;
+                        bgm?: {
+                            mood: string;
+                            bpmRange?: [number, number];
+                            entryPoint?: number;
+                            climaxPoint?: number;
+                            fadeIn?: boolean;
+                            fadeOut?: boolean;
+                        };
+                    };
                     reasoning: string;
+                    // Legacy field (ignored but kept for backward compatibility)
+                    sfxSuggestions?: string[];
                 }> = [];
                 
                 try {
@@ -269,8 +347,8 @@ ${batch.map((p) => {
                             const validatedTransition = ["cut", "fade", "dissolve", "wipe"].includes(config.transitionType)
                                 ? config.transitionType
                                 : "cut";
-                            const validatedBgmMood = ["tense", "sad", "epic", "calm", "mysterious"].includes(config.bgmMood)
-                                ? config.bgmMood
+                            const validatedBgmMood: BGMMood = isValidBGMMood(config.bgmMood) 
+                                ? config.bgmMood as BGMMood
                                 : "calm";
                             
                             // Check for parameter conflicts and optimize
@@ -288,13 +366,72 @@ ${batch.map((p) => {
                                 }
                             }
                             
+                            // Validate and process sound design
+                            const soundDesign: SoundDesignSpec = {};
+                            
+                            // Process sound effects
+                            if (config.soundDesign?.soundEffects && Array.isArray(config.soundDesign.soundEffects)) {
+                                const validSoundEffects: SoundEffectTrigger[] = config.soundDesign.soundEffects
+                                    .filter((sfx): sfx is SoundEffectTrigger => 
+                                        typeof sfx === 'object' &&
+                                        sfx !== null &&
+                                        'type' in sfx &&
+                                        'triggerTime' in sfx &&
+                                        typeof sfx.triggerTime === "number" &&
+                                        SOUND_EFFECT_TYPES.includes(sfx.type as SoundEffectType)
+                                    )
+                                    .map((sfx) => ({
+                                        type: sfx.type as SoundEffectType,
+                                        triggerTime: Math.max(0, Math.min(validatedDuration, sfx.triggerTime || 0)),
+                                        intensity: (["low", "medium", "high"] as const).includes(sfx.intensity as "low" | "medium" | "high") 
+                                            ? sfx.intensity as "low" | "medium" | "high"
+                                            : "medium",
+                                        description: sfx.description,
+                                    }));
+                                if (validSoundEffects.length > 0) {
+                                    soundDesign.soundEffects = validSoundEffects;
+                                }
+                            }
+                            
+                            // Process BGM plan
+                            if (config.soundDesign?.bgm) {
+                                const bgm = config.soundDesign.bgm;
+                                const validBgmMood: BGMMood = isValidBGMMood(bgm.mood) ? bgm.mood : validatedBgmMood as BGMMood;
+                                
+                                // Validate and clamp BPM range
+                                let bpmRange: [number, number];
+                                if (bgm.bpmRange && Array.isArray(bgm.bpmRange) && bgm.bpmRange.length === 2) {
+                                    const [min, max] = bgm.bpmRange;
+                                    bpmRange = [
+                                        Math.max(40, Math.min(180, min)),
+                                        Math.max(40, Math.min(180, max))
+                                    ];
+                                } else {
+                                    bpmRange = getBPMRangeForMood(validBgmMood);
+                                }
+                                
+                                const bgmPlan: BGMPlan = {
+                                    mood: validBgmMood,
+                                    bpmRange,
+                                    entryPoint: typeof bgm.entryPoint === "number" 
+                                        ? Math.max(0, Math.min(validatedDuration, bgm.entryPoint)) 
+                                        : 0,
+                                    climaxPoint: typeof bgm.climaxPoint === "number" 
+                                        ? Math.max(0, Math.min(validatedDuration, bgm.climaxPoint)) 
+                                        : validatedDuration * 0.6,
+                                    fadeIn: typeof bgm.fadeIn === "boolean" ? bgm.fadeIn : true,
+                                    fadeOut: typeof bgm.fadeOut === "boolean" ? bgm.fadeOut : false,
+                                };
+                                soundDesign.bgm = bgmPlan;
+                            }
+                            
                             configs.push({
                                 panelId: panel.id,
                                 duration: validatedDuration,
                                 cameraMotion: validatedCameraMotion,
                                 transitionType: optimizedTransition,
-                                sfxSuggestions: Array.isArray(config.sfxSuggestions) ? config.sfxSuggestions : [],
                                 bgmMood: validatedBgmMood,
+                                soundDesign: Object.keys(soundDesign).length > 0 ? soundDesign : undefined,
                                 reasoning: config.reasoning || ""
                             });
                         }
@@ -309,8 +446,8 @@ ${batch.map((p) => {
                         duration: 5,
                         cameraMotion: "static",
                         transitionType: "cut",
-                        sfxSuggestions: [],
                         bgmMood: "calm",
+                        soundDesign: undefined,
                         reasoning: "默认配置"
                     });
                 }
@@ -343,17 +480,30 @@ export async function PATCH(
             return successResponse({ error: "Invalid configs" }, 400);
         }
 
-        // Update each panel with video config
+        // Update each panel with video config and sound design
         for (const config of configs) {
+            const updateData: {
+                videoDuration: number;
+                cameraMotion: string;
+                transitionType: string;
+                soundDesignSpec?: string;
+            } = {
+                videoDuration: config.duration,
+                cameraMotion: config.cameraMotion,
+                transitionType: config.transitionType,
+            };
+            
+            // Update sound design spec if provided
+            if (config.soundDesign) {
+                const serialized = serializeSoundDesignSpec(config.soundDesign);
+                if (serialized) {
+                    updateData.soundDesignSpec = serialized;
+                }
+            }
+            
             await prisma.panel.update({
                 where: { id: config.panelId },
-                data: {
-                    videoDuration: config.duration,
-                    cameraMotion: config.cameraMotion,
-                    transitionType: config.transitionType,
-                    sfxType: config.sfxSuggestions?.[0] || null,
-                    bgmMood: config.bgmMood,
-                }
+                data: updateData,
             });
         }
 

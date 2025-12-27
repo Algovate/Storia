@@ -24,6 +24,8 @@ const updatePanelSchema = z.object({
     cameraMotion: z.string().optional(),
     transitionType: z.string().optional(),
     bgmMood: z.string().optional(),
+    // Sound Design
+    soundDesignSpec: z.string().optional().nullable(),
 });
 
 // GET /api/projects/[id]/panels/[panelId] - Get panel details
@@ -39,6 +41,11 @@ export async function GET(
             include: {
                 scene: true,
                 generations: { orderBy: { attemptNumber: "desc" } },
+                project: {
+                    include: {
+                        characters: true,
+                    },
+                },
             },
         });
 
@@ -46,7 +53,17 @@ export async function GET(
             return notFoundResponse("Panel");
         }
 
-        return successResponse(panel);
+        // Parse soundDesignSpec if present
+        const response = { ...panel } as typeof panel & { soundDesignSpec?: unknown };
+        if (panel.soundDesignSpec) {
+            try {
+                response.soundDesignSpec = JSON.parse(panel.soundDesignSpec);
+            } catch {
+                // If parsing fails, keep as string
+            }
+        }
+
+        return successResponse(response);
     } catch (error) {
         return handleApiError(error, "fetch panel");
     }

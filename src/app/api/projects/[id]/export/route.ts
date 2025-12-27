@@ -30,13 +30,27 @@ export async function POST(
     const body = await request.json();
     const { format = "webtoon", version = "comic", width = 1024, height = 1024 } = body;
 
-    // Get project with panels
+    // Get project with panels (include sound design spec)
     const project = await prisma.project.findUnique({
       where: { id: projectId },
       include: {
         panels: {
           where: { imageUrl: { not: null } },
           orderBy: { order: "asc" },
+          select: {
+            id: true,
+            order: true,
+            imageUrl: true,
+            cleanImageUrl: true,
+            comicImageUrl: true,
+            audioUrl: true,
+            videoUrl: true,
+            dialogue: true,
+            videoDuration: true,
+            cameraMotion: true,
+            transitionType: true,
+            soundDesignSpec: true,
+          },
         },
       },
     });
@@ -96,7 +110,8 @@ export async function POST(
           safeProjectName,
           project.panels as PanelData[],
           Number(width),
-          Number(height)
+          Number(height),
+          projectId
         );
         exportUrl = `/exports/${projectId}/${filename}`;
         break;

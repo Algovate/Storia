@@ -20,6 +20,10 @@ export interface PanelData {
   audioUrl?: string | null;
   videoUrl?: string | null;
   dialogue?: string | null;
+  videoDuration?: number | null;
+  cameraMotion?: string | null;
+  transitionType?: string | null;
+  soundDesignSpec?: string | null; // JSON string
 }
 
 // ============================================================================
@@ -35,7 +39,8 @@ export async function createPanelsZip(
   projectName: string,
   panels?: PanelData[],
   width: number = 1024,
-  height: number = 1024
+  height: number = 1024,
+  projectId?: string
 ): Promise<void> {
   ensureDirectoryExists(path.dirname(outputPath));
 
@@ -66,6 +71,21 @@ export async function createPanelsZip(
   // Add subtitle files
   if (panels && panels.length > 0) {
     addSubtitleFiles(archive, panels, projectName);
+    
+    // Add render_spec.json
+    const renderSpec = generateRenderSpec(panels, projectName);
+    archive.append(Buffer.from(renderSpec, "utf-8"), {
+      name: `${projectName}/render_spec.json`,
+    });
+
+    // Add sound_design.json (if any panel has sound design)
+    const hasSoundDesign = panels.some((p) => p.soundDesignSpec);
+    if (hasSoundDesign) {
+      const soundDesign = generateSoundDesignSpec(panels, projectId);
+      archive.append(Buffer.from(soundDesign, "utf-8"), {
+        name: `${projectName}/sound_design.json`,
+      });
+    }
   }
 
   archive.finalize();
@@ -300,6 +320,101 @@ function addSubtitleFiles(
   archive.append(Buffer.from(jsonContent, "utf-8"), {
     name: `${projectName}/subtitles.json`,
   });
+}
+
+/**
+ * Generate render_spec.json with sound design information
+ */
+export function generateRenderSpec(
+  panels: PanelData[],
+  projectName: string
+): string {
+  let currentTime = 0;
+  
+  const renderSpec = {
+    projectName,
+    panels: panels.map((panel) => {
+      const duration = panel.videoDuration || 5.0;
+      const panelSpec: {
+        id: string;
+        order: number;
+        duration: number;
+        startTime: number;
+        endTime: number;
+        imageUrl: string;
+        dialogue: string | null;
+        audioUrl?: string;
+        cameraMotion?: string | null;
+        transitionType?: string | null;
+        soundDesignSpec?: unknown;
+      } = {
+        id: panel.id,
+        order: panel.order,
+        duration,
+        startTime: currentTime,
+        endTime: currentTime + duration,
+        imageUrl: `panels/${String(panel.order).padStart(3, "0")}.png`,
+        dialogue: panel.dialogue || null,
+      };
+
+      // Add audio if available
+      if (panel.audioUrl) {
+        panelSpec.audioUrl = `audio/panel_${String(panel.order).padStart(3, "0")}.mp3`;
+      }
+
+      // Add video config
+      if (panel.cameraMotion) {
+        panelSpec.cameraMotion = panel.cameraMotion;
+      }
+      if (panel.transitionType) {
+        panelSpec.transitionType = panel.transitionType;
+      }
+
+      // Add sound design spec
+      if (panel.soundDesignSpec) {
+        try {
+          panelSpec.soundDesignSpec = JSON.parse(panel.soundDesignSpec);
+        } catch {
+          // If parsing fails, skip
+        }
+      }
+
+      currentTime += duration;
+      return panelSpec;
+    }),
+    totalDuration: currentTime,
+  };
+
+  return JSON.stringify(renderSpec, null, 2);
+}
+
+/**
+ * Generate sound_design.json (standalone sound design file)
+ */
+export function generateSoundDesignSpec(
+  panels: PanelData[],
+  projectId?: string
+): string {
+  const soundDesign = {
+    projectId: projectId || 'unknown',
+    panels: panels
+      .filter((p) => p.soundDesignSpec)
+      .map((panel) => {
+        try {
+          const spec = JSON.parse(panel.soundDesignSpec!);
+          return {
+            panelId: panel.id,
+            order: panel.order,
+            ...spec,
+          } as { panelId: string; order: number } & typeof spec;
+        } catch {
+          return null;
+        }
+      })
+      .filter((item): item is NonNullable<typeof item> => item !== null),
+  };
+
+  return JSON.stringify(soundDesign, null, 2);
 }
 
 // ============================================================================

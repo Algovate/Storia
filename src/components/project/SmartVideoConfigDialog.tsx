@@ -3,17 +3,18 @@
 import { useState } from "react";
 import Image from "next/image";
 import { Button, Card, CardContent, Badge } from "@/components/ui";
-import { CheckCircle2, XCircle, Loader2, Wand2, Clock, Camera, Zap, Music, ChevronDown, ChevronRight, Filter } from "lucide-react";
+import { CheckCircle2, XCircle, Loader2, Wand2, Clock, Camera, Zap, Music, ChevronDown, ChevronRight, Filter, Volume2 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import type { Panel } from "@/types/project";
+import type { Panel, SoundDesignSpec } from "@/types/project";
+import { parseSoundDesignSpec, getBgmMoodFromPanel } from "@/lib/soundDesign";
 
-interface VideoDirectorConfig {
+export interface VideoDirectorConfig {
     panelId: string;
     duration: number;
     cameraMotion: string;
     transitionType: string;
-    sfxSuggestions: string[];
     bgmMood: string;
+    soundDesign?: SoundDesignSpec;
     reasoning: string;
 }
 
@@ -73,16 +74,30 @@ export function SmartVideoConfigDialog({
     const panelsWithChanges = configs.filter(config => {
         const panel = panelMap.get(config.panelId);
         if (!panel) return false;
+        
+        // Get current BGM mood from soundDesignSpec
+        const currentBgmMood = getBgmMoodFromPanel(panel);
+        const configBgmMood = config.soundDesign?.bgm?.mood || config.bgmMood;
+        
         const currentConfig = {
             duration: panel.videoDuration || 5,
             cameraMotion: panel.cameraMotion || "static",
             transitionType: panel.transitionType || "cut",
-            bgmMood: panel.bgmMood || "calm",
         };
-        return Math.abs(currentConfig.duration - config.duration) > 0.5 ||
+        const hasVideoChanges = Math.abs(currentConfig.duration - config.duration) > 0.5 ||
             currentConfig.cameraMotion !== config.cameraMotion ||
-            currentConfig.transitionType !== config.transitionType ||
-            currentConfig.bgmMood !== config.bgmMood;
+            currentConfig.transitionType !== config.transitionType;
+        
+        const hasBgmChanges = currentBgmMood !== configBgmMood;
+        
+        // Check sound design changes
+        const currentSoundDesign = parseSoundDesignSpec(panel.soundDesignSpec);
+        const hasSoundDesignChanges = config.soundDesign && (
+            JSON.stringify(currentSoundDesign?.soundEffects || []) !== JSON.stringify(config.soundDesign.soundEffects || []) ||
+            JSON.stringify(currentSoundDesign?.bgm) !== JSON.stringify(config.soundDesign.bgm)
+        );
+        
+        return hasVideoChanges || hasBgmChanges || hasSoundDesignChanges;
     });
 
     const filteredConfigs = showOnlyChanges
@@ -207,19 +222,28 @@ export function SmartVideoConfigDialog({
                             const panel = panelMap.get(config.panelId);
                             const isSelected = selectedPanelIds.has(config.panelId);
                             const isReasoningExpanded = expandedReasoning.has(config.panelId);
+                            // Get current BGM mood from soundDesignSpec
+                            const currentBgmMood = panel ? getBgmMoodFromPanel(panel) : null;
+                            const configBgmMood = config.soundDesign?.bgm?.mood || config.bgmMood;
+                            
                             const currentConfig = panel ? {
                                 duration: panel.videoDuration || 5,
                                 cameraMotion: panel.cameraMotion || "static",
                                 transitionType: panel.transitionType || "cut",
-                                bgmMood: panel.bgmMood || "calm",
                             } : null;
-
-                            const hasChanges = currentConfig && (
+                            
+                            const currentSoundDesign = panel ? parseSoundDesignSpec(panel.soundDesignSpec) : null;
+                            const hasVideoChanges = currentConfig && (
                                 Math.abs(currentConfig.duration - config.duration) > 0.5 ||
                                 currentConfig.cameraMotion !== config.cameraMotion ||
-                                currentConfig.transitionType !== config.transitionType ||
-                                currentConfig.bgmMood !== config.bgmMood
+                                currentConfig.transitionType !== config.transitionType
                             );
+                            const hasBgmChanges = currentBgmMood !== configBgmMood;
+                            const hasSoundDesignChanges = config.soundDesign && (
+                                JSON.stringify(currentSoundDesign?.soundEffects || []) !== JSON.stringify(config.soundDesign.soundEffects || []) ||
+                                JSON.stringify(currentSoundDesign?.bgm) !== JSON.stringify(config.soundDesign.bgm)
+                            );
+                            const hasChanges = hasVideoChanges || hasBgmChanges || hasSoundDesignChanges;
 
                             return (
                                 <Card
@@ -279,7 +303,7 @@ export function SmartVideoConfigDialog({
                                                 </p>
 
                                                 {/* Config comparison */}
-                                                <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
+                                                <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs mb-3">
                                                     {/* Duration */}
                                                     <div>
                                                         <div className="flex items-center gap-1 mb-1">
@@ -356,22 +380,75 @@ export function SmartVideoConfigDialog({
                                                             <span className="font-medium">BGM</span>
                                                         </div>
                                                         <div className="flex items-center gap-2">
-                                                            {currentConfig && currentConfig.bgmMood !== config.bgmMood && (
+                                                            {hasBgmChanges && currentBgmMood && (
                                                                 <span className="text-muted-foreground line-through text-[10px]">
-                                                                    {BGM_MOOD_LABELS[currentConfig.bgmMood] || currentConfig.bgmMood}
+                                                                    {BGM_MOOD_LABELS[currentBgmMood] || currentBgmMood}
                                                                 </span>
                                                             )}
                                                             <span className={cn(
                                                                 "font-semibold",
-                                                                currentConfig && currentConfig.bgmMood !== config.bgmMood
+                                                                hasBgmChanges
                                                                     ? "text-primary"
                                                                     : "text-foreground"
                                                             )}>
-                                                                {BGM_MOOD_LABELS[config.bgmMood] || config.bgmMood}
+                                                                {BGM_MOOD_LABELS[configBgmMood] || configBgmMood || "calm"}
                                                             </span>
                                                         </div>
                                                     </div>
                                                 </div>
+
+                                                {/* Sound Design Section */}
+                                                {config.soundDesign && (
+                                                    <div className="mt-3 pt-3 border-t">
+                                                        <div className="flex items-center gap-1 mb-2">
+                                                            <Volume2 className="h-3 w-3 text-muted-foreground" />
+                                                            <span className="font-medium text-xs">声音设计</span>
+                                                        </div>
+                                                        
+                                                        {/* Sound Effects */}
+                                                        {config.soundDesign.soundEffects && config.soundDesign.soundEffects.length > 0 && (
+                                                            <div className="mb-2">
+                                                                <span className="text-[10px] text-muted-foreground">音效: </span>
+                                                                <div className="flex flex-wrap gap-1 mt-1">
+                                                                    {config.soundDesign.soundEffects.map((sfx, idx) => (
+                                                                        <Badge key={idx} variant="secondary" className="text-[10px]">
+                                                                            {sfx.type} @ {sfx.triggerTime.toFixed(1)}s
+                                                                            {sfx.intensity && ` (${sfx.intensity === "high" ? "高" : sfx.intensity === "medium" ? "中" : "低"})`}
+                                                                        </Badge>
+                                                                    ))}
+                                                                </div>
+                                                            </div>
+                                                        )}
+                                                        
+                                                        {/* BGM Plan */}
+                                                        {config.soundDesign.bgm && (
+                                                            <div>
+                                                                <span className="text-[10px] text-muted-foreground">BGM: </span>
+                                                                <div className="flex flex-wrap gap-1 mt-1">
+                                                                    <Badge variant="secondary" className="text-[10px]">
+                                                                        {BGM_MOOD_LABELS[config.soundDesign.bgm.mood] || config.soundDesign.bgm.mood}
+                                                                    </Badge>
+                                                                    {config.soundDesign.bgm.bpmRange && (
+                                                                        <Badge variant="secondary" className="text-[10px]">
+                                                                            BPM: {config.soundDesign.bgm.bpmRange[0]}-{config.soundDesign.bgm.bpmRange[1]}
+                                                                        </Badge>
+                                                                    )}
+                                                                    {config.soundDesign.bgm.climaxPoint !== undefined && (
+                                                                        <Badge variant="secondary" className="text-[10px]">
+                                                                            高潮: {config.soundDesign.bgm.climaxPoint.toFixed(1)}s
+                                                                        </Badge>
+                                                                    )}
+                                                                    {config.soundDesign.bgm.fadeIn && (
+                                                                        <Badge variant="secondary" className="text-[10px]">淡入</Badge>
+                                                                    )}
+                                                                    {config.soundDesign.bgm.fadeOut && (
+                                                                        <Badge variant="secondary" className="text-[10px]">淡出</Badge>
+                                                                    )}
+                                                                </div>
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                )}
 
                                                 {/* Collapsible Reasoning */}
                                                 {config.reasoning && (

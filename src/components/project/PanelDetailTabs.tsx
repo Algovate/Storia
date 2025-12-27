@@ -8,11 +8,16 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { CAMERA_TYPES, EMOTIONS, PANEL_STATUS_CONFIG } from "@/lib/constants";
-import type { Panel } from "@/types/project";
+import type { Panel, Character, SoundDesignSpec } from "@/types/project";
+import { SoundEffectEditor } from "./SoundEffectEditor";
+import { BGMPlanEditor } from "./BGMPlanEditor";
+import { parseSoundDesignSpec, serializeSoundDesignSpec, BGM_MOODS } from "@/lib/soundDesign";
+import { Volume2 } from "lucide-react";
 
 interface PanelDetailTabsProps {
     panel: Panel;
     comicMode?: string;
+    characters?: Character[]; // For sound design
     // Edit
     onPanelChange: (field: string, value: string) => void;
     onSavePanel: () => Promise<void>;
@@ -45,7 +50,7 @@ interface PanelDetailTabsProps {
     isAnalyzingVideo?: boolean;
 }
 
-type TabType = "edit" | "media" | "video" | "info";
+type TabType = "edit" | "media" | "video" | "sound" | "info";
 
 const CAMERA_MOTIONS = [
     { value: "static", label: "静止", icon: "□" },
@@ -63,16 +68,9 @@ const TRANSITIONS_CONFIG = [
     { value: "wipe", label: "划变" },
 ];
 
-const BGM_MOODS = [
-    { value: "tense", label: "紧张", color: "bg-red-500" },
-    { value: "epic", label: "史诗", color: "bg-orange-500" },
-    { value: "calm", label: "平静", color: "bg-blue-500" },
-    { value: "sad", label: "悲伤", color: "bg-purple-500" },
-    { value: "mysterious", label: "神秘", color: "bg-slate-500" },
-];
-
 export function PanelDetailTabs({
     panel,
+    characters = [],
     onPanelChange,
     onSavePanel,
     hasUnsavedChanges,
@@ -102,10 +100,22 @@ export function PanelDetailTabs({
     // Helper: Check if panel can be manually approved
     const canManuallyApprove = panel.status === "REJECTED" && hasImage && !!onApprove;
 
+    // Parse sound design spec
+    const soundDesignSpec = parseSoundDesignSpec(
+        typeof panel.soundDesignSpec === 'string' ? panel.soundDesignSpec : null
+    ) || {};
+
+    // Handle sound design changes
+    const handleSoundDesignChange = (spec: SoundDesignSpec) => {
+        const serialized = serializeSoundDesignSpec(spec);
+        onPanelChange("soundDesignSpec", serialized || "");
+    };
+
     const tabs: { id: TabType; label: string; icon: React.ElementType }[] = [
         { id: "edit", label: "编辑", icon: Edit2 },
         { id: "media", label: "媒体", icon: Music },
         { id: "video", label: "视频", icon: Video },
+        { id: "sound", label: "声音设计", icon: Volume2 },
         { id: "info", label: "信息", icon: Info },
     ];
 
@@ -533,6 +543,71 @@ export function PanelDetailTabs({
                                         ))}
                                     </div>
                                 </div>
+                            </>
+                        )}
+                    </div>
+                )}
+
+                {activeTab === "sound" && (
+                    <div className="space-y-4">
+                        {!hasImage ? (
+                            <div className="text-center py-8 text-muted-foreground">
+                                <p className="text-sm">请先生成漫画图片</p>
+                            </div>
+                        ) : (
+                            <>
+                                {/* Sound Effect Editor */}
+                                <Card className="border shadow-sm">
+                                    <CardContent className="p-4">
+                                        <SoundEffectEditor
+                                            soundEffects={soundDesignSpec.soundEffects || []}
+                                            videoDuration={videoConfig?.duration || panel.videoDuration || 5.0}
+                                            onChange={(effects) => {
+                                                handleSoundDesignChange({
+                                                    ...soundDesignSpec,
+                                                    soundEffects: effects,
+                                                });
+                                            }}
+                                        />
+                                    </CardContent>
+                                </Card>
+
+                                {/* BGM Plan Editor */}
+                                <Card className="border shadow-sm">
+                                    <CardContent className="p-4">
+                                        <BGMPlanEditor
+                                            bgm={soundDesignSpec.bgm}
+                                            videoDuration={videoConfig?.duration || panel.videoDuration || 5.0}
+                                            onChange={(bgm) => {
+                                                handleSoundDesignChange({
+                                                    ...soundDesignSpec,
+                                                    bgm: bgm || undefined,
+                                                });
+                                            }}
+                                        />
+                                    </CardContent>
+                                </Card>
+
+                                {/* Voice Line Info (read-only for now) */}
+                                {soundDesignSpec.voiceLine && (
+                                    <Card className="border shadow-sm">
+                                        <CardContent className="p-4">
+                                            <label className="text-xs font-medium text-muted-foreground mb-2 block">
+                                                角色音线
+                                            </label>
+                                            {soundDesignSpec.voiceLine.characterId && (
+                                                <div className="text-sm">
+                                                    {characters.find(c => c.id === soundDesignSpec.voiceLine?.characterId)?.name || "未知角色"}
+                                                </div>
+                                            )}
+                                            {soundDesignSpec.voiceLine.emotionOverride && (
+                                                <div className="text-xs text-muted-foreground mt-1">
+                                                    情绪覆盖: {soundDesignSpec.voiceLine.emotionOverride}
+                                                </div>
+                                            )}
+                                        </CardContent>
+                                    </Card>
+                                )}
                             </>
                         )}
                     </div>

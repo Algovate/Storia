@@ -111,7 +111,12 @@ export const AI_CONFIG: AIConfig = {
     retryBaseDelayMs: parseIntEnv(process.env.AI_RETRY_BASE_DELAY_MS, DEFAULT_RETRY_BASE_DELAY_MS),
     panelGenerationMaxRetries: parseIntEnv(process.env.AI_PANEL_GENERATION_MAX_RETRIES, DEFAULT_PANEL_GENERATION_MAX_RETRIES),
     temperature: parseFloatEnv(process.env.AI_TEMPERATURE),
-    maxTokens: parseIntEnv(process.env.AI_MAX_TOKENS, undefined as any) || undefined,
+    maxTokens: (() => {
+        const envValue = process.env.AI_MAX_TOKENS;
+        if (!envValue) return undefined;
+        const parsed = parseInt(envValue, 10);
+        return isNaN(parsed) ? undefined : parsed;
+    })(),
 };
 
 // Validate configuration on startup

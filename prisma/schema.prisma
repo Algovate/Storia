@@ -161,8 +161,11 @@ model Panel {
   videoDuration   Float?      // Duration in seconds (default 5)
   cameraMotion    String?     // zoom_in | zoom_out | pan_left | pan_right | shake | static
   transitionType  String?     // cut | fade | dissolve | wipe
-  sfxType         String?     // Sound effect type identifier
-  bgmMood         String?     // tense | sad | epic | calm | mysterious
+  sfxType         String?     // Sound effect type identifier (deprecated: use soundDesignSpec)
+  bgmMood         String?     // tense | sad | epic | calm | mysterious (deprecated: use soundDesignSpec)
+  
+  // Sound Design (新增)
+  soundDesignSpec String?     // JSON: SoundDesignSpec { voiceLine?, soundEffects?, bgm? }
   
   createdAt       DateTime    @default(now())
   updatedAt       DateTime    @updatedAt

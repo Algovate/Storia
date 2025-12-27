@@ -86,6 +86,38 @@ export interface GenerationHistory {
     createdAt: Date;
 }
 
+// Sound Design Types
+export interface SoundDesignSpec {
+    // 角色音线配置（从 Character 继承，可覆盖）
+    voiceLine?: {
+        characterId?: string;      // 关联角色ID
+        voiceConfig?: VoiceConfig;  // 可覆盖角色的默认配置
+        emotionOverride?: string;   // 当前Panel的情绪覆盖
+    };
+    
+    // 音效触发点
+    soundEffects?: SoundEffectTrigger[];
+    
+    // BGM 规划
+    bgm?: BGMPlan;
+}
+
+export interface SoundEffectTrigger {
+    type: string;              // 音效类型（如：impact, explosion, whoosh）
+    triggerTime: number;       // 触发时间（秒，相对于Panel开始）
+    intensity?: 'low' | 'medium' | 'high';
+    description?: string;      // 音效描述
+}
+
+export interface BGMPlan {
+    mood: string;              // 情绪类型（现有 bgmMood）
+    bpmRange?: [number, number]; // BPM 区间 [min, max]
+    entryPoint?: number;       // 进入点（秒，相对于Panel开始）
+    climaxPoint?: number;      // 高潮点（秒，相对于Panel开始）
+    fadeIn?: boolean;          // 是否淡入
+    fadeOut?: boolean;         // 是否淡出
+}
+
 export interface Panel {
     id: string;
     projectId: string;
@@ -115,8 +147,11 @@ export interface Panel {
     videoDuration?: number | null;    // Duration in seconds
     cameraMotion?: string | null;     // zoom_in | zoom_out | pan_left | pan_right | shake | static
     transitionType?: string | null;   // cut | fade | dissolve | wipe
-    sfxType?: string | null;          // Sound effect type identifier
-    bgmMood?: string | null;          // tense | sad | epic | calm | mysterious
+    sfxType?: string | null;          // Sound effect type identifier (deprecated: use soundDesignSpec)
+    bgmMood?: string | null;          // tense | sad | epic | calm | mysterious (deprecated: use soundDesignSpec)
+
+    // Sound Design (新增)
+    soundDesignSpec?: SoundDesignSpec | null; // JSON: SoundDesignSpec
 
     // Generation history
     generations?: GenerationHistory[];

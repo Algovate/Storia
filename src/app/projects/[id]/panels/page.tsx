@@ -20,8 +20,10 @@ import {
 } from "lucide-react";
 
 import { isSpeakableText } from "@/lib/ttsUtils";
-import type { Project, Panel } from "@/types/project";
+import type { Project, Panel, SoundDesignSpec } from "@/types/project";
 import { ASPECT_RATIOS, type AspectRatioValue } from "@/lib/constants";
+import { parseSoundDesignSpec, serializeSoundDesignSpec, getBgmMoodFromPanel, getBPMRangeForMood } from "@/lib/soundDesign";
+import type { VideoDirectorConfig } from "@/components/project/SmartVideoConfigDialog";
 
 interface PanelsPageProps {
     params: Promise<{ id: string }>;
@@ -31,7 +33,7 @@ interface VideoConfig {
     duration: number;
     cameraMotion: string;
     transitionType: string;
-    bgmMood: string;
+    bgmMood: string; // Deprecated: kept for UI compatibility, should use soundDesignSpec
 }
 
 
@@ -73,7 +75,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
     // Smart video config state
     const [isAnalyzingVideo, setIsAnalyzingVideo] = useState(false);
     const [showVideoConfigDialog, setShowVideoConfigDialog] = useState(false);
-    const [videoConfigsResult, setVideoConfigsResult] = useState<any[]>([]);
+    const [videoConfigsResult, setVideoConfigsResult] = useState<VideoDirectorConfig[]>([]);
     const [isApplyingVideoConfigs, setIsApplyingVideoConfigs] = useState(false);
 
     // Refs
@@ -111,11 +113,13 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                 // Initialize video configs
                 const configs = new Map<string, VideoConfig>();
                 fetchedPanels.forEach((p: Panel) => {
+                    // Use helper function to get BGM mood (prefers soundDesignSpec over deprecated bgmMood)
+                    const bgmMood = getBgmMoodFromPanel(p) || "calm";
                     configs.set(p.id, {
                         duration: p.videoDuration || 5,
                         cameraMotion: p.cameraMotion || "static",
                         transitionType: p.transitionType || "cut",
-                        bgmMood: p.bgmMood || "calm",
+                        bgmMood,
                     });
                 });
                 setVideoConfigs(configs);
@@ -236,32 +240,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
         }
     }
 
-    async function handleStartGeneration() {
-        setIsGenerating(true);
-        try {
-            // Generate all panel images only (no auto audio/video)
-            toastRef.current.info("开始生成分镜图片...");
-            const res = await fetch(`/api/projects/${projectId}/panels/generate`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ generateAll: true }),
-            });
-            if (!res.ok) {
-                const errorData = await res.json().catch(() => ({}));
-                const errorMessage = errorData.error || errorData.message || `HTTP ${res.status}: ${res.statusText}`;
-                toastRef.current.error(`生成图片失败: ${errorMessage}`);
-                setIsGenerating(false);
-                return;
-            }
-
-            // The existing polling in useEffect will handle updates and set isGenerating to false when done
-            toastRef.current.success("开始批量生成漫画图片，完成后请手动生成音频和视频");
-        } catch (error) {
-            const errorMessage = error instanceof Error ? error.message : "生成过程中出现错误";
-            toastRef.current.error(`生成失败: ${errorMessage}`);
-            setIsGenerating(false);
-        }
-    }
+    // Removed unused function: handleStartGeneration
 
     async function handleRegeneratePanel() {
         if (!selectedPanel) return;
@@ -328,7 +307,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                 throw new Error(errorMessage);
             }
 
-            const data = await res.json();
+            await res.json(); // Response data not used, just need to wait for completion
 
             // Refresh project data to get updated panel and project status
             const projectRes = await fetch(`/api/projects/${projectId}`);
@@ -394,11 +373,68 @@ export default function PanelsPage({ params }: PanelsPageProps) {
     async function handleVideoConfigChange(field: string, value: string | number) {
         if (!selectedPanel) return;
 
+        // Handle bgmMood specially - update soundDesignSpec instead of deprecated field
+        if (field === "bgmMood") {
+            const currentSpec = parseSoundDesignSpec(selectedPanel.soundDesignSpec) || {};
+            const mood = value as string;
+            const updatedSpec: SoundDesignSpec = {
+                ...currentSpec,
+                bgm: {
+                    ...currentSpec.bgm,
+                    mood,
+                    bpmRange: currentSpec.bgm?.bpmRange || getBPMRangeForMood(mood),
+                    entryPoint: currentSpec.bgm?.entryPoint ?? 0,
+                    climaxPoint: currentSpec.bgm?.climaxPoint ?? (selectedPanel.videoDuration || 5) * 0.6,
+                    fadeIn: currentSpec.bgm?.fadeIn ?? true,
+                    fadeOut: currentSpec.bgm?.fadeOut ?? false,
+                },
+            };
+            const serialized = serializeSoundDesignSpec(updatedSpec);
+            
+            // Update local state
+            setVideoConfigs((prev) => {
+                const newConfigs = new Map(prev);
+                const current = newConfigs.get(selectedPanel.id) || {
+                    duration: 5,
+                    cameraMotion: "static",
+                    transitionType: "cut",
+                    bgmMood: getBgmMoodFromPanel(selectedPanel) || "calm",
+                };
+                newConfigs.set(selectedPanel.id, { ...current, bgmMood: value as string });
+                return newConfigs;
+            });
+
+            // Save to database
+            try {
+                const res = await fetch(`/api/projects/${projectId}/panels/${selectedPanel.id}`, {
+                    method: "PATCH",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ soundDesignSpec: serialized }),
+                });
+                if (!res.ok) {
+                    throw new Error("Failed to save sound design");
+                }
+                // Refresh panel data
+                const panelRes = await fetch(`/api/projects/${projectId}/panels/${selectedPanel.id}`);
+                if (panelRes.ok) {
+                    const updatedPanel = await panelRes.json();
+                    setPanels((prev) => prev.map((p) => (p.id === selectedPanel.id ? updatedPanel : p)));
+                }
+            } catch (error) {
+                console.error("Failed to save BGM mood:", error);
+                toastRef.current.error("保存失败");
+            }
+            return;
+        }
+
         // Update local state immediately for responsive UI
         setVideoConfigs((prev) => {
             const newConfigs = new Map(prev);
             const current = newConfigs.get(selectedPanel.id) || {
-                duration: 5, cameraMotion: "static", transitionType: "cut", bgmMood: "calm"
+                duration: 5,
+                cameraMotion: "static",
+                transitionType: "cut",
+                bgmMood: getBgmMoodFromPanel(selectedPanel) || "calm", // Get from soundDesignSpec
             };
             newConfigs.set(selectedPanel.id, { ...current, [field]: value });
             return newConfigs;
@@ -493,18 +529,20 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                 // Update video configs
                 const configs = new Map<string, VideoConfig>();
                 projectData.panels.forEach((p: Panel) => {
+                    // Use helper function to get BGM mood (prefers soundDesignSpec over deprecated bgmMood)
+                    const bgmMood = getBgmMoodFromPanel(p) || "calm";
                     configs.set(p.id, {
                         duration: p.videoDuration || 5,
                         cameraMotion: p.cameraMotion || "static",
                         transitionType: p.transitionType || "cut",
-                        bgmMood: p.bgmMood || "calm",
+                        bgmMood,
                     });
                 });
                 setVideoConfigs(configs);
             }
 
             setShowVideoConfigDialog(false);
-            toastRef.current.success(`已应用 ${configsToApply.length} 个分镜的视频参数`);
+            toastRef.current.success(`已应用 ${configsToApply.length} 个分镜的视频参数和声音设计`);
         } catch (error) {
             const errorMessage = error instanceof Error ? error.message : "应用失败";
             toastRef.current.error(`应用失败: ${errorMessage}`);
@@ -609,91 +647,8 @@ export default function PanelsPage({ params }: PanelsPageProps) {
         }
     }
 
-    // Batch generation
-    async function handleBatchGenerateAudioVideo() {
-        const eligiblePanels = panels.filter((p) => p.imageUrl && !p.videoUrl);
-        if (eligiblePanels.length === 0) {
-            toastRef.current.info("没有需要生成的分镜");
-            return;
-        }
-
-        setIsBatchOperating(true);
-
-        // Step 1: Generate audio for panels without it
-        const panelsNeedingAudio = eligiblePanels.filter((p) => !p.audioUrl && isSpeakableText(p.dialogue || p.narration));
-        if (panelsNeedingAudio.length > 0) {
-            setBatchProgress({ current: 0, total: panelsNeedingAudio.length, type: "配音", currentPanelOrder: 0 });
-            for (let i = 0; i < panelsNeedingAudio.length; i++) {
-                const panel = panelsNeedingAudio[i];
-                setBatchProgress({ current: i + 1, total: panelsNeedingAudio.length, type: "配音", currentPanelOrder: panel.order + 1 });
-                try {
-                    const res = await fetch(`/api/projects/${projectId}/audio/generate`, {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({ panelId: panel.id }),
-                    });
-                    if (res.ok) {
-                        const data = await res.json();
-                        setPanels((prev) => prev.map((p) => (p.id === panel.id ? { ...p, audioUrl: data.audioUrl } : p)));
-                    }
-                } catch {
-                    console.error(`Failed to generate audio for panel ${panel.id}`);
-                }
-            }
-        }
-
-        // Step 2: Generate video
-        setBatchProgress({ current: 0, total: eligiblePanels.length, type: "视频", currentPanelOrder: 0 });
-        let successCount = 0;
-        for (let i = 0; i < eligiblePanels.length; i++) {
-            const panel = eligiblePanels[i];
-            setBatchProgress({ current: i + 1, total: eligiblePanels.length, type: "视频", currentPanelOrder: panel.order + 1 });
-            try {
-                const config = videoConfigs.get(panel.id);
-                const res = await fetch(`/api/projects/${projectId}/video/generate`, {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ panelId: panel.id, duration: config?.duration || 5 }),
-                });
-                if (res.ok) {
-                    const data = await res.json();
-                    setPanels((prev) => prev.map((p) => (p.id === panel.id ? { ...p, videoUrl: data.videoUrl } : p)));
-                    successCount++;
-                }
-            } catch {
-                console.error(`Failed to generate video for panel ${panel.id}`);
-            }
-        }
-
-        setIsBatchOperating(false);
-        setBatchProgress({ current: 0, total: 0, type: "", currentPanelOrder: 0 });
-        toastRef.current.success(`批量生成完成：${successCount}/${eligiblePanels.length} 成功`);
-
-        // Auto-stitch full movie
-        if (successCount > 0) {
-            await handleStitchFullMovie();
-        }
-    }
-
-    async function handleStitchFullMovie() {
-        toastRef.current.info("正在合成完整影片...");
-        try {
-            const res = await fetch(`/api/projects/${projectId}/video/stitch`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-            });
-            if (res.ok) {
-                const data = await res.json();
-                setProject((prev) => (prev ? { ...prev, fullMovieUrl: data.fullMovieUrl } : prev));
-                toastRef.current.success("完整影片合成成功！");
-            } else {
-                const err = await res.json();
-                toastRef.current.error(`合成失败: ${err.error || "未知错误"}`);
-            }
-        } catch {
-            toastRef.current.error("完整影片合成失败");
-        }
-    }
+    // Removed unused function: handleBatchGenerateAudioVideo
+    // Removed unused function: handleStitchFullMovie (was only called by handleBatchGenerateAudioVideo)
 
     async function handleExport(format: string, options?: { version?: string; width?: number; height?: number }) {
         if (panels.length === 0) {
@@ -1307,11 +1262,12 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                             </div>
 
                             {/* Right: Detail panel */}
-                            <div className="w-[400px] border-l bg-background flex flex-col shrink-0">
+                            <div className="w-[480px] border-l bg-background flex flex-col shrink-0">
                                 {selectedPanel && (
                                     <PanelDetailTabs
                                         panel={selectedPanel}
                                         comicMode={project?.comicMode}
+                                        characters={project?.characters || []}
                                         onPanelChange={handlePanelChange}
                                         onSavePanel={handleSavePanel}
                                         hasUnsavedChanges={hasUnsavedChanges(selectedPanel.id)}

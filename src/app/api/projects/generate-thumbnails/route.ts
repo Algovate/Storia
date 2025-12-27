@@ -1,4 +1,3 @@
-import { NextResponse } from "next/server";
 import prisma from "@/lib/db";
 import { generateThumbnail } from "@/lib/gemini";
 import * as fs from "node:fs";
