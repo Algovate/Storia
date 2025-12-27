@@ -4,6 +4,8 @@
  */
 
 import { Character, VoiceConfig, SoundDesignSpec, SoundEffectTrigger, BGMPlan } from "@/types/project";
+import { getVoiceNameForCharacter } from "./voiceRecommendation";
+import { recommendVoiceParameters } from "./voiceParameterRecommendation";
 
 // ============================================================================
 // Sound Effect Types
@@ -61,14 +63,23 @@ export type BGMMood = typeof BGM_MOODS[number]["value"];
 /**
  * Create voice line spec from character and panel emotion
  * Supports Panel-level emotion override
+ * Uses intelligent parameter recommendation to fill in missing voice config parameters
  */
 export function createVoiceLineSpec(
     character: Character,
     panelEmotion?: string
 ): SoundDesignSpec['voiceLine'] {
+    // Get base config or create empty config with recommended voiceId
+    const baseConfig: VoiceConfig = character.voiceConfig || {
+        voiceId: getVoiceNameForCharacter(character),
+    };
+    
+    // Intelligently recommend missing parameters
+    const recommendedConfig = recommendVoiceParameters(character, baseConfig);
+    
     return {
         characterId: character.id,
-        voiceConfig: character.voiceConfig || undefined,
+        voiceConfig: recommendedConfig,
         emotionOverride: panelEmotion || undefined,
     };
 }
@@ -108,25 +119,32 @@ export function applyEmotionToText(
 /**
  * Get effective voice config for a panel
  * Merges character's default config with panel-level overrides
+ * Uses intelligent parameter recommendation to fill in missing parameters
  */
 export function getEffectiveVoiceConfig(
     character: Character,
     panelSoundDesign?: SoundDesignSpec | null
 ): VoiceConfig {
-    // Start with character's voice config
+    // Start with character's voice config or create base config
     const baseConfig: VoiceConfig = character.voiceConfig || {
-        voiceId: "Puck", // Default voice if no config
+        voiceId: getVoiceNameForCharacter(character),
     };
 
     // Apply panel-level overrides if present
+    let finalConfig: VoiceConfig;
     if (panelSoundDesign?.voiceLine?.voiceConfig) {
-        return {
+        finalConfig = {
             ...baseConfig,
             ...panelSoundDesign.voiceLine.voiceConfig,
         };
+    } else {
+        finalConfig = baseConfig;
     }
 
-    return baseConfig;
+    // Intelligently recommend missing parameters
+    // Get scene mood from panel sound design if available
+    const sceneMood = panelSoundDesign?.bgm?.mood || null;
+    return recommendVoiceParameters(character, finalConfig, sceneMood);
 }
 
 // ============================================================================

@@ -11,7 +11,11 @@ export async function PATCH(
         const { charId } = await params;
         const body = await request.json();
 
-        const { name, description, appearance, clothing, colors, gender, ageRange, voiceId, voiceConfig } = body;
+        const { 
+            name, description, appearance, clothing, colors, gender, ageRange, 
+            profession, storyRole, background,
+            voiceId, voiceConfig 
+        } = body;
 
         // Prepare update data
         const updateData: {
@@ -22,6 +26,9 @@ export async function PATCH(
             colors?: string;
             gender?: string | null;
             ageRange?: string | null;
+            profession?: string | null;
+            storyRole?: string | null;
+            background?: string | null;
             voiceId?: string;
             voiceConfig?: string;
         } = {};
@@ -32,6 +39,9 @@ export async function PATCH(
         if (colors !== undefined) updateData.colors = colors;
         if (gender !== undefined) updateData.gender = gender;
         if (ageRange !== undefined) updateData.ageRange = ageRange;
+        if (profession !== undefined) updateData.profession = profession;
+        if (storyRole !== undefined) updateData.storyRole = storyRole;
+        if (background !== undefined) updateData.background = background;
 
         // Handle voice configuration (with backward compatibility)
         if (voiceConfig !== undefined) {

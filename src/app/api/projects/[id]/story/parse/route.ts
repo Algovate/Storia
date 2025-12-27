@@ -73,6 +73,9 @@ export async function POST(
                 colors: string[] | string;
                 gender?: string;
                 ageRange?: string;
+                profession?: string;
+                storyRole?: string;
+                personality?: string;
             }, index: number) =>
                 prisma.character.create({
                     data: {
@@ -85,6 +88,9 @@ export async function POST(
                         isMain: index === 0,
                         gender: char.gender || null,
                         ageRange: char.ageRange || null,
+                        profession: char.profession || null,
+                        storyRole: char.storyRole || null,
+                        personality: char.personality || null,
                     },
                 })
             )

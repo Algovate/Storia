@@ -110,7 +110,10 @@ ${storyText}
       "clothing": "服装描述",
       "colors": "主要颜色（如：金色头发，蓝色眼睛，白色衣服）",
       "gender": "性别（male/female/other，根据描述推断）",
-      "ageRange": "年龄感（child/teen/adult/elder，根据描述推断）"
+      "ageRange": "年龄感（child/teen/adult/elder，根据描述推断）",
+      "profession": "职业（可选，如：teacher, warrior, mage, doctor, merchant等，从描述中推断）",
+      "storyRole": "剧情定位（可选，如：protagonist, mentor, antagonist, guardian, companion等，从描述和剧情推断）",
+      "personality": "性格特征（可选，从描述中提取）"
     }
   ],
   "scenes": [
@@ -136,7 +139,9 @@ ${storyText}
 3. 保持叙事连贯性
 4. 识别主要角色（isMain: true）
 5. 根据故事描述推断角色的性别（gender）和年龄感（ageRange）
-6. 只输出 JSON，不要其他解释`;
+6. 尝试从角色描述中提取职业（profession）和剧情定位（storyRole），用于声音特征生成
+7. 提取角色的性格特征（personality），用于声音个性化
+8. 只输出 JSON，不要其他解释`;
 
   const response = await genAI.models.generateContent({
     model: MODEL_CONFIG.storyParse,

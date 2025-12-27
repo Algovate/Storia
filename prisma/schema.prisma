@@ -106,6 +106,9 @@ model Character {
   isMain      Boolean @default(false)
   gender      String? // Gender: "male", "female", "other"
   ageRange    String? // Age range: "child", "teen", "adult", "elder"
+  profession  String? // Profession/occupation (e.g., "teacher", "warrior", "mage", "doctor", "merchant")
+  storyRole   String? // Story role/position (e.g., "protagonist", "mentor", "antagonist", "guardian", "companion")
+  background  String? // Background story/description for richer voice trait extraction
   voiceId     String? // Deprecated: use voiceConfig instead, kept for backward compatibility
   voiceConfig String? // JSON: VoiceConfig { voiceId, timbre?, speed?, emotionVariation?, speechHabits? }
   createdAt   DateTime @default(now())

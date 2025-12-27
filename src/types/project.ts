@@ -62,6 +62,9 @@ export interface Character {
     isMain: boolean;
     gender?: string | null;     // "male" | "female" | "other"
     ageRange?: string | null;   // "child" | "teen" | "adult" | "elder"
+    profession?: string | null; // Profession/occupation (e.g., "teacher", "warrior", "mage")
+    storyRole?: string | null;  // Story role/position (e.g., "protagonist", "mentor", "antagonist")
+    background?: string | null; // Background story/description
     voiceId?: string | null;    // Deprecated: use voiceConfig instead
     voiceConfig?: VoiceConfig | null; // JSON parsed VoiceConfig
     referenceImage?: ReferenceImage | null;
