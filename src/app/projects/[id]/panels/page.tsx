@@ -60,8 +60,8 @@ export default function PanelsPage({ params }: PanelsPageProps) {
     const [generatingAudioPanel, setGeneratingAudioPanel] = useState<string | null>(null);
     const [generatingVideoPanel, setGeneratingVideoPanel] = useState<string | null>(null);
     const [currentGeneratingPanelOrder, setCurrentGeneratingPanelOrder] = useState<number | null>(null);
-    const [, setIsBatchGenerating] = useState(false);
-    const [, setBatchProgress] = useState({ current: 0, total: 0, type: "", currentPanelOrder: 0 });
+    const [isBatchOperating, setIsBatchOperating] = useState(false);
+    const [batchProgress, setBatchProgress] = useState({ current: 0, total: 0, type: "", currentPanelOrder: 0 });
 
     // Video config state
     const [videoConfigs, setVideoConfigs] = useState<Map<string, VideoConfig>>(new Map());
@@ -617,7 +617,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
             return;
         }
 
-        setIsBatchGenerating(true);
+        setIsBatchOperating(true);
 
         // Step 1: Generate audio for panels without it
         const panelsNeedingAudio = eligiblePanels.filter((p) => !p.audioUrl && isSpeakableText(p.dialogue || p.narration));
@@ -665,7 +665,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
             }
         }
 
-        setIsBatchGenerating(false);
+        setIsBatchOperating(false);
         setBatchProgress({ current: 0, total: 0, type: "", currentPanelOrder: 0 });
         toastRef.current.success(`批量生成完成：${successCount}/${eligiblePanels.length} 成功`);
 
@@ -982,9 +982,12 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                                     toastRef.current.warning("没有可生成音频的分镜");
                                                     return;
                                                 }
-                                                toastRef.current.info(`开始为 ${targetPanels.length} 个分镜生成音频...`);
+                                                setIsBatchOperating(true);
+                                                setBatchProgress({ current: 0, total: targetPanels.length, type: "音频", currentPanelOrder: 0 });
                                                 let successCount = 0;
-                                                for (const panel of targetPanels) {
+                                                for (let i = 0; i < targetPanels.length; i++) {
+                                                    const panel = targetPanels[i];
+                                                    setBatchProgress({ current: i + 1, total: targetPanels.length, type: "音频", currentPanelOrder: panel.order + 1 });
                                                     try {
                                                         const res = await fetch(`/api/projects/${projectId}/audio/generate`, {
                                                             method: "POST",
@@ -1000,16 +1003,27 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                                         console.error(`Failed to generate audio for panel ${panel.id}:`, error);
                                                     }
                                                 }
+                                                setIsBatchOperating(false);
+                                                setBatchProgress({ current: 0, total: 0, type: "", currentPanelOrder: 0 });
                                                 toastRef.current.success(`音频生成完成：${successCount}/${targetPanels.length} 成功`);
                                             }}
-                                            disabled={isGenerating || (isBatchMode && selectedPanelIds.size === 0)}
+                                            disabled={isGenerating || isBatchOperating || (isBatchMode && selectedPanelIds.size === 0)}
                                             variant="outline"
                                             size="sm"
                                             className="gap-1.5 h-8"
                                             title={isBatchMode ? "批量生成音频" : "为所有分镜生成音频"}
                                         >
-                                            <Music className="h-3.5 w-3.5" />
-                                            生成音频{isBatchMode && selectedPanelIds.size < panels.length ? ` (${selectedPanelIds.size})` : ""}
+                                            {isBatchOperating && batchProgress.type === "音频" ? (
+                                                <>
+                                                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                                    生成音频 {batchProgress.current}/{batchProgress.total}
+                                                </>
+                                            ) : (
+                                                <>
+                                                    <Music className="h-3.5 w-3.5" />
+                                                    生成音频{isBatchMode && selectedPanelIds.size < panels.length ? ` (${selectedPanelIds.size})` : ""}
+                                                </>
+                                            )}
                                         </Button>
 
                                         {/* Generate Video */}
@@ -1022,9 +1036,12 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                                     toastRef.current.warning("没有可生成视频的分镜");
                                                     return;
                                                 }
-                                                toastRef.current.info(`开始为 ${targetPanels.length} 个分镜生成视频...`);
+                                                setIsBatchOperating(true);
+                                                setBatchProgress({ current: 0, total: targetPanels.length, type: "视频", currentPanelOrder: 0 });
                                                 let successCount = 0;
-                                                for (const panel of targetPanels) {
+                                                for (let i = 0; i < targetPanels.length; i++) {
+                                                    const panel = targetPanels[i];
+                                                    setBatchProgress({ current: i + 1, total: targetPanels.length, type: "视频", currentPanelOrder: panel.order + 1 });
                                                     try {
                                                         const config = videoConfigs.get(panel.id);
                                                         const res = await fetch(`/api/projects/${projectId}/video/generate`, {
@@ -1041,16 +1058,27 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                                         console.error(`Failed to generate video for panel ${panel.id}:`, error);
                                                     }
                                                 }
+                                                setIsBatchOperating(false);
+                                                setBatchProgress({ current: 0, total: 0, type: "", currentPanelOrder: 0 });
                                                 toastRef.current.success(`视频生成完成：${successCount}/${targetPanels.length} 成功`);
                                             }}
-                                            disabled={isGenerating || (isBatchMode && selectedPanelIds.size === 0)}
+                                            disabled={isGenerating || isBatchOperating || (isBatchMode && selectedPanelIds.size === 0)}
                                             variant="outline"
                                             size="sm"
                                             className="gap-1.5 h-8"
                                             title={isBatchMode ? "批量生成视频" : "为所有分镜生成视频"}
                                         >
-                                            <Video className="h-3.5 w-3.5" />
-                                            生成视频{isBatchMode && selectedPanelIds.size < panels.length ? ` (${selectedPanelIds.size})` : ""}
+                                            {isBatchOperating && batchProgress.type === "视频" ? (
+                                                <>
+                                                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                                    生成视频 {batchProgress.current}/{batchProgress.total}
+                                                </>
+                                            ) : (
+                                                <>
+                                                    <Video className="h-3.5 w-3.5" />
+                                                    生成视频{isBatchMode && selectedPanelIds.size < panels.length ? ` (${selectedPanelIds.size})` : ""}
+                                                </>
+                                            )}
                                         </Button>
 
                                         {/* These only show in batch mode */}
@@ -1131,16 +1159,21 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                             </div>
                         </div>
 
-                        {/* Progress bar during generation */}
-                        {isGenerating && (
+                        {/* Progress bar during generation or batch operation */}
+                        {(isGenerating || isBatchOperating) && (
                             <div className="flex items-center gap-3 mt-2">
-                                <div className="flex-1 h-1 bg-muted rounded-full overflow-hidden relative">
+                                <div className="flex-1 h-2 bg-muted rounded-full overflow-hidden relative">
                                     <div
-                                        className="h-full bg-primary transition-all duration-500 rounded-full"
-                                        style={{ width: `${progress}%` }}
+                                        className="h-full bg-primary transition-all duration-300 rounded-full"
+                                        style={{ width: `${isBatchOperating ? (batchProgress.total > 0 ? (batchProgress.current / batchProgress.total) * 100 : 0) : progress}%` }}
                                     />
                                 </div>
-                                <span className="text-xs font-medium w-8 text-right">{Math.round(progress)}%</span>
+                                <span className="text-xs font-medium min-w-[120px] text-right">
+                                    {isBatchOperating
+                                        ? `${batchProgress.type} ${batchProgress.current}/${batchProgress.total} (#${batchProgress.currentPanelOrder})`
+                                        : `${Math.round(progress)}%`
+                                    }
+                                </span>
                             </div>
                         )}
                     </div>
@@ -1299,20 +1332,23 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                 )}
                             </div>
                         </div>
-                    )}
+                    )
+                    }
 
                     {/* Quick export bar */}
-                    {panels.length > 0 && (
-                        <QuickExportBar
-                            panelCount={panels.length}
-                            panelsWithAudio={panelsWithAudio}
-                            panelsWithVideo={panelsWithVideo}
-                            hasFullMovie={!!project?.fullMovieUrl}
-                            fullMovieUrl={project?.fullMovieUrl}
-                            comicMode={project?.comicMode}
-                            onExport={handleExport}
-                        />
-                    )}
+                    {
+                        panels.length > 0 && (
+                            <QuickExportBar
+                                panelCount={panels.length}
+                                panelsWithAudio={panelsWithAudio}
+                                panelsWithVideo={panelsWithVideo}
+                                hasFullMovie={!!project?.fullMovieUrl}
+                                fullMovieUrl={project?.fullMovieUrl}
+                                comicMode={project?.comicMode}
+                                onExport={handleExport}
+                            />
+                        )
+                    }
 
                     {/* Smart Video Config Dialog */}
                     <SmartVideoConfigDialog
@@ -1323,8 +1359,8 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                         onApply={handleApplyVideoConfigs}
                         isApplying={isApplyingVideoConfigs}
                     />
-                </main>
-            </div>
-        </div>
+                </main >
+            </div >
+        </div >
     );
 }
