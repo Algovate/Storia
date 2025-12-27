@@ -116,18 +116,18 @@ function SceneCard({
         >
             {/* Collapsed Header */}
             <div
-                className="flex items-center gap-3 p-3 cursor-pointer hover:bg-muted/30 transition-colors"
+                className="flex items-center gap-2 p-2 cursor-pointer hover:bg-muted/30 transition-colors"
                 onClick={onToggleExpand}
             >
                 {/* Thumbnail */}
-                <div className="relative h-14 w-14 rounded-lg overflow-hidden shrink-0 border bg-muted/50">
+                <div className="relative h-12 w-12 rounded-lg overflow-hidden shrink-0 border bg-muted/50">
                     {hasRef && scene.referenceImage?.thumbnailUrl ? (
                         <Image
                             src={scene.referenceImage.thumbnailUrl}
                             alt={`Scene ${index + 1}`}
                             fill
                             className="object-cover"
-                            sizes="56px"
+                            sizes="48px"
                         />
                     ) : (
                         <div className="absolute inset-0 flex flex-col items-center justify-center gap-0.5">

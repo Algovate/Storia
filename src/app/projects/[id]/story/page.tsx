@@ -9,7 +9,7 @@ import { ProjectHeader } from "@/components/project";
 import { CharacterGrid, SceneList } from "@/components/project";
 import {
     Sparkles, Loader2, Users, MapPin, FileText,
-    ChevronRight, X, ChevronLeft, Wand2
+    ChevronRight, X, ChevronLeft, Wand2, Eye, Pencil, Maximize2, Minimize2, AlignLeft
 } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger, Label } from "@/components/ui";
 import type { Scene } from "@/types/project";
@@ -84,6 +84,10 @@ export default function StoryPage({ params }: StoryPageProps) {
     const [isSmartAssistantOpen, setIsSmartAssistantOpen] = useState(false);
     const [smartPrompt, setSmartPrompt] = useState("");
     const [isGeneratingStory, setIsGeneratingStory] = useState(false);
+
+    // Editor Mode State
+    const [isPreviewMode, setIsPreviewMode] = useState(false);
+    const [isFullscreen, setIsFullscreen] = useState(false);
 
     async function handleSmartGenerate(type: "create" | "improve") {
         if (!smartPrompt.trim()) return;
@@ -551,19 +555,19 @@ export default function StoryPage({ params }: StoryPageProps) {
 
             <main className="flex-1 flex overflow-hidden relative">
                 {/* Left Sidebar: Characters */}
-                <div className="w-[360px] border-r bg-muted/10 flex flex-col h-full shrink-0">
-                    <div className="h-14 border-b bg-background/50 backdrop-blur px-4 flex items-center justify-between shrink-0">
-                        <span className="font-semibold text-sm flex items-center gap-2">
-                            <Users className="h-4 w-4" />
+                <div className="w-[280px] border-r bg-muted/10 flex flex-col h-full shrink-0">
+                    <div className="h-11 border-b bg-background/50 backdrop-blur px-3 flex items-center justify-between shrink-0">
+                        <span className="font-semibold text-xs flex items-center gap-1.5">
+                            <Users className="h-3.5 w-3.5" />
                             角色列表
                         </span>
                         {characters.length > 0 && (
-                            <span className="text-xs text-muted-foreground">
+                            <span className="text-[10px] text-muted-foreground">
                                 {characters.filter(c => c.referenceImage?.isConfirmed).length}/{characters.length}
                             </span>
                         )}
                     </div>
-                    <div className="flex-1 overflow-y-auto p-3 scrollbar-thin">
+                    <div className="flex-1 overflow-y-auto p-2 scrollbar-thin">
                         {!hasParsed ? (
                             <div className="h-full flex flex-col items-center justify-center text-center p-4 space-y-2 text-muted-foreground">
                                 <Users className="h-8 w-8 opacity-20" />
@@ -587,25 +591,93 @@ export default function StoryPage({ params }: StoryPageProps) {
                 </div>
 
                 {/* Center: Immersive Editor */}
-                <div className="flex-1 flex flex-col h-full bg-background transition-all duration-300 ease-in-out relative z-0 min-w-0">
+                <div className={cn(
+                    "flex-1 flex flex-col h-full bg-background transition-all duration-300 ease-in-out relative z-0 min-w-0",
+                    isFullscreen && "fixed inset-0 z-50"
+                )}>
                     {/* Editor Toolbar */}
-                    <div className="h-14 border-b flex items-center justify-between px-6 bg-background/80 backdrop-blur z-20 sticky top-0">
-                        <div className="flex items-center gap-4">
+                    <div className="h-11 border-b flex items-center justify-between px-4 bg-background/80 backdrop-blur z-20 sticky top-0">
+                        <div className="flex items-center gap-3">
                             <span className="font-semibold text-sm flex items-center text-muted-foreground">
                                 <FileText className="h-4 w-4 mr-2" />
                                 故事剧本
                             </span>
+
+                            {/* Word count with progress indicator */}
                             {wordCount > 0 && (
-                                <span className={cn(
-                                    "text-xs font-medium px-2 py-0.5 rounded-full",
-                                    isRecommendedLength ? "bg-green-100 text-green-700" : "bg-muted text-muted-foreground"
-                                )}>
-                                    {wordCount} 字
+                                <div className="flex items-center gap-2">
+                                    <div className="h-1.5 w-16 bg-muted rounded-full overflow-hidden">
+                                        <div
+                                            className={cn(
+                                                "h-full rounded-full transition-all duration-300",
+                                                wordCount < recommendedMin ? "bg-amber-400" :
+                                                    wordCount <= recommendedMax ? "bg-green-500" : "bg-blue-500"
+                                            )}
+                                            style={{ width: `${Math.min(100, (wordCount / recommendedMax) * 100)}%` }}
+                                        />
+                                    </div>
+                                    <span className={cn(
+                                        "text-xs font-medium tabular-nums",
+                                        isRecommendedLength ? "text-green-600" : "text-muted-foreground"
+                                    )}>
+                                        {wordCount} 字
+                                    </span>
+                                </div>
+                            )}
+
+                            {/* Paragraph count */}
+                            {storyText.trim() && (
+                                <span className="text-xs text-muted-foreground flex items-center gap-1">
+                                    <AlignLeft className="h-3 w-3" />
+                                    {storyText.split(/\n\n+/).filter(p => p.trim()).length} 段
                                 </span>
                             )}
                         </div>
 
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-1.5">
+                            {/* Preview/Edit Toggle */}
+                            <div className="flex items-center bg-muted/50 rounded-lg p-0.5">
+                                <button
+                                    onClick={() => setIsPreviewMode(false)}
+                                    className={cn(
+                                        "flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition-all",
+                                        !isPreviewMode
+                                            ? "bg-background shadow-sm text-foreground"
+                                            : "text-muted-foreground hover:text-foreground"
+                                    )}
+                                >
+                                    <Pencil className="h-3 w-3" />
+                                    编辑
+                                </button>
+                                <button
+                                    onClick={() => setIsPreviewMode(true)}
+                                    disabled={!storyText.trim()}
+                                    className={cn(
+                                        "flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition-all",
+                                        isPreviewMode
+                                            ? "bg-background shadow-sm text-foreground"
+                                            : "text-muted-foreground hover:text-foreground",
+                                        !storyText.trim() && "opacity-50 cursor-not-allowed"
+                                    )}
+                                >
+                                    <Eye className="h-3 w-3" />
+                                    预览
+                                </button>
+                            </div>
+
+                            {/* Fullscreen Toggle */}
+                            <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-8 w-8"
+                                onClick={() => setIsFullscreen(!isFullscreen)}
+                                title={isFullscreen ? "退出全屏" : "全屏编辑"}
+                            >
+                                {isFullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
+                            </Button>
+
+                            <div className="h-4 w-[1px] bg-border mx-1" />
+
                             <Button
                                 variant="outline"
                                 size="sm"
@@ -616,7 +688,7 @@ export default function StoryPage({ params }: StoryPageProps) {
                                 {isSmartAssistantOpen ? "关闭助手" : "AI 助手"}
                             </Button>
 
-                            <div className="h-4 w-[1px] bg-border mx-2" />
+                            <div className="h-4 w-[1px] bg-border mx-1" />
 
                             <Button
                                 onClick={handleParse}
@@ -625,32 +697,109 @@ export default function StoryPage({ params }: StoryPageProps) {
                                 variant="secondary"
                                 className="h-8 text-xs"
                             >
-                                {isParsing ? (
-                                    <>
+                                <span className="inline-flex items-center">
+                                    {isParsing ? (
                                         <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-                                        解析中
-                                    </>
-                                ) : (
-                                    <>
+                                    ) : (
                                         <Wand2 className="mr-1.5 h-3.5 w-3.5" />
-                                        {hasParsed ? "重新解析" : "自动拆解场景"}
-                                    </>
-                                )}
+                                    )}
+                                </span>
+                                {isParsing ? "解析中" : (hasParsed ? "重新解析" : "自动拆解场景")}
                             </Button>
                         </div>
                     </div>
 
                     {/* Editor Canvas */}
                     <div className="flex-1 overflow-y-auto relative no-scrollbar">
-                        <div className="max-w-[80ch] mx-auto py-12 px-8 min-h-full">
-                            <Textarea
-                                value={storyText}
-                                onChange={(e) => setStoryText(e.target.value)}
-                                placeholder="在这里开始创作你的故事...\n\n提示：\n1. 简单描述你的想法，或者直接粘贴剧本\n2. 点击右上角的「AI 助手」获取灵感\n3. 完成后点击「自动拆解场景」"
-                                className="w-full h-full min-h-[60vh] resize-none border-0 focus-visible:ring-0 p-0 text-lg leading-loose text-foreground/90 bg-transparent placeholder:text-muted-foreground/40 font-serif"
-                                disabled={isParsing}
-                                spellCheck={false}
-                            />
+                        <div className={cn(
+                            "max-w-[80ch] mx-auto py-6 px-6 min-h-full",
+                            isPreviewMode && "animate-in fade-in duration-200"
+                        )}>
+                            {!isPreviewMode ? (
+                                /* Edit Mode */
+                                <Textarea
+                                    value={storyText}
+                                    onChange={(e) => setStoryText(e.target.value)}
+                                    placeholder="在这里开始创作你的故事...
+
+提示：
+1. 简单描述你的想法，或者直接粘贴剧本
+2. 点击右上角的「AI 助手」获取灵感
+3. 完成后点击「自动拆解场景」"
+                                    className="w-full h-full min-h-[calc(100vh-12rem)] resize-none border-0 focus-visible:ring-0 p-0 text-base leading-relaxed text-foreground/90 bg-transparent placeholder:text-muted-foreground/40 font-serif"
+                                    disabled={isParsing}
+                                    spellCheck={false}
+                                />
+                            ) : (
+                                /* Preview Mode - Styled Markdown Viewer */
+                                <div className="prose prose-lg prose-slate dark:prose-invert max-w-none animate-in fade-in duration-200">
+                                    {storyText.split(/\n/).map((line, idx) => {
+                                        const trimmedLine = line.trim();
+
+                                        // Empty line = paragraph break
+                                        if (!trimmedLine) {
+                                            return <div key={idx} className="h-4" />;
+                                        }
+
+                                        // H1: # Title
+                                        if (trimmedLine.startsWith('# ')) {
+                                            return (
+                                                <h1 key={idx} className="text-3xl font-bold text-foreground mt-8 mb-4 pb-2 border-b border-border/50">
+                                                    {trimmedLine.slice(2)}
+                                                </h1>
+                                            );
+                                        }
+
+                                        // H2: ## or 《...》 Style title
+                                        if (trimmedLine.startsWith('## ') || trimmedLine.startsWith('《')) {
+                                            const title = trimmedLine.startsWith('## ') ? trimmedLine.slice(3) : trimmedLine;
+                                            return (
+                                                <h2 key={idx} className="text-2xl font-bold text-foreground mt-8 mb-3 flex items-center gap-2">
+                                                    <span className="w-1 h-6 bg-primary rounded-full" />
+                                                    {title}
+                                                </h2>
+                                            );
+                                        }
+
+                                        // H3: ### Section
+                                        if (trimmedLine.startsWith('### ')) {
+                                            return (
+                                                <h3 key={idx} className="text-xl font-semibold text-foreground/90 mt-6 mb-2 flex items-center gap-2">
+                                                    <span className="w-2 h-2 bg-primary/60 rounded-full" />
+                                                    {trimmedLine.slice(4)}
+                                                </h3>
+                                            );
+                                        }
+
+                                        // Divider: ---
+                                        if (trimmedLine === '---' || trimmedLine === '***') {
+                                            return (
+                                                <div key={idx} className="my-8 flex items-center justify-center gap-2">
+                                                    <span className="w-2 h-2 rounded-full bg-muted-foreground/30" />
+                                                    <span className="w-1.5 h-1.5 rounded-full bg-muted-foreground/20" />
+                                                    <span className="w-2 h-2 rounded-full bg-muted-foreground/30" />
+                                                </div>
+                                            );
+                                        }
+
+                                        // Dialogue: Lines starting with "xxx:" or in quotes
+                                        if (/^["「『]/.test(trimmedLine) || /^.{1,10}[：:]\s*["「『]/.test(trimmedLine)) {
+                                            return (
+                                                <p key={idx} className="text-lg leading-relaxed my-2 pl-4 border-l-2 border-primary/30 text-foreground/80 italic">
+                                                    {trimmedLine}
+                                                </p>
+                                            );
+                                        }
+
+                                        // Regular paragraph
+                                        return (
+                                            <p key={idx} className="text-lg leading-loose my-2 text-foreground/90 font-serif first-letter:text-xl first-letter:font-semibold">
+                                                {trimmedLine}
+                                            </p>
+                                        );
+                                    })}
+                                </div>
+                            )}
                         </div>
                     </div>
 
@@ -726,22 +875,22 @@ export default function StoryPage({ params }: StoryPageProps) {
                 </div>
 
                 {/* Right Sidebar: Scenes */}
-                <div className="w-[400px] border-l bg-muted/10 flex flex-col h-full shrink-0">
+                <div className="w-[320px] border-l bg-muted/10 flex flex-col h-full shrink-0">
                     {/* Scenes Header */}
-                    <div className="h-14 border-b bg-background/50 backdrop-blur px-4 flex items-center justify-between shrink-0">
-                        <span className="font-semibold text-sm flex items-center gap-2">
-                            <MapPin className="h-4 w-4" />
+                    <div className="h-11 border-b bg-background/50 backdrop-blur px-3 flex items-center justify-between shrink-0">
+                        <span className="font-semibold text-xs flex items-center gap-1.5">
+                            <MapPin className="h-3.5 w-3.5" />
                             场景大纲
                         </span>
                         {scenes.length > 0 && (
-                            <span className="text-xs text-muted-foreground">
+                            <span className="text-[10px] text-muted-foreground">
                                 {scenes.length} 个场景
                             </span>
                         )}
                     </div>
 
                     {/* Scenes Content */}
-                    <div className="flex-1 overflow-y-auto p-3 scrollbar-thin">
+                    <div className="flex-1 overflow-y-auto p-2 scrollbar-thin">
                         {!hasParsed ? (
                             <div className="h-full flex flex-col items-center justify-center text-center p-4 space-y-2 text-muted-foreground">
                                 <MapPin className="h-8 w-8 opacity-20" />
@@ -776,10 +925,11 @@ export default function StoryPage({ params }: StoryPageProps) {
                     </div>
 
                     {/* Sidebar Footer Actions */}
-                    <div className="p-4 border-t bg-gradient-to-t from-background to-transparent shrink-0">
+                    <div className="p-3 border-t bg-gradient-to-t from-background to-transparent shrink-0">
                         {allConfirmed ? (
                             <Button
                                 onClick={handleContinue}
+                                size="sm"
                                 className="w-full bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-600 hover:to-blue-700 text-white shadow-lg shadow-blue-500/25 hover:shadow-blue-500/40 hover:-translate-y-0.5 transition-all duration-200 font-medium"
                             >
                                 进入创作工坊
