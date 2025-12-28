@@ -970,7 +970,9 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                         }
                     }
                 } else {
-                    console.error(`Failed to generate ${type} for panel ${panel.id}`);
+                    const errorData = await res.json().catch(() => ({}));
+                    console.error(`Failed to generate ${type} for panel ${panel.id}:`, errorData);
+                    toastRef.current.error(`${type === 'audio' ? "音频" : "视频"}生成失败: ${errorData.message || errorData.error || "未知错误"}`);
                 }
             } catch (error) {
                 console.error(`Failed to generate ${type} for panel ${panel.id}:`, error);

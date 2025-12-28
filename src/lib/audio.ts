@@ -175,10 +175,26 @@ export async function generateSpeech(
         });
 
         // Extract audio data from response
+        // Extract audio data from response
         const audioData = extractAudioData(response);
         if (!audioData) {
-            console.error("No audio data found in Gemini response", JSON.stringify(response, null, 2));
-            throw new Error("No audio data found in Gemini response");
+            const candidate = response.candidates?.[0];
+            const finishReason = candidate?.finishReason;
+            const safetyRatings = candidate?.safetyRatings;
+
+            console.error("Gemini TTS Failed", JSON.stringify({
+                finishReason,
+                safetyRatings,
+                responseId: response.responseId
+            }, null, 2));
+
+            if (finishReason === 'SAFETY') {
+                throw new Error("语音生成失败：内容触发了安全过滤器");
+            } else if (finishReason === 'OTHER') {
+                throw new Error("语音生成失败：AI模型拒绝处理该内容（可能是因为包含非语言声音如尖叫/拟声词）");
+            } else {
+                throw new Error(`语音生成失败：无音频数据 (原因: ${finishReason || 'Unknown'})`);
+            }
         }
 
         // Convert raw PCM to MP3 using ffmpeg

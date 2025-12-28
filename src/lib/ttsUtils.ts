@@ -5,12 +5,12 @@
 /**
  * Minimum number of Chinese characters required for TTS
  */
-export const MIN_CHINESE_CHARS = 4;
+export const MIN_CHINESE_CHARS = 1;
 
 /**
  * Minimum number of English characters required for TTS
  */
-export const MIN_ENGLISH_CHARS = 10;
+export const MIN_ENGLISH_CHARS = 2;
 
 /**
  * Sound effect patterns that cannot be converted to speech
