@@ -4,6 +4,7 @@ import { getProjectId, handleApiError } from "@/lib/apiUtils";
 import { getVideoAdapter } from "@/lib/videoAdapters";
 import '@/lib/videoAdapters/localAdapter';
 import '@/lib/videoAdapters/volcengineAdapter';
+import { emitTaskUpdate, emitTaskComplete, emitPanelUpdate } from "@/lib/socket";
 
 export const dynamic = 'force-dynamic';
 
@@ -184,6 +185,36 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
                     updatedCount++;
                     results.push({ taskId: task.id, status: newStatus });
+
+                    // Emit WebSocket updates for real-time notification
+                    if (newStatus === "SUCCEEDED" || newStatus === "FAILED") {
+                        emitTaskComplete({
+                            taskId: task.id,
+                            projectId,
+                            panelId: task.panelId,
+                            status: newStatus,
+                            resultUrl: resultUrl,
+                            error: error,
+                        });
+
+                        // Also emit panel update if video was generated
+                        if (newStatus === "SUCCEEDED" && resultUrl && task.panelId) {
+                            emitPanelUpdate({
+                                panelId: task.panelId,
+                                projectId,
+                                status: "APPROVED",
+                                videoUrl: resultUrl,
+                            });
+                        }
+                    } else {
+                        emitTaskUpdate({
+                            taskId: task.id,
+                            projectId,
+                            panelId: task.panelId,
+                            status: newStatus,
+                            progress: statusResult.status === "processing" ? 50 : undefined,
+                        });
+                    }
                 } else {
                     results.push({ taskId: task.id, status: "unchanged" });
                 }

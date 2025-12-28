@@ -1,0 +1,285 @@
+import { useState, useCallback, useRef, useEffect } from "react";
+import type { Panel, SoundDesignSpec } from "@/types/project";
+import { parseSoundDesignSpec, serializeSoundDesignSpec, getBgmMoodFromPanel, getBPMRangeForMood } from "@/lib/soundDesign";
+import type { VideoDirectorConfig } from "@/components/project/SmartVideoConfigDialog";
+
+interface VideoConfig {
+    duration: number;
+    cameraMotion: string;
+    transitionType: string;
+    bgmMood: string;
+}
+
+interface UseVideoConfigProps {
+    projectId: string;
+    panels: Panel[];
+    setPanels: React.Dispatch<React.SetStateAction<Panel[]>>;
+    setOriginalPanels: React.Dispatch<React.SetStateAction<Panel[]>>;
+    setProject: React.Dispatch<React.SetStateAction<unknown>>;
+    selectedPanel: Panel | undefined;
+    toast: { success: (msg: string) => void; error: (msg: string) => void; info: (msg: string) => void; warning: (msg: string) => void };
+    setTaskLastUpdate: React.Dispatch<React.SetStateAction<number>>;
+}
+
+export function useVideoConfig({
+    projectId,
+    panels,
+    setPanels,
+    setOriginalPanels,
+    setProject,
+    selectedPanel,
+    toast,
+    setTaskLastUpdate,
+}: UseVideoConfigProps) {
+    // State
+    const [videoConfigs, setVideoConfigs] = useState<Map<string, VideoConfig>>(new Map());
+    const [generatingVideoPanel, setGeneratingVideoPanel] = useState<string | null>(null);
+    const [isAnalyzingVideo, setIsAnalyzingVideo] = useState(false);
+    const [showVideoConfigDialog, setShowVideoConfigDialog] = useState(false);
+    const [videoConfigsResult, setVideoConfigsResult] = useState<VideoDirectorConfig[]>([]);
+    const [isApplyingVideoConfigs, setIsApplyingVideoConfigs] = useState(false);
+
+    // Refs
+    const toastRef = useRef(toast);
+    useEffect(() => {
+        toastRef.current = toast;
+    }, [toast]);
+
+    // Initialize video configs from panels
+    const initializeConfigs = useCallback((fetchedPanels: Panel[]) => {
+        const configs = new Map<string, VideoConfig>();
+        fetchedPanels.forEach((p: Panel) => {
+            const bgmMood = getBgmMoodFromPanel(p) || "calm";
+            configs.set(p.id, {
+                duration: p.videoDuration || 5,
+                cameraMotion: p.cameraMotion || "static",
+                transitionType: p.transitionType || "cut",
+                bgmMood,
+            });
+        });
+        setVideoConfigs(configs);
+    }, []);
+
+    // Generate video for panel
+    const handleGenerateVideo = useCallback(async (model: string = 'local-ffmpeg') => {
+        if (!selectedPanel) return;
+        setGeneratingVideoPanel(selectedPanel.id);
+        try {
+            const modelLabel = model.includes('volcengine') ? 'AI视频' : '动效视频';
+            toastRef.current.info(`开始生成${modelLabel}...`);
+
+            const res = await fetch(`/api/projects/${projectId}/shots/generate`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    panelId: selectedPanel.id,
+                    model,
+                    skipInference: model === 'local-ffmpeg',
+                }),
+            });
+            if (!res.ok) {
+                const errorData = await res.json().catch(() => ({}));
+                throw new Error(errorData.error || "生成视频失败");
+            }
+            const data = await res.json();
+
+            if (data.summary?.async) {
+                const result = data.results?.[0];
+                if (result?.taskId) {
+                    toastRef.current.info(`AI视频生成任务已提交 (${result.taskId.substring(0, 15)}...)`);
+                    setTaskLastUpdate(Date.now());
+                } else if (result?.success === false) {
+                    throw new Error(result.error || "AI视频生成失败");
+                }
+            } else {
+                const result = data.results?.[0];
+                if (result?.videoUrl) {
+                    setPanels((prev) => prev.map((p) => (p.id === selectedPanel.id ? { ...p, videoUrl: result.videoUrl, videoModel: model } : p)));
+                    toastRef.current.success(`${modelLabel}生成成功`);
+                    setTaskLastUpdate(Date.now());
+                } else if (result?.success === false) {
+                    throw new Error(result.error || "视频生成失败");
+                }
+            }
+        } catch (error) {
+            const errorMessage = error instanceof Error ? error.message : "视频生成过程中出现错误";
+            toastRef.current.error(errorMessage);
+        } finally {
+            setGeneratingVideoPanel(null);
+        }
+    }, [selectedPanel, projectId, setPanels, setTaskLastUpdate]);
+
+    // Handle video config change
+    const handleVideoConfigChange = useCallback(async (field: string, value: string | number) => {
+        if (!selectedPanel) return;
+
+        // Handle bgmMood specially
+        if (field === "bgmMood") {
+            const currentSpec = parseSoundDesignSpec(selectedPanel.soundDesignSpec) || {};
+            const mood = value as string;
+            const updatedSpec: SoundDesignSpec = {
+                ...currentSpec,
+                bgm: {
+                    ...currentSpec.bgm,
+                    mood,
+                    bpmRange: currentSpec.bgm?.bpmRange || getBPMRangeForMood(mood),
+                    entryPoint: currentSpec.bgm?.entryPoint ?? 0,
+                    climaxPoint: currentSpec.bgm?.climaxPoint ?? (selectedPanel.videoDuration || 5) * 0.6,
+                    fadeIn: currentSpec.bgm?.fadeIn ?? true,
+                    fadeOut: currentSpec.bgm?.fadeOut ?? false,
+                },
+            };
+            const serialized = serializeSoundDesignSpec(updatedSpec);
+
+            setVideoConfigs((prev) => {
+                const newConfigs = new Map(prev);
+                const current = newConfigs.get(selectedPanel.id) || {
+                    duration: 5,
+                    cameraMotion: "static",
+                    transitionType: "cut",
+                    bgmMood: getBgmMoodFromPanel(selectedPanel) || "calm",
+                };
+                newConfigs.set(selectedPanel.id, { ...current, bgmMood: value as string });
+                return newConfigs;
+            });
+
+            try {
+                const res = await fetch(`/api/projects/${projectId}/panels/${selectedPanel.id}`, {
+                    method: "PATCH",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ soundDesignSpec: serialized }),
+                });
+                if (!res.ok) throw new Error("Failed to save sound design");
+
+                const panelRes = await fetch(`/api/projects/${projectId}/panels/${selectedPanel.id}`);
+                if (panelRes.ok) {
+                    const updatedPanel = await panelRes.json();
+                    setPanels((prev) => prev.map((p) => (p.id === selectedPanel.id ? updatedPanel : p)));
+                }
+            } catch (error) {
+                console.error("Failed to save BGM mood:", error);
+                toastRef.current.error("保存失败");
+            }
+            return;
+        }
+
+        // Update local state
+        setVideoConfigs((prev) => {
+            const newConfigs = new Map(prev);
+            const current = newConfigs.get(selectedPanel.id) || {
+                duration: 5,
+                cameraMotion: "static",
+                transitionType: "cut",
+                bgmMood: getBgmMoodFromPanel(selectedPanel) || "calm",
+            };
+            newConfigs.set(selectedPanel.id, { ...current, [field]: value });
+            return newConfigs;
+        });
+
+        // Save to database
+        try {
+            const fieldName = field === "duration" ? "videoDuration" : field;
+            const res = await fetch(`/api/projects/${projectId}/panels/${selectedPanel.id}`, {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ [fieldName]: value }),
+            });
+            if (!res.ok) {
+                console.error("Failed to save video config");
+            }
+        } catch (error) {
+            console.error("Failed to save video config:", error);
+        }
+    }, [selectedPanel, projectId, setPanels]);
+
+    // Smart video adjust
+    const handleSmartVideoAdjust = useCallback(async () => {
+        if (panels.length === 0) {
+            toastRef.current.warning("没有可分析的分镜");
+            return;
+        }
+
+        setIsAnalyzingVideo(true);
+        try {
+            const res = await fetch(`/api/projects/${projectId}/video/analyze`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+            });
+
+            if (!res.ok) {
+                const errorData = await res.json().catch(() => ({}));
+                throw new Error(errorData.error || "分析失败");
+            }
+
+            const data = await res.json();
+            setVideoConfigsResult(data.configs || []);
+            setShowVideoConfigDialog(true);
+            toastRef.current.success(`已分析 ${data.configs?.length || 0} 个分镜的视频参数`);
+        } catch (error) {
+            const errorMessage = error instanceof Error ? error.message : "分析失败";
+            toastRef.current.error(`智能调整失败: ${errorMessage}`);
+        } finally {
+            setIsAnalyzingVideo(false);
+        }
+    }, [panels.length, projectId]);
+
+    // Apply video configs
+    const handleApplyVideoConfigs = useCallback(async (selectedPanelIds: Set<string>) => {
+        if (selectedPanelIds.size === 0) {
+            toastRef.current.warning("请至少选择一个分镜");
+            return;
+        }
+
+        setIsApplyingVideoConfigs(true);
+        try {
+            const configsToApply = videoConfigsResult.filter(c => selectedPanelIds.has(c.panelId));
+
+            const res = await fetch(`/api/projects/${projectId}/video/analyze`, {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ configs: configsToApply }),
+            });
+
+            if (!res.ok) {
+                const errorData = await res.json().catch(() => ({}));
+                throw new Error(errorData.error || "应用失败");
+            }
+
+            // Refresh project data
+            const projectRes = await fetch(`/api/projects/${projectId}`);
+            if (projectRes.ok) {
+                const projectData = await projectRes.json();
+                setProject(projectData);
+                setPanels(projectData.panels || []);
+                setOriginalPanels(JSON.parse(JSON.stringify(projectData.panels || [])));
+                initializeConfigs(projectData.panels);
+            }
+
+            setShowVideoConfigDialog(false);
+            toastRef.current.success(`已应用 ${configsToApply.length} 个分镜的视频参数和声音设计`);
+        } catch (error) {
+            const errorMessage = error instanceof Error ? error.message : "应用失败";
+            toastRef.current.error(`应用失败: ${errorMessage}`);
+        } finally {
+            setIsApplyingVideoConfigs(false);
+        }
+    }, [videoConfigsResult, projectId, setProject, setPanels, setOriginalPanels, initializeConfigs]);
+
+    return {
+        // State
+        videoConfigs,
+        generatingVideoPanel,
+        isAnalyzingVideo,
+        showVideoConfigDialog,
+        setShowVideoConfigDialog,
+        videoConfigsResult,
+        isApplyingVideoConfigs,
+
+        // Methods
+        initializeConfigs,
+        handleGenerateVideo,
+        handleVideoConfigChange,
+        handleSmartVideoAdjust,
+        handleApplyVideoConfigs,
+    };
+}

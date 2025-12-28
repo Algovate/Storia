@@ -1,0 +1,202 @@
+import { useState, useCallback, useRef, useEffect } from "react";
+import type { Panel } from "@/types/project";
+import { isSpeakableText } from "@/lib/ttsUtils";
+
+interface VideoConfig {
+    duration: number;
+    cameraMotion: string;
+    transitionType: string;
+    bgmMood: string;
+}
+
+interface UseBatchOperationsProps {
+    projectId: string;
+    panels: Panel[];
+    setPanels: React.Dispatch<React.SetStateAction<Panel[]>>;
+    setProject: React.Dispatch<React.SetStateAction<unknown>>;
+    videoConfigs: Map<string, VideoConfig>;
+    setIsGenerating: React.Dispatch<React.SetStateAction<boolean>>;
+    setCurrentGeneratingPanelOrder: React.Dispatch<React.SetStateAction<number | null>>;
+    toast: { success: (msg: string) => void; error: (msg: string) => void; info: (msg: string) => void; warning: (msg: string) => void };
+}
+
+export function useBatchOperations({
+    projectId,
+    panels,
+    setPanels,
+    setProject,
+    videoConfigs,
+    setIsGenerating,
+    setCurrentGeneratingPanelOrder,
+    toast,
+}: UseBatchOperationsProps) {
+    // State
+    const [selectedPanelIds, setSelectedPanelIds] = useState<Set<string>>(new Set());
+    const [isBatchMode, setIsBatchMode] = useState(false);
+    const [isBatchOperating, setIsBatchOperating] = useState(false);
+    const [batchProgress, setBatchProgress] = useState({ current: 0, total: 0, type: "", currentPanelOrder: 0 });
+
+    // Refs
+    const toastRef = useRef(toast);
+    useEffect(() => {
+        toastRef.current = toast;
+    }, [toast]);
+
+    // Toggle batch mode
+    const toggleBatchMode = useCallback(() => {
+        if (!isBatchMode) {
+            setIsBatchMode(true);
+            setSelectedPanelIds(new Set(panels.map(p => p.id)));
+        } else {
+            setIsBatchMode(false);
+            setSelectedPanelIds(new Set());
+        }
+    }, [isBatchMode, panels]);
+
+    // Select/deselect all
+    const toggleSelectAll = useCallback(() => {
+        if (selectedPanelIds.size === panels.length) {
+            setSelectedPanelIds(new Set());
+        } else {
+            setSelectedPanelIds(new Set(panels.map(p => p.id)));
+        }
+    }, [selectedPanelIds.size, panels]);
+
+    // Unified batch generation handler
+    const handleBatchGenerate = useCallback(async (type: 'image' | 'audio' | 'video', mode: 'fill' | 'force') => {
+        let targetPanels: Panel[] = [];
+
+        // Base scope
+        const scope = (isBatchMode && selectedPanelIds.size > 0)
+            ? panels.filter(p => selectedPanelIds.has(p.id))
+            : panels;
+
+        switch (type) {
+            case 'image':
+                if (mode === 'fill') {
+                    targetPanels = scope.filter(p => !p.imageUrl || p.status === 'REJECTED' || p.status === 'FAILED');
+                } else {
+                    targetPanels = scope;
+                }
+                break;
+            case 'audio':
+                const audioCandidates = scope.filter(p => p.imageUrl && isSpeakableText(p.dialogue || p.narration));
+                if (mode === 'fill') {
+                    targetPanels = audioCandidates.filter(p => !p.audioUrl);
+                } else {
+                    targetPanels = audioCandidates;
+                }
+                break;
+            case 'video':
+                const videoCandidates = scope.filter(p => p.imageUrl);
+                if (mode === 'fill') {
+                    targetPanels = videoCandidates.filter(p => !p.videoUrl);
+                } else {
+                    targetPanels = videoCandidates;
+                }
+                break;
+        }
+
+        if (targetPanels.length === 0) {
+            const typeNames = { image: "图片", audio: "音频", video: "视频" };
+            const actionName = mode === 'fill' ? "生成" : "重新生成";
+            toastRef.current.warning(`没有可${actionName}${typeNames[type]}的分镜`);
+            return;
+        }
+
+        // Set state
+        if (type === 'image') {
+            setIsGenerating(true);
+        } else {
+            setIsBatchOperating(true);
+            setBatchProgress({ current: 0, total: targetPanels.length, type: type === 'audio' ? "音频" : "视频", currentPanelOrder: 0 });
+        }
+
+        const typeNames = { image: "图片", audio: "音频", video: "视频" };
+        toastRef.current.info(`开始${mode === 'fill' ? "" : "重新"}生成 ${targetPanels.length} 个分镜${typeNames[type]}...`);
+
+        let successCount = 0;
+        for (let i = 0; i < targetPanels.length; i++) {
+            const panel = targetPanels[i];
+
+            if (type !== 'image') {
+                setBatchProgress({
+                    current: i + 1,
+                    total: targetPanels.length,
+                    type: type === 'audio' ? "音频" : "视频",
+                    currentPanelOrder: panel.order + 1
+                });
+            } else {
+                setCurrentGeneratingPanelOrder(panel.order + 1);
+            }
+
+            try {
+                let res;
+                if (type === 'image') {
+                    res = await fetch(`/api/projects/${projectId}/panels/generate`, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ panelId: panel.id }),
+                    });
+                } else if (type === 'audio') {
+                    res = await fetch(`/api/projects/${projectId}/audio/generate`, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ panelId: panel.id }),
+                    });
+                } else {
+                    const config = videoConfigs.get(panel.id);
+                    res = await fetch(`/api/projects/${projectId}/video/generate`, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ panelId: panel.id, duration: config?.duration || 5 }),
+                    });
+                }
+
+                if (res.ok) {
+                    if (type !== 'image') {
+                        const data = await res.json();
+                        setPanels((prev) => prev.map((p) => {
+                            if (p.id !== panel.id) return p;
+                            if (type === 'audio') return { ...p, audioUrl: data.audioUrl };
+                            if (type === 'video') return { ...p, videoUrl: data.videoUrl };
+                            return p;
+                        }));
+                        successCount++;
+                    } else {
+                        successCount++;
+                    }
+                } else {
+                    console.error(`Failed to generate ${type} for panel ${panel.id}`);
+                }
+            } catch (error) {
+                console.error(`Failed to generate ${type} for panel ${panel.id}:`, error);
+            }
+        }
+
+        // Cleanup
+        if (type !== 'image') {
+            setIsBatchOperating(false);
+            setBatchProgress({ current: 0, total: 0, type: "", currentPanelOrder: 0 });
+            toastRef.current.success(`${type === 'audio' ? "音频" : "视频"}生成完成：${successCount}/${targetPanels.length} 成功`);
+        } else {
+            toastRef.current.success(`已开始生成 ${targetPanels.length} 个分镜图片`);
+        }
+    }, [isBatchMode, selectedPanelIds, panels, videoConfigs, projectId, setPanels, setIsGenerating, setCurrentGeneratingPanelOrder]);
+
+    return {
+        // State
+        selectedPanelIds,
+        setSelectedPanelIds,
+        isBatchMode,
+        setIsBatchMode,
+        isBatchOperating,
+        batchProgress,
+        setBatchProgress,
+
+        // Handlers
+        toggleBatchMode,
+        toggleSelectAll,
+        handleBatchGenerate,
+    };
+}

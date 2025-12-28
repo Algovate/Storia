@@ -13,6 +13,7 @@ import {
     type PanelGenerationResult,
 } from "@/lib/panelGeneration";
 import { updateProjectStatusFromPanels } from "@/lib/panelUtils";
+import { emitPanelUpdate, emitBatchProgress } from "@/lib/socket";
 
 const generatePanelSchema = z.object({
     panelId: z.string().optional(),
@@ -88,22 +89,22 @@ export async function POST(
         // Build enhanced character description with all available attributes
         // This helps generate more contextually appropriate and character-consistent images
         let characterDescription = `${mainCharacter.name}: ${mainCharacter.appearance}. Wearing ${mainCharacter.clothing}. Colors: ${mainCharacter.colors}`;
-        
+
         // Add profession for contextual visual cues (e.g., warrior might have weapons, mage might have staff)
         if (mainCharacter.profession) {
             characterDescription += `. Profession: ${mainCharacter.profession}`;
         }
-        
+
         // Add story role for narrative context (e.g., protagonist might have more heroic presence)
         if (mainCharacter.storyRole) {
             characterDescription += `. Story role: ${mainCharacter.storyRole}`;
         }
-        
+
         // Add personality for expression and body language guidance
         if (mainCharacter.personality) {
             characterDescription += `. Personality: ${mainCharacter.personality}`;
         }
-        
+
         // Add description if available for additional context
         if (mainCharacter.description) {
             characterDescription += `. ${mainCharacter.description}`;
@@ -160,6 +161,14 @@ export async function POST(
                 if (result.status === "APPROVED") {
                     successCount++;
 
+                    // Emit WebSocket update for approved panel
+                    emitPanelUpdate({
+                        panelId: panel.id,
+                        projectId,
+                        status: "APPROVED",
+                        imageUrl: result.imageUrl,
+                    });
+
                     // Generate thumbnail for first approved
                     if (result.imageUrl && !project.thumbnailUrl) {
                         const thumbnailUrl = await generateProjectThumbnail(projectId, result.imageUrl);
@@ -172,9 +181,29 @@ export async function POST(
                     }
                 } else if (result.status === "FAILED") {
                     failedCount++;
+                    emitPanelUpdate({
+                        panelId: panel.id,
+                        projectId,
+                        status: "FAILED",
+                        errorMessage: "Generation failed",
+                    });
                 } else {
                     rejectedCount++;
+                    emitPanelUpdate({
+                        panelId: panel.id,
+                        projectId,
+                        status: result.status,
+                    });
                 }
+
+                // Emit batch progress
+                emitBatchProgress({
+                    projectId,
+                    current: i + 1,
+                    total: panelsToGenerate.length,
+                    type: "image",
+                    currentPanelOrder: panel.order + 1,
+                });
             } catch (panelError) {
                 const errorMessage = panelError instanceof Error ? panelError.message : "Unknown error";
                 console.error(`[panels/generate] Unexpected error processing panel ${panel.id}:`, panelError);

@@ -26,6 +26,16 @@ import type { Project, Panel, SoundDesignSpec } from "@/types/project";
 import { ASPECT_RATIOS, type AspectRatioValue } from "@/lib/constants";
 import { parseSoundDesignSpec, serializeSoundDesignSpec, getBgmMoodFromPanel, getBPMRangeForMood } from "@/lib/soundDesign";
 import type { VideoDirectorConfig } from "@/components/project/SmartVideoConfigDialog";
+import { useSocket } from "@/hooks/useSocket";
+import type { PanelUpdatePayload, BatchProgressPayload } from "@/types/socket";
+// Panel hooks - ready for gradual integration
+import {
+    usePanelEditor,
+    usePanelGeneration,
+    useVideoConfig,
+    useBatchOperations,
+} from "@/hooks/panels";
+import { GenerationToolbar, PanelPreviewCard } from "@/components/project/panels";
 
 interface PanelsPageProps {
     params: Promise<{ id: string }>;
@@ -157,10 +167,66 @@ export default function PanelsPage({ params }: PanelsPageProps) {
         panelsRef.current = panels;
     }, [panels]);
 
+    // WebSocket handlers for real-time panel updates
+    const handlePanelUpdate = useCallback((payload: PanelUpdatePayload) => {
+        setPanels(prev => prev.map(panel =>
+            panel.id === payload.panelId
+                ? {
+                    ...panel,
+                    status: payload.status as Panel["status"],
+                    imageUrl: payload.imageUrl ?? panel.imageUrl,
+                    audioUrl: payload.audioUrl ?? panel.audioUrl,
+                    videoUrl: payload.videoUrl ?? panel.videoUrl,
+                    errorMessage: payload.errorMessage ?? panel.errorMessage,
+                }
+                : panel
+        ));
+
+        // Check if generation is complete (no more GENERATING/CHECKING panels)
+        const stillGenerating = panelsRef.current.some(p =>
+            p.status === "GENERATING" || p.status === "CHECKING"
+        );
+        if (!stillGenerating && isGenerating) {
+            setIsGenerating(false);
+            setCurrentGeneratingPanelOrder(null);
+            toastRef.current.success("生成任务结束");
+        }
+    }, [isGenerating]);
+
+    const handleBatchProgress = useCallback((payload: BatchProgressPayload) => {
+        setBatchProgress({
+            current: payload.current,
+            total: payload.total,
+            type: payload.type,
+            currentPanelOrder: payload.currentPanelOrder || 0,
+        });
+        if (payload.currentPanelOrder) {
+            setCurrentGeneratingPanelOrder(payload.currentPanelOrder);
+        }
+    }, []);
+
+    // Initialize WebSocket connection
+    const { isConnected: isSocketConnected } = useSocket({
+        projectId,
+        onPanelUpdate: handlePanelUpdate,
+        onBatchProgress: handleBatchProgress,
+        enabled: true,
+    });
+
+    // Fallback polling - only active when WebSocket is disconnected and generation is running
     useEffect(() => {
+        // Skip polling if WebSocket is connected - we get real-time updates
+        if (isSocketConnected) {
+            if (pollingIntervalRef.current) {
+                clearInterval(pollingIntervalRef.current);
+                pollingIntervalRef.current = null;
+            }
+            return;
+        }
+
         if (!isGenerating) return;
 
-        // Poll for updates
+        // Poll for updates as fallback
         pollingIntervalRef.current = setInterval(async () => {
             try {
                 const response = await fetch(`/api/projects/${projectId}?timestamp=${Date.now()}`);
@@ -208,7 +274,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                 pollingIntervalRef.current = null;
             }
         };
-    }, [isGenerating, projectId]);
+    }, [isGenerating, projectId, isSocketConnected]);
 
 
 
