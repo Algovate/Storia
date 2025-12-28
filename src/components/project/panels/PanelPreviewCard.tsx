@@ -1,10 +1,12 @@
 "use client";
 
+import { useState } from "react";
 import Image from "next/image";
 import { Button, Badge } from "@/components/ui";
 import {
     Loader2, Music, Video, ChevronLeft, ChevronRight,
-    LayoutGrid, Play, RotateCcw, XCircle, CheckSquare
+    LayoutGrid, Play, RotateCcw, XCircle, CheckSquare,
+    ChevronDown, Sparkles, Volume2
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Panel } from "@/types/project";
@@ -51,6 +53,8 @@ export function PanelPreviewCard({
     onGenerateVideo,
     onPlayAudio,
 }: PanelPreviewCardProps) {
+    const [showModelSelector, setShowModelSelector] = useState(false);
+
     if (!panel) return null;
 
     return (
@@ -161,7 +165,7 @@ export function PanelPreviewCard({
                                 onClick={onPlayAudio}
                                 title="播放配音"
                             >
-                                <Play className="h-4 w-4 fill-current" />
+                                <Volume2 className="h-4 w-4 fill-current" />
                             </Button>
                             <div className="h-4 w-[1px] bg-white/20 mx-1" />
                             <Button
@@ -212,21 +216,69 @@ export function PanelPreviewCard({
                                 <Play className="h-4 w-4 fill-current" />
                             </Button>
                             <div className="h-4 w-[1px] bg-white/20 mx-1" />
-                            <select
-                                value={selectedGenerationModel}
-                                onChange={(e) => onSetGenerationModel(e.target.value)}
-                                className="h-8 text-xs bg-transparent border-none text-white/70 focus:ring-0 appearance-none cursor-pointer"
-                            >
-                                <option value="local-ffmpeg" className="bg-black text-white">动效</option>
-                                <option value="volcengine-seedance-pro" className="bg-black text-white">AI</option>
-                            </select>
+
+                            {/* Model Selector for Regenerate */}
+                            <div className="relative">
+                                <button
+                                    className="flex items-center gap-1 text-[10px] text-white/70 hover:text-white px-2 py-1 hover:bg-white/10 rounded transition-colors"
+                                    onClick={(e) => {
+                                        e.stopPropagation();
+                                        setShowModelSelector(!showModelSelector);
+                                    }}
+                                    disabled={generatingVideoPanel === panel.id}
+                                >
+                                    <span>{selectedGenerationModel === 'volcengine-seedance-pro' ? 'AI' : '动效'}</span>
+                                    <ChevronDown className="h-3 w-3" />
+                                </button>
+
+                                {/* Explicit Dropdown Menu */}
+                                {showModelSelector && (
+                                    <>
+                                        <div
+                                            className="fixed inset-0 z-40"
+                                            onClick={() => setShowModelSelector(false)}
+                                        />
+                                        <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 w-32 bg-popover rounded-md shadow-lg border border-border overflow-hidden py-1 z-50">
+                                            <button
+                                                className={cn(
+                                                    "w-full text-left px-3 py-2 text-xs hover:bg-muted transition-colors flex items-center gap-2",
+                                                    selectedGenerationModel === 'local-ffmpeg' && "bg-muted/50 font-medium"
+                                                )}
+                                                onClick={() => {
+                                                    onSetGenerationModel('local-ffmpeg');
+                                                    setShowModelSelector(false);
+                                                }}
+                                            >
+                                                <Video className="h-3 w-3 text-blue-500" />
+                                                <span>基础动效</span>
+                                                {selectedGenerationModel === 'local-ffmpeg' && <CheckSquare className="h-3 w-3 ml-auto opacity-50" />}
+                                            </button>
+                                            <button
+                                                className={cn(
+                                                    "w-full text-left px-3 py-2 text-xs hover:bg-muted transition-colors flex items-center gap-2",
+                                                    selectedGenerationModel === 'volcengine-seedance-pro' && "bg-muted/50 font-medium"
+                                                )}
+                                                onClick={() => {
+                                                    onSetGenerationModel('volcengine-seedance-pro');
+                                                    setShowModelSelector(false);
+                                                }}
+                                            >
+                                                <Sparkles className="h-3 w-3 text-purple-500" />
+                                                <span>AI 视频</span>
+                                                {selectedGenerationModel === 'volcengine-seedance-pro' && <CheckSquare className="h-3 w-3 ml-auto opacity-50" />}
+                                            </button>
+                                        </div>
+                                    </>
+                                )}
+                            </div>
+
                             <Button
                                 variant="ghost"
                                 size="icon"
                                 className="h-8 w-8 rounded-full text-white/70 hover:bg-white/20 hover:text-white"
                                 onClick={() => onGenerateVideo(selectedGenerationModel)}
                                 disabled={generatingVideoPanel === panel.id}
-                                title="重新生成视频"
+                                title={`重新生成视频 (${selectedGenerationModel === 'volcengine-seedance-pro' ? 'AI' : '动效'})`}
                             >
                                 {generatingVideoPanel === panel.id ? (
                                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -252,14 +304,61 @@ export function PanelPreviewCard({
                                 )}
                                 生成视频
                             </Button>
-                            <select
-                                value={selectedGenerationModel}
-                                onChange={(e) => onSetGenerationModel(e.target.value)}
-                                className="h-8 text-xs bg-transparent border-none text-white/70 rounded-r-full px-2 focus:ring-0 appearance-none cursor-pointer"
-                            >
-                                <option value="local-ffmpeg" className="bg-black text-white">动效</option>
-                                <option value="volcengine-seedance-pro" className="bg-black text-white">AI</option>
-                            </select>
+
+                            {/* Quick Model Toggle with Click */}
+                            <div className="relative">
+                                <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    className="h-8 w-6 rounded-r-full rounded-l-none text-white/70 hover:bg-white/20 hover:text-white"
+                                    onClick={(e) => {
+                                        e.stopPropagation();
+                                        setShowModelSelector(!showModelSelector);
+                                    }}
+                                >
+                                    <ChevronRight className={cn("h-3 w-3 transition-transform duration-200", showModelSelector ? "-rotate-90" : "rotate-90")} />
+                                </Button>
+
+                                {/* Explicit Dropdown Menu */}
+                                {showModelSelector && (
+                                    <>
+                                        <div
+                                            className="fixed inset-0 z-40"
+                                            onClick={() => setShowModelSelector(false)}
+                                        />
+                                        <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 w-32 bg-popover rounded-md shadow-lg border border-border overflow-hidden py-1 z-50">
+                                            <button
+                                                className={cn(
+                                                    "w-full text-left px-3 py-2 text-xs hover:bg-muted transition-colors flex items-center gap-2",
+                                                    selectedGenerationModel === 'local-ffmpeg' && "bg-muted/50 font-medium"
+                                                )}
+                                                onClick={() => {
+                                                    onSetGenerationModel('local-ffmpeg');
+                                                    setShowModelSelector(false);
+                                                }}
+                                            >
+                                                <Video className="h-3 w-3 text-blue-500" />
+                                                <span>基础动效</span>
+                                                {selectedGenerationModel === 'local-ffmpeg' && <CheckSquare className="h-3 w-3 ml-auto opacity-50" />}
+                                            </button>
+                                            <button
+                                                className={cn(
+                                                    "w-full text-left px-3 py-2 text-xs hover:bg-muted transition-colors flex items-center gap-2",
+                                                    selectedGenerationModel === 'volcengine-seedance-pro' && "bg-muted/50 font-medium"
+                                                )}
+                                                onClick={() => {
+                                                    onSetGenerationModel('volcengine-seedance-pro');
+                                                    setShowModelSelector(false);
+                                                }}
+                                            >
+                                                <Sparkles className="h-3 w-3 text-purple-500" />
+                                                <span>AI 视频</span>
+                                                {selectedGenerationModel === 'volcengine-seedance-pro' && <CheckSquare className="h-3 w-3 ml-auto opacity-50" />}
+                                            </button>
+                                        </div>
+                                    </>
+                                )}
+                            </div>
                         </div>
                     )}
                 </div>

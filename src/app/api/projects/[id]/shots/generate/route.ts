@@ -62,7 +62,7 @@ export async function POST(
         }
 
         // Validate all panels have images
-        const panelsWithoutImages = panels.filter(p => !p.imageUrl && !p.cleanImageUrl);
+        const panelsWithoutImages = panels.filter(p => !p.imageUrl);
         if (panelsWithoutImages.length > 0) {
             return badRequestResponse(
                 `Panels without images: ${panelsWithoutImages.map(p => p.order).join(', ')}`
@@ -91,7 +91,7 @@ export async function POST(
                 // Get next panel for keyframe constraint (if supported)
                 const nextPanel = panels[i + 1];
                 const endImageUrl = capabilities.supportsKeyframeConstraint && nextPanel
-                    ? (nextPanel.cleanImageUrl || nextPanel.imageUrl)
+                    ? nextPanel.imageUrl
                     : undefined;
 
                 // Generate ShotSpec - create a minimal panel object with required fields
@@ -102,7 +102,6 @@ export async function POST(
                     cameraType: panel.cameraType,
                     cameraMotion: panel.cameraMotion,
                     imageUrl: panel.imageUrl,
-                    cleanImageUrl: panel.cleanImageUrl,
                     videoDuration: panel.videoDuration,
                     videoModel: selectedModel,
                 };

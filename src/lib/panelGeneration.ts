@@ -1,8 +1,7 @@
 import prisma from "@/lib/db";
 import { generatePanelImage, saveImageToFile, calculateImageSimilarity, generateThumbnail, type SimilarityResult } from "@/lib/gemini";
 import { analyzeActionSemantic } from "@/lib/actionPlanner";
-import { applyComicFX, FXConfig, FXType } from "@/lib/comicFxEngine";
-import { applyTextOverlay, DialogueConfig, SFXConfig } from "@/lib/textOverlay";
+import { FXConfig, FXType } from "@/lib/comicFxEngine";
 import { type ConsistencyProfile } from "@/lib/consistencyProfiles";
 import { AI_CONFIG } from "@/lib/geminiConfig";
 import * as fs from "node:fs";
@@ -31,8 +30,6 @@ export type PanelWithScene = Panel & {
 export interface PanelGenerationResult {
     panelId: string;
     imageUrl: string | null;
-    cleanImageUrl?: string | null;
-    comicImageUrl?: string | null;
     attempts: number;
     similarityScore: number;
     status: string;
@@ -272,49 +269,7 @@ function buildRejectionReason(
     return failures.join("；");
 }
 
-// Apply Action Mode FX processing
-export async function applyActionModeFX(
-    imageData: string,
-    panel: Panel,
-    actionSemantic: { fx_profile: string; intensity: string } | null
-): Promise<{ processedImageData: string; comicImageUrl: string | null }> {
-    let processedImageData = imageData;
-
-    // Apply Comic FX
-    const fxConfig: FXConfig[] = panel.fxConfig
-        ? JSON.parse(panel.fxConfig)
-        : (actionSemantic ? deriveFXFromSemantic(actionSemantic) : []);
-
-    if (fxConfig.length > 0) {
-        processedImageData = await applyComicFX(processedImageData, fxConfig);
-
-        if (!panel.fxConfig) {
-            await prisma.panel.update({
-                where: { id: panel.id },
-                data: { fxConfig: JSON.stringify(fxConfig) },
-            });
-        }
-    }
-
-    // Apply text overlay
-    const dialogueConfig: DialogueConfig | undefined = panel.dialogue ? {
-        text: panel.dialogue,
-        position: "bottom_center",
-        style: "speech_bubble",
-    } : undefined;
-
-    const sfxConfig: SFXConfig | undefined = panel.sfxConfig
-        ? JSON.parse(panel.sfxConfig)
-        : undefined;
-
-    processedImageData = await applyTextOverlay(processedImageData, dialogueConfig, sfxConfig);
-
-    // Save
-    const comicFilename = `panel_${panel.id}_comic_${Date.now()}.png`;
-    const comicImageUrl = await saveImageToFile(processedImageData, comicFilename);
-
-    return { processedImageData, comicImageUrl };
-}
+// NOTE: Action Mode FX processing removed - all panels use single imageUrl
 
 // Generate thumbnail from first approved panel
 export async function generateProjectThumbnail(
@@ -394,8 +349,6 @@ export async function processSinglePanel(
     }
 
     let imageUrl: string | null = null;
-    let cleanImageUrl: string | null = null;
-    let comicImageUrl: string | null = null;
     let similarityScore = 0;
     let attempts = 0;
     let status = "PENDING";
@@ -437,13 +390,8 @@ export async function processSinglePanel(
             );
 
             // Save image
-            if (comicMode === "action") {
-                const cleanFilename = `panel_${panel.id}_clean_${Date.now()}.png`;
-                cleanImageUrl = await saveImageToFile(result.imageData, cleanFilename);
-            } else {
-                const filename = `panel_${panel.id}_${Date.now()}.png`;
-                imageUrl = await saveImageToFile(result.imageData, filename);
-            }
+            const filename = `panel_${panel.id}_${Date.now()}.png`;
+            imageUrl = await saveImageToFile(result.imageData, filename);
 
             // Update to CHECKING
             await prisma.panel.update({
@@ -466,12 +414,11 @@ export async function processSinglePanel(
             needsManualReview = consistencyResult.needsManualReview;
 
             // Record in history
-            const historyImageUrl = comicMode === "action" ? cleanImageUrl : imageUrl;
             await prisma.generationHistory.create({
                 data: {
                     panelId: panel.id,
                     attemptNumber: attempts,
-                    imageUrl: historyImageUrl,
+                    imageUrl,
                     similarityScore,
                     status: consistencyResult.passed ? "SUCCESS" : "RETRY",
                 },
@@ -481,15 +428,6 @@ export async function processSinglePanel(
                 status = "APPROVED";
                 rejectionReason = null;
                 successInfo = consistencyResult.successInfo;
-
-                // Apply FX for action mode
-                if (comicMode === "action" && cleanImageUrl) {
-                    const cleanData = await loadImageAsBase64(cleanImageUrl);
-                    if (cleanData) {
-                        const fxResult = await applyActionModeFX(cleanData, panel, actionSemantic);
-                        comicImageUrl = fxResult.comicImageUrl;
-                    }
-                }
             } else {
                 rejectionReason = consistencyResult.rejectionReason;
                 console.warn(`[panels/generate] Panel ${panel.id}, attempt ${attempts}: ${rejectionReason}`);
@@ -516,10 +454,6 @@ export async function processSinglePanel(
 
             if (attempts >= MAX_RETRIES) {
                 const placeholderUrl = "/images/placeholder-panel.svg";
-                cleanImageUrl = placeholderUrl;
-                if (comicMode === "action") {
-                    comicImageUrl = placeholderUrl;
-                }
                 imageUrl = placeholderUrl;
                 status = "FAILED";
                 similarityScore = 0.0;
@@ -539,9 +473,6 @@ export async function processSinglePanel(
         status = "REJECTED";
     }
 
-    const finalImageUrl = comicMode === "action"
-        ? (comicImageUrl || cleanImageUrl)
-        : imageUrl;
 
     const finalStatus = status === "APPROVED" ? "APPROVED" : (status === "FAILED" ? "FAILED" : "REJECTED");
 
@@ -549,9 +480,7 @@ export async function processSinglePanel(
     await prisma.panel.update({
         where: { id: panel.id },
         data: {
-            imageUrl: finalImageUrl,
-            cleanImageUrl: comicMode === "action" ? cleanImageUrl : null,
-            comicImageUrl: comicMode === "action" ? comicImageUrl : null,
+            imageUrl,
             status: finalStatus,
             previousPanelId: previousPanel?.id,
             errorMessage: finalStatus === "APPROVED"
@@ -564,17 +493,14 @@ export async function processSinglePanel(
 
     // Update previous panel data for next iteration
     let newPreviousPanelData: string | undefined;
-    const imageForContinuity = comicMode === "action" && cleanImageUrl ? cleanImageUrl : finalImageUrl;
-    if (imageForContinuity) {
-        newPreviousPanelData = await loadImageAsBase64(imageForContinuity);
+    if (imageUrl) {
+        newPreviousPanelData = await loadImageAsBase64(imageUrl);
     }
 
     return {
         result: {
             panelId: panel.id,
-            imageUrl: finalImageUrl,
-            cleanImageUrl: comicMode === "action" ? cleanImageUrl : undefined,
-            comicImageUrl: comicMode === "action" ? comicImageUrl : undefined,
+            imageUrl,
             attempts,
             similarityScore,
             status: finalStatus,

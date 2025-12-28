@@ -154,8 +154,7 @@ model Panel {
   actionSemantic  String?     // JSON: { category, phase, intensity, camera, fx_profile }
   fxConfig        String?     // JSON: [{ type, strength, direction }]
   sfxConfig       String?     // JSON: { text, style, position }
-  cleanImageUrl   String?     // Original image without text/bubbles/effects (for video export)
-  comicImageUrl   String?     // Final image with FX/SFX/dialogue bubbles (for comic display/export)
+
   
   // Audio/Video Generation
   audioUrl        String?     // URL to the generated narration/dialogue audio

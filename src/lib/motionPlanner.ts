@@ -52,7 +52,6 @@ export interface PanelInput {
     id: string;
     action: string;
     imageUrl?: string | null;
-    cleanImageUrl?: string | null;
     endImageUrl?: string | null;
     emotion?: string | null;
     cameraType?: string | null;
@@ -242,8 +241,8 @@ export async function generateShotSpecFromPanel(
     panel: PanelInput,
     options: ShotSpecOptions = {}
 ): Promise<VideoShotSpec> {
-    // Get start image (prefer clean image for video)
-    const startImage = panel.cleanImageUrl || panel.imageUrl;
+    // Get start image
+    const startImage = panel.imageUrl;
     if (!startImage) {
         throw new Error('Panel has no image for ShotSpec generation');
     }
@@ -307,7 +306,7 @@ export async function generateShotSpecsForProject(
 
         // For keyframe constraint, use next panel's image as end image
         const nextPanel = panels[i + 1];
-        const endImageUrl = nextPanel?.cleanImageUrl || nextPanel?.imageUrl || undefined;
+        const endImageUrl = nextPanel?.imageUrl || undefined;
 
         const spec = await generateShotSpecFromPanel(panel, {
             ...options,

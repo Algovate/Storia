@@ -85,7 +85,7 @@ export function PanelDetailTabs({
 }: PanelDetailTabsProps) {
     const [activeTab, setActiveTab] = useState<TabType>("edit");
 
-    const hasImage = !!(panel.imageUrl || panel.cleanImageUrl || panel.comicImageUrl);
+    const hasImage = !!panel.imageUrl;
 
     // Helper: Check if panel can be manually approved
     const canManuallyApprove = panel.status === "REJECTED" && hasImage && !!onApprove;

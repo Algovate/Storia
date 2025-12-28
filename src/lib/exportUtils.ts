@@ -18,8 +18,6 @@ export interface PanelData {
   id: string;
   order: number;
   imageUrl?: string | null;
-  cleanImageUrl?: string | null;
-  comicImageUrl?: string | null;
   audioUrl?: string | null;
   videoUrl?: string | null;
   dialogue?: string | null;

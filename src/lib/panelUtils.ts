@@ -6,14 +6,12 @@ import prisma from "./db";
 import type { Panel } from "@prisma/client";
 
 /**
- * Check if a panel has any image (imageUrl, cleanImageUrl, or comicImageUrl)
+ * Check if a panel has an image
  */
 export function panelHasImage(panel: {
     imageUrl?: string | null;
-    cleanImageUrl?: string | null;
-    comicImageUrl?: string | null;
 }): boolean {
-    return !!(panel.imageUrl || panel.cleanImageUrl || panel.comicImageUrl);
+    return !!panel.imageUrl;
 }
 
 /**
@@ -26,7 +24,7 @@ export async function updateProjectStatusFromPanels(projectId: string): Promise<
     });
 
     const allApproved = allPanels.every((p) => p.status === "APPROVED");
-    
+
     await prisma.project.update({
         where: { id: projectId },
         data: { status: allApproved ? "DONE" : "VERIFYING" },
@@ -39,11 +37,11 @@ export async function updateProjectStatusFromPanels(projectId: string): Promise<
  */
 export function buildManualApprovalMessage(existingMessage?: string | null): string {
     const manualApprovalNote = "✅ 手动批准通过一致性检查";
-    
+
     if (existingMessage) {
         return `${existingMessage} | ${manualApprovalNote}`;
     }
-    
+
     return manualApprovalNote;
 }
 

@@ -28,7 +28,7 @@ export async function POST(
   try {
     const projectId = await getProjectId(params);
     const body = await request.json();
-    const { format = "webtoon", version = "comic", width = 1024, height = 1024 } = body;
+    const { format = "webtoon", width = 1024, height = 1024 } = body;
 
     // Get project with panels (include sound design spec)
     const project = await prisma.project.findUnique({
@@ -42,8 +42,6 @@ export async function POST(
             id: true,
             order: true,
             imageUrl: true,
-            cleanImageUrl: true,
-            comicImageUrl: true,
             audioUrl: true,
             videoUrl: true,
             dialogue: true,
@@ -73,17 +71,9 @@ export async function POST(
 
     cleanupOldExports(exportsBaseDir);
 
-    // Collect panel URLs based on version
-    const isActionMode = project.comicMode === "action";
+    // Collect panel URLs
     const panelUrls = project.panels
-      .map((p: { cleanImageUrl?: string | null; comicImageUrl?: string | null; imageUrl?: string | null }) => {
-        if (isActionMode && version === "clean") {
-          return p.cleanImageUrl || p.imageUrl || null;
-        } else if (isActionMode && version === "comic") {
-          return p.comicImageUrl || p.imageUrl || null;
-        }
-        return p.imageUrl || null;
-      })
+      .map((p: { imageUrl?: string | null }) => p.imageUrl || null)
       .filter(Boolean) as string[];
 
     const safeProjectName = sanitizeProjectName(project.name);

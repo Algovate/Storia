@@ -24,7 +24,7 @@ export function useBatchOperations({
     projectId,
     panels,
     setPanels,
-    setProject,
+    // setProject,
     videoConfigs,
     setIsGenerating,
     setCurrentGeneratingPanelOrder,

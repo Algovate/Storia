@@ -162,8 +162,7 @@ export interface Panel {
     actionSemantic?: string | null; // JSON string
     fxConfig?: string | null; // JSON string
     sfxConfig?: string | null; // JSON string
-    cleanImageUrl?: string | null;
-    comicImageUrl?: string | null;
+
 
     // Audio/Video Generation
     audioUrl?: string | null;

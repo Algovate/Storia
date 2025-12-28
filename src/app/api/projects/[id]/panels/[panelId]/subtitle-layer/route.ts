@@ -64,7 +64,7 @@ export async function GET(
             return notFoundResponse("Panel");
         }
 
-        const imageUrl = panel.comicImageUrl || panel.cleanImageUrl || panel.imageUrl;
+        const imageUrl = panel.imageUrl;
         if (!imageUrl) {
             return badRequestResponse("Panel has no image");
         }

@@ -1,4 +1,4 @@
-import { useRef } from "react";
+// import { useRef } from "react";
 import Image from "next/image";
 import {
     Music,
@@ -6,7 +6,6 @@ import {
     Check,
     AlertCircle,
     Loader2,
-    CheckCircle2,
     XCircle,
     CheckSquare,
     Square
@@ -100,7 +99,7 @@ export function TimelineItem({
                 {hasImage ? (
                     <div className="relative w-full h-full bg-muted">
                         <Image
-                            src={panel.cleanImageUrl || panel.imageUrl || ""}
+                            src={panel.imageUrl || ""}
                             alt={`Panel ${index + 1}`}
                             fill
                             className={cn(

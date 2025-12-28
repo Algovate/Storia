@@ -20,7 +20,7 @@ export function usePanelGeneration({
     setProject,
     selectedPanel,
     toast,
-    setTaskLastUpdate,
+    // setTaskLastUpdate,
 }: UsePanelGenerationProps) {
     // State
     const [isGenerating, setIsGenerating] = useState(false);
