@@ -13,7 +13,7 @@ import {
     type PanelGenerationResult,
 } from "@/lib/panelGeneration";
 import { updateProjectStatusFromPanels } from "@/lib/panelUtils";
-import { emitPanelUpdate, emitBatchProgress } from "@/lib/socket";
+import { emitPanelUpdate, emitBatchProgress, emitTaskUpdate } from "@/lib/socket";
 
 const generatePanelSchema = z.object({
     panelId: z.string().optional(),
@@ -141,6 +141,15 @@ export async function POST(
         for (let i = 0; i < panelsToGenerate.length; i++) {
             const panel = panelsToGenerate[i];
 
+            // Emit initial batch progress to update UI indicators immediately
+            emitBatchProgress({
+                projectId,
+                current: i, // 0-indexed for "Processing x of y"
+                total: panelsToGenerate.length,
+                type: "image",
+                currentPanelOrder: panel.order + 1,
+            });
+
             // Create AsyncTask tracking
             let taskId: string | undefined;
             try {
@@ -150,6 +159,7 @@ export async function POST(
                         panelId: panel.id,
                         type: "PANEL_GENERATION",
                         status: "RUNNING",
+                        progress: 0,
                         metadata: JSON.stringify({
                             action: panel.action,
                             order: panel.order
@@ -157,6 +167,15 @@ export async function POST(
                     }
                 });
                 taskId = task.id;
+
+                // Emit initial task update
+                emitTaskUpdate({
+                    taskId,
+                    projectId,
+                    panelId: panel.id,
+                    status: "RUNNING",
+                    progress: 0
+                });
             } catch (e) {
                 console.error("Failed to create async task record:", e);
             }
@@ -193,6 +212,15 @@ export async function POST(
                                 progress: 100
                             }
                         }).catch(console.error);
+
+                        emitTaskUpdate({
+                            taskId,
+                            projectId,
+                            panelId: panel.id,
+                            status: "SUCCEEDED",
+                            progress: 100,
+                            resultUrl: result.imageUrl
+                        });
                     }
 
                     // Emit WebSocket update for approved panel
@@ -226,6 +254,15 @@ export async function POST(
                                 progress: 100
                             }
                         }).catch(console.error);
+
+                        emitTaskUpdate({
+                            taskId,
+                            projectId,
+                            panelId: panel.id,
+                            status: "FAILED",
+                            progress: 100,
+                            error: result.errorMessage || "Generation failed"
+                        });
                     }
 
                     emitPanelUpdate({
@@ -248,6 +285,16 @@ export async function POST(
                                 progress: 100
                             }
                         }).catch(console.error);
+
+                        emitTaskUpdate({
+                            taskId,
+                            projectId,
+                            panelId: panel.id,
+                            status: "FAILED",
+                            progress: 100,
+                            error: "一致性检查未通过",
+                            resultUrl: result.imageUrl
+                        });
                     }
 
                     emitPanelUpdate({
@@ -280,6 +327,15 @@ export async function POST(
                             progress: 100
                         }
                     }).catch(console.error);
+
+                    emitTaskUpdate({
+                        taskId,
+                        projectId,
+                        panelId: panel.id,
+                        status: "FAILED",
+                        progress: 100,
+                        error: errorMessage
+                    });
                 }
 
                 await prisma.panel.update({

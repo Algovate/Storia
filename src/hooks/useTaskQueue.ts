@@ -27,9 +27,26 @@ export function useTaskQueue({ projectId, pollInterval = 5000, onTaskComplete, l
             const res = await fetch(`/api/projects/${projectId}/tasks`);
             if (res.ok) {
                 const data = await res.json();
-                setTasks(data.tasks || []);
+                const fetchedTasks = data.tasks || [];
                 setStats(data.stats || null);
-                return data.tasks as AsyncTask[];
+
+                // Smart merge: prevent overwriting terminal states (SUCCEEDED/FAILED) with transient ones (RUNNING)
+                // due to race conditions between socket updates and fetch latency
+                setTasks(currentTasks => {
+                    const taskMap = new Map(currentTasks.map(t => [t.id, t]));
+                    return fetchedTasks.map((fetched: AsyncTask) => {
+                        const current = taskMap.get(fetched.id);
+                        // If current local state is terminal (SUCCEEDED/FAILED) and fetched is not, keep local
+                        if (current &&
+                            (current.status === "SUCCEEDED" || current.status === "FAILED") &&
+                            fetched.status === "RUNNING") {
+                            return current;
+                        }
+                        return fetched;
+                    });
+                });
+
+                return fetchedTasks as AsyncTask[];
             }
         } catch (error) {
             console.error("Failed to fetch tasks:", error);
@@ -65,8 +82,21 @@ export function useTaskQueue({ projectId, pollInterval = 5000, onTaskComplete, l
         }
     }, [projectId, fetchTasks]);
 
+    // Track existing task IDs to detect new ones without adding 'tasks' to dependency array
+    const taskIdsRef = useRef<Set<string>>(new Set());
+    useEffect(() => {
+        taskIdsRef.current = new Set(tasks.map(t => t.id));
+    }, [tasks]);
+
     // WebSocket handlers for real-time updates
     const handleTaskUpdate = useCallback((payload: TaskUpdatePayload) => {
+        // If we receive an update for a task we don't have, fetch all tasks
+        // This ensures new tasks (like Redraw) appear immediately
+        if (!taskIdsRef.current.has(payload.taskId)) {
+            fetchTasks();
+            return;
+        }
+
         // Update task in state
         setTasks(prev => prev.map(task =>
             task.id === payload.taskId
@@ -80,7 +110,7 @@ export function useTaskQueue({ projectId, pollInterval = 5000, onTaskComplete, l
                 : task
         ));
         setLastPolled(new Date());
-    }, []);
+    }, [fetchTasks]);
 
     const handleTaskComplete = useCallback((payload: TaskUpdatePayload) => {
         // Fetch fresh task data to ensure we have complete info

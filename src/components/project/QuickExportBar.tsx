@@ -69,21 +69,7 @@ export function QuickExportBar({
                         )}
                     </button>
 
-                    {/* Stats badges */}
-                    <div className="hidden sm:flex items-center gap-2 text-xs text-muted-foreground">
-                        <Badge variant="outline" className="gap-1">
-                            <Package className="h-3 w-3" />
-                            {panelCount} 图
-                        </Badge>
-                        <Badge variant="outline" className="gap-1">
-                            <Music className="h-3 w-3" />
-                            {panelsWithAudio} 音
-                        </Badge>
-                        <Badge variant="outline" className="gap-1">
-                            <Film className="h-3 w-3" />
-                            {panelsWithVideo} 视
-                        </Badge>
-                    </div>
+
                 </div>
 
                 {/* Quick export buttons */}
