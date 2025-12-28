@@ -6,11 +6,11 @@ import { Readable } from 'stream';
 import { GenerateContentConfig } from '@google/genai';
 import { genAI, MODEL_CONFIG } from './geminiConfig';
 import { VoiceConfig, Character } from '@/types/project';
-import { 
-    buildTTSPrompt, 
-    parseMultiSpeakerDialogue, 
+import {
+    buildTTSPrompt,
+    parseMultiSpeakerDialogue,
     buildMultiSpeakerPrompt,
-    type SpeakerInfo 
+    type SpeakerInfo
 } from './ttsPromptBuilder';
 import { getVoiceNameForCharacter, isValidVoiceId } from './voiceRecommendation';
 
@@ -96,9 +96,9 @@ export type { VoiceId };
  * @param isNarration - Whether this is narration (uses narrator identity instead of character)
  */
 export async function generateSpeech(
-    text: string, 
-    voiceConfigOrId: VoiceConfig | string, 
-    outputFilename: string, 
+    text: string,
+    voiceConfigOrId: VoiceConfig | string,
+    outputFilename: string,
     outputDir: string,
     emotion?: string | null,
     multiSpeakerConfig?: MultiSpeakerConfig,
@@ -133,8 +133,8 @@ export async function generateSpeech(
 
     // Check for multi-speaker dialogue
     const multiSpeakerDialogue = parseMultiSpeakerDialogue(text);
-    const isMultiSpeaker = multiSpeakerConfig !== undefined || 
-                          (multiSpeakerDialogue !== null && characters && characters.length > 0);
+    const isMultiSpeaker = multiSpeakerConfig !== undefined ||
+        (multiSpeakerDialogue !== null && characters && characters.length > 0);
 
     // Build prompt and speech config
     let promptText: string;
@@ -142,7 +142,7 @@ export async function generateSpeech(
 
     if (isMultiSpeaker) {
         const speakers = buildSpeakerList(multiSpeakerConfig, multiSpeakerDialogue, characters, emotion);
-        
+
         if (speakers.length > 1) {
             // Multi-speaker scenario
             promptText = buildMultiSpeakerPrompt(speakers, sceneMood);
@@ -231,15 +231,15 @@ function buildSpeakerList(
             };
         });
     }
-    
+
     if (multiSpeakerDialogue && characters) {
         // Auto-detect from dialogue and characters
         return multiSpeakerDialogue.map(part => {
             const foundCharacter = characters.find(c => c.name === part.speaker);
-            const charVoiceConfig = foundCharacter 
+            const charVoiceConfig = foundCharacter
                 ? (foundCharacter.voiceConfig || { voiceId: getVoiceNameForCharacter(foundCharacter) })
                 : { voiceId: DEFAULT_VOICE };
-            
+
             return {
                 name: part.speaker,
                 text: part.text,
@@ -249,7 +249,7 @@ function buildSpeakerList(
             };
         });
     }
-    
+
     return [];
 }
 
