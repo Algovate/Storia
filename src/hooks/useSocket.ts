@@ -94,7 +94,7 @@ export function useSocket({
 
         // Connection handlers
         socket.on("connect", () => {
-            console.log("[useSocket] Connected to server");
+            console.debug("[useSocket] Connected to server");
             setIsConnected(true);
             setIsConnecting(false);
             setError(null);
@@ -104,7 +104,7 @@ export function useSocket({
         });
 
         socket.on("disconnect", (reason) => {
-            console.log("[useSocket] Disconnected:", reason);
+            console.debug("[useSocket] Disconnected:", reason);
             setIsConnected(false);
 
             if (reason === "io server disconnect") {
@@ -114,14 +114,14 @@ export function useSocket({
         });
 
         socket.on("connect_error", (err) => {
-            console.error("[useSocket] Connection error:", err.message);
+            console.debug("[useSocket] Connection error:", err.message);
             setIsConnecting(false);
             setError(err.message);
         });
 
         // Event handlers - use refs to always have latest callbacks
         socket.on(SocketEventType.PANEL_UPDATE, (payload) => {
-            console.log("[useSocket] Panel update received:", payload);
+            console.debug("[useSocket] Panel update received:", payload);
             callbacksRef.current.onPanelUpdate?.(payload);
         });
 
@@ -130,12 +130,12 @@ export function useSocket({
         });
 
         socket.on(SocketEventType.TASK_UPDATE, (payload) => {
-            console.log("[useSocket] Task update received:", payload);
+            console.debug("[useSocket] Task update received:", payload);
             callbacksRef.current.onTaskUpdate?.(payload);
         });
 
         socket.on(SocketEventType.TASK_COMPLETE, (payload) => {
-            console.log("[useSocket] Task complete received:", payload);
+            console.debug("[useSocket] Task complete received:", payload);
             callbacksRef.current.onTaskComplete?.(payload);
         });
 

@@ -29,7 +29,7 @@ export function TaskQueuePanel({ projectId, onTaskComplete, pollInterval = 5000,
         lastUpdate
     });
 
-    const [isExpanded, setIsExpanded] = useState(true);
+    const [isExpanded, setIsExpanded] = useState(false); // Default to collapsed (mini mode)
     const [activeTab, setActiveTab] = useState("active");
 
     // Automatically expand and switch to active tab when new tasks start
@@ -52,14 +52,20 @@ export function TaskQueuePanel({ projectId, onTaskComplete, pollInterval = 5000,
     }
 
     return (
-        <Card className="border shadow-sm bg-card/50 backdrop-blur-sm">
+        <Card className={cn(
+            "border shadow-sm bg-card/50 backdrop-blur-sm transition-all",
+            !isExpanded && "bg-card/80" // Slightly more visible when collapsed
+        )}>
             <div
-                className="p-3 flex items-center justify-between cursor-pointer hover:bg-muted/30 transition-colors"
+                className={cn(
+                    "flex items-center justify-between cursor-pointer hover:bg-muted/30 transition-colors",
+                    isExpanded ? "p-3" : "p-2 px-3" // Smaller padding when collapsed
+                )}
                 onClick={() => setIsExpanded(!isExpanded)}
             >
-                <div className="flex items-center gap-2.5">
+                <div className="flex items-center gap-2">
                     <div className="relative">
-                        <Video className="h-4 w-4 text-primary/80" />
+                        <Video className="h-3.5 w-3.5 text-primary/80" />
                         {activeTasks.length > 0 && (
                             <span className="absolute -top-1 -right-1 flex h-2 w-2">
                                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75"></span>
@@ -67,8 +73,15 @@ export function TaskQueuePanel({ projectId, onTaskComplete, pollInterval = 5000,
                             </span>
                         )}
                     </div>
-                    <span className="font-medium text-sm">任务队列</span>
-                    {activeTasks.length > 0 && (
+                    {isExpanded ? (
+                        <span className="font-medium text-sm">任务队列</span>
+                    ) : (
+                        // Mini mode: just show count
+                        <span className="text-xs text-muted-foreground">
+                            {activeTasks.length > 0 ? `${activeTasks.length} 任务` : '队列'}
+                        </span>
+                    )}
+                    {isExpanded && activeTasks.length > 0 && (
                         <Badge variant="secondary" className="h-5 px-1.5 text-[10px] bg-blue-500/10 text-blue-600 hover:bg-blue-500/20">
                             {activeTasks.length} 进行中
                         </Badge>
