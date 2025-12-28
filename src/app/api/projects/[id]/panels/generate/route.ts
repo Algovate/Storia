@@ -141,6 +141,26 @@ export async function POST(
         for (let i = 0; i < panelsToGenerate.length; i++) {
             const panel = panelsToGenerate[i];
 
+            // Create AsyncTask tracking
+            let taskId: string | undefined;
+            try {
+                const task = await prisma.asyncTask.create({
+                    data: {
+                        projectId,
+                        panelId: panel.id,
+                        type: "PANEL_GENERATION",
+                        status: "RUNNING",
+                        metadata: JSON.stringify({
+                            action: panel.action,
+                            order: panel.order
+                        })
+                    }
+                });
+                taskId = task.id;
+            } catch (e) {
+                console.error("Failed to create async task record:", e);
+            }
+
             try {
                 const { result, newPreviousPanelData } = await processSinglePanel(
                     panel,
@@ -152,16 +172,28 @@ export async function POST(
                     aspectRatio,
                     previousPanelData,
                     project.panels as Panel[],
-                    project.imageStyle,
-                    project.globalNegativePrompt
+                    (project as any).imageStyle,
+                    (project as any).globalNegativePrompt
                 );
 
                 results.push(result);
                 previousPanelData = newPreviousPanelData;
 
-                // Track counts
+                // Track counts and update AsyncTask
                 if (result.status === "APPROVED") {
                     successCount++;
+
+                    // Update task success
+                    if (taskId) {
+                        await prisma.asyncTask.update({
+                            where: { id: taskId },
+                            data: {
+                                status: "SUCCEEDED",
+                                resultUrl: result.imageUrl,
+                                progress: 100
+                            }
+                        }).catch(console.error);
+                    }
 
                     // Emit WebSocket update for approved panel
                     emitPanelUpdate({
@@ -183,6 +215,19 @@ export async function POST(
                     }
                 } else if (result.status === "FAILED") {
                     failedCount++;
+
+                    // Update task failure
+                    if (taskId) {
+                        await prisma.asyncTask.update({
+                            where: { id: taskId },
+                            data: {
+                                status: "FAILED",
+                                error: result.errorMessage || "Generation failed",
+                                progress: 100
+                            }
+                        }).catch(console.error);
+                    }
+
                     emitPanelUpdate({
                         panelId: panel.id,
                         projectId,
@@ -191,6 +236,20 @@ export async function POST(
                     });
                 } else {
                     rejectedCount++;
+
+                    // Update task failure (consistency check)
+                    if (taskId) {
+                        await prisma.asyncTask.update({
+                            where: { id: taskId },
+                            data: {
+                                status: "FAILED",
+                                error: "一致性检查未通过",
+                                resultUrl: result.imageUrl, // Still save the image url if needed for debugging
+                                progress: 100
+                            }
+                        }).catch(console.error);
+                    }
+
                     emitPanelUpdate({
                         panelId: panel.id,
                         projectId,
@@ -211,6 +270,18 @@ export async function POST(
                 console.error(`[panels/generate] Unexpected error processing panel ${panel.id}:`, panelError);
                 failedCount++;
 
+                // Update task failure
+                if (taskId) {
+                    await prisma.asyncTask.update({
+                        where: { id: taskId },
+                        data: {
+                            status: "FAILED",
+                            error: errorMessage,
+                            progress: 100
+                        }
+                    }).catch(console.error);
+                }
+
                 await prisma.panel.update({
                     where: { id: panel.id },
                     data: {
@@ -225,6 +296,7 @@ export async function POST(
                     attempts: 0,
                     similarityScore: 0,
                     status: "FAILED",
+                    errorMessage,
                 });
             }
         }

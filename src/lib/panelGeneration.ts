@@ -33,6 +33,7 @@ export interface PanelGenerationResult {
     attempts: number;
     similarityScore: number;
     status: string;
+    errorMessage?: string;
 }
 
 export interface ConsistencyCheckResult {
@@ -508,6 +509,7 @@ export async function processSinglePanel(
             attempts,
             similarityScore,
             status: finalStatus,
+            errorMessage: finalStatus === "APPROVED" ? undefined : (finalStatus === "REJECTED" ? (rejectionReason || undefined) : (panel.errorMessage || undefined)),
         },
         newPreviousPanelData,
     };

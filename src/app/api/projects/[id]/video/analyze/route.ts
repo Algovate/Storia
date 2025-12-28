@@ -66,6 +66,8 @@ export async function POST(
     request: NextRequest,
     { params }: { params: Promise<{ id: string }> }
 ) {
+    let taskId: string | undefined;
+
     try {
         const projectId = await getProjectId(params);
 
@@ -126,12 +128,12 @@ export async function POST(
         const panelsData: PanelAnalysisInput[] = project.panels.map((p, index) => {
             const prevPanel = index > 0 ? project.panels[index - 1] : null;
             const nextPanel = index < project.panels.length - 1 ? project.panels[index + 1] : null;
-            
+
             // Find scene for this panel
-            const scene = project.story?.scenes?.find(s => 
+            const scene = project.story?.scenes?.find(s =>
                 project.panels.find(panel => panel.sceneId === s.id && panel.id === p.id)
             ) || project.story?.scenes?.[0];
-            
+
             return {
                 id: p.id,
                 order: p.order,
@@ -162,8 +164,28 @@ export async function POST(
             };
         });
 
+        // Create Task Record (RUNNING)
+        try {
+            const task = await prisma.asyncTask.create({
+                data: {
+                    projectId,
+                    type: 'AI_ANALYSIS',
+                    status: 'RUNNING',
+                    metadata: JSON.stringify({
+                        target: 'video_director',
+                        panelCount: panelsData.length
+                    })
+                }
+            });
+            taskId = task.id;
+        } catch (e) {
+            console.error("Failed to create analysis task:", e);
+        }
+
         // AI Analysis
         const client = getGeminiClient();
+
+
         const configs: VideoDirectorConfig[] = [];
 
         // Process in batches to avoid token limits
@@ -219,15 +241,15 @@ export async function POST(
 
 ## 分镜列表
 ${batch.map((p) => {
-    const actionSemantic = p.actionSemantic ? (() => {
-        try {
-            return JSON.parse(p.actionSemantic);
-        } catch {
-            return null;
-        }
-    })() : null;
-    
-    return `
+                const actionSemantic = p.actionSemantic ? (() => {
+                    try {
+                        return JSON.parse(p.actionSemantic);
+                    } catch {
+                        return null;
+                    }
+                })() : null;
+
+                return `
 ### 分镜 ${p.order}
 - **动作**: ${p.action}
 - **情绪**: ${p.emotion || "未指定"}
@@ -241,7 +263,7 @@ ${batch.map((p) => {
 - **当前配置**: ${p.currentConfig ? `时长=${p.currentConfig.duration || "无"}s, 镜头=${p.currentConfig.cameraMotion || "无"}, 转场=${p.currentConfig.transitionType || "无"}` : "无"}
 - **声音设计**: ${p.soundDesignSpec ? "已配置" : "未配置"}
 `;
-}).join("\n")}
+            }).join("\n")}
 
 ## 输出要求
 返回 JSON 数组，每个元素对应一个分镜:
@@ -319,7 +341,7 @@ ${batch.map((p) => {
                     // Legacy field (ignored but kept for backward compatibility)
                     sfxSuggestions?: string[];
                 }> = [];
-                
+
                 try {
                     const parsed = JSON.parse(text);
                     batchConfigs = Array.isArray(parsed) ? parsed : [];
@@ -334,7 +356,7 @@ ${batch.map((p) => {
                         }
                     }
                 }
-                
+
                 if (batchConfigs.length > 0) {
                     for (const config of batchConfigs) {
                         const panel = batch.find(p => p.order === config.order);
@@ -347,10 +369,10 @@ ${batch.map((p) => {
                             const validatedTransition = ["cut", "fade", "dissolve", "wipe"].includes(config.transitionType)
                                 ? config.transitionType
                                 : "cut";
-                            const validatedBgmMood: BGMMood = isValidBGMMood(config.bgmMood) 
+                            const validatedBgmMood: BGMMood = isValidBGMMood(config.bgmMood)
                                 ? config.bgmMood as BGMMood
                                 : "calm";
-                            
+
                             // Check for parameter conflicts and optimize
                             let optimizedTransition = validatedTransition;
                             if (panel.prevPanel) {
@@ -365,14 +387,14 @@ ${batch.map((p) => {
                                     optimizedTransition = validatedTransition;
                                 }
                             }
-                            
+
                             // Validate and process sound design
                             const soundDesign: SoundDesignSpec = {};
-                            
+
                             // Process sound effects
                             if (config.soundDesign?.soundEffects && Array.isArray(config.soundDesign.soundEffects)) {
                                 const validSoundEffects: SoundEffectTrigger[] = config.soundDesign.soundEffects
-                                    .filter((sfx): sfx is SoundEffectTrigger => 
+                                    .filter((sfx): sfx is SoundEffectTrigger =>
                                         typeof sfx === 'object' &&
                                         sfx !== null &&
                                         'type' in sfx &&
@@ -383,7 +405,7 @@ ${batch.map((p) => {
                                     .map((sfx) => ({
                                         type: sfx.type as SoundEffectType,
                                         triggerTime: Math.max(0, Math.min(validatedDuration, sfx.triggerTime || 0)),
-                                        intensity: (["low", "medium", "high"] as const).includes(sfx.intensity as "low" | "medium" | "high") 
+                                        intensity: (["low", "medium", "high"] as const).includes(sfx.intensity as "low" | "medium" | "high")
                                             ? sfx.intensity as "low" | "medium" | "high"
                                             : "medium",
                                         description: sfx.description,
@@ -392,12 +414,12 @@ ${batch.map((p) => {
                                     soundDesign.soundEffects = validSoundEffects;
                                 }
                             }
-                            
+
                             // Process BGM plan
                             if (config.soundDesign?.bgm) {
                                 const bgm = config.soundDesign.bgm;
                                 const validBgmMood: BGMMood = isValidBGMMood(bgm.mood) ? bgm.mood : validatedBgmMood as BGMMood;
-                                
+
                                 // Validate and clamp BPM range
                                 let bpmRange: [number, number];
                                 if (bgm.bpmRange && Array.isArray(bgm.bpmRange) && bgm.bpmRange.length === 2) {
@@ -409,22 +431,22 @@ ${batch.map((p) => {
                                 } else {
                                     bpmRange = getBPMRangeForMood(validBgmMood);
                                 }
-                                
+
                                 const bgmPlan: BGMPlan = {
                                     mood: validBgmMood,
                                     bpmRange,
-                                    entryPoint: typeof bgm.entryPoint === "number" 
-                                        ? Math.max(0, Math.min(validatedDuration, bgm.entryPoint)) 
+                                    entryPoint: typeof bgm.entryPoint === "number"
+                                        ? Math.max(0, Math.min(validatedDuration, bgm.entryPoint))
                                         : 0,
-                                    climaxPoint: typeof bgm.climaxPoint === "number" 
-                                        ? Math.max(0, Math.min(validatedDuration, bgm.climaxPoint)) 
+                                    climaxPoint: typeof bgm.climaxPoint === "number"
+                                        ? Math.max(0, Math.min(validatedDuration, bgm.climaxPoint))
                                         : validatedDuration * 0.6,
                                     fadeIn: typeof bgm.fadeIn === "boolean" ? bgm.fadeIn : true,
                                     fadeOut: typeof bgm.fadeOut === "boolean" ? bgm.fadeOut : false,
                                 };
                                 soundDesign.bgm = bgmPlan;
                             }
-                            
+
                             configs.push({
                                 panelId: panel.id,
                                 duration: validatedDuration,
@@ -454,6 +476,17 @@ ${batch.map((p) => {
             }
         }
 
+        // Update task success
+        if (taskId) {
+            await prisma.asyncTask.update({
+                where: { id: taskId },
+                data: {
+                    status: "SUCCEEDED",
+                    progress: 100
+                }
+            }).catch(console.error);
+        }
+
         return successResponse({
             configs,
             totalPanels: project.panels.length,
@@ -461,6 +494,17 @@ ${batch.map((p) => {
         });
 
     } catch (error) {
+        // Update task failure
+        if (taskId) {
+            await prisma.asyncTask.update({
+                where: { id: taskId },
+                data: {
+                    status: "FAILED",
+                    error: error instanceof Error ? error.message : "Unknown error",
+                    progress: 100
+                }
+            }).catch(console.error);
+        }
         return handleApiError(error, "analyze video");
     }
 }
@@ -492,7 +536,7 @@ export async function PATCH(
                 cameraMotion: config.cameraMotion,
                 transitionType: config.transitionType,
             };
-            
+
             // Update sound design spec if provided
             if (config.soundDesign) {
                 const serialized = serializeSoundDesignSpec(config.soundDesign);
@@ -500,7 +544,7 @@ export async function PATCH(
                     updateData.soundDesignSpec = serialized;
                 }
             }
-            
+
             await prisma.panel.update({
                 where: { id: config.panelId },
                 data: updateData,

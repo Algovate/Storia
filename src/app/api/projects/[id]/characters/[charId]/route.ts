@@ -1,6 +1,7 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest } from "next/server";
 import prisma from "@/lib/db";
 import { voiceIdToVoiceConfig, transformCharacter } from "@/lib/characterUtils";
+import { handleApiError, successResponse, notFoundResponse, getRouteParams } from "@/lib/apiUtils";
 
 // PATCH /api/projects/[id]/characters/[charId] - Update character details
 export async function PATCH(
@@ -8,13 +9,13 @@ export async function PATCH(
     { params }: { params: Promise<{ id: string; charId: string }> }
 ) {
     try {
-        const { charId } = await params;
+        const { charId } = await getRouteParams(params);
         const body = await request.json();
 
-        const { 
-            name, description, appearance, clothing, colors, gender, ageRange, 
+        const {
+            name, description, appearance, clothing, colors, gender, ageRange,
             profession, storyRole, background,
-            voiceId, voiceConfig 
+            voiceId, voiceConfig
         } = body;
 
         // Prepare update data
@@ -66,13 +67,9 @@ export async function PATCH(
             },
         });
 
-        return NextResponse.json(transformCharacter(character));
+        return successResponse(transformCharacter(character));
     } catch (error) {
-        console.error("Error updating character:", error);
-        return NextResponse.json(
-            { error: "Failed to update character" },
-            { status: 500 }
-        );
+        return handleApiError(error, "update character");
     }
 }
 
@@ -82,7 +79,7 @@ export async function GET(
     { params }: { params: Promise<{ id: string; charId: string }> }
 ) {
     try {
-        const { charId } = await params;
+        const { charId } = await getRouteParams(params);
 
         const character = await prisma.character.findUnique({
             where: { id: charId },
@@ -92,18 +89,11 @@ export async function GET(
         });
 
         if (!character) {
-            return NextResponse.json(
-                { error: "Character not found" },
-                { status: 404 }
-            );
+            return notFoundResponse("Character");
         }
 
-        return NextResponse.json(transformCharacter(character));
+        return successResponse(transformCharacter(character));
     } catch (error) {
-        console.error("Error fetching character:", error);
-        return NextResponse.json(
-            { error: "Failed to fetch character" },
-            { status: 500 }
-        );
+        return handleApiError(error, "fetch character");
     }
 }

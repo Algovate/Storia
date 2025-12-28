@@ -166,6 +166,23 @@ export async function POST(
             selectedVoiceConfig.voiceId = "Puck";
         }
 
+        // Create Task Record (RUNNING)
+        const task = await prisma.asyncTask.create({
+            data: {
+                projectId,
+                panelId: panelId,
+                type: 'AUDIO_GENERATION',
+                externalId: `audio-${Date.now()}`,
+                model: 'gemini-tts',
+                status: 'RUNNING', // Start as running
+                metadata: JSON.stringify({
+                    text: textToSpeak?.substring(0, 100),
+                    voiceId: selectedVoiceConfig.voiceId,
+                    isNarration
+                }),
+            },
+        });
+
         // Generate speech with full configuration
         // For narration, pass isNarration flag; for dialogue, pass character
         const audioUrl = await generateSpeech(
@@ -190,22 +207,14 @@ export async function POST(
             }
         });
 
-        // Create completed task record
-        await prisma.asyncTask.create({
+        // Update task to SUCCEEDED
+        await prisma.asyncTask.update({
+            where: { id: task.id },
             data: {
-                projectId,
-                panelId: panelId,
-                type: 'AUDIO_GENERATION',
-                externalId: `audio-${Date.now()}`,
-                model: 'gemini-tts',
                 status: 'SUCCEEDED',
                 resultUrl: audioUrl,
-                metadata: JSON.stringify({
-                    text: textToSpeak?.substring(0, 100),
-                    voiceId: selectedVoiceConfig.voiceId,
-                    isNarration
-                }),
-            },
+                progress: 100
+            }
         });
 
         return successResponse({

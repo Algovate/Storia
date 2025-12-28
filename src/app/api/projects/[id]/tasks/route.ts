@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/db";
-import { getProjectId, handleApiError } from "@/lib/apiUtils";
+import { getProjectId, handleApiError, successResponse } from "@/lib/apiUtils";
 import { getVideoAdapter } from "@/lib/videoAdapters";
 import '@/lib/videoAdapters/localAdapter';
 import '@/lib/videoAdapters/volcengineAdapter';
@@ -68,7 +68,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
             failed: tasks.filter((t) => t.status === "FAILED").length,
         };
 
-        return NextResponse.json({ tasks, stats });
+        return successResponse({ tasks, stats });
     } catch (error) {
         return handleApiError(error, "fetch tasks");
     }
@@ -92,7 +92,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         });
 
         if (runningTasks.length === 0) {
-            return NextResponse.json({ message: "No pending tasks to poll", updated: 0 });
+            return successResponse({ message: "No pending tasks to poll", updated: 0 });
         }
 
         let updatedCount = 0;
@@ -224,7 +224,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
             }
         }
 
-        return NextResponse.json({
+        return successResponse({
             message: `Polled ${runningTasks.length} tasks, updated ${updatedCount}`,
             updated: updatedCount,
             results,

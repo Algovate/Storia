@@ -1,7 +1,6 @@
-
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest } from "next/server";
 import { generateStory, improveStory } from "@/lib/gemini";
-import { apiHandler } from "@/lib/apiUtils";
+import { apiHandler, successResponse } from "@/lib/apiUtils";
 
 export async function POST(
     request: NextRequest,
@@ -30,6 +29,6 @@ export async function POST(
             result = await improveStory(currentText, prompt);
         }
 
-        return NextResponse.json({ result });
+        return successResponse({ result });
     });
 }
