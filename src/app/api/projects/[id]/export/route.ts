@@ -34,6 +34,7 @@ export async function POST(
     const project = await prisma.project.findUnique({
       where: { id: projectId },
       include: {
+        story: true,
         panels: {
           where: { imageUrl: { not: null } },
           orderBy: { order: "asc" },
@@ -112,7 +113,7 @@ export async function POST(
           Number(width),
           Number(height),
           projectId,
-          { description: project.description, thumbnailUrl: project.thumbnailUrl }
+          { description: project.description || project.story?.rawText || "", thumbnailUrl: project.thumbnailUrl }
         );
         exportUrl = `/exports/${projectId}/${filename}`;
         break;
