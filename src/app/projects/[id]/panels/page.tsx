@@ -2,21 +2,19 @@
 
 import { useState, useEffect, useRef, useCallback, use } from "react";
 import Link from "next/link";
-import { Button, useToast, Badge } from "@/components/ui";
+import { Button, useToast } from "@/components/ui";
 
 import {
     UnifiedTimeline,
     PanelDetailTabs,
     QuickExportBar,
     ProjectHeader,
-    ComicModeBadge,
     SmartVideoConfigDialog,
+    TopToolbar,
 } from "@/components/project";
 import { TaskQueuePanel } from "@/components/project/TaskQueuePanel";
 import {
-    Loader2, Wand2, Image as ImageIcon,
-    Music, Video, LayoutGrid, RotateCcw,
-    CheckSquare, Square, Trash2 as TrashIcon,
+    Loader2, LayoutGrid,
 } from "lucide-react";
 
 import { isSpeakableText } from "@/lib/ttsUtils";
@@ -1009,294 +1007,62 @@ export default function PanelsPage({ params }: PanelsPageProps) {
 
             <div className="flex flex-1 overflow-hidden min-h-0">
                 <main className="flex-1 flex flex-col h-full min-h-0 overflow-hidden">
-                    {/* Page header */}
-                    <div className="px-4 py-2 border-b bg-background/95 backdrop-blur-sm shrink-0">
-                        <div className="flex items-center justify-between gap-4">
-                            {/* Left: Title and stats */}
-                            <div className="flex items-center gap-4">
-                                <div className="flex items-center gap-2">
-                                    <div className="h-8 w-8 rounded-lg bg-primary/10 flex items-center justify-center">
-                                        <ImageIcon className="h-4 w-4 text-primary" />
-                                    </div>
-                                    <div>
-                                        <h1 className="text-lg font-semibold">创作工坊</h1>
-                                    </div>
-                                </div>
-
-                                {/* Comic Mode Badge */}
-                                {project && (
-                                    <ComicModeBadge mode={project.comicMode} size="sm" />
-                                )}
-
-                                {panels.length > 0 && (
-                                    <div className="flex items-center gap-2">
-                                        <Badge variant="secondary" className="gap-1 h-6">
-                                            {generatedCount}/{panels.length} 图
-                                        </Badge>
-                                        <Badge variant="secondary" className="gap-1 h-6">
-                                            <Music className="h-3 w-3" />
-                                            {panelsWithAudio}
-                                        </Badge>
-                                        <Badge variant="secondary" className="gap-1 h-6">
-                                            <Video className="h-3 w-3" />
-                                            {panelsWithVideo}
-                                        </Badge>
-                                    </div>
-                                )}
-                            </div>
-
-                            {/* Right: Controls */}
-                            <div className="flex items-center gap-2">
-                                {/* Aspect ratio removed - moved to settings page */}
-
-                                {/* Retry rejected panels button */}
-                                {hasRejectedPanels && (
-                                    <Button
-                                        onClick={handleRetryRejectedPanels}
-                                        disabled={isGenerating}
-                                        size="sm"
-                                        variant="outline"
-                                        className="gap-1.5 h-8 text-orange-600 border-orange-300 hover:bg-orange-50"
-                                        title={`重试 ${rejectedPanels.length} 个失败的分镜`}
-                                    >
-                                        <RotateCcw className="h-3.5 w-3.5" />
-                                        重试失败 ({rejectedPanels.length})
-                                    </Button>
-                                )}
-
-                                {/* Batch mode toggle */}
-                                {panels.length > 0 && (
-                                    <Button
-                                        onClick={() => {
-                                            if (!isBatchMode) {
-                                                // Entering batch mode - select all by default
-                                                setIsBatchMode(true);
-                                                setSelectedPanelIds(new Set(panels.map(p => p.id)));
-                                            } else {
-                                                // Exiting batch mode
-                                                setIsBatchMode(false);
-                                                setSelectedPanelIds(new Set());
-                                            }
-                                        }}
-                                        variant={isBatchMode ? "default" : "outline"}
-                                        size="sm"
-                                        className="gap-1.5 h-8"
-                                        title={isBatchMode ? "退出批量模式" : "进入批量模式"}
-                                    >
-                                        {isBatchMode ? (
-                                            <>
-                                                <CheckSquare className="h-3.5 w-3.5" />
-                                                批量模式 ({selectedPanelIds.size}/{panels.length})
-                                            </>
-                                        ) : (
-                                            <>
-                                                <Square className="h-3.5 w-3.5" />
-                                                批量模式
-                                            </>
-                                        )}
-                                    </Button>
-                                )}
-
-                                {/* Batch mode: Select All / Deselect All */}
-                                {isBatchMode && (
-                                    <Button
-                                        onClick={() => {
-                                            if (selectedPanelIds.size === panels.length) {
-                                                setSelectedPanelIds(new Set());
-                                            } else {
-                                                setSelectedPanelIds(new Set(panels.map(p => p.id)));
-                                            }
-                                        }}
-                                        variant="outline"
-                                        size="sm"
-                                        className="gap-1.5 h-8"
-                                        title={selectedPanelIds.size === panels.length ? "取消全选" : "全选"}
-                                    >
-                                        {selectedPanelIds.size === panels.length ? "取消全选" : "全选"}
-                                    </Button>
-                                )}
-
-                                {/* Action buttons - behavior depends on batch mode */}
-                                {panels.length > 0 && (
-                                    <>
-                                        {/* Generate Images (Fill) */}
-                                        <Button
-                                            onClick={() => handleBatchGenerate('image', 'fill')}
-                                            disabled={isGenerating || (isBatchMode && selectedPanelIds.size === 0)}
-                                            size="sm"
-                                            className="gap-1.5 h-8"
-                                            title={isBatchMode ? `为 ${selectedPanelIds.size} 个分镜生成图片 (跳过已有)` : "为所有分镜生成图片 (跳过已有)"}
-                                        >
-                                            {isGenerating ? (
-                                                <>
-                                                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                                                    {currentGeneratingPanelOrder ? `生成中 #${currentGeneratingPanelOrder}` : "生成中..."}
-                                                </>
-                                            ) : (
-                                                <>
-                                                    <ImageIcon className="h-3.5 w-3.5" />
-                                                    生成图片{isBatchMode && selectedPanelIds.size < panels.length ? ` (${selectedPanelIds.size})` : ""}
-                                                </>
-                                            )}
-                                        </Button>
-
-                                        {/* Smart Video Config */}
-                                        <Button
-                                            onClick={handleSmartVideoAdjust}
-                                            disabled={isAnalyzingVideo || (isBatchMode && selectedPanelIds.size === 0)}
-                                            variant="outline"
-                                            size="sm"
-                                            className="gap-1.5 h-8"
-                                            title="AI智能调整视频参数"
-                                        >
-                                            <span className="flex items-center">
-                                                {isAnalyzingVideo ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Wand2 className="h-3.5 w-3.5" />}
-                                            </span>
-                                            智能调参
-                                        </Button>
-
-                                        {/* Generate Audio (Fill) */}
-                                        <Button
-                                            onClick={() => handleBatchGenerate('audio', 'fill')}
-                                            disabled={isGenerating || isBatchOperating || (isBatchMode && selectedPanelIds.size === 0)}
-                                            variant="outline"
-                                            size="sm"
-                                            className="gap-1.5 h-8"
-                                            title={isBatchMode ? "批量生成音频 (跳过已有)" : "为所有分镜生成音频 (跳过已有)"}
-                                        >
-                                            {isBatchOperating && batchProgress.type === "音频" ? (
-                                                <>
-                                                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                                                    生成音频 {batchProgress.current}/{batchProgress.total}
-                                                </>
-                                            ) : (
-                                                <>
-                                                    <Music className="h-3.5 w-3.5" />
-                                                    生成音频
-                                                </>
-                                            )}
-                                        </Button>
-
-                                        {/* Generate Video (Fill) */}
-                                        <Button
-                                            onClick={() => handleBatchGenerate('video', 'fill')}
-                                            disabled={isGenerating || isBatchOperating || (isBatchMode && selectedPanelIds.size === 0)}
-                                            variant="outline"
-                                            size="sm"
-                                            className="gap-1.5 h-8"
-                                            title={isBatchMode ? "批量生成视频 (跳过已有)" : "为所有分镜生成视频 (跳过已有)"}
-                                        >
-                                            {isBatchOperating && batchProgress.type === "视频" ? (
-                                                <>
-                                                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                                                    生成视频 {batchProgress.current}/{batchProgress.total}
-                                                </>
-                                            ) : (
-                                                <>
-                                                    <Video className="h-3.5 w-3.5" />
-                                                    生成视频{project?.videoModel === 'volcengine-v2' ? ' (AI)' : ''}
-                                                </>
-                                            )}
-                                        </Button>
-
-                                        {/* These only show in batch mode */}
-                                        {isBatchMode && selectedPanelIds.size > 0 && (
-                                            <>
-                                                {/* Regenerate Buttons (Force Mode) */}
-                                                <Button
-                                                    onClick={() => handleBatchGenerate('image', 'force')}
-                                                    disabled={isGenerating}
-                                                    variant="outline"
-                                                    size="sm"
-                                                    className="gap-1.5 h-8"
-                                                    title={`重新生成 ${selectedPanelIds.size} 个分镜图片`}
-                                                >
-                                                    <RotateCcw className="h-3.5 w-3.5" />
-                                                    重绘 ({selectedPanelIds.size})
-                                                </Button>
-
-                                                <Button
-                                                    onClick={() => handleBatchGenerate('audio', 'force')}
-                                                    disabled={isGenerating || isBatchOperating}
-                                                    variant="outline"
-                                                    size="sm"
-                                                    className="gap-1.5 h-8"
-                                                    title={`重新生成 ${selectedPanelIds.size} 个分镜音频`}
-                                                >
-                                                    <RotateCcw className="h-3.5 w-3.5" />
-                                                    重配音 ({selectedPanelIds.size})
-                                                </Button>
-
-                                                <Button
-                                                    onClick={() => handleBatchGenerate('video', 'force')}
-                                                    disabled={isGenerating || isBatchOperating}
-                                                    variant="outline"
-                                                    size="sm"
-                                                    className="gap-1.5 h-8"
-                                                    title={`重新生成 ${selectedPanelIds.size} 个分镜视频`}
-                                                >
-                                                    <RotateCcw className="h-3.5 w-3.5" />
-                                                    重制作 ({selectedPanelIds.size})
-                                                </Button>
-                                                {/* Delete */}
-                                                <Button
-                                                    onClick={async () => {
-                                                        if (!confirm(`确定要删除 ${selectedPanelIds.size} 个分镜吗？此操作无法撤销。`)) return;
-                                                        for (const panelId of selectedPanelIds) {
-                                                            try {
-                                                                await fetch(`/api/projects/${projectId}/panels/${panelId}`, {
-                                                                    method: "DELETE",
-                                                                });
-                                                            } catch (error) {
-                                                                console.error(`Failed to delete panel ${panelId}:`, error);
-                                                            }
-                                                        }
-                                                        toastRef.current.success(`已删除 ${selectedPanelIds.size} 个分镜`);
-                                                        setSelectedPanelIds(new Set());
-                                                        const projectRes = await fetch(`/api/projects/${projectId}`);
-                                                        if (projectRes.ok) {
-                                                            const projectData = await projectRes.json();
-                                                            setProject(projectData);
-                                                            const updatedPanels = projectData.panels || [];
-                                                            setPanels(updatedPanels);
-                                                            setOriginalPanels(JSON.parse(JSON.stringify(updatedPanels)));
-                                                        }
-                                                    }}
-                                                    disabled={isGenerating}
-                                                    variant="outline"
-                                                    size="sm"
-                                                    className="gap-1.5 h-8 text-red-600 border-red-300 hover:bg-red-50"
-                                                    title={`删除 ${selectedPanelIds.size} 个分镜`}
-                                                >
-                                                    <TrashIcon className="h-3.5 w-3.5" />
-                                                    删除 ({selectedPanelIds.size})
-                                                </Button>
-                                            </>
-                                        )}
-                                    </>
-                                )}
-
-                            </div>
-                        </div>
-
-                        {/* Progress bar during generation or batch operation */}
-                        {(isGenerating || isBatchOperating) && (
-                            <div className="flex items-center gap-3 mt-2">
-                                <div className="flex-1 h-2 bg-muted rounded-full overflow-hidden relative">
-                                    <div
-                                        className="h-full bg-primary transition-all duration-300 rounded-full"
-                                        style={{ width: `${isBatchOperating ? (batchProgress.total > 0 ? (batchProgress.current / batchProgress.total) * 100 : 0) : progress}%` }}
-                                    />
-                                </div>
-                                <span className="text-xs font-medium min-w-[120px] text-right">
-                                    {isBatchOperating
-                                        ? `${batchProgress.type} ${batchProgress.current}/${batchProgress.total} (#${batchProgress.currentPanelOrder})`
-                                        : `${Math.round(progress)}%`
-                                    }
-                                </span>
-                            </div>
-                        )}
-                    </div>
+                    {/* Page header (Redesigned Toolbar) */}
+                    <TopToolbar
+                        project={project}
+                        panels={panels}
+                        generatedCount={generatedCount}
+                        panelsWithAudio={panelsWithAudio}
+                        panelsWithVideo={panelsWithVideo}
+                        isGenerating={isGenerating}
+                        currentGeneratingPanelOrder={currentGeneratingPanelOrder}
+                        isBatchOperating={isBatchOperating}
+                        batchProgress={batchProgress}
+                        isAnalyzingVideo={isAnalyzingVideo}
+                        isBatchMode={isBatchMode}
+                        selectedPanelIds={selectedPanelIds}
+                        onToggleBatchMode={() => {
+                            if (!isBatchMode) {
+                                setIsBatchMode(true);
+                                setSelectedPanelIds(new Set(panels.map(p => p.id)));
+                            } else {
+                                setIsBatchMode(false);
+                                setSelectedPanelIds(new Set());
+                            }
+                        }}
+                        onSelectAll={() => {
+                            if (selectedPanelIds.size === panels.length) {
+                                setSelectedPanelIds(new Set());
+                            } else {
+                                setSelectedPanelIds(new Set(panels.map(p => p.id)));
+                            }
+                        }}
+                        onRetryRejected={handleRetryRejectedPanels}
+                        handleBatchGenerate={handleBatchGenerate}
+                        onSmartVideoAdjust={handleSmartVideoAdjust}
+                        onDeleteSelected={async () => {
+                            if (!confirm(`确定要删除 ${selectedPanelIds.size} 个分镜吗？此操作无法撤销。`)) return;
+                            for (const panelId of selectedPanelIds) {
+                                try {
+                                    await fetch(`/api/projects/${projectId}/panels/${panelId}`, {
+                                        method: "DELETE",
+                                    });
+                                } catch (error) {
+                                    console.error(`Failed to delete panel ${panelId}:`, error);
+                                }
+                            }
+                            toastRef.current.success(`已删除 ${selectedPanelIds.size} 个分镜`);
+                            setSelectedPanelIds(new Set());
+                            const projectRes = await fetch(`/api/projects/${projectId}`);
+                            if (projectRes.ok) {
+                                const projectData = await projectRes.json();
+                                setProject(projectData);
+                                const updatedPanels = projectData.panels || [];
+                                setPanels(updatedPanels);
+                                setOriginalPanels(JSON.parse(JSON.stringify(updatedPanels)));
+                            }
+                        }}
+                    />
 
                     {/* Main content area */}
                     {panels.length === 0 ? (

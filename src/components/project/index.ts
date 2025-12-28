@@ -30,4 +30,5 @@ export { EmptyState } from "./EmptyState";
 export { ContinueButton } from "./ContinueButton";
 export { StoryPreview } from "./StoryPreview";
 export { CharacterImageModal } from "./CharacterImageModal";
+export { TopToolbar } from "./TopToolbar";
 
