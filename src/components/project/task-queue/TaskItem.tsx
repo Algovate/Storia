@@ -61,6 +61,11 @@ export const TaskItem = ({ task }: { task: AsyncTask }) => {
                         {formatDuration(task.createdAt, task.updatedAt)}
                     </Badge>
                 )}
+                {task.status === "RUNNING" && typeof task.progress === 'number' && (
+                    <Badge variant="secondary" className="h-4 px-1 text-[9px] bg-blue-500/5 text-blue-600 border-blue-200/20">
+                        {task.progress}%
+                    </Badge>
+                )}
             </div>
         </div>
     );

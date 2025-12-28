@@ -73,7 +73,7 @@ export function useTaskQueue({ projectId, pollInterval = 5000, onTaskComplete, l
                 ? {
                     ...task,
                     status: payload.status as AsyncTask["status"],
-                    progress: payload.progress,
+                    progress: payload.progress ?? task.progress ?? null,
                     resultUrl: payload.resultUrl ?? task.resultUrl,
                     error: payload.error ?? task.error,
                 }

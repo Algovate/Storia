@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest } from "next/server";
 import prisma from "@/lib/db";
 import { getProjectId, handleApiError, successResponse } from "@/lib/apiUtils";
 import { getVideoAdapter } from "@/lib/videoAdapters";

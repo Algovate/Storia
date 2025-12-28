@@ -4,6 +4,7 @@ import { getProjectId, handleApiError, successResponse, notFoundResponse } from 
 import { getGeminiClient, MODEL_CONFIG } from "@/lib/geminiConfig";
 import type { SoundDesignSpec, SoundEffectTrigger, BGMPlan } from "@/types/project";
 import { serializeSoundDesignSpec, isValidBGMMood, getBPMRangeForMood, SOUND_EFFECT_TYPES, type BGMMood, type SoundEffectType } from "@/lib/soundDesign";
+import { emitTaskUpdate } from "@/lib/socket";
 
 interface VideoDirectorConfig {
     panelId: string;
@@ -192,6 +193,26 @@ export async function POST(
         const batchSize = 5;
         for (let i = 0; i < panelsData.length; i += batchSize) {
             const batch = panelsData.slice(i, i + batchSize);
+
+            // ... (prompt generation and API call logic remains the same) ...
+
+            // Calculate progress
+            const currentProgress = Math.min(99, Math.round(((i + batch.length) / panelsData.length) * 100));
+
+            // Update task progress if taskId exists
+            if (taskId) {
+                await prisma.asyncTask.update({
+                    where: { id: taskId },
+                    data: { progress: currentProgress }
+                }).catch(console.error);
+
+                emitTaskUpdate({
+                    taskId,
+                    projectId,
+                    status: "RUNNING",
+                    progress: currentProgress
+                });
+            }
 
             const prompt = `你是一位专业的动态漫画视频导演。分析以下分镜序列，为每个分镜提供智能视频配置建议。
 

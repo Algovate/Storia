@@ -172,8 +172,8 @@ export async function POST(
                     aspectRatio,
                     previousPanelData,
                     project.panels as Panel[],
-                    (project as any).imageStyle,
-                    (project as any).globalNegativePrompt
+                    project.imageStyle,
+                    project.globalNegativePrompt
                 );
 
                 results.push(result);

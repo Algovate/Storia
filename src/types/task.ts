@@ -3,6 +3,7 @@ export interface AsyncTask {
     type: string;
     status: "PENDING" | "RUNNING" | "SUCCEEDED" | "FAILED";
     model: string | null;
+    progress: number | null;
     error: string | null;
     resultUrl: string | null;
     createdAt: string;
