@@ -1,307 +1,161 @@
-# Storia 产品需求文档（PRD · 0.6）
+# Storia 产品需求文档（PRD · 0.6）— Architecture Upgrade
+
+> **核心变更：确立 "ShotSpec First" 架构，实现“生产”与“组装”的解耦。**
+> 
+> 本文档基于 PRD-0.5 与 0.3 演进而来，重点解决**“静态漫”向“AI 视频”**跨越时的架构瓶颈。
 
 ---
 
-## 一、产品基本信息
+## 一、 核心理念升级：ShotSpec First
 
-### 1.1 产品名称
+### 1.1 背景与问题
+在旧架构（0.5）中，RenderSpec 被视为单一事实来源（SSOT）。但随着对 AI 视频（即梦/Sora）需求的引入，我们发现：
+*   **RenderSpec 信息丢失**：它只记录了“时间轴”（第几秒放什么图），丢失了“怎么动”（运动提示词、运镜参数）。
+*   **生产无法反推**：仅仅知道一个镜头时长 3 秒，无法指导 AI 生成这 3 秒的视频内容。
+*   **静态与动态的割裂**：静态漫只需组装，而 AI 视频需要繁重的“生产”过程。
 
-**Storia**
+### 1.2 新架构定义
+**将“内容生产”与“视频组装”彻底解耦。**
 
-### 1.2 产品一句话定位
-
-> **Storia 是一个以"漫画分镜（Panel）"为核心的 AI 内容中枢，
-> 既能从 0 生成内容，也能从平台反向吸收优质剧本与 IP，
-> 将其标准化为可直接发布的「静态漫视频」，并可升级为「2D / 3D 动漫」的前期制作结构。**
-
----
-
-## 二、产品愿景与目标
-
-### 2.1 产品愿景
-
-* 成为 **短视频 → 动漫 → IP** 的内容基础设施
-* 让每一个故事从诞生开始就具备**被规模化生产的能力**
-* 连接 **平台验证过的内容** 与 **长期 IP 化生产**
-
-### 2.2 核心目标
-
-* 降低短视频与动漫的前期创作成本
-* 提供工业化、可复用、可协作的内容结构
-* 构建内容生产的**前置标准（Pre-production Standard）**
+1.  **Panel（分镜数据）**：**元数据层**。包含故事、画面、声音、动作的所有原始设定。
+2.  **ShotSpec（生产说明书）**：**生产层（Production）**。指导“如何造出素材”。
+    *   服务对象：AI 视频模型（即梦/Runway）、动画师。
+    *   核心内容：动作 Prompt、运镜参数、参考图、时长、强度。
+3.  **RenderSpec（组装说明书）**：**组装层（Assembly）**。指导“如何剪成片子”。
+    *   服务对象：剪映、FFmpeg、非编软件。
+    *   核心内容：时间轴、多轨道（画面/字幕/音效）、转场、特效。
 
 ---
 
-## 三、目标用户与使用场景
+## 二、 核心数据结构定义
 
-### 3.1 目标用户
+### 2.1 ShotSpec (The Recipe for Creation)
+> **“这个镜头长什么样？该怎么动？”**
 
-**核心用户**
+一个 ShotSpec 对应一个独立的**生成的视频片段（Clip）**。
 
-* 红果 / 抖音 / 快手的漫画、剧情、情感创作者
-* 静态漫账号运营者
-
-**进阶用户**
-
-* MCN 内容团队
-* 动漫创作者（2D / 轻 3D）
-* IP 孵化与改编团队
-
----
-
-### 3.2 核心使用场景
-
-#### 场景 A：静态漫短视频（MVP 核心）
-
-* 不拍摄、不出镜
-* 使用漫画分镜 + 字幕 + 轻动效
-* Storia 内部直接渲染 MP4 并发布
-
-#### 场景 B：动漫前期制作（结构输出）
-
-* AI 完成剧情、分镜、角色、音线、镜头结构
-* 输出给即梦 / Sora / Veo 或动画团队
-* Storia 不做动画渲染
-
-#### 场景 C：红果内容反向孵化（升级）
-
-* 从红果筛选高潜内容或 IP
-* 在 Storia 中结构化、再生产、升级
-
----
-
-## 四、产品设计原则（强约束）
-
-1. **Panel（漫画分镜）是唯一画面资产**
-2. **结构 > 画风**
-3. **内容与渲染解耦**
-4. **引擎无关（Engine-agnostic）**
-5. **Storia 做"决定"，不做"执行"**
-
----
-
-## 五、整体系统架构（逻辑）
-
+```json
+{
+  "project_id": "proj_001",
+  "shots": [
+    {
+      "id": "shot_01",
+      "panel_id": "panel_01",
+      "duration": 4.0,           // 预估生成时长
+      "source_image": "url/clean_01.png", // 必须是 Clean 版（无气泡）
+      "target_image": "url/clean_01_end.png", // 可选（用于首尾帧控制）
+      
+      // AI 生产指令 (Prompt Engineering)
+      "prompt": {
+        "action": "A cyberpunk detective turns head slowly, neon rain falling",
+        "camera": "Zoom In, Pan Left",
+        "atmosphere": "Cinematic lighting, gloomy"
+      },
+      
+      // 原生参数 (针对火山/即梦 API)
+      "params": {
+        "model": "doubao-seedance-1-0-pro",
+        "cfg_scale": 7.5,
+        "motion_strength": 0.4
+      }
+    }
+  ]
+}
 ```
-内容来源
-├─ AI 生成
-└─ 红果反向引入
-        │
-        ▼
-Storia（内容中枢）
-├─ Story
-├─ Character
-├─ Panel（核心）
-├─ Sound Design
-├─ RenderSpec / ShotSpec
-│
-├─ 静态漫自身渲染（MP4）
-├─ 静态漫结构输出（工程包）
-└─ 动漫结构输出（JSON/CSV）
-        │
-        ▼
-下游系统
-├─ 视频生成引擎（即梦 / Sora / Veo）
-├─ 剪映 / CapCut
-└─ 红果发布
+
+### 2.2 RenderSpec (The Blueprint for Assembly)
+> **“这个素材什么时候进？什么时候出？”**
+
+一个 RenderSpec 对应一条**时间轴（Timeline）**。
+
+```json
+{
+  "project_id": "proj_001",
+  "fps": 30,
+  "total_duration": 120.5,
+  "tracks": [
+    {
+      "type": "video",
+      "clips": [
+        {
+          "asset_id": "clip_shot_01.mp4", // 指向 ShotSpec 产出的素材
+          "in_point": 0,
+          "out_point": 4.0,
+          "timeline_start": 0,
+          "transition": { "type": "cross_dissolve", "duration": 0.5 }
+        }
+      ]
+    },
+    {
+      "type": "audio",
+      "clips": [...] // 包含对白(TTS)与音效(SFX)
+    },
+    {
+      "type": "subtitle",
+      "clips": [...]
+    }
+  ]
+}
 ```
 
 ---
 
-## 六、核心功能模块
+## 三、 新工作流（Workflow 2.0）
+
+### 阶段 1：规划 (Review & Plan)
+1.  用户完成漫画分镜（Panel）。
+2.  系统自动生成默认的 **ShotSpec**（根据画面自动推导动作 Prompt）。
+3.  用户微调 ShotSpec（例如：修改运镜方式，指定关键帧）。
+
+### 阶段 2：生产 (Production)
+1.  **分发任务**：系统读取 ShotSpec。
+2.  **执行生成**：
+    *   **静态漫模式**：跳过视频生成，直接使用图片作为素材。
+    *   **AI 视频模式**：调用火山引擎 API（`doubao-seedance`），传入 Clean Image + Prompt。
+    *   **3D 模式**：导出 JSON 给 Blender/UE。
+3.  **回填资产**：生成的视频 URL 被回填到 ShotSpec 的结果字段中。
+
+### 阶段 3：组装 (Assembly)
+1.  **编译 Timeline**：系统根据 ShotSpec 的最终时长、以及用户的节奏设置，生成 **RenderSpec**。
+2.  **渲染/导出**：
+    *   **Web 预览**：前端基于 RenderSpec 实时播放。
+    *   **本地导出**：调用 FFmpeg 根据 RenderSpec 合成 MP4。
+    *   **工程导出**：导出为 CapCut / Premiere 工程 XML（基于 RenderSpec 转换）。
 
 ---
 
-### 6.1 内容引入与筛选模块（新增 · 关键）
+## 四、 外部系统集成策略
 
-**功能**
+### 4.1 即梦 (Dreamina) / 火山引擎
+鉴于即梦 App 无 API，我们采用**“企业级平替”**策略。
 
-* 从红果引入潜力内容或 IP
-* 支持人工筛选（MVP）
-* 后续支持数据驱动（播放、完播、互动）
+*   **功能对齐**：
+    *   **视频 3.0 Fast** -> `doubao-seedance-1-0-pro-fast`
+    *   **智能多帧 (首尾帧)** -> API 参数 `image_url` (Start) + `image_end_url` (End)
+*   **集成方式**：
+    *   **输入**：ShotSpec 中的 `source_image` (首帧) + `target_image` (尾帧，可选) + `prompt` (动作描述)。
+    *   **输出**：MP4 URL，回填至 Panel 的 `videoUrl`。
 
-**制品**
-
-* SourceContent（原始内容引用）
-* IPProfile（人物 / 世界观 / 受众画像）
-
-⚠️ **仅处理已授权或内部可用内容**
-
----
-
-### 6.2 剧情生成与结构化模块（Story Engine）
-
-**输入**
-
-* Prompt / 题材
-* 或 SourceContent
-
-**输出**
-
-* Story（剧情结构）
-* 情绪曲线
-* 冲突点
-* 结尾金句
+### 4.2 剪映 (CapCut)
+*   **集成方式**：通过 **RenderSpec 导出**。
+*   **交付物**：结构化 ZIP 包（含素材 + 字幕 + EDL/XML）。
 
 ---
 
-### 6.3 角色系统（Character）
+## 五、 对现有代码的重构建议
 
-**角色资产**
-
-```
-姓名
-性别 / 年龄感
-性格标签
-外观描述（漫画向）
-音线设计
-```
-
-支持跨故事复用与 IP 化。
+1.  **数据库**：
+    *   扩展 `Panel` 表，增加 `shotSpec` 字段（JSON），存储动作指令。
+    *   `Panel` 表中现有的 `cameraMotion` 等字段视为 ShotSpec 的一种“简易 UI 映射”。
+2.  **API**：
+    *   新增 `POST /api/projects/:id/shots/generate`：用于触发 AI 视频生成（消费 ShotSpec）。
+    *   更新 `POST /api/projects/:id/export`：支持分别导出 ShotSpec (JSON) 和 RenderSpec (JSON)。
+3.  **UI**：
+    *   分镜详情页拆分为“画面设定”（Image）和“动态设定”（Motion）。
 
 ---
 
-### 6.4 漫画分镜模块（Panel / Storyboard）【核心】
-
-**Panel 是 Storia 的核心资产**
-
-单个 Panel 包含：
-
-```
-漫画分镜图（竖屏）
-台词 / 独白
-构图信息
-情绪 / 节奏标签
-声音提示
-```
-
----
-
-### 6.5 声音设计模块（Sound Design）
-
-> 设计声音，而非生成最终音频
-
-* 角色音线（必需）
-* 音效触发点
-* BGM 情绪 / 节奏规划
-
----
-
-## 七、静态漫视频支持（双输出，MVP 核心）
-
-### 7.1 输出模式一：自身渲染（MP4）
-
-**能力边界**
-
-* 分镜拼接
-* 字幕 / 旁白
-* 轻动效（Ken Burns / 淡入淡出 / 停顿）
-* 音频占位 / TTS（可选）
-
-> 静态漫渲染 = **合成，而非创作**
-
----
-
-### 7.2 输出模式二：结构输出（工程包）
-
-**结构包内容**
-
-```
-Panels/
-subtitles.srt
-render_spec.json
-cover.png
-publish_copy.txt
-```
-
-适用于剪映 / 后期 / 批量生产。
-
----
-
-### 7.3 RenderSpec（单一事实来源）
-
-RenderSpec 同时用于：
-
-* 驱动自身渲染
-* 导出结构
-
----
-
-## 八、动漫支持策略（2D / 3D）
-
-### 8.1 支持边界
-
-* ❌ 不生成动画
-* ❌ 不做骨骼 / 关键帧
-* ✅ 只输出结构
-
-### 8.2 ShotSpec（核心制品）
-
-包含：
-
-* 镜头时长
-* 参考 Panel
-* 构图 / 机位描述
-* 动作描述
-* 对白节奏
-* 音效 / BGM 结构
-
----
-
-### 8.3 视频生成引擎对接（抽象）
-
-Storia 输出 **VideoGen Hint**，可被：
-
-* 即梦
-* Sora
-* Veo
-* 其他图/文生视频模型
-
----
-
-## 九、工具与平台关系
-
-| 层级     | 工具              |
-| ------ | --------------- |
-| 内容中枢   | Storia          |
-| 视频生成引擎 | 即梦 / Sora / Veo |
-| 后期编辑   | 剪映 / CapCut     |
-| 分发平台   | 红果              |
-
----
-
-## 十、MVP 范围定义
-
-### MVP 必做
-
-* 内容生成 / 引入
-* Panel 分镜
-* RenderSpec
-* 静态漫自身渲染
-* 静态漫结构输出
-
-### MVP 不做
-
-* 动画渲染
-* 商用音乐
-* 复杂配音
-* 3D 制作
-
----
-
-## 十一、关键风险与对策
-
-| 风险       | 对策              |
-| -------- | --------------- |
-| 被误解为剪辑工具 | 强调"内容前置"        |
-| 算力成本     | 低保真优先           |
-| 版权问题     | 明确授权边界          |
-| 引擎绑定     | Engine-agnostic |
-
----
-
-## 十二、对外统一表述（可直接使用）
-
-> **Storia 不是剪视频的工具，
-> 而是把"内容结构、分镜与镜头语言"
-> 在生成之前就一次性解决的内容基础设施。**
+## 六、 总结
+**ShotSpec First** 架构确立了 Storia 作为**“AI 视频前期中台”**的核心地位。
+我们不再是一个简单的“拼图工具”，而是一个“发号施令的导演台”。
+我们产出**指令（ShotSpec）**，让强大的 AI 模型（即梦/Sora）为我们打工，最后由我们**验收并剪辑（RenderSpec）**。
