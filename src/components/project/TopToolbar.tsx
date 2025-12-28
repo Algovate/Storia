@@ -92,7 +92,7 @@ export function TopToolbar({
                         </div>
                         <div className="flex flex-col">
                             <h1 className="text-sm font-semibold leading-none">创作工坊</h1>
-                            <span className="text-[10px] text-muted-foreground mt-1">Story Workshop</span>
+
                         </div>
                     </div>
 

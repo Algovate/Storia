@@ -82,16 +82,10 @@ export default function PanelsPage({ params }: PanelsPageProps) {
 
     // State for media playback
     const [isVideoPlaying, setIsVideoPlaying] = useState(false);
-    const [selectedGenerationModel, setSelectedGenerationModel] = useState<string>('local-ffmpeg');
-
     // Reset video playback when switching panels
     useEffect(() => {
         setIsVideoPlaying(false);
-        // Sync selected model with panel's existing model or default to local-ffmpeg
-        if (selectedPanel?.videoModel) {
-            setSelectedGenerationModel(selectedPanel.videoModel);
-        }
-    }, [selectedPanelIndex, selectedPanel?.videoModel]);
+    }, [selectedPanelIndex]);
 
     // Batch selection state
     const [selectedPanelIds, setSelectedPanelIds] = useState<Set<string>>(new Set());
@@ -998,6 +992,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
         } else {
             // For images, polling will handle the rest. Just show a start message.
             toastRef.current.success(`已开始生成 ${targetPanels.length} 个分镜图片`);
+            setTaskLastUpdate(Date.now());
         }
     }
 
@@ -1099,7 +1094,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                         isVideoPlaying={isVideoPlaying}
                                         generatingAudioPanel={generatingAudioPanel}
                                         generatingVideoPanel={generatingVideoPanel}
-                                        selectedGenerationModel={selectedGenerationModel}
+                                        selectedGenerationModel={project?.videoModel || 'local-ffmpeg'}
                                         onPrevPanel={() => {
                                             if (selectedPanelIndex > 0) {
                                                 setSelectedPanelIndex(Math.max(0, selectedPanelIndex - 1));
@@ -1113,9 +1108,8 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                             }
                                         }}
                                         onSetVideoPlaying={setIsVideoPlaying}
-                                        onSetGenerationModel={setSelectedGenerationModel}
                                         onGenerateAudio={handleGenerateAudio}
-                                        onGenerateVideo={handleGenerateVideo}
+                                        onGenerateVideo={() => handleGenerateVideo()}
                                         onPlayAudio={() => {
                                             if (!selectedPanel?.audioUrl) return;
                                             const audio = new Audio(selectedPanel.audioUrl);
