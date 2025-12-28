@@ -6,10 +6,10 @@ import { getProjectId, handleApiError, successResponse, notFoundResponse, badReq
 import { validateSpeakableText } from "@/lib/ttsUtils";
 import { VoiceConfig } from "@/types/project";
 import { transformCharacter } from "@/lib/characterUtils";
-import { 
-    parseSoundDesignSpec, 
+import {
+    parseSoundDesignSpec,
     determineVoiceConfig,
-    findCharacterFromDialogue 
+    findCharacterFromDialogue
 } from "@/lib/soundDesign";
 import { recommendNarrationVoiceConfig } from "@/lib/narrationRecommendation";
 import { z } from "zod";
@@ -42,7 +42,7 @@ function findCharacterForPanel(
             return transformCharacter(prismaCharacter);
         }
     }
-    
+
     // Try to detect from dialogue
     if (textToSpeak) {
         const prismaCharacter = findCharacterFromDialogue(textToSpeak, characters);
@@ -50,7 +50,7 @@ function findCharacterForPanel(
             return transformCharacter(prismaCharacter);
         }
     }
-    
+
     return null;
 }
 
@@ -113,11 +113,11 @@ export async function POST(
 
         // Parse sound design spec
         const soundDesignSpec = parseSoundDesignSpec(panel.soundDesignSpec);
-        
+
         // Determine voice configuration based on narration or dialogue
         let selectedVoiceConfig: VoiceConfig;
         let emotion: string | null;
-        
+
         if (isNarration) {
             // Narration: use narration-specific configuration
             if (soundDesignSpec?.narration?.voiceConfig) {
@@ -148,7 +148,7 @@ export async function POST(
 
         // Find the character for this panel (for richer voice traits)
         // Only needed for dialogue, not narration
-        const character = !isNarration 
+        const character = !isNarration
             ? findCharacterForPanel(soundDesignSpec, textToSpeak, panel.project.characters)
             : null;
 
@@ -160,7 +160,7 @@ export async function POST(
 
         // Transform characters for multi-speaker support
         const transformedCharacters = panel.project.characters.map(transformCharacter);
-        
+
         // Validate voice ID exists
         if (!VOICES.some(v => v.id === selectedVoiceConfig.voiceId)) {
             selectedVoiceConfig.voiceId = "Puck";
@@ -188,6 +188,24 @@ export async function POST(
                 audioUrl,
                 narration: textToSpeak !== panel.dialogue ? textToSpeak : undefined
             }
+        });
+
+        // Create completed task record
+        await prisma.asyncTask.create({
+            data: {
+                projectId,
+                panelId: panelId,
+                type: 'AUDIO_GENERATION',
+                externalId: `audio-${Date.now()}`,
+                model: 'gemini-tts',
+                status: 'SUCCEEDED',
+                resultUrl: audioUrl,
+                metadata: JSON.stringify({
+                    text: textToSpeak?.substring(0, 100),
+                    voiceId: selectedVoiceConfig.voiceId,
+                    isNarration
+                }),
+            },
         });
 
         return successResponse({

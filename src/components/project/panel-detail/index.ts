@@ -4,5 +4,5 @@
  */
 
 export { EditTab } from './EditTab';
-export { MediaTab } from './MediaTab';
+
 export { InfoTab } from './InfoTab';

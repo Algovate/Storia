@@ -17,10 +17,11 @@ import { TaskQueuePanel } from "@/components/project/TaskQueuePanel";
 import {
     Loader2, Wand2, Image as ImageIcon,
     Music, Video, ChevronLeft, ChevronRight, LayoutGrid, RotateCcw,
-    CheckSquare, Square, Trash2 as TrashIcon
+    CheckSquare, Square, Trash2 as TrashIcon, Play, Sparkles, XCircle
 } from "lucide-react";
 
 import { isSpeakableText } from "@/lib/ttsUtils";
+import { cn } from "@/lib/utils";
 import type { Project, Panel, SoundDesignSpec } from "@/types/project";
 import { ASPECT_RATIOS, type AspectRatioValue } from "@/lib/constants";
 import { parseSoundDesignSpec, serializeSoundDesignSpec, getBgmMoodFromPanel, getBPMRangeForMood } from "@/lib/soundDesign";
@@ -69,6 +70,23 @@ export default function PanelsPage({ params }: PanelsPageProps) {
 
     // Video config state
     const [videoConfigs, setVideoConfigs] = useState<Map<string, VideoConfig>>(new Map());
+
+    // Derived state (Moved up for scoping)
+    const selectedPanel = panels[selectedPanelIndex];
+    const selectedVideoConfig = selectedPanel ? videoConfigs.get(selectedPanel.id) : undefined;
+
+    // State for media playback
+    const [isVideoPlaying, setIsVideoPlaying] = useState(false);
+    const [selectedGenerationModel, setSelectedGenerationModel] = useState<string>('local-ffmpeg');
+
+    // Reset video playback when switching panels
+    useEffect(() => {
+        setIsVideoPlaying(false);
+        // Sync selected model with panel's existing model or default to local-ffmpeg
+        if (selectedPanel?.videoModel) {
+            setSelectedGenerationModel(selectedPanel.videoModel);
+        }
+    }, [selectedPanelIndex, selectedPanel?.videoModel]);
 
     // Batch selection state
     const [selectedPanelIds, setSelectedPanelIds] = useState<Set<string>>(new Set());
@@ -192,9 +210,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
         };
     }, [isGenerating, projectId]);
 
-    // Derived state
-    const selectedPanel = panels[selectedPanelIndex];
-    const selectedVideoConfig = selectedPanel ? videoConfigs.get(selectedPanel.id) : undefined;
+
 
     const generatedCount = panels.filter((p) => p.imageUrl || p.status === "APPROVED").length;
     const panelsWithAudio = panels.filter((p) => p.audioUrl).length;
@@ -391,8 +407,10 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                 // Sync: update video URL immediately
                 const result = data.results?.[0];
                 if (result?.videoUrl) {
-                    setPanels((prev) => prev.map((p) => (p.id === selectedPanel.id ? { ...p, videoUrl: result.videoUrl } : p)));
+                    setPanels((prev) => prev.map((p) => (p.id === selectedPanel.id ? { ...p, videoUrl: result.videoUrl, videoModel: model } : p)));
                     toastRef.current.success(`${modelLabel}生成成功`);
+                    // Trigger task list refresh to show the new sync task record
+                    setTaskLastUpdate(Date.now());
                 } else if (result?.success === false) {
                     throw new Error(result.error || "视频生成失败");
                 }
@@ -1232,45 +1250,69 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                         <div className="flex-1 flex overflow-hidden min-h-0">
                             {/* Left: Preview + Timeline */}
                             <div className="flex-1 flex flex-col min-w-0 bg-muted/5 min-h-0">
+
+
+
+
                                 {/* Main preview */}
                                 <div className="flex-1 relative flex items-center justify-center p-0 overflow-hidden min-h-0">
                                     {selectedPanel && (
                                         <div className="relative w-full h-full flex items-center justify-center">
                                             {selectedPanel.imageUrl ? (
                                                 <div className="relative h-[calc(100%-2rem)] w-[calc(100%-2rem)] max-w-[90%] max-h-[90%] min-h-[200px]">
-                                                    <Image
-                                                        src={selectedPanel.cleanImageUrl || selectedPanel.imageUrl}
-                                                        alt={`Panel ${selectedPanelIndex + 1}`}
-                                                        fill
-                                                        className="object-contain"
-                                                        sizes="(max-width: 768px) 100vw, 60vw"
-                                                        priority
-                                                    />
-
-                                                    {/* Panel info overlay */}
-                                                    <div className="absolute top-2 left-2 flex gap-2">
-                                                        <Badge variant="secondary" className="backdrop-blur-md bg-background/50 border-white/20">
-                                                            #{selectedPanelIndex + 1}
-                                                        </Badge>
-                                                        {selectedPanel.audioUrl && (
-                                                            <Badge variant="secondary" className="backdrop-blur-md bg-purple-500/20 text-purple-200 border-purple-500/30 gap-1">
-                                                                <Music className="h-3 w-3" />
-                                                            </Badge>
-                                                        )}
-                                                        {selectedPanel.videoUrl && (
-                                                            <Badge variant="secondary" className="backdrop-blur-md bg-green-500/20 text-green-200 border-green-500/30 gap-1">
-                                                                <Video className="h-3 w-3" />
-                                                            </Badge>
-                                                        )}
-                                                    </div>
-
-                                                    {/* Regenerating overlay */}
-                                                    {regeneratingPanel === selectedPanel.id && (
-                                                        <div className="absolute inset-0 bg-background/50 backdrop-blur-sm flex items-center justify-center">
-                                                            <div className="flex flex-col items-center gap-2">
-                                                                <Loader2 className="h-8 w-8 animate-spin text-primary" />
-                                                            </div>
+                                                    {/* Video Player Overlay */}
+                                                    {isVideoPlaying && selectedPanel.videoUrl ? (
+                                                        <div className="absolute inset-0 z-20 bg-black flex items-center justify-center rounded-lg overflow-hidden">
+                                                            <video
+                                                                src={selectedPanel.videoUrl}
+                                                                className="w-full h-full object-contain"
+                                                                controls
+                                                                autoPlay
+                                                                onEnded={() => setIsVideoPlaying(false)}
+                                                            />
+                                                            <button
+                                                                className="absolute top-4 right-4 p-2 bg-black/50 text-white rounded-full hover:bg-black/70 backdrop-blur-sm transition-colors"
+                                                                onClick={() => setIsVideoPlaying(false)}
+                                                            >
+                                                                <XCircle className="h-6 w-6" />
+                                                            </button>
                                                         </div>
+                                                    ) : (
+                                                        <>
+                                                            <Image
+                                                                src={selectedPanel.cleanImageUrl || selectedPanel.imageUrl}
+                                                                alt={`Panel ${selectedPanelIndex + 1}`}
+                                                                fill
+                                                                className="object-contain"
+                                                                sizes="(max-width: 768px) 100vw, 60vw"
+                                                                priority
+                                                            />
+                                                            {/* Panel info overlay */}
+                                                            <div className="absolute top-2 left-2 flex gap-2">
+                                                                <Badge variant="secondary" className="backdrop-blur-md bg-background/50 border-white/20">
+                                                                    #{selectedPanelIndex + 1}
+                                                                </Badge>
+                                                                {selectedPanel.audioUrl && (
+                                                                    <Badge variant="secondary" className="backdrop-blur-md bg-purple-500/20 text-purple-200 border-purple-500/30 gap-1">
+                                                                        <Music className="h-3 w-3" />
+                                                                    </Badge>
+                                                                )}
+                                                                {selectedPanel.videoUrl && (
+                                                                    <Badge variant="secondary" className="backdrop-blur-md bg-green-500/20 text-green-200 border-green-500/30 gap-1">
+                                                                        <Video className="h-3 w-3" />
+                                                                    </Badge>
+                                                                )}
+                                                            </div>
+
+                                                            {/* Regenerating overlay */}
+                                                            {regeneratingPanel === selectedPanel.id && (
+                                                                <div className="absolute inset-0 bg-background/50 backdrop-blur-sm flex items-center justify-center">
+                                                                    <div className="flex flex-col items-center gap-2">
+                                                                        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                                                                    </div>
+                                                                </div>
+                                                            )}
+                                                        </>
                                                     )}
                                                 </div>
                                             ) : (
@@ -1307,6 +1349,157 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                                         <ChevronRight className="h-6 w-6" />
                                                     </button>
                                                 </>
+                                            )}
+                                        </div>
+                                    )}
+
+                                    {/* Floating Media Toolbar - Centralized Controls */}
+                                    {selectedPanel && selectedPanel.imageUrl && (
+                                        <div className="absolute bottom-6 left-1/2 -translate-x-1/2 flex items-center gap-2 p-1.5 rounded-full bg-black/80 backdrop-blur-md border border-white/10 shadow-2xl z-20 animate-in slide-in-from-bottom-4 fade-in duration-300">
+                                            {/* Audio Control */}
+                                            {selectedPanel.audioUrl ? (
+                                                <div className="flex items-center">
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="icon"
+                                                        className="h-8 w-8 rounded-full text-white hover:bg-white/20 hover:text-white"
+                                                        onClick={() => {
+                                                            const audio = new Audio(selectedPanel.audioUrl!);
+                                                            audio.play();
+                                                            toastRef.current.info("播放配音");
+                                                        }}
+                                                        title="播放配音"
+                                                    >
+                                                        <Play className="h-4 w-4 fill-current" />
+                                                    </Button>
+                                                    <div className="h-4 w-[1px] bg-white/20 mx-1" />
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="icon"
+                                                        className="h-8 w-8 rounded-full text-white/70 hover:bg-white/20 hover:text-white"
+                                                        onClick={() => handleGenerateAudio()}
+                                                        disabled={generatingAudioPanel === selectedPanel.id}
+                                                        title="重新生成配音"
+                                                    >
+                                                        {generatingAudioPanel === selectedPanel.id ? (
+                                                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                                        ) : (
+                                                            <RotateCcw className="h-3.5 w-3.5" />
+                                                        )}
+                                                    </Button>
+                                                </div>
+                                            ) : (
+                                                <Button
+                                                    variant="ghost"
+                                                    size="sm"
+                                                    className="h-8 rounded-full px-3 text-white hover:bg-white/20 hover:text-white gap-1.5 font-normal"
+                                                    onClick={() => handleGenerateAudio()}
+                                                    disabled={generatingAudioPanel === selectedPanel.id}
+                                                >
+                                                    {generatingAudioPanel === selectedPanel.id ? (
+                                                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                                    ) : (
+                                                        <Music className="h-3.5 w-3.5" />
+                                                    )}
+                                                    生成配音
+                                                </Button>
+                                            )}
+
+                                            <div className="h-4 w-[1px] bg-white/20" />
+
+                                            {/* Video Control */}
+                                            {selectedPanel.videoUrl ? (
+                                                <div className="flex items-center">
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="icon"
+                                                        className="h-8 w-8 rounded-full text-white hover:bg-white/20 hover:text-white"
+                                                        onClick={() => {
+                                                            setIsVideoPlaying(true);
+                                                        }}
+                                                        title="观看视频"
+                                                    >
+                                                        <Play className="h-4 w-4 fill-current" />
+                                                    </Button>
+                                                    <div className="h-4 w-[1px] bg-white/20 mx-1" />
+                                                    {/* Model Selector for Regenerate */}
+                                                    <select
+                                                        className="bg-transparent text-[10px] text-white/70 border-none outline-none focus:ring-0 cursor-pointer max-w-[60px] appearance-none text-right mr-1"
+                                                        value={selectedGenerationModel}
+                                                        onChange={(e) => setSelectedGenerationModel(e.target.value)}
+                                                        disabled={generatingVideoPanel === selectedPanel.id}
+                                                    >
+                                                        <option value="local-ffmpeg" className="text-black">动效</option>
+                                                        <option value="volcengine-seedance-pro" className="text-black">AI</option>
+                                                    </select>
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="icon"
+                                                        className="h-8 w-8 rounded-full text-white/70 hover:bg-white/20 hover:text-white"
+                                                        onClick={() => handleGenerateVideo(selectedGenerationModel)}
+                                                        disabled={generatingVideoPanel === selectedPanel.id}
+                                                        title={`重新生成 (${selectedGenerationModel === 'volcengine-seedance-pro' ? 'AI' : '动效'})`}
+                                                    >
+                                                        {generatingVideoPanel === selectedPanel.id ? (
+                                                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                                        ) : (
+                                                            <RotateCcw className="h-3.5 w-3.5" />
+                                                        )}
+                                                    </Button>
+                                                </div>
+                                            ) : (
+                                                <div className="flex items-center">
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="sm"
+                                                        className="h-8 rounded-l-full rounded-r-none px-3 text-white hover:bg-white/20 hover:text-white gap-1.5 font-normal border-r border-white/10"
+                                                        onClick={() => handleGenerateVideo(selectedGenerationModel)}
+                                                        disabled={generatingVideoPanel === selectedPanel.id}
+                                                        title={`生成视频 (${selectedGenerationModel === 'volcengine-seedance-pro' ? 'AI' : '动效'})`}
+                                                    >
+                                                        {generatingVideoPanel === selectedPanel.id ? (
+                                                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                                        ) : (
+                                                            <Video className="h-3.5 w-3.5" />
+                                                        )}
+                                                        生成视频
+                                                    </Button>
+                                                    {/* Quick Model Toggle */}
+                                                    <div className="relative group">
+                                                        <Button
+                                                            variant="ghost"
+                                                            size="icon"
+                                                            className="h-8 w-6 rounded-r-full rounded-l-none text-white/70 hover:bg-white/20 hover:text-white"
+                                                        >
+                                                            <ChevronRight className="h-3 w-3 rotate-90" />
+                                                        </Button>
+                                                        {/* Dropdown Menu */}
+                                                        <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 hidden group-hover:block w-32 bg-popover rounded-md shadow-lg border border-border overflow-hidden py-1">
+                                                            <button
+                                                                className={cn(
+                                                                    "w-full text-left px-3 py-2 text-xs hover:bg-muted transition-colors flex items-center gap-2",
+                                                                    selectedGenerationModel === 'local-ffmpeg' && "bg-muted/50 font-medium"
+                                                                )}
+                                                                onClick={() => setSelectedGenerationModel('local-ffmpeg')}
+                                                            >
+                                                                <Video className="h-3 w-3 text-blue-500" />
+                                                                <span>基础动效</span>
+                                                                {selectedGenerationModel === 'local-ffmpeg' && <CheckSquare className="h-3 w-3 ml-auto opacity-50" />}
+                                                            </button>
+                                                            <button
+                                                                className={cn(
+                                                                    "w-full text-left px-3 py-2 text-xs hover:bg-muted transition-colors flex items-center gap-2",
+                                                                    selectedGenerationModel === 'volcengine-seedance-pro' && "bg-muted/50 font-medium"
+                                                                )}
+                                                                onClick={() => setSelectedGenerationModel('volcengine-seedance-pro')}
+                                                            >
+                                                                <Sparkles className="h-3 w-3 text-purple-500" />
+                                                                <span>AI 视频</span>
+                                                                {selectedGenerationModel === 'volcengine-seedance-pro' && <CheckSquare className="h-3 w-3 ml-auto opacity-50" />}
+                                                            </button>
+                                                        </div>
+                                                    </div>
+                                                </div>
                                             )}
                                         </div>
                                     )}
@@ -1353,10 +1546,6 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                         isRegenerating={regeneratingPanel === selectedPanel.id}
                                         onApprove={handleApprovePanel}
                                         isApproving={approvingPanel === selectedPanel.id}
-                                        onGenerateAudio={handleGenerateAudio}
-                                        onGenerateVideo={handleGenerateVideo}
-                                        isGeneratingAudio={generatingAudioPanel === selectedPanel.id}
-                                        isGeneratingVideo={generatingVideoPanel === selectedPanel.id}
                                         videoConfig={selectedVideoConfig}
                                         onVideoConfigChange={handleVideoConfigChange}
                                         onDelete={handleDeletePanel}

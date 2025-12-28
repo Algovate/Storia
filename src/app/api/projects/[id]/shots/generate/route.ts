@@ -138,7 +138,7 @@ export async function POST(
                         data: updateData,
                     });
 
-                    // Create AsyncTask record for async tasks (Volcengine, etc.)
+                    // Create AsyncTask record for async tasks (Volcengine, etc.) or sync tasks (Local) to show in history
                     if (genResult.taskId && capabilities.asyncGeneration) {
                         await prisma.asyncTask.create({
                             data: {
@@ -150,6 +150,23 @@ export async function POST(
                                 status: 'RUNNING',
                                 metadata: JSON.stringify({
                                     prompt: shotSpec.inputs.positivePrompt?.substring(0, 200),
+                                }),
+                            },
+                        });
+                    } else if (genResult.assetUrl) {
+                        // For sync generation, create a completed task record
+                        await prisma.asyncTask.create({
+                            data: {
+                                projectId,
+                                panelId: panel.id,
+                                type: 'VIDEO_GENERATION',
+                                externalId: `local-${Date.now()}`,
+                                model: selectedModel,
+                                status: 'SUCCEEDED',
+                                resultUrl: genResult.assetUrl,
+                                metadata: JSON.stringify({
+                                    prompt: shotSpec.inputs.positivePrompt?.substring(0, 200),
+                                    duration: genResult.metadata?.duration
                                 }),
                             },
                         });

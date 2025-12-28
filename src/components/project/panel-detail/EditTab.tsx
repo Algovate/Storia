@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Textarea, ConfirmDialog } from "@/components/ui";
+import { Button, Textarea, ConfirmDialog, Badge } from "@/components/ui";
 import { Camera, MessageCircle, Loader2, Save, RotateCcw, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { CAMERA_TYPES, EMOTIONS } from "@/lib/constants";
@@ -20,6 +20,7 @@ interface EditTabProps {
     onDelete?: () => Promise<void>;
     isDeleting?: boolean;
     hasImage: boolean;
+
 }
 
 export function EditTab({
@@ -33,232 +34,247 @@ export function EditTab({
     onDelete,
     isDeleting = false,
     hasImage,
-}: EditTabProps) {
-    const [showDeleteDialog, setShowDeleteDialog] = useState(false);
 
+}: EditTabProps) {
+
+    const [showDeleteDialog, setShowDeleteDialog] = useState(false);
     return (
-        <div className="space-y-4">
-            {/* Action description - compact */}
-            <div>
-                <label className="text-xs font-medium text-muted-foreground flex items-center gap-1.5 mb-1.5">
-                    <Camera className="h-3 w-3" />
+        <div className="space-y-6 pb-20">
+            {/* Action description - Highlighted as primary input */}
+            <div className="space-y-2">
+                <label className="text-sm font-semibold flex items-center gap-2 text-foreground">
+                    <Camera className="h-4 w-4 text-primary" />
                     动作描述
                 </label>
                 <Textarea
                     value={panel.action || ""}
                     onChange={(e) => onPanelChange("action", e.target.value)}
-                    placeholder="描述画面内容..."
-                    className="min-h-[60px] text-sm resize-none bg-muted/30 focus:bg-background transition-colors"
+                    placeholder="描述画面内容，例如：一个男人站在雨中，神情忧郁..."
+                    className="min-h-[80px] text-sm resize-none bg-background border-input focus:ring-1 focus:ring-primary/20 transition-all shadow-sm"
                 />
             </div>
 
-            {/* Camera Type - Visual Button Grid */}
-            <div>
-                <label className="text-xs font-medium text-muted-foreground mb-2 block">
-                    景别
-                </label>
-                <div className="grid grid-cols-3 gap-1.5">
-                    {CAMERA_TYPES.map((type) => (
-                        <button
-                            key={type.value}
-                            onClick={() => onPanelChange("cameraType", type.value)}
-                            className={cn(
-                                "py-2 px-2 rounded-lg text-xs font-medium transition-all border",
-                                panel.cameraType === type.value
-                                    ? "bg-primary text-primary-foreground border-primary shadow-sm"
-                                    : "bg-muted/30 hover:bg-muted border-transparent hover:border-muted-foreground/20"
-                            )}
-                        >
-                            {type.label}
-                        </button>
-                    ))}
+            {/* Visual Properties Group */}
+            <div className="space-y-4 pt-2">
+                <div className="flex items-center gap-2 mb-2">
+                    <div className="h-px bg-border flex-1" />
+                    <span className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">画面参数</span>
+                    <div className="h-px bg-border flex-1" />
                 </div>
-            </div>
 
-            {/* Camera Angle - PRD 6.2 机位角度 */}
-            <div>
-                <label className="text-xs font-medium text-muted-foreground mb-2 block">
-                    机位角度
-                </label>
-                <div className="flex flex-wrap gap-1.5">
-                    {CAMERA_ANGLES.map((angle) => {
-                        const isSelected = panel.cameraAngle === angle.value;
-                        return (
-                            <button
-                                key={angle.value}
-                                onClick={() => onPanelChange("cameraAngle", angle.value)}
-                                className={cn(
-                                    "flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-medium transition-all",
-                                    isSelected
-                                        ? "bg-primary text-primary-foreground shadow-sm"
-                                        : "bg-muted/50 hover:bg-muted text-muted-foreground hover:text-foreground"
-                                )}
-                                title={angle.description}
-                            >
-                                <span>{angle.icon}</span>
-                                {angle.label}
-                            </button>
-                        );
-                    })}
-                </div>
-            </div>
-
-            {/* Emotion - Colorful Tag Selector */}
-            <div>
-                <label className="text-xs font-medium text-muted-foreground mb-2 block">
-                    情感表达
-                </label>
-                <div className="flex flex-wrap gap-1.5">
-                    {EMOTIONS.map((emotion, idx) => {
-                        const colors = [
-                            "bg-red-500", "bg-orange-500", "bg-yellow-500",
-                            "bg-green-500", "bg-blue-500", "bg-purple-500",
-                            "bg-pink-500", "bg-slate-500"
-                        ];
-                        const color = colors[idx % colors.length];
-                        const isSelected = panel.emotion === emotion.value;
-                        return (
-                            <button
-                                key={emotion.value}
-                                onClick={() => onPanelChange("emotion", emotion.value)}
-                                className={cn(
-                                    "flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-medium transition-all",
-                                    isSelected
-                                        ? `${color} text-white shadow-sm`
-                                        : "bg-muted/50 hover:bg-muted text-muted-foreground hover:text-foreground"
-                                )}
-                            >
-                                <span className={cn(
-                                    "h-2 w-2 rounded-full",
-                                    isSelected ? "bg-white/50" : color
-                                )} />
-                                {emotion.label}
-                            </button>
-                        );
-                    })}
-                </div>
-            </div>
-
-            {/* Rhythm Tag - PRD 6.2 */}
-            <div>
-                <label className="text-xs font-medium text-muted-foreground mb-2 block">
-                    节奏标签
-                </label>
-                <div className="flex flex-wrap gap-1.5">
-                    {RHYTHM_TAGS.map((rhythm) => {
-                        const isSelected = panel.rhythmTag === rhythm.value;
-                        return (
-                            <button
-                                key={rhythm.value}
-                                onClick={() => onPanelChange("rhythmTag", rhythm.value)}
-                                className={cn(
-                                    "flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-medium transition-all",
-                                    isSelected
-                                        ? "bg-primary text-primary-foreground shadow-sm"
-                                        : "bg-muted/50 hover:bg-muted text-muted-foreground hover:text-foreground"
-                                )}
-                                title={rhythm.description}
-                            >
-                                <span>{rhythm.icon}</span>
-                                {rhythm.label}
-                                <span className="text-[10px] opacity-70">{rhythm.defaultDuration}s</span>
-                            </button>
-                        );
-                    })}
-                </div>
-            </div>
-
-            {/* Dialogue */}
-            <div>
-                <div className="flex items-center justify-between mb-1.5">
-                    <label className="text-xs font-medium text-muted-foreground flex items-center gap-1.5">
-                        <MessageCircle className="h-3 w-3" />
-                        对话
+                {/* Camera Type */}
+                <div>
+                    <label className="text-xs font-medium text-muted-foreground mb-2 block">
+                        景别
                     </label>
-                    {(panel.dialogue?.length || 0) > 0 && (
-                        <span className="text-[10px] text-muted-foreground">
-                            {panel.dialogue?.length || 0} 字
-                        </span>
-                    )}
+                    <div className="grid grid-cols-3 gap-2">
+                        {CAMERA_TYPES.map((type) => (
+                            <button
+                                key={type.value}
+                                onClick={() => onPanelChange("cameraType", type.value)}
+                                className={cn(
+                                    "py-2 px-2 rounded-md text-xs font-medium transition-all border",
+                                    panel.cameraType === type.value
+                                        ? "bg-primary text-primary-foreground border-primary shadow-sm ring-1 ring-primary/20"
+                                        : "bg-card hover:bg-accent border-transparent hover:border-input text-muted-foreground hover:text-foreground"
+                                )}
+                            >
+                                {type.label}
+                            </button>
+                        ))}
+                    </div>
                 </div>
-                <Textarea
-                    value={panel.dialogue || ""}
-                    onChange={(e) => onPanelChange("dialogue", e.target.value)}
-                    placeholder="添加角色对话..."
-                    className="min-h-[50px] text-sm resize-none bg-muted/30 focus:bg-background transition-colors"
-                />
-            </div>
 
-            {/* Narration */}
-            <div>
-                <div className="flex items-center justify-between mb-1.5">
-                    <label className="text-xs font-medium text-muted-foreground flex items-center gap-1.5">
-                        <MessageCircle className="h-3 w-3" />
-                        旁白
+                {/* Camera Angle */}
+                <div>
+                    <label className="text-xs font-medium text-muted-foreground mb-2 block">
+                        机位角度
                     </label>
-                    {(panel.narration?.length || 0) > 0 && (
-                        <span className="text-[10px] text-muted-foreground">
-                            {panel.narration?.length || 0} 字
-                        </span>
-                    )}
+                    <div className="flex flex-wrap gap-2">
+                        {CAMERA_ANGLES.map((angle) => {
+                            const isSelected = panel.cameraAngle === angle.value;
+                            return (
+                                <button
+                                    key={angle.value}
+                                    onClick={() => onPanelChange("cameraAngle", angle.value)}
+                                    className={cn(
+                                        "flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium transition-all border",
+                                        isSelected
+                                            ? "bg-primary/10 border-primary/20 text-primary"
+                                            : "bg-transparent border-transparent hover:bg-accent hover:text-foreground text-muted-foreground"
+                                    )}
+                                    title={angle.description}
+                                >
+                                    <span>{angle.icon}</span>
+                                    {angle.label}
+                                </button>
+                            );
+                        })}
+                    </div>
                 </div>
-                <Textarea
-                    value={panel.narration || ""}
-                    onChange={(e) => onPanelChange("narration", e.target.value)}
-                    placeholder="添加旁白/解说..."
-                    className="min-h-[50px] text-sm resize-none bg-muted/30 focus:bg-background transition-colors"
-                />
+
+                {/* Emotion */}
+                <div>
+                    <label className="text-xs font-medium text-muted-foreground mb-2 block">
+                        情感氛围
+                    </label>
+                    <div className="flex flex-wrap gap-2">
+                        {EMOTIONS.map((emotion) => {
+                            const isSelected = panel.emotion === emotion.value;
+                            return (
+                                <button
+                                    key={emotion.value}
+                                    onClick={() => onPanelChange("emotion", emotion.value)}
+                                    className={cn(
+                                        "flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium transition-all border",
+                                        isSelected
+                                            ? "bg-background border-primary/30 text-foreground shadow-sm ring-1 ring-primary/10"
+                                            : "bg-muted/30 border-transparent hover:bg-muted text-muted-foreground hover:text-foreground"
+                                    )}
+                                >
+                                    <span className={cn(
+                                        "h-2 w-2 rounded-full",
+                                        isSelected ? "bg-primary animate-pulse" : "bg-muted-foreground/30"
+                                    )} />
+                                    {emotion.label}
+                                </button>
+                            );
+                        })}
+                    </div>
+                </div>
+
+                {/* Rhythm Tag */}
+                <div>
+                    <label className="text-xs font-medium text-muted-foreground mb-2 block">
+                        节奏标签
+                    </label>
+                    <div className="flex flex-wrap gap-2">
+                        {RHYTHM_TAGS.map((rhythm) => {
+                            const isSelected = panel.rhythmTag === rhythm.value;
+                            return (
+                                <button
+                                    key={rhythm.value}
+                                    onClick={() => onPanelChange("rhythmTag", rhythm.value)}
+                                    className={cn(
+                                        "flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium transition-all border",
+                                        isSelected
+                                            ? "bg-primary/10 border-primary/20 text-primary"
+                                            : "bg-transparent border-transparent hover:bg-accent hover:text-foreground text-muted-foreground"
+                                    )}
+                                    title={rhythm.description}
+                                >
+                                    <span>{rhythm.icon}</span>
+                                    {rhythm.label}
+                                    <span className="text-[10px] opacity-70 ml-1">{rhythm.defaultDuration}s</span>
+                                </button>
+                            );
+                        })}
+                    </div>
+                </div>
             </div>
 
-            {/* Action Buttons - Fixed at bottom */}
-            <div className="flex gap-2 pt-2 border-t">
+            {/* Narrative Group */}
+            <div className="space-y-4 pt-2">
+                <div className="flex items-center gap-2 mb-2">
+                    <div className="h-px bg-border flex-1" />
+                    <span className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">叙事内容</span>
+                    <div className="h-px bg-border flex-1" />
+                </div>
+
+                {/* Dialogue */}
+                <div className="space-y-1.5">
+                    <div className="flex items-center justify-between">
+                        <label className="text-xs font-medium text-muted-foreground flex items-center gap-1.5">
+                            <MessageCircle className="h-3.5 w-3.5" />
+                            对话
+                        </label>
+                        {(panel.dialogue?.length || 0) > 0 && (
+                            <Badge variant="outline" className="text-[10px] h-5 px-1.5 font-normal">
+                                {panel.dialogue?.length || 0} 字
+                            </Badge>
+                        )}
+                    </div>
+                    <Textarea
+                        value={panel.dialogue || ""}
+                        onChange={(e) => onPanelChange("dialogue", e.target.value)}
+                        placeholder="输入角色台词..."
+                        className="min-h-[60px] text-sm resize-none bg-muted/20 focus:bg-background transition-all border-none focus:ring-1 focus:ring-primary/20"
+                    />
+                </div>
+
+                {/* Narration */}
+                <div className="space-y-1.5">
+                    <div className="flex items-center justify-between">
+                        <label className="text-xs font-medium text-muted-foreground flex items-center gap-1.5">
+                            <MessageCircle className="h-3.5 w-3.5 opacity-70" />
+                            旁白
+                        </label>
+                        {(panel.narration?.length || 0) > 0 && (
+                            <Badge variant="outline" className="text-[10px] h-5 px-1.5 font-normal">
+                                {panel.narration?.length || 0} 字
+                            </Badge>
+                        )}
+                    </div>
+                    <Textarea
+                        value={panel.narration || ""}
+                        onChange={(e) => onPanelChange("narration", e.target.value)}
+                        placeholder="输入旁白或画外音..."
+                        className="min-h-[60px] text-sm resize-none bg-muted/20 focus:bg-background transition-all border-none focus:ring-1 focus:ring-primary/20"
+                    />
+                </div>
+            </div>
+
+            {/* Floating Action Bar */}
+            <div className="absolute bottom-4 left-4 right-4 bg-background/80 backdrop-blur-md p-2 rounded-xl border shadow-lg flex items-center gap-2 z-10">
                 <Button
                     onClick={onRegenerate}
                     disabled={isRegenerating || !hasImage}
-                    variant="outline"
+                    variant="default"
                     size="sm"
-                    className="flex-1"
+                    className="flex-1 shadow-sm bg-primary hover:bg-primary/90 transition-all font-medium"
                 >
-                    <span className="inline-flex items-center">
-                        {isRegenerating ? (
-                            <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
-                        ) : (
-                            <RotateCcw className="h-3.5 w-3.5 mr-1.5" />
-                        )}
-                    </span>
-                    重新生成
+                    {isRegenerating ? (
+                        <Loader2 className="h-3.5 w-3.5 mr-2 animate-spin" />
+                    ) : (
+                        <RotateCcw className="h-3.5 w-3.5 mr-2" />
+                    )}
+                    {isRegenerating ? "生成中..." : "重新生成画面"}
                 </Button>
+
                 {onDelete && (
                     <Button
                         onClick={() => setShowDeleteDialog(true)}
                         disabled={isDeleting}
-                        variant="outline"
-                        size="sm"
-                        className="text-red-600 border-red-200 hover:bg-red-50 hover:border-red-300"
+                        variant="ghost"
+                        size="icon"
+                        className="h-9 w-9 text-muted-foreground hover:text-red-500 hover:bg-red-500/10 rounded-lg transition-colors"
+                        title="删除分镜"
                     >
-                        <Trash2 className="h-3.5 w-3.5" />
+                        <Trash2 className="h-4 w-4" />
                     </Button>
                 )}
             </div>
-
-            {/* Save indicator - only show when has changes */}
+            {/* Save Button (Conditional) - Floats above action bar */}
             {hasUnsavedChanges && (
-                <Button
-                    onClick={onSavePanel}
-                    disabled={isSaving}
-                    size="sm"
-                    className="w-full bg-green-600 hover:bg-green-700 text-white"
-                >
-                    <span className="inline-flex items-center">
+                <div className="absolute bottom-16 left-4 right-4 animate-in slide-in-from-bottom-2 fade-in duration-300 pointer-events-none">
+                    <Button
+                        onClick={onSavePanel}
+                        disabled={isSaving}
+                        size="sm"
+                        className="w-full shadow-lg bg-green-600 hover:bg-green-700 text-white pointer-events-auto rounded-xl"
+                    >
                         {isSaving ? (
-                            <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
+                            <Loader2 className="h-3.5 w-3.5 mr-2 animate-spin" />
                         ) : (
-                            <Save className="h-3.5 w-3.5 mr-1.5" />
+                            <Save className="h-3.5 w-3.5 mr-2" />
                         )}
-                    </span>
-                    保存更改
-                </Button>
+                        保存更改
+                    </Button>
+                </div>
             )}
+
+            {/* Bottom spacer for floating bars */}
+            <div className="h-12" />
 
             {/* Delete confirmation dialog */}
             {onDelete && (

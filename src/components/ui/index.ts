@@ -9,3 +9,7 @@ export { ToastContainer, useToast } from "./Toast";
 export { ConfirmDialog } from "./ConfirmDialog";
 export { Tabs, TabsContent, TabsList, TabsTrigger } from "./Tabs";
 export { Label } from "./Label";
+export { Slider } from "./slider";
+export { Separator } from "./separator";
+export { ScrollArea, ScrollBar } from "./scroll-area";
+export { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from "./accordion";

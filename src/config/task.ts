@@ -1,0 +1,24 @@
+import { Loader2, CheckCircle, XCircle, Clock, Video, Mic, LayoutDashboard, Image as ImageIcon } from "lucide-react";
+
+interface StatusConfigItem {
+    icon: typeof Clock;
+    color: string;
+    bg: string;
+    label: string;
+    spinning?: boolean;
+}
+
+export const statusConfig: Record<string, StatusConfigItem> = {
+    PENDING: { icon: Clock, color: "text-amber-500", bg: "bg-amber-500/10", label: "等待中" },
+    RUNNING: { icon: Loader2, color: "text-blue-500", bg: "bg-blue-500/10", label: "处理中", spinning: true },
+    SUCCEEDED: { icon: CheckCircle, color: "text-green-500", bg: "bg-green-500/10", label: "成功" },
+    FAILED: { icon: XCircle, color: "text-red-500", bg: "bg-red-500/10", label: "失败" },
+};
+
+export const typeConfig: Record<string, { label: string; icon: typeof Video }> = {
+    VIDEO_GENERATION: { label: "视频", icon: Video },
+    AUDIO_GENERATION: { label: "音频", icon: Mic },
+    PANEL_GENERATION: { label: "分镜", icon: LayoutDashboard },
+    IMAGE_GENERATION: { label: "图片", icon: ImageIcon },
+    AI_ANALYSIS: { label: "分析", icon: LayoutDashboard },
+};
