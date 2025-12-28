@@ -1,0 +1,200 @@
+import { useRef } from "react";
+import Image from "next/image";
+import {
+    Music,
+    Video,
+    Check,
+    AlertCircle,
+    Loader2,
+    CheckCircle2,
+    XCircle,
+    CheckSquare,
+    Square
+} from "lucide-react";
+import { cn } from "@/lib/utils";
+import type { Panel } from "@/types/project";
+
+interface TimelineItemProps {
+    panel: Panel;
+    index: number;
+    isSelected: boolean;
+    isGenerating?: boolean;
+    isRegenerating?: boolean;
+    isBatchMode?: boolean;
+    isBatchSelected?: boolean;
+    onSelect: () => void;
+    onToggleSelect?: (e: React.MouseEvent) => void;
+    // Drag & Drop
+    draggable?: boolean;
+    onDragStart?: () => void;
+    onDragOver?: (e: React.DragEvent) => void;
+    onDragEnd?: () => void;
+    dragRef?: React.RefObject<HTMLDivElement | null>;
+}
+
+export function TimelineItem({
+    panel,
+    index,
+    isSelected,
+    isGenerating,
+    isRegenerating,
+    isBatchMode,
+    isBatchSelected,
+    onSelect,
+    onToggleSelect,
+    draggable,
+    onDragStart,
+    onDragOver,
+    onDragEnd,
+    dragRef,
+}: TimelineItemProps) {
+    const hasImage = !!panel.imageUrl;
+    const hasAudio = !!panel.audioUrl;
+    const hasVideo = !!panel.videoUrl;
+    const isPending = !hasImage && !isRegenerating;
+
+    // Status checking
+    const isApproved = panel.status === "APPROVED";
+    const isRejected = panel.status === "REJECTED" || panel.status === "FAILED";
+    const isProcessing = panel.status === "GENERATING" || panel.status === "CHECKING";
+    const isCompleted = hasImage && hasAudio && hasVideo && isApproved;
+
+    return (
+        <div
+            ref={dragRef}
+            draggable={draggable}
+            onDragStart={onDragStart}
+            onDragOver={onDragOver}
+            onDragEnd={onDragEnd}
+            onClick={(e) => {
+                if (isBatchMode && onToggleSelect) {
+                    onToggleSelect(e);
+                } else {
+                    onSelect();
+                }
+            }}
+            className={cn(
+                "relative flex-shrink-0 group cursor-pointer transition-all duration-300 ease-out",
+                draggable && "cursor-grab active:cursor-grabbing",
+                isSelected ? "scale-105 z-10" : "hover:scale-102 hover:-translate-y-0.5"
+            )}
+        >
+            {/* Main Card Container */}
+            <div
+                className={cn(
+                    "relative w-20 aspect-[3/4] rounded-lg overflow-hidden transition-all duration-300",
+                    "border shadow-sm",
+                    // Selection State
+                    isSelected
+                        ? "border-primary shadow-lg shadow-primary/20 ring-2 ring-primary/20 ring-offset-1 ring-offset-background"
+                        : "border-transparent hover:border-border/50 hover:shadow-md",
+                    // Pending/Empty State
+                    isPending && "bg-muted/30 border-dashed border-muted-foreground/20",
+                    // Status-based borders (override transparent if not selected)
+                    !isSelected && isProcessing && "border-blue-500/50 shadow-blue-500/10",
+                    !isSelected && isApproved && "border-green-500/30",
+                    !isSelected && isRejected && "border-red-500/30",
+                )}
+            >
+                {/* Image Content */}
+                {hasImage ? (
+                    <div className="relative w-full h-full bg-muted">
+                        <Image
+                            src={panel.cleanImageUrl || panel.imageUrl || ""}
+                            alt={`Panel ${index + 1}`}
+                            fill
+                            className={cn(
+                                "object-cover transition-transform duration-500",
+                                isSelected ? "scale-110" : "group-hover:scale-105"
+                            )}
+                            sizes="80px"
+                            priority={index < 5}
+                        />
+                        {/* Gradient Overlay for Text Visibility */}
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-60" />
+                    </div>
+                ) : (
+                    <div className="absolute inset-0 flex items-center justify-center bg-muted/20">
+                        {isRegenerating || (isGenerating && isPending) ? (
+                            <div className="flex flex-col items-center gap-0.5">
+                                <Loader2 className="h-4 w-4 animate-spin text-primary" />
+                                <span className="text-[9px] text-muted-foreground scale-90">生成中...</span>
+                            </div>
+                        ) : (
+                            <AlertCircle className="h-4 w-4 text-muted-foreground/30" />
+                        )}
+                    </div>
+                )}
+
+                {/* Batch Selection Checkbox */}
+                {isBatchMode && (
+                    <div className="absolute inset-0 bg-black/10 backdrop-blur-[1px] z-20 flex items-center justify-center group-hover:bg-black/20 transition-colors">
+                        <div className={cn(
+                            "h-6 w-6 rounded-full flex items-center justify-center transition-all transform duration-200",
+                            isBatchSelected
+                                ? "bg-primary text-primary-foreground scale-110 shadow-lg"
+                                : "bg-white/90 text-muted-foreground hover:scale-110"
+                        )}>
+                            {isBatchSelected ? (
+                                <CheckSquare className="h-3 w-3" />
+                            ) : (
+                                <Square className="h-3 w-3" />
+                            )}
+                        </div>
+                    </div>
+                )}
+
+                {/* Number Badge */}
+                <div className={cn(
+                    "absolute bottom-1 left-1 px-1 py-0.5 rounded text-[9px] font-bold font-mono shadow-sm backdrop-blur-md transition-colors leading-none",
+                    isSelected ? "bg-primary text-primary-foreground" : "bg-black/40 text-white/90"
+                )}>
+                    #{index + 1}
+                </div>
+
+                {/* Top Right Media Indicators */}
+                <div className="absolute top-1 right-1 flex flex-col gap-0.5">
+                    {/* Status Circle */}
+                    {isProcessing && (
+                        <div className="h-3.5 w-3.5 rounded-full bg-blue-500/90 flex items-center justify-center shadow-sm animate-pulse border border-white/20">
+                            <Loader2 className="h-2 w-2 text-white animate-spin" />
+                        </div>
+                    )}
+
+                    {/* Media Type Badges */}
+                    {(hasAudio || hasVideo) && (
+                        <div className="flex flex-col gap-0.5 bg-black/40 backdrop-blur-md rounded-full p-[1px] border border-white/10">
+                            {hasAudio && (
+                                <div className="h-3 w-3 rounded-full bg-purple-500/80 flex items-center justify-center">
+                                    <Music className="h-1.5 w-1.5 text-white" />
+                                </div>
+                            )}
+                            {hasVideo && (
+                                <div className="h-3 w-3 rounded-full bg-emerald-500/80 flex items-center justify-center">
+                                    <Video className="h-1.5 w-1.5 text-white" />
+                                </div>
+                            )}
+                        </div>
+                    )}
+
+                    {/* Completion Check */}
+                    {isCompleted && !isProcessing && (
+                        <div className="h-3.5 w-3.5 rounded-full bg-green-500 flex items-center justify-center shadow-sm border border-white/20">
+                            <Check className="h-2 w-2 text-white" />
+                        </div>
+                    )}
+                    {(isRejected) && (
+                        <div className="h-3.5 w-3.5 rounded-full bg-destructive flex items-center justify-center shadow-sm border border-white/20">
+                            <XCircle className="h-2 w-2 text-white" />
+                        </div>
+                    )}
+                </div>
+            </div>
+
+            {/* Active Indicator (Bottom Glow) */}
+            {isSelected && (
+                <div className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-8 h-1 bg-primary/50 blur-sm rounded-full" />
+            )}
+        </div>
+    );
+}
