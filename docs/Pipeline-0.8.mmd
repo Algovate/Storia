@@ -1,0 +1,48 @@
+flowchart TD
+  %% ============ Architecture Overview ============
+  %% User enters at the top, flow goes down (Funnel model)
+  USER["创作者 (Director)"] --> STORY_ENG
+
+  subgraph Layer1_Storyboard ["第一层：分镜层 (SSOT)"]
+    STORY_ENG["Story Engine<br/>剧情引擎"] --> PANEL_ENG
+    PANEL_ENG["Panel Engine<br/>分镜引擎"]
+    PANEL_ENG -- "生成" --> PANEL_DATA[("Panel Data<br/>(画面/运镜/对白)")]
+  end
+
+  subgraph Layer2_Production ["第二层：生产层 (ShotSpec First)"]
+    direction TB
+    PANEL_DATA -- "推导" --> MOTION["Motion Planner<br/>动态规划器"]
+    MOTION -- "生成" --> SHOT_SPEC[("ShotSpec<br/>生产指令集")]
+
+    %% Production Execution
+    SHOT_SPEC -- "静态模式" --> STATIC_EXEC["直接提取图片"]
+    SHOT_SPEC -- "动态模式" --> VIDEO_ADAPTER["Video Adapter<br/>(多模型适配器)"]
+    SHOT_SPEC -- "声音模式" --> AUDIO_EXEC["TTS & SFX Engine"]
+
+    %% Production Execution (Engines)
+    VIDEO_ADAPTER -.->|Default| VOLC_ENG["Volcengine<br/>(即梦)"]
+    VIDEO_ADAPTER -.->|Future| SORA_ENG["Sora / Veo<br/>(Future)"]
+
+    %% Assets
+    STATIC_EXEC --> ASSETS[("Assets (资产)<br/>Images / Clips / Auido")]
+    VOLC_ENG --> ASSETS
+    SORA_ENG --> ASSETS
+    AUDIO_EXEC --> ASSETS
+  end
+
+  subgraph Layer3_Assembly ["第三层：组装层 (RenderSpec)"]
+    ASSETS -- "引用" --> ASSEMBLY["Assembly Logic<br/>组装逻辑"]
+    SHOT_SPEC -- "时长/节奏" --> ASSEMBLY
+    ASSEMBLY -- "编译" --> RENDER_SPEC[("RenderSpec<br/>组装工程表")]
+  end
+
+  subgraph Layer4_Output ["第四层：输出与消费"]
+    RENDER_SPEC -- "Web播放" --> PREVIEW["网页预览"]
+    RENDER_SPEC -- "工程导出" --> CAPCUT["CapCut / 剪映<br/>(人工精修)"]
+    RENDER_SPEC -- "快速渲染" --> FFMPEG["FFmpeg<br/>(MP4直出)"]
+  end
+
+  %% Data Flow Relationships
+  D1[("Story")] -.-> PANEL_DATA
+  PANEL_DATA == "1:N" ==> SHOT_SPEC
+  SHOT_SPEC == "N:1" ==> RENDER_SPEC

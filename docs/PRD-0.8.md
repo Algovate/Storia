@@ -101,14 +101,16 @@ graph TD
 * **微调 UI**：用户可手动调整运镜方向、动作强度。
 
 ### 4.4 生产执行层 (Production Runtime) **[NEW]**
-
-* **静态模式**：直接使用 Panel 图片。
-* **动态模式 (AI Video)**：
-  * **集成火山引擎 (Volcengine)**：
-    * 模型：`doubao-seedance-1-0-pro-fast` (Video 3.0 Fast 对标)。
-    * 输入：ShotSpec 中的 `source_image` + `prompt`。
-    * 控制：支持首尾帧控制（`image_end_url`），实现精准运镜。
-  * **自动回填**：生成的 MP4 URL 自动写入 Panel 数据。
+*   **静态模式**：直接使用 Panel 图片。
+*   **动态模式 (AI Video)**：
+    *   **适配器架构 (Adapter Pattern)**：
+        *   系统通过 "Adapter" 隔离不同模型的差异。
+        *   **Volcengine Adapter**：映射到 `doubao-seedance`，支持首尾帧控制。
+        *   **Sora Adapter (预留)**：映射到 OpenAI Sora，支持物理引擎参数透传。
+    *   **参数透传机制**：
+        *   ShotSpec 提供 `params` 字段作为“方言插槽”。
+        *   通用指令（如 Prompt）保证下限，原生参数（如即梦的 `motion_strength`）决定上限。
+    *   **自动回填**：生成的 MP4 URL 自动写入 Panel 数据。
 
 ---
 
@@ -171,13 +173,17 @@ graph TD
 
 ## 六、 输出与集成策略
 
-### 5.1 RenderSpec 导出 (For CapCut/Editing)
+### 5.1 直接渲染 (Direct Output) — CapCut 不是必须的
+*   **定位**：即使不使用剪辑软件，用户也可以直接在网页端下载成品视频。
+*   **实现**：云端/本地调用 FFmpeg，将 RenderSpec 可视化为标准 MP4。
+*   **适用场景**：快速预览、发朋友圈、对特效要求不高的剧情号内容。
 
-* **CapCut 兼容**：导出包含 `draft_content.json` 的工程包（需逆向适配或使用通用 XML）。
-* **通用结构**：
-  * `media/`: 存放所有 clean 版图片、生成的视频片段、TTS 音频。
-  * `timeline.json`: 描述剪辑顺序。
-  * `subtitles.srt`: 标准字幕文件。
+### 5.2 工程导出 (Project Export) — 为专业上限服务
+*   **定位**：赋能专业创作者进行“最后一公里”的精修。
+*   **兼容性**：
+    *   **CapCut (剪映)**：导出 `draft_content.json`，支持打开即修改。
+    *   **Premiere/DaVinci**：导出 `Final Cut Pro XML` 或标准 `EDL`。
+*   **适用场景**：需要精细调色、复杂特效合成、卡点剪辑的专业视频。
 
 ### 5.2 即梦 (Dreamina) “曲线救国”
 
