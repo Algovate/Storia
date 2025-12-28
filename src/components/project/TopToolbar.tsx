@@ -1,10 +1,10 @@
+
 "use client";
 
 import {
     Loader2, Wand2, Image as ImageIcon,
     Music, Video, RotateCcw,
     CheckSquare, Square, Trash2 as TrashIcon,
-    MoreHorizontal
 } from "lucide-react";
 import { Button, Badge, Separator } from "@/components/ui";
 import { ComicModeBadge } from "@/components/project";
@@ -176,7 +176,7 @@ export function TopToolbar({
                                     <>
                                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
                                         <span className="hidden sm:inline">
-                                            {currentGeneratingPanelOrder ? `生成中 #${currentGeneratingPanelOrder}` : "处理中..."}
+                                            {currentGeneratingPanelOrder ? `生成中 #${currentGeneratingPanelOrder} ` : "处理中..."}
                                         </span>
                                     </>
                                 ) : (
@@ -258,9 +258,33 @@ export function TopToolbar({
                                             variant="ghost"
                                             size="sm"
                                             className="gap-1.5 h-8 px-2.0 hover:bg-muted"
-                                            title="强制重绘选中的分镜"
+                                            title="强制重绘图片"
                                         >
                                             <RotateCcw className="h-3.5 w-3.5" />
+                                        </Button>
+
+                                        <Button
+                                            onClick={() => handleBatchGenerate('audio', 'force')}
+                                            disabled={isGenerating || isBatchOperating}
+                                            variant="ghost"
+                                            size="sm"
+                                            className="gap-1.5 h-8 px-2.0 hover:bg-muted"
+                                            title="强制重新生成音频"
+                                        >
+                                            <Music className="h-3.5 w-3.5" />
+                                            <RotateCcw className="h-2 w-2 -ml-1 -mb-2" />
+                                        </Button>
+
+                                        <Button
+                                            onClick={() => handleBatchGenerate('video', 'force')}
+                                            disabled={isGenerating || isBatchOperating}
+                                            variant="ghost"
+                                            size="sm"
+                                            className="gap-1.5 h-8 px-2.0 hover:bg-muted"
+                                            title="强制重新生成视频"
+                                        >
+                                            <Video className="h-3.5 w-3.5" />
+                                            <RotateCcw className="h-2 w-2 -ml-1 -mb-2" />
                                         </Button>
 
                                         <Button
@@ -286,7 +310,7 @@ export function TopToolbar({
                 <div className="absolute bottom-0 left-0 w-full h-[2px] bg-muted overflow-hidden">
                     <div
                         className="h-full bg-primary/80 transition-all duration-300 ease-out shadow-[0_0_8px_rgba(var(--primary),0.5)]"
-                        style={{ width: `${progress}%` }}
+                        style={{ width: `${progress}% ` }}
                     />
                 </div>
             )}
