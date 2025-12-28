@@ -21,10 +21,12 @@ export function useTaskQueue({ projectId, pollInterval = 5000, onTaskComplete, l
                 const data = await res.json();
                 setTasks(data.tasks || []);
                 setStats(data.stats || null);
+                return data.tasks as AsyncTask[];
             }
         } catch (error) {
             console.error("Failed to fetch tasks:", error);
         }
+        return null;
     }, [projectId]);
 
     const pollTasks = useCallback(async () => {
@@ -34,11 +36,11 @@ export function useTaskQueue({ projectId, pollInterval = 5000, onTaskComplete, l
             if (res.ok) {
                 const data = await res.json();
                 if (data.updated > 0) {
-                    await fetchTasks();
-                    if (onTaskComplete && data.results) {
+                    const freshTasks = await fetchTasks();
+                    if (onTaskComplete && data.results && freshTasks) {
                         for (const result of data.results) {
                             if (result.status === "SUCCEEDED") {
-                                const completedTask = tasks.find(t => t.id === result.taskId);
+                                const completedTask = freshTasks.find(t => t.id === result.taskId);
                                 if (completedTask) {
                                     onTaskComplete(completedTask);
                                 }
@@ -53,7 +55,7 @@ export function useTaskQueue({ projectId, pollInterval = 5000, onTaskComplete, l
         } finally {
             setIsPolling(false);
         }
-    }, [projectId, fetchTasks, onTaskComplete, tasks]);
+    }, [projectId, fetchTasks, onTaskComplete]);
 
     // Initial fetch
     useEffect(() => {

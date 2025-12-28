@@ -1,12 +1,11 @@
 import { useState, useMemo, useEffect } from "react";
-import { Card, CardContent, Badge, Button } from "@/components/ui";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/Tabs";
-import { CheckCircle, RefreshCw, Video, ChevronDown, ChevronUp, Filter } from "lucide-react";
+import { Card, CardContent, Badge, Button, Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui";
+import { RefreshCw, Video, ChevronDown, ChevronUp } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { AsyncTask } from "@/types/task";
 import { useTaskQueue } from "@/hooks/useTaskQueue";
-import { TaskItem } from "./TaskItem";
-import { typeConfig } from "@/config/task";
+import { ActiveTaskList } from "./task-queue/ActiveTaskList";
+import { HistoryTaskList } from "./task-queue/HistoryTaskList";
 
 interface TaskQueuePanelProps {
     projectId: string;
@@ -32,27 +31,20 @@ export function TaskQueuePanel({ projectId, onTaskComplete, pollInterval = 5000,
 
     const [isExpanded, setIsExpanded] = useState(true);
     const [activeTab, setActiveTab] = useState("active");
-    const [filterType, setFilterType] = useState<string>("ALL");
 
     // Automatically expand and switch to active tab when new tasks start
     useEffect(() => {
-        if (activeTasks.length > 0 && !isExpanded) {
-            // Optional: Auto-expand logic if desired, but maybe too intrusive?
-            // setIsExpanded(true); 
-        }
         if (lastUpdate) {
             setActiveTab("active");
             setIsExpanded(true);
         }
-    }, [activeTasks.length, lastUpdate, isExpanded]);
+    }, [lastUpdate]);
 
-    const historyTasks = useMemo(() => {
-        let filtered = tasks.filter(t => t.status === "SUCCEEDED" || t.status === "FAILED");
-        if (filterType !== "ALL") {
-            filtered = filtered.filter(t => t.type === filterType);
-        }
-        return filtered;
-    }, [tasks, filterType]);
+    // Derived completed tasks for history
+    const historyTasks = useMemo(() =>
+        tasks.filter(t => t.status === "SUCCEEDED" || t.status === "FAILED"),
+        [tasks]
+    );
 
     // Don't render if no tasks ever
     if (tasks.length === 0) {
@@ -118,69 +110,12 @@ export function TaskQueuePanel({ projectId, onTaskComplete, pollInterval = 5000,
 
                         {/* Active Tasks Tab */}
                         <TabsContent value="active" className="m-0 focus-visible:ring-0">
-                            {activeTasks.length === 0 ? (
-                                <div className="py-8 text-center text-muted-foreground">
-                                    <div className="bg-muted/30 w-10 h-10 rounded-full flex items-center justify-center mx-auto mb-2">
-                                        <CheckCircle className="h-5 w-5 text-muted-foreground/40" />
-                                    </div>
-                                    <p className="text-xs font-medium">暂无进行中的任务</p>
-                                    <p className="text-[10px] text-muted-foreground/60 mt-0.5">新的生成任务将只出现在这里</p>
-                                </div>
-                            ) : (
-                                <div className="max-h-[300px] overflow-y-auto">
-                                    {activeTasks.map(task => (
-                                        <TaskItem key={task.id} task={task} />
-                                    ))}
-                                </div>
-                            )}
+                            <ActiveTaskList tasks={activeTasks} />
                         </TabsContent>
 
                         {/* History Tasks Tab */}
                         <TabsContent value="history" className="m-0 focus-visible:ring-0">
-                            {/* Filter Bar */}
-                            <div className="px-3 py-2 flex items-center gap-1.5 overflow-x-auto border-b hide-scrollbar">
-                                <Filter className="h-3 w-3 text-muted-foreground/60 mr-1 shrink-0" />
-                                {["ALL", "VIDEO_GENERATION", "AUDIO_GENERATION", "PANEL_GENERATION"].map(type => {
-                                    const isActive = filterType === type;
-                                    const label = type === "ALL" ? "全部" : typeConfig[type]?.label || type;
-                                    return (
-                                        <button
-                                            key={type}
-                                            onClick={() => setFilterType(type)}
-                                            className={cn(
-                                                "px-2 py-0.5 rounded-full text-[10px] font-medium transition-colors whitespace-nowrap",
-                                                isActive
-                                                    ? "bg-primary text-primary-foreground"
-                                                    : "bg-muted text-muted-foreground hover:bg-muted/80"
-                                            )}
-                                        >
-                                            {label}
-                                        </button>
-                                    );
-                                })}
-                            </div>
-
-                            {/* List */}
-                            <div className="max-h-[300px] overflow-y-auto min-h-[150px]">
-                                {historyTasks.length === 0 ? (
-                                    <div className="py-8 text-center text-muted-foreground">
-                                        <p className="text-xs">暂无{filterType !== 'ALL' ? '相关' : ''}记录</p>
-                                    </div>
-                                ) : (
-                                    <>
-                                        {historyTasks.slice(0, 20).map(task => (
-                                            <TaskItem key={task.id} task={task} />
-                                        ))}
-                                        {historyTasks.length > 20 && (
-                                            <div className="py-2 text-center border-t border-dashed">
-                                                <span className="text-[10px] text-muted-foreground/60">
-                                                    仅显示最近 20 条记录
-                                                </span>
-                                            </div>
-                                        )}
-                                    </>
-                                )}
-                            </div>
+                            <HistoryTaskList tasks={historyTasks} />
                         </TabsContent>
 
                     </Tabs>
@@ -189,7 +124,7 @@ export function TaskQueuePanel({ projectId, onTaskComplete, pollInterval = 5000,
                     {lastPolled && (
                         <div className="px-3 py-1.5 bg-muted/20 border-t flex justify-between items-center">
                             <span className="text-[10px] text-muted-foreground">
-                                {stats ? `累计: ${stats.total}, 成功: ${stats.succeeded}, 失败: ${stats.failed}` : ''}
+                                {stats ? `累计: ${stats.total}, 成功: ${stats.succeeded}, 失败: ${stats.failed} ` : ''}
                             </span>
                             <span className="text-[10px] text-muted-foreground/60">
                                 更新于 {lastPolled.toLocaleTimeString()}
@@ -201,3 +136,4 @@ export function TaskQueuePanel({ projectId, onTaskComplete, pollInterval = 5000,
         </Card>
     );
 }
+
