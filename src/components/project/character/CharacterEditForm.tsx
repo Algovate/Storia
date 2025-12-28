@@ -1,7 +1,7 @@
 import { Button, Textarea, Input } from "@/components/ui";
 import { Save, X } from "lucide-react";
 import { VOICES } from "@/config/voice";
-import type { Character, VoiceConfig } from "@/types/project";
+import type { VoiceConfig } from "@/types/project";
 
 interface CharacterEditFormProps {
     editData: {

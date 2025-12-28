@@ -360,7 +360,9 @@ export async function generatePanelImage(
   retryAttempt?: number,
   usePreviousPanel?: boolean,
   aspectRatio?: string,
-  narration?: string | null
+  narration?: string | null,
+  imageStyle?: string | null,
+  globalNegativePrompt?: string | null
 ): Promise<ImageGenerationResult> {
   const shouldUsePreviousPanel = usePreviousPanel !== false && previousPanelData !== undefined;
 
@@ -429,8 +431,10 @@ Character: ${characterDescription}`;
     prompt += `\n\nPersonality Expression: Reflect the character's personality in their facial expression, body language, and overall demeanor.`;
   }
 
-  // Style guidance based on mode
-  if (comicMode === "industrial") {
+  // Style guidance based on mode or custom style
+  if (imageStyle) {
+    prompt += `\n\nCustom Style: ${imageStyle}. Ensure the visual style strictly adheres to this description.`;
+  } else if (comicMode === "industrial") {
     prompt += `\n\nStyle: Clean manga panel, simplified linework, high readability. B&W or light color only. Focus on clarity over artistic detail.`;
   } else {
     prompt += `\n\nStyle: Professional manga panel, clean lines, expressive. Maintain consistency with the reference character design.`;
@@ -441,6 +445,10 @@ Character: ${characterDescription}`;
   }
 
   prompt += `\nIMPORTANT: Do not include any text, speech bubbles, or written dialogue in the image.`;
+
+  if (globalNegativePrompt) {
+    prompt += `\n\nAVOID: ${globalNegativePrompt}`;
+  }
 
   if (retryAttempt && retryAttempt > 1) {
     prompt = strengthenPrompt(prompt, characterDescription, retryAttempt);

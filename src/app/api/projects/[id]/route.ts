@@ -17,6 +17,9 @@ const updateProjectSchema = z.object({
     description: z.string().max(500).optional(),
     status: z.enum(["INIT", "STORY_READY", "REF_READY", "GENERATING", "VERIFYING", "DONE"]).optional(),
     aspectRatio: z.string().optional(), // Aspect ratio for all panels (e.g., "16:9", "1:1", "9:16")
+    videoModel: z.string().optional(), // Video generation model (e.g., "local-ffmpeg", "volcengine-v2")
+    imageStyle: z.string().optional(), // Custom style prompt
+    globalNegativePrompt: z.string().optional(), // Negative prompt
 });
 
 // GET /api/projects/[id] - Get project details

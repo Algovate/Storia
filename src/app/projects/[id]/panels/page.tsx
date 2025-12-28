@@ -1,9 +1,8 @@
 "use client";
 
 import { useState, useEffect, useRef, useCallback, use } from "react";
-import Image from "next/image";
 import Link from "next/link";
-import { Button, useToast, Badge, DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "@/components/ui";
+import { Button, useToast, Badge } from "@/components/ui";
 
 import {
     UnifiedTimeline,
@@ -18,13 +17,10 @@ import {
     Loader2, Wand2, Image as ImageIcon,
     Music, Video, LayoutGrid, RotateCcw,
     CheckSquare, Square, Trash2 as TrashIcon,
-    ChevronDown
 } from "lucide-react";
 
 import { isSpeakableText } from "@/lib/ttsUtils";
-import { cn } from "@/lib/utils";
 import type { Project, Panel, SoundDesignSpec } from "@/types/project";
-import { ASPECT_RATIOS, type AspectRatioValue } from "@/lib/constants";
 import { parseSoundDesignSpec, serializeSoundDesignSpec, getBgmMoodFromPanel, getBPMRangeForMood } from "@/lib/soundDesign";
 import type { VideoDirectorConfig } from "@/components/project/SmartVideoConfigDialog";
 import { useSocket } from "@/hooks/useSocket";
@@ -36,7 +32,7 @@ import {
     // useVideoConfig,
     // useBatchOperations,
 } from "@/hooks/panels";
-import { GenerationToolbar, PanelPreviewCard } from "@/components/project/panels";
+import { PanelPreviewCard } from "@/components/project/panels";
 
 interface PanelsPageProps {
     params: Promise<{ id: string }>;
@@ -437,8 +433,9 @@ export default function PanelsPage({ params }: PanelsPageProps) {
         }
     }
 
-    async function handleGenerateVideo(model: string = 'local-ffmpeg') {
+    async function handleGenerateVideo() {
         if (!selectedPanel) return;
+        const model = project?.videoModel || 'local-ffmpeg';
         setGeneratingVideoPanel(selectedPanel.id);
         try {
             const modelLabel = model.includes('volcengine') ? 'AI视频' : '动效视频';
@@ -672,23 +669,6 @@ export default function PanelsPage({ params }: PanelsPageProps) {
         }
     }
 
-    async function handleAspectRatioChange(newAspectRatio: AspectRatioValue) {
-        if (!project) return;
-        try {
-            const res = await fetch(`/api/projects/${projectId}`, {
-                method: "PATCH",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ aspectRatio: newAspectRatio }),
-            });
-            if (!res.ok) throw new Error("更新失败");
-            const updatedProject = await res.json();
-            setProject(updatedProject);
-            toastRef.current.success("长宽比已更新");
-        } catch {
-            toastRef.current.error("更新长宽比失败");
-        }
-    }
-
     async function handleReorderPanels(newOrder: Panel[]) {
         try {
             const panelOrders = newOrder.map((panel, index) => ({
@@ -859,8 +839,9 @@ export default function PanelsPage({ params }: PanelsPageProps) {
     }
 
     // Unified generation handler
-    // Unified generation handler
-    async function handleBatchGenerate(type: 'image' | 'audio' | 'video', mode: 'fill' | 'force', videoModel: string = 'local-ffmpeg') {
+    async function handleBatchGenerate(type: 'image' | 'audio' | 'video', mode: 'fill' | 'force') {
+        const videoModel = project?.videoModel || 'local-ffmpeg';
+
         // Determine target panels based on type and mode
         let targetPanels: Panel[] = [];
 
@@ -1066,20 +1047,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
 
                             {/* Right: Controls */}
                             <div className="flex items-center gap-2">
-                                {/* Aspect ratio - project level setting */}
-                                <select
-                                    value={project?.aspectRatio || "16:9"}
-                                    onChange={(e) => handleAspectRatioChange(e.target.value as AspectRatioValue)}
-                                    className="h-8 text-xs bg-background border border-input rounded-md px-2 focus:ring-1 focus:ring-primary"
-                                    disabled={isGenerating}
-                                    title="项目长宽比设置（所有分镜统一使用）"
-                                >
-                                    {ASPECT_RATIOS.map((ratio) => (
-                                        <option key={ratio.value} value={ratio.value}>
-                                            {ratio.label.split(" ")[0]}
-                                        </option>
-                                    ))}
-                                </select>
+                                {/* Aspect ratio removed - moved to settings page */}
 
                                 {/* Retry rejected panels button */}
                                 {hasRejectedPanels && (
@@ -1209,45 +1177,27 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                             )}
                                         </Button>
 
-                                        {/* Generate Video (Fill) with Dropdown */}
-                                        <DropdownMenu>
-                                            <DropdownMenuTrigger asChild>
-                                                <Button
-                                                    disabled={isGenerating || isBatchOperating || (isBatchMode && selectedPanelIds.size === 0)}
-                                                    variant="outline"
-                                                    size="sm"
-                                                    className="gap-1.5 h-8"
-                                                    title={isBatchMode ? "批量生成视频 (跳过已有)" : "为所有分镜生成视频 (跳过已有)"}
-                                                >
-                                                    {isBatchOperating && batchProgress.type === "视频" ? (
-                                                        <>
-                                                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                                                            生成视频 {batchProgress.current}/{batchProgress.total}
-                                                        </>
-                                                    ) : (
-                                                        <>
-                                                            <Video className="h-3.5 w-3.5" />
-                                                            生成视频
-                                                            <ChevronDown className="h-3 w-3 opacity-50" />
-                                                        </>
-                                                    )}
-                                                </Button>
-                                            </DropdownMenuTrigger>
-                                            <DropdownMenuContent>
-                                                <DropdownMenuItem onClick={() => handleBatchGenerate('video', 'fill', 'local-ffmpeg')}>
-                                                    <div className="flex flex-col">
-                                                        <span>动效视频 (本地)</span>
-                                                        <span className="text-xs text-muted-foreground">快速生成，基于镜头设置</span>
-                                                    </div>
-                                                </DropdownMenuItem>
-                                                <DropdownMenuItem onClick={() => handleBatchGenerate('video', 'fill', 'volcengine-v2')}>
-                                                    <div className="flex flex-col">
-                                                        <span>AI视频 (Volcengine)</span>
-                                                        <span className="text-xs text-muted-foreground">高质量生成 (消耗点数)</span>
-                                                    </div>
-                                                </DropdownMenuItem>
-                                            </DropdownMenuContent>
-                                        </DropdownMenu>
+                                        {/* Generate Video (Fill) */}
+                                        <Button
+                                            onClick={() => handleBatchGenerate('video', 'fill')}
+                                            disabled={isGenerating || isBatchOperating || (isBatchMode && selectedPanelIds.size === 0)}
+                                            variant="outline"
+                                            size="sm"
+                                            className="gap-1.5 h-8"
+                                            title={isBatchMode ? "批量生成视频 (跳过已有)" : "为所有分镜生成视频 (跳过已有)"}
+                                        >
+                                            {isBatchOperating && batchProgress.type === "视频" ? (
+                                                <>
+                                                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                                    生成视频 {batchProgress.current}/{batchProgress.total}
+                                                </>
+                                            ) : (
+                                                <>
+                                                    <Video className="h-3.5 w-3.5" />
+                                                    生成视频{project?.videoModel === 'volcengine-v2' ? ' (AI)' : ''}
+                                                </>
+                                            )}
+                                        </Button>
 
                                         {/* These only show in batch mode */}
                                         {isBatchMode && selectedPanelIds.size > 0 && (
@@ -1277,35 +1227,17 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                                     重配音 ({selectedPanelIds.size})
                                                 </Button>
 
-                                                <DropdownMenu>
-                                                    <DropdownMenuTrigger asChild>
-                                                        <Button
-                                                            disabled={isGenerating || isBatchOperating}
-                                                            variant="outline"
-                                                            size="sm"
-                                                            className="gap-1.5 h-8"
-                                                            title={`重新生成 ${selectedPanelIds.size} 个分镜视频`}
-                                                        >
-                                                            <RotateCcw className="h-3.5 w-3.5" />
-                                                            重制作 ({selectedPanelIds.size})
-                                                            <ChevronDown className="h-3 w-3 opacity-50" />
-                                                        </Button>
-                                                    </DropdownMenuTrigger>
-                                                    <DropdownMenuContent>
-                                                        <DropdownMenuItem onClick={() => handleBatchGenerate('video', 'force', 'local-ffmpeg')}>
-                                                            <div className="flex flex-col">
-                                                                <span>动效视频 (本地)</span>
-                                                                <span className="text-xs text-muted-foreground">强制重新生成</span>
-                                                            </div>
-                                                        </DropdownMenuItem>
-                                                        <DropdownMenuItem onClick={() => handleBatchGenerate('video', 'force', 'volcengine-v2')}>
-                                                            <div className="flex flex-col">
-                                                                <span>AI视频 (Volcengine)</span>
-                                                                <span className="text-xs text-muted-foreground">强制重新生成 (消耗点数)</span>
-                                                            </div>
-                                                        </DropdownMenuItem>
-                                                    </DropdownMenuContent>
-                                                </DropdownMenu>
+                                                <Button
+                                                    onClick={() => handleBatchGenerate('video', 'force')}
+                                                    disabled={isGenerating || isBatchOperating}
+                                                    variant="outline"
+                                                    size="sm"
+                                                    className="gap-1.5 h-8"
+                                                    title={`重新生成 ${selectedPanelIds.size} 个分镜视频`}
+                                                >
+                                                    <RotateCcw className="h-3.5 w-3.5" />
+                                                    重制作 ({selectedPanelIds.size})
+                                                </Button>
                                                 {/* Delete */}
                                                 <Button
                                                     onClick={async () => {

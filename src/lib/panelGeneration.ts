@@ -314,7 +314,9 @@ export async function processSinglePanel(
     characterDescription: string,
     aspectRatio: string,
     previousPanelData: string | undefined,
-    allPanels: Panel[]
+    allPanels: Panel[],
+    imageStyle?: string | null,
+    globalNegativePrompt?: string | null
 ): Promise<{ result: PanelGenerationResult; newPreviousPanelData: string | undefined }> {
     console.log(`[panels/generate] Processing panel ${panel.id} (order: ${panel.order})`);
 
@@ -386,7 +388,9 @@ export async function processSinglePanel(
                 attempts,
                 usePreviousPanel,
                 aspectRatio,
-                panel.narration // Pass narration for special handling
+                panel.narration, // Pass narration for special handling
+                imageStyle,
+                globalNegativePrompt
             );
 
             // Save image

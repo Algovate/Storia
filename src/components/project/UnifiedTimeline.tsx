@@ -1,8 +1,6 @@
 "use client";
 
 import { useRef, useEffect } from "react";
-import Image from "next/image";
-import { Music, Video, Check, AlertCircle, Loader2, CheckCircle2, XCircle, CheckSquare, Square } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Panel } from "@/types/project";
 

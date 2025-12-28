@@ -39,7 +39,7 @@ const DropdownMenuTrigger = React.forwardRef<
     const context = React.useContext(DropdownMenuContext)
     if (!context) throw new Error("DropdownMenuTrigger must be used within DropdownMenu")
 
-    const child = asChild ? React.Children.only(children) as React.ReactElement<any> : null
+    const child = asChild ? React.Children.only(children) as React.ReactElement<{ onClick?: React.MouseEventHandler }> : null
 
     const handleClick = (e: React.MouseEvent<HTMLButtonElement>) => {
         context.setOpen(prev => !prev)

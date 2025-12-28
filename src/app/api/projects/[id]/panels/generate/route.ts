@@ -151,7 +151,9 @@ export async function POST(
                     characterDescription,
                     aspectRatio,
                     previousPanelData,
-                    project.panels as Panel[]
+                    project.panels as Panel[],
+                    project.imageStyle,
+                    project.globalNegativePrompt
                 );
 
                 results.push(result);

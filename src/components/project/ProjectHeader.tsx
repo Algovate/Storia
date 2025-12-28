@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BookText, LayoutGrid, Home } from "lucide-react";
+import { BookText, LayoutGrid, Home, Settings } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui";
 
@@ -29,6 +29,13 @@ export function ProjectHeader({ projectId, projectName, className }: ProjectHead
             href: `/projects/${projectId}/panels`,
             icon: LayoutGrid,
             active: pathname.includes("/panels"),
+        },
+        {
+            id: "settings",
+            label: "设置",
+            href: `/projects/${projectId}/settings`,
+            icon: Settings,
+            active: pathname.includes("/settings"),
         },
     ];
 
