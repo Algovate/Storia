@@ -180,6 +180,13 @@ export interface Panel {
     // Sound Design (新增)
     soundDesignSpec?: SoundDesignSpec | null; // JSON: SoundDesignSpec
 
+    // ShotSpec Layer (PRD 0.8 - 生产指令)
+    endImageUrl?: string | null;      // End frame image URL (for keyframe constraint)
+    motionPrompt?: string | null;     // AI-derived motion/action description
+    negativePrompt?: string | null;   // Negative prompt for video generation
+    shotSpecJson?: string | null;     // Full ShotSpec JSON for export/import
+    videoModel?: string | null;       // Video model: local-ffmpeg | volcengine-seedance | sora-beta
+
     // Timeline Control (PRD 6.2 - 时间轴精确控制)
     timelineStart?: number | null;    // Panel start time in video timeline (seconds)
     subtitleInTime?: number | null;   // Subtitle fade-in time relative to panel start (seconds)

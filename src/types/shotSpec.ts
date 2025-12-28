@@ -1,0 +1,230 @@
+/**
+ * ShotSpec Types - PRD 0.8 Production Layer
+ *
+ * ShotSpec represents production instructions for AI models.
+ * It tells the AI "how to produce" the raw assets.
+ */
+
+// =============================================================================
+// Core ShotSpec Types
+// =============================================================================
+
+/**
+ * ShotSpec Type - what kind of asset to produce
+ */
+export type ShotSpecType = 'video' | 'image' | 'audio_tts' | 'audio_sfx';
+
+/**
+ * ShotSpec Status - production lifecycle
+ */
+export type ShotSpecStatus = 'pending' | 'generating' | 'completed' | 'failed';
+
+/**
+ * Video generation model identifier
+ */
+export type VideoModel =
+    | 'local-ffmpeg'           // FFmpeg Ken Burns (fallback)
+    | 'volcengine-seedance'    // 火山引擎 Seedance
+    | 'volcengine-seedance-pro'// 火山引擎 Seedance Pro
+    | 'sora-beta'              // OpenAI Sora (future)
+    | 'veo-beta';              // Google Veo (future)
+
+// =============================================================================
+// Input Specifications
+// =============================================================================
+
+/**
+ * Video production inputs
+ */
+export interface VideoInputs {
+    /** Start frame image URL (required for keyframe constraint) */
+    startImage: string;
+    /** End frame image URL (optional, for first-last frame locking) */
+    endImage?: string;
+    /** Positive prompt describing the motion/action */
+    positivePrompt: string;
+    /** Negative prompt to avoid unwanted elements */
+    negativePrompt?: string;
+}
+
+/**
+ * Audio TTS production inputs
+ */
+export interface AudioTTSInputs {
+    /** Text to speak */
+    text: string;
+    /** Character ID for voice lookup */
+    characterId?: string;
+    /** Voice configuration override */
+    voiceId?: string;
+    /** Emotion for this line */
+    emotion?: string;
+}
+
+/**
+ * Audio SFX production inputs
+ */
+export interface AudioSFXInputs {
+    /** Sound effect description prompt */
+    prompt: string;
+    /** Duration in seconds */
+    duration: number;
+}
+
+// =============================================================================
+// Model Parameters
+// =============================================================================
+
+/**
+ * Common model parameters
+ */
+export interface BaseModelParameters {
+    /** Model identifier */
+    model: VideoModel;
+    /** Duration in seconds */
+    duration: number;
+    /** Random seed for reproducibility */
+    seed?: number;
+}
+
+/**
+ * Video model parameters
+ */
+export interface VideoModelParameters extends BaseModelParameters {
+    /** Frames per second (default 24) */
+    fps?: number;
+    /** Motion intensity 1-10 (model-specific) */
+    motionLevel?: number;
+    /** CFG scale for guidance (model-specific) */
+    cfgScale?: number;
+    /** Camera motion type */
+    cameraMotion?: 'zoom_in' | 'zoom_out' | 'pan_left' | 'pan_right' | 'static' | 'shake';
+}
+
+/**
+ * Volcengine-specific parameters (方言插槽)
+ */
+export interface VolcengineParams {
+    /** Motion strength 1-10 */
+    motion_strength?: number;
+    /** Style preset */
+    style_preset?: string;
+}
+
+// =============================================================================
+// ShotSpec Definition
+// =============================================================================
+
+/**
+ * Video ShotSpec
+ */
+export interface VideoShotSpec {
+    id: string;
+    panelId: string;
+    type: 'video';
+    inputs: VideoInputs;
+    parameters: VideoModelParameters;
+    /** Model-specific parameters (方言插槽) */
+    vendorParams?: VolcengineParams | Record<string, unknown>;
+    status: ShotSpecStatus;
+    result?: {
+        assetUrl: string;
+        taskId?: string;
+        metadata?: Record<string, unknown>;
+    };
+    createdAt?: Date;
+    updatedAt?: Date;
+}
+
+/**
+ * Audio TTS ShotSpec
+ */
+export interface AudioTTSShotSpec {
+    id: string;
+    panelId: string;
+    type: 'audio_tts';
+    inputs: AudioTTSInputs;
+    status: ShotSpecStatus;
+    result?: {
+        assetUrl: string;
+        duration?: number;
+    };
+}
+
+/**
+ * Audio SFX ShotSpec
+ */
+export interface AudioSFXShotSpec {
+    id: string;
+    panelId: string;
+    type: 'audio_sfx';
+    inputs: AudioSFXInputs;
+    status: ShotSpecStatus;
+    result?: {
+        assetUrl: string;
+    };
+}
+
+/**
+ * Union type for all ShotSpec variants
+ */
+export type ShotSpec = VideoShotSpec | AudioTTSShotSpec | AudioSFXShotSpec;
+
+// =============================================================================
+// Helper Functions
+// =============================================================================
+
+/**
+ * Create a default video ShotSpec from panel data
+ */
+export function createDefaultVideoShotSpec(
+    panelId: string,
+    startImage: string,
+    action: string,
+    options?: Partial<VideoModelParameters>
+): VideoShotSpec {
+    return {
+        id: `shot_${panelId}_${Date.now()}`,
+        panelId,
+        type: 'video',
+        inputs: {
+            startImage,
+            positivePrompt: action,
+            negativePrompt: 'distorted, blur, text, watermark, low quality',
+        },
+        parameters: {
+            model: 'local-ffmpeg',
+            duration: options?.duration ?? 5,
+            fps: options?.fps ?? 24,
+            motionLevel: options?.motionLevel ?? 5,
+            cameraMotion: options?.cameraMotion ?? 'static',
+            ...options,
+        },
+        status: 'pending',
+    };
+}
+
+/**
+ * Check if a ShotSpec is for video production
+ */
+export function isVideoShotSpec(spec: ShotSpec): spec is VideoShotSpec {
+    return spec.type === 'video';
+}
+
+/**
+ * Serialize ShotSpec to JSON string for storage
+ */
+export function serializeShotSpec(spec: ShotSpec): string {
+    return JSON.stringify(spec);
+}
+
+/**
+ * Parse ShotSpec from JSON string
+ */
+export function parseShotSpec(json: string): ShotSpec | null {
+    try {
+        return JSON.parse(json) as ShotSpec;
+    } catch {
+        return null;
+    }
+}

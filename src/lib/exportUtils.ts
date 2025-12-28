@@ -90,6 +90,17 @@ export async function createPanelsZip(
         name: `${projectName}/sound_design.json`,
       });
     }
+
+    // Add CapCut draft files
+    const { generateCapCutDraft, generateCapCutDraftInfo } = await import('./capcutExport');
+    const capcutDraft = generateCapCutDraft(panels, { projectName, width, height });
+    const draftId = JSON.parse(capcutDraft).id;
+    archive.append(Buffer.from(capcutDraft, "utf-8"), {
+      name: `${projectName}/capcut/draft_content.json`,
+    });
+    archive.append(Buffer.from(generateCapCutDraftInfo(projectName, draftId), "utf-8"), {
+      name: `${projectName}/capcut/draft_info.json`,
+    });
   }
 
   // Add publish_copy.txt (Story Abstract)
@@ -398,7 +409,7 @@ function addSubtitleFiles(
 }
 
 /**
- * Generate render_spec.json with sound design information
+ * Generate render_spec.json with multi-track timeline format (PRD 0.8)
  */
 export function generateRenderSpec(
   panels: PanelData[],
@@ -406,58 +417,139 @@ export function generateRenderSpec(
 ): string {
   let currentTime = 0;
 
-  const renderSpec = {
-    projectName,
-    panels: panels.map((panel) => {
+  // Build video clips
+  const videoClips = panels.map((panel) => {
+    const duration = panel.videoDuration || 5.0;
+    const clip = {
+      id: `video_${panel.id}`,
+      asset: panel.videoUrl
+        ? `video/panel_${String(panel.order).padStart(3, "0")}.mp4`
+        : `panels/${String(panel.order).padStart(3, "0")}.png`,
+      start: currentTime,
+      duration,
+      panelId: panel.id,
+      transitionOut: (panel.transitionType || 'cut') as 'cut' | 'fade' | 'dissolve' | 'wipe' | 'crossfade',
+      transitionDuration: panel.transitionType === 'cut' ? 0 : 0.5,
+    };
+    currentTime += duration;
+    return clip;
+  });
+
+  // Build audio voice clips (dialogue/narration)
+  const audioVoiceClips = panels
+    .filter((p) => p.audioUrl)
+    .map((panel) => {
       const duration = panel.videoDuration || 5.0;
-      const panelSpec: {
-        id: string;
-        order: number;
-        duration: number;
-        startTime: number;
-        endTime: number;
-        imageUrl: string;
-        dialogue: string | null;
-        audioUrl?: string;
-        cameraMotion?: string | null;
-        transitionType?: string | null;
-        soundDesignSpec?: unknown;
-      } = {
+      const startTime = panels
+        .slice(0, panels.findIndex((p) => p.id === panel.id))
+        .reduce((sum, p) => sum + (p.videoDuration || 5.0), 0);
+      return {
+        id: `audio_voice_${panel.id}`,
+        asset: `audio/panel_${String(panel.order).padStart(3, "0")}.mp3`,
+        start: startTime,
+        duration,
+        volume: 1.0,
+        fadeIn: 0.1,
+        fadeOut: 0.1,
+      };
+    });
+
+  // Build audio SFX clips from sound design
+  const audioSfxClips: Array<{
+    id: string;
+    asset: string;
+    start: number;
+    duration: number;
+    volume: number;
+  }> = [];
+
+  panels.forEach((panel) => {
+    if (panel.soundDesignSpec) {
+      try {
+        const soundSpec = JSON.parse(panel.soundDesignSpec) as SoundDesignSpec;
+        const panelStart = panels
+          .slice(0, panels.findIndex((p) => p.id === panel.id))
+          .reduce((sum, p) => sum + (p.videoDuration || 5.0), 0);
+
+        if (soundSpec.soundEffects) {
+          soundSpec.soundEffects.forEach((sfx, i) => {
+            audioSfxClips.push({
+              id: `sfx_${panel.id}_${i}`,
+              asset: `sfx/${sfx.trackId}.mp3`,
+              start: panelStart + (sfx.startTime || 0),
+              duration: 2.0,
+              volume: sfx.volume || 0.7,
+            });
+          });
+        }
+      } catch {
+        // Skip if parsing fails
+      }
+    }
+  });
+
+  // Build subtitle items
+  const subtitleItems = panels
+    .filter((p) => p.dialogue)
+    .map((panel) => {
+      const panelStart = panels
+        .slice(0, panels.findIndex((p) => p.id === panel.id))
+        .reduce((sum, p) => sum + (p.videoDuration || 5.0), 0);
+      const duration = panel.videoDuration || 5.0;
+      return {
+        text: panel.dialogue!,
+        start: panelStart,
+        end: panelStart + duration,
+        style: 'default' as const,
+      };
+    });
+
+  // Build the full RenderSpec
+  const renderSpec = {
+    version: '1.0' as const,
+    projectId: panels[0]?.id ? panels[0].id.split('_')[0] : 'unknown',
+    projectName,
+    totalDuration: currentTime,
+    output: {
+      width: 1280,
+      height: 720,
+      fps: 30,
+      format: 'mp4' as const,
+    },
+    timeline: {
+      tracks: [
+        { type: 'video' as const, clips: videoClips },
+        { type: 'audio_voice' as const, clips: audioVoiceClips },
+        { type: 'audio_sfx' as const, clips: audioSfxClips },
+        { type: 'audio_bgm' as const, clips: [], autoDuck: { enabled: true, reduction: 0.3 } },
+        { type: 'subtitle' as const, items: subtitleItems },
+      ],
+    },
+    metadata: {
+      createdAt: new Date().toISOString(),
+      panelCount: panels.length,
+      hasAudio: audioVoiceClips.length > 0,
+      hasBGM: false,
+    },
+    // Legacy format for backward compatibility
+    panels: panels.map((panel) => {
+      const startTime = panels
+        .slice(0, panels.findIndex((p) => p.id === panel.id))
+        .reduce((sum, p) => sum + (p.videoDuration || 5.0), 0);
+      const duration = panel.videoDuration || 5.0;
+      return {
         id: panel.id,
         order: panel.order,
         duration,
-        startTime: currentTime,
-        endTime: currentTime + duration,
+        startTime,
+        endTime: startTime + duration,
         imageUrl: `panels/${String(panel.order).padStart(3, "0")}.png`,
         dialogue: panel.dialogue || null,
+        audioUrl: panel.audioUrl ? `audio/panel_${String(panel.order).padStart(3, "0")}.mp3` : undefined,
+        cameraMotion: panel.cameraMotion || null,
+        transitionType: panel.transitionType || null,
       };
-
-      // Add audio if available
-      if (panel.audioUrl) {
-        panelSpec.audioUrl = `audio/panel_${String(panel.order).padStart(3, "0")}.mp3`;
-      }
-
-      // Add video config
-      if (panel.cameraMotion) {
-        panelSpec.cameraMotion = panel.cameraMotion;
-      }
-      if (panel.transitionType) {
-        panelSpec.transitionType = panel.transitionType;
-      }
-
-      // Add sound design spec
-      if (panel.soundDesignSpec) {
-        try {
-          panelSpec.soundDesignSpec = JSON.parse(panel.soundDesignSpec);
-        } catch {
-          // If parsing fails, skip
-        }
-      }
-
-      currentTime += duration;
-      return panelSpec;
     }),
-    totalDuration: currentTime,
   };
 
   return JSON.stringify(renderSpec, null, 2);

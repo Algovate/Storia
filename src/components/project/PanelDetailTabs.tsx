@@ -36,7 +36,7 @@ interface PanelDetailTabsProps {
     isApproving?: boolean;
     // Audio/Video
     onGenerateAudio?: () => Promise<void>;
-    onGenerateVideo?: () => Promise<void>;
+    onGenerateVideo?: (model: string) => Promise<void>;
     isGeneratingAudio?: boolean;
     isGeneratingVideo?: boolean;
     // Video config

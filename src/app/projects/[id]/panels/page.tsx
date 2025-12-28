@@ -13,6 +13,7 @@ import {
     ComicModeBadge,
     SmartVideoConfigDialog,
 } from "@/components/project";
+import { TaskQueuePanel } from "@/components/project/TaskQueuePanel";
 import {
     Loader2, Wand2, Image as ImageIcon,
     Music, Video, ChevronLeft, ChevronRight, LayoutGrid, RotateCcw,
@@ -61,6 +62,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
     // Media generation state
     const [generatingAudioPanel, setGeneratingAudioPanel] = useState<string | null>(null);
     const [generatingVideoPanel, setGeneratingVideoPanel] = useState<string | null>(null);
+    const [taskLastUpdate, setTaskLastUpdate] = useState<number>(0);
     const [currentGeneratingPanelOrder, setCurrentGeneratingPanelOrder] = useState<number | null>(null);
     const [isBatchOperating, setIsBatchOperating] = useState(false);
     const [batchProgress, setBatchProgress] = useState({ current: 0, total: 0, type: "", currentPanelOrder: 0 });
@@ -351,23 +353,53 @@ export default function PanelsPage({ params }: PanelsPageProps) {
         }
     }
 
-    async function handleGenerateVideo() {
+    async function handleGenerateVideo(model: string = 'local-ffmpeg') {
         if (!selectedPanel) return;
         setGeneratingVideoPanel(selectedPanel.id);
         try {
-            toastRef.current.info("开始生成动效视频...");
-            // Video config is now read from panel data (saved when user changes it)
-            const res = await fetch(`/api/projects/${projectId}/video/generate`, {
+            const modelLabel = model.includes('volcengine') ? 'AI视频' : '动效视频';
+            toastRef.current.info(`开始生成${modelLabel}...`);
+
+            // Use new shots/generate API
+            const res = await fetch(`/api/projects/${projectId}/shots/generate`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ panelId: selectedPanel.id }),
+                body: JSON.stringify({
+                    panelId: selectedPanel.id,
+                    model,
+                    skipInference: model === 'local-ffmpeg', // Skip AI inference for local ffmpeg
+                }),
             });
-            if (!res.ok) throw new Error("生成视频失败");
+            if (!res.ok) {
+                const errorData = await res.json().catch(() => ({}));
+                throw new Error(errorData.error || "生成视频失败");
+            }
             const data = await res.json();
-            setPanels((prev) => prev.map((p) => (p.id === selectedPanel.id ? { ...p, videoUrl: data.videoUrl } : p)));
-            toastRef.current.success("动效视频生成成功");
-        } catch {
-            toastRef.current.error("视频生成过程中出现错误");
+
+            // Handle async (Volcengine) vs sync (local-ffmpeg) results
+            if (data.summary?.async) {
+                // Async: show task ID and start polling
+                const result = data.results?.[0];
+                if (result?.taskId) {
+                    toastRef.current.info(`AI视频生成任务已提交 (${result.taskId.substring(0, 15)}...)`);
+                    // Trigger task list refresh
+                    setTaskLastUpdate(Date.now());
+                } else if (result?.success === false) {
+                    throw new Error(result.error || "AI视频生成失败");
+                }
+            } else {
+                // Sync: update video URL immediately
+                const result = data.results?.[0];
+                if (result?.videoUrl) {
+                    setPanels((prev) => prev.map((p) => (p.id === selectedPanel.id ? { ...p, videoUrl: result.videoUrl } : p)));
+                    toastRef.current.success(`${modelLabel}生成成功`);
+                } else if (result?.success === false) {
+                    throw new Error(result.error || "视频生成失败");
+                }
+            }
+        } catch (error) {
+            const errorMessage = error instanceof Error ? error.message : "视频生成过程中出现错误";
+            toastRef.current.error(errorMessage);
         } finally {
             setGeneratingVideoPanel(null);
         }
@@ -1337,6 +1369,23 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                         </div>
                     )
                     }
+
+                    {/* Task Queue */}
+                    <TaskQueuePanel
+                        projectId={projectId}
+                        lastUpdate={taskLastUpdate}
+                        onTaskComplete={(task) => {
+                            // Refetch panels when a task completes
+                            if (task.panel) {
+                                fetch(`/api/projects/${projectId}`)
+                                    .then(res => res.json())
+                                    .then(data => {
+                                        if (data.panels) setPanels(data.panels);
+                                    })
+                                    .catch(console.error);
+                            }
+                        }}
+                    />
 
                     {/* Quick export bar */}
                     {

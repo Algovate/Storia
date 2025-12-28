@@ -172,6 +172,13 @@ model Panel {
   // Sound Design (新增)
   soundDesignSpec String?     // JSON: SoundDesignSpec { voiceLine?, soundEffects?, bgm? }
   
+  // ShotSpec Layer (PRD 0.8 - 生产指令)
+  endImageUrl     String?     // End frame image URL (for keyframe constraint)
+  motionPrompt    String?     // AI-derived motion/action description
+  negativePrompt  String?     // Negative prompt for video generation
+  shotSpecJson    String?     // Full ShotSpec JSON for export/import
+  videoModel      String?     // Video model: local-ffmpeg | volcengine-seedance | sora-beta
+  
   // Timeline Control (PRD 6.2 - 时间轴精确控制)
   timelineStart     Float?    // Panel start time in video timeline (seconds)
   subtitleInTime    Float?    // Subtitle fade-in time relative to panel start (seconds)
@@ -181,6 +188,7 @@ model Panel {
   updatedAt       DateTime    @updatedAt
 
   generations GenerationHistory[]
+  asyncTasks  AsyncTask[]
 
   @@index([projectId, order])
   @@index([sceneId])
@@ -200,4 +208,45 @@ model GenerationHistory {
   createdAt       DateTime @default(now())
 
   @@index([panelId, attemptNumber])
+}
+
+// Async task status
+enum AsyncTaskStatus {
+  PENDING    // Task submitted, waiting
+  RUNNING    // Task is processing
+  SUCCEEDED  // Task completed successfully
+  FAILED     // Task failed
+}
+
+// Async task type
+enum AsyncTaskType {
+  PANEL_GENERATION  // Panel image generation
+  VIDEO_GENERATION  // Video generation (Volcengine, etc.)
+  AUDIO_GENERATION  // Audio/TTS generation
+  IMAGE_GENERATION  // Other image generation (future)
+  AI_ANALYSIS       // AI analysis (smart video config, sound design, etc.)
+}
+
+// Async task - tracks all background async jobs
+model AsyncTask {
+  id          String          @id @default(cuid())
+  projectId   String
+  panelId     String?         // Optional: may be project-level task
+  type        AsyncTaskType
+  externalId  String?         // External task ID (e.g., Volcengine task ID)
+  model       String?         // Model used (e.g., "volcengine-seedance-pro")
+  status      AsyncTaskStatus @default(PENDING)
+  progress    Int?            // Progress percentage (0-100)
+  resultUrl   String?         // Result URL when completed
+  error       String?         // Error message if failed
+  metadata    String?         // JSON: additional task metadata
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  panel       Panel?          @relation(fields: [panelId], references: [id], onDelete: Cascade)
+
+  @@index([projectId])
+  @@index([panelId])
+  @@index([status])
+  @@index([type, status])
 }
