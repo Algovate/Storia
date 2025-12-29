@@ -3,7 +3,7 @@ import type { Panel, SoundDesignSpec } from "@/types/project";
 import { parseSoundDesignSpec, serializeSoundDesignSpec, getBgmMoodFromPanel, getBPMRangeForMood } from "@/lib/soundDesign";
 import type { VideoDirectorConfig } from "@/components/project/SmartVideoConfigDialog";
 
-interface VideoConfig {
+export interface VideoConfig {
     duration: number;
     cameraMotion: string;
     transitionType: string;
@@ -68,7 +68,7 @@ export function useVideoConfig({
             const modelLabel = model.includes('volcengine') ? 'AI视频' : '动效视频';
             toastRef.current.info(`开始生成${modelLabel}...`);
 
-            const res = await fetch(`/api/projects/${projectId}/shots/generate`, {
+            const res = await fetch(`/ api / projects / ${projectId} /shots/generate`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
@@ -86,7 +86,7 @@ export function useVideoConfig({
             if (data.summary?.async) {
                 const result = data.results?.[0];
                 if (result?.taskId) {
-                    toastRef.current.info(`AI视频生成任务已提交 (${result.taskId.substring(0, 15)}...)`);
+                    toastRef.current.info(`AI视频生成任务已提交(${result.taskId.substring(0, 15)}...)`);
                     setTaskLastUpdate(Date.now());
                 } else if (result?.success === false) {
                     throw new Error(result.error || "AI视频生成失败");
@@ -95,7 +95,7 @@ export function useVideoConfig({
                 const result = data.results?.[0];
                 if (result?.videoUrl) {
                     setPanels((prev) => prev.map((p) => (p.id === selectedPanel.id ? { ...p, videoUrl: result.videoUrl, videoModel: model } : p)));
-                    toastRef.current.success(`${modelLabel}生成成功`);
+                    toastRef.current.success(`${modelLabel} 生成成功`);
                     setTaskLastUpdate(Date.now());
                 } else if (result?.success === false) {
                     throw new Error(result.error || "视频生成失败");
@@ -144,14 +144,14 @@ export function useVideoConfig({
             });
 
             try {
-                const res = await fetch(`/api/projects/${projectId}/panels/${selectedPanel.id}`, {
+                const res = await fetch(`/ api / projects / ${projectId} /panels/${selectedPanel.id} `, {
                     method: "PATCH",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({ soundDesignSpec: serialized }),
                 });
                 if (!res.ok) throw new Error("Failed to save sound design");
 
-                const panelRes = await fetch(`/api/projects/${projectId}/panels/${selectedPanel.id}`);
+                const panelRes = await fetch(`/ api / projects / ${projectId} /panels/${selectedPanel.id} `);
                 if (panelRes.ok) {
                     const updatedPanel = await panelRes.json();
                     setPanels((prev) => prev.map((p) => (p.id === selectedPanel.id ? updatedPanel : p)));
@@ -179,7 +179,7 @@ export function useVideoConfig({
         // Save to database
         try {
             const fieldName = field === "duration" ? "videoDuration" : field;
-            const res = await fetch(`/api/projects/${projectId}/panels/${selectedPanel.id}`, {
+            const res = await fetch(`/ api / projects / ${projectId} /panels/${selectedPanel.id} `, {
                 method: "PATCH",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ [fieldName]: value }),
@@ -201,7 +201,7 @@ export function useVideoConfig({
 
         setIsAnalyzingVideo(true);
         try {
-            const res = await fetch(`/api/projects/${projectId}/video/analyze`, {
+            const res = await fetch(`/ api / projects / ${projectId} /video/analyze`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
             });
@@ -217,7 +217,7 @@ export function useVideoConfig({
             toastRef.current.success(`已分析 ${data.configs?.length || 0} 个分镜的视频参数`);
         } catch (error) {
             const errorMessage = error instanceof Error ? error.message : "分析失败";
-            toastRef.current.error(`智能调整失败: ${errorMessage}`);
+            toastRef.current.error(`智能调整失败: ${errorMessage} `);
         } finally {
             setIsAnalyzingVideo(false);
         }
@@ -234,7 +234,7 @@ export function useVideoConfig({
         try {
             const configsToApply = videoConfigsResult.filter(c => selectedPanelIds.has(c.panelId));
 
-            const res = await fetch(`/api/projects/${projectId}/video/analyze`, {
+            const res = await fetch(`/ api / projects / ${projectId} /video/analyze`, {
                 method: "PATCH",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ configs: configsToApply }),
@@ -246,7 +246,7 @@ export function useVideoConfig({
             }
 
             // Refresh project data
-            const projectRes = await fetch(`/api/projects/${projectId}`);
+            const projectRes = await fetch(`/ api / projects / ${projectId} `);
             if (projectRes.ok) {
                 const projectData = await projectRes.json();
                 setProject(projectData);
@@ -259,7 +259,7 @@ export function useVideoConfig({
             toastRef.current.success(`已应用 ${configsToApply.length} 个分镜的视频参数和声音设计`);
         } catch (error) {
             const errorMessage = error instanceof Error ? error.message : "应用失败";
-            toastRef.current.error(`应用失败: ${errorMessage}`);
+            toastRef.current.error(`应用失败: ${errorMessage} `);
         } finally {
             setIsApplyingVideoConfigs(false);
         }

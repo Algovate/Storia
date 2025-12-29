@@ -45,6 +45,7 @@ export async function POST(
             imageUrl: true,
             audioUrl: true,
             videoUrl: true,
+            aiVideoUrl: true,
             dialogue: true,
             videoDuration: true,
             cameraMotion: true,

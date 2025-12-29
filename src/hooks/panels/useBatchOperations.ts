@@ -18,6 +18,7 @@ interface UseBatchOperationsProps {
     setIsGenerating: React.Dispatch<React.SetStateAction<boolean>>;
     setCurrentGeneratingPanelOrder: React.Dispatch<React.SetStateAction<number | null>>;
     toast: { success: (msg: string) => void; error: (msg: string) => void; info: (msg: string) => void; warning: (msg: string) => void };
+    setTaskLastUpdate?: React.Dispatch<React.SetStateAction<number>>;
 }
 
 export function useBatchOperations({
@@ -29,6 +30,7 @@ export function useBatchOperations({
     setIsGenerating,
     setCurrentGeneratingPanelOrder,
     toast,
+    setTaskLastUpdate,
 }: UseBatchOperationsProps) {
     // State
     const [selectedPanelIds, setSelectedPanelIds] = useState<Set<string>>(new Set());
@@ -144,25 +146,48 @@ export function useBatchOperations({
                         headers: { "Content-Type": "application/json" },
                         body: JSON.stringify({ panelId: panel.id }),
                     });
-                } else {
-                    const config = videoConfigs.get(panel.id);
-                    res = await fetch(`/api/projects/${projectId}/video/generate`, {
+                } else { // video
+                    const videoModel = (panels[0] as any).project?.videoModel || 'local-ffmpeg'; // Simplification: assume mostly same project
+                    // Better: pass project object to hook
+
+                    // Use shared shots/generate API which supports both Local and AI models
+                    res = await fetch(`/api/projects/${projectId}/shots/generate`, {
                         method: "POST",
                         headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({ panelId: panel.id, duration: config?.duration || 5 }),
+                        body: JSON.stringify({
+                            panelId: panel.id,
+                            model: videoModel,
+                            skipInference: videoModel === 'local-ffmpeg'
+                        }),
                     });
                 }
 
                 if (res.ok) {
                     if (type !== 'image') {
                         const data = await res.json();
-                        setPanels((prev) => prev.map((p) => {
-                            if (p.id !== panel.id) return p;
-                            if (type === 'audio') return { ...p, audioUrl: data.audioUrl };
-                            if (type === 'video') return { ...p, videoUrl: data.videoUrl };
-                            return p;
-                        }));
-                        successCount++;
+
+                        // Handle batch update based on type
+                        if (type === 'audio') {
+                            setPanels((prev) => prev.map((p) => (p.id === panel.id ? { ...p, audioUrl: data.audioUrl } : p)));
+                            successCount++;
+                        } else if (type === 'video') {
+                            const result = data.results?.[0];
+                            // Simplification: assume mostly same project
+                            const videoModel = (panels[0] as any).project?.videoModel || 'local-ffmpeg';
+
+                            if (data.summary?.async) {
+                                // Async task started - success for now (will be tracked by TaskQueue)
+                                if (result?.taskId) {
+                                    if (setTaskLastUpdate) setTaskLastUpdate(Date.now());
+                                }
+                            } else {
+                                // Sync result
+                                if (result?.videoUrl) {
+                                    setPanels((prev) => prev.map((p) => (p.id === panel.id ? { ...p, videoUrl: result.videoUrl, videoModel } : p)));
+                                    successCount++;
+                                }
+                            }
+                        }
                     } else {
                         successCount++;
                     }

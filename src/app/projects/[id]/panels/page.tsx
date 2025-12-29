@@ -7,14 +7,13 @@ import { Button, useToast } from "@/components/ui";
 import {
     UnifiedTimeline,
     PanelDetailTabs,
-    QuickExportBar,
     ProjectHeader,
     SmartVideoConfigDialog,
     TopToolbar,
 } from "@/components/project";
 import { TaskQueuePanel } from "@/components/project/TaskQueuePanel";
 import {
-    Loader2, LayoutGrid,
+    Loader2, Wand2, Image as ImageIcon, LayoutGrid,
 } from "lucide-react";
 
 import { isSpeakableText } from "@/lib/ttsUtils";
@@ -25,22 +24,15 @@ import { useSocket } from "@/hooks/useSocket";
 import type { PanelUpdatePayload, BatchProgressPayload } from "@/types/socket";
 // Panel hooks - ready for gradual integration
 import {
-    // usePanelEditor,
-    // usePanelGeneration,
-    // useVideoConfig,
-    // useBatchOperations,
+    usePanelEditor,
+    usePanelGeneration,
+    useBatchOperations,
 } from "@/hooks/panels";
+import { useVideoConfig, type VideoConfig } from "@/hooks/panels/useVideoConfig";
 import { PanelPreviewCard } from "@/components/project/panels";
 
 interface PanelsPageProps {
     params: Promise<{ id: string }>;
-}
-
-interface VideoConfig {
-    duration: number;
-    cameraMotion: string;
-    transitionType: string;
-    bgmMood: string; // Deprecated: kept for UI compatibility, should use soundDesignSpec
 }
 
 
@@ -55,29 +47,110 @@ export default function PanelsPage({ params }: PanelsPageProps) {
     const [panels, setPanels] = useState<Panel[]>([]);
     const [originalPanels, setOriginalPanels] = useState<Panel[]>([]);
     const [selectedPanelIndex, setSelectedPanelIndex] = useState(0);
-
-    // Edit state
-    const [savingPanel, setSavingPanel] = useState<string | null>(null);
-    const [deletingPanel, setDeletingPanel] = useState<string | null>(null);
-
-    // Generation state
-    const [isGenerating, setIsGenerating] = useState(false);
-    const [regeneratingPanel, setRegeneratingPanel] = useState<string | null>(null);
-    const [approvingPanel, setApprovingPanel] = useState<string | null>(null);
-
-    // Media generation state
-    const [generatingAudioPanel, setGeneratingAudioPanel] = useState<string | null>(null);
-    const [generatingVideoPanel, setGeneratingVideoPanel] = useState<string | null>(null);
     const [taskLastUpdate, setTaskLastUpdate] = useState<number>(0);
-    const [currentGeneratingPanelOrder, setCurrentGeneratingPanelOrder] = useState<number | null>(null);
-    const [isBatchOperating, setIsBatchOperating] = useState(false);
-    const [batchProgress, setBatchProgress] = useState({ current: 0, total: 0, type: "", currentPanelOrder: 0 });
 
-    // Video config state
-    const [videoConfigs, setVideoConfigs] = useState<Map<string, VideoConfig>>(new Map());
+    // Refs
+    const toast = useToast();
+    const toastRef = useRef(toast);
+    const pollingIntervalRef = useRef<NodeJS.Timeout | null>(null);
+    const singlePanelPollRef = useRef<NodeJS.Timeout | null>(null);
 
-    // Derived state (Moved up for scoping)
+    // Derived state
     const selectedPanel = panels[selectedPanelIndex];
+
+    // Hooks
+    const {
+        savingPanel,
+        deletingPanel,
+        hasUnsavedChanges,
+        handlePanelChange,
+        handleSavePanel,
+        handleDeletePanel,
+        handleReorderPanels,
+    } = usePanelEditor({
+        projectId,
+        panels,
+        setPanels,
+        originalPanels,
+        setOriginalPanels,
+        selectedPanel,
+        selectedPanelIndex,
+        setSelectedPanelIndex,
+        setProject: setProject as any,
+        toast,
+    });
+
+    const {
+        isGenerating,
+        setIsGenerating,
+        regeneratingPanel,
+        approvingPanel,
+        generatingAudioPanel,
+        currentGeneratingPanelOrder,
+        setCurrentGeneratingPanelOrder,
+        handleRegeneratePanel,
+        handleApprovePanel,
+        handleGenerateAudio,
+        handleRetryRejectedPanels,
+    } = usePanelGeneration({
+        projectId,
+        panels,
+        setPanels,
+        setOriginalPanels,
+        setProject: setProject as any,
+        selectedPanel,
+        toast,
+        setTaskLastUpdate,
+    });
+
+    const {
+        videoConfigs,
+        generatingVideoPanel,
+        isAnalyzingVideo,
+        showVideoConfigDialog,
+        setShowVideoConfigDialog,
+        videoConfigsResult,
+        isApplyingVideoConfigs,
+        initializeConfigs,
+        handleGenerateVideo,
+        handleVideoConfigChange,
+        handleSmartVideoAdjust,
+        handleApplyVideoConfigs,
+    } = useVideoConfig({
+        projectId,
+        panels,
+        setPanels,
+        setOriginalPanels,
+        setProject: setProject as any,
+        selectedPanel,
+        toast,
+        setTaskLastUpdate,
+    });
+
+    const {
+        selectedPanelIds,
+        setSelectedPanelIds,
+        isBatchMode,
+        setIsBatchMode,
+        isBatchOperating,
+        batchProgress,
+        setBatchProgress,
+        toggleBatchMode,
+        toggleSelectAll,
+        handleBatchGenerate,
+    } = useBatchOperations({
+        projectId,
+        panels,
+        setPanels,
+        setProject: setProject as any,
+        videoConfigs,
+        setIsGenerating,
+        setCurrentGeneratingPanelOrder,
+        toast,
+        setTaskLastUpdate,
+    });
+
+    // Derived state for UI
     const selectedVideoConfig = selectedPanel ? videoConfigs.get(selectedPanel.id) : undefined;
 
     // State for media playback
@@ -86,23 +159,6 @@ export default function PanelsPage({ params }: PanelsPageProps) {
     useEffect(() => {
         setIsVideoPlaying(false);
     }, [selectedPanelIndex]);
-
-    // Batch selection state
-    const [selectedPanelIds, setSelectedPanelIds] = useState<Set<string>>(new Set());
-    const [isBatchMode, setIsBatchMode] = useState(false);
-
-    // Smart video config state
-    const [isAnalyzingVideo, setIsAnalyzingVideo] = useState(false);
-    const [showVideoConfigDialog, setShowVideoConfigDialog] = useState(false);
-    const [videoConfigsResult, setVideoConfigsResult] = useState<VideoDirectorConfig[]>([]);
-    const [isApplyingVideoConfigs, setIsApplyingVideoConfigs] = useState(false);
-
-
-    // Refs
-    const toast = useToast();
-    const toastRef = useRef(toast);
-    const pollingIntervalRef = useRef<NodeJS.Timeout | null>(null);
-    const singlePanelPollRef = useRef<NodeJS.Timeout | null>(null);
 
     useEffect(() => {
         toastRef.current = toast;
@@ -131,18 +187,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                 setOriginalPanels(JSON.parse(JSON.stringify(fetchedPanels)));
 
                 // Initialize video configs
-                const configs = new Map<string, VideoConfig>();
-                fetchedPanels.forEach((p: Panel) => {
-                    // Use helper function to get BGM mood (prefers soundDesignSpec over deprecated bgmMood)
-                    const bgmMood = getBgmMoodFromPanel(p) || "calm";
-                    configs.set(p.id, {
-                        duration: p.videoDuration || 5,
-                        cameraMotion: p.cameraMotion || "static",
-                        transitionType: p.transitionType || "cut",
-                        bgmMood,
-                    });
-                });
-                setVideoConfigs(configs);
+                initializeConfigs(fetchedPanels);
             } catch {
                 toastRef.current.error("加载项目失败");
             } finally {
@@ -193,7 +238,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
         if (payload.currentPanelOrder) {
             setCurrentGeneratingPanelOrder(payload.currentPanelOrder);
         }
-    }, []);
+    }, [setBatchProgress, setCurrentGeneratingPanelOrder]);
 
     // Initialize WebSocket connection
     const { isConnected: isSocketConnected } = useSocket({
@@ -274,480 +319,9 @@ export default function PanelsPage({ params }: PanelsPageProps) {
 
 
 
-    // Check for unsaved changes
-    const hasUnsavedChanges = useCallback((panelId: string) => {
-        const panel = panels.find((p) => p.id === panelId);
-        const original = originalPanels.find((p) => p.id === panelId);
-        if (!panel || !original) return false;
-        return (
-            panel.action !== original.action ||
-            panel.emotion !== original.emotion ||
-            panel.cameraType !== original.cameraType ||
-            panel.dialogue !== original.dialogue
-        );
-    }, [panels, originalPanels]);
 
-    // Handlers
-    function handlePanelChange(field: string, value: string) {
-        if (!selectedPanel) return;
-        setPanels((prev) => prev.map((p) => (p.id === selectedPanel.id ? { ...p, [field]: value } : p)));
-    }
 
-    async function handleSavePanel() {
-        if (!selectedPanel) return;
-        setSavingPanel(selectedPanel.id);
-        try {
-            const res = await fetch(`/api/projects/${projectId}/panels/${selectedPanel.id}`, {
-                method: "PATCH",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    action: selectedPanel.action,
-                    emotion: selectedPanel.emotion,
-                    cameraType: selectedPanel.cameraType,
-                    dialogue: selectedPanel.dialogue,
-                }),
-            });
-            if (!res.ok) throw new Error("保存失败");
-            setOriginalPanels((prev) => prev.map((p) => (p.id === selectedPanel.id ? { ...selectedPanel } : p)));
-            toastRef.current.success("分镜已保存");
-        } catch {
-            toastRef.current.error("保存分镜失败");
-        } finally {
-            setSavingPanel(null);
-        }
-    }
 
-    // Removed unused function: handleStartGeneration
-
-    async function handleRegeneratePanel() {
-        if (!selectedPanel) return;
-        if (singlePanelPollRef.current) clearInterval(singlePanelPollRef.current);
-
-        setRegeneratingPanel(selectedPanel.id);
-        try {
-            const res = await fetch(`/api/projects/${projectId}/panels/generate`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ panelId: selectedPanel.id }),
-            });
-            if (!res.ok) {
-                const errorData = await res.json().catch(() => ({}));
-                const errorMessage = errorData.error || errorData.message || `HTTP ${res.status}: ${res.statusText}`;
-                throw new Error(errorMessage);
-            }
-            toastRef.current.success("开始重新生成该分镜...");
-
-            singlePanelPollRef.current = setInterval(async () => {
-                try {
-                    const projectRes = await fetch(`/api/projects/${projectId}`);
-                    if (projectRes.ok) {
-                        const projectData = await projectRes.json();
-                        const updatedPanel = projectData.panels?.find((p: Panel) => p.id === selectedPanel.id);
-                        if (updatedPanel?.imageUrl) {
-                            setProject(projectData);
-                            setPanels(projectData.panels || []);
-                            setOriginalPanels(JSON.parse(JSON.stringify(projectData.panels || [])));
-                            if (singlePanelPollRef.current) clearInterval(singlePanelPollRef.current);
-                            setRegeneratingPanel(null);
-                            toastRef.current.success("分镜重新生成完成");
-                        }
-                    }
-                } catch (err) {
-                    console.error("Failed to poll panel:", err);
-                }
-            }, 2000);
-
-            setTimeout(() => {
-                if (singlePanelPollRef.current) clearInterval(singlePanelPollRef.current);
-                setRegeneratingPanel(null);
-            }, 60000);
-        } catch (error) {
-            const errorMessage = error instanceof Error ? error.message : "重新生成失败";
-            toastRef.current.error(`重新生成失败: ${errorMessage}`);
-            setRegeneratingPanel(null);
-        }
-    }
-
-    async function handleApprovePanel() {
-        if (!selectedPanel) return;
-
-        setApprovingPanel(selectedPanel.id);
-        try {
-            const res = await fetch(`/api/projects/${projectId}/panels/${selectedPanel.id}/approve`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-            });
-
-            if (!res.ok) {
-                const errorData = await res.json().catch(() => ({}));
-                const errorMessage = errorData.error || errorData.message || `HTTP ${res.status}: ${res.statusText}`;
-                throw new Error(errorMessage);
-            }
-
-            await res.json(); // Response data not used, just need to wait for completion
-
-            // Refresh project data to get updated panel and project status
-            const projectRes = await fetch(`/api/projects/${projectId}`);
-            if (projectRes.ok) {
-                const projectData = await projectRes.json();
-                setProject(projectData);
-                setPanels(projectData.panels || []);
-                setOriginalPanels(JSON.parse(JSON.stringify(projectData.panels || [])));
-            }
-
-            toastRef.current.success("分镜已手动批准通过");
-        } catch (error) {
-            const errorMessage = error instanceof Error ? error.message : "批准失败";
-            toastRef.current.error(`批准失败: ${errorMessage}`);
-        } finally {
-            setApprovingPanel(null);
-        }
-    }
-
-    async function handleGenerateAudio() {
-        if (!selectedPanel) return;
-        setGeneratingAudioPanel(selectedPanel.id);
-        try {
-            toastRef.current.info("开始生成配音...");
-            const res = await fetch(`/api/projects/${projectId}/audio/generate`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ panelId: selectedPanel.id }),
-            });
-            if (!res.ok) throw new Error("生成配音失败");
-            const data = await res.json();
-            setPanels((prev) => prev.map((p) => (p.id === selectedPanel.id ? { ...p, audioUrl: data.audioUrl } : p)));
-            toastRef.current.success("配音生成成功");
-        } catch {
-            toastRef.current.error("配音生成过程中出现错误");
-        } finally {
-            setGeneratingAudioPanel(null);
-        }
-    }
-
-    async function handleGenerateVideo() {
-        if (!selectedPanel) return;
-        const model = project?.videoModel || 'local-ffmpeg';
-        setGeneratingVideoPanel(selectedPanel.id);
-        try {
-            const modelLabel = model.includes('volcengine') ? 'AI视频' : '动效视频';
-            toastRef.current.info(`开始生成${modelLabel}...`);
-
-            // Use new shots/generate API
-            const res = await fetch(`/api/projects/${projectId}/shots/generate`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    panelId: selectedPanel.id,
-                    model,
-                    skipInference: model === 'local-ffmpeg', // Skip AI inference for local ffmpeg
-                }),
-            });
-            if (!res.ok) {
-                const errorData = await res.json().catch(() => ({}));
-                throw new Error(errorData.error || "生成视频失败");
-            }
-            const data = await res.json();
-
-            // Handle async (Volcengine) vs sync (local-ffmpeg) results
-            if (data.summary?.async) {
-                // Async: show task ID and start polling
-                const result = data.results?.[0];
-                if (result?.taskId) {
-                    toastRef.current.info(`AI视频生成任务已提交 (${result.taskId.substring(0, 15)}...)`);
-                    // Trigger task list refresh
-                    setTaskLastUpdate(Date.now());
-                } else if (result?.success === false) {
-                    throw new Error(result.error || "AI视频生成失败");
-                }
-            } else {
-                // Sync: update video URL immediately
-                const result = data.results?.[0];
-                if (result?.videoUrl) {
-                    setPanels((prev) => prev.map((p) => (p.id === selectedPanel.id ? { ...p, videoUrl: result.videoUrl, videoModel: model } : p)));
-                    toastRef.current.success(`${modelLabel}生成成功`);
-                    // Trigger task list refresh to show the new sync task record
-                    setTaskLastUpdate(Date.now());
-                } else if (result?.success === false) {
-                    throw new Error(result.error || "视频生成失败");
-                }
-            }
-        } catch (error) {
-            const errorMessage = error instanceof Error ? error.message : "视频生成过程中出现错误";
-            toastRef.current.error(errorMessage);
-        } finally {
-            setGeneratingVideoPanel(null);
-        }
-    }
-
-    async function handleVideoConfigChange(field: string, value: string | number) {
-        if (!selectedPanel) return;
-
-        // Handle bgmMood specially - update soundDesignSpec instead of deprecated field
-        if (field === "bgmMood") {
-            const currentSpec = parseSoundDesignSpec(selectedPanel.soundDesignSpec) || {};
-            const mood = value as string;
-            const updatedSpec: SoundDesignSpec = {
-                ...currentSpec,
-                bgm: {
-                    ...currentSpec.bgm,
-                    mood,
-                    bpmRange: currentSpec.bgm?.bpmRange || getBPMRangeForMood(mood),
-                    entryPoint: currentSpec.bgm?.entryPoint ?? 0,
-                    climaxPoint: currentSpec.bgm?.climaxPoint ?? (selectedPanel.videoDuration || 5) * 0.6,
-                    fadeIn: currentSpec.bgm?.fadeIn ?? true,
-                    fadeOut: currentSpec.bgm?.fadeOut ?? false,
-                },
-            };
-            const serialized = serializeSoundDesignSpec(updatedSpec);
-
-            // Update local state
-            setVideoConfigs((prev) => {
-                const newConfigs = new Map(prev);
-                const current = newConfigs.get(selectedPanel.id) || {
-                    duration: 5,
-                    cameraMotion: "static",
-                    transitionType: "cut",
-                    bgmMood: getBgmMoodFromPanel(selectedPanel) || "calm",
-                };
-                newConfigs.set(selectedPanel.id, { ...current, bgmMood: value as string });
-                return newConfigs;
-            });
-
-            // Save to database
-            try {
-                const res = await fetch(`/api/projects/${projectId}/panels/${selectedPanel.id}`, {
-                    method: "PATCH",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ soundDesignSpec: serialized }),
-                });
-                if (!res.ok) {
-                    throw new Error("Failed to save sound design");
-                }
-                // Refresh panel data
-                const panelRes = await fetch(`/api/projects/${projectId}/panels/${selectedPanel.id}`);
-                if (panelRes.ok) {
-                    const updatedPanel = await panelRes.json();
-                    setPanels((prev) => prev.map((p) => (p.id === selectedPanel.id ? updatedPanel : p)));
-                }
-            } catch (error) {
-                console.error("Failed to save BGM mood:", error);
-                toastRef.current.error("保存失败");
-            }
-            return;
-        }
-
-        // Update local state immediately for responsive UI
-        setVideoConfigs((prev) => {
-            const newConfigs = new Map(prev);
-            const current = newConfigs.get(selectedPanel.id) || {
-                duration: 5,
-                cameraMotion: "static",
-                transitionType: "cut",
-                bgmMood: getBgmMoodFromPanel(selectedPanel) || "calm", // Get from soundDesignSpec
-            };
-            newConfigs.set(selectedPanel.id, { ...current, [field]: value });
-            return newConfigs;
-        });
-
-        // Save to database
-        try {
-            const fieldName = field === "duration" ? "videoDuration" : field;
-            const res = await fetch(`/api/projects/${projectId}/panels/${selectedPanel.id}`, {
-                method: "PATCH",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ [fieldName]: value }),
-            });
-            if (!res.ok) {
-                // Revert on error
-                setVideoConfigs((prev) => {
-                    const newConfigs = new Map(prev);
-                    const current = newConfigs.get(selectedPanel.id);
-                    if (current) {
-                        // Revert to previous value - we'd need to track previous value for this
-                        // For now, just log the error
-                        console.error("Failed to save video config");
-                    }
-                    return newConfigs;
-                });
-            }
-        } catch (error) {
-            console.error("Failed to save video config:", error);
-        }
-    }
-
-    async function handleSmartVideoAdjust(scope: "audio" | "video" | "all" = "all", panelIds?: string[], sceneIds?: string[]) {
-        if (panels.length === 0) {
-            toastRef.current.warning("没有可分析的分镜");
-            return;
-        }
-
-        setIsAnalyzingVideo(true);
-        try {
-            const res = await fetch(`/api/projects/${projectId}/video/analyze`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    scope,
-                    panelIds,
-                    sceneIds,
-                }),
-            });
-
-            if (!res.ok) {
-                const errorData = await res.json().catch(() => ({}));
-                throw new Error(errorData.error || "分析失败");
-            }
-
-            const data = await res.json();
-            setVideoConfigsResult(data.configs || []);
-            setShowVideoConfigDialog(true);
-            const scopeLabel = scope === "audio" ? "音频" : scope === "video" ? "视频" : "所有";
-            toastRef.current.success(`已分析 ${data.configs?.length || 0} 个分镜的${scopeLabel}参数`);
-        } catch (error) {
-            const errorMessage = error instanceof Error ? error.message : "分析失败";
-            toastRef.current.error(`智能调整失败: ${errorMessage}`);
-        } finally {
-            setIsAnalyzingVideo(false);
-        }
-    }
-
-    async function handleApplyVideoConfigs(selectedPanelIds: Set<string>) {
-        if (selectedPanelIds.size === 0) {
-            toastRef.current.warning("请至少选择一个分镜");
-            return;
-        }
-
-        setIsApplyingVideoConfigs(true);
-        try {
-            // Filter configs to only selected panels
-            const configsToApply = videoConfigsResult.filter(c => selectedPanelIds.has(c.panelId));
-
-            const res = await fetch(`/api/projects/${projectId}/video/analyze`, {
-                method: "PATCH",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ configs: configsToApply }),
-            });
-
-            if (!res.ok) {
-                const errorData = await res.json().catch(() => ({}));
-                throw new Error(errorData.error || "应用失败");
-            }
-
-            // Refresh project data
-            const projectRes = await fetch(`/api/projects/${projectId}`);
-            if (projectRes.ok) {
-                const projectData = await projectRes.json();
-                setProject(projectData);
-                setPanels(projectData.panels || []);
-                setOriginalPanels(JSON.parse(JSON.stringify(projectData.panels || [])));
-
-                // Update video configs
-                const configs = new Map<string, VideoConfig>();
-                projectData.panels.forEach((p: Panel) => {
-                    // Use helper function to get BGM mood (prefers soundDesignSpec over deprecated bgmMood)
-                    const bgmMood = getBgmMoodFromPanel(p) || "calm";
-                    configs.set(p.id, {
-                        duration: p.videoDuration || 5,
-                        cameraMotion: p.cameraMotion || "static",
-                        transitionType: p.transitionType || "cut",
-                        bgmMood,
-                    });
-                });
-                setVideoConfigs(configs);
-            }
-
-            setShowVideoConfigDialog(false);
-            toastRef.current.success(`已应用 ${configsToApply.length} 个分镜的视频参数和声音设计`);
-        } catch (error) {
-            const errorMessage = error instanceof Error ? error.message : "应用失败";
-            toastRef.current.error(`应用失败: ${errorMessage}`);
-        } finally {
-            setIsApplyingVideoConfigs(false);
-        }
-    }
-
-    async function handleReorderPanels(newOrder: Panel[]) {
-        try {
-            const panelOrders = newOrder.map((panel, index) => ({
-                panelId: panel.id,
-                order: index,
-            }));
-
-            const res = await fetch(`/api/projects/${projectId}/panels/reorder`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ panelOrders }),
-            });
-
-            if (!res.ok) {
-                const errorData = await res.json().catch(() => ({}));
-                throw new Error(errorData.error || errorData.message || "重新排序失败");
-            }
-
-            // Update local state
-            setPanels(newOrder);
-            setOriginalPanels(JSON.parse(JSON.stringify(newOrder)));
-
-            // Adjust selected index if needed
-            const selectedPanelId = selectedPanel?.id;
-            if (selectedPanelId) {
-                const newIndex = newOrder.findIndex((p) => p.id === selectedPanelId);
-                if (newIndex >= 0) {
-                    setSelectedPanelIndex(newIndex);
-                }
-            }
-
-            toastRef.current.success("分镜顺序已更新");
-        } catch (error) {
-            const errorMessage = error instanceof Error ? error.message : "重新排序失败";
-            toastRef.current.error(`重新排序失败: ${errorMessage}`);
-            // Refresh to get correct order
-            const projectRes = await fetch(`/api/projects/${projectId}`);
-            if (projectRes.ok) {
-                const projectData = await projectRes.json();
-                setPanels(projectData.panels || []);
-            }
-        }
-    }
-
-    async function handleDeletePanel() {
-        if (!selectedPanel) return;
-        setDeletingPanel(selectedPanel.id);
-        try {
-            const res = await fetch(`/api/projects/${projectId}/panels/${selectedPanel.id}`, {
-                method: "DELETE",
-            });
-            if (!res.ok) {
-                const errorData = await res.json().catch(() => ({}));
-                throw new Error(errorData.error || errorData.message || "删除失败");
-            }
-            toastRef.current.success("分镜已删除");
-
-            // Refresh project data
-            const projectRes = await fetch(`/api/projects/${projectId}`);
-            if (projectRes.ok) {
-                const projectData = await projectRes.json();
-                setProject(projectData);
-                const updatedPanels = projectData.panels || [];
-                setPanels(updatedPanels);
-                setOriginalPanels(JSON.parse(JSON.stringify(updatedPanels)));
-
-                // Adjust selected index if needed
-                if (selectedPanelIndex >= updatedPanels.length) {
-                    setSelectedPanelIndex(Math.max(0, updatedPanels.length - 1));
-                }
-            }
-        } catch (error) {
-            const errorMessage = error instanceof Error ? error.message : "删除失败";
-            toastRef.current.error(`删除分镜失败: ${errorMessage}`);
-        } finally {
-            setDeletingPanel(null);
-        }
-    }
-
-    // Removed unused function: handleBatchGenerateAudioVideo
-    // Removed unused function: handleStitchFullMovie (was only called by handleBatchGenerateAudioVideo)
 
     async function handleExport(format: string, options?: { version?: string; width?: number; height?: number }) {
         if (panels.length === 0) {
@@ -803,209 +377,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
     const rejectedPanels = panels.filter((p) => p.status === "REJECTED");
 
 
-    // Retry all rejected panels
-    async function handleRetryRejectedPanels() {
-        if (rejectedPanels.length === 0) return;
-        setIsGenerating(true);
-        try {
-            // Generate all rejected panels
-            for (const panel of rejectedPanels) {
-                const res = await fetch(`/api/projects/${projectId}/panels/generate`, {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ panelId: panel.id }),
-                });
-                if (!res.ok) {
-                    const errorData = await res.json().catch(() => ({}));
-                    console.error(`Failed to retry panel ${panel.id}:`, errorData);
-                }
-            }
-            toastRef.current.success(`已开始重试 ${rejectedPanels.length} 个失败的分镜`);
-            // Refresh project data
-            const projectRes = await fetch(`/api/projects/${projectId}`);
-            if (projectRes.ok) {
-                const projectData = await projectRes.json();
-                setProject(projectData);
-                setPanels(projectData.panels || []);
-            }
-        } catch (error) {
-            const errorMessage = error instanceof Error ? error.message : "重试失败";
-            toastRef.current.error(`重试失败分镜时出错: ${errorMessage}`);
-        } finally {
-            setIsGenerating(false);
-        }
-    }
 
-    // Unified generation handler
-    async function handleBatchGenerate(type: 'image' | 'audio' | 'video', mode: 'fill' | 'force') {
-        const videoModel = project?.videoModel || 'local-ffmpeg';
-
-        // Determine target panels based on type and mode
-        let targetPanels: Panel[] = [];
-
-        // Base scope: All panels or Selected panels (if in batch mode and has selection)
-        const scope = (isBatchMode && selectedPanelIds.size > 0)
-            ? panels.filter(p => selectedPanelIds.has(p.id))
-            : panels;
-
-        switch (type) {
-            case 'image':
-                if (mode === 'fill') {
-                    // Fill: No image OR rejected/failed
-                    targetPanels = scope.filter(p => !p.imageUrl || p.status === 'REJECTED' || p.status === 'FAILED');
-                } else {
-                    // Force: All selected
-                    targetPanels = scope;
-                }
-                break;
-            case 'audio':
-                // Audio requires text and image
-                const audioCandidates = scope.filter(p => p.imageUrl && isSpeakableText(p.dialogue || p.narration));
-                if (mode === 'fill') {
-                    targetPanels = audioCandidates.filter(p => !p.audioUrl);
-                } else {
-                    targetPanels = audioCandidates;
-                }
-                break;
-            case 'video':
-                // Video requires image
-                const videoCandidates = scope.filter(p => p.imageUrl);
-                if (mode === 'fill') {
-                    targetPanels = videoCandidates.filter(p => !p.videoUrl);
-                } else {
-                    targetPanels = videoCandidates;
-                }
-                break;
-        }
-
-        if (targetPanels.length === 0) {
-            const typeNames = { image: "图片", audio: "音频", video: "视频" };
-            const actionName = mode === 'fill' ? "生成" : "重新生成";
-            toastRef.current.warning(`没有可${actionName}${typeNames[type]}的分镜`);
-            return;
-        }
-
-        // Set state
-        if (type === 'image') {
-            setIsGenerating(true);
-        } else {
-            setIsBatchOperating(true);
-            setBatchProgress({ current: 0, total: targetPanels.length, type: type === 'audio' ? "音频" : "视频", currentPanelOrder: 0 });
-        }
-
-        const typeNames = { image: "图片", audio: "音频", video: "视频" };
-        const modelLabel = type === 'video' ? (videoModel === 'local-ffmpeg' ? ' (动效)' : ' (AI)') : '';
-        toastRef.current.info(`开始${mode === 'fill' ? "" : "重新"}生成 ${targetPanels.length} 个分镜${typeNames[type]}${modelLabel}...`);
-
-        // Process loop
-        let successCount = 0;
-        let asyncTaskCount = 0;
-
-        for (let i = 0; i < targetPanels.length; i++) {
-            const panel = targetPanels[i];
-
-            if (type !== 'image') {
-                setBatchProgress({
-                    current: i + 1,
-                    total: targetPanels.length,
-                    type: type === 'audio' ? "音频" : "视频",
-                    currentPanelOrder: panel.order + 1
-                });
-            } else {
-                // For images, we track calling the API, but actual completion is tracked via polling
-                setCurrentGeneratingPanelOrder(panel.order + 1);
-            }
-
-            try {
-                let res;
-                if (type === 'image') {
-                    res = await fetch(`/api/projects/${projectId}/panels/generate`, {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({ panelId: panel.id }),
-                    });
-                } else if (type === 'audio') {
-                    res = await fetch(`/api/projects/${projectId}/audio/generate`, {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({ panelId: panel.id }),
-                    });
-                } else { // video
-                    // Use shared shots/generate API which supports both Local and AI models
-                    res = await fetch(`/api/projects/${projectId}/shots/generate`, {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({
-                            panelId: panel.id,
-                            model: videoModel,
-                            skipInference: videoModel === 'local-ffmpeg'
-                        }),
-                    });
-                }
-
-                if (res.ok) {
-                    if (type === 'image') {
-                        // Image generation initiated successfully (async)
-                        successCount++;
-                    } else if (type === 'audio') {
-                        // Audio is sync
-                        const data = await res.json();
-                        setPanels((prev) => prev.map((p) => (p.id === panel.id ? { ...p, audioUrl: data.audioUrl } : p)));
-                        successCount++;
-                    } else { // video
-                        const data = await res.json();
-
-                        // Handle async (Volcengine) vs sync (local-ffmpeg) results
-                        if (data.summary?.async) {
-                            // Async video task submitted
-                            const result = data.results?.[0];
-                            if (result?.taskId) {
-                                asyncTaskCount++;
-                            } else if (result?.success === false) {
-                                console.error(`Failed to submit video task for panel ${panel.id}: ${result.error}`);
-                            }
-                        } else {
-                            // Sync video result
-                            const result = data.results?.[0];
-                            if (result?.videoUrl) {
-                                setPanels((prev) => prev.map((p) => (p.id === panel.id ? { ...p, videoUrl: result.videoUrl, videoModel: videoModel } : p)));
-                                successCount++;
-                            } else if (result?.success === false) {
-                                console.error(`Failed to generate video for panel ${panel.id}: ${result.error}`);
-                            }
-                        }
-                    }
-                } else {
-                    const errorData = await res.json().catch(() => ({}));
-                    console.error(`Failed to generate ${type} for panel ${panel.id}:`, errorData);
-                    toastRef.current.error(`${type === 'audio' ? "音频" : "视频"}生成失败: ${errorData.message || errorData.error || "未知错误"}`);
-                }
-            } catch (error) {
-                console.error(`Failed to generate ${type} for panel ${panel.id}:`, error);
-            }
-        }
-
-        // Cleanup
-        if (type !== 'image') {
-            setIsBatchOperating(false);
-            setBatchProgress({ current: 0, total: 0, type: "", currentPanelOrder: 0 });
-
-            if (type === 'video' && asyncTaskCount > 0) {
-                toastRef.current.info(`已提交 ${asyncTaskCount} 个AI视频生成任务，请关注任务队列`);
-                // Trigger task refresh
-                setTaskLastUpdate(Date.now());
-            } else {
-                toastRef.current.success(`${type === 'audio' ? "音频" : "视频"}生成完成：${successCount}/${targetPanels.length} 成功`);
-            }
-        } else {
-            // For images, polling will handle the rest. Just show a start message.
-            toastRef.current.success(`已开始生成 ${targetPanels.length} 个分镜图片`);
-            setTaskLastUpdate(Date.now());
-            // Reset generation state after all image generation requests are sent
-            setIsGenerating(false);
-            setCurrentGeneratingPanelOrder(null);
-        }
-    }
 
     return (
         <div className="h-screen w-full bg-background flex flex-col overflow-hidden">
@@ -1068,6 +440,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                 setOriginalPanels(JSON.parse(JSON.stringify(updatedPanels)));
                             }
                         }}
+                        onExport={handleExport}
                     />
 
                     {/* Main content area */}
@@ -1201,20 +574,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                         }}
                     />
 
-                    {/* Quick export bar */}
-                    {
-                        panels.length > 0 && (
-                            <QuickExportBar
-                                panelCount={panels.length}
-                                panelsWithAudio={panelsWithAudio}
-                                panelsWithVideo={panelsWithVideo}
-                                hasFullMovie={!!project?.fullMovieUrl}
-                                fullMovieUrl={project?.fullMovieUrl}
-                                comicMode={project?.comicMode}
-                                onExport={handleExport}
-                            />
-                        )
-                    }
+
 
                     {/* Smart Video Config Dialog */}
                     <SmartVideoConfigDialog

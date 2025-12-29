@@ -205,6 +205,7 @@ export interface PanelData {
     imageUrl?: string | null;
     audioUrl?: string | null;
     videoUrl?: string | null;
+    aiVideoUrl?: string | null;
     dialogue?: string | null;
     narration?: string | null;
     videoDuration?: number | null;

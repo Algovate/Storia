@@ -41,6 +41,7 @@ interface TopToolbarProps {
     handleBatchGenerate: (type: 'image' | 'audio' | 'video', mode: 'fill' | 'force') => void;
     onSmartVideoAdjust: () => void;
     onDeleteSelected: () => void;
+    onExport: (format: 'video' | 'capcut') => void;
 }
 
 export function TopToolbar({
@@ -61,7 +62,8 @@ export function TopToolbar({
     onRetryRejected,
     handleBatchGenerate,
     onSmartVideoAdjust,
-    onDeleteSelected
+    onDeleteSelected,
+    onExport,
 }: TopToolbarProps) {
 
     const rejectedPanelsCount = panels.filter(p => p.status === "REJECTED").length;
@@ -303,18 +305,50 @@ export function TopToolbar({
                             </div>
                         </>
                     )}
+                    {/* Group 4: Export */}
+                    {panels.length > 0 && !isBatchMode && (
+                        <>
+                            <Separator orientation="vertical" className="h-6 mx-1 hidden sm:block" />
+                            <div className="flex items-center gap-1">
+                                <Button
+                                    onClick={() => onExport('video')}
+                                    disabled={isGenerating || isBatchOperating}
+                                    variant="ghost"
+                                    size="sm"
+                                    className="gap-1.5 h-8 px-2.5 text-muted-foreground hover:text-foreground"
+                                    title="合成视频 (MP4)"
+                                >
+                                    <Video className="h-3.5 w-3.5" />
+                                    <span className="hidden xl:inline">合成视频</span>
+                                </Button>
+                                <Button
+                                    onClick={() => onExport('capcut')}
+                                    disabled={isGenerating || isBatchOperating}
+                                    variant="ghost"
+                                    size="sm"
+                                    className="gap-1.5 h-8 px-2.5 text-muted-foreground hover:text-foreground"
+                                    title="导出 CapCut 草稿"
+                                >
+                                    <ImageIcon className="h-3.5 w-3.5" />
+                                    <span className="hidden xl:inline">CapCut草稿</span>
+                                </Button>
+                            </div>
+                        </>
+                    )}
                 </div>
             </div>
 
             {/* Seamless Progress Line */}
-            {(isGenerating || isBatchOperating) && (
-                <div className="absolute bottom-0 left-0 w-full h-[2px] bg-muted overflow-hidden">
-                    <div
-                        className="h-full bg-primary/80 transition-all duration-300 ease-out shadow-[0_0_8px_rgba(var(--primary),0.5)]"
-                        style={{ width: `${progress}% ` }}
-                    />
-                </div>
-            )}
-        </div>
+            {
+                (isGenerating || isBatchOperating) && (
+                    <div className="absolute bottom-0 left-0 w-full h-[2px] bg-muted overflow-hidden">
+                        <div
+                            className="h-full bg-primary/80 transition-all duration-300 ease-out shadow-[0_0_8px_rgba(var(--primary),0.5)]"
+                            style={{ width: `${progress}% ` }}
+                        />
+                    </div>
+                )
+            }
+        </div >
     );
 }

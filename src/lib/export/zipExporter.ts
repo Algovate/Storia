@@ -229,8 +229,11 @@ export async function createCapCutZip(
                 const padOrder = String(panel.order).padStart(3, '0');
 
                 // Video or Image
-                if (panel.videoUrl) {
-                    promises.push(addFileToArchive(archive, panel.videoUrl, `Resources/video/panel_${padOrder}.mp4`));
+                // Priority: Silent Video (aiVideoUrl) > Mixed Video (videoUrl) > Image
+                const videoSourceUrl = panel.aiVideoUrl || panel.videoUrl;
+
+                if (videoSourceUrl) {
+                    promises.push(addFileToArchive(archive, videoSourceUrl, `Resources/video/panel_${padOrder}.mp4`));
                 } else if (panel.imageUrl) {
                     // Use .png as expected by capcutExport.ts default logic (it handles both but let's match)
                     // The capcutExport logic says: 

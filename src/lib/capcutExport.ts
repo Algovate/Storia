@@ -123,7 +123,10 @@ export function generateCapCutDraft(
         const durationMicro = microsecondsFromSeconds(duration);
 
         // Prefer video, then clean image, then regular image
-        const mediaPath = panel.videoUrl
+        // Check for either mixed video or raw AI video
+        const hasVideo = panel.videoUrl || panel.aiVideoUrl;
+
+        const mediaPath = hasVideo
             ? `Resources/video/panel_${String(panel.order).padStart(3, '0')}.mp4`
             : `Resources/panels/${String(panel.order).padStart(3, '0')}.png`;
 
@@ -131,7 +134,7 @@ export function generateCapCutDraft(
 
         videoMaterials.push({
             id: materialId,
-            type: panel.videoUrl ? 'video' : 'photo',
+            type: hasVideo ? 'video' : 'photo',
             path: mediaPath,
             duration: durationMicro,
             width,

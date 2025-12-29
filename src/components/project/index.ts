@@ -15,7 +15,6 @@ export { EntityOverviewCard } from "./EntityOverviewCard";
 export { ProjectHeader } from "./ProjectHeader";
 export { UnifiedTimeline } from "./UnifiedTimeline";
 export { PanelDetailTabs } from "./PanelDetailTabs";
-export { QuickExportBar } from "./QuickExportBar";
 export { CharacterGrid } from "./CharacterGrid";
 export { SceneList } from "./SceneList";
 export { SmartVideoConfigDialog } from "./SmartVideoConfigDialog";
