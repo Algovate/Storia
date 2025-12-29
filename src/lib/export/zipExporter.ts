@@ -3,7 +3,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { PanelData } from "@/types/project";
 import { generateSrtContent, generateTextSubtitles } from "./subtitleUtils";
-import { generateCapCutDraft, generateCapCutDraftInfo } from "../capcutExport";
+import { generateCapCutDraft, generateCapCutDraftInfo, generateCapCutDraftJson } from "../capcutExport";
 
 // ============================================================================
 // ZIP Export Functions
@@ -200,27 +200,42 @@ export async function createCapCutZip(
                 fps: options.fps,
             });
 
-            // Parse ID from content to use in info
+            // Parse ID from content to use in info and folder naming
             const contentObj = JSON.parse(draftContent);
-            const draftInfo = generateCapCutDraftInfo(projectName, contentObj.id);
+            const draftId = contentObj.id;
+            const rootFolder = `${draftId}/`;
 
-            archive.append(draftContent, { name: "draft_content.json" });
-            archive.append(draftInfo, { name: "draft_info.json" });
+            // Calculate duration for draft.json
+            let totalDuration = 0;
+            panels.forEach(p => {
+                totalDuration += (p.videoDuration || 5.0);
+            });
+            const durationMicro = Math.floor(totalDuration * 1000000);
 
-            // 1.1 Add standardized metadata (from Structure Export)
-            const metadata = {
-                project: projectName,
-                panels: panels.map(p => ({
-                    id: p.id,
-                    order: p.order,
-                    text: p.dialogue || p.narration || "",
-                    image: `${projectName}_panel_${String(p.order).padStart(3, '0')}.jpg`
-                }))
-            };
-            archive.append(JSON.stringify(metadata, null, 2), { name: "metadata.json" });
+            // Generate draft.json (Essential)
+            const draftJson = generateCapCutDraftJson({
+                projectName,
+                width: options.width,
+                height: options.height,
+                fps: options.fps,
+            }, draftId);
 
-            // 1.2 Add subtitle files
-            addSubtitleFiles(archive, panels, projectName);
+            // Inject duration into draft.json (hacky but effective since we didn't update the signature to accept it yet or passed 0)
+            const draftJsonObj = JSON.parse(draftJson);
+            draftJsonObj.duration = durationMicro;
+
+            // Generate draft_info.json (Optional/Legacy but good)
+            const draftInfo = generateCapCutDraftInfo(projectName, draftId);
+
+            // Append to Zip with Root Folder
+            archive.append(JSON.stringify(draftJsonObj, null, 2), { name: `${rootFolder}draft.json` });
+            archive.append(draftContent, { name: `${rootFolder}draft_content.json` });
+            archive.append(draftInfo, { name: `${rootFolder}draft_info.json` });
+
+            // 1.2 Add subtitle files (optional extras, can put in root or separate)
+            // Let's put them in the draft folder for convenience
+            const srtContent = generateSrtContent(panels);
+            archive.append(srtContent, { name: `${rootFolder}${projectName}.srt` });
 
             // 2. Add Media Files
             const promises: Promise<void>[] = [];
@@ -233,17 +248,15 @@ export async function createCapCutZip(
                 const videoSourceUrl = panel.aiVideoUrl || panel.videoUrl;
 
                 if (videoSourceUrl) {
-                    promises.push(addFileToArchive(archive, videoSourceUrl, `Resources/video/panel_${padOrder}.mp4`));
+                    promises.push(addFileToArchive(archive, videoSourceUrl, `${rootFolder}material/video/panel_${padOrder}.mp4`));
                 } else if (panel.imageUrl) {
-                    // Use .png as expected by capcutExport.ts default logic (it handles both but let's match)
-                    // The capcutExport logic says: 
-                    // const mediaPath = panel.videoUrl ? ... : `Resources/panels/${String(panel.order).padStart(3, '0')}.png`;
-                    promises.push(addFileToArchive(archive, panel.imageUrl, `Resources/panels/${padOrder}.png`));
+                    // Use .png 
+                    promises.push(addFileToArchive(archive, panel.imageUrl, `${rootFolder}material/image/${padOrder}.png`));
                 }
 
                 // Audio
                 if (panel.audioUrl) {
-                    promises.push(addFileToArchive(archive, panel.audioUrl, `Resources/audio/panel_${padOrder}.mp3`));
+                    promises.push(addFileToArchive(archive, panel.audioUrl, `${rootFolder}material/audio/panel_${padOrder}.mp3`));
                 }
             });
 
