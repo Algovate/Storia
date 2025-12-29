@@ -1,7 +1,7 @@
 "use client";
 
 import { Button, Textarea, ConfirmDialog, Badge } from "@/components/ui";
-import { Camera, MessageCircle, Loader2, Save, RotateCcw, Trash2 } from "lucide-react";
+import { Camera, MessageCircle, Loader2, RotateCcw, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { CAMERA_TYPES, EMOTIONS } from "@/lib/constants";
 import { RHYTHM_TAGS } from "@/lib/rhythmConfig";
@@ -12,9 +12,6 @@ import { useState } from "react";
 interface EditTabProps {
     panel: Panel;
     onPanelChange: (field: string, value: string) => void;
-    onSavePanel: () => Promise<void>;
-    hasUnsavedChanges: boolean;
-    isSaving: boolean;
     onRegenerate: () => void;
     isRegenerating: boolean;
     onDelete?: () => Promise<void>;
@@ -26,9 +23,6 @@ interface EditTabProps {
 export function EditTab({
     panel,
     onPanelChange,
-    onSavePanel,
-    hasUnsavedChanges,
-    isSaving,
     onRegenerate,
     isRegenerating,
     onDelete,

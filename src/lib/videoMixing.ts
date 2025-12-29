@@ -43,7 +43,7 @@ export async function mixVideoForPanel(
             trackIds.push(soundDesignSpec.bgm.trackId);
         }
         if (soundDesignSpec?.soundEffects) {
-            soundDesignSpec.soundEffects.forEach((sfx: any) => {
+            soundDesignSpec.soundEffects.forEach((sfx: { trackId?: string }) => {
                 if (sfx.trackId) trackIds.push(sfx.trackId);
             });
         }
@@ -75,7 +75,7 @@ export async function mixVideoForPanel(
 
             // Add SFX
             if (soundDesignSpec?.soundEffects) {
-                soundDesignSpec.soundEffects.forEach((sfx: any) => {
+                soundDesignSpec.soundEffects.forEach((sfx: { trackId?: string; triggerTime?: number; intensity?: string }) => {
                     if (sfx.trackId) {
                         const sfxUrl = audioMap.get(sfx.trackId);
                         if (sfxUrl) {

@@ -157,9 +157,6 @@ export function PanelDetailTabs({
                         <EditTab
                             panel={panel}
                             onPanelChange={onPanelChange}
-                            onSavePanel={onSavePanel}
-                            hasUnsavedChanges={hasUnsavedChanges}
-                            isSaving={isSaving}
                             onRegenerate={onRegenerate}
                             isRegenerating={isRegenerating}
                             onDelete={onDelete}

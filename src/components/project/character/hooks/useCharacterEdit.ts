@@ -14,11 +14,12 @@ interface UseCharacterEditProps {
         description: string;
         appearance: string;
         clothing: string;
+        colors: string;
         gender: string;
         ageRange: string;
         voiceConfig: VoiceConfig;
     };
-    onEditDataChange: (data: any) => void;
+    onEditDataChange: (data: UseCharacterEditProps['editData']) => void;
 }
 
 export function useCharacterEdit({ editData, onEditDataChange }: UseCharacterEditProps) {
@@ -52,7 +53,7 @@ export function useCharacterEdit({ editData, onEditDataChange }: UseCharacterEdi
                 throw new Error(error.error || "推荐失败");
             }
 
-            const data = await response.json();
+            const data = await response.json() as { recommendations: VoiceRecommendation[], analysis: string };
             setRecommendations(data.recommendations || []);
             setAiAnalysis(data.analysis || "");
 

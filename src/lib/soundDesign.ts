@@ -272,13 +272,15 @@ export function determineVoiceConfig(
         } catch {
             console.warn("Invalid voiceConfig JSON for character", activeCharacter.id);
             // Need to transform character first because getVoiceNameForCharacter expects Domain Character
-            const transformed = transformCharacter(activeCharacter as any);
+            const charToTransform = { ...activeCharacter, referenceImage: activeCharacter.referenceImage || null };
+            const transformed = transformCharacter(charToTransform as unknown as CharacterWithReferenceImage);
             baseConfig = { voiceId: getVoiceNameForCharacter(transformed) };
             source = 'character';
         }
     } else if (activeCharacter) {
         // Priority 4: Character Found (derive default name)
-        const transformed = transformCharacter(activeCharacter as any);
+        const charToTransform = { ...activeCharacter, referenceImage: activeCharacter.referenceImage || null };
+        const transformed = transformCharacter(charToTransform as unknown as CharacterWithReferenceImage);
         baseConfig = { voiceId: getVoiceNameForCharacter(transformed) };
         source = 'character';
     } else {
@@ -300,7 +302,8 @@ export function determineVoiceConfig(
         const sceneMood = soundDesignSpec?.bgm?.mood || null;
         // Ensure character object matches structure expected by recommendation engine
         // (Transformation handles inconsistent Prisma return types if needed)
-        const transformedCharacter = transformCharacter(activeCharacter as any);
+        const charToTransform = { ...activeCharacter, referenceImage: activeCharacter.referenceImage || null };
+        const transformedCharacter = transformCharacter(charToTransform as unknown as CharacterWithReferenceImage);
         finalConfig = recommendVoiceParameters(transformedCharacter, baseConfig, sceneMood);
     }
 
