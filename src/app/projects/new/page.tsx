@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Button, Input, Textarea, Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui";
 import { Header, PageContainer, PageHeader, Breadcrumb } from "@/components/layout";
-import { Sparkles, Loader2, AlertCircle, CheckCircle2 } from "lucide-react";
+import { Sparkles, Loader2, AlertCircle, CheckCircle2, Zap, Volume2 } from "lucide-react";
 
 export default function NewProjectPage() {
     const router = useRouter();
@@ -13,6 +13,7 @@ export default function NewProjectPage() {
     const [error, setError] = useState<string | null>(null);
     const [name, setName] = useState("");
     const [description, setDescription] = useState("");
+    const [ttsModel, setTtsModel] = useState("volcengine");
 
     async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
         e.preventDefault();
@@ -23,7 +24,7 @@ export default function NewProjectPage() {
             const response = await fetch("/api/projects", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ name, description }),
+                body: JSON.stringify({ name, description, ttsModel }),
             });
 
             if (!response.ok) {
@@ -115,6 +116,55 @@ export default function NewProjectPage() {
                                     </div>
 
 
+
+                                    <div className="space-y-3">
+                                        <label className="text-sm font-medium flex items-center gap-2">
+                                            <Volume2 className="h-4 w-4" />
+                                            语音合成模型 <span className="text-xs text-muted-foreground font-normal">(创建后不可修改)</span>
+                                        </label>
+                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                            <div
+                                                onClick={() => setTtsModel("volcengine")}
+                                                className={`cursor-pointer flex items-start gap-3 p-3 rounded-xl border-2 text-left transition-all ${ttsModel === "volcengine"
+                                                    ? "border-primary bg-primary/5"
+                                                    : "border-transparent bg-muted/30 hover:bg-muted/50"
+                                                    }`}
+                                            >
+                                                <div className={`p-2 rounded-lg ${ttsModel === "volcengine" ? "bg-primary/20" : "bg-muted"}`}>
+                                                    <Sparkles className={`h-4 w-4 ${ttsModel === "volcengine" ? "text-primary" : "text-muted-foreground"}`} />
+                                                </div>
+                                                <div className="flex-1 min-w-0">
+                                                    <div className="flex items-center gap-2">
+                                                        <span className="font-medium text-sm">火山引擎 (推荐)</span>
+                                                    </div>
+                                                    <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
+                                                        300+ 种高品质大模型音色，支持自然情感演绎和方言
+                                                    </p>
+                                                </div>
+                                            </div>
+
+                                            <div
+                                                onClick={() => setTtsModel("gemini")}
+                                                className={`cursor-pointer flex items-start gap-3 p-3 rounded-xl border-2 text-left transition-all ${ttsModel === "gemini"
+                                                    ? "border-primary bg-primary/5"
+                                                    : "border-transparent bg-muted/30 hover:bg-muted/50"
+                                                    }`}
+                                            >
+                                                <div className={`p-2 rounded-lg ${ttsModel === "gemini" ? "bg-primary/20" : "bg-muted"}`}>
+                                                    <Zap className={`h-4 w-4 ${ttsModel === "gemini" ? "text-primary" : "text-muted-foreground"}`} />
+                                                </div>
+                                                <div className="flex-1 min-w-0">
+                                                    <div className="flex items-center gap-2">
+                                                        <span className="font-medium text-sm">Gemini TTS</span>
+                                                    </div>
+                                                    <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
+                                                        Google Gemini 语音模型，支持多语言
+                                                    </p>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+
                                     {/* Tips */}
                                     <div className="p-4 rounded-lg bg-muted/50 border border-border">
                                         <div className="flex items-start gap-3">
@@ -159,3 +209,4 @@ export default function NewProjectPage() {
         </div>
     );
 }
+

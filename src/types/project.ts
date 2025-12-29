@@ -10,6 +10,7 @@ export interface Project {
     comicMode?: string; // "normal" | "action"
     aspectRatio?: string; // Aspect ratio for all panels (default "16:9")
     videoModel?: string; // Video generation model (default "local-ffmpeg")
+    ttsModel?: string; // TTS engine: "volcengine" | "gemini" (default "volcengine")
     consistencyProfile?: string | null; // JSON string
     fullMovieUrl?: string | null; // Pre-generated full movie
     story?: Story | null;

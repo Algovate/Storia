@@ -16,6 +16,7 @@ interface CharacterCardProps {
     onImageClick?: () => void;
     onToggleExpand: () => void;
     onUpdate?: (updates: Partial<Character>) => void;
+    ttsModel?: string;
 }
 
 export function CharacterCard({
@@ -27,6 +28,7 @@ export function CharacterCard({
     onImageClick,
     onToggleExpand,
     onUpdate,
+    ...rest
 }: CharacterCardProps) {
     const [isEditing, setIsEditing] = useState(false);
 
@@ -211,6 +213,7 @@ export function CharacterCard({
                             onEditDataChange={setEditData}
                             onSave={handleSave}
                             onCancel={handleCancel}
+                            ttsModel={rest.ttsModel}
                         />
                     ) : (
                         <div className="space-y-3">

@@ -10,9 +10,10 @@ interface CharacterSidebarProps {
     characters: ReturnType<typeof useCharacters>;
     hasParsed: boolean;
     onImageClick: (characterId: string) => void;
+    ttsModel?: string;
 }
 
-export function CharacterSidebar({ characters, hasParsed, onImageClick }: CharacterSidebarProps) {
+export function CharacterSidebar({ characters, hasParsed, onImageClick, ttsModel }: CharacterSidebarProps) {
     return (
         <Sidebar
             width="w-[360px]"
@@ -39,6 +40,7 @@ export function CharacterSidebar({ characters, hasParsed, onImageClick }: Charac
                     onImageClick={onImageClick}
                     onCharacterUpdate={characters.handleCharacterUpdate}
                     compact={true}
+                    ttsModel={ttsModel}
                 />
             )}
         </Sidebar>

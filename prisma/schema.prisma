@@ -41,6 +41,7 @@ model Project {
   comicMode         String        @default("normal") // "normal" | "action" | "industrial" (PRD 6.2)
   aspectRatio       String        @default("16:9") // Aspect ratio for all panels in this project
   videoModel        String        @default("local-ffmpeg") // Video generation model: "local-ffmpeg" | "volcengine-v2"
+  ttsModel          String        @default("volcengine") // TTS engine: "volcengine" | "gemini"
   imageStyle        String?       // Custom style prompt (e.g., "Noir", "Watercolor", "Cinematic")
   globalNegativePrompt String?    // Negative prompt applied to all panels
   consistencyProfile String?      // JSON: consistency profile configuration

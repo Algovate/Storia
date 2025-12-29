@@ -12,8 +12,10 @@ import {
     findCharacterFromDialogue
 } from "@/lib/soundDesign";
 import { recommendNarrationVoiceConfig } from "@/lib/narrationRecommendation";
+import { getTTSAdapter, type TTSEngine, VOLCENGINE_VOICES, DEFAULT_VOLCENGINE_VOICE } from "@/lib/ttsAdapters";
 import { z } from "zod";
 import path from "path";
+import fs from "fs";
 
 const generateAudioSchema = z.object({
     panelId: z.string(),
@@ -167,36 +169,77 @@ export async function POST(
         }
 
         // Create Task Record (RUNNING)
+        // Get TTS engine from project settings
+        const ttsEngine: TTSEngine = (panel.project.ttsModel as TTSEngine) || "volcengine";
+
         const task = await prisma.asyncTask.create({
             data: {
                 projectId,
                 panelId: panelId,
                 type: 'AUDIO_GENERATION',
                 externalId: `audio-${Date.now()}`,
-                model: 'gemini-tts',
+                model: ttsEngine === "volcengine" ? "volcengine-tts" : "gemini-tts",
                 status: 'RUNNING', // Start as running
                 metadata: JSON.stringify({
                     text: textToSpeak?.substring(0, 100),
                     voiceId: selectedVoiceConfig.voiceId,
-                    isNarration
+                    isNarration,
+                    ttsEngine
                 }),
             },
         });
 
-        // Generate speech with full configuration
-        // For narration, pass isNarration flag; for dialogue, pass character
-        const audioUrl = await generateSpeech(
-            textToSpeak!,
-            selectedVoiceConfig,
-            filename,
-            outputDir,
-            emotion,
-            undefined, // multiSpeakerConfig - can be enhanced later
-            transformedCharacters,
-            isNarration ? null : character, // No character for narration
-            sceneMood, // Pass scene mood for contextual adjustment
-            isNarration // Pass narration flag
-        );
+        // Generate speech based on TTS engine
+        let audioUrl: string;
+
+        if (ttsEngine === "volcengine") {
+            // Use Volcengine TTS adapter
+            const adapter = getTTSAdapter("volcengine");
+
+            // Map Gemini voice ID to Volcengine voice ID if needed
+            let volcVoiceId = selectedVoiceConfig.voiceId;
+            if (!VOLCENGINE_VOICES.some(v => v.id === volcVoiceId)) {
+                // Default to appropriate Volcengine voice
+                volcVoiceId = isNarration ? "vc_narrator_male" : DEFAULT_VOLCENGINE_VOICE;
+            }
+
+            // Map speed from VoiceConfig
+            let speed = 1.0;
+            if (selectedVoiceConfig.speed === "fast") speed = 1.2;
+            else if (selectedVoiceConfig.speed === "slow") speed = 0.8;
+
+            const result = await adapter.generateSpeech({
+                text: textToSpeak!,
+                voiceId: volcVoiceId,
+                emotion: emotion || undefined,
+                speed,
+            });
+
+            // Save audio file
+            const fullOutputDir = path.join(process.cwd(), outputDir);
+            if (!fs.existsSync(fullOutputDir)) {
+                fs.mkdirSync(fullOutputDir, { recursive: true });
+            }
+            const fullPath = path.join(fullOutputDir, filename);
+            fs.writeFileSync(fullPath, result.audioData);
+            audioUrl = `/${outputDir.replace("public/", "")}/${filename}`;
+
+            console.log(`[Volcengine TTS] Audio saved: ${audioUrl}`);
+        } else {
+            // Use existing Gemini TTS (default fallback)
+            audioUrl = await generateSpeech(
+                textToSpeak!,
+                selectedVoiceConfig,
+                filename,
+                outputDir,
+                emotion,
+                undefined, // multiSpeakerConfig - can be enhanced later
+                transformedCharacters,
+                isNarration ? null : character, // No character for narration
+                sceneMood, // Pass scene mood for contextual adjustment
+                isNarration // Pass narration flag
+            );
+        }
 
         // Update Panel
         await prisma.panel.update({

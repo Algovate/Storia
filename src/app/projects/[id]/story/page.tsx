@@ -88,6 +88,7 @@ export default function StoryPage({ params }: StoryPageProps) {
                     characters={characters}
                     hasParsed={hasParsed}
                     onImageClick={setExpandedImage}
+                    ttsModel={project?.ttsModel}
                 />
 
                 <StoryEditor

@@ -19,6 +19,7 @@ interface CharacterGridProps {
     onImageClick?: (characterId: string) => void;
     onCharacterUpdate?: (characterId: string, updates: Partial<Character>) => void;
     compact?: boolean;
+    ttsModel?: string;
 }
 
 export function CharacterGrid({
@@ -31,6 +32,7 @@ export function CharacterGrid({
     isBatchGenerating = false,
     onImageClick,
     onCharacterUpdate,
+    ttsModel,
 }: CharacterGridProps) {
     const [expandedId, setExpandedId] = useState<string | null>(null);
 
@@ -111,6 +113,7 @@ export function CharacterGrid({
                         onImageClick={onImageClick ? () => onImageClick(character.id) : undefined}
                         onToggleExpand={() => setExpandedId(expandedId === character.id ? null : character.id)}
                         onUpdate={onCharacterUpdate ? (updates) => onCharacterUpdate(character.id, updates) : undefined}
+                        ttsModel={ttsModel}
                     />
                 ))}
             </div>

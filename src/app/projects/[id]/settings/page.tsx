@@ -3,7 +3,7 @@
 import { useState, useEffect, use } from "react";
 import { Button, useToast, Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui";
 import { ProjectHeader } from "@/components/project";
-import { Loader2, Save, Settings, Palette, Video, Info, Monitor, Smartphone, Square, RotateCcw, Sparkles, Zap } from "lucide-react";
+import { Loader2, Save, Settings, Palette, Video, Info, Monitor, Smartphone, Square, RotateCcw, Sparkles, Zap, Volume2 } from "lucide-react";
 import { ASPECT_RATIOS } from "@/lib/constants";
 import { ProjectStatus } from "@prisma/client";
 import type { Project } from "@/types/project";
@@ -29,6 +29,23 @@ const VIDEO_MODELS = [
     },
 ];
 
+const TTS_MODELS = [
+    {
+        value: "volcengine",
+        label: "火山引擎",
+        badge: "推荐",
+        description: "豆包语音大模型，325种音色，自然情感演绎",
+        icon: Sparkles,
+    },
+    {
+        value: "gemini",
+        label: "Gemini",
+        badge: "备选",
+        description: "Google Gemini TTS，支持多语言",
+        icon: Zap,
+    },
+];
+
 const STYLE_PRESETS = [
     { label: "日式黑白", value: "Japanese Manga, Clean Lines", color: "#1a1a1a" },
     { label: "电影质感", value: "Cinematic, Dramatic Lighting", color: "#4a3728" },
@@ -50,6 +67,7 @@ export default function SettingsPage({ params }: SettingsPageProps) {
     // Form state
     const [aspectRatio, setAspectRatio] = useState<string>("16:9");
     const [videoModel, setVideoModel] = useState<string>("local-ffmpeg");
+    const [ttsModel, setTtsModel] = useState<string>("volcengine");
     const [imageStyle, setImageStyle] = useState<string>("");
     const [globalNegativePrompt, setGlobalNegativePrompt] = useState<string>("");
 
@@ -57,6 +75,7 @@ export default function SettingsPage({ params }: SettingsPageProps) {
     const [originalValues, setOriginalValues] = useState({
         aspectRatio: "16:9",
         videoModel: "local-ffmpeg",
+        ttsModel: "volcengine",
         imageStyle: "",
         globalNegativePrompt: "",
     });
@@ -72,11 +91,13 @@ export default function SettingsPage({ params }: SettingsPageProps) {
                 const values = {
                     aspectRatio: data.aspectRatio || "16:9",
                     videoModel: data.videoModel || "local-ffmpeg",
+                    ttsModel: data.ttsModel || "volcengine",
                     imageStyle: data.imageStyle || "",
                     globalNegativePrompt: data.globalNegativePrompt || "",
                 };
                 setAspectRatio(values.aspectRatio);
                 setVideoModel(values.videoModel);
+                setTtsModel(values.ttsModel);
                 setImageStyle(values.imageStyle);
                 setGlobalNegativePrompt(values.globalNegativePrompt);
                 setOriginalValues(values);
@@ -95,10 +116,11 @@ export default function SettingsPage({ params }: SettingsPageProps) {
         const changed =
             aspectRatio !== originalValues.aspectRatio ||
             videoModel !== originalValues.videoModel ||
+            ttsModel !== originalValues.ttsModel ||
             imageStyle !== originalValues.imageStyle ||
             globalNegativePrompt !== originalValues.globalNegativePrompt;
         setHasChanges(changed);
-    }, [aspectRatio, videoModel, imageStyle, globalNegativePrompt, originalValues]);
+    }, [aspectRatio, videoModel, ttsModel, imageStyle, globalNegativePrompt, originalValues]);
 
     async function handleSave() {
         setIsSaving(true);
@@ -109,6 +131,7 @@ export default function SettingsPage({ params }: SettingsPageProps) {
                 body: JSON.stringify({
                     aspectRatio,
                     videoModel,
+                    ttsModel,
                     imageStyle,
                     globalNegativePrompt
                 }),
@@ -116,7 +139,7 @@ export default function SettingsPage({ params }: SettingsPageProps) {
             if (!res.ok) throw new Error("Failed to save settings");
             const updated = await res.json();
             setProject(updated);
-            setOriginalValues({ aspectRatio, videoModel, imageStyle, globalNegativePrompt });
+            setOriginalValues({ aspectRatio, videoModel, ttsModel, imageStyle, globalNegativePrompt });
             setHasChanges(false);
             toast.success("设置已保存");
         } catch {
@@ -129,6 +152,7 @@ export default function SettingsPage({ params }: SettingsPageProps) {
     function handleReset() {
         setAspectRatio(originalValues.aspectRatio);
         setVideoModel(originalValues.videoModel);
+        setTtsModel(originalValues.ttsModel);
         setImageStyle(originalValues.imageStyle);
         setGlobalNegativePrompt(originalValues.globalNegativePrompt);
     }
@@ -311,6 +335,61 @@ export default function SettingsPage({ params }: SettingsPageProps) {
                                                             </p>
                                                         </div>
                                                     </button>
+                                                );
+                                            })}
+                                        </div>
+                                    </div>
+                                </CardContent>
+                            </Card>
+
+                            {/* Audio Settings Card */}
+                            <Card className="border-0 shadow-sm bg-card/50 backdrop-blur-sm">
+                                <CardHeader className="pb-4">
+                                    <div className="flex items-center gap-2">
+                                        <Volume2 className="h-5 w-5 text-primary" />
+                                        <CardTitle className="text-lg">语音设置</CardTitle>
+                                    </div>
+                                    <CardDescription>配置语音合成引擎</CardDescription>
+                                </CardHeader>
+                                <CardContent className="space-y-6">
+                                    {/* TTS Model (Read-only) */}
+                                    <div className="space-y-3">
+                                        <div className="flex items-center justify-between">
+                                            <label className="text-sm font-medium">语音合成模型</label>
+                                            <span className="text-[10px] bg-muted text-muted-foreground px-2 py-0.5 rounded-full">
+                                                创建后不可更改
+                                            </span>
+                                        </div>
+                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                            {TTS_MODELS.map((model) => {
+                                                const Icon = model.icon;
+                                                const isSelected = ttsModel === model.value;
+                                                return (
+                                                    <div
+                                                        key={model.value}
+                                                        className={`flex items-start gap-4 p-4 rounded-xl border-2 text-left transition-all ${isSelected
+                                                            ? "border-primary bg-primary/5"
+                                                            : "border-transparent bg-muted/10 opacity-50"
+                                                            }`}
+                                                    >
+                                                        <div className={`p-2 rounded-lg ${isSelected ? "bg-primary/20" : "bg-muted"}`}>
+                                                            <Icon className={`h-5 w-5 ${isSelected ? "text-primary" : "text-muted-foreground"}`} />
+                                                        </div>
+                                                        <div className="flex-1 min-w-0">
+                                                            <div className="flex items-center gap-2">
+                                                                <span className="font-medium text-sm">{model.label}</span>
+                                                                <span className={`px-1.5 py-0.5 rounded text-[10px] font-medium ${isSelected
+                                                                    ? "bg-primary/20 text-primary"
+                                                                    : "bg-muted text-muted-foreground"
+                                                                    }`}>
+                                                                    {model.badge}
+                                                                </span>
+                                                            </div>
+                                                            <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
+                                                                {model.description}
+                                                            </p>
+                                                        </div>
+                                                    </div>
                                                 );
                                             })}
                                         </div>
