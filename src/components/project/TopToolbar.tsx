@@ -187,16 +187,17 @@ export function TopToolbar({
                                 )}
                             </Button>
 
-                            {/* Smart Config */}
+                            {/* AI Director */}
                             <Button
                                 onClick={() => onSmartVideoAdjust()}
                                 disabled={isAnalyzingVideo || (isBatchMode && selectedPanelIds.size === 0)}
                                 variant="ghost"
                                 size="sm"
                                 className="hidden sm:flex gap-1.5 h-8 px-2.5 text-muted-foreground hover:text-primary hover:bg-primary/5"
-                                title="AI智能调整视频参数"
+                                title="AI智能规划镜头参数（时长、运镜、转场、音效等）"
                             >
                                 {isAnalyzingVideo ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Wand2 className="h-3.5 w-3.5" />}
+                                <span className="hidden lg:inline">AI导演</span>
                             </Button>
 
                             {/* Audio */}

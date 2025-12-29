@@ -128,11 +128,11 @@ export function SmartVideoConfigDialog({
     const panelsWithChanges = configs.filter(config => {
         const panel = panelMap.get(config.panelId);
         if (!panel) return false;
-        
+
         // Get current BGM mood from soundDesignSpec
         const currentBgmMood = getBgmMoodFromPanel(panel);
         const configBgmMood = config.soundDesign?.bgm?.mood || config.bgmMood;
-        
+
         const currentConfig = {
             duration: panel.videoDuration || 5,
             cameraMotion: panel.cameraMotion || "static",
@@ -141,16 +141,16 @@ export function SmartVideoConfigDialog({
         const hasVideoChanges = Math.abs(currentConfig.duration - config.duration) > 0.5 ||
             currentConfig.cameraMotion !== config.cameraMotion ||
             currentConfig.transitionType !== config.transitionType;
-        
+
         const hasBgmChanges = currentBgmMood !== configBgmMood;
-        
+
         // Check sound design changes
         const currentSoundDesign = parseSoundDesignSpec(panel.soundDesignSpec);
         const hasSoundDesignChanges = config.soundDesign && (
             JSON.stringify(currentSoundDesign?.soundEffects || []) !== JSON.stringify(config.soundDesign.soundEffects || []) ||
             JSON.stringify(currentSoundDesign?.bgm) !== JSON.stringify(config.soundDesign.bgm)
         );
-        
+
         return hasVideoChanges || hasBgmChanges || hasSoundDesignChanges;
     });
 
@@ -206,7 +206,7 @@ export function SmartVideoConfigDialog({
                     <div className="flex items-center justify-between mb-4">
                         <div className="flex items-center gap-2">
                             <Wand2 className="h-5 w-5 text-primary" />
-                            <h2 className="text-lg font-semibold">智能视频参数建议</h2>
+                            <h2 className="text-lg font-semibold">AI导演建议</h2>
                             <Badge variant="secondary" className="ml-2">
                                 {configs.length} 个分镜
                             </Badge>
@@ -279,7 +279,7 @@ export function SmartVideoConfigDialog({
                             // Get current BGM mood from soundDesignSpec
                             const currentBgmMood = panel ? getBgmMoodFromPanel(panel) : null;
                             const configBgmMood = config.soundDesign?.bgm?.mood || config.bgmMood;
-                            
+
                             const currentConfig = panel ? {
                                 duration: panel.videoDuration || 5,
                                 cameraMotion: panel.cameraMotion || "static",
@@ -287,7 +287,7 @@ export function SmartVideoConfigDialog({
                                 transitionType: panel.transitionType || "cut",
                                 rhythmTag: panel.rhythmTag || null,
                             } : null;
-                            
+
                             const currentSoundDesign = panel ? parseSoundDesignSpec(panel.soundDesignSpec) : null;
                             const hasVideoChanges = currentConfig && (
                                 Math.abs(currentConfig.duration - config.duration) > 0.5 ||
@@ -590,7 +590,7 @@ export function SmartVideoConfigDialog({
                                                             <Volume2 className="h-3 w-3 text-muted-foreground" />
                                                             <span className="font-medium text-xs">声音设计</span>
                                                         </div>
-                                                        
+
                                                         {/* Sound Effects */}
                                                         {config.soundDesign.soundEffects && config.soundDesign.soundEffects.length > 0 && (
                                                             <div className="mb-2">
@@ -605,7 +605,7 @@ export function SmartVideoConfigDialog({
                                                                 </div>
                                                             </div>
                                                         )}
-                                                        
+
                                                         {/* BGM Plan */}
                                                         {config.soundDesign.bgm && (
                                                             <div>

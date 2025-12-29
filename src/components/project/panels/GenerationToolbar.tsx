@@ -121,19 +121,19 @@ export function GenerationToolbar({
                 )}
             </Button>
 
-            {/* Smart Video Config */}
+            {/* AI Director */}
             <Button
                 onClick={() => onSmartVideoAdjust()}
                 disabled={isAnalyzingVideo || (isBatchMode && selectedPanelIds.size === 0)}
                 variant="outline"
                 size="sm"
                 className="gap-1.5 h-8"
-                title="AI智能调整视频参数"
+                title="AI智能规划镜头参数（时长、运镜、转场、音效等）"
             >
                 <span className="flex items-center">
                     {isAnalyzingVideo ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Wand2 className="h-3.5 w-3.5" />}
                 </span>
-                智能调参
+                AI导演
             </Button>
 
             {/* Generate Audio (Fill) */}

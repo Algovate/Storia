@@ -180,9 +180,13 @@ export function PanelDetailTabs({
                             </div>
                         ) : (
                             <>
-                                {/* Smart Adjust Button */}
+                                {/* AI Director */}
                                 {onSmartVideoAdjust && (
                                     <div className="p-4 rounded-xl bg-gradient-to-r from-purple-500/10 to-blue-500/10 border border-purple-500/10 space-y-2">
+                                        <div className="flex items-center gap-2 mb-2">
+                                            <Wand2 className="h-4 w-4 text-purple-500" />
+                                            <span className="text-sm font-medium text-purple-700">AI导演</span>
+                                        </div>
                                         <div className="flex gap-2">
                                             <Button
                                                 onClick={() => onSmartVideoAdjust("all")}
@@ -222,7 +226,7 @@ export function PanelDetailTabs({
                                             </Button>
                                         </div>
                                         <p className="text-[10px] text-muted-foreground/60 text-center">
-                                            根据画面和对话内容自动优化参数
+                                            AI分析画面和对话，智能规划时长、运镜、转场、音效等参数
                                         </p>
                                     </div>
                                 )}
