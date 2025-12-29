@@ -123,7 +123,7 @@ export function GenerationToolbar({
 
             {/* Smart Video Config */}
             <Button
-                onClick={onSmartVideoAdjust}
+                onClick={() => onSmartVideoAdjust()}
                 disabled={isAnalyzingVideo || (isBatchMode && selectedPanelIds.size === 0)}
                 variant="outline"
                 size="sm"

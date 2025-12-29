@@ -189,7 +189,7 @@ export function TopToolbar({
 
                             {/* Smart Config */}
                             <Button
-                                onClick={onSmartVideoAdjust}
+                                onClick={() => onSmartVideoAdjust()}
                                 disabled={isAnalyzingVideo || (isBatchMode && selectedPanelIds.size === 0)}
                                 variant="ghost"
                                 size="sm"
