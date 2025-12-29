@@ -115,7 +115,7 @@ export async function POST(
 
         // Strip character name from text if present (e.g. "Driver: Hello" -> "Hello")
         // Matches "Name: " or "Name：" at start of string
-        const cleanTextToSpeak = textToSpeak?.replace(/^[^:：]+[:：]\s*/, "") || textToSpeak;
+        const cleanTextToSpeak = textToSpeak?.replace(/^[^:：]+[:：]\\s*/, "") || textToSpeak;
 
         // Parse sound design spec
         const soundDesignSpec = parseSoundDesignSpec(panel.soundDesignSpec);
@@ -124,20 +124,38 @@ export async function POST(
         let selectedVoiceConfig: VoiceConfig;
         let emotion: string | null;
 
+        // Access project with type assertion for narratorVoiceConfig (field added after schema update)
+        const projectWithNarrator = panel.project as typeof panel.project & { narratorVoiceConfig?: string | null };
+
         if (isNarration) {
-            // Narration: use narration-specific configuration
-            if (soundDesignSpec?.narration?.voiceConfig) {
+            // Narration: check project config first, then sound design, then auto-recommend
+            // Parse project-level narrator voice config
+            let projectNarratorConfig: VoiceConfig | null = null;
+            if (projectWithNarrator.narratorVoiceConfig) {
+                try {
+                    projectNarratorConfig = JSON.parse(projectWithNarrator.narratorVoiceConfig);
+                } catch {
+                    console.warn("Failed to parse project narratorVoiceConfig");
+                }
+            }
+
+            if (projectNarratorConfig) {
+                // Priority 1: Use project-level narrator config
+                selectedVoiceConfig = projectNarratorConfig;
+                emotion = null;
+            } else if (soundDesignSpec?.narration?.voiceConfig) {
+                // Priority 2: Use panel-level sound design spec
                 selectedVoiceConfig = soundDesignSpec.narration.voiceConfig;
                 emotion = soundDesignSpec.narration.emotionOverride || null;
             } else {
-                // Recommend narration voice config
+                // Priority 3: Auto-recommend based on project style
                 const projectStyle = panel.project.comicMode || null;
                 selectedVoiceConfig = recommendNarrationVoiceConfig(
                     projectStyle,
                     panel.project.comicMode || null,
-                    undefined // narrationStyle - can be enhanced later
+                    undefined
                 );
-                emotion = null; // Narration typically has no emotion
+                emotion = null;
             }
         } else {
             // Dialogue: use character-based configuration
@@ -227,7 +245,7 @@ export async function POST(
             }
             const fullPath = path.join(fullOutputDir, filename);
             fs.writeFileSync(fullPath, result.audioData);
-            audioUrl = `/ ${outputDir.replace("public/", "")}/${filename}`;
+            audioUrl = `/${outputDir.replace("public/", "")}/${filename}`;
 
             console.log(`[Volcengine TTS] Audio saved: ${audioUrl}`);
         } else {

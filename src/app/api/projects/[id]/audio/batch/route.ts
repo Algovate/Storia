@@ -166,11 +166,30 @@ export async function POST(
                         let selectedVoiceConfig: VoiceConfig;
                         let emotion: string | null;
 
+                        // Access project with type assertion for narratorVoiceConfig
+                        const projectWithNarrator = project as typeof project & { narratorVoiceConfig?: string | null };
+
                         if (isNarration) {
-                            if (soundDesignSpec?.narration?.voiceConfig) {
+                            // Parse project-level narrator voice config
+                            let projectNarratorConfig: VoiceConfig | null = null;
+                            if (projectWithNarrator.narratorVoiceConfig) {
+                                try {
+                                    projectNarratorConfig = JSON.parse(projectWithNarrator.narratorVoiceConfig);
+                                } catch {
+                                    console.warn("Failed to parse project narratorVoiceConfig");
+                                }
+                            }
+
+                            if (projectNarratorConfig) {
+                                // Priority 1: Use project-level narrator config
+                                selectedVoiceConfig = projectNarratorConfig;
+                                emotion = null;
+                            } else if (soundDesignSpec?.narration?.voiceConfig) {
+                                // Priority 2: Use panel-level sound design spec
                                 selectedVoiceConfig = soundDesignSpec.narration.voiceConfig;
                                 emotion = soundDesignSpec.narration.emotionOverride || null;
                             } else {
+                                // Priority 3: Auto-recommend
                                 selectedVoiceConfig = recommendNarrationVoiceConfig(
                                     project.comicMode || null,
                                     project.comicMode || null,

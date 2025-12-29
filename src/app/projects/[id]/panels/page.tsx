@@ -12,23 +12,17 @@ import {
     TopToolbar,
 } from "@/components/project";
 import { TaskQueuePanel } from "@/components/project/TaskQueuePanel";
-import {
-    Loader2, Wand2, Image as ImageIcon, LayoutGrid,
-} from "lucide-react";
+import { Loader2, LayoutGrid } from "lucide-react";
 
-import { isSpeakableText } from "@/lib/ttsUtils";
-import type { Project, Panel, SoundDesignSpec } from "@/types/project";
-import { parseSoundDesignSpec, serializeSoundDesignSpec, getBgmMoodFromPanel, getBPMRangeForMood } from "@/lib/soundDesign";
-import type { VideoDirectorConfig } from "@/components/project/SmartVideoConfigDialog";
+import type { Project, Panel } from "@/types/project";
 import { useSocket } from "@/hooks/useSocket";
 import type { PanelUpdatePayload, BatchProgressPayload } from "@/types/socket";
-// Panel hooks - ready for gradual integration
 import {
     usePanelEditor,
     usePanelGeneration,
     useBatchOperations,
 } from "@/hooks/panels";
-import { useVideoConfig, type VideoConfig } from "@/hooks/panels/useVideoConfig";
+import { useVideoConfig } from "@/hooks/panels/useVideoConfig";
 import { PanelPreviewCard } from "@/components/project/panels";
 
 interface PanelsPageProps {
@@ -76,7 +70,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
         selectedPanel,
         selectedPanelIndex,
         setSelectedPanelIndex,
-        setProject: setProject as any,
+        setProject: setProject as unknown as React.Dispatch<unknown>,
         toast,
     });
 
@@ -97,7 +91,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
         panels,
         setPanels,
         setOriginalPanels,
-        setProject: setProject as any,
+        setProject: setProject as unknown as React.Dispatch<unknown>,
         selectedPanel,
         toast,
         setTaskLastUpdate,
@@ -121,7 +115,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
         panels,
         setPanels,
         setOriginalPanels,
-        setProject: setProject as any,
+        setProject: setProject as unknown as React.Dispatch<unknown>,
         selectedPanel,
         toast,
         setTaskLastUpdate,
@@ -135,14 +129,12 @@ export default function PanelsPage({ params }: PanelsPageProps) {
         isBatchOperating,
         batchProgress,
         setBatchProgress,
-        toggleBatchMode,
-        toggleSelectAll,
         handleBatchGenerate,
     } = useBatchOperations({
         projectId,
         panels,
         setPanels,
-        setProject: setProject as any,
+        setProject: setProject as unknown as React.Dispatch<unknown>,
         videoConfigs,
         setIsGenerating,
         setCurrentGeneratingPanelOrder,
@@ -195,6 +187,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
             }
         }
         fetchProject();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [projectId]);
 
     const panelsRef = useRef(panels);
@@ -226,6 +219,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
             setCurrentGeneratingPanelOrder(null);
             toastRef.current.success("生成任务结束");
         }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [isGenerating]);
 
     const handleBatchProgress = useCallback((payload: BatchProgressPayload) => {
@@ -309,6 +303,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                 pollingIntervalRef.current = null;
             }
         };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [isGenerating, projectId, isSocketConnected]);
 
 
@@ -373,8 +368,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
         );
     }
 
-    // Derived state
-    const rejectedPanels = panels.filter((p) => p.status === "REJECTED");
+
 
 
 

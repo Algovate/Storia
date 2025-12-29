@@ -12,6 +12,15 @@ import {
 } from "@/lib/apiUtils";
 import { transformCharacters } from "@/lib/characterUtils";
 
+// VoiceConfig schema for narrator voice configuration
+const voiceConfigSchema = z.object({
+    voiceId: z.string(),
+    timbre: z.enum(["light", "thick"]).optional(),
+    speed: z.enum(["slow", "normal", "fast"]).optional(),
+    emotionVariation: z.boolean().optional(),
+    speechHabits: z.string().optional(),
+}).nullable();
+
 const updateProjectSchema = z.object({
     name: z.string().min(1).max(100).optional(),
     description: z.string().max(500).optional(),
@@ -20,6 +29,7 @@ const updateProjectSchema = z.object({
     videoModel: z.string().optional(), // Video generation model (e.g., "local-ffmpeg", "volcengine-v2")
     imageStyle: z.string().optional(), // Custom style prompt
     globalNegativePrompt: z.string().optional(), // Negative prompt
+    narratorVoiceConfig: voiceConfigSchema.optional(), // Project narrator voice config
 });
 
 // GET /api/projects/[id] - Get project details
@@ -65,10 +75,22 @@ export async function GET(
             return notFoundResponse("Project");
         }
 
-        // Transform characters to parse voiceConfig
+        // Transform characters to parse voiceConfig and parse narratorVoiceConfig
+        let narratorVoiceConfig = null;
+        // Access narratorVoiceConfig using type assertion (field added after schema update)
+        const projectWithNarrator = project as typeof project & { narratorVoiceConfig?: string | null };
+        if (projectWithNarrator.narratorVoiceConfig) {
+            try {
+                narratorVoiceConfig = JSON.parse(projectWithNarrator.narratorVoiceConfig);
+            } catch {
+                console.warn("Failed to parse narratorVoiceConfig");
+            }
+        }
+
         const transformedProject = {
             ...project,
             characters: transformCharacters(project.characters),
+            narratorVoiceConfig,
         };
 
         return successResponse(transformedProject);
@@ -87,9 +109,17 @@ export async function PATCH(
         const body = await request.json();
         const validatedData = updateProjectSchema.parse(body);
 
+        // Serialize narratorVoiceConfig to JSON string for storage
+        const dataToUpdate: Record<string, unknown> = { ...validatedData };
+        if (validatedData.narratorVoiceConfig !== undefined) {
+            dataToUpdate.narratorVoiceConfig = validatedData.narratorVoiceConfig
+                ? JSON.stringify(validatedData.narratorVoiceConfig)
+                : null;
+        }
+
         const project = await prisma.project.update({
             where: { id },
-            data: validatedData,
+            data: dataToUpdate,
         });
 
         return successResponse(project);

@@ -3,10 +3,11 @@
 import { useState, useEffect, use } from "react";
 import { Button, useToast, Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui";
 import { ProjectHeader } from "@/components/project";
-import { Loader2, Save, Settings, Palette, Video, Info, Monitor, Smartphone, Square, RotateCcw, Sparkles, Zap, Volume2 } from "lucide-react";
+import { Loader2, Save, Settings, Palette, Video, Info, Monitor, Smartphone, Square, RotateCcw, Sparkles, Zap, Volume2, Mic, Play } from "lucide-react";
 import { ASPECT_RATIOS } from "@/lib/constants";
 import { ProjectStatus } from "@prisma/client";
-import type { Project } from "@/types/project";
+import type { Project, VoiceConfig } from "@/types/project";
+import { VOLCENGINE_VOICES } from "@/lib/ttsAdapters/volcengineVoices";
 
 interface SettingsPageProps {
     params: Promise<{ id: string }>;
@@ -55,6 +56,15 @@ const STYLE_PRESETS = [
     { label: "复古动画", value: "80s Anime, Cel Shaded", color: "#f4a261" },
 ];
 
+// Get narrator voices from Volcengine voice list (narrator + suitable mature voices)
+const NARRATOR_VOICES = VOLCENGINE_VOICES.filter(v =>
+    v.category === "narrator" ||
+    // Include deep/mature voices suitable for narration
+    v.id === "vc_shenyeboke_emo" ||      // 深夜播客 - great for narration
+    v.id === "vc_yuanboxiaoshu" ||       // 渊博小叔 - mature and knowledgeable
+    v.id === "vc_zhixingnvsheng"         // 知性女声 - intellectual female
+);
+
 export default function SettingsPage({ params }: SettingsPageProps) {
     const { id: projectId } = use(params);
     const toast = useToast();
@@ -70,6 +80,10 @@ export default function SettingsPage({ params }: SettingsPageProps) {
     const [ttsModel, setTtsModel] = useState<string>("volcengine");
     const [imageStyle, setImageStyle] = useState<string>("");
     const [globalNegativePrompt, setGlobalNegativePrompt] = useState<string>("");
+    const [narratorVoiceId, setNarratorVoiceId] = useState<string>(""); // Empty means auto-recommend
+    const [isRecommendingNarrator, setIsRecommendingNarrator] = useState(false);
+    const [narratorRecommendReason, setNarratorRecommendReason] = useState<string>("");
+    const [previewingVoiceId, setPreviewingVoiceId] = useState<string | null>(null);
 
     // Track original values for change detection
     const [originalValues, setOriginalValues] = useState({
@@ -78,6 +92,7 @@ export default function SettingsPage({ params }: SettingsPageProps) {
         ttsModel: "volcengine",
         imageStyle: "",
         globalNegativePrompt: "",
+        narratorVoiceId: "",
     });
 
     // Fetch project
@@ -88,18 +103,21 @@ export default function SettingsPage({ params }: SettingsPageProps) {
                 if (!res.ok) throw new Error("Failed to fetch project");
                 const data = await res.json();
                 setProject(data);
+                const extractedNarratorVoiceId = data.narratorVoiceConfig?.voiceId || "";
                 const values = {
                     aspectRatio: data.aspectRatio || "16:9",
                     videoModel: data.videoModel || "local-ffmpeg",
                     ttsModel: data.ttsModel || "volcengine",
                     imageStyle: data.imageStyle || "",
                     globalNegativePrompt: data.globalNegativePrompt || "",
+                    narratorVoiceId: extractedNarratorVoiceId,
                 };
                 setAspectRatio(values.aspectRatio);
                 setVideoModel(values.videoModel);
                 setTtsModel(values.ttsModel);
                 setImageStyle(values.imageStyle);
                 setGlobalNegativePrompt(values.globalNegativePrompt);
+                setNarratorVoiceId(values.narratorVoiceId);
                 setOriginalValues(values);
             } catch {
                 toast.error("加载项目设置失败");
@@ -118,13 +136,24 @@ export default function SettingsPage({ params }: SettingsPageProps) {
             videoModel !== originalValues.videoModel ||
             ttsModel !== originalValues.ttsModel ||
             imageStyle !== originalValues.imageStyle ||
-            globalNegativePrompt !== originalValues.globalNegativePrompt;
+            globalNegativePrompt !== originalValues.globalNegativePrompt ||
+            narratorVoiceId !== originalValues.narratorVoiceId;
         setHasChanges(changed);
-    }, [aspectRatio, videoModel, ttsModel, imageStyle, globalNegativePrompt, originalValues]);
+    }, [aspectRatio, videoModel, ttsModel, imageStyle, globalNegativePrompt, narratorVoiceId, originalValues]);
 
     async function handleSave() {
         setIsSaving(true);
         try {
+            // Build narratorVoiceConfig object if a voice is selected
+            const narratorVoiceConfig: VoiceConfig | null = narratorVoiceId
+                ? {
+                    voiceId: narratorVoiceId,
+                    timbre: "thick",
+                    speed: "normal",
+                    emotionVariation: false,
+                }
+                : null;
+
             const res = await fetch(`/api/projects/${projectId}`, {
                 method: "PATCH",
                 headers: { "Content-Type": "application/json" },
@@ -133,13 +162,14 @@ export default function SettingsPage({ params }: SettingsPageProps) {
                     videoModel,
                     ttsModel,
                     imageStyle,
-                    globalNegativePrompt
+                    globalNegativePrompt,
+                    narratorVoiceConfig,
                 }),
             });
             if (!res.ok) throw new Error("Failed to save settings");
             const updated = await res.json();
             setProject(updated);
-            setOriginalValues({ aspectRatio, videoModel, ttsModel, imageStyle, globalNegativePrompt });
+            setOriginalValues({ aspectRatio, videoModel, ttsModel, imageStyle, globalNegativePrompt, narratorVoiceId });
             setHasChanges(false);
             toast.success("设置已保存");
         } catch {
@@ -155,6 +185,7 @@ export default function SettingsPage({ params }: SettingsPageProps) {
         setTtsModel(originalValues.ttsModel);
         setImageStyle(originalValues.imageStyle);
         setGlobalNegativePrompt(originalValues.globalNegativePrompt);
+        setNarratorVoiceId(originalValues.narratorVoiceId);
     }
 
     function getAspectRatioIcon(ratio: string) {
@@ -392,6 +423,164 @@ export default function SettingsPage({ params }: SettingsPageProps) {
                                                     </div>
                                                 );
                                             })}
+                                        </div>
+                                    </div>
+
+                                    {/* Narrator Voice Selector */}
+                                    <div className="space-y-3 pt-4 border-t border-border/50">
+                                        <div className="flex items-center justify-between">
+                                            <div className="flex items-center gap-2">
+                                                <Mic className="h-4 w-4 text-primary" />
+                                                <label className="text-sm font-medium">旁白音线</label>
+                                            </div>
+                                            <Button
+                                                variant="ghost"
+                                                size="sm"
+                                                className="text-xs h-7 gap-1"
+                                                onClick={async () => {
+                                                    setIsRecommendingNarrator(true);
+                                                    setNarratorRecommendReason("");
+                                                    try {
+                                                        const res = await fetch("/api/voice/narrator-recommend", {
+                                                            method: "POST",
+                                                            headers: { "Content-Type": "application/json" },
+                                                            body: JSON.stringify({
+                                                                projectStyle: imageStyle,
+                                                                comicMode: project?.comicMode || "normal",
+                                                                description: project?.description || "",
+                                                            }),
+                                                        });
+                                                        if (res.ok) {
+                                                            const data = await res.json();
+                                                            if (data.recommendations?.[0]) {
+                                                                const top = data.recommendations[0];
+                                                                setNarratorVoiceId(top.voiceId);
+                                                                setNarratorRecommendReason(top.reason || data.analysis || "");
+                                                                toast.success(`AI推荐: ${top.voiceName}`);
+                                                            }
+                                                        } else {
+                                                            toast.error("AI推荐失败");
+                                                        }
+                                                    } catch {
+                                                        toast.error("AI推荐失败");
+                                                    } finally {
+                                                        setIsRecommendingNarrator(false);
+                                                    }
+                                                }}
+                                                disabled={isRecommendingNarrator}
+                                            >
+                                                {isRecommendingNarrator ? (
+                                                    <>
+                                                        <Loader2 className="h-3 w-3 animate-spin" />
+                                                        分析中...
+                                                    </>
+                                                ) : (
+                                                    <>
+                                                        <Sparkles className="h-3 w-3" />
+                                                        AI智能推荐
+                                                    </>
+                                                )}
+                                            </Button>
+                                        </div>
+                                        <p className="text-xs text-muted-foreground">
+                                            选择旁白音色，或点击"AI智能推荐"根据项目风格自动选择。
+                                        </p>
+                                        {narratorRecommendReason && (
+                                            <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-primary/5 border border-primary/20">
+                                                <Sparkles className="h-3.5 w-3.5 text-primary flex-shrink-0" />
+                                                <span className="text-xs text-primary">{narratorRecommendReason}</span>
+                                            </div>
+                                        )}
+                                        <div className="grid grid-cols-1 gap-2">
+                                            {/* Auto-recommend option */}
+                                            <button
+                                                onClick={() => setNarratorVoiceId("")}
+                                                className={`flex items-center gap-3 p-3 rounded-lg border-2 text-left transition-all ${narratorVoiceId === ""
+                                                    ? "border-primary bg-primary/5"
+                                                    : "border-transparent bg-muted/30 hover:bg-muted/50"
+                                                    }`}
+                                            >
+                                                <div className={`p-1.5 rounded-lg ${narratorVoiceId === "" ? "bg-primary/20" : "bg-muted"}`}>
+                                                    <Sparkles className={`h-4 w-4 ${narratorVoiceId === "" ? "text-primary" : "text-muted-foreground"}`} />
+                                                </div>
+                                                <div className="flex-1">
+                                                    <span className="font-medium text-sm">自动推荐</span>
+                                                    <p className="text-xs text-muted-foreground">根据项目风格智能选择</p>
+                                                </div>
+                                            </button>
+
+                                            {/* Narrator voice options */}
+                                            {NARRATOR_VOICES.map((voice) => (
+                                                <div
+                                                    key={voice.id}
+                                                    className={`flex items-center gap-3 p-3 rounded-lg border-2 transition-all ${narratorVoiceId === voice.id
+                                                        ? "border-primary bg-primary/5"
+                                                        : "border-transparent bg-muted/30 hover:bg-muted/50"
+                                                        }`}
+                                                >
+                                                    <button
+                                                        onClick={() => setNarratorVoiceId(voice.id)}
+                                                        className="flex items-center gap-3 flex-1 text-left"
+                                                    >
+                                                        <div className={`p-1.5 rounded-lg ${narratorVoiceId === voice.id ? "bg-primary/20" : "bg-muted"}`}>
+                                                            <Mic className={`h-4 w-4 ${narratorVoiceId === voice.id ? "text-primary" : "text-muted-foreground"}`} />
+                                                        </div>
+                                                        <div className="flex-1">
+                                                            <div className="flex items-center gap-2">
+                                                                <span className="font-medium text-sm">{voice.name}</span>
+                                                                <span className="text-[10px] bg-muted text-muted-foreground px-1.5 py-0.5 rounded">
+                                                                    {voice.gender === "male" ? "男声" : "女声"}
+                                                                </span>
+                                                                {voice.category !== "narrator" && (
+                                                                    <span className="text-[10px] bg-amber-500/20 text-amber-600 px-1.5 py-0.5 rounded">
+                                                                        扩展
+                                                                    </span>
+                                                                )}
+                                                            </div>
+                                                            <p className="text-xs text-muted-foreground">{voice.description}</p>
+                                                        </div>
+                                                    </button>
+                                                    <button
+                                                        onClick={async (e) => {
+                                                            e.stopPropagation();
+                                                            setPreviewingVoiceId(voice.id);
+                                                            try {
+                                                                const res = await fetch("/api/voice/preview", {
+                                                                    method: "POST",
+                                                                    headers: { "Content-Type": "application/json" },
+                                                                    body: JSON.stringify({
+                                                                        voiceId: voice.id,
+                                                                        ttsEngine: "volcengine",
+                                                                        text: "你好，这是旁白试听效果。让我为你讲述这个故事。"
+                                                                    }),
+                                                                });
+                                                                if (res.ok) {
+                                                                    const data = await res.json();
+                                                                    // Use correct MIME type for mp3
+                                                                    const mimeType = data.format === "mp3" ? "mpeg" : data.format;
+                                                                    const audio = new Audio(`data:audio/${mimeType};base64,${data.audio}`);
+                                                                    audio.play();
+                                                                } else {
+                                                                    toast.error("试听失败");
+                                                                }
+                                                            } catch {
+                                                                toast.error("试听失败");
+                                                            } finally {
+                                                                setPreviewingVoiceId(null);
+                                                            }
+                                                        }}
+                                                        disabled={previewingVoiceId === voice.id}
+                                                        className="p-2 rounded-lg hover:bg-muted transition-colors"
+                                                        title="试听"
+                                                    >
+                                                        {previewingVoiceId === voice.id ? (
+                                                            <Loader2 className="h-4 w-4 animate-spin text-primary" />
+                                                        ) : (
+                                                            <Play className="h-4 w-4 text-muted-foreground" />
+                                                        )}
+                                                    </button>
+                                                </div>
+                                            ))}
                                         </div>
                                     </div>
                                 </CardContent>
