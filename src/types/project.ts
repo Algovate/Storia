@@ -197,3 +197,23 @@ export interface Panel {
     createdAt?: Date;
     updatedAt?: Date;
 }
+
+export interface PanelData {
+    id: string;
+    order: number;
+    imageUrl?: string | null;
+    audioUrl?: string | null;
+    videoUrl?: string | null;
+    dialogue?: string | null;
+    narration?: string | null;
+    videoDuration?: number | null;
+    cameraMotion?: string | null;
+    transitionType?: string | null;
+    soundDesignSpec?: string | null;
+    project?: {
+        comicMode?: string;
+    };
+    scene?: {
+        mood?: string;
+    };
+}

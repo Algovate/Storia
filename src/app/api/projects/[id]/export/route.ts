@@ -10,8 +10,8 @@ import {
   generateWebtoonHtml,
   cleanupOldExports,
   sanitizeProjectName,
-  type PanelData,
 } from "@/lib/exportUtils";
+import { type PanelData } from "@/types/project";
 import {
   getProjectId,
   handleApiError,
