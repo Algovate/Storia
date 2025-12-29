@@ -3,8 +3,9 @@
 import { useState, useEffect, use } from "react";
 import { Button, useToast, Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui";
 import { ProjectHeader } from "@/components/project";
-import { Loader2, Save } from "lucide-react";
+import { Loader2, Save, Settings, Palette, Video, Info, Monitor, Smartphone, Square, RotateCcw, Sparkles, Zap } from "lucide-react";
 import { ASPECT_RATIOS } from "@/lib/constants";
+import { ProjectStatus } from "@prisma/client";
 import type { Project } from "@/types/project";
 
 interface SettingsPageProps {
@@ -12,8 +13,29 @@ interface SettingsPageProps {
 }
 
 const VIDEO_MODELS = [
-    { value: "local-ffmpeg", label: "动效视频 (本地)", description: "快速生成，基于镜头设置" },
-    { value: "volcengine-v2", label: "AI视频 (Volcengine)", description: "高质量生成，消耗点数" },
+    {
+        value: "local-ffmpeg",
+        label: "动效视频",
+        badge: "本地",
+        description: "快速生成，基于镜头设置，无需消耗点数",
+        icon: Zap,
+    },
+    {
+        value: "volcengine-v2",
+        label: "AI视频",
+        badge: "Volcengine",
+        description: "高品质AI生成，画面更流畅自然",
+        icon: Sparkles,
+    },
+];
+
+const STYLE_PRESETS = [
+    { label: "日式黑白", value: "Japanese Manga, Clean Lines", color: "#1a1a1a" },
+    { label: "电影质感", value: "Cinematic, Dramatic Lighting", color: "#4a3728" },
+    { label: "水彩风格", value: "Watercolor, Soft Colors", color: "#7eb8c9" },
+    { label: "美漫风格", value: "American Comic, Bold Colors", color: "#e63946" },
+    { label: "赛博朋克", value: "Cyberpunk, Neon Glow", color: "#ff00ff" },
+    { label: "复古动画", value: "80s Anime, Cel Shaded", color: "#f4a261" },
 ];
 
 export default function SettingsPage({ params }: SettingsPageProps) {
@@ -23,12 +45,21 @@ export default function SettingsPage({ params }: SettingsPageProps) {
     const [isLoading, setIsLoading] = useState(true);
     const [isSaving, setIsSaving] = useState(false);
     const [project, setProject] = useState<Project | null>(null);
+    const [hasChanges, setHasChanges] = useState(false);
 
     // Form state
     const [aspectRatio, setAspectRatio] = useState<string>("16:9");
     const [videoModel, setVideoModel] = useState<string>("local-ffmpeg");
     const [imageStyle, setImageStyle] = useState<string>("");
     const [globalNegativePrompt, setGlobalNegativePrompt] = useState<string>("");
+
+    // Track original values for change detection
+    const [originalValues, setOriginalValues] = useState({
+        aspectRatio: "16:9",
+        videoModel: "local-ffmpeg",
+        imageStyle: "",
+        globalNegativePrompt: "",
+    });
 
     // Fetch project
     useEffect(() => {
@@ -38,10 +69,17 @@ export default function SettingsPage({ params }: SettingsPageProps) {
                 if (!res.ok) throw new Error("Failed to fetch project");
                 const data = await res.json();
                 setProject(data);
-                setAspectRatio(data.aspectRatio || "16:9");
-                setVideoModel(data.videoModel || "local-ffmpeg");
-                setImageStyle(data.imageStyle || "");
-                setGlobalNegativePrompt(data.globalNegativePrompt || "");
+                const values = {
+                    aspectRatio: data.aspectRatio || "16:9",
+                    videoModel: data.videoModel || "local-ffmpeg",
+                    imageStyle: data.imageStyle || "",
+                    globalNegativePrompt: data.globalNegativePrompt || "",
+                };
+                setAspectRatio(values.aspectRatio);
+                setVideoModel(values.videoModel);
+                setImageStyle(values.imageStyle);
+                setGlobalNegativePrompt(values.globalNegativePrompt);
+                setOriginalValues(values);
             } catch {
                 toast.error("加载项目设置失败");
             } finally {
@@ -49,7 +87,18 @@ export default function SettingsPage({ params }: SettingsPageProps) {
             }
         }
         fetchProject();
-    }, [projectId, toast]);
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- toast functions are stable due to useCallback
+    }, [projectId]);
+
+    // Track changes
+    useEffect(() => {
+        const changed =
+            aspectRatio !== originalValues.aspectRatio ||
+            videoModel !== originalValues.videoModel ||
+            imageStyle !== originalValues.imageStyle ||
+            globalNegativePrompt !== originalValues.globalNegativePrompt;
+        setHasChanges(changed);
+    }, [aspectRatio, videoModel, imageStyle, globalNegativePrompt, originalValues]);
 
     async function handleSave() {
         setIsSaving(true);
@@ -67,12 +116,27 @@ export default function SettingsPage({ params }: SettingsPageProps) {
             if (!res.ok) throw new Error("Failed to save settings");
             const updated = await res.json();
             setProject(updated);
+            setOriginalValues({ aspectRatio, videoModel, imageStyle, globalNegativePrompt });
+            setHasChanges(false);
             toast.success("设置已保存");
         } catch {
             toast.error("保存设置失败");
         } finally {
             setIsSaving(false);
         }
+    }
+
+    function handleReset() {
+        setAspectRatio(originalValues.aspectRatio);
+        setVideoModel(originalValues.videoModel);
+        setImageStyle(originalValues.imageStyle);
+        setGlobalNegativePrompt(originalValues.globalNegativePrompt);
+    }
+
+    function getAspectRatioIcon(ratio: string) {
+        if (ratio === "16:9") return Monitor;
+        if (ratio === "9:16") return Smartphone;
+        return Square;
     }
 
     if (isLoading) {
@@ -87,170 +151,263 @@ export default function SettingsPage({ params }: SettingsPageProps) {
         <div className="h-screen w-full bg-background flex flex-col overflow-hidden">
             <ProjectHeader projectId={projectId} projectName={project?.name} />
 
-            <main className="flex-1 overflow-auto p-6">
-                <div className="max-w-2xl mx-auto space-y-6">
-                    <div>
-                        <h1 className="text-2xl font-bold">项目设置</h1>
-                        <p className="text-muted-foreground mt-1">配置项目的全局参数</p>
+            <main className="flex-1 overflow-auto">
+                {/* Header Section */}
+                <div className="bg-gradient-to-r from-primary/5 via-primary/3 to-transparent border-b">
+                    <div className="max-w-6xl mx-auto px-6 py-8">
+                        <div className="flex items-center gap-3">
+                            <div className="p-2.5 rounded-xl bg-primary/10">
+                                <Settings className="h-6 w-6 text-primary" />
+                            </div>
+                            <div>
+                                <h1 className="text-2xl font-bold">项目设置</h1>
+                                <p className="text-muted-foreground text-sm">配置 {project?.name || "项目"} 的全局参数</p>
+                            </div>
+                        </div>
                     </div>
+                </div>
 
-                    {/* Image Settings */}
-                    <Card>
-                        <CardHeader>
-                            <CardTitle>画面设置</CardTitle>
-                            <CardDescription>配置漫画生成的美术风格</CardDescription>
-                        </CardHeader>
-                        <CardContent className="space-y-4">
-                            {/* Image Style */}
-                            <div className="space-y-2">
-                                <label className="text-sm font-medium">美术风格 (Prompt Styling)</label>
-                                <div className="space-y-2">
-                                    <input
-                                        type="text"
-                                        placeholder="例如：Japanese Noir, Watercolor, Cyberpunk, 80s Anime..."
-                                        value={imageStyle}
-                                        onChange={(e) => setImageStyle(e.target.value)}
-                                        className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm focus:ring-2 focus:ring-primary"
-                                    />
-                                    <div className="flex gap-2 text-xs">
-                                        <Button variant="outline" size="sm" onClick={() => setImageStyle("Japanese Manga, Clean Lines")}>日式黑白</Button>
-                                        <Button variant="outline" size="sm" onClick={() => setImageStyle("Cinematic, Dramatic Lighting")}>电影质感</Button>
-                                        <Button variant="outline" size="sm" onClick={() => setImageStyle("Watercolor, Soft Colors")}>水彩风格</Button>
-                                        <Button variant="outline" size="sm" onClick={() => setImageStyle("American Comic, Bold Colors")}>美漫风格</Button>
+                {/* Main Content - Two Column Layout */}
+                <div className="max-w-6xl mx-auto px-6 py-8">
+                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                        {/* Left Column - Editable Settings */}
+                        <div className="lg:col-span-2 space-y-6">
+                            {/* Image Settings Card */}
+                            <Card className="border-0 shadow-sm bg-card/50 backdrop-blur-sm">
+                                <CardHeader className="pb-4">
+                                    <div className="flex items-center gap-2">
+                                        <Palette className="h-5 w-5 text-primary" />
+                                        <CardTitle className="text-lg">画面设置</CardTitle>
                                     </div>
-                                    <p className="text-xs text-muted-foreground">
-                                        此描述将作为 Style Prompt 附加到所有分镜生成指引中
-                                    </p>
-                                </div>
-                            </div>
-
-                            {/* Negative Prompt */}
-                            <div className="space-y-2">
-                                <label className="text-sm font-medium">负向提示词 (Negative Prompt)</label>
-                                <textarea
-                                    placeholder="例如：text, speech bubbles, watermark, blurry, extra limbs..."
-                                    value={globalNegativePrompt}
-                                    onChange={(e) => setGlobalNegativePrompt(e.target.value)}
-                                    className="w-full min-h-[80px] p-3 rounded-md border border-input bg-background text-sm focus:ring-2 focus:ring-primary resize-y"
-                                />
-                                <div className="flex justify-between items-center">
-                                    <p className="text-xs text-muted-foreground">
-                                        这些元素将被强制排除（Avoid）
-                                    </p>
-                                    <Button
-                                        variant="ghost"
-                                        size="sm"
-                                        className="text-xs h-6"
-                                        onClick={() => setGlobalNegativePrompt("text, speech bubbles, watermark, blurry, low quality, distorted, ugly, extra limbs, bad anatomy")}
-                                    >
-                                        填入通用配置
-                                    </Button>
-                                </div>
-                            </div>
-                        </CardContent>
-                    </Card>
-
-                    {/* Video Settings */}
-                    <Card>
-                        <CardHeader>
-                            <CardTitle>视频设置</CardTitle>
-                            <CardDescription>配置视频生成的默认参数</CardDescription>
-                        </CardHeader>
-                        <CardContent className="space-y-4">
-                            {/* Aspect Ratio */}
-                            <div className="space-y-2">
-                                <label className="text-sm font-medium">画面比例</label>
-                                <select
-                                    value={aspectRatio}
-                                    onChange={(e) => setAspectRatio(e.target.value)}
-                                    className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm focus:ring-2 focus:ring-primary"
-                                >
-                                    {ASPECT_RATIOS.map((ratio) => (
-                                        <option key={ratio.value} value={ratio.value}>
-                                            {ratio.label}
-                                        </option>
-                                    ))}
-                                </select>
-                                <p className="text-xs text-muted-foreground">
-                                    所有分镜将使用此比例生成图片
-                                </p>
-                            </div>
-
-                            {/* Video Model */}
-                            <div className="space-y-2">
-                                <label className="text-sm font-medium">视频生成模型</label>
-                                <div className="space-y-2">
-                                    {VIDEO_MODELS.map((model) => (
-                                        <label
-                                            key={model.value}
-                                            className={`flex items-start p-3 border rounded-lg cursor-pointer transition-colors ${videoModel === model.value
-                                                ? "border-primary bg-primary/5"
-                                                : "border-input hover:bg-muted/50"
-                                                }`}
-                                        >
-                                            <input
-                                                type="radio"
-                                                name="videoModel"
-                                                value={model.value}
-                                                checked={videoModel === model.value}
-                                                onChange={(e) => setVideoModel(e.target.value)}
-                                                className="mt-1 mr-3"
-                                            />
-                                            <div>
-                                                <div className="font-medium text-sm">{model.label}</div>
-                                                <div className="text-xs text-muted-foreground">{model.description}</div>
-                                            </div>
+                                    <CardDescription>配置漫画生成的美术风格</CardDescription>
+                                </CardHeader>
+                                <CardContent className="space-y-6">
+                                    {/* Image Style */}
+                                    <div className="space-y-3">
+                                        <label className="text-sm font-medium flex items-center gap-2">
+                                            美术风格
+                                            <span className="text-xs text-muted-foreground font-normal">(Prompt Styling)</span>
                                         </label>
-                                    ))}
-                                </div>
-                                <p className="text-xs text-muted-foreground">
-                                    批量生成视频时将使用此模型
-                                </p>
-                            </div>
-                        </CardContent>
-                    </Card>
+                                        <input
+                                            type="text"
+                                            placeholder="输入自定义风格描述..."
+                                            value={imageStyle}
+                                            onChange={(e) => setImageStyle(e.target.value)}
+                                            className="w-full h-11 px-4 rounded-lg border border-input bg-background text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
+                                        />
+                                        <div className="flex flex-wrap gap-2">
+                                            {STYLE_PRESETS.map((preset) => (
+                                                <button
+                                                    key={preset.value}
+                                                    onClick={() => setImageStyle(preset.value)}
+                                                    className={`flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium transition-all ${imageStyle === preset.value
+                                                        ? "bg-primary text-primary-foreground shadow-sm"
+                                                        : "bg-muted/50 hover:bg-muted text-foreground"
+                                                        }`}
+                                                >
+                                                    <span
+                                                        className="w-2.5 h-2.5 rounded-full"
+                                                        style={{ backgroundColor: preset.color }}
+                                                    />
+                                                    {preset.label}
+                                                </button>
+                                            ))}
+                                        </div>
+                                        <p className="text-xs text-muted-foreground">
+                                            此描述将作为 Style Prompt 附加到所有分镜生成指引中
+                                        </p>
+                                    </div>
 
-                    {/* Project Info (Read-only) */}
-                    <Card>
-                        <CardHeader>
-                            <CardTitle>项目信息</CardTitle>
-                        </CardHeader>
-                        <CardContent className="space-y-3">
-                            <div className="flex justify-between text-sm">
-                                <span className="text-muted-foreground">项目名称</span>
-                                <span className="font-medium">{project?.name}</span>
-                            </div>
-                            <div className="flex justify-between text-sm">
-                                <span className="text-muted-foreground">漫画模式</span>
-                                <span className="font-medium">
-                                    {project?.comicMode === "action" ? "动作模式" : project?.comicMode === "industrial" ? "工业模式" : "普通模式"}
-                                </span>
-                            </div>
-                            <div className="flex justify-between text-sm">
-                                <span className="text-muted-foreground">状态</span>
-                                <span className="font-medium">{project?.status}</span>
-                            </div>
-                        </CardContent>
-                    </Card>
+                                    {/* Negative Prompt */}
+                                    <div className="space-y-3">
+                                        <div className="flex items-center justify-between">
+                                            <label className="text-sm font-medium">负向提示词</label>
+                                            <Button
+                                                variant="ghost"
+                                                size="sm"
+                                                className="text-xs h-7 text-muted-foreground hover:text-foreground"
+                                                onClick={() => setGlobalNegativePrompt("text, speech bubbles, watermark, blurry, low quality, distorted, ugly, extra limbs, bad anatomy")}
+                                            >
+                                                填入推荐配置
+                                            </Button>
+                                        </div>
+                                        <textarea
+                                            placeholder="例如：text, speech bubbles, watermark, blurry..."
+                                            value={globalNegativePrompt}
+                                            onChange={(e) => setGlobalNegativePrompt(e.target.value)}
+                                            className="w-full min-h-[100px] p-4 rounded-lg border border-input bg-background text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all resize-y"
+                                        />
+                                        <p className="text-xs text-muted-foreground">
+                                            这些元素将被强制从生成结果中排除
+                                        </p>
+                                    </div>
+                                </CardContent>
+                            </Card>
 
-                    {/* Save Button */}
-                    <div className="flex justify-end">
-                        <Button onClick={handleSave} disabled={isSaving}>
-                            {isSaving ? (
-                                <>
-                                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                    保存中...
-                                </>
-                            ) : (
-                                <>
-                                    <Save className="mr-2 h-4 w-4" />
-                                    保存设置
-                                </>
-                            )}
-                        </Button>
+                            {/* Video Settings Card */}
+                            <Card className="border-0 shadow-sm bg-card/50 backdrop-blur-sm">
+                                <CardHeader className="pb-4">
+                                    <div className="flex items-center gap-2">
+                                        <Video className="h-5 w-5 text-primary" />
+                                        <CardTitle className="text-lg">视频设置</CardTitle>
+                                    </div>
+                                    <CardDescription>配置视频生成的默认参数</CardDescription>
+                                </CardHeader>
+                                <CardContent className="space-y-6">
+                                    {/* Aspect Ratio */}
+                                    <div className="space-y-3">
+                                        <label className="text-sm font-medium">画面比例</label>
+                                        <div className="grid grid-cols-3 gap-3">
+                                            {ASPECT_RATIOS.map((ratio) => {
+                                                const Icon = getAspectRatioIcon(ratio.value);
+                                                return (
+                                                    <button
+                                                        key={ratio.value}
+                                                        onClick={() => setAspectRatio(ratio.value)}
+                                                        className={`flex flex-col items-center gap-2 p-4 rounded-lg border-2 transition-all ${aspectRatio === ratio.value
+                                                            ? "border-primary bg-primary/5"
+                                                            : "border-transparent bg-muted/30 hover:bg-muted/50"
+                                                            }`}
+                                                    >
+                                                        <Icon className={`h-6 w-6 ${aspectRatio === ratio.value ? "text-primary" : "text-muted-foreground"}`} />
+                                                        <span className="text-sm font-medium">{ratio.value}</span>
+                                                        <span className="text-xs text-muted-foreground">{ratio.label}</span>
+                                                    </button>
+                                                );
+                                            })}
+                                        </div>
+                                    </div>
+
+                                    {/* Video Model */}
+                                    <div className="space-y-3">
+                                        <label className="text-sm font-medium">视频生成模型</label>
+                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                            {VIDEO_MODELS.map((model) => {
+                                                const Icon = model.icon;
+                                                return (
+                                                    <button
+                                                        key={model.value}
+                                                        onClick={() => setVideoModel(model.value)}
+                                                        className={`flex items-start gap-4 p-4 rounded-xl border-2 text-left transition-all ${videoModel === model.value
+                                                            ? "border-primary bg-primary/5"
+                                                            : "border-transparent bg-muted/30 hover:bg-muted/50"
+                                                            }`}
+                                                    >
+                                                        <div className={`p-2 rounded-lg ${videoModel === model.value ? "bg-primary/20" : "bg-muted"}`}>
+                                                            <Icon className={`h-5 w-5 ${videoModel === model.value ? "text-primary" : "text-muted-foreground"}`} />
+                                                        </div>
+                                                        <div className="flex-1 min-w-0">
+                                                            <div className="flex items-center gap-2">
+                                                                <span className="font-medium text-sm">{model.label}</span>
+                                                                <span className={`px-1.5 py-0.5 rounded text-[10px] font-medium ${videoModel === model.value
+                                                                    ? "bg-primary/20 text-primary"
+                                                                    : "bg-muted text-muted-foreground"
+                                                                    }`}>
+                                                                    {model.badge}
+                                                                </span>
+                                                            </div>
+                                                            <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
+                                                                {model.description}
+                                                            </p>
+                                                        </div>
+                                                    </button>
+                                                );
+                                            })}
+                                        </div>
+                                    </div>
+                                </CardContent>
+                            </Card>
+                        </div>
+
+                        {/* Right Column - Project Info Sidebar */}
+                        <div className="space-y-6">
+                            {/* Project Info Card */}
+                            <Card className="border-0 shadow-sm bg-card/50 backdrop-blur-sm">
+                                <CardHeader className="pb-4">
+                                    <div className="flex items-center gap-2">
+                                        <Info className="h-5 w-5 text-primary" />
+                                        <CardTitle className="text-lg">项目信息</CardTitle>
+                                    </div>
+                                </CardHeader>
+                                <CardContent className="space-y-4">
+                                    <div className="space-y-3">
+                                        <div className="flex justify-between items-center py-2 border-b border-border/50">
+                                            <span className="text-sm text-muted-foreground">项目名称</span>
+                                            <span className="text-sm font-medium">{project?.name || "-"}</span>
+                                        </div>
+                                        <div className="flex justify-between items-center py-2 border-b border-border/50">
+                                            <span className="text-sm text-muted-foreground">漫画模式</span>
+                                            <span className="text-sm font-medium">
+                                                {project?.comicMode === "action" ? "动作模式" : project?.comicMode === "industrial" ? "工业模式" : "普通模式"}
+                                            </span>
+                                        </div>
+                                        <div className="flex justify-between items-center py-2">
+                                            <span className="text-sm text-muted-foreground">项目状态</span>
+                                            <span className={`text-sm font-medium px-2 py-0.5 rounded-full ${project?.status === ProjectStatus.INIT ? "bg-yellow-500/10 text-yellow-600" :
+                                                project?.status === ProjectStatus.DONE ? "bg-green-500/10 text-green-600" :
+                                                    "bg-blue-500/10 text-blue-600"
+                                                }`}>
+                                                {project?.status || "-"}
+                                            </span>
+                                        </div>
+                                    </div>
+                                </CardContent>
+                            </Card>
+
+                            {/* Quick Actions Card */}
+                            <Card className="border-0 shadow-sm bg-card/50 backdrop-blur-sm">
+                                <CardHeader className="pb-4">
+                                    <CardTitle className="text-lg">快捷操作</CardTitle>
+                                </CardHeader>
+                                <CardContent className="space-y-2">
+                                    <Button
+                                        variant="outline"
+                                        className="w-full justify-start gap-2"
+                                        onClick={handleReset}
+                                        disabled={!hasChanges}
+                                    >
+                                        <RotateCcw className="h-4 w-4" />
+                                        重置更改
+                                    </Button>
+                                </CardContent>
+                            </Card>
+                        </div>
                     </div>
                 </div>
             </main>
+
+            {/* Sticky Save Bar */}
+            <div className="sticky bottom-0 border-t bg-background/95 backdrop-blur-sm">
+                <div className="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                        {hasChanges && (
+                            <span className="flex items-center gap-2 text-sm text-amber-600">
+                                <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
+                                有未保存的更改
+                            </span>
+                        )}
+                    </div>
+                    <Button
+                        onClick={handleSave}
+                        disabled={isSaving || !hasChanges}
+                        size="lg"
+                        className="min-w-[140px]"
+                    >
+                        {isSaving ? (
+                            <>
+                                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                保存中...
+                            </>
+                        ) : (
+                            <>
+                                <Save className="mr-2 h-4 w-4" />
+                                保存设置
+                            </>
+                        )}
+                    </Button>
+                </div>
+            </div>
         </div>
     );
 }
+

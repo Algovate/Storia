@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useMemo } from "react";
 import { CheckCircle2, XCircle, AlertCircle, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -95,14 +95,20 @@ export function useToast() {
         setToasts((prev) => prev.filter((t) => t.id !== id));
     }, []);
 
-    return {
+    const success = useCallback((message: string) => showToast(message, "success"), [showToast]);
+    const error = useCallback((message: string) => showToast(message, "error"), [showToast]);
+    const info = useCallback((message: string) => showToast(message, "info"), [showToast]);
+    const warning = useCallback((message: string) => showToast(message, "warning"), [showToast]);
+
+    // Return a stable object reference to prevent infinite loops when used in dependency arrays
+    return useMemo(() => ({
         toasts,
         showToast,
         removeToast,
-        success: useCallback((message: string) => showToast(message, "success"), [showToast]),
-        error: useCallback((message: string) => showToast(message, "error"), [showToast]),
-        info: useCallback((message: string) => showToast(message, "info"), [showToast]),
-        warning: useCallback((message: string) => showToast(message, "warning"), [showToast]),
-    };
+        success,
+        error,
+        info,
+        warning,
+    }), [toasts, showToast, removeToast, success, error, info, warning]);
 }
 
