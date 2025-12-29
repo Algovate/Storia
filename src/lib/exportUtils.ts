@@ -855,6 +855,8 @@ async function generateMixedAudioTrack(panels: PanelData[], projectId: string, w
     // 2. Process SFX
     if (spec.soundEffects && Array.isArray(spec.soundEffects)) {
       for (const sfx of spec.soundEffects) {
+        if (!sfx.trackId) continue;
+
         let filename = `${sfx.trackId}.mp3`;
         // Simple mapping based on our setup script
         if (sfx.trackId.startsWith('impact_')) filename = `sfx_${sfx.trackId.replace('impact_', '')}.mp3`;
