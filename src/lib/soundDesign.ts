@@ -189,6 +189,32 @@ export function findCharacterFromDialogue(
         if (character) return character;
     }
 
+    // 4. Reverse Contains match (e.g. Speaker "Young Pilot" matches Character "Pilot")
+    // Useful when story parser adds adjectives to speaker names
+    if (lowerSpeaker.length >= 2) {
+        // Sort characters by name length (descending) to match longest possible name first
+        // e.g. if we have "Pilot" and "Young Pilot", and speaker is "Young Pilot", we want "Young Pilot"
+        const sortedChars = [...characters].sort((a, b) => b.name.length - a.name.length);
+
+        for (const char of sortedChars) {
+            const charName = char.name.toLowerCase();
+            // Character name must be at least 2 chars to avoid matching single letters
+            if (charName.length >= 2 && lowerSpeaker.includes(charName)) {
+                return char;
+            }
+        }
+    }
+
+    // 5. Forward Contains match (e.g. Speaker "Pilot" matches Character "Young Pilot")
+    // Useful when dialogue uses a shorthand for the character
+    if (lowerSpeaker.length >= 2) {
+        // Here we might have multiple matches (e.g. "Pilot" matches "Young Pilot" and "Old Pilot")
+        // We'll return the first one found, which is better than nothing.
+        // Or we could prefer "Ends With" (e.g. "Young Pilot" ends with "Pilot")
+        const char = characters.find(c => c.name.toLowerCase().includes(lowerSpeaker));
+        if (char) return char;
+    }
+
     return null;
 }
 
@@ -210,68 +236,77 @@ export function determineVoiceConfig(
     textToSpeak: string | null,
     characters: CharacterWithReferenceImage[]
 ): { voiceConfig: VoiceConfig; emotion: string | null } {
-    // Priority 1: Use voice config from sound design spec
-    if (soundDesignSpec?.voiceLine?.voiceConfig) {
-        return {
-            voiceConfig: soundDesignSpec.voiceLine.voiceConfig,
-            emotion: soundDesignSpec.voiceLine.emotionOverride || panelEmotion,
-        };
-    }
+    // 1. Identify Target Character (Who is speaking?)
+    // Priority: Dialogue Text > Spec (if no text match)
+    const characterFromText = textToSpeak ? findCharacterFromDialogue(textToSpeak, characters) : null;
+    const characterFromSpec = soundDesignSpec?.voiceLine?.characterId
+        ? characters.find(c => c.id === soundDesignSpec.voiceLine!.characterId)
+        : null;
 
-    // Priority 2: Use provided voiceId
+    // The active character context for parameter recommendation
+    const activeCharacter = characterFromText || characterFromSpec;
+
+    // 2. Resolve Base Voice Configuration
+    let baseConfig: VoiceConfig;
+    let source: 'override' | 'spec' | 'character' | 'default';
+
     if (providedVoiceId) {
-        // Try to find character for intelligent parameter recommendation
-        let character = null;
-        if (soundDesignSpec?.voiceLine?.characterId) {
-            character = characters.find(c => c.id === soundDesignSpec.voiceLine!.characterId);
+        // Priority 1: Manual Override
+        baseConfig = { voiceId: providedVoiceId };
+        source = 'override';
+    } else if (soundDesignSpec?.voiceLine?.voiceConfig &&
+        (!characterFromText || soundDesignSpec.voiceLine.characterId === characterFromText.id)) {
+        // Priority 2: Sound Design Spec
+        // Only use spec if it matches the text-detected character (or if no character was detected in text)
+        // This prevents stale specs from overriding fresh dialogue parsing
+        baseConfig = soundDesignSpec.voiceLine.voiceConfig;
+        source = 'spec';
+    } else if (activeCharacter?.voiceConfig) {
+        // Priority 3: Character Default Config
+        try {
+            // Prisma returns string, need to parse
+            baseConfig = typeof activeCharacter.voiceConfig === 'string'
+                ? JSON.parse(activeCharacter.voiceConfig)
+                : activeCharacter.voiceConfig;
+            source = 'character';
+        } catch {
+            console.warn("Invalid voiceConfig JSON for character", activeCharacter.id);
+            // Need to transform character first because getVoiceNameForCharacter expects Domain Character
+            const transformed = transformCharacter(activeCharacter as any);
+            baseConfig = { voiceId: getVoiceNameForCharacter(transformed) };
+            source = 'character';
         }
-        if (!character && textToSpeak) {
-            character = findCharacterFromDialogue(textToSpeak, characters);
-        }
-
-        const baseConfig: VoiceConfig = { voiceId: providedVoiceId };
-
-        // If character found, use intelligent recommendation for missing parameters
-        if (character) {
-            const transformedCharacter = transformCharacter(character);
-            const sceneMood = soundDesignSpec?.bgm?.mood || null;
-            return {
-                voiceConfig: recommendVoiceParameters(transformedCharacter, baseConfig, sceneMood),
-                emotion: panelEmotion,
-            };
-        }
-
-        // If no character found, use provided voiceId as-is
-        return {
-            voiceConfig: baseConfig,
-            emotion: panelEmotion,
-        };
+    } else if (activeCharacter) {
+        // Priority 4: Character Found (derive default name)
+        const transformed = transformCharacter(activeCharacter as any);
+        baseConfig = { voiceId: getVoiceNameForCharacter(transformed) };
+        source = 'character';
+    } else {
+        // Priority 5: System Default
+        baseConfig = { voiceId: "Puck" };
+        source = 'default';
     }
 
-    // Priority 3: Try to detect character from soundDesignSpec or dialogue
-    let character = null;
+    // 3. Determine Emotion
+    // Spec overrides panel emotion ONLY if the source was 'spec' (explicit design)
+    // Otherwise fallback to panel emotion
+    const specEmotion = soundDesignSpec?.voiceLine?.emotionOverride;
+    const emotion = (source === 'spec' && specEmotion) ? specEmotion : (panelEmotion || null);
 
-    if (soundDesignSpec?.voiceLine?.characterId) {
-        character = characters.find(c => c.id === soundDesignSpec.voiceLine!.characterId);
+    // 4. Enhance with Parameter Recommendations
+    // Only possible if we have a character profile to base usage on
+    let finalConfig = baseConfig;
+    if (activeCharacter) {
+        const sceneMood = soundDesignSpec?.bgm?.mood || null;
+        // Ensure character object matches structure expected by recommendation engine
+        // (Transformation handles inconsistent Prisma return types if needed)
+        const transformedCharacter = transformCharacter(activeCharacter as any);
+        finalConfig = recommendVoiceParameters(transformedCharacter, baseConfig, sceneMood);
     }
 
-    if (!character && textToSpeak) {
-        character = findCharacterFromDialogue(textToSpeak, characters);
-    }
-
-    if (character) {
-        // Character already includes referenceImage from the query
-        const transformedCharacter = transformCharacter(character);
-        return {
-            voiceConfig: getEffectiveVoiceConfig(transformedCharacter, soundDesignSpec),
-            emotion: soundDesignSpec?.voiceLine?.emotionOverride || panelEmotion,
-        };
-    }
-
-    // Priority 4: Fallback to default
     return {
-        voiceConfig: { voiceId: "Puck" },
-        emotion: panelEmotion,
+        voiceConfig: finalConfig,
+        emotion
     };
 }
 

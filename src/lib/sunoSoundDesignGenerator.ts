@@ -64,7 +64,7 @@ async function generateAudioAndCreateTasks(
     metadata: Record<string, unknown>
 ): Promise<GenerationTask[]> {
     const tasks: GenerationTask[] = [];
-    
+
     try {
         const results = await suno.generate(prompt, true, {
             model: SUNO_MODEL,
@@ -120,6 +120,7 @@ export async function generateFromSoundDesignSpec(
     const projectStyle = extractProjectAudioStyle(panel.project);
     const sceneMood = panel.scene?.mood || null;
     const tasks: GenerationTask[] = [];
+    let hasUpdates = false;
 
     // Generate BGM if needed
     if (spec.bgm && spec.bgm.action === 'start' && !spec.bgm.trackId) {
@@ -138,13 +139,19 @@ export async function generateFromSoundDesignSpec(
             }
         );
         tasks.push(...bgmTasks);
+
+        // Update spec with the generated trackId
+        if (bgmTasks.length > 0 && bgmTasks[0].trackId) {
+            spec.bgm.trackId = bgmTasks[0].trackId;
+            hasUpdates = true;
+        }
     }
 
     // Generate SFX for each sound effect without trackId
     if (spec.soundEffects && Array.isArray(spec.soundEffects)) {
         for (const sfx of spec.soundEffects) {
             if (sfx.trackId || !sfx.type) continue;
-            
+
             const trigger: SoundEffectTrigger = sfx;
             const prompt = buildSFXPrompt(trigger, projectStyle);
             const sfxTasks = await generateAudioAndCreateTasks(
@@ -160,7 +167,23 @@ export async function generateFromSoundDesignSpec(
                 }
             );
             tasks.push(...sfxTasks);
+
+            // Update spec with the generated trackId
+            if (sfxTasks.length > 0 && sfxTasks[0].trackId) {
+                sfx.trackId = sfxTasks[0].trackId;
+                hasUpdates = true;
+            }
         }
+    }
+
+    // Save updated spec to DB if changes occurred
+    if (hasUpdates) {
+        await prisma.panel.update({
+            where: { id: panel.id },
+            data: {
+                soundDesignSpec: JSON.stringify(spec)
+            }
+        });
     }
 
     return {

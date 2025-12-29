@@ -1,7 +1,6 @@
 import { NextRequest } from "next/server";
 import prisma from "@/lib/db";
 import { generateSpeech } from "@/lib/audio";
-import { VOICES } from "@/lib/voiceConstants";
 import { getProjectId, handleApiError, successResponse, notFoundResponse, badRequestResponse } from "@/lib/apiUtils";
 import { validateSpeakableText } from "@/lib/ttsUtils";
 import { VoiceConfig } from "@/types/project";
@@ -13,6 +12,7 @@ import {
 } from "@/lib/soundDesign";
 import { recommendNarrationVoiceConfig } from "@/lib/narrationRecommendation";
 import { getTTSAdapter, type TTSEngine, VOLCENGINE_VOICES, DEFAULT_VOLCENGINE_VOICE } from "@/lib/ttsAdapters";
+import { isValidVoiceId } from "@/lib/voiceUtils";
 import { z } from "zod";
 import path from "path";
 import fs from "fs";
@@ -113,6 +113,10 @@ export async function POST(
             return badRequestResponse(validation.reason || "无法生成语音");
         }
 
+        // Strip character name from text if present (e.g. "Driver: Hello" -> "Hello")
+        // Matches "Name: " or "Name：" at start of string
+        const cleanTextToSpeak = textToSpeak?.replace(/^[^:：]+[:：]\s*/, "") || textToSpeak;
+
         // Parse sound design spec
         const soundDesignSpec = parseSoundDesignSpec(panel.soundDesignSpec);
 
@@ -163,8 +167,9 @@ export async function POST(
         // Transform characters for multi-speaker support
         const transformedCharacters = panel.project.characters.map(transformCharacter);
 
-        // Validate voice ID exists
-        if (!VOICES.some(v => v.id === selectedVoiceConfig.voiceId)) {
+        // Validate voice ID exists using centralized validator
+        if (!isValidVoiceId(selectedVoiceConfig.voiceId)) {
+            console.warn(`Invalid voice ID: ${selectedVoiceConfig.voiceId}, defaulting to Puck`);
             selectedVoiceConfig.voiceId = "Puck";
         }
 
@@ -177,7 +182,7 @@ export async function POST(
                 projectId,
                 panelId: panelId,
                 type: 'AUDIO_GENERATION',
-                externalId: `audio-${Date.now()}`,
+                externalId: `audio - ${Date.now()} `,
                 model: ttsEngine === "volcengine" ? "volcengine-tts" : "gemini-tts",
                 status: 'RUNNING', // Start as running
                 metadata: JSON.stringify({
@@ -209,7 +214,7 @@ export async function POST(
             else if (selectedVoiceConfig.speed === "slow") speed = 0.8;
 
             const result = await adapter.generateSpeech({
-                text: textToSpeak!,
+                text: cleanTextToSpeak!, // Use clean text
                 voiceId: volcVoiceId,
                 emotion: emotion || undefined,
                 speed,
@@ -222,13 +227,13 @@ export async function POST(
             }
             const fullPath = path.join(fullOutputDir, filename);
             fs.writeFileSync(fullPath, result.audioData);
-            audioUrl = `/${outputDir.replace("public/", "")}/${filename}`;
+            audioUrl = `/ ${outputDir.replace("public/", "")}/${filename}`;
 
             console.log(`[Volcengine TTS] Audio saved: ${audioUrl}`);
         } else {
             // Use existing Gemini TTS (default fallback)
             audioUrl = await generateSpeech(
-                textToSpeak!,
+                cleanTextToSpeak!, // Use clean text
                 selectedVoiceConfig,
                 filename,
                 outputDir,

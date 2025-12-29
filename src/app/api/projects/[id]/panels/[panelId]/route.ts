@@ -1,6 +1,5 @@
 import { NextRequest } from "next/server";
 import prisma from "@/lib/db";
-import { CAMERA_TYPES, EMOTIONS } from "@/lib/constants";
 import { z } from "zod";
 import {
     getRouteParams,
@@ -10,22 +9,33 @@ import {
     noContentResponse,
 } from "@/lib/apiUtils";
 
-const cameraTypeValues = CAMERA_TYPES.map((type) => type.value);
-const emotionValues = EMOTIONS.map((emotion) => emotion.value);
+
 
 const updatePanelSchema = z.object({
     action: z.string().optional(),
-    emotion: z.enum(emotionValues as [string, ...string[]]).optional(),
-    cameraType: z.enum(cameraTypeValues as [string, ...string[]]).optional(),
-    cameraAngle: z.enum(["eye-level", "high-angle", "low-angle", "dutch", "bird-eye", "worm-eye"]).optional().nullable(),
-    rhythmTag: z.enum(["slow", "normal", "fast", "dramatic", "pause"]).optional().nullable(),
-    dialogue: z.string().optional(),
+    emotion: z.preprocess(
+        (val) => (val === "" ? null : val),
+        z.string().optional().nullable()
+    ),
+    cameraType: z.preprocess(
+        (val) => (val === "" ? null : val),
+        z.string().optional().nullable()
+    ),
+    cameraAngle: z.preprocess(
+        (val) => (val === "" ? null : val),
+        z.string().optional().nullable()
+    ),
+    rhythmTag: z.preprocess(
+        (val) => (val === "" ? null : val),
+        z.string().optional().nullable()
+    ),
+    dialogue: z.string().optional().nullable(),
     order: z.number().optional(),
     // Video config fields
-    videoDuration: z.number().optional(),
-    cameraMotion: z.string().optional(),
-    transitionType: z.string().optional(),
-    bgmMood: z.string().optional(),
+    videoDuration: z.number().optional().nullable(),
+    cameraMotion: z.string().optional().nullable(),
+    transitionType: z.string().optional().nullable(),
+    bgmMood: z.string().optional().nullable(),
     // Sound Design
     soundDesignSpec: z.string().optional().nullable(),
     // Timeline Control (PRD 6.2)
@@ -83,6 +93,7 @@ export async function PATCH(
     try {
         const { id: projectId, panelId } = await getRouteParams(params);
         const body = await request.json();
+
         const validatedData = updatePanelSchema.parse(body);
 
         const result = await prisma.panel.updateMany({

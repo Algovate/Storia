@@ -254,24 +254,8 @@ export function EditTab({
                     </Button>
                 )}
             </div>
-            {/* Save Button (Conditional) - Floats above action bar */}
-            {hasUnsavedChanges && (
-                <div className="absolute bottom-16 left-4 right-4 animate-in slide-in-from-bottom-2 fade-in duration-300 pointer-events-none">
-                    <Button
-                        onClick={onSavePanel}
-                        disabled={isSaving}
-                        size="sm"
-                        className="w-full shadow-lg bg-green-600 hover:bg-green-700 text-white pointer-events-auto rounded-xl"
-                    >
-                        {isSaving ? (
-                            <Loader2 className="h-3.5 w-3.5 mr-2 animate-spin" />
-                        ) : (
-                            <Save className="h-3.5 w-3.5 mr-2" />
-                        )}
-                        保存更改
-                    </Button>
-                </div>
-            )}
+            {/* Save Button has been moved to PanelDetailTabs.tsx */}
+
 
             {/* Bottom spacer for floating bars */}
             <div className="h-12" />

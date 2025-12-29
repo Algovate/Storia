@@ -1,7 +1,7 @@
 import { useState } from "react";
 import Image from "next/image";
 import { Button, Badge } from "@/components/ui";
-import { Loader2, Check, Wand2, Star, ChevronDown, ChevronUp, Edit2, Eye, Mic, Users, Palette, User, Sparkles } from "lucide-react";
+import { Loader2, Check, Wand2, ChevronDown, ChevronUp, Edit2, Eye, Mic, Palette, User, Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Character, VoiceConfig } from "@/types/project";
 import { VOICES } from "@/config/voice";

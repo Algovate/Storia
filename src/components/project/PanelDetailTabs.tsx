@@ -442,6 +442,40 @@ export function PanelDetailTabs({
                     </div>
                 )}
             </div>
-        </div>
+
+            {/* Global Save Button - Floats above content */}
+            {hasUnsavedChanges && (
+                <div className="absolute bottom-6 left-1/2 -translate-x-1/2 z-50 animate-in slide-in-from-bottom-2 fade-in duration-300 pointer-events-none">
+                    <Button
+                        onClick={onSavePanel}
+                        disabled={isSaving}
+                        size="sm"
+                        className="shadow-lg bg-green-600 hover:bg-green-700 text-white pointer-events-auto rounded-full px-6 h-10 shadow-green-900/20"
+                    >
+                        {isSaving ? (
+                            <Loader2 className="h-3.5 w-3.5 mr-2 animate-spin" />
+                        ) : (
+                            // Use a simple Save icon or text
+                            <svg
+                                xmlns="http://www.w3.org/2000/svg"
+                                width="16"
+                                height="16"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="2"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                className="mr-2"
+                            >
+                                <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
+                                <polyline points="17 21 17 13 7 13 7 21" />
+                                <polyline points="7 3 7 8 15 8" />
+                            </svg>
+                        )}
+                        保存更改
+                    </Button>
+                </div>
+            )}        </div>
     );
 }
