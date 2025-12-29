@@ -1,11 +1,14 @@
 import { useState } from "react";
 import Image from "next/image";
 import { Button, Badge } from "@/components/ui";
-import { Loader2, Check, Wand2, Star, ChevronDown, ChevronUp, Edit2, Eye, Mic, Users } from "lucide-react";
+import { Loader2, Check, Wand2, Star, ChevronDown, ChevronUp, Edit2, Eye, Mic, Users, Palette, User, Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Character, VoiceConfig } from "@/types/project";
 import { VOICES } from "@/config/voice";
 import { CharacterEditForm } from "./CharacterEditForm";
+import { AttributeTag } from "./components/AttributeTag";
+import { DetailGroup } from "./components/DetailGroup";
+import { DetailItem } from "./components/DetailItem";
 
 interface CharacterCardProps {
     character: Character;
@@ -87,8 +90,9 @@ export function CharacterCard({
             className={cn(
                 "relative rounded-xl overflow-hidden border transition-all duration-300",
                 "bg-card hover:shadow-lg",
-                isConfirmed && "ring-2 ring-green-500/30 border-green-500/50",
-                isExpanded && "shadow-xl"
+                isConfirmed && "ring-1 ring-green-500/50 border-green-500/50 bg-green-50/5 dark:bg-green-900/10",
+                isExpanded && "shadow-xl ring-1 ring-primary/20",
+                "group"
             )}
         >
             {/* Collapsed Header */}
@@ -97,7 +101,7 @@ export function CharacterCard({
                 onClick={onToggleExpand}
             >
                 {/* Thumbnail */}
-                <div className="relative h-14 w-14 rounded-lg overflow-hidden shrink-0 border bg-muted/50">
+                <div className="relative h-14 w-14 rounded-full overflow-hidden shrink-0 border bg-muted/50 shadow-sm ring-2 ring-background group-hover:scale-105 transition-transform duration-300">
                     {hasImage && character.referenceImage?.thumbnailUrl ? (
                         <Image
                             src={character.referenceImage.thumbnailUrl}
@@ -107,75 +111,81 @@ export function CharacterCard({
                             sizes="56px"
                         />
                     ) : (
-                        <div className="absolute inset-0 flex items-center justify-center">
+                        <div className="absolute inset-0 flex items-center justify-center bg-muted/30">
                             {isGenerating ? (
-                                <Loader2 className="h-4 w-4 animate-spin text-primary" />
+                                <Loader2 className="h-5 w-5 animate-spin text-primary" />
                             ) : (
-                                <Users className="h-5 w-5 text-muted-foreground/30" />
+                                <User className="h-6 w-6 text-muted-foreground/20" />
                             )}
                         </div>
                     )}
                     {/* Status indicator */}
                     {isConfirmed && (
-                        <div className="absolute -top-1 -right-1 h-4 w-4 rounded-full bg-green-500 flex items-center justify-center border-2 border-card">
+                        <div className="absolute bottom-0 right-0 h-4 w-4 rounded-full bg-green-500 flex items-center justify-center border-[1.5px] border-white dark:border-zinc-900 shadow-sm">
                             <Check className="h-2.5 w-2.5 text-white" />
                         </div>
                     )}
                     {hasImage && !isConfirmed && (
-                        <div className="absolute -top-1 -right-1 h-3 w-3 rounded-full bg-yellow-500 animate-pulse border-2 border-card" />
+                        <div className="absolute bottom-0 right-0 h-4 w-4 rounded-full bg-amber-400 flex items-center justify-center border-[1.5px] border-white dark:border-zinc-900 animate-pulse shadow-sm" />
                     )}
                 </div>
 
                 {/* Info */}
-                <div className="flex-1 min-w-0">
+                <div className="flex-1 min-w-0 flex flex-col justify-center gap-1.5">
                     <div className="flex items-center gap-2">
-                        <h4 className="font-semibold text-sm truncate">{character.name}</h4>
+                        <h4 className="font-bold text-sm truncate text-foreground/90">{character.name}</h4>
                         {character.isMain && (
-                            <Badge variant="secondary" className="h-4 px-1.5 text-[9px] bg-yellow-500/10 text-yellow-600 border-yellow-500/30">
-                                <Star className="h-2.5 w-2.5 mr-0.5" />
-                                主角
-                            </Badge>
-                        )}
-                        {(character.voiceConfig?.voiceId || character.voiceId) && (
-                            <Badge variant="secondary" className="h-4 px-1.5 text-[9px] bg-purple-500/10 text-purple-600 border-purple-500/30">
-                                <Mic className="h-2.5 w-2.5 mr-0.5" />
-                                {VOICES.find(v => v.id === (character.voiceConfig?.voiceId || character.voiceId))?.name || (character.voiceConfig?.voiceId || character.voiceId)}
+                            <Badge variant="secondary" className="h-4 px-1 text-[9px] uppercase font-bold tracking-wider bg-amber-500/10 text-amber-600 border-amber-200 dark:border-amber-800">
+                                PROTAGONIST
                             </Badge>
                         )}
                     </div>
-                    <p className="text-xs text-muted-foreground truncate mt-0.5">
-                        {character.description || "暂无描述"}
-                    </p>
+
+                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                        {(character.voiceConfig?.voiceId || character.voiceId) && (
+                            <div className="flex items-center gap-1 text-purple-600/80 bg-purple-500/5 px-1.5 py-0.5 rounded-full border border-purple-500/10">
+                                <Mic className="h-2.5 w-2.5" />
+                                <span className="font-semibold text-[9px]">
+                                    {VOICES.find(v => v.id === (character.voiceConfig?.voiceId || character.voiceId))?.name || (character.voiceConfig?.voiceId || character.voiceId)}
+                                </span>
+                            </div>
+                        )}
+                        <span className="truncate opacity-70 text-[11px]">
+                            {character.description || "No description provided"}
+                        </span>
+                    </div>
                 </div>
 
                 {/* Actions */}
-                <div className="flex items-center gap-1 shrink-0">
+                <div className="flex items-center gap-1 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
                     <Button
                         size="icon"
                         variant="ghost"
-                        className="h-7 w-7"
+                        className="h-8 w-8 rounded-full hover:bg-muted"
                         onClick={(e) => {
                             e.stopPropagation();
                             onGenerate();
                         }}
                         disabled={isGenerating}
-                        title={hasImage ? "重新生成" : "生成头像"}
+                        title={hasImage ? "Regenerate Appearance" : "Generate Appearance"}
                     >
-                        {isGenerating ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Wand2 className="h-3.5 w-3.5" />}
+                        {isGenerating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Wand2 className="h-4 w-4" />}
                     </Button>
                     {hasImage && !isConfirmed && (
                         <Button
                             size="icon"
-                            className="h-7 w-7 bg-green-600 hover:bg-green-700 text-white"
+                            variant="ghost"
+                            className="h-8 w-8 rounded-full hover:bg-green-100 text-green-600"
                             onClick={(e) => {
                                 e.stopPropagation();
                                 onConfirm();
                             }}
-                            title="确认设定"
+                            title="Confirm Selection"
                         >
-                            <Check className="h-3.5 w-3.5" />
+                            <Check className="h-4 w-4" />
                         </Button>
                     )}
+                    <div className="w-px h-4 bg-border/50 mx-1"></div>
                     {isExpanded ? (
                         <ChevronUp className="h-4 w-4 text-muted-foreground" />
                     ) : (
@@ -186,23 +196,30 @@ export function CharacterCard({
 
             {/* Expanded Content */}
             {isExpanded && (
-                <div className="border-t p-4 space-y-4 animate-in slide-in-from-top-2 duration-200">
-                    {/* Full Reference Image */}
+                <div className="border-t p-4 space-y-6 animate-in slide-in-from-top-2 duration-300 bg-muted/10">
+                    {/* Full Reference Image (Large) */}
                     {hasImage && character.referenceImage?.imageUrl && (
                         <div
-                            className="relative aspect-square rounded-lg overflow-hidden bg-muted cursor-pointer hover:opacity-90 transition-opacity"
+                            className="relative w-full aspect-video rounded-xl overflow-hidden bg-muted cursor-zoom-in group/image shadow-sm ring-1 ring-border/50"
                             onClick={onImageClick}
                         >
                             <Image
                                 src={character.referenceImage.imageUrl}
                                 alt={character.name}
                                 fill
-                                className="object-cover"
-                                sizes="300px"
+                                className="object-cover group-hover/image:scale-105 transition-transform duration-700"
+                                sizes="(max-width: 360px) 100vw, 360px"
                             />
-                            <div className="absolute inset-0 flex items-center justify-center bg-black/0 hover:bg-black/30 transition-colors">
-                                <Eye className="h-8 w-8 text-white opacity-0 hover:opacity-100 transition-opacity" />
+                            <div className="absolute inset-0 flex items-center justify-center bg-black/0 group-hover/image:bg-black/20 transition-all duration-300">
+                                <Eye className="h-8 w-8 text-white/0 group-hover/image:text-white/100 scale-90 group-hover/image:scale-100 transition-all duration-300 drop-shadow-md" />
                             </div>
+
+                            {/* Floating Stats */}
+                            {isConfirmed && (
+                                <div className="absolute top-3 right-3 bg-green-500/90 backdrop-blur-sm text-white text-[10px] px-2.5 py-1 rounded-full font-bold shadow-sm flex items-center gap-1.5 border border-white/20">
+                                    <Check className="h-3 w-3" /> CONFIRMED
+                                </div>
+                            )}
                         </div>
                     )}
 
@@ -216,86 +233,87 @@ export function CharacterCard({
                             ttsModel={rest.ttsModel}
                         />
                     ) : (
-                        <div className="space-y-3">
-                            {character.description && (
-                                <div>
-                                    <label className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">简介</label>
-                                    <p className="text-sm text-foreground mt-1">{character.description}</p>
-                                </div>
-                            )}
-                            {character.appearance && (
-                                <div>
-                                    <label className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">外貌</label>
-                                    <p className="text-sm text-foreground mt-1">{character.appearance}</p>
-                                </div>
-                            )}
-                            {character.clothing && (
-                                <div>
-                                    <label className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">服装</label>
-                                    <p className="text-sm text-foreground mt-1">{character.clothing}</p>
-                                </div>
-                            )}
-                            {character.colors && (
-                                <div>
-                                    <label className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">配色</label>
-                                    <p className="text-sm text-foreground mt-1">{character.colors}</p>
-                                </div>
-                            )}
-                            {character.gender && (
-                                <div>
-                                    <label className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">性别</label>
-                                    <p className="text-sm text-foreground mt-1">
-                                        {character.gender === 'male' ? '男' : character.gender === 'female' ? '女' : '其他'}
-                                    </p>
-                                </div>
-                            )}
-                            {character.ageRange && (
-                                <div>
-                                    <label className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">年龄感</label>
-                                    <p className="text-sm text-foreground mt-1">
-                                        {character.ageRange === 'child' ? '儿童' :
-                                            character.ageRange === 'teen' ? '青少年' :
-                                                character.ageRange === 'adult' ? '成人' :
-                                                    character.ageRange === 'elder' ? '老年' : character.ageRange}
-                                    </p>
-                                </div>
-                            )}
+                        <div className="space-y-6">
+                            {/* Quick Stats Row */}
+                            <div className="flex flex-wrap gap-2 pb-2 border-b border-border/40">
+                                <AttributeTag icon={User} label="Gender" value={character.gender === 'male' ? 'Male' : character.gender === 'female' ? 'Female' : character.gender} />
+                                <AttributeTag icon={Sparkles} label="Age" value={character.ageRange} />
+                            </div>
+
+                            {/* Main Descriptions */}
+                            <div className="space-y-4">
+                                <DetailGroup icon={Palette} title="Visual Appearance">
+                                    <div className="grid grid-cols-1 gap-3">
+                                        <DetailItem label="Physical Traits" content={character.appearance} />
+                                        <DetailItem label="Outfit" content={character.clothing} />
+                                        <DetailItem label="Color Palette" content={character.colors} />
+                                    </div>
+                                </DetailGroup>
+
+                                <DetailGroup icon={Sparkles} title="Personality & Background">
+                                    <div className="space-y-2">
+                                        <DetailItem label="Core Personality" content={character.personality} />
+                                        <DetailItem label="Background Story" content={character.description} />
+                                    </div>
+                                </DetailGroup>
+                            </div>
+
+                            {/* Voice Section */}
                             {(character.voiceConfig?.voiceId || character.voiceId) && (
-                                <div>
-                                    <label className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">配音</label>
-                                    <div className="text-sm text-foreground mt-1 space-y-1">
-                                        <p>
-                                            {VOICES.find(v => v.id === (character.voiceConfig?.voiceId || character.voiceId))?.name || (character.voiceConfig?.voiceId || character.voiceId)}
-                                            {VOICES.find(v => v.id === (character.voiceConfig?.voiceId || character.voiceId))?.gender === 'male' ? ' (男)' : ' (女)'}
-                                        </p>
-                                        {character.voiceConfig && (
-                                            <div className="text-xs text-muted-foreground space-y-0.5">
-                                                {character.voiceConfig.timbre && (
-                                                    <p>音色: {character.voiceConfig.timbre === 'light' ? '轻' : '厚'}</p>
-                                                )}
-                                                {character.voiceConfig.speed && (
-                                                    <p>语速: {character.voiceConfig.speed === 'slow' ? '慢' : character.voiceConfig.speed === 'fast' ? '快' : '中'}</p>
-                                                )}
-                                                {character.voiceConfig.emotionVariation && (
-                                                    <p>支持情绪变化</p>
-                                                )}
-                                                {character.voiceConfig.speechHabits && (
-                                                    <p>说话习惯: {character.voiceConfig.speechHabits}</p>
-                                                )}
+                                <div className="bg-gradient-to-br from-purple-500/5 to-indigo-500/5 rounded-xl p-3 border border-purple-500/10 space-y-3 relative overflow-hidden">
+                                    <div className="absolute top-0 right-0 w-16 h-16 bg-purple-500/5 rounded-bl-3xl -mr-4 -mt-4"></div>
+
+                                    <div className="flex items-center gap-2 text-xs font-bold text-purple-700/80 dark:text-purple-300">
+                                        <Mic className="h-3.5 w-3.5" />
+                                        <span>VOICE MODEL</span>
+                                    </div>
+
+                                    <div className="grid grid-cols-2 gap-y-3 gap-x-4 text-[11px]">
+                                        <div className="flex flex-col gap-0.5">
+                                            <span className="opacity-50 uppercase tracking-wider text-[9px] font-semibold">Voice Actor</span>
+                                            <span className="font-medium text-foreground">
+                                                {VOICES.find(v => v.id === (character.voiceConfig?.voiceId || character.voiceId))?.name || (character.voiceConfig?.voiceId || character.voiceId)}
+                                            </span>
+                                        </div>
+                                        {character.voiceConfig?.timbre && (
+                                            <div className="flex flex-col gap-0.5">
+                                                <span className="opacity-50 uppercase tracking-wider text-[9px] font-semibold">Timbre</span>
+                                                <span className="font-medium text-foreground capitalize">{character.voiceConfig.timbre}</span>
+                                            </div>
+                                        )}
+                                        {character.voiceConfig?.speed && (
+                                            <div className="flex flex-col gap-0.5">
+                                                <span className="opacity-50 uppercase tracking-wider text-[9px] font-semibold">Speed</span>
+                                                <span className="font-medium text-foreground capitalize">{character.voiceConfig.speed}</span>
+                                            </div>
+                                        )}
+                                        {character.voiceConfig?.emotionVariation && (
+                                            <div className="flex flex-col gap-0.5">
+                                                <span className="opacity-50 uppercase tracking-wider text-[9px] font-semibold">Dynamics</span>
+                                                <span className="font-medium text-foreground">Enabled</span>
                                             </div>
                                         )}
                                     </div>
+
+                                    {character.voiceConfig?.speechHabits && (
+                                        <div className="pt-2 border-t border-purple-500/10 mt-1">
+                                            <p className="text-[10px] text-purple-800/70 dark:text-purple-300/70 italic px-1 leading-relaxed">
+                                                &ldquo;{character.voiceConfig.speechHabits}&rdquo;
+                                            </p>
+                                        </div>
+                                    )}
                                 </div>
                             )}
+
                             {onUpdate && (
                                 <Button
                                     size="sm"
                                     variant="outline"
-                                    className="w-full mt-2"
+                                    className="w-full h-9 text-xs font-medium border-dashed hover:border-solid hover:bg-muted/50 transition-all"
                                     onClick={() => setIsEditing(true)}
                                 >
-                                    <Edit2 className="h-3.5 w-3.5 mr-1.5" />
-                                    编辑角色信息
+                                    <Edit2 className="h-3.5 w-3.5 mr-2 opacity-50" />
+                                    Edit Character Profile
                                 </Button>
                             )}
                         </div>
@@ -305,3 +323,5 @@ export function CharacterCard({
         </div>
     );
 }
+
+

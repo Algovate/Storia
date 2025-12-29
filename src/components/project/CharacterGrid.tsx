@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui";
-import { Loader2, Check, Zap } from "lucide-react";
+import { Loader2, Check, Zap, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Character } from "@/types/project";
 import { CharacterCard } from "./character/CharacterCard";
@@ -48,53 +48,64 @@ export function CharacterGrid({
     return (
         <div className="space-y-3">
             {/* Header with stats and actions */}
-            <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                    <span className="text-xs font-semibold text-foreground">角色列表</span>
-                    <span className={cn(
-                        "text-[10px] px-1.5 py-0.5 rounded-full font-medium",
-                        allConfirmed
-                            ? "bg-green-500/10 text-green-600"
-                            : "bg-muted text-muted-foreground"
-                    )}>
-                        {confirmedCount} / {characters.length} 已确认
-                    </span>
+            <div className="flex items-center justify-between pb-2 border-b border-border/40">
+                <div className="flex items-center gap-3">
+                    <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
+                        <span className="bg-primary/10 text-primary p-1 rounded-md">
+                            <Users className="w-3.5 h-3.5" />
+                        </span>
+                        Cast & Characters
+                    </h3>
+
+                    <div className="h-4 w-px bg-border/60 mx-1"></div>
+
+                    <div className="flex items-center gap-1.5 bg-muted/50 px-2 py-1 rounded-full border border-border/50">
+                        <div className={cn(
+                            "w-1.5 h-1.5 rounded-full animate-pulse",
+                            allConfirmed ? "bg-green-500" : "bg-primary"
+                        )}></div>
+                        <span className="text-[10px] font-medium text-muted-foreground">
+                            {confirmedCount} / {characters.length} Ready
+                        </span>
+                    </div>
                 </div>
 
                 <div className="flex gap-1">
                     <Button
                         variant="ghost"
                         size="sm"
-                        className="h-6 px-2 text-xs gap-1"
+                        className="h-7 px-2.5 text-xs gap-1.5 text-muted-foreground hover:text-foreground hover:bg-muted/80 transition-colors"
                         onClick={onBatchGenerate}
                         disabled={isBatchGenerating || allHaveImages}
-                        title="批量生成"
+                        title="Generate Sketches for All"
                     >
-                        {isBatchGenerating ? <Loader2 className="h-3 w-3 animate-spin" /> : <Zap className="h-3 w-3" />}
-                        生成
+                        {isBatchGenerating ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Zap className="h-3.5 w-3.5" />}
+                        <span className="hidden sm:inline">Generate All</span>
                     </Button>
                     <Button
                         variant="ghost"
                         size="sm"
-                        className="h-6 px-2 text-xs gap-1"
+                        className={cn(
+                            "h-7 px-2.5 text-xs gap-1.5 transition-colors",
+                            hasAnyImage && !allConfirmed
+                                ? "text-green-600 bg-green-500/10 hover:bg-green-500/20 hover:text-green-700"
+                                : "text-muted-foreground hover:text-foreground hover:bg-muted/80"
+                        )}
                         onClick={onBatchConfirm}
                         disabled={!hasAnyImage || allConfirmed}
-                        title="批量确认"
+                        title="Confirm All Available"
                     >
-                        <Check className="h-3 w-3" />
-                        确认
+                        <Check className="h-3.5 w-3.5" />
+                        <span className="hidden sm:inline">Confirm All</span>
                     </Button>
                 </div>
             </div>
 
             {/* Progress bar */}
-            {characters.length > 0 && (
-                <div className="h-1 bg-muted rounded-full overflow-hidden">
+            {characters.length > 0 && !allConfirmed && (
+                <div className="h-0.5 w-full bg-muted overflow-hidden rounded-full">
                     <div
-                        className={cn(
-                            "h-full transition-all duration-500 rounded-full",
-                            allConfirmed ? "bg-green-500" : "bg-primary"
-                        )}
+                        className="h-full bg-primary/50 transition-all duration-700 ease-out"
                         style={{ width: `${(confirmedCount / characters.length) * 100}%` }}
                     />
                 </div>
