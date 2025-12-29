@@ -1001,6 +1001,9 @@ export default function PanelsPage({ params }: PanelsPageProps) {
             // For images, polling will handle the rest. Just show a start message.
             toastRef.current.success(`已开始生成 ${targetPanels.length} 个分镜图片`);
             setTaskLastUpdate(Date.now());
+            // Reset generation state after all image generation requests are sent
+            setIsGenerating(false);
+            setCurrentGeneratingPanelOrder(null);
         }
     }
 

@@ -166,10 +166,11 @@ Character: ${characterDescription}`;
 
     // Handle dialogue or narration
     if (narration) {
-        // Narration scenes: focus on visual storytelling, may not need character speaking
-        prompt += `\nNarration context: "${narration}" (this is a narration panel - emphasize visual storytelling and atmosphere, character may be shown in context but not necessarily speaking)`;
+        // Narration scenes: focus on visual storytelling
+        prompt += `\nStory Context (VISUAL REFERENCE ONLY): ${narration}\n(Note: This is for atmosphere. DO NOT render text/caption.)`;
     } else if (dialogue) {
-        prompt += `\nThe character is saying: "${dialogue}" (show appropriate facial expression, but DO NOT include any speech bubbles or text)`;
+        // Dialogue: focus on expression
+        prompt += `\nCharacter Acting Context: The character is saying lines implying "${dialogue}"\n(Instruction: Depict the appropriate facial expression and body language matching this line. DO NOT generate speech bubbles or text.)`;
     }
 
     // Mode-specific styling
@@ -215,10 +216,13 @@ Character: ${characterDescription}`;
         prompt += `\nIMPORTANT: Use the provided scene reference image for the background/environment. Adapt the angle/perspective as needed for the shot, but keep the architectural/environmental details consistent.`;
     }
 
-    prompt += `\nIMPORTANT: Do not include any text, speech bubbles, or written dialogue in the image.`;
+    prompt += `\n\nNEGATIVE PROMPT / RESTRICTIONS:
+- NO text, NO speech bubbles, NO dialogue boxes, NO captions
+- NO sound effects text, NO subtitles
+- The image must be completely text-free`;
 
     if (globalNegativePrompt) {
-        prompt += `\n\nAVOID: ${globalNegativePrompt}`;
+        prompt += `\nAVOID: ${globalNegativePrompt}`;
     }
 
     if (retryAttempt && retryAttempt > 1) {
