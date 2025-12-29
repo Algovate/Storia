@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import prisma from "@/lib/db";
-import { generateSpeech } from "@/lib/audio";
+import { generateSpeechWithDuration } from "@/lib/audio";
 import { VOICES } from "@/lib/voiceConstants";
 import { getProjectId, handleApiError, successResponse, notFoundResponse } from "@/lib/apiUtils";
 import { validateSpeakableText } from "@/lib/ttsUtils";
@@ -239,6 +239,8 @@ export async function POST(
                         const outputDir = path.join("public", "audio", projectId);
                         const sceneMood = panel.scene?.mood || null;
 
+                        let audioDurationMs: number | undefined;
+
                         if (ttsEngine === "volcengine") {
                             // Volcengine Generation
                             const adapter = getTTSAdapter("volcengine");
@@ -260,6 +262,7 @@ export async function POST(
                                 emotion: emotion || undefined,
                                 speed,
                             });
+                            audioDurationMs = result.duration;
 
                             // Save audio file manually for Volcengine (Adapter returns buffer)
                             const fullOutputDir = path.join(process.cwd(), outputDir);
@@ -272,7 +275,7 @@ export async function POST(
 
                         } else {
                             // Gemini Generation (Default / Legacy)
-                            audioUrl = await generateSpeech(
+                            const result = await generateSpeechWithDuration(
                                 textToSpeak!,
                                 selectedVoiceConfig,
                                 filename,
@@ -284,12 +287,22 @@ export async function POST(
                                 sceneMood,
                                 isNarration
                             );
+                            audioUrl = result.audioUrl;
+                            audioDurationMs = result.durationMs;
                         }
+
+                        const durationSec = audioDurationMs ? Math.max(0, audioDurationMs / 1000) : null;
+                        const paddedDuration = durationSec !== null ? Math.round((durationSec + 0.1) * 100) / 100 : null;
 
                         // Update panel
                         await prisma.panel.update({
                             where: { id: panel.id },
-                            data: { audioUrl }
+                            data: {
+                                audioUrl,
+                                videoDuration: paddedDuration && (!panel.videoDuration || paddedDuration > panel.videoDuration)
+                                    ? paddedDuration
+                                    : undefined
+                            }
                         });
                     }
                 } catch (error) {

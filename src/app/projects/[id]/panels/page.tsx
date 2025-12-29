@@ -42,6 +42,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
     const [originalPanels, setOriginalPanels] = useState<Panel[]>([]);
     const [selectedPanelIndex, setSelectedPanelIndex] = useState(0);
     const [taskLastUpdate, setTaskLastUpdate] = useState<number>(0);
+    const [isExporting, setIsExporting] = useState(false);
 
     // Refs
     const toast = useToast();
@@ -324,6 +325,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
             return;
         }
 
+        setIsExporting(true);
         try {
             const res = await fetch(`/api/projects/${projectId}/export`, {
                 method: "POST",
@@ -343,6 +345,15 @@ export default function PanelsPage({ params }: PanelsPageProps) {
             }
 
             const result = await res.json();
+
+            // Handle async tasks (video-full)
+            if (result.async) {
+                toastRef.current.success(result.message || "任务已开始");
+                setTaskLastUpdate(Date.now()); // Trigger task queue refresh
+                return;
+            }
+
+            // Handle sync tasks
             if (result.exportUrl) {
                 if (format === "webtoon") {
                     window.open(result.exportUrl, "_blank");
@@ -354,6 +365,8 @@ export default function PanelsPage({ params }: PanelsPageProps) {
             }
         } catch {
             toastRef.current.error("导出过程中出现错误");
+        } finally {
+            setIsExporting(false);
         }
     }
 
@@ -391,6 +404,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                         isBatchOperating={isBatchOperating}
                         batchProgress={batchProgress}
                         isAnalyzingVideo={isAnalyzingVideo}
+                        isExporting={isExporting}
                         isBatchMode={isBatchMode}
                         selectedPanelIds={selectedPanelIds}
                         onToggleBatchMode={() => {

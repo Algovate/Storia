@@ -1,5 +1,5 @@
 import { Badge } from "@/components/ui";
-import { Clock, Video } from "lucide-react";
+import { Clock, Video, Download } from "lucide-react";
 import { cn, formatRelativeTime, formatDuration } from "@/lib/utils";
 import type { AsyncTask } from "@/types/task";
 import { statusConfig, typeConfig } from "@/config/task";
@@ -38,11 +38,21 @@ export const TaskItem = ({ task }: { task: AsyncTask }) => {
                     )}
                 </div>
 
-                {/* Error or Panel Action */}
+                {/* Error or Panel Action or Download Link */}
                 {task.error ? (
                     <span className="text-[10px] text-red-500 truncate" title={task.error}>
                         {task.error}
                     </span>
+                ) : task.status === "SUCCEEDED" && task.resultUrl && task.type === "VIDEO_STITCH" ? (
+                    <a
+                        href={task.resultUrl}
+                        download
+                        className="text-[10px] text-primary hover:underline flex items-center gap-1"
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <Download className="h-3 w-3" />
+                        点击下载完整视频
+                    </a>
                 ) : task.panel?.action ? (
                     <span className="text-[10px] text-muted-foreground/70 truncate" title={task.panel.action}>
                         {task.panel.action}
@@ -70,3 +80,4 @@ export const TaskItem = ({ task }: { task: AsyncTask }) => {
         </div>
     );
 };
+

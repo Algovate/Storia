@@ -29,6 +29,7 @@ interface TopToolbarProps {
         currentPanelOrder: number;
     };
     isAnalyzingVideo: boolean;
+    isExporting: boolean;
 
     // Batch Mode
     isBatchMode: boolean;
@@ -41,7 +42,7 @@ interface TopToolbarProps {
     handleBatchGenerate: (type: 'image' | 'audio' | 'video', mode: 'fill' | 'force') => void;
     onSmartVideoAdjust: () => void;
     onDeleteSelected: () => void;
-    onExport: (format: 'video' | 'capcut') => void;
+    onExport: (format: 'video-full' | 'capcut') => Promise<void>;
 }
 
 export function TopToolbar({
@@ -55,6 +56,7 @@ export function TopToolbar({
     isBatchOperating,
     batchProgress,
     isAnalyzingVideo,
+    isExporting,
     isBatchMode,
     selectedPanelIds,
     onToggleBatchMode,
@@ -311,15 +313,21 @@ export function TopToolbar({
                             <Separator orientation="vertical" className="h-6 mx-1 hidden sm:block" />
                             <div className="flex items-center gap-1">
                                 <Button
-                                    onClick={() => onExport('video')}
-                                    disabled={isGenerating || isBatchOperating}
+                                    onClick={() => onExport('video-full')}
+                                    disabled={isGenerating || isBatchOperating || isExporting}
                                     variant="ghost"
                                     size="sm"
                                     className="gap-1.5 h-8 px-2.5 text-muted-foreground hover:text-foreground"
                                     title="合成视频 (MP4)"
                                 >
-                                    <Video className="h-3.5 w-3.5" />
-                                    <span className="hidden xl:inline">合成视频</span>
+                                    {isExporting ? (
+                                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                    ) : (
+                                        <Video className="h-3.5 w-3.5" />
+                                    )}
+                                    <span className="hidden xl:inline">
+                                        {isExporting ? "合成中..." : "合成视频"}
+                                    </span>
                                 </Button>
                                 <Button
                                     onClick={() => onExport('capcut')}

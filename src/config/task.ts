@@ -1,4 +1,4 @@
-import { Loader2, CheckCircle, XCircle, Clock, Video, Mic, LayoutDashboard, Image as ImageIcon, Music, Volume2 } from "lucide-react";
+import { Loader2, CheckCircle, XCircle, Clock, Video, Mic, LayoutDashboard, Image as ImageIcon, Music, Volume2, Film } from "lucide-react";
 
 interface StatusConfigItem {
     icon: typeof Clock;
@@ -23,4 +23,5 @@ export const typeConfig: Record<string, { label: string; icon: typeof Video }> =
     AI_ANALYSIS: { label: "分析", icon: LayoutDashboard },
     BGM_GENERATION: { label: "BGM", icon: Music },
     SFX_GENERATION: { label: "音效", icon: Volume2 },
+    VIDEO_STITCH: { label: "合成视频", icon: Film },
 };

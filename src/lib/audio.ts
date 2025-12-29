@@ -95,7 +95,7 @@ export type { VoiceId };
  * @param sceneMood - Optional scene mood for contextual voice adjustment
  * @param isNarration - Whether this is narration (uses narrator identity instead of character)
  */
-export async function generateSpeech(
+export async function generateSpeechWithDuration(
     text: string,
     voiceConfigOrId: VoiceConfig | string,
     outputFilename: string,
@@ -106,7 +106,7 @@ export async function generateSpeech(
     character?: Character | null,
     sceneMood?: string | null,
     isNarration?: boolean
-): Promise<string> {
+): Promise<{ audioUrl: string; durationMs?: number }> {
     const fullPath = path.join(process.cwd(), outputDir, outputFilename);
     const audioUrl = `/${path.relative(path.join(process.cwd(), 'public'), fullPath)}`;
 
@@ -198,14 +198,42 @@ export async function generateSpeech(
         }
 
         // Convert raw PCM to MP3 using ffmpeg
+        const durationMs = Math.round((audioData.length / 2 / 24000) * 1000);
         await convertAudioToMP3(audioData, fullPath);
 
-        return audioUrl;
+        return { audioUrl, durationMs };
 
     } catch (error) {
         console.error("Gemini TTS Error:", error);
         throw error;
     }
+}
+
+export async function generateSpeech(
+    text: string,
+    voiceConfigOrId: VoiceConfig | string,
+    outputFilename: string,
+    outputDir: string,
+    emotion?: string | null,
+    multiSpeakerConfig?: MultiSpeakerConfig,
+    characters?: Character[],
+    character?: Character | null,
+    sceneMood?: string | null,
+    isNarration?: boolean
+): Promise<string> {
+    const { audioUrl } = await generateSpeechWithDuration(
+        text,
+        voiceConfigOrId,
+        outputFilename,
+        outputDir,
+        emotion,
+        multiSpeakerConfig,
+        characters,
+        character,
+        sceneMood,
+        isNarration
+    );
+    return audioUrl;
 }
 
 // ============================================================================

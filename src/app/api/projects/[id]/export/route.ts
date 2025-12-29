@@ -20,6 +20,7 @@ import {
   notFoundResponse,
   badRequestResponse,
 } from "@/lib/apiUtils";
+import { emitTaskUpdate, emitTaskComplete } from "@/lib/socket";
 
 // POST /api/projects/[id]/export - Export comic in specified format
 export async function POST(
@@ -154,9 +155,7 @@ export async function POST(
         exportUrl = `/exports/${projectId}/${filename}`;
         break;
 
-      case "video-full":
-        filename = `${safeProjectName}_full_movie.mp4`;
-        const moviePath = path.join(exportDir, filename);
+      case "video-full": {
         // Extract video URLs in order with panel info
         const panelsWithVideo = project.panels.filter((p) => p.videoUrl);
         const movieUrls = panelsWithVideo.map((p) => p.videoUrl as string);
@@ -165,29 +164,132 @@ export async function POST(
           return badRequestResponse("没有可拼接的视频文件");
         }
 
-        // Stitch videos and get info about any downloaded remote videos
-        const { downloadedVideos } = await stitchVideo(
-          movieUrls,
-          moviePath,
-          projectId,
-          panelsWithVideo as PanelData[]
-        );
+        // Create async task for tracking
+        const task = await prisma.asyncTask.create({
+          data: {
+            projectId,
+            type: "VIDEO_STITCH",
+            status: "RUNNING",
+            progress: 0,
+            metadata: JSON.stringify({
+              videoCount: movieUrls.length,
+              projectName: project.name,
+            }),
+          },
+        });
 
-        // Update database with local paths for any downloaded videos
-        for (const { panelId, localPath } of downloadedVideos) {
+        // Process in background (non-blocking)
+        (async () => {
           try {
-            await prisma.panel.update({
-              where: { id: panelId },
-              data: { videoUrl: localPath },
-            });
-            console.log(`[Export] Updated panel ${panelId} videoUrl to ${localPath}`);
-          } catch (err) {
-            console.error(`[Export] Failed to update panel ${panelId}:`, err);
-          }
-        }
+            const safeProjectNameAsync = sanitizeProjectName(project.name);
+            const filenameAsync = `${safeProjectNameAsync}_full_movie.mp4`;
+            const moviePathAsync = path.join(exportDir, filenameAsync);
 
-        exportUrl = `/exports/${projectId}/${filename}`;
-        break;
+            // Update progress: starting
+            await prisma.asyncTask.update({
+              where: { id: task.id },
+              data: { progress: 10 },
+            });
+            emitTaskUpdate({
+              taskId: task.id,
+              projectId,
+              panelId: null,
+              status: "RUNNING",
+              progress: 10,
+            });
+
+            // Stitch videos
+            const { downloadedVideos } = await stitchVideo(
+              movieUrls,
+              moviePathAsync,
+              projectId,
+              panelsWithVideo as PanelData[]
+            );
+
+            // Update progress: video stitched
+            await prisma.asyncTask.update({
+              where: { id: task.id },
+              data: { progress: 80 },
+            });
+            emitTaskUpdate({
+              taskId: task.id,
+              projectId,
+              panelId: null,
+              status: "RUNNING",
+              progress: 80,
+            });
+
+            // Update database with local paths for any downloaded videos
+            for (const { panelId, localPath } of downloadedVideos) {
+              try {
+                await prisma.panel.update({
+                  where: { id: panelId },
+                  data: { videoUrl: localPath },
+                });
+              } catch (err) {
+                console.error(`[Export] Failed to update panel ${panelId}:`, err);
+              }
+            }
+
+            const exportUrlAsync = `/exports/${projectId}/${filenameAsync}`;
+
+            // Update project with full movie URL
+            await prisma.project.update({
+              where: { id: projectId },
+              data: { fullMovieUrl: exportUrlAsync },
+            });
+
+            // Mark task as complete
+            await prisma.asyncTask.update({
+              where: { id: task.id },
+              data: {
+                status: "SUCCEEDED",
+                progress: 100,
+                resultUrl: exportUrlAsync,
+              },
+            });
+
+            // Notify frontend of completion
+            emitTaskComplete({
+              taskId: task.id,
+              projectId,
+              panelId: null,
+              status: "SUCCEEDED",
+              resultUrl: exportUrlAsync,
+            });
+
+            console.log(`[Export] Video stitch completed: ${exportUrlAsync}`);
+          } catch (err) {
+            console.error("[Export] Video stitch failed:", err);
+            const errorMessage = err instanceof Error ? err.message : "Unknown error";
+            await prisma.asyncTask.update({
+              where: { id: task.id },
+              data: {
+                status: "FAILED",
+                error: errorMessage,
+              },
+            });
+
+            // Notify frontend of failure
+            emitTaskComplete({
+              taskId: task.id,
+              projectId,
+              panelId: null,
+              status: "FAILED",
+              error: errorMessage,
+            });
+          }
+        })();
+
+        // Return immediately with task info
+        return successResponse({
+          taskId: task.id,
+          format,
+          videoCount: movieUrls.length,
+          message: "视频合成任务已开始，请在任务队列中查看进度",
+          async: true,
+        });
+      }
 
       default:
         return badRequestResponse("Unknown export format");

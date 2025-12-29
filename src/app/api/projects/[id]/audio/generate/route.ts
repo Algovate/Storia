@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import prisma from "@/lib/db";
-import { generateSpeech } from "@/lib/audio";
+import { generateSpeechWithDuration } from "@/lib/audio";
 import { getProjectId, handleApiError, successResponse, notFoundResponse, badRequestResponse } from "@/lib/apiUtils";
 import { validateSpeakableText } from "@/lib/ttsUtils";
 import { VoiceConfig } from "@/types/project";
@@ -214,6 +214,7 @@ export async function POST(
 
         // Generate speech based on TTS engine
         let audioUrl: string;
+        let audioDurationMs: number | undefined;
 
         if (ttsEngine === "volcengine") {
             // Use Volcengine TTS adapter
@@ -237,6 +238,7 @@ export async function POST(
                 emotion: emotion || undefined,
                 speed,
             });
+            audioDurationMs = result.duration;
 
             // Save audio file
             const fullOutputDir = path.join(process.cwd(), outputDir);
@@ -250,7 +252,7 @@ export async function POST(
             console.log(`[Volcengine TTS] Audio saved: ${audioUrl}`);
         } else {
             // Use existing Gemini TTS (default fallback)
-            audioUrl = await generateSpeech(
+            const result = await generateSpeechWithDuration(
                 cleanTextToSpeak!, // Use clean text
                 selectedVoiceConfig,
                 filename,
@@ -262,14 +264,22 @@ export async function POST(
                 sceneMood, // Pass scene mood for contextual adjustment
                 isNarration // Pass narration flag
             );
+            audioUrl = result.audioUrl;
+            audioDurationMs = result.durationMs;
         }
+
+        const durationSec = audioDurationMs ? Math.max(0, audioDurationMs / 1000) : null;
+        const paddedDuration = durationSec !== null ? Math.round((durationSec + 0.1) * 100) / 100 : null;
 
         // Update Panel
         await prisma.panel.update({
             where: { id: panelId },
             data: {
                 audioUrl,
-                narration: textToSpeak !== panel.dialogue ? textToSpeak : undefined
+                narration: textToSpeak !== panel.dialogue ? textToSpeak : undefined,
+                videoDuration: paddedDuration && (!panel.videoDuration || paddedDuration > panel.videoDuration)
+                    ? paddedDuration
+                    : undefined
             }
         });
 

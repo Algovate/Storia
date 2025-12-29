@@ -106,12 +106,14 @@ export class GeminiAdapter implements TTSAdapter {
             }
 
             // Gemini returns raw PCM, we need to convert to MP3
+            const durationMs = Math.round((audioData.length / 2 / 24000) * 1000);
             const mp3Data = await this.convertPCMToMP3(audioData);
 
             console.log(`[Gemini TTS] Success: audioSize=${mp3Data.length}bytes`);
 
             return {
                 audioData: mp3Data,
+                duration: durationMs,
                 format: "mp3",
             };
         } catch (error) {

@@ -232,6 +232,7 @@ enum AsyncTaskType {
   AI_ANALYSIS       // AI analysis (smart video config, sound design, etc.)
   BGM_GENERATION    // BGM generation using Suno API
   SFX_GENERATION    // Sound effect generation using Suno API
+  VIDEO_STITCH      // Full movie stitching from panel videos
 }
 
 // Async task - tracks all background async jobs
