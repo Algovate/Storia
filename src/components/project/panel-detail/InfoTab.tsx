@@ -21,11 +21,11 @@ export function InfoTab({
     isApproving = false,
 }: InfoTabProps) {
     return (
-        <div className="space-y-4">
+        <div className="space-y-2.5">
             {/* Status Card */}
             <Card className="border shadow-sm">
-                <CardContent className="p-4">
-                    <div className="flex items-center justify-between mb-3">
+                <CardContent className="p-3">
+                    <div className="flex items-center justify-between mb-1.5">
                         <label className="text-xs font-medium text-muted-foreground flex items-center gap-1.5">
                             <Info className="h-3 w-3" />
                             状态
@@ -40,7 +40,7 @@ export function InfoTab({
                             {PANEL_STATUS_CONFIG[panel.status]?.label || panel.status}
                         </Badge>
                     </div>
-                    <p className="text-xs text-muted-foreground">
+                    <p className="text-[11px] text-muted-foreground">
                         {panel.status === "PENDING" && "等待生成"}
                         {panel.status === "GENERATING" && "正在生成中"}
                         {panel.status === "CHECKING" && "一致性检测中"}
@@ -50,7 +50,7 @@ export function InfoTab({
                     </p>
                     {(panel.status === "FAILED" || panel.status === "REJECTED" || (panel.status === "APPROVED" && panel.errorMessage?.includes("一致性"))) && panel.errorMessage && (
                         <div className={cn(
-                            "mt-2 p-3 rounded-md border",
+                            "mt-1.5 p-2 rounded-md border",
                             panel.status === "FAILED"
                                 ? "bg-red-50 dark:bg-red-900/20 border-red-200 dark:border-red-800"
                                 : panel.status === "REJECTED"
@@ -58,7 +58,7 @@ export function InfoTab({
                                     : "bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-800"
                         )}>
                             <p className={cn(
-                                "text-xs font-medium mb-1",
+                                "text-[11px] font-medium mb-1",
                                 panel.status === "FAILED"
                                     ? "text-red-800 dark:text-red-200"
                                     : panel.status === "REJECTED"
@@ -68,7 +68,7 @@ export function InfoTab({
                                 {panel.status === "FAILED" ? "错误信息：" : (panel.status === "REJECTED" ? "未通过原因：" : "一致性检测信息：")}
                             </p>
                             <p className={cn(
-                                "text-xs",
+                                "text-[11px]",
                                 panel.status === "FAILED"
                                     ? "text-red-700 dark:text-red-300"
                                     : panel.status === "REJECTED"
@@ -81,27 +81,27 @@ export function InfoTab({
                     )}
                     {/* Manual Approval Button */}
                     {canManuallyApprove && (
-                        <div className="mt-3 pt-3 border-t">
+                        <div className="mt-1.5 pt-1.5 border-t">
                             <Button
                                 onClick={onApprove}
                                 disabled={isApproving}
                                 variant="default"
                                 size="sm"
-                                className="w-full bg-green-600 hover:bg-green-700 text-white"
+                                className="w-full bg-green-600 hover:bg-green-700 text-white h-8"
                             >
                                 {isApproving ? (
                                     <>
-                                        <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
+                                        <Loader2 className="h-3 w-3 mr-1.5 animate-spin" />
                                         批准中...
                                     </>
                                 ) : (
                                     <>
-                                        <CheckCircle2 className="h-3.5 w-3.5 mr-1.5" />
+                                        <CheckCircle2 className="h-3 w-3 mr-1.5" />
                                         手动批准通过
                                     </>
                                 )}
                             </Button>
-                            <p className="text-[10px] text-muted-foreground mt-1.5 text-center">
+                            <p className="text-[10px] text-muted-foreground mt-1 text-center">
                                 手动批准将忽略一致性检查结果
                             </p>
                         </div>
@@ -112,19 +112,19 @@ export function InfoTab({
             {/* Generation History */}
             {panel.generations && panel.generations.length > 0 && (
                 <Card className="border shadow-sm">
-                    <CardContent className="p-4">
-                        <label className="text-xs font-medium text-muted-foreground flex items-center gap-1.5 mb-3">
+                    <CardContent className="p-3">
+                        <label className="text-xs font-medium text-muted-foreground flex items-center gap-1.5 mb-1.5">
                             <Wand2 className="h-3 w-3" />
                             生成历史 ({panel.generations.length} 次尝试)
                         </label>
-                        <div className="space-y-2 max-h-[300px] overflow-y-auto">
+                        <div className="space-y-1 max-h-[200px] overflow-y-auto">
                             {panel.generations.map((gen) => (
                                 <div
                                     key={gen.id}
-                                    className="flex items-center gap-2 p-2 rounded border bg-muted/30"
+                                    className="flex items-center gap-2 p-1 rounded border bg-muted/30"
                                 >
                                     <div className="flex-1 min-w-0">
-                                        <div className="flex items-center gap-2 mb-1">
+                                        <div className="flex items-center gap-2 mb-0.5">
                                             <span className="text-xs font-mono text-muted-foreground">
                                                 尝试 #{gen.attemptNumber}
                                             </span>
@@ -144,16 +144,16 @@ export function InfoTab({
                                             </Badge>
                                         </div>
                                         {typeof gen.similarityScore === 'number' && (
-                                            <div className="text-xs text-muted-foreground">
+                                            <div className="text-[11px] text-muted-foreground">
                                                 相似度: {(gen.similarityScore * 100).toFixed(1)}%
                                             </div>
                                         )}
                                         {gen.errorMessage && (
-                                            <div className="text-xs text-red-600 mt-1">
+                                            <div className="text-[11px] text-red-600 mt-1">
                                                 {gen.errorMessage}
                                             </div>
                                         )}
-                                        <div className="text-xs text-muted-foreground mt-1">
+                                        <div className="text-[11px] text-muted-foreground mt-1">
                                             {new Date(gen.createdAt).toLocaleString("zh-CN")}
                                         </div>
                                     </div>
@@ -166,11 +166,11 @@ export function InfoTab({
 
             {/* Metadata */}
             <Card className="border shadow-sm">
-                <CardContent className="p-4">
-                    <label className="text-xs font-medium text-muted-foreground mb-3 block">
+                <CardContent className="p-3">
+                    <label className="text-xs font-medium text-muted-foreground mb-1.5 block">
                         元数据
                     </label>
-                    <div className="space-y-2 text-xs">
+                    <div className="space-y-1 text-xs">
                         {panel.createdAt && (
                             <div className="flex justify-between">
                                 <span className="text-muted-foreground">创建时间:</span>

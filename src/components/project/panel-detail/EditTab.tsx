@@ -18,24 +18,24 @@ export function EditTab({
     onPanelChange,
 }: EditTabProps) {
     return (
-        <div className="space-y-6 pb-20">
+        <div className="space-y-3 pb-12">
             {/* Action description - Highlighted as primary input */}
-            <div className="space-y-2">
-                <label className="text-sm font-semibold flex items-center gap-2 text-foreground">
-                    <Camera className="h-4 w-4 text-primary" />
+            <div className="space-y-1.5">
+                <label className="text-xs font-semibold flex items-center gap-1.5 text-foreground">
+                    <Camera className="h-3.5 w-3.5 text-primary" />
                     动作描述
                 </label>
                 <Textarea
                     value={panel.action || ""}
                     onChange={(e) => onPanelChange("action", e.target.value)}
                     placeholder="描述画面内容，例如：一个男人站在雨中，神情忧郁..."
-                    className="min-h-[80px] text-sm resize-none bg-background border-input focus:ring-1 focus:ring-primary/20 transition-all shadow-sm"
+                    className="min-h-[56px] text-sm resize-none bg-background border-input focus:ring-1 focus:ring-primary/20 transition-all shadow-sm"
                 />
             </div>
 
             {/* Visual Properties Group */}
-            <div className="space-y-4 pt-2">
-                <div className="flex items-center gap-2 mb-2">
+            <div className="space-y-2.5 pt-1">
+                <div className="flex items-center gap-2 mb-0.5">
                     <div className="h-px bg-border flex-1" />
                     <span className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">画面参数</span>
                     <div className="h-px bg-border flex-1" />
@@ -43,7 +43,7 @@ export function EditTab({
 
                 {/* Camera Type */}
                 <div>
-                    <label className="text-xs font-medium text-muted-foreground mb-2 block">
+                    <label className="text-[11px] font-medium text-muted-foreground mb-1 block">
                         景别
                     </label>
                     <div className="grid grid-cols-3 gap-2">
@@ -52,7 +52,7 @@ export function EditTab({
                                 key={type.value}
                                 onClick={() => onPanelChange("cameraType", type.value)}
                                 className={cn(
-                                    "py-2 px-2 rounded-md text-xs font-medium transition-all border",
+                                    "py-1 px-2 rounded-md text-xs font-medium transition-all border",
                                     panel.cameraType === type.value
                                         ? "bg-primary text-primary-foreground border-primary shadow-sm ring-1 ring-primary/20"
                                         : "bg-card hover:bg-accent border-transparent hover:border-input text-muted-foreground hover:text-foreground"
@@ -66,7 +66,7 @@ export function EditTab({
 
                 {/* Camera Angle */}
                 <div>
-                    <label className="text-xs font-medium text-muted-foreground mb-2 block">
+                    <label className="text-[11px] font-medium text-muted-foreground mb-1 block">
                         机位角度
                     </label>
                     <div className="flex flex-wrap gap-2">
@@ -77,7 +77,7 @@ export function EditTab({
                                     key={angle.value}
                                     onClick={() => onPanelChange("cameraAngle", angle.value)}
                                     className={cn(
-                                        "flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium transition-all border",
+                                        "flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-medium transition-all border",
                                         isSelected
                                             ? "bg-primary/10 border-primary/20 text-primary"
                                             : "bg-transparent border-transparent hover:bg-accent hover:text-foreground text-muted-foreground"
@@ -94,7 +94,7 @@ export function EditTab({
 
                 {/* Emotion */}
                 <div>
-                    <label className="text-xs font-medium text-muted-foreground mb-2 block">
+                    <label className="text-[11px] font-medium text-muted-foreground mb-1 block">
                         情感氛围
                     </label>
                     <div className="flex flex-wrap gap-2">
@@ -105,7 +105,7 @@ export function EditTab({
                                     key={emotion.value}
                                     onClick={() => onPanelChange("emotion", emotion.value)}
                                     className={cn(
-                                        "flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium transition-all border",
+                                        "flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-medium transition-all border",
                                         isSelected
                                             ? "bg-background border-primary/30 text-foreground shadow-sm ring-1 ring-primary/10"
                                             : "bg-muted/30 border-transparent hover:bg-muted text-muted-foreground hover:text-foreground"
@@ -124,7 +124,7 @@ export function EditTab({
 
                 {/* Rhythm Tag */}
                 <div>
-                    <label className="text-xs font-medium text-muted-foreground mb-2 block">
+                    <label className="text-[11px] font-medium text-muted-foreground mb-1 block">
                         节奏标签
                     </label>
                     <div className="flex flex-wrap gap-2">
@@ -135,7 +135,7 @@ export function EditTab({
                                     key={rhythm.value}
                                     onClick={() => onPanelChange("rhythmTag", rhythm.value)}
                                     className={cn(
-                                        "flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium transition-all border",
+                                        "flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-medium transition-all border",
                                         isSelected
                                             ? "bg-primary/10 border-primary/20 text-primary"
                                             : "bg-transparent border-transparent hover:bg-accent hover:text-foreground text-muted-foreground"
@@ -153,15 +153,15 @@ export function EditTab({
             </div>
 
             {/* Narrative Group */}
-            <div className="space-y-4 pt-2">
-                <div className="flex items-center gap-2 mb-2">
+            <div className="space-y-2.5 pt-1">
+                <div className="flex items-center gap-2 mb-0.5">
                     <div className="h-px bg-border flex-1" />
                     <span className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">叙事内容</span>
                     <div className="h-px bg-border flex-1" />
                 </div>
 
                 {/* Dialogue */}
-                <div className="space-y-1.5">
+                <div className="space-y-0.5">
                     <div className="flex items-center justify-between">
                         <label className="text-xs font-medium text-muted-foreground flex items-center gap-1.5">
                             <MessageCircle className="h-3.5 w-3.5" />
@@ -177,12 +177,12 @@ export function EditTab({
                         value={panel.dialogue || ""}
                         onChange={(e) => onPanelChange("dialogue", e.target.value)}
                         placeholder="输入角色台词..."
-                        className="min-h-[60px] text-sm resize-none bg-muted/20 focus:bg-background transition-all border-none focus:ring-1 focus:ring-primary/20"
+                        className="min-h-[44px] text-sm resize-none bg-muted/20 focus:bg-background transition-all border-none focus:ring-1 focus:ring-primary/20"
                     />
                 </div>
 
                 {/* Narration */}
-                <div className="space-y-1.5">
+                <div className="space-y-0.5">
                     <div className="flex items-center justify-between">
                         <label className="text-xs font-medium text-muted-foreground flex items-center gap-1.5">
                             <MessageCircle className="h-3.5 w-3.5 opacity-70" />
@@ -198,7 +198,7 @@ export function EditTab({
                         value={panel.narration || ""}
                         onChange={(e) => onPanelChange("narration", e.target.value)}
                         placeholder="输入旁白或画外音..."
-                        className="min-h-[60px] text-sm resize-none bg-muted/20 focus:bg-background transition-all border-none focus:ring-1 focus:ring-primary/20"
+                        className="min-h-[44px] text-sm resize-none bg-muted/20 focus:bg-background transition-all border-none focus:ring-1 focus:ring-primary/20"
                     />
                 </div>
             </div>
