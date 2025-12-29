@@ -2,21 +2,26 @@
 
 import { useState } from "react";
 import { Button, Card, CardContent, Input } from "@/components/ui";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2, Loader2, Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { SoundEffectTrigger } from "@/types/project";
 import { SFX_LIBRARY } from "@/lib/musicLibrary";
+import { useSunoGeneration } from "@/hooks/useSunoGeneration";
 
 interface SoundEffectEditorProps {
     soundEffects: SoundEffectTrigger[];
     videoDuration: number;
     onChange: (effects: SoundEffectTrigger[]) => void;
+    panelId?: string;
+    projectId?: string;
 }
 
 export function SoundEffectEditor({
     soundEffects,
     videoDuration,
     onChange,
+    panelId,
+    projectId,
 }: SoundEffectEditorProps) {
     const DEFAULT_NEW_EFFECT: Partial<SoundEffectTrigger> = {
         type: "impact",
@@ -25,6 +30,57 @@ export function SoundEffectEditor({
     };
 
     const [newEffect, setNewEffect] = useState<Partial<SoundEffectTrigger>>(DEFAULT_NEW_EFFECT);
+    const [generatingIndex, setGeneratingIndex] = useState<number | null>(null);
+
+    const { generateForPanel, isGenerating } = useSunoGeneration({
+        projectId: projectId || "",
+        onSuccess: (result) => {
+            // Find the SFX task
+            const sfxTask = result.tasks.find(t => t.type === 'SFX');
+            if (sfxTask && sfxTask.trackId && generatingIndex !== null) {
+                // Update the effect at generatingIndex with the generated trackId
+                const updated = [...soundEffects];
+                if (updated[generatingIndex]) {
+                    updated[generatingIndex] = {
+                        ...updated[generatingIndex],
+                        trackId: sfxTask.trackId,
+                    };
+                    onChange(updated);
+                }
+            }
+            setGeneratingIndex(null);
+        },
+        onError: () => {
+            setGeneratingIndex(null);
+        },
+    });
+
+    const handleGenerateSFX = async (index: number) => {
+        if (!panelId || !projectId) return;
+        
+        const effect = soundEffects[index];
+        if (!effect) return;
+        
+        // Ensure effect has a type before generating
+        if (!effect.type) {
+            // If no type, try to infer from trackId if it's from library
+            const sfx = SFX_LIBRARY.find(s => s.id === effect.trackId);
+            if (sfx) {
+                updateEffect(index, { type: sfx.category });
+            } else {
+                // Default to impact if no type
+                updateEffect(index, { type: "impact" });
+            }
+        }
+        
+        setGeneratingIndex(index);
+        try {
+            await generateForPanel(panelId, { generateBGM: false, generateSFX: true });
+        } catch (err) {
+            console.error("Failed to generate SFX:", err);
+            setGeneratingIndex(null);
+        }
+    };
 
     const addEffect = () => {
         if (!newEffect.type || newEffect.triggerTime === undefined) return;
@@ -104,24 +160,47 @@ export function SoundEffectEditor({
                                 <div className="flex-1 grid grid-cols-3 gap-2">
                                     <div>
                                         <label className="text-xs text-muted-foreground">音效</label>
-                                        <select
-                                            value={effect.trackId || ""}
-                                            onChange={(e) => {
-                                                const sfx = SFX_LIBRARY.find(s => s.id === e.target.value);
-                                                updateEffect(index, {
-                                                    trackId: e.target.value,
-                                                    type: sfx?.category || "impact"
-                                                });
-                                            }}
-                                            className="w-full h-8 rounded-md border border-input bg-background px-2 text-xs"
-                                        >
-                                            <option value="">选择音效...</option>
-                                            {SFX_LIBRARY.map((sfx) => (
-                                                <option key={sfx.id} value={sfx.id}>
-                                                    {sfx.name}
-                                                </option>
-                                            ))}
-                                        </select>
+                                        <div className="flex gap-1">
+                                            <select
+                                                value={effect.trackId || ""}
+                                                onChange={(e) => {
+                                                    const sfx = SFX_LIBRARY.find(s => s.id === e.target.value);
+                                                    updateEffect(index, {
+                                                        trackId: e.target.value,
+                                                        type: sfx?.category || effect.type || "impact"
+                                                    });
+                                                }}
+                                                className="flex-1 h-8 rounded-md border border-input bg-background px-2 text-xs"
+                                            >
+                                                <option value="">选择音效或生成新音效...</option>
+                                                {SFX_LIBRARY.map((sfx) => (
+                                                    <option key={sfx.id} value={sfx.id}>
+                                                        {sfx.name}
+                                                    </option>
+                                                ))}
+                                            </select>
+                                            {panelId && projectId && (
+                                                <Button
+                                                    onClick={() => handleGenerateSFX(index)}
+                                                    disabled={isGenerating && generatingIndex === index}
+                                                    size="sm"
+                                                    variant="outline"
+                                                    className="h-8 px-2 text-xs"
+                                                    title={effect.trackId ? "重新生成音效（将覆盖当前选择）" : "使用 AI 生成音效"}
+                                                >
+                                                    {isGenerating && generatingIndex === index ? (
+                                                        <Loader2 className="h-3 w-3 animate-spin" />
+                                                    ) : (
+                                                        <Sparkles className="h-3 w-3" />
+                                                    )}
+                                                </Button>
+                                            )}
+                                        </div>
+                                        {!panelId || !projectId ? (
+                                            <p className="text-xs text-muted-foreground mt-1">
+                                                需要 panelId 和 projectId 才能生成
+                                            </p>
+                                        ) : null}
                                     </div>
                                     <div>
                                         <label className="text-xs text-muted-foreground">触发时间</label>
@@ -186,26 +265,27 @@ export function SoundEffectEditor({
             {/* Add new effect */}
             <Card className="border-dashed">
                 <CardContent className="p-3">
-                    <div className="flex items-center gap-2">
-                        <select
-                            value={newEffect.trackId || ""}
-                            onChange={(e) => {
-                                const sfx = SFX_LIBRARY.find(s => s.id === e.target.value);
-                                setNewEffect({
-                                    ...newEffect,
-                                    trackId: e.target.value,
-                                    type: sfx?.category || "impact"
-                                });
-                            }}
-                            className="flex-1 h-8 rounded-md border border-input bg-background px-2 text-xs"
-                        >
-                            <option value="">选择音效...</option>
-                            {SFX_LIBRARY.map((sfx) => (
-                                <option key={sfx.id} value={sfx.id}>
-                                    {sfx.name}
-                                </option>
-                            ))}
-                        </select>
+                    <div className="space-y-2">
+                        <div className="flex items-center gap-2">
+                            <select
+                                value={newEffect.trackId || ""}
+                                onChange={(e) => {
+                                    const sfx = SFX_LIBRARY.find(s => s.id === e.target.value);
+                                    setNewEffect({
+                                        ...newEffect,
+                                        trackId: e.target.value,
+                                        type: sfx?.category || "impact"
+                                    });
+                                }}
+                                className="flex-1 h-8 rounded-md border border-input bg-background px-2 text-xs"
+                            >
+                                <option value="">选择音效或留空后生成新音效...</option>
+                                {SFX_LIBRARY.map((sfx) => (
+                                    <option key={sfx.id} value={sfx.id}>
+                                        {sfx.name}
+                                    </option>
+                                ))}
+                            </select>
                         <div className="flex items-center gap-1 w-24">
                             <Input
                                 type="number"
@@ -224,28 +304,35 @@ export function SoundEffectEditor({
                             />
                             <span className="text-xs text-muted-foreground">s</span>
                         </div>
-                        <select
-                            value={newEffect.intensity || "medium"}
-                            onChange={(e) =>
-                                setNewEffect({
-                                    ...newEffect,
-                                    intensity: e.target.value as "low" | "medium" | "high",
-                                })
-                            }
-                            className="w-20 h-8 rounded-md border border-input bg-background px-2 text-xs"
-                        >
-                            <option value="low">低</option>
-                            <option value="medium">中</option>
-                            <option value="high">高</option>
-                        </select>
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={addEffect}
-                            className="h-8"
-                        >
-                            <Plus className="h-4 w-4" />
-                        </Button>
+                            <select
+                                value={newEffect.intensity || "medium"}
+                                onChange={(e) =>
+                                    setNewEffect({
+                                        ...newEffect,
+                                        intensity: e.target.value as "low" | "medium" | "high",
+                                    })
+                                }
+                                className="w-20 h-8 rounded-md border border-input bg-background px-2 text-xs"
+                            >
+                                <option value="low">低</option>
+                                <option value="medium">中</option>
+                                <option value="high">高</option>
+                            </select>
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={addEffect}
+                                className="h-8"
+                                title="添加音效到列表"
+                            >
+                                <Plus className="h-4 w-4" />
+                            </Button>
+                        </div>
+                        {panelId && projectId && !newEffect.trackId && (
+                            <p className="text-xs text-muted-foreground">
+                                💡 提示：添加音效后，点击生成按钮可使用 AI 生成新音效
+                            </p>
+                        )}
                     </div>
                 </CardContent>
             </Card>

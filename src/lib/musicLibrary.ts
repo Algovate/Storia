@@ -55,3 +55,66 @@ export const SFX_LIBRARY: SoundEffect[] = [
 export function getSfxById(id: string): SoundEffect | undefined {
     return SFX_LIBRARY.find(sfx => sfx.id === id);
 }
+
+// ============================================================================
+// Dynamic Track Registration (for generated tracks)
+// ============================================================================
+
+/**
+ * Register a dynamically generated BGM track
+ */
+export function registerGeneratedBGM(
+    trackId: string,
+    mood: string,
+    filename: string,
+    name?: string
+): MusicTrack {
+    const track: MusicTrack = {
+        id: trackId,
+        name: name || `Generated BGM - ${mood}`,
+        mood,
+        filename,
+        description: `AI-generated background music (${mood})`,
+    };
+    
+    // Note: In a production system, you might want to persist this to a database
+    // For now, we'll just return it - the caller can handle storage
+    return track;
+}
+
+/**
+ * Register a dynamically generated SFX track
+ */
+export function registerGeneratedSFX(
+    trackId: string,
+    type: string,
+    filename: string,
+    name?: string
+): SoundEffect {
+    const category = type.includes('impact') ? 'impact' : 
+                     type.includes('ambient') ? 'ambient' : 
+                     'foley';
+    
+    const sfx: SoundEffect = {
+        id: trackId,
+        name: name || `Generated SFX - ${type}`,
+        category: category as 'impact' | 'ambient' | 'foley',
+        filename,
+    };
+    
+    // Note: In a production system, you might want to persist this to a database
+    // For now, we'll just return it - the caller can handle storage
+    return sfx;
+}
+
+/**
+ * Check if a track ID exists in the library (static or generated)
+ * This is a helper to check if we need to generate or if it already exists
+ */
+export function trackExists(trackId: string, type: 'bgm' | 'sfx'): boolean {
+    if (type === 'bgm') {
+        return BGM_LIBRARY.some(t => t.id === trackId);
+    } else {
+        return SFX_LIBRARY.some(s => s.id === trackId);
+    }
+}

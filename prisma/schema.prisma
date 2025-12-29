@@ -227,6 +227,8 @@ enum AsyncTaskType {
   AUDIO_GENERATION  // Audio/TTS generation
   IMAGE_GENERATION  // Other image generation (future)
   AI_ANALYSIS       // AI analysis (smart video config, sound design, etc.)
+  BGM_GENERATION    // BGM generation using Suno API
+  SFX_GENERATION    // Sound effect generation using Suno API
 }
 
 // Async task - tracks all background async jobs

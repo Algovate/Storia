@@ -10,11 +10,48 @@ import { parseSoundDesignSpec, getBgmMoodFromPanel } from "@/lib/soundDesign";
 
 export interface VideoDirectorConfig {
     panelId: string;
+    // Video parameters
     duration: number;
     cameraMotion: string;
+    cameraAngle?: string | null;
     transitionType: string;
+    rhythmTag?: string | null;
+    timelineConfig?: {
+        timelineStart?: number;
+        subtitleInTime?: number;
+        subtitleOutTime?: number;
+    };
+    // Audio parameters
+    voiceConfig?: {
+        voiceId: string;
+        timbre?: 'light' | 'thick';
+        speed?: 'slow' | 'normal' | 'fast';
+        emotionVariation?: boolean;
+        speechHabits?: string;
+    };
+    narration?: {
+        voiceConfig?: {
+            voiceId: string;
+            timbre?: 'light' | 'thick';
+            speed?: 'slow' | 'normal' | 'fast';
+            emotionVariation?: boolean;
+            speechHabits?: string;
+        };
+        emotionOverride?: string;
+        volume?: number;
+    };
+    volumeBalance?: {
+        voiceVolume: number;
+        bgmVolume: number;
+        sfxVolume: number;
+    };
     bgmMood: string;
     soundDesign?: SoundDesignSpec;
+    bgmNarrationAdjustment?: {
+        volumeReduction?: number;
+        fadeOutBeforeNarration?: boolean;
+        fadeInAfterNarration?: boolean;
+    };
     reasoning: string;
 }
 
@@ -49,6 +86,23 @@ const BGM_MOOD_LABELS: Record<string, string> = {
     epic: "史诗",
     calm: "平静",
     mysterious: "神秘",
+};
+
+const CAMERA_ANGLE_LABELS: Record<string, string> = {
+    "eye-level": "平视",
+    "high-angle": "俯视",
+    "low-angle": "仰视",
+    "dutch": "倾斜",
+    "bird-eye": "鸟瞰",
+    "worm-eye": "虫视",
+};
+
+const RHYTHM_TAG_LABELS: Record<string, string> = {
+    slow: "慢",
+    normal: "正常",
+    fast: "快",
+    dramatic: "戏剧",
+    pause: "停顿",
 };
 
 export function SmartVideoConfigDialog({
@@ -229,14 +283,18 @@ export function SmartVideoConfigDialog({
                             const currentConfig = panel ? {
                                 duration: panel.videoDuration || 5,
                                 cameraMotion: panel.cameraMotion || "static",
+                                cameraAngle: panel.cameraAngle || null,
                                 transitionType: panel.transitionType || "cut",
+                                rhythmTag: panel.rhythmTag || null,
                             } : null;
                             
                             const currentSoundDesign = panel ? parseSoundDesignSpec(panel.soundDesignSpec) : null;
                             const hasVideoChanges = currentConfig && (
                                 Math.abs(currentConfig.duration - config.duration) > 0.5 ||
                                 currentConfig.cameraMotion !== config.cameraMotion ||
-                                currentConfig.transitionType !== config.transitionType
+                                currentConfig.cameraAngle !== (config.cameraAngle ?? null) ||
+                                currentConfig.transitionType !== config.transitionType ||
+                                currentConfig.rhythmTag !== (config.rhythmTag ?? null)
                             );
                             const hasBgmChanges = currentBgmMood !== configBgmMood;
                             const hasSoundDesignChanges = config.soundDesign && (
@@ -303,98 +361,226 @@ export function SmartVideoConfigDialog({
                                                 </p>
 
                                                 {/* Config comparison */}
-                                                <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs mb-3">
-                                                    {/* Duration */}
+                                                <div className="space-y-3">
+                                                    {/* Video Parameters */}
                                                     <div>
-                                                        <div className="flex items-center gap-1 mb-1">
-                                                            <Clock className="h-3 w-3 text-muted-foreground" />
-                                                            <span className="font-medium">时长</span>
-                                                        </div>
-                                                        <div className="flex items-center gap-2">
-                                                            {currentConfig && Math.abs(currentConfig.duration - config.duration) > 0.5 && (
-                                                                <span className="text-muted-foreground line-through">
-                                                                    {currentConfig.duration}s
-                                                                </span>
+                                                        <div className="text-[10px] text-muted-foreground mb-2 font-medium">视频参数</div>
+                                                        <div className="grid grid-cols-2 md:grid-cols-5 gap-3 text-xs">
+                                                            {/* Duration */}
+                                                            <div>
+                                                                <div className="flex items-center gap-1 mb-1">
+                                                                    <Clock className="h-3 w-3 text-muted-foreground" />
+                                                                    <span className="font-medium">时长</span>
+                                                                </div>
+                                                                <div className="flex items-center gap-2">
+                                                                    {currentConfig && Math.abs(currentConfig.duration - config.duration) > 0.5 && (
+                                                                        <span className="text-muted-foreground line-through">
+                                                                            {currentConfig.duration}s
+                                                                        </span>
+                                                                    )}
+                                                                    <span className={cn(
+                                                                        "font-semibold",
+                                                                        currentConfig && Math.abs(currentConfig.duration - config.duration) > 0.5
+                                                                            ? "text-primary"
+                                                                            : "text-foreground"
+                                                                    )}>
+                                                                        {config.duration}s
+                                                                    </span>
+                                                                </div>
+                                                            </div>
+
+                                                            {/* Camera Motion */}
+                                                            <div>
+                                                                <div className="flex items-center gap-1 mb-1">
+                                                                    <Camera className="h-3 w-3 text-muted-foreground" />
+                                                                    <span className="font-medium">镜头</span>
+                                                                </div>
+                                                                <div className="flex items-center gap-2">
+                                                                    {currentConfig && currentConfig.cameraMotion !== config.cameraMotion && (
+                                                                        <span className="text-muted-foreground line-through text-[10px]">
+                                                                            {CAMERA_MOTION_LABELS[currentConfig.cameraMotion] || currentConfig.cameraMotion}
+                                                                        </span>
+                                                                    )}
+                                                                    <span className={cn(
+                                                                        "font-semibold",
+                                                                        currentConfig && currentConfig.cameraMotion !== config.cameraMotion
+                                                                            ? "text-primary"
+                                                                            : "text-foreground"
+                                                                    )}>
+                                                                        {CAMERA_MOTION_LABELS[config.cameraMotion] || config.cameraMotion}
+                                                                    </span>
+                                                                </div>
+                                                            </div>
+
+                                                            {/* Camera Angle */}
+                                                            {config.cameraAngle !== undefined && (
+                                                                <div>
+                                                                    <div className="flex items-center gap-1 mb-1">
+                                                                        <Camera className="h-3 w-3 text-muted-foreground" />
+                                                                        <span className="font-medium">角度</span>
+                                                                    </div>
+                                                                    <div className="flex items-center gap-2">
+                                                                        {currentConfig && currentConfig.cameraAngle !== (config.cameraAngle ?? null) && (
+                                                                            <span className="text-muted-foreground line-through text-[10px]">
+                                                                                {currentConfig.cameraAngle ? (CAMERA_ANGLE_LABELS[currentConfig.cameraAngle] || currentConfig.cameraAngle) : "未设置"}
+                                                                            </span>
+                                                                        )}
+                                                                        <span className={cn(
+                                                                            "font-semibold",
+                                                                            currentConfig && currentConfig.cameraAngle !== (config.cameraAngle ?? null)
+                                                                                ? "text-primary"
+                                                                                : "text-foreground"
+                                                                        )}>
+                                                                            {config.cameraAngle ? (CAMERA_ANGLE_LABELS[config.cameraAngle] || config.cameraAngle) : "未设置"}
+                                                                        </span>
+                                                                    </div>
+                                                                </div>
                                                             )}
-                                                            <span className={cn(
-                                                                "font-semibold",
-                                                                currentConfig && Math.abs(currentConfig.duration - config.duration) > 0.5
-                                                                    ? "text-primary"
-                                                                    : "text-foreground"
-                                                            )}>
-                                                                {config.duration}s
-                                                            </span>
+
+                                                            {/* Rhythm Tag */}
+                                                            {config.rhythmTag !== undefined && (
+                                                                <div>
+                                                                    <div className="flex items-center gap-1 mb-1">
+                                                                        <Zap className="h-3 w-3 text-muted-foreground" />
+                                                                        <span className="font-medium">节奏</span>
+                                                                    </div>
+                                                                    <div className="flex items-center gap-2">
+                                                                        {currentConfig && currentConfig.rhythmTag !== (config.rhythmTag ?? null) && (
+                                                                            <span className="text-muted-foreground line-through text-[10px]">
+                                                                                {currentConfig.rhythmTag ? (RHYTHM_TAG_LABELS[currentConfig.rhythmTag] || currentConfig.rhythmTag) : "未设置"}
+                                                                            </span>
+                                                                        )}
+                                                                        <span className={cn(
+                                                                            "font-semibold",
+                                                                            currentConfig && currentConfig.rhythmTag !== (config.rhythmTag ?? null)
+                                                                                ? "text-primary"
+                                                                                : "text-foreground"
+                                                                        )}>
+                                                                            {config.rhythmTag ? (RHYTHM_TAG_LABELS[config.rhythmTag] || config.rhythmTag) : "未设置"}
+                                                                        </span>
+                                                                    </div>
+                                                                </div>
+                                                            )}
+
+                                                            {/* Transition */}
+                                                            <div>
+                                                                <div className="flex items-center gap-1 mb-1">
+                                                                    <Zap className="h-3 w-3 text-muted-foreground" />
+                                                                    <span className="font-medium">转场</span>
+                                                                </div>
+                                                                <div className="flex items-center gap-2">
+                                                                    {currentConfig && currentConfig.transitionType !== config.transitionType && (
+                                                                        <span className="text-muted-foreground line-through text-[10px]">
+                                                                            {TRANSITION_LABELS[currentConfig.transitionType] || currentConfig.transitionType}
+                                                                        </span>
+                                                                    )}
+                                                                    <span className={cn(
+                                                                        "font-semibold",
+                                                                        currentConfig && currentConfig.transitionType !== config.transitionType
+                                                                            ? "text-primary"
+                                                                            : "text-foreground"
+                                                                    )}>
+                                                                        {TRANSITION_LABELS[config.transitionType] || config.transitionType}
+                                                                    </span>
+                                                                </div>
+                                                            </div>
                                                         </div>
                                                     </div>
 
-                                                    {/* Camera Motion */}
-                                                    <div>
-                                                        <div className="flex items-center gap-1 mb-1">
-                                                            <Camera className="h-3 w-3 text-muted-foreground" />
-                                                            <span className="font-medium">镜头</span>
-                                                        </div>
-                                                        <div className="flex items-center gap-2">
-                                                            {currentConfig && currentConfig.cameraMotion !== config.cameraMotion && (
-                                                                <span className="text-muted-foreground line-through text-[10px]">
-                                                                    {CAMERA_MOTION_LABELS[currentConfig.cameraMotion] || currentConfig.cameraMotion}
-                                                                </span>
-                                                            )}
-                                                            <span className={cn(
-                                                                "font-semibold",
-                                                                currentConfig && currentConfig.cameraMotion !== config.cameraMotion
-                                                                    ? "text-primary"
-                                                                    : "text-foreground"
-                                                            )}>
-                                                                {CAMERA_MOTION_LABELS[config.cameraMotion] || config.cameraMotion}
-                                                            </span>
-                                                        </div>
-                                                    </div>
+                                                    {/* Audio Parameters */}
+                                                    {(config.voiceConfig || config.narration || config.volumeBalance || config.bgmMood) && (
+                                                        <div>
+                                                            <div className="text-[10px] text-muted-foreground mb-2 font-medium">音频参数</div>
+                                                            <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
+                                                                {/* BGM */}
+                                                                <div>
+                                                                    <div className="flex items-center gap-1 mb-1">
+                                                                        <Music className="h-3 w-3 text-muted-foreground" />
+                                                                        <span className="font-medium">BGM</span>
+                                                                    </div>
+                                                                    <div className="flex items-center gap-2">
+                                                                        {hasBgmChanges && currentBgmMood && (
+                                                                            <span className="text-muted-foreground line-through text-[10px]">
+                                                                                {BGM_MOOD_LABELS[currentBgmMood] || currentBgmMood}
+                                                                            </span>
+                                                                        )}
+                                                                        <span className={cn(
+                                                                            "font-semibold",
+                                                                            hasBgmChanges
+                                                                                ? "text-primary"
+                                                                                : "text-foreground"
+                                                                        )}>
+                                                                            {BGM_MOOD_LABELS[configBgmMood] || configBgmMood || "calm"}
+                                                                        </span>
+                                                                    </div>
+                                                                </div>
 
-                                                    {/* Transition */}
-                                                    <div>
-                                                        <div className="flex items-center gap-1 mb-1">
-                                                            <Zap className="h-3 w-3 text-muted-foreground" />
-                                                            <span className="font-medium">转场</span>
-                                                        </div>
-                                                        <div className="flex items-center gap-2">
-                                                            {currentConfig && currentConfig.transitionType !== config.transitionType && (
-                                                                <span className="text-muted-foreground line-through text-[10px]">
-                                                                    {TRANSITION_LABELS[currentConfig.transitionType] || currentConfig.transitionType}
-                                                                </span>
-                                                            )}
-                                                            <span className={cn(
-                                                                "font-semibold",
-                                                                currentConfig && currentConfig.transitionType !== config.transitionType
-                                                                    ? "text-primary"
-                                                                    : "text-foreground"
-                                                            )}>
-                                                                {TRANSITION_LABELS[config.transitionType] || config.transitionType}
-                                                            </span>
-                                                        </div>
-                                                    </div>
+                                                                {/* Voice Config */}
+                                                                {config.voiceConfig && (
+                                                                    <div>
+                                                                        <div className="flex items-center gap-1 mb-1">
+                                                                            <Volume2 className="h-3 w-3 text-muted-foreground" />
+                                                                            <span className="font-medium">语音</span>
+                                                                        </div>
+                                                                        <div className="space-y-0.5">
+                                                                            {config.voiceConfig.timbre && (
+                                                                                <div className="text-[10px]">
+                                                                                    音色: {config.voiceConfig.timbre === "light" ? "轻" : "厚"}
+                                                                                </div>
+                                                                            )}
+                                                                            {config.voiceConfig.speed && (
+                                                                                <div className="text-[10px]">
+                                                                                    语速: {config.voiceConfig.speed === "slow" ? "慢" : config.voiceConfig.speed === "fast" ? "快" : "正常"}
+                                                                                </div>
+                                                                            )}
+                                                                            {config.voiceConfig.emotionVariation !== undefined && (
+                                                                                <div className="text-[10px]">
+                                                                                    情绪变化: {config.voiceConfig.emotionVariation ? "是" : "否"}
+                                                                                </div>
+                                                                            )}
+                                                                        </div>
+                                                                    </div>
+                                                                )}
 
-                                                    {/* BGM */}
-                                                    <div>
-                                                        <div className="flex items-center gap-1 mb-1">
-                                                            <Music className="h-3 w-3 text-muted-foreground" />
-                                                            <span className="font-medium">BGM</span>
+                                                                {/* Narration */}
+                                                                {config.narration && (
+                                                                    <div>
+                                                                        <div className="flex items-center gap-1 mb-1">
+                                                                            <Volume2 className="h-3 w-3 text-muted-foreground" />
+                                                                            <span className="font-medium">旁白</span>
+                                                                        </div>
+                                                                        <div className="space-y-0.5">
+                                                                            {config.narration.volume !== undefined && (
+                                                                                <div className="text-[10px]">
+                                                                                    音量: {(config.narration.volume * 100).toFixed(0)}%
+                                                                                </div>
+                                                                            )}
+                                                                            {config.narration.emotionOverride && (
+                                                                                <div className="text-[10px]">
+                                                                                    情绪: {config.narration.emotionOverride}
+                                                                                </div>
+                                                                            )}
+                                                                        </div>
+                                                                    </div>
+                                                                )}
+
+                                                                {/* Volume Balance */}
+                                                                {config.volumeBalance && (
+                                                                    <div>
+                                                                        <div className="flex items-center gap-1 mb-1">
+                                                                            <Volume2 className="h-3 w-3 text-muted-foreground" />
+                                                                            <span className="font-medium">音量平衡</span>
+                                                                        </div>
+                                                                        <div className="space-y-0.5 text-[10px]">
+                                                                            <div>语音: {(config.volumeBalance.voiceVolume * 100).toFixed(0)}%</div>
+                                                                            <div>BGM: {(config.volumeBalance.bgmVolume * 100).toFixed(0)}%</div>
+                                                                            <div>音效: {(config.volumeBalance.sfxVolume * 100).toFixed(0)}%</div>
+                                                                        </div>
+                                                                    </div>
+                                                                )}
+                                                            </div>
                                                         </div>
-                                                        <div className="flex items-center gap-2">
-                                                            {hasBgmChanges && currentBgmMood && (
-                                                                <span className="text-muted-foreground line-through text-[10px]">
-                                                                    {BGM_MOOD_LABELS[currentBgmMood] || currentBgmMood}
-                                                                </span>
-                                                            )}
-                                                            <span className={cn(
-                                                                "font-semibold",
-                                                                hasBgmChanges
-                                                                    ? "text-primary"
-                                                                    : "text-foreground"
-                                                            )}>
-                                                                {BGM_MOOD_LABELS[configBgmMood] || configBgmMood || "calm"}
-                                                            </span>
-                                                        </div>
-                                                    </div>
+                                                    )}
                                                 </div>
 
                                                 {/* Sound Design Section */}

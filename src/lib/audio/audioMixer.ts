@@ -64,10 +64,31 @@ export async function generateMixedAudioTrack(panels: PanelData[], projectId: st
 
         // BGM
         if (spec.bgm && spec.bgm.action === 'start' && spec.bgm.trackId) {
-            const filename = `${spec.bgm.trackId}.mp3`;
-            const trackPath = path.join(process.cwd(), 'public/music', filename);
+            // File lookup priority:
+            // 1. bgm_{trackId}.mp3 (Suno generated format)
+            // 2. {trackId}.mp3 (library file format)
+            const musicDir = path.join(process.cwd(), 'public/music');
+            let trackPath: string | null = null;
+            
+            // Try Suno format first
+            const sunoFilename = `bgm_${spec.bgm.trackId}.mp3`;
+            const sunoPath = path.join(musicDir, sunoFilename);
+            if (fs.existsSync(sunoPath)) {
+                trackPath = sunoPath;
+                console.log(`[AudioMix] Found BGM (Suno format): ${sunoFilename}`);
+            } else {
+                // Fallback to library format
+                const libFilename = `${spec.bgm.trackId}.mp3`;
+                const libPath = path.join(musicDir, libFilename);
+                if (fs.existsSync(libPath)) {
+                    trackPath = libPath;
+                    console.log(`[AudioMix] Found BGM (library format): ${libFilename}`);
+                } else {
+                    console.warn(`[AudioMix] BGM file not found: ${sunoFilename} or ${libFilename}`);
+                }
+            }
 
-            if (fs.existsSync(trackPath)) {
+            if (trackPath) {
                 inputs.push(trackPath);
                 const delayMs = Math.round(currentTime * 1000);
                 const userVol = spec.bgm.volume || 1.0;
@@ -84,15 +105,50 @@ export async function generateMixedAudioTrack(panels: PanelData[], projectId: st
             for (const sfx of spec.soundEffects) {
                 if (!sfx.trackId) continue;
 
-                let filename = `${sfx.trackId}.mp3`;
-                // Library mapping (simplified)
-                if (sfx.trackId.startsWith('impact_')) filename = `sfx_${sfx.trackId.replace('impact_', '')}.mp3`;
-                else if (sfx.trackId.startsWith('ambient_')) filename = `sfx_${sfx.trackId.replace('ambient_', '')}.mp3`;
-                else if (sfx.trackId.startsWith('foley_')) filename = `sfx_${sfx.trackId.replace('foley_', '')}.mp3`;
+                // File lookup priority:
+                // 1. sfx_{trackId}.mp3 (Suno generated format)
+                // 2. {trackId}.mp3 (library file format)
+                // 3. Legacy library formats (impact_, ambient_, foley_ prefixes)
+                const musicDir = path.join(process.cwd(), 'public/music');
+                let sfxPath: string | null = null;
+                let foundFormat = '';
 
-                const sfxPath = path.join(process.cwd(), 'public/music', filename);
+                // Try Suno format first
+                const sunoFilename = `sfx_${sfx.trackId}.mp3`;
+                const sunoPath = path.join(musicDir, sunoFilename);
+                if (fs.existsSync(sunoPath)) {
+                    sfxPath = sunoPath;
+                    foundFormat = 'Suno';
+                } else {
+                    // Try library format
+                    const libFilename = `${sfx.trackId}.mp3`;
+                    const libPath = path.join(musicDir, libFilename);
+                    if (fs.existsSync(libPath)) {
+                        sfxPath = libPath;
+                        foundFormat = 'library';
+                    } else {
+                        // Try legacy library formats (backward compatibility)
+                        let legacyFilename = '';
+                        if (sfx.trackId.startsWith('impact_')) {
+                            legacyFilename = `sfx_${sfx.trackId.replace('impact_', '')}.mp3`;
+                        } else if (sfx.trackId.startsWith('ambient_')) {
+                            legacyFilename = `sfx_${sfx.trackId.replace('ambient_', '')}.mp3`;
+                        } else if (sfx.trackId.startsWith('foley_')) {
+                            legacyFilename = `sfx_${sfx.trackId.replace('foley_', '')}.mp3`;
+                        }
+                        
+                        if (legacyFilename) {
+                            const legacyPath = path.join(musicDir, legacyFilename);
+                            if (fs.existsSync(legacyPath)) {
+                                sfxPath = legacyPath;
+                                foundFormat = 'legacy';
+                            }
+                        }
+                    }
+                }
 
-                if (fs.existsSync(sfxPath)) {
+                if (sfxPath) {
+                    console.log(`[AudioMix] Found SFX (${foundFormat} format): ${path.basename(sfxPath)}`);
                     inputs.push(sfxPath);
                     const startTime = currentTime + (sfx.startTime || 0);
                     const delayMs = Math.round(startTime * 1000);
@@ -101,6 +157,8 @@ export async function generateMixedAudioTrack(panels: PanelData[], projectId: st
                     filterComplex.push(`[${inputIndex}:a]adelay=${delayMs}|${delayMs},volume=${vol}[sfx${inputIndex}]`);
                     sfxStreams.push(`[sfx${inputIndex}]`);
                     inputIndex++;
+                } else {
+                    console.warn(`[AudioMix] SFX file not found for trackId: ${sfx.trackId} (tried: sfx_${sfx.trackId}.mp3, ${sfx.trackId}.mp3)`);
                 }
             }
         }

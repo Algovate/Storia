@@ -576,7 +576,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
         }
     }
 
-    async function handleSmartVideoAdjust() {
+    async function handleSmartVideoAdjust(scope: "audio" | "video" | "all" = "all", panelIds?: string[], sceneIds?: string[]) {
         if (panels.length === 0) {
             toastRef.current.warning("没有可分析的分镜");
             return;
@@ -587,6 +587,11 @@ export default function PanelsPage({ params }: PanelsPageProps) {
             const res = await fetch(`/api/projects/${projectId}/video/analyze`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    scope,
+                    panelIds,
+                    sceneIds,
+                }),
             });
 
             if (!res.ok) {
@@ -597,7 +602,8 @@ export default function PanelsPage({ params }: PanelsPageProps) {
             const data = await res.json();
             setVideoConfigsResult(data.configs || []);
             setShowVideoConfigDialog(true);
-            toastRef.current.success(`已分析 ${data.configs?.length || 0} 个分镜的视频参数`);
+            const scopeLabel = scope === "audio" ? "音频" : scope === "video" ? "视频" : "所有";
+            toastRef.current.success(`已分析 ${data.configs?.length || 0} 个分镜的${scopeLabel}参数`);
         } catch (error) {
             const errorMessage = error instanceof Error ? error.message : "分析失败";
             toastRef.current.error(`智能调整失败: ${errorMessage}`);

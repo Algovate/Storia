@@ -6,8 +6,245 @@ import '@/lib/videoAdapters/localAdapter';
 import '@/lib/videoAdapters/volcengineAdapter';
 import { emitTaskUpdate, emitTaskComplete, emitPanelUpdate } from "@/lib/socket";
 import { downloadProjectVideo } from "@/lib/exportUtils";
+import { SunoAdapter } from "@/lib/musicAdapters/sunoAdapter";
+import { parseSoundDesignSpec, serializeSoundDesignSpec } from "@/lib/soundDesign";
+import { AsyncTaskType } from "@prisma/client";
+import { SoundEffectTrigger } from "@/types/project";
+import path from "path";
+import fs from "fs";
 
 export const dynamic = 'force-dynamic';
+
+// ============================================================================
+// Helper Functions
+// ============================================================================
+
+/**
+ * Handle Suno API task polling and audio download
+ */
+async function handleSunoTaskPoll(
+    task: { id: string; type: AsyncTaskType; externalId: string | null; panelId: string | null; status: string; metadata: string | null },
+    projectId: string
+): Promise<{ taskId: string; status: string; error?: string; updated?: boolean } | null> {
+    // Ensure externalId is not null (should be checked before calling this function)
+    if (!task.externalId) {
+        return { taskId: task.id, status: "error", error: "Task has no external ID" };
+    }
+
+    const externalId = task.externalId; // TypeScript now knows this is string (not null)
+
+    try {
+        const apiKey = process.env.SUNO_API_KEY;
+        if (!apiKey) {
+            return { taskId: task.id, status: "error", error: "Suno API key not configured" };
+        }
+
+        const suno = new SunoAdapter(apiKey);
+        const statusResults = await suno.getStatus([externalId]);
+        const statusResult = statusResults[0];
+
+        if (!statusResult) {
+            return { taskId: task.id, status: "error", error: "No status result from Suno API" };
+        }
+
+        // Map Suno status to AsyncTask status
+        const statusMap = getSunoStatusMap();
+
+        const mapped = statusMap[statusResult.status] || { status: "RUNNING" as const };
+        const newStatus = mapped.status;
+        let resultUrl: string | null = statusResult.status === "complete" ? (statusResult.audio_url || null) : null;
+        const error: string | null = statusResult.status === "error" ? (statusResult.error || "Suno generation failed") : null;
+
+        // Update task in database
+        if (newStatus !== task.status || resultUrl) {
+            await prisma.asyncTask.update({
+                where: { id: task.id },
+                data: {
+                    status: newStatus,
+                    resultUrl,
+                    error,
+                    progress: mapped.progress,
+                },
+            });
+
+            // If completed, download audio and update soundDesignSpec
+            if (newStatus === "SUCCEEDED" && resultUrl && task.panelId) {
+                resultUrl = await downloadAndUpdateSunoAudio(
+                    suno,
+                    {
+                        id: task.id,
+                        type: task.type,
+                        externalId: externalId,
+                        panelId: task.panelId,
+                        metadata: task.metadata,
+                    },
+                    resultUrl,
+                    projectId
+                );
+            }
+
+            // Emit WebSocket updates
+            if (newStatus === "SUCCEEDED" || newStatus === "FAILED") {
+                emitTaskComplete({
+                    taskId: task.id,
+                    projectId,
+                    panelId: task.panelId,
+                    status: newStatus,
+                    resultUrl: resultUrl || undefined,
+                    error: error || undefined,
+                });
+            } else {
+                emitTaskUpdate({
+                    taskId: task.id,
+                    projectId,
+                    panelId: task.panelId,
+                    status: newStatus,
+                    progress: mapped.progress,
+                });
+            }
+
+            return { taskId: task.id, status: newStatus, error: error || undefined, updated: true };
+        }
+
+        return { taskId: task.id, status: "unchanged" };
+    } catch (err) {
+        const errorMessage = err instanceof Error ? err.message : "Unknown error";
+        return { taskId: task.id, status: "error", error: errorMessage };
+    }
+}
+
+// ============================================================================
+// Constants
+// ============================================================================
+
+const MUSIC_DIR = 'music';
+const BGM_PREFIX = 'bgm_';
+const SFX_PREFIX = 'sfx_';
+const AUDIO_EXTENSION = '.mp3';
+
+const SUNO_STATUS_MAP: Record<string, { status: "PENDING" | "RUNNING" | "SUCCEEDED" | "FAILED"; progress?: number }> = {
+    "submitted": { status: "RUNNING", progress: 25 },
+    "processing": { status: "RUNNING", progress: 50 },
+    "complete": { status: "SUCCEEDED", progress: 100 },
+    "error": { status: "FAILED" },
+};
+
+// ============================================================================
+// Helper Functions
+// ============================================================================
+
+/**
+ * Get Suno status mapping
+ */
+function getSunoStatusMap() {
+    return SUNO_STATUS_MAP;
+}
+
+/**
+ * Get filename for Suno audio based on task type
+ */
+function getSunoAudioFilename(taskType: AsyncTaskType, externalId: string): string {
+    const prefix = taskType === AsyncTaskType.BGM_GENERATION ? BGM_PREFIX : SFX_PREFIX;
+    return `${prefix}${externalId}${AUDIO_EXTENSION}`;
+}
+
+/**
+ * Update SFX trackId in soundEffects array
+ */
+function updateSFXTrackId(
+    soundEffects: SoundEffectTrigger[],
+    metadata: string | null,
+    trackId: string
+): void {
+    const parsedMetadata = metadata ? JSON.parse(metadata) : {};
+    const sfxType = parsedMetadata.type;
+
+    if (sfxType) {
+        // Try to find SFX matching the type that doesn't have a trackId yet
+        const matchingSfx = soundEffects.find(
+            (s: SoundEffectTrigger) => s.type === sfxType && !s.trackId
+        );
+        if (matchingSfx) {
+            matchingSfx.trackId = trackId;
+            return;
+        }
+    }
+
+    // Fallback: update the first one without trackId
+    const sfxWithoutTrackId = soundEffects.find((s: SoundEffectTrigger) => !s.trackId);
+    if (sfxWithoutTrackId) {
+        sfxWithoutTrackId.trackId = trackId;
+    }
+}
+
+/**
+ * Download Suno audio and update panel's soundDesignSpec
+ */
+async function downloadAndUpdateSunoAudio(
+    suno: SunoAdapter,
+    task: { id: string; type: AsyncTaskType; externalId: string; panelId: string; metadata: string | null },
+    audioUrl: string,
+    _projectId: string
+): Promise<string> {
+    try {
+        const filename = getSunoAudioFilename(task.type, task.externalId);
+        const publicDir = path.join(process.cwd(), 'public', MUSIC_DIR);
+
+        if (!fs.existsSync(publicDir)) {
+            fs.mkdirSync(publicDir, { recursive: true });
+        }
+
+        const localPath = path.join(publicDir, filename);
+
+        // Download if not exists
+        if (!fs.existsSync(localPath)) {
+            await suno.downloadAudio(audioUrl, localPath);
+            console.log(`[TaskPoll] Downloaded ${task.type} audio: ${filename} -> ${localPath}`);
+        } else {
+            console.log(`[TaskPoll] Audio already exists: ${filename}, skipping download`);
+        }
+
+        const relativePath = `/${MUSIC_DIR}/${filename}`;
+
+        // Update panel's soundDesignSpec with trackId
+        const panel = await prisma.panel.findUnique({
+            where: { id: task.panelId },
+            select: { soundDesignSpec: true },
+        });
+
+        if (panel) {
+            const spec = parseSoundDesignSpec(panel.soundDesignSpec);
+            const trackId = task.externalId;
+
+            if (task.type === AsyncTaskType.BGM_GENERATION && spec?.bgm) {
+                spec.bgm.trackId = trackId;
+            } else if (task.type === AsyncTaskType.SFX_GENERATION && spec?.soundEffects) {
+                updateSFXTrackId(spec.soundEffects, task.metadata, trackId);
+            }
+
+            // Update panel with new soundDesignSpec
+            await prisma.panel.update({
+                where: { id: task.panelId },
+                data: {
+                    soundDesignSpec: serializeSoundDesignSpec(spec),
+                },
+            });
+
+            console.log(`[TaskPoll] Updated panel ${task.panelId} soundDesignSpec with trackId: ${trackId}`);
+        }
+
+        // Update resultUrl to local path
+        await prisma.asyncTask.update({
+            where: { id: task.id },
+            data: { resultUrl: relativePath },
+        });
+
+        return relativePath;
+    } catch (err) {
+        console.error(`[TaskPoll] Failed to download/update audio for task ${task.id}:`, err);
+        return audioUrl; // Return original URL on error
+    }
+}
 
 // Define task types for stats filtering
 interface TaskWithPanel {
@@ -106,6 +343,17 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         const results: Array<{ taskId: string; status: string; error?: string }> = [];
 
         for (const task of runningTasks) {
+            // Handle Suno API tasks (BGM and SFX generation)
+            if ((task.type === AsyncTaskType.BGM_GENERATION || task.type === AsyncTaskType.SFX_GENERATION) && task.externalId && task.model === "suno") {
+                const result = await handleSunoTaskPoll(task, projectId);
+                if (result) {
+                    updatedCount += result.updated ? 1 : 0;
+                    results.push(result);
+                }
+                continue;
+            }
+
+            // Handle video generation tasks (existing logic)
             if (task.type !== "VIDEO_GENERATION" || !task.externalId || !task.model) {
                 continue;
             }

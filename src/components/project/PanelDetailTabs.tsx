@@ -14,6 +14,7 @@ import { InfoTab } from "./panel-detail/InfoTab";
 import { SoundEffectEditor } from "./SoundEffectEditor";
 import { BGMPlanEditor } from "./BGMPlanEditor";
 import { Button, Card, CardContent, Slider, Separator, Accordion, AccordionItem, AccordionTrigger, AccordionContent } from "@/components/ui";
+import { useSunoGeneration } from "@/hooks/useSunoGeneration";
 
 interface PanelDetailTabsProps {
     panel: Panel;
@@ -42,7 +43,7 @@ interface PanelDetailTabsProps {
     onDelete?: () => Promise<void>;
     isDeleting?: boolean;
     // Smart video adjust
-    onSmartVideoAdjust?: () => Promise<void>;
+    onSmartVideoAdjust?: (scope?: "audio" | "video" | "all") => Promise<void>;
     isAnalyzingVideo?: boolean;
 }
 
@@ -84,8 +85,28 @@ export function PanelDetailTabs({
     isAnalyzingVideo = false,
 }: PanelDetailTabsProps) {
     const [activeTab, setActiveTab] = useState<TabType>("edit");
+    const [isBatchGenerating, setIsBatchGenerating] = useState(false);
 
     const hasImage = !!panel.imageUrl;
+
+    const { generateForProject, isGenerating: isSunoGenerating } = useSunoGeneration({
+        projectId: panel.projectId,
+        onSuccess: () => {
+            setIsBatchGenerating(false);
+        },
+        onError: () => {
+            setIsBatchGenerating(false);
+        },
+    });
+
+    const handleBatchGenerate = async () => {
+        setIsBatchGenerating(true);
+        try {
+            await generateForProject({ generateBGM: true, generateSFX: true });
+        } catch (err) {
+            console.error("Failed to batch generate audio:", err);
+        }
+    };
 
     // Helper: Check if panel can be manually approved
     const canManuallyApprove = panel.status === "REJECTED" && hasImage && !!onApprove;
@@ -161,27 +182,47 @@ export function PanelDetailTabs({
                             <>
                                 {/* Smart Adjust Button */}
                                 {onSmartVideoAdjust && (
-                                    <div className="p-4 rounded-xl bg-gradient-to-r from-purple-500/10 to-blue-500/10 border border-purple-500/10">
-                                        <Button
-                                            onClick={onSmartVideoAdjust}
-                                            disabled={isAnalyzingVideo}
-                                            variant="ghost"
-                                            className="w-full bg-background/50 hover:bg-background border border-purple-500/20 text-purple-600 hover:text-purple-700 h-9"
-                                        >
-                                            {isAnalyzingVideo ? (
-                                                <>
-                                                    <Loader2 className="h-3.5 w-3.5 mr-2 animate-spin" />
-                                                    正在分析...
-                                                </>
-                                            ) : (
-                                                <>
-                                                    <Wand2 className="h-3.5 w-3.5 mr-2" />
-                                                    AI 智能调整所有参数
-                                                </>
-                                            )}
-                                        </Button>
-                                        <p className="text-[10px] text-muted-foreground/60 mt-2 text-center">
-                                            根据画面内容自动优化运镜和时长
+                                    <div className="p-4 rounded-xl bg-gradient-to-r from-purple-500/10 to-blue-500/10 border border-purple-500/10 space-y-2">
+                                        <div className="flex gap-2">
+                                            <Button
+                                                onClick={() => onSmartVideoAdjust("all")}
+                                                disabled={isAnalyzingVideo}
+                                                variant="ghost"
+                                                className="flex-1 bg-background/50 hover:bg-background border border-purple-500/20 text-purple-600 hover:text-purple-700 h-9"
+                                            >
+                                                {isAnalyzingVideo ? (
+                                                    <>
+                                                        <Loader2 className="h-3.5 w-3.5 mr-2 animate-spin" />
+                                                        分析中...
+                                                    </>
+                                                ) : (
+                                                    <>
+                                                        <Wand2 className="h-3.5 w-3.5 mr-2" />
+                                                        全部参数
+                                                    </>
+                                                )}
+                                            </Button>
+                                            <Button
+                                                onClick={() => onSmartVideoAdjust("video")}
+                                                disabled={isAnalyzingVideo}
+                                                variant="ghost"
+                                                size="sm"
+                                                className="bg-background/50 hover:bg-background border border-purple-500/20 text-purple-600 hover:text-purple-700 h-9 px-3"
+                                            >
+                                                视频
+                                            </Button>
+                                            <Button
+                                                onClick={() => onSmartVideoAdjust("audio")}
+                                                disabled={isAnalyzingVideo}
+                                                variant="ghost"
+                                                size="sm"
+                                                className="bg-background/50 hover:bg-background border border-purple-500/20 text-purple-600 hover:text-purple-700 h-9 px-3"
+                                            >
+                                                音频
+                                            </Button>
+                                        </div>
+                                        <p className="text-[10px] text-muted-foreground/60 text-center">
+                                            根据画面和对话内容自动优化参数
                                         </p>
                                     </div>
                                 )}
@@ -308,10 +349,37 @@ export function PanelDetailTabs({
                                 </Card>
 
                                 <div className="space-y-4">
-                                    <h4 className="text-sm font-medium flex items-center gap-2">
-                                        <div className="h-1 w-1 rounded-full bg-primary/50" />
-                                        音效设计
-                                    </h4>
+                                    <div className="flex items-center justify-between">
+                                        <div>
+                                            <h4 className="text-sm font-medium flex items-center gap-2">
+                                                <div className="h-1 w-1 rounded-full bg-primary/50" />
+                                                音效设计
+                                            </h4>
+                                            <p className="text-xs text-muted-foreground mt-0.5">
+                                                为分镜添加音效和背景音乐
+                                            </p>
+                                        </div>
+                                        <Button
+                                            onClick={handleBatchGenerate}
+                                            disabled={isBatchGenerating || isSunoGenerating}
+                                            size="sm"
+                                            variant="outline"
+                                            className="h-7 px-3 text-xs gap-1.5"
+                                            title="批量生成所有分镜的 BGM 和 SFX"
+                                        >
+                                            {isBatchGenerating || isSunoGenerating ? (
+                                                <>
+                                                    <Loader2 className="h-3 w-3 animate-spin" />
+                                                    生成中...
+                                                </>
+                                            ) : (
+                                                <>
+                                                    <Zap className="h-3 w-3" />
+                                                    批量生成
+                                                </>
+                                            )}
+                                        </Button>
+                                    </div>
                                     <SoundEffectEditor
                                         soundEffects={soundDesignSpec.soundEffects || []}
                                         videoDuration={videoConfig?.duration || 5}
@@ -321,16 +389,25 @@ export function PanelDetailTabs({
                                                 soundEffects: effects,
                                             });
                                         }}
+                                        panelId={panel.id}
+                                        projectId={panel.projectId}
                                     />
                                 </div>
 
                                 <Separator />
 
                                 <div className="space-y-4">
-                                    <h4 className="text-sm font-medium flex items-center gap-2">
-                                        <div className="h-1 w-1 rounded-full bg-primary/50" />
-                                        背景音乐
-                                    </h4>
+                                    <div className="flex items-center justify-between">
+                                        <div>
+                                            <h4 className="text-sm font-medium flex items-center gap-2">
+                                                <div className="h-1 w-1 rounded-full bg-primary/50" />
+                                                背景音乐
+                                            </h4>
+                                            <p className="text-xs text-muted-foreground mt-0.5">
+                                                配置背景音乐的情绪、BPM 和淡入淡出效果
+                                            </p>
+                                        </div>
+                                    </div>
                                     <BGMPlanEditor
                                         bgm={soundDesignSpec.bgm || null}
                                         videoDuration={videoConfig?.duration || 5}
@@ -340,6 +417,8 @@ export function PanelDetailTabs({
                                                 bgm: bgm ?? undefined,
                                             });
                                         }}
+                                        panelId={panel.id}
+                                        projectId={panel.projectId}
                                     />
                                 </div>
                             </>
