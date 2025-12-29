@@ -59,6 +59,24 @@ const TRANSITIONS_CONFIG = [
     { value: "wipe", label: "划变" },
 ];
 
+const PANEL_STATUS_LABELS: Record<string, string> = {
+    PENDING: "待生成",
+    GENERATING: "生成中",
+    CHECKING: "校验中",
+    APPROVED: "已通过",
+    REJECTED: "已驳回",
+    FAILED: "已失败",
+};
+
+const PANEL_STATUS_STYLES: Record<string, string> = {
+    PENDING: "bg-blue-50 text-blue-700 border-blue-100",
+    GENERATING: "bg-amber-50 text-amber-700 border-amber-100",
+    CHECKING: "bg-sky-50 text-sky-700 border-sky-100",
+    APPROVED: "bg-emerald-50 text-emerald-700 border-emerald-100",
+    REJECTED: "bg-rose-50 text-rose-700 border-rose-100",
+    FAILED: "bg-rose-50 text-rose-700 border-rose-100",
+};
+
 export function PanelDetailTabs({
     panel,
     // characters prop kept for API compatibility but not used in this component
@@ -78,6 +96,10 @@ export function PanelDetailTabs({
     const [isBatchGenerating, setIsBatchGenerating] = useState(false);
 
     const hasImage = !!panel.imageUrl;
+    const hasAudio = !!panel.audioUrl;
+    const hasVideo = !!panel.videoUrl;
+    const statusLabel = PANEL_STATUS_LABELS[panel.status] ?? panel.status;
+    const statusStyle = PANEL_STATUS_STYLES[panel.status] ?? "bg-muted text-muted-foreground border-muted";
 
     const { generateForProject, isGenerating: isSunoGenerating } = useSunoGeneration({
         projectId: panel.projectId,
@@ -120,28 +142,66 @@ export function PanelDetailTabs({
     ];
 
     return (
-        <div className="flex flex-col h-full bg-background/50 backdrop-blur-sm">
-            {/* Tab bar - refined look */}
-            <div className="flex items-center px-4 pt-4 border-b">
-                {tabs.map((tab) => (
-                    <button
-                        key={tab.id}
-                        onClick={() => setActiveTab(tab.id)}
-                        className={cn(
-                            "flex items-center gap-2 px-4 py-2 text-sm font-medium transition-all relative rounded-t-lg -mb-px",
-                            activeTab === tab.id
-                                ? "text-primary border-b-2 border-primary bg-background/50"
-                                : "text-muted-foreground hover:text-foreground hover:bg-muted/30"
-                        )}
-                    >
-                        <tab.icon className="h-4 w-4" />
-                        {tab.label}
-                    </button>
-                ))}
+        <div className="flex flex-col h-full bg-background relative">
+            {/* Header + Tabs */}
+            <div className="shrink-0 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80">
+                <div className="px-4 pt-4 pb-3">
+                    <div className="flex items-center justify-between">
+                        <div>
+                            <p className="text-[11px] text-muted-foreground">分镜</p>
+                            <p className="text-base font-semibold leading-none">#{panel.order + 1}</p>
+                        </div>
+                        <span className={cn("text-[11px] font-medium px-2.5 py-1 rounded-full border", statusStyle)}>
+                            {statusLabel}
+                        </span>
+                    </div>
+                    <div className="mt-3 grid grid-cols-3 gap-2 text-[11px]">
+                        {[
+                            { label: "图像", ready: hasImage },
+                            { label: "配音", ready: hasAudio },
+                            { label: "视频", ready: hasVideo },
+                        ].map((item) => (
+                            <div
+                                key={item.label}
+                                className={cn(
+                                    "flex items-center justify-center gap-1.5 rounded-md border px-2 py-1",
+                                    item.ready
+                                        ? "bg-emerald-50 text-emerald-700 border-emerald-100"
+                                        : "bg-muted/40 text-muted-foreground border-transparent"
+                                )}
+                            >
+                                <span
+                                    className={cn(
+                                        "h-1.5 w-1.5 rounded-full",
+                                        item.ready ? "bg-emerald-500" : "bg-muted-foreground/50"
+                                    )}
+                                />
+                                {item.label}
+                            </div>
+                        ))}
+                    </div>
+                </div>
+                <div className="grid grid-cols-4 gap-2 px-4 pb-3">
+                    {tabs.map((tab) => (
+                        <button
+                            key={tab.id}
+                            onClick={() => setActiveTab(tab.id)}
+                            className={cn(
+                                "flex items-center justify-center gap-1.5 rounded-lg border px-2 py-1.5 text-xs font-medium transition-all",
+                                activeTab === tab.id
+                                    ? "bg-primary/10 text-primary border-primary/40"
+                                    : "bg-muted/30 text-muted-foreground border-transparent hover:text-foreground hover:bg-muted/60"
+                            )}
+                        >
+                            <tab.icon className="h-3.5 w-3.5" />
+                            {tab.label}
+                        </button>
+                    ))}
+                </div>
             </div>
 
             {/* Tab content */}
-            <div className="flex-1 overflow-y-auto p-5 scrollbar-thin scrollbar-thumb-muted scrollbar-track-transparent">
+            <div className="flex-1 overflow-y-auto px-4 py-4 scrollbar-thin scrollbar-thumb-muted scrollbar-track-transparent">
                 {activeTab === "edit" && (
                     <div className="animate-in fade-in slide-in-from-bottom-2 duration-300">
                         <EditTab
@@ -152,38 +212,38 @@ export function PanelDetailTabs({
                 )}
 
                 {activeTab === "video" && (
-                    <div className="animate-in fade-in slide-in-from-bottom-2 duration-300 space-y-6">
+                    <div className="animate-in fade-in slide-in-from-bottom-2 duration-300 space-y-4">
                         {!hasImage ? (
-                            <div className="flex flex-col items-center justify-center py-10 text-muted-foreground gap-3">
-                                <div className="bg-muted p-3 rounded-full">
-                                    <VideoIcon className="h-6 w-6 opacity-50" />
+                            <div className="flex flex-col items-center justify-center py-8 text-muted-foreground gap-2">
+                                <div className="bg-muted p-2.5 rounded-full">
+                                    <VideoIcon className="h-5 w-5 opacity-50" />
                                 </div>
-                                <p className="text-sm">请先生成漫画图片</p>
+                                <p className="text-xs">请先生成漫画图片</p>
                             </div>
                         ) : (
                             <>
                                 {/* AI Director */}
                                 {onSmartVideoAdjust && (
-                                    <div className="p-4 rounded-xl bg-gradient-to-r from-purple-500/10 to-blue-500/10 border border-purple-500/10 space-y-2">
-                                        <div className="flex items-center gap-2 mb-2">
-                                            <Wand2 className="h-4 w-4 text-purple-500" />
-                                            <span className="text-sm font-medium text-purple-700">AI导演</span>
+                                    <div className="p-3 rounded-lg bg-gradient-to-r from-purple-500/10 to-blue-500/10 border border-purple-500/10 space-y-2">
+                                        <div className="flex items-center gap-2">
+                                            <Wand2 className="h-3.5 w-3.5 text-purple-500" />
+                                            <span className="text-xs font-medium text-purple-700">AI导演</span>
                                         </div>
-                                        <div className="flex gap-2">
+                                        <div className="grid grid-cols-3 gap-2">
                                             <Button
                                                 onClick={() => onSmartVideoAdjust("all")}
                                                 disabled={isAnalyzingVideo}
                                                 variant="ghost"
-                                                className="flex-1 bg-background/50 hover:bg-background border border-purple-500/20 text-purple-600 hover:text-purple-700 h-9"
+                                                className="col-span-2 bg-background/50 hover:bg-background border border-purple-500/20 text-purple-600 hover:text-purple-700 h-8 text-xs"
                                             >
                                                 {isAnalyzingVideo ? (
                                                     <>
-                                                        <Loader2 className="h-3.5 w-3.5 mr-2 animate-spin" />
+                                                        <Loader2 className="h-3 w-3 mr-2 animate-spin" />
                                                         分析中...
                                                     </>
                                                 ) : (
                                                     <>
-                                                        <Wand2 className="h-3.5 w-3.5 mr-2" />
+                                                        <Wand2 className="h-3 w-3 mr-2" />
                                                         全部参数
                                                     </>
                                                 )}
@@ -193,7 +253,7 @@ export function PanelDetailTabs({
                                                 disabled={isAnalyzingVideo}
                                                 variant="ghost"
                                                 size="sm"
-                                                className="bg-background/50 hover:bg-background border border-purple-500/20 text-purple-600 hover:text-purple-700 h-9 px-3"
+                                                className="bg-background/50 hover:bg-background border border-purple-500/20 text-purple-600 hover:text-purple-700 h-8 px-2 text-xs"
                                             >
                                                 视频
                                             </Button>
@@ -202,7 +262,7 @@ export function PanelDetailTabs({
                                                 disabled={isAnalyzingVideo}
                                                 variant="ghost"
                                                 size="sm"
-                                                className="bg-background/50 hover:bg-background border border-purple-500/20 text-purple-600 hover:text-purple-700 h-9 px-3"
+                                                className="bg-background/50 hover:bg-background border border-purple-500/20 text-purple-600 hover:text-purple-700 h-8 px-2 text-xs"
                                             >
                                                 音频
                                             </Button>
@@ -214,11 +274,11 @@ export function PanelDetailTabs({
                                 )}
 
                                 {/* Duration Slider */}
-                                <div className="space-y-4">
+                                <div className="space-y-3">
                                     <div className="flex items-center justify-between">
                                         <div className="flex items-center gap-2">
-                                            <div className="p-1.5 bg-primary/10 rounded-md">
-                                                <Clock className="h-4 w-4 text-primary" />
+                                            <div className="p-1 bg-primary/10 rounded-md">
+                                                <Clock className="h-3.5 w-3.5 text-primary" />
                                             </div>
                                             <span className="text-sm font-medium">视频时长</span>
                                         </div>
@@ -248,8 +308,8 @@ export function PanelDetailTabs({
                                     <AccordionItem value="motion" className="border-none">
                                         <AccordionTrigger className="hover:no-underline py-2">
                                             <div className="flex items-center gap-2">
-                                                <div className="p-1.5 bg-blue-500/10 rounded-md">
-                                                    <Video className="h-4 w-4 text-blue-500" />
+                                                <div className="p-1 bg-blue-500/10 rounded-md">
+                                                    <Video className="h-3.5 w-3.5 text-blue-500" />
                                                 </div>
                                                 <span className="text-sm font-medium">镜头运动</span>
                                             </div>
@@ -261,14 +321,14 @@ export function PanelDetailTabs({
                                                         key={motion.value}
                                                         onClick={() => onVideoConfigChange?.("cameraMotion", motion.value)}
                                                         className={cn(
-                                                            "flex flex-col items-center justify-center p-3 rounded-xl border transition-all gap-1.5",
+                                                            "flex flex-col items-center justify-center p-2 rounded-lg border transition-all gap-1",
                                                             videoConfig?.cameraMotion === motion.value
                                                                 ? "bg-primary/5 border-primary text-primary"
                                                                 : "bg-card hover:bg-muted/50 border-input text-muted-foreground hover:text-foreground"
                                                         )}
                                                     >
-                                                        <span className="text-lg leading-none">{motion.icon}</span>
-                                                        <span className="text-xs font-medium">{motion.label}</span>
+                                                        <span className="text-base leading-none">{motion.icon}</span>
+                                                        <span className="text-[11px] font-medium">{motion.label}</span>
                                                     </button>
                                                 ))}
                                             </div>
@@ -278,8 +338,8 @@ export function PanelDetailTabs({
                                     <AccordionItem value="transition" className="border-none">
                                         <AccordionTrigger className="hover:no-underline py-2">
                                             <div className="flex items-center gap-2">
-                                                <div className="p-1.5 bg-green-500/10 rounded-md">
-                                                    <Layers className="h-4 w-4 text-green-500" />
+                                                <div className="p-1 bg-green-500/10 rounded-md">
+                                                    <Layers className="h-3.5 w-3.5 text-green-500" />
                                                 </div>
                                                 <span className="text-sm font-medium">转场效果</span>
                                             </div>
@@ -291,7 +351,7 @@ export function PanelDetailTabs({
                                                         key={trans.value}
                                                         onClick={() => onVideoConfigChange?.("transitionType", trans.value)}
                                                         className={cn(
-                                                            "py-2 rounded-lg text-xs font-medium transition-all border",
+                                                            "py-1.5 rounded-lg text-[11px] font-medium transition-all border",
                                                             videoConfig?.transitionType === trans.value
                                                                 ? "bg-primary/5 border-primary text-primary"
                                                                 : "bg-card hover:bg-muted/50 border-input text-muted-foreground hover:text-foreground"
@@ -310,19 +370,19 @@ export function PanelDetailTabs({
                 )}
 
                 {activeTab === "sound" && (
-                    <div className="animate-in fade-in slide-in-from-bottom-2 duration-300 space-y-6">
+                    <div className="animate-in fade-in slide-in-from-bottom-2 duration-300 space-y-4">
                         {!hasImage ? (
-                            <div className="flex flex-col items-center justify-center py-10 text-muted-foreground gap-3">
-                                <div className="bg-muted p-3 rounded-full">
-                                    <Volume2 className="h-6 w-6 opacity-50" />
+                            <div className="flex flex-col items-center justify-center py-8 text-muted-foreground gap-2">
+                                <div className="bg-muted p-2.5 rounded-full">
+                                    <Volume2 className="h-5 w-5 opacity-50" />
                                 </div>
-                                <p className="text-sm">请先生成漫画图片</p>
+                                <p className="text-xs">请先生成漫画图片</p>
                             </div>
                         ) : (
                             <>
                                 <Card className="border-none shadow-none bg-muted/20">
-                                    <CardContent className="p-4 flex items-start gap-3">
-                                        <Zap className="h-5 w-5 text-yellow-500 shrink-0 mt-0.5" />
+                                    <CardContent className="p-3 flex items-start gap-2.5">
+                                        <Zap className="h-4.5 w-4.5 text-yellow-500 shrink-0 mt-0.5" />
                                         <div>
                                             <h4 className="text-sm font-medium mb-1">自动配音</h4>
                                             <p className="text-xs text-muted-foreground leading-relaxed">
@@ -334,7 +394,7 @@ export function PanelDetailTabs({
                                     </CardContent>
                                 </Card>
 
-                                <div className="space-y-4">
+                                <div className="space-y-3">
                                     <div className="flex items-center justify-between">
                                         <div>
                                             <h4 className="text-sm font-medium flex items-center gap-2">
@@ -350,7 +410,7 @@ export function PanelDetailTabs({
                                             disabled={isBatchGenerating || isSunoGenerating}
                                             size="sm"
                                             variant="outline"
-                                            className="h-7 px-3 text-xs gap-1.5"
+                                            className="h-7 px-2.5 text-xs gap-1.5"
                                             title="批量生成所有分镜的 BGM 和 SFX"
                                         >
                                             {isBatchGenerating || isSunoGenerating ? (
@@ -382,7 +442,7 @@ export function PanelDetailTabs({
 
                                 <Separator />
 
-                                <div className="space-y-4">
+                                <div className="space-y-3">
                                     <div className="flex items-center justify-between">
                                         <div>
                                             <h4 className="text-sm font-medium flex items-center gap-2">
@@ -425,14 +485,14 @@ export function PanelDetailTabs({
                 )}
             </div>
 
-            {/* Global Save Button - Floats above content */}
+            {/* Global Save Button */}
             {hasUnsavedChanges && (
-                <div className="absolute bottom-6 left-1/2 -translate-x-1/2 z-50 animate-in slide-in-from-bottom-2 fade-in duration-300 pointer-events-none">
+                <div className="shrink-0 border-t bg-background/95 px-4 py-3 animate-in slide-in-from-bottom-2 fade-in duration-300">
                     <Button
                         onClick={onSavePanel}
                         disabled={isSaving}
                         size="sm"
-                        className="shadow-lg bg-green-600 hover:bg-green-700 text-white pointer-events-auto rounded-full px-6 h-10 shadow-green-900/20"
+                        className="w-full shadow-sm bg-green-600 hover:bg-green-700 text-white rounded-lg h-9"
                     >
                         {isSaving ? (
                             <Loader2 className="h-3.5 w-3.5 mr-2 animate-spin" />
@@ -458,6 +518,7 @@ export function PanelDetailTabs({
                         保存更改
                     </Button>
                 </div>
-            )}        </div>
+            )}
+        </div>
     );
 }

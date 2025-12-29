@@ -21,6 +21,7 @@ import {
     usePanelEditor,
     usePanelGeneration,
     useBatchOperations,
+    usePanelExport,
 } from "@/hooks/panels";
 import { useVideoConfig } from "@/hooks/panels/useVideoConfig";
 import { PanelPreviewCard } from "@/components/project/panels";
@@ -42,7 +43,6 @@ export default function PanelsPage({ params }: PanelsPageProps) {
     const [originalPanels, setOriginalPanels] = useState<Panel[]>([]);
     const [selectedPanelIndex, setSelectedPanelIndex] = useState(0);
     const [taskLastUpdate, setTaskLastUpdate] = useState<number>(0);
-    const [isExporting, setIsExporting] = useState(false);
 
     // Refs
     const toast = useToast();
@@ -133,12 +133,23 @@ export default function PanelsPage({ params }: PanelsPageProps) {
         handleBatchGenerate,
     } = useBatchOperations({
         projectId,
+        project,
         panels,
         setPanels,
         setProject: setProject as unknown as React.Dispatch<unknown>,
         videoConfigs,
         setIsGenerating,
         setCurrentGeneratingPanelOrder,
+        toast,
+        setTaskLastUpdate,
+    });
+
+    const {
+        isExporting,
+        handleExport,
+    } = usePanelExport({
+        projectId,
+        panels,
         toast,
         setTaskLastUpdate,
     });
@@ -317,61 +328,6 @@ export default function PanelsPage({ params }: PanelsPageProps) {
 
 
 
-
-
-    async function handleExport(format: string, options?: { version?: string; width?: number; height?: number }) {
-        if (panels.length === 0) {
-            toastRef.current.error("没有可导出的分镜");
-            return;
-        }
-
-        setIsExporting(true);
-        try {
-            const res = await fetch(`/api/projects/${projectId}/export`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    format,
-                    version: options?.version || "clean",
-                    width: options?.width || 1920,
-                    height: options?.height || 1080,
-                }),
-            });
-
-            if (!res.ok) {
-                const errorData = await res.json();
-                toastRef.current.error(`导出失败: ${errorData.error || "未知错误"}`);
-                return;
-            }
-
-            const result = await res.json();
-
-            // Handle async tasks (video-full)
-            if (result.async) {
-                toastRef.current.success(result.message || "任务已开始");
-                setTaskLastUpdate(Date.now()); // Trigger task queue refresh
-                return;
-            }
-
-            // Handle sync tasks
-            if (result.exportUrl) {
-                if (format === "webtoon") {
-                    window.open(result.exportUrl, "_blank");
-                    toastRef.current.success("已在新窗口打开预览");
-                } else {
-                    window.location.href = result.exportUrl;
-                    setTimeout(() => toastRef.current.success("下载已开始"), 500);
-                }
-            }
-        } catch {
-            toastRef.current.error("导出过程中出现错误");
-        } finally {
-            setIsExporting(false);
-        }
-    }
-
-
-
     // Loading state
     if (isLoading) {
         return (
@@ -542,7 +498,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                             </div>
 
                             {/* Right: Detail panel */}
-                            <div className="w-[480px] border-l bg-background flex flex-col shrink-0">
+                            <div className="w-[420px] border-l bg-background flex flex-col shrink-0">
                                 {selectedPanel && (
                                     <PanelDetailTabs
                                         panel={selectedPanel}

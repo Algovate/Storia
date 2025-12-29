@@ -1,5 +1,5 @@
 import { useState, useCallback, useRef, useEffect } from "react";
-import type { Panel } from "@/types/project";
+import type { Panel, Project } from "@/types/project";
 import { isSpeakableText } from "@/lib/ttsUtils";
 
 interface VideoConfig {
@@ -11,6 +11,7 @@ interface VideoConfig {
 
 interface UseBatchOperationsProps {
     projectId: string;
+    project: Project | null;
     panels: Panel[];
     setPanels: React.Dispatch<React.SetStateAction<Panel[]>>;
     setProject: React.Dispatch<React.SetStateAction<unknown>>;
@@ -23,6 +24,7 @@ interface UseBatchOperationsProps {
 
 export function useBatchOperations({
     projectId,
+    project,
     panels,
     setPanels,
     // setProject,
@@ -147,8 +149,7 @@ export function useBatchOperations({
                         body: JSON.stringify({ panelId: panel.id }),
                     });
                 } else { // video
-                    const videoModel = (panels[0] as any).project?.videoModel || 'local-ffmpeg'; // Simplification: assume mostly same project
-                    // Better: pass project object to hook
+                    const videoModel = project?.videoModel || 'local-ffmpeg';
 
                     // Use shared shots/generate API which supports both Local and AI models
                     res = await fetch(`/api/projects/${projectId}/shots/generate`, {
@@ -172,8 +173,7 @@ export function useBatchOperations({
                             successCount++;
                         } else if (type === 'video') {
                             const result = data.results?.[0];
-                            // Simplification: assume mostly same project
-                            const videoModel = (panels[0] as any).project?.videoModel || 'local-ffmpeg';
+                            const currentVideoModel = project?.videoModel || 'local-ffmpeg';
 
                             if (data.summary?.async) {
                                 // Async task started - success for now (will be tracked by TaskQueue)
@@ -183,7 +183,7 @@ export function useBatchOperations({
                             } else {
                                 // Sync result
                                 if (result?.videoUrl) {
-                                    setPanels((prev) => prev.map((p) => (p.id === panel.id ? { ...p, videoUrl: result.videoUrl, videoModel } : p)));
+                                    setPanels((prev) => prev.map((p) => (p.id === panel.id ? { ...p, videoUrl: result.videoUrl, videoModel: currentVideoModel } : p)));
                                     successCount++;
                                 }
                             }
@@ -207,7 +207,7 @@ export function useBatchOperations({
         } else {
             toastRef.current.success(`已开始生成 ${targetPanels.length} 个分镜图片`);
         }
-    }, [isBatchMode, selectedPanelIds, panels, videoConfigs, projectId, setPanels, setIsGenerating, setCurrentGeneratingPanelOrder]);
+    }, [isBatchMode, selectedPanelIds, panels, project, videoConfigs, projectId, setPanels, setIsGenerating, setCurrentGeneratingPanelOrder, setTaskLastUpdate]);
 
     return {
         // State
