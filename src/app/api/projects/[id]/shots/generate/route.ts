@@ -9,6 +9,7 @@ import { generateShotSpecFromPanel } from "@/lib/motionPlanner";
 import { getVideoAdapter, updateSpecStatus } from "@/lib/videoAdapters";
 import '@/lib/videoAdapters/localAdapter';
 import '@/lib/videoAdapters/volcengineAdapter';
+import { mixVideoForPanel } from "@/lib/videoMixing";
 
 // =============================================================================
 // Schema
@@ -61,6 +62,17 @@ async function handleGenerationResult(
 ) {
     const prompt = shotSpec.inputs.positivePrompt;
 
+    // Default video URLs
+    let videoUrl = genResult.assetUrl;
+    let aiVideoUrl = genResult.assetUrl;
+
+    // Perform Audio Mixing for Synchronous Results (Local FFmpeg)
+    if (!isAsync && genResult.assetUrl) {
+        // Use shared helper
+        videoUrl = await mixVideoForPanel(projectId, panel.id, genResult.assetUrl);
+        aiVideoUrl = genResult.assetUrl;
+    }
+
     // 1. Update Panel Data
     const updateData: Record<string, unknown> = {
         motionPrompt: prompt,
@@ -68,9 +80,14 @@ async function handleGenerationResult(
         shotSpecJson: JSON.stringify(updateSpecStatus(shotSpec, genResult)),
     };
 
-    if (genResult.assetUrl) {
-        updateData.videoUrl = genResult.assetUrl;
+    if (videoUrl) {
+        updateData.videoUrl = videoUrl;
         updateData.videoModel = model;
+    }
+
+    // Always update aiVideoUrl if we have a result (even if same as videoUrl for now)
+    if (aiVideoUrl) {
+        updateData.aiVideoUrl = aiVideoUrl;
     }
 
     await prisma.panel.update({
@@ -94,7 +111,7 @@ async function handleGenerationResult(
                 }),
             },
         });
-    } else if (genResult.assetUrl) {
+    } else if (videoUrl) {
         // Sync task completed (e.g. Local FFmpeg)
         await prisma.asyncTask.create({
             data: {
@@ -104,10 +121,11 @@ async function handleGenerationResult(
                 externalId: `local-${Date.now()}`,
                 model: model,
                 status: 'SUCCEEDED',
-                resultUrl: genResult.assetUrl,
+                resultUrl: videoUrl, // Use the MIXED video as the main result
                 metadata: JSON.stringify({
                     prompt: prompt?.substring(0, 200),
-                    duration: genResult.metadata?.duration
+                    duration: genResult.metadata?.duration,
+                    aiVideoUrl: aiVideoUrl // Store raw URL in metadata too
                 }),
             },
         });

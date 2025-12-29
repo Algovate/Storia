@@ -12,6 +12,7 @@ import { AsyncTaskType } from "@prisma/client";
 import { SoundEffectTrigger } from "@/types/project";
 import path from "path";
 import fs from "fs";
+import { mixVideoForPanel } from "@/lib/videoMixing";
 
 export const dynamic = 'force-dynamic';
 
@@ -420,16 +421,23 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
                             }
 
                             // Update videoUrl (Critical)
+                            const aiVideoUrl = videoUrlToSave;
+
+                            // Perform audio mixing
+                            const mixedVideoUrl = await mixVideoForPanel(projectId, task.panelId, videoUrlToSave);
+
+                            // Update panel with both URLs
                             await prisma.panel.update({
                                 where: { id: task.panelId },
                                 data: {
-                                    videoUrl: videoUrlToSave,
+                                    videoUrl: mixedVideoUrl,
+                                    aiVideoUrl: aiVideoUrl
                                 },
                             });
-                            console.log(`[TaskPoll] Panel ${task.panelId} updated with videoUrl: ${videoUrlToSave}`);
+                            console.log(`[TaskPoll] Panel ${task.panelId} updated with videoUrl: ${mixedVideoUrl}, aiVideoUrl: ${aiVideoUrl}`);
 
-                            // Update resultUrl in results for websocket emit
-                            resultUrl = videoUrlToSave;
+                            // Update resultUrl in results for websocket emit to be the FINAL mixed video
+                            resultUrl = mixedVideoUrl;
 
                             // Then try to update videoModel (Non-critical / Susceptible to schema drift)
                             try {

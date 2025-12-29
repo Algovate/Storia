@@ -112,6 +112,11 @@ export async function mixAudioWithVideo(
     const absoluteItemsDir = path.join(process.cwd(), outputDir);
     const absoluteOutputPath = path.join(absoluteItemsDir, outputFilename);
 
+    // Ensure output directory exists
+    if (!fs.existsSync(absoluteItemsDir)) {
+        fs.mkdirSync(absoluteItemsDir, { recursive: true });
+    }
+
     if (!fs.existsSync(absoluteVideoPath)) {
         throw new Error(`Video file not found: ${absoluteVideoPath}`);
     }
@@ -167,20 +172,26 @@ export async function mixAudioWithVideo(
 
         // Mix all audio streams
         if (mixInputs.length > 1) {
-            filterComplex.push(`${mixInputs.join('')}amix=inputs=${mixInputs.length}:duration=first[a_out]`); // duration=first matches video duration
+            // duration=longest ensures we include all audio (e.g. BGM).
+            // We'll rely on -shortest to trim the END of the video.
+            filterComplex.push(`${mixInputs.join('')}amix=inputs=${mixInputs.length}:duration=longest[a_mixed]`);
         } else {
-            filterComplex.push(`${mixInputs[0]}anull[a_out]`);
+            filterComplex.push(`${mixInputs[0]}anull[a_mixed]`);
         }
+
+        // Add pad filter to extend audio indefinitely with silence
+        // This ensures that if audio is shorter than video, -shortest will wait for VIDEO to end.
+        filterComplex.push('[a_mixed]apad[a_out]');
 
         command = command.complexFilter(filterComplex);
 
         command = command.outputOptions([
             '-map 0:v',      // Keep video stream from input 0
-            '-map [a_out]',  // Use mixed audio stream
+            '-map [a_out]',  // Use padded mixed audio stream
             '-c:v copy',     // Copy video stream (no re-encoding!) - very fast
             '-c:a aac',      // Encode audio
             '-b:a 192k',
-            '-shortest'      // Should match video length
+            '-shortest'      // Cut when the SHORTEST stream ends. Since audio is padded (infinite), Video is the shortest.
         ]);
 
         command

@@ -69,7 +69,7 @@ export async function generateMixedAudioTrack(panels: PanelData[], projectId: st
             // 2. {trackId}.mp3 (library file format)
             const musicDir = path.join(process.cwd(), 'public/music');
             let trackPath: string | null = null;
-            
+
             // Try Suno format first
             const sunoFilename = `bgm_${spec.bgm.trackId}.mp3`;
             const sunoPath = path.join(musicDir, sunoFilename);
@@ -136,7 +136,7 @@ export async function generateMixedAudioTrack(panels: PanelData[], projectId: st
                         } else if (sfx.trackId.startsWith('foley_')) {
                             legacyFilename = `sfx_${sfx.trackId.replace('foley_', '')}.mp3`;
                         }
-                        
+
                         if (legacyFilename) {
                             const legacyPath = path.join(musicDir, legacyFilename);
                             if (fs.existsSync(legacyPath)) {
@@ -175,13 +175,22 @@ export async function generateMixedAudioTrack(panels: PanelData[], projectId: st
     if (voiceStreams.length > 0) {
         // Mix all voice streams
         filterComplex.push(`${voiceStreams.join('')}amix=inputs=${voiceStreams.length}:duration=longest:dropout_transition=0[voice_master_raw]`);
-        // Split for sidechain: [voice_main] for output, [voice_sc_pre] for detection
-        filterComplex.push(`[voice_master_raw]asplit=2[voice_main][voice_sc_pre]`);
-        // Critical: Pad the sidechain control stream with silence so it doesn't truncate the BGM processing
-        filterComplex.push(`[voice_sc_pre]apad[voice_sc]`);
+
+        // Split for sidechain ONLY if we have BGM
+        if (bgmStreams.length > 0) {
+            filterComplex.push(`[voice_master_raw]asplit=2[voice_main][voice_sc_pre]`);
+            // Critical: Pad the sidechain control stream with silence so it doesn't truncate the BGM processing
+            filterComplex.push(`[voice_sc_pre]apad[voice_sc]`);
+        } else {
+            // No BGM, no need for sidechain, just alias to master
+            // Actually just use [voice_master_raw] as [voice_main] directly? 
+            // Or easier, just rename in next step. For clarity let's alias or just push to finalMixInputs.
+            // But finalMixInputs expects [voice_main].
+            // Let's just rename/alias to keep consistent.
+            // Or better: filterComplex.push(`[voice_master_raw]anull[voice_main]`);
+            filterComplex.push(`[voice_master_raw]anull[voice_main]`);
+        }
         finalMixInputs.push(`[voice_main]`);
-    } else {
-        // No voice, create silent stream for sidechain logic if needed, but easier to just skip sidechain
     }
 
     // B. Create BGM Master & Apply Ducking
@@ -197,6 +206,7 @@ export async function generateMixedAudioTrack(panels: PanelData[], projectId: st
             // attack: fading in the reduction (20ms fast reaction)
             // release: fading out the reduction (3000ms slow return for smooth audio)
             const sc = `sidechaincompress=threshold=0.01:ratio=5:attack=20:release=1000`; // 0.01 threshold (-40dB) ensures it catches all speech
+            // [voice_sc] is available because we checked voiceStreams.length > 0 AND bgmStreams.length > 0
             filterComplex.push(`[bgm_master][voice_sc]${sc}[bgm_ducked]`);
             finalMixInputs.push(`[bgm_ducked]`);
         } else {
@@ -213,8 +223,21 @@ export async function generateMixedAudioTrack(panels: PanelData[], projectId: st
     // D. Final Mix
     if (finalMixInputs.length === 0) return null;
 
-    const mixFilter = `${finalMixInputs.join('')}amix=inputs=${finalMixInputs.length}:duration=longest:dropout_transition=0[out]`;
-    filterComplex.push(mixFilter);
+    // D. Final Mix
+    if (finalMixInputs.length === 0) return null;
+
+    if (finalMixInputs.length === 1) {
+        // Only one master stream (e.g. only voice), no need to mix
+        // Just alias it to [out]
+        // Actually, we can just skip the filter and map the input directly, 
+        // but to keep [out] convention for the output command:
+        // We can use a null filter or just rename.
+        // Easiest is to just use 'anull' filter or copy.
+        filterComplex.push(`${finalMixInputs[0]}anull[out]`);
+    } else {
+        const mixFilter = `${finalMixInputs.join('')}amix=inputs=${finalMixInputs.length}:duration=longest:dropout_transition=0[out]`;
+        filterComplex.push(mixFilter);
+    }
 
     const outputMixPath = path.join(workDir, `mixed_audio_${Date.now()}.mp3`);
 
@@ -225,6 +248,9 @@ export async function generateMixedAudioTrack(panels: PanelData[], projectId: st
         cmd.complexFilter(filterComplex)
             .map('[out]')
             .output(outputMixPath)
+            .on('start', (commandLine) => {
+                console.log('[AudioMix] Ffmpeg command:', commandLine);
+            })
             .on('end', () => {
                 console.log(`[AudioMix] Generated mixed audio with sidechain: ${outputMixPath}`);
                 resolve(outputMixPath);

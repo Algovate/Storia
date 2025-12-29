@@ -28,6 +28,7 @@ export async function POST(
                         narration: true,
                         soundDesignSpec: true,
                         videoDuration: true,
+                        audioUrl: true,
                     },
                 },
             },

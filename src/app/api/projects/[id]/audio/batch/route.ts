@@ -14,7 +14,7 @@ import {
 import { recommendNarrationVoiceConfig } from "@/lib/narrationRecommendation";
 import { generateFromSoundDesignSpec } from "@/lib/sunoSoundDesignGenerator";
 import { getTTSAdapter, type TTSEngine, VOLCENGINE_VOICES, DEFAULT_VOLCENGINE_VOICE } from "@/lib/ttsAdapters";
-import { AsyncTask, Project, Panel, Character } from "@prisma/client";
+
 import { z } from "zod";
 import path from "path";
 import fs from "fs";

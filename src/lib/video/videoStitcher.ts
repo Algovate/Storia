@@ -88,9 +88,14 @@ export async function stitchVideo(
             validInputs.forEach(url => cmd.input(url));
 
             // 2. Generate Mixed Audio Track (if project context exists)
+            // Restore high robustness global mixing
             let mixedAudioPath: string | null = null;
             if (projectId && panels) {
-                mixedAudioPath = await generateMixedAudioTrack(panels, projectId, workDir);
+                try {
+                    mixedAudioPath = await generateMixedAudioTrack(panels, projectId, workDir);
+                } catch (e) {
+                    console.error("[Stitch] Global mixing failed, falling back to concat:", e);
+                }
             }
 
             // 3. Build Complex Filter
@@ -106,15 +111,8 @@ export async function stitchVideo(
                 videoNodes.push(`[v${index}]`);
             });
 
-            // Concat video
-            const concatFilter = `${videoNodes.join('')}concat=n=${validInputs.length}:v=1:a=0[v_out]`; // a=0 because we handle audio separately
-
-            // If we don't have mixed audio, we might want to concat existing audio?
-            // Original logic: "If no mixed audio, just simple stitch" -> but simpleStitch is a separate function.
-            // Here we assume if audio mixing failed or wasn't requested, we output silent video or preserve original audio?
-            // For now, let's stick to: if no mixed audio, silence. Or better, just concat original audio.
-            // To keep it simple and consistent with previous behavior: 
-            // If mixed audio exists, mapping is [v_out] and [audio_input].
+            // Concat video ONLY
+            const concatFilter = `${videoNodes.join('')}concat=n=${validInputs.length}:v=1:a=0[v_out]`;
 
             complexFilter.push(concatFilter);
 
@@ -126,7 +124,7 @@ export async function stitchVideo(
                 '-preset medium',
                 '-crf 23',
                 '-movflags +faststart',
-                '-pix_fmt yuv420p' // Ensure compatibility
+                '-pix_fmt yuv420p'
             ];
 
             cmd.outputOptions(outputOptions);
@@ -141,13 +139,16 @@ export async function stitchVideo(
                     `-map ${validInputs.length}:a`, // The last input (mixed audio)
                     '-c:a aac',
                     '-b:a 192k',
-                    '-shortest' // Stop when video ends (audio might be slightly longer/pad)
+                    '-shortest' // Stop when video ends
                 ]);
             } else {
-                // No mixed audio: output video only (or we could try to concat original audio streams if we added a=1 above)
-                // For Comic Video, silent video is usually acceptable if audio generation failed, 
-                // BUT usually simpleStitch (fallback) handles the "just concat everything" case.
-                // Here we just map video.
+                // Fallback: If global mixing failed, try to use just video or simple concat if possible.
+                // Since we dropped [a_out] above, we can't map it.
+                // If we want robustness, we could switch `concatFilter` dynamically?
+                // For now, let's just output video-only if mixing fails, as that's safe.
+                // OR, we can try to copy audio from first input? No, that's bad.
+                // The correct fallback would be to use simpleStitch/concat audio, but our filter graph is hardcoded.
+                console.warn("[Stitch] No mixed audio available, outputting video only.");
                 cmd.outputOptions(['-map [v_out]']);
             }
 

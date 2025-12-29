@@ -18,14 +18,15 @@ import { SocketEventType } from "@/types/socket";
 type TypedSocketServer = SocketIOServer<ClientToServerEvents, ServerToClientEvents, Record<string, never>, SocketData>;
 
 // Global Socket.io instance (set by custom server)
-let io: TypedSocketServer | null = null;
+// Use globalThis to persist across HMR in development
+const globalForSocket = globalThis as unknown as { io: TypedSocketServer | null };
 
 /**
  * Set the global Socket.io instance
  * Called by the custom server during initialization
  */
 export function setSocketIO(socketIO: TypedSocketServer): void {
-    io = socketIO;
+    globalForSocket.io = socketIO;
     console.log("[Socket] Socket.io instance registered");
 }
 
@@ -34,7 +35,7 @@ export function setSocketIO(socketIO: TypedSocketServer): void {
  * Returns null if not initialized (e.g., during build or non-custom server mode)
  */
 export function getSocketIO(): TypedSocketServer | null {
-    return io;
+    return globalForSocket.io || null;
 }
 
 /**
@@ -47,7 +48,11 @@ function getProjectRoom(projectId: string): string {
 /**
  * Emit a panel update to all clients in the project room
  */
+/**
+ * Emit a panel update to all clients in the project room
+ */
 export function emitPanelUpdate(payload: PanelUpdatePayload): void {
+    const io = getSocketIO();
     if (!io) {
         console.log("[Socket] Socket.io not initialized, skipping panel update broadcast");
         return;
@@ -65,6 +70,7 @@ export function emitPanelUpdate(payload: PanelUpdatePayload): void {
  * Emit batch progress update
  */
 export function emitBatchProgress(payload: BatchProgressPayload): void {
+    const io = getSocketIO();
     if (!io) return;
 
     const room = getProjectRoom(payload.projectId);
@@ -75,6 +81,7 @@ export function emitBatchProgress(payload: BatchProgressPayload): void {
  * Emit a task update to all clients in the project room
  */
 export function emitTaskUpdate(payload: TaskUpdatePayload): void {
+    const io = getSocketIO();
     if (!io) {
         console.log("[Socket] Socket.io not initialized, skipping task update broadcast");
         return;
@@ -92,6 +99,7 @@ export function emitTaskUpdate(payload: TaskUpdatePayload): void {
  * Emit task completion event
  */
 export function emitTaskComplete(payload: TaskUpdatePayload): void {
+    const io = getSocketIO();
     if (!io) return;
 
     const room = getProjectRoom(payload.projectId);
@@ -105,6 +113,7 @@ export function emitTaskComplete(payload: TaskUpdatePayload): void {
  * Emit a project update to all clients in the project room
  */
 export function emitProjectUpdate(payload: ProjectUpdatePayload): void {
+    const io = getSocketIO();
     if (!io) return;
 
     const room = getProjectRoom(payload.projectId);
@@ -115,5 +124,5 @@ export function emitProjectUpdate(payload: ProjectUpdatePayload): void {
  * Check if Socket.io is available
  */
 export function isSocketAvailable(): boolean {
-    return io !== null;
+    return getSocketIO() !== null;
 }
