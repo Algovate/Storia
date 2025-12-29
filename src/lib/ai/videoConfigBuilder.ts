@@ -3,7 +3,7 @@
  * Utilities for building and validating video director configurations
  */
 
-import type { SoundDesignSpec, SoundEffectTrigger, BGMPlan, VoiceConfig } from "@/types/project";
+import type { SoundDesignSpec, SoundEffectTrigger, VoiceConfig } from "@/types/project";
 import { isValidBGMMood, getBPMRangeForMood, SOUND_EFFECT_TYPES, type BGMMood, type SoundEffectType } from "@/lib/soundDesign";
 import { parseAIResponse, isValidEnum, clamp } from "./aiResponseParser";
 
@@ -111,6 +111,7 @@ export function buildDefaultVideoConfig(
     rhythmTag: string | null;
     bgmMood: string;
     reasoning: string;
+    soundDesign?: SoundDesignSpec;
 } {
     return {
         panelId,
@@ -185,7 +186,7 @@ export function parseAIBatchConfigs(text: string): Array<{
     reasoning: string;
     sfxSuggestions?: string[];
 }> {
-    return parseAIResponse<Array<{
+    type BatchConfig = {
         order: number;
         duration?: number;
         cameraMotion?: string;
@@ -242,10 +243,12 @@ export function parseAIBatchConfigs(text: string): Array<{
         };
         reasoning: string;
         sfxSuggestions?: string[];
-    }>>(
+    };
+
+    return parseAIResponse<BatchConfig[]>(
         text,
         [],
-        (val): val is Array<unknown> => Array.isArray(val)
+        (val): val is BatchConfig[] => Array.isArray(val)
     );
 }
 

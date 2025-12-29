@@ -1,22 +1,66 @@
 import Link from "next/link";
 import prisma from "@/lib/db";
-import { ProjectCardWrapper } from "@/components/project/ProjectCardWrapper";
+import { ProjectsList } from "@/components/project/ProjectsList";
 import { DashboardToastProvider } from "./DashboardToastProvider";
 import { Button, Card, CardContent } from "@/components/ui";
 import { Header, PageContainer, PageHeader } from "@/components/layout";
-import { Plus, BookOpen, Search, Filter, TrendingUp, Clock } from "lucide-react";
+import { Plus, BookOpen, TrendingUp, Clock } from "lucide-react";
 import type { Project } from "@prisma/client";
+import type { ProjectWithCounts } from "@/types/projectFilters";
 
 export const dynamic = "force-dynamic";
 
 export default async function DashboardPage() {
     const projects = await prisma.project.findMany({
         orderBy: { updatedAt: "desc" },
+        include: {
+            _count: {
+                select: {
+                    panels: true,
+                    characters: true,
+                },
+            },
+            story: {
+                include: {
+                    _count: {
+                        select: {
+                            scenes: true,
+                        },
+                    },
+                },
+            },
+        },
     });
 
+    // Calculate statistics
     const inProgressCount = projects.filter(
         (p: Project) => p.status !== "DONE" && p.status !== "INIT"
     ).length;
+    
+    const totalPanels = projects.reduce((sum, p) => sum + (p._count?.panels || 0), 0);
+    const totalCharacters = projects.reduce((sum, p) => sum + (p._count?.characters || 0), 0);
+    const totalScenes = projects.reduce((sum, p) => sum + (p.story?._count?.scenes || 0), 0);
+    
+    // Transform projects to include counts
+    const projectsWithCounts: ProjectWithCounts[] = projects.map(p => {
+        const project = p as Project & {
+            _count?: {
+                panels?: number;
+                characters?: number;
+            };
+            story?: {
+                _count?: {
+                    scenes?: number;
+                };
+            } | null;
+        };
+        return {
+            ...project,
+            panelCount: project._count?.panels || 0,
+            characterCount: project._count?.characters || 0,
+            sceneCount: project.story?._count?.scenes || 0,
+        };
+    });
 
     return (
         <DashboardToastProvider>
@@ -33,9 +77,9 @@ export default async function DashboardPage() {
                             icon={BookOpen}
                         />
 
-                        {/* Quick stats */}
+                        {/* Enhanced stats */}
                         {projects.length > 0 && (
-                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-6">
+                            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 mt-6">
                                 <Card>
                                     <CardContent className="p-4">
                                         <div className="flex items-center justify-between">
@@ -77,42 +121,51 @@ export default async function DashboardPage() {
                                         </div>
                                     </CardContent>
                                 </Card>
+                                <Card className="hidden lg:block">
+                                    <CardContent className="p-4">
+                                        <div className="flex items-center justify-between">
+                                            <div>
+                                                <p className="text-sm text-muted-foreground">总分镜</p>
+                                                <p className="text-2xl font-bold mt-1">{totalPanels}</p>
+                                            </div>
+                                            <div className="h-12 w-12 rounded-lg bg-blue-500/10 flex items-center justify-center">
+                                                <BookOpen className="h-6 w-6 text-blue-600 dark:text-blue-400" />
+                                            </div>
+                                        </div>
+                                    </CardContent>
+                                </Card>
+                                <Card className="hidden lg:block">
+                                    <CardContent className="p-4">
+                                        <div className="flex items-center justify-between">
+                                            <div>
+                                                <p className="text-sm text-muted-foreground">总角色</p>
+                                                <p className="text-2xl font-bold mt-1">{totalCharacters}</p>
+                                            </div>
+                                            <div className="h-12 w-12 rounded-lg bg-purple-500/10 flex items-center justify-center">
+                                                <BookOpen className="h-6 w-6 text-purple-600 dark:text-purple-400" />
+                                            </div>
+                                        </div>
+                                    </CardContent>
+                                </Card>
                             </div>
                         )}
                     </div>
 
-                    {/* Search and filter bar (UI only for now) */}
-                    {projects.length > 0 && (
-                        <div className="mb-6 flex items-center gap-3">
-                            <div className="flex-1 relative">
-                                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                                <input
-                                    type="text"
-                                    placeholder="搜索项目..."
-                                    className="w-full pl-10 pr-4 h-10 rounded-lg border border-input bg-background text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-                                    disabled
-                                />
-                            </div>
-                            <Button variant="outline" size="icon" disabled>
-                                <Filter className="h-4 w-4" />
-                            </Button>
-                        </div>
-                    )}
-
-                    {/* Projects grid */}
+                    {/* Projects list with filters */}
                     {projects.length === 0 ? (
                         <Card className="border-2 border-dashed">
                             <CardContent className="py-24 text-center">
-                                <div className="mb-6 h-20 w-20 rounded-2xl bg-primary/5 flex items-center justify-center ring-1 ring-primary/10 mx-auto">
-                                    <BookOpen className="h-10 w-10 text-primary/60" />
+                                <div className="mb-6 h-24 w-24 rounded-2xl bg-gradient-to-br from-primary/10 via-accent/10 to-primary/5 flex items-center justify-center ring-2 ring-primary/20 mx-auto">
+                                    <BookOpen className="h-12 w-12 text-primary/70" />
                                 </div>
-                                <h2 className="text-xl font-semibold mb-2">开始您的创作之旅</h2>
-                                <p className="text-muted-foreground mb-8 max-w-md mx-auto text-sm leading-relaxed">
+                                <h2 className="text-2xl font-semibold mb-3">开始您的创作之旅</h2>
+                                <p className="text-muted-foreground mb-8 max-w-md mx-auto text-base leading-relaxed">
                                     Storia 帮助您通过 AI 保持角色一致性，轻松创作连贯的漫画故事。
-                                    <br />现在就开始创建您的第一个项目吧。
+                                    <br />
+                                    <span className="text-sm">现在就开始创建您的第一个项目吧。</span>
                                 </p>
                                 <Link href="/projects/new">
-                                    <Button size="lg" className="h-12 px-8">
+                                    <Button size="lg" className="h-12 px-8 text-base">
                                         <Plus className="mr-2 h-5 w-5" />
                                         创建第一个项目
                                     </Button>
@@ -120,17 +173,7 @@ export default async function DashboardPage() {
                             </CardContent>
                         </Card>
                     ) : (
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-                            {projects.map((project: Project, index: number) => (
-                                <div
-                                    key={project.id}
-                                    className="h-64 animate-in slide-up"
-                                    style={{ animationDelay: `${index * 50}ms` }}
-                                >
-                                    <ProjectCardWrapper project={project} />
-                                </div>
-                            ))}
-                        </div>
+                        <ProjectsList projects={projectsWithCounts} />
                     )}
                 </PageContainer>
                 </main>

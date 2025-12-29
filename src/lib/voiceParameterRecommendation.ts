@@ -447,15 +447,15 @@ ${dialogue}
 
         const result: Partial<VoiceConfig> & { confidence: number; reasoning: string } = {
             timbre: parsed.timbre === null || isValidEnum(parsed.timbre, validTimbres)
-                ? parsed.timbre || null
-                : null,
+                ? (parsed.timbre || undefined)
+                : undefined,
             speed: parsed.speed === null || isValidEnum(parsed.speed, validSpeeds)
-                ? parsed.speed || null
-                : null,
+                ? (parsed.speed || undefined)
+                : undefined,
             emotionVariation: typeof parsed.emotionVariation === 'boolean' 
                 ? parsed.emotionVariation 
-                : parsed.emotionVariation ?? null,
-            speechHabits: typeof parsed.speechHabits === 'string' ? parsed.speechHabits : null,
+                : parsed.emotionVariation ?? undefined,
+            speechHabits: typeof parsed.speechHabits === 'string' ? parsed.speechHabits : undefined,
             confidence: clamp(parsed.confidence ?? 0.7, 0.0, 1.0),
             reasoning: typeof parsed.reasoning === 'string' ? parsed.reasoning : "对话分析解析失败，使用默认值"
         };
