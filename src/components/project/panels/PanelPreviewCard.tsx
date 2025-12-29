@@ -2,13 +2,13 @@
 "use client";
 
 import Image from "next/image";
-import { Button, Badge } from "@/components/ui";
+import { Button, Badge, ConfirmDialog } from "@/components/ui";
 import {
     Loader2, Music, Video, ChevronLeft, ChevronRight,
     LayoutGrid, Play, RotateCcw, XCircle,
-    Sparkles, Volume2
+    Sparkles, Volume2, ImageIcon, Trash2
 } from "lucide-react";
-
+import { useState } from "react";
 import type { Panel } from "@/types/project";
 
 interface PanelPreviewCardProps {
@@ -33,6 +33,12 @@ interface PanelPreviewCardProps {
     onGenerateAudio: () => void;
     onGenerateVideo: (model: string) => void;
     onPlayAudio: () => void;
+
+    // Panel actions
+    onRegenerateImage?: () => void;
+    isRegeneratingImage?: boolean;
+    onDeletePanel?: () => Promise<void>;
+    isDeletingPanel?: boolean;
 }
 
 export function PanelPreviewCard({
@@ -51,7 +57,12 @@ export function PanelPreviewCard({
     onGenerateAudio,
     onGenerateVideo,
     onPlayAudio,
+    onRegenerateImage,
+    isRegeneratingImage = false,
+    onDeletePanel,
+    isDeletingPanel = false,
 }: PanelPreviewCardProps) {
+    const [showDeleteDialog, setShowDeleteDialog] = useState(false);
     if (!panel) return null;
 
     return (
@@ -152,6 +163,30 @@ export function PanelPreviewCard({
             {/* Floating Media Toolbar */}
             {panel.imageUrl && (
                 <div className="absolute bottom-6 left-1/2 -translate-x-1/2 flex items-center gap-2 p-1.5 rounded-full bg-black/80 backdrop-blur-md border border-white/10 shadow-2xl z-20 animate-in slide-in-from-bottom-4 fade-in duration-300">
+
+                    {/* Regenerate Image Control */}
+                    {onRegenerateImage && (
+                        <>
+                            <div className="flex items-center">
+                                <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    className="h-8 w-8 rounded-full text-white/70 hover:bg-white/20 hover:text-white"
+                                    onClick={onRegenerateImage}
+                                    disabled={isRegeneratingImage}
+                                    title="重新生成画面"
+                                >
+                                    {isRegeneratingImage ? (
+                                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                    ) : (
+                                        <ImageIcon className="h-3.5 w-3.5" />
+                                    )}
+                                </Button>
+                            </div>
+                            <div className="h-4 w-[1px] bg-white/20" />
+                        </>
+                    )}
+
                     {/* Audio Control */}
                     {panel.audioUrl ? (
                         <div className="flex items-center">
@@ -263,7 +298,44 @@ export function PanelPreviewCard({
                             )}
                         </div>
                     )}
+
+                    {/* Delete Panel Control */}
+                    {onDeletePanel && (
+                        <>
+                            <div className="h-4 w-[1px] bg-white/20" />
+                            <div className="flex items-center">
+                                <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    className="h-8 w-8 rounded-full text-white/50 hover:bg-red-500/20 hover:text-red-400"
+                                    onClick={() => setShowDeleteDialog(true)}
+                                    disabled={isDeletingPanel}
+                                    title="删除分镜"
+                                >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                </Button>
+                            </div>
+                        </>
+                    )}
                 </div>
+            )}
+
+            {/* Delete confirmation dialog */}
+            {onDeletePanel && (
+                <ConfirmDialog
+                    open={showDeleteDialog}
+                    onClose={() => setShowDeleteDialog(false)}
+                    onConfirm={async () => {
+                        await onDeletePanel();
+                        setShowDeleteDialog(false);
+                    }}
+                    title="删除分镜"
+                    message={`确定要删除分镜 #${panel.order + 1} 吗？此操作无法撤销。`}
+                    confirmText="删除"
+                    cancelText="取消"
+                    variant="destructive"
+                    isLoading={isDeletingPanel}
+                />
             )}
         </div>
     );

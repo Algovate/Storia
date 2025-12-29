@@ -508,6 +508,10 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                             audio.play();
                                             toastRef.current.info("播放配音");
                                         }}
+                                        onRegenerateImage={handleRegeneratePanel}
+                                        isRegeneratingImage={regeneratingPanel === selectedPanel?.id}
+                                        onDeletePanel={handleDeletePanel}
+                                        isDeletingPanel={deletingPanel === selectedPanel?.id}
                                     />
                                 </div>
 
@@ -548,14 +552,10 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                         onSavePanel={handleSavePanel}
                                         hasUnsavedChanges={hasUnsavedChanges(selectedPanel.id)}
                                         isSaving={savingPanel === selectedPanel.id}
-                                        onRegenerate={handleRegeneratePanel}
-                                        isRegenerating={regeneratingPanel === selectedPanel.id}
                                         onApprove={handleApprovePanel}
                                         isApproving={approvingPanel === selectedPanel.id}
                                         videoConfig={selectedVideoConfig}
                                         onVideoConfigChange={handleVideoConfigChange}
-                                        onDelete={handleDeletePanel}
-                                        isDeleting={deletingPanel === selectedPanel.id}
                                         onSmartVideoAdjust={handleSmartVideoAdjust}
                                         isAnalyzingVideo={isAnalyzingVideo}
                                     />

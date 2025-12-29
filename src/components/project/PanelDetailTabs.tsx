@@ -25,9 +25,6 @@ interface PanelDetailTabsProps {
     onSavePanel: () => Promise<void>;
     hasUnsavedChanges: boolean;
     isSaving: boolean;
-    // Generate
-    onRegenerate: () => void;
-    isRegenerating: boolean;
     // Manual approval
     onApprove?: () => Promise<void>;
     isApproving?: boolean;
@@ -39,9 +36,6 @@ interface PanelDetailTabsProps {
         bgmMood: string;
     };
     onVideoConfigChange?: (field: string, value: string | number) => void;
-    // Delete
-    onDelete?: () => Promise<void>;
-    isDeleting?: boolean;
     // Smart video adjust
     onSmartVideoAdjust?: (scope?: "audio" | "video" | "all") => Promise<void>;
     isAnalyzingVideo?: boolean;
@@ -73,14 +67,10 @@ export function PanelDetailTabs({
     onSavePanel,
     hasUnsavedChanges,
     isSaving,
-    onRegenerate,
-    isRegenerating,
     onApprove,
     isApproving = false,
     videoConfig,
     onVideoConfigChange,
-    onDelete,
-    isDeleting = false,
     onSmartVideoAdjust,
     isAnalyzingVideo = false,
 }: PanelDetailTabsProps) {
@@ -157,11 +147,6 @@ export function PanelDetailTabs({
                         <EditTab
                             panel={panel}
                             onPanelChange={onPanelChange}
-                            onRegenerate={onRegenerate}
-                            isRegenerating={isRegenerating}
-                            onDelete={onDelete}
-                            isDeleting={isDeleting}
-                            hasImage={hasImage}
                         />
                     </div>
                 )}

@@ -1,37 +1,22 @@
 "use client";
 
-import { Button, Textarea, ConfirmDialog, Badge } from "@/components/ui";
-import { Camera, MessageCircle, Loader2, RotateCcw, Trash2 } from "lucide-react";
+import { Textarea, Badge } from "@/components/ui";
+import { Camera, MessageCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { CAMERA_TYPES, EMOTIONS } from "@/lib/constants";
 import { RHYTHM_TAGS } from "@/lib/rhythmConfig";
 import { CAMERA_ANGLES } from "@/lib/cameraConfig";
 import type { Panel } from "@/types/project";
-import { useState } from "react";
 
 interface EditTabProps {
     panel: Panel;
     onPanelChange: (field: string, value: string) => void;
-    onRegenerate: () => void;
-    isRegenerating: boolean;
-    onDelete?: () => Promise<void>;
-    isDeleting?: boolean;
-    hasImage: boolean;
-
 }
 
 export function EditTab({
     panel,
     onPanelChange,
-    onRegenerate,
-    isRegenerating,
-    onDelete,
-    isDeleting = false,
-    hasImage,
-
 }: EditTabProps) {
-
-    const [showDeleteDialog, setShowDeleteDialog] = useState(false);
     return (
         <div className="space-y-6 pb-20">
             {/* Action description - Highlighted as primary input */}
@@ -217,60 +202,7 @@ export function EditTab({
                     />
                 </div>
             </div>
-
-            {/* Floating Action Bar */}
-            <div className="absolute bottom-4 left-4 right-4 bg-background/80 backdrop-blur-md p-2 rounded-xl border shadow-lg flex items-center gap-2 z-10">
-                <Button
-                    onClick={onRegenerate}
-                    disabled={isRegenerating || !hasImage}
-                    variant="default"
-                    size="sm"
-                    className="flex-1 shadow-sm bg-primary hover:bg-primary/90 transition-all font-medium"
-                >
-                    {isRegenerating ? (
-                        <Loader2 className="h-3.5 w-3.5 mr-2 animate-spin" />
-                    ) : (
-                        <RotateCcw className="h-3.5 w-3.5 mr-2" />
-                    )}
-                    {isRegenerating ? "生成中..." : "重新生成画面"}
-                </Button>
-
-                {onDelete && (
-                    <Button
-                        onClick={() => setShowDeleteDialog(true)}
-                        disabled={isDeleting}
-                        variant="ghost"
-                        size="icon"
-                        className="h-9 w-9 text-muted-foreground hover:text-red-500 hover:bg-red-500/10 rounded-lg transition-colors"
-                        title="删除分镜"
-                    >
-                        <Trash2 className="h-4 w-4" />
-                    </Button>
-                )}
-            </div>
-            {/* Save Button has been moved to PanelDetailTabs.tsx */}
-
-
-            {/* Bottom spacer for floating bars */}
-            <div className="h-12" />
-
-            {/* Delete confirmation dialog */}
-            {onDelete && (
-                <ConfirmDialog
-                    open={showDeleteDialog}
-                    onClose={() => setShowDeleteDialog(false)}
-                    onConfirm={async () => {
-                        await onDelete();
-                        setShowDeleteDialog(false);
-                    }}
-                    title="删除分镜"
-                    message={`确定要删除分镜 #${panel.order} 吗？此操作无法撤销。`}
-                    confirmText="删除"
-                    cancelText="取消"
-                    variant="destructive"
-                    isLoading={isDeleting}
-                />
-            )}
+            {/* Save Button is in PanelDetailTabs.tsx */}
         </div>
     );
 }
