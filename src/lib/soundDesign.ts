@@ -87,10 +87,10 @@ export function createVoiceLineSpec(
     const baseConfig: VoiceConfig = character.voiceConfig || {
         voiceId: getVoiceNameForCharacter(character),
     };
-    
+
     // Intelligently recommend missing parameters
     const recommendedConfig = recommendVoiceParameters(character, baseConfig);
-    
+
     return {
         characterId: character.id,
         voiceConfig: recommendedConfig,
@@ -170,9 +170,26 @@ export function findCharacterFromDialogue(
 ): CharacterWithReferenceImage | null {
     const match = text.match(/^([^:：]+)[:：]/);
     if (!match) return null;
-    
+
     const speakerName = match[1].trim();
-    return characters.find(c => c.name === speakerName) || null;
+    const lowerSpeaker = speakerName.toLowerCase();
+
+    // 1. Exact match
+    let character = characters.find(c => c.name === speakerName);
+    if (character) return character;
+
+    // 2. Case-insensitive match
+    character = characters.find(c => c.name.toLowerCase() === lowerSpeaker);
+    if (character) return character;
+
+    // 3. Starts-with match (e.g. Speaker "John" matches Character "John Smith")
+    // Only if speaker name is at least 2 chars to avoid matching initials too aggressively
+    if (lowerSpeaker.length >= 2) {
+        character = characters.find(c => c.name.toLowerCase().startsWith(lowerSpeaker));
+        if (character) return character;
+    }
+
+    return null;
 }
 
 /**
@@ -211,9 +228,9 @@ export function determineVoiceConfig(
         if (!character && textToSpeak) {
             character = findCharacterFromDialogue(textToSpeak, characters);
         }
-        
+
         const baseConfig: VoiceConfig = { voiceId: providedVoiceId };
-        
+
         // If character found, use intelligent recommendation for missing parameters
         if (character) {
             const transformedCharacter = transformCharacter(character);
@@ -223,7 +240,7 @@ export function determineVoiceConfig(
                 emotion: panelEmotion,
             };
         }
-        
+
         // If no character found, use provided voiceId as-is
         return {
             voiceConfig: baseConfig,
@@ -233,11 +250,11 @@ export function determineVoiceConfig(
 
     // Priority 3: Try to detect character from soundDesignSpec or dialogue
     let character = null;
-    
+
     if (soundDesignSpec?.voiceLine?.characterId) {
         character = characters.find(c => c.id === soundDesignSpec.voiceLine!.characterId);
     }
-    
+
     if (!character && textToSpeak) {
         character = findCharacterFromDialogue(textToSpeak, characters);
     }
@@ -568,12 +585,12 @@ export function getSoundEffectsFromPanel(panel: { soundDesignSpec?: string | Sou
  */
 export function parseSoundDesignSpec(spec: string | SoundDesignSpec | null | undefined): SoundDesignSpec | null {
     if (!spec) return null;
-    
+
     // If already parsed (object), return directly
     if (typeof spec === 'object') {
         return spec;
     }
-    
+
     // If string, parse it
     if (spec.trim() === "") return null;
     try {
@@ -622,7 +639,7 @@ export function createDefaultSoundDesignSpec(
     comicMode?: string | null
 ): SoundDesignSpec {
     const duration = panel.videoDuration || DEFAULT_VIDEO_DURATION;
-    
+
     const spec: SoundDesignSpec = {};
 
     // Determine if this panel has narration

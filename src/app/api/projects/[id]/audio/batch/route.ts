@@ -12,8 +12,12 @@ import {
     findCharacterFromDialogue
 } from "@/lib/soundDesign";
 import { recommendNarrationVoiceConfig } from "@/lib/narrationRecommendation";
+import { generateFromSoundDesignSpec } from "@/lib/sunoSoundDesignGenerator";
+import { getTTSAdapter, type TTSEngine, VOLCENGINE_VOICES, DEFAULT_VOLCENGINE_VOICE } from "@/lib/ttsAdapters";
+import { AsyncTaskType } from "@prisma/client";
 import { z } from "zod";
 import path from "path";
+import fs from "fs";
 
 // =============================================================================
 // Schema
@@ -32,7 +36,9 @@ interface BatchResult {
     panelId: string;
     panelOrder: number;
     success: boolean;
-    audioUrl?: string;
+    audioUrl?: string; // For speech
+    sfxCount?: number;
+    bgmCount?: number;
     error?: string;
     skipped?: boolean;
 }
@@ -89,6 +95,8 @@ export async function POST(
         const body = await request.json();
         const { panelIds, skipExisting } = batchGenerateSchema.parse(body);
 
+        const apiKey = process.env.SUNO_API_KEY; // Optional, strict check inside logic if needed
+
         // Fetch project with all panels and characters
         const project = await prisma.project.findUnique({
             where: { id: projectId },
@@ -96,7 +104,7 @@ export async function POST(
                 panels: {
                     orderBy: { order: 'asc' },
                     include: {
-                        scene: { select: { mood: true } }
+                        scene: true // Fetch full scene to satisfy generateFromSoundDesignSpec types
                     }
                 },
                 characters: {
@@ -117,120 +125,212 @@ export async function POST(
             panelsToProcess = panelsToProcess.filter(p => panelIds.includes(p.id));
         }
 
-        // Filter to panels with speakable content
-        panelsToProcess = panelsToProcess.filter(p => p.dialogue || p.narration);
+        // Note: We process panels even if they don't have dialogue, 
+        // to handle SFX/BGM only cases if requested via specific panelIds.
+        // However, the original logic filtered by dialogue. 
+        // We will keep the filter lenient if specific IDs are requested, 
+        // but if generating ALL, maybe we should be careful. 
+        // Actually, the UI usually selects specific panels or "all".
+        // Let's iterate all elected panels.
 
         const results: BatchResult[] = [];
         const transformedCharacters = project.characters.map(transformCharacter);
 
+        // Determine TTS Engine based on project settings
+        const ttsEngine: TTSEngine = (project.ttsModel as TTSEngine) || "volcengine";
+
         for (const panel of panelsToProcess) {
-            // Skip if already has audio and skipExisting is true
-            if (skipExisting && panel.audioUrl) {
-                results.push({
-                    panelId: panel.id,
-                    panelOrder: panel.order,
-                    success: true,
-                    audioUrl: panel.audioUrl,
-                    skipped: true
-                });
-                continue;
+            // SPEECH GENERATION
+            // -----------------------------------------------------------------
+            let audioUrl: string | undefined = panel.audioUrl || undefined;
+            let speechSuccess = true;
+            let speechError: string | undefined;
+
+            const hasSpeechContent = !!(panel.dialogue || panel.narration);
+
+            if (hasSpeechContent && (!skipExisting || !panel.audioUrl)) {
+                try {
+                    const isNarration = !panel.dialogue && !!panel.narration;
+                    const textToSpeak = panel.dialogue || panel.narration;
+
+                    // Validate text
+                    const validation = validateSpeakableText(textToSpeak);
+                    if (!validation.isValid) {
+                        speechSuccess = false;
+                        speechError = validation.reason || "Invalid text";
+                    } else {
+                        // Parse sound design spec
+                        const soundDesignSpec = parseSoundDesignSpec(panel.soundDesignSpec);
+
+                        // Determine voice configuration
+                        let selectedVoiceConfig: VoiceConfig;
+                        let emotion: string | null;
+
+                        if (isNarration) {
+                            if (soundDesignSpec?.narration?.voiceConfig) {
+                                selectedVoiceConfig = soundDesignSpec.narration.voiceConfig;
+                                emotion = soundDesignSpec.narration.emotionOverride || null;
+                            } else {
+                                selectedVoiceConfig = recommendNarrationVoiceConfig(
+                                    project.comicMode || null,
+                                    project.comicMode || null,
+                                    undefined
+                                );
+                                emotion = null;
+                            }
+                        } else {
+                            // Find character first to see if we have an override in the Character DB
+                            const characterId = soundDesignSpec?.voiceLine?.characterId;
+                            const dbCharacter = characterId
+                                ? project.characters.find(c => c.id === characterId)
+                                : findCharacterFromDialogue(textToSpeak!, project.characters);
+
+                            if (dbCharacter && dbCharacter.voiceConfig) {
+                                // Priority: Use the character's current live voice config
+                                selectedVoiceConfig = dbCharacter.voiceConfig as unknown as VoiceConfig;
+                                // Use emotion from spec or previous logic
+                                emotion = soundDesignSpec?.voiceLine?.emotionOverride || panel.emotion || null;
+                            } else {
+                                // Fallback to standard determination logic
+                                const voiceConfigResult = determineVoiceConfig(
+                                    soundDesignSpec,
+                                    undefined,
+                                    panel.emotion,
+                                    textToSpeak,
+                                    project.characters
+                                );
+                                selectedVoiceConfig = voiceConfigResult.voiceConfig;
+                                emotion = voiceConfigResult.emotion;
+                            }
+                        }
+
+                        // Find resolved character object for speech generation context
+                        const character = !isNarration
+                            ? findCharacterForPanel(soundDesignSpec, textToSpeak, project.characters)
+                            : null;
+
+                        // Validate voice ID fallback logic depends on engine
+                        if (ttsEngine === "gemini") {
+                            if (!VOICES.some(v => v.id === selectedVoiceConfig.voiceId)) {
+                                selectedVoiceConfig.voiceId = "Puck"; // Default fallback for Gemini
+                            }
+                        }
+
+                        const filename = `audio_${panel.id}_${Date.now()}.mp3`;
+                        const outputDir = path.join("public", "audio", projectId);
+                        const sceneMood = panel.scene?.mood || null;
+
+                        if (ttsEngine === "volcengine") {
+                            // Volcengine Generation
+                            const adapter = getTTSAdapter("volcengine");
+
+                            // Map Gemini voice ID to Volcengine voice ID if necessary
+                            let volcVoiceId = selectedVoiceConfig.voiceId;
+                            if (!VOLCENGINE_VOICES.some(v => v.id === volcVoiceId)) {
+                                volcVoiceId = isNarration ? "vc_narrator_male" : DEFAULT_VOLCENGINE_VOICE;
+                            }
+
+                            // Map speed
+                            let speed = 1.0;
+                            if (selectedVoiceConfig.speed === "fast") speed = 1.2;
+                            else if (selectedVoiceConfig.speed === "slow") speed = 0.8;
+
+                            const result = await adapter.generateSpeech({
+                                text: textToSpeak!,
+                                voiceId: volcVoiceId,
+                                emotion: emotion || undefined,
+                                speed,
+                            });
+
+                            // Save audio file manually for Volcengine (Adapter returns buffer)
+                            const fullOutputDir = path.join(process.cwd(), outputDir);
+                            if (!fs.existsSync(fullOutputDir)) {
+                                fs.mkdirSync(fullOutputDir, { recursive: true });
+                            }
+                            const fullPath = path.join(fullOutputDir, filename);
+                            fs.writeFileSync(fullPath, result.audioData);
+                            audioUrl = `/${outputDir.replace("public/", "")}/${filename}`;
+
+                        } else {
+                            // Gemini Generation (Default / Legacy)
+                            audioUrl = await generateSpeech(
+                                textToSpeak!,
+                                selectedVoiceConfig,
+                                filename,
+                                outputDir,
+                                emotion,
+                                undefined,
+                                transformedCharacters,
+                                isNarration ? null : character,
+                                sceneMood,
+                                isNarration
+                            );
+                        }
+
+                        // Update panel
+                        await prisma.panel.update({
+                            where: { id: panel.id },
+                            data: { audioUrl }
+                        });
+                    }
+                } catch (error) {
+                    console.error(`[BatchAudio] Speech error for panel ${panel.id}:`, error);
+                    speechSuccess = false;
+                    speechError = error instanceof Error ? error.message : 'Unknown speech error';
+                }
             }
 
-            try {
-                const isNarration = !panel.dialogue && !!panel.narration;
-                const textToSpeak = panel.dialogue || panel.narration;
+            // SFX & BGM GENERATION
+            // -----------------------------------------------------------------
+            let sfxCount = 0;
+            let bgmCount = 0;
 
-                // Validate text
-                const validation = validateSpeakableText(textToSpeak);
-                if (!validation.isValid) {
-                    results.push({
-                        panelId: panel.id,
-                        panelOrder: panel.order,
-                        success: false,
-                        error: validation.reason || "Invalid text"
-                    });
-                    continue;
-                }
+            if (apiKey) {
+                try {
+                    // Construct the object expected by generateFromSoundDesignSpec
+                    // It needs Panel & { scene?: Scene | null; project: Project }
+                    // We already queried project with panels, so we need to pass the project *to* the panel
+                    // Be careful with circular references if we just assign it, but for the function usage it's fine
+                    const panelWithProject = {
+                        ...panel,
+                        project: project
+                    };
 
-                // Parse sound design spec
-                const soundDesignSpec = parseSoundDesignSpec(panel.soundDesignSpec);
-
-                // Determine voice configuration
-                let selectedVoiceConfig: VoiceConfig;
-                let emotion: string | null;
-
-                if (isNarration) {
-                    if (soundDesignSpec?.narration?.voiceConfig) {
-                        selectedVoiceConfig = soundDesignSpec.narration.voiceConfig;
-                        emotion = soundDesignSpec.narration.emotionOverride || null;
-                    } else {
-                        selectedVoiceConfig = recommendNarrationVoiceConfig(
-                            project.comicMode || null,
-                            project.comicMode || null,
-                            undefined
-                        );
-                        emotion = null;
-                    }
-                } else {
-                    const voiceConfigResult = determineVoiceConfig(
-                        soundDesignSpec,
-                        undefined,
-                        panel.emotion,
-                        textToSpeak,
-                        project.characters
+                    const sfxResult = await generateFromSoundDesignSpec(
+                        panelWithProject,
+                        panel.soundDesignSpec,
+                        apiKey
                     );
-                    selectedVoiceConfig = voiceConfigResult.voiceConfig;
-                    emotion = voiceConfigResult.emotion;
+
+                    sfxCount = sfxResult.sfxCount;
+                    bgmCount = sfxResult.bgmCount;
+
+                } catch (error) {
+                    console.error(`[BatchAudio] SFX/BGM error for panel ${panel.id}:`, error);
+                    // We don't necessarily fail the whole batch if SFX fails, but maybe log it?
                 }
+            }
 
-                // Find character for dialogue
-                const character = !isNarration
-                    ? findCharacterForPanel(soundDesignSpec, textToSpeak, project.characters)
-                    : null;
-
-                // Validate voice ID
-                if (!VOICES.some(v => v.id === selectedVoiceConfig.voiceId)) {
-                    selectedVoiceConfig.voiceId = "Puck";
-                }
-
-                const filename = `audio_${panel.id}_${Date.now()}.mp3`;
-                const outputDir = path.join("public", "audio", projectId);
-                const sceneMood = panel.scene?.mood || null;
-
-                // Generate speech
-                const audioUrl = await generateSpeech(
-                    textToSpeak!,
-                    selectedVoiceConfig,
-                    filename,
-                    outputDir,
-                    emotion,
-                    undefined,
-                    transformedCharacters,
-                    isNarration ? null : character,
-                    sceneMood,
-                    isNarration
-                );
-
-                // Update panel
-                await prisma.panel.update({
-                    where: { id: panel.id },
-                    data: { audioUrl }
-                });
-
+            // COMPILE RESULT
+            // -----------------------------------------------------------------
+            if (!hasSpeechContent && sfxCount === 0 && bgmCount === 0) {
+                // Nothing happened for this panel
                 results.push({
                     panelId: panel.id,
                     panelOrder: panel.order,
                     success: true,
-                    audioUrl
+                    skipped: true
                 });
-
-            } catch (error) {
-                console.error(`[BatchAudio] Error for panel ${panel.id}:`, error);
+            } else {
+                const overallSuccess = speechSuccess; // Primarily track speech success for now
                 results.push({
                     panelId: panel.id,
                     panelOrder: panel.order,
-                    success: false,
-                    error: error instanceof Error ? error.message : 'Unknown error'
+                    success: overallSuccess,
+                    audioUrl,
+                    sfxCount,
+                    bgmCount,
+                    error: speechError
                 });
             }
         }
@@ -248,7 +348,7 @@ export async function POST(
                 failed: failCount,
                 skipped: skippedCount
             },
-            message: `Generated audio for ${successCount} panels (${skippedCount} skipped, ${failCount} failed)`
+            message: `Processed ${results.length} panels: generated speech for ${successCount}, created ${results.reduce((acc, r) => acc + (r.sfxCount || 0), 0)} SFX tasks, ${results.reduce((acc, r) => acc + (r.bgmCount || 0), 0)} BGM tasks.`
         });
 
     } catch (error) {
