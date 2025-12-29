@@ -10,7 +10,7 @@ import { ProjectStatusBadge } from "./ProjectStatusBadge";
 import { ComicModeBadge } from "./ComicModeBadge";
 import { DeleteProjectButton } from "./DeleteProjectButton";
 import { formatRelativeTime } from "@/lib/utils";
-import { BookOpen, Clock, FileText, ImageIcon, Users, Film } from "lucide-react";
+import { BookOpen, Clock, ImageIcon, Users, Film } from "lucide-react";
 
 interface ProjectCardProps {
     project: Project;
@@ -39,10 +39,10 @@ function RelativeTime({ date }: { date: Date | string }) {
     return <span>{timeString}</span>;
 }
 
-export function ProjectCard({ 
-    project, 
-    panelCount, 
-    characterCount, 
+export function ProjectCard({
+    project,
+    panelCount,
+    characterCount,
     sceneCount,
     isSelected = false,
     onSelect
@@ -59,7 +59,7 @@ export function ProjectCard({
 
     return (
         <div className="h-full relative group">
-            <div 
+            <div
                 onClick={handleCardClick}
                 className={isSelected ? "ring-2 ring-primary ring-offset-2 rounded-xl" : ""}
             >
@@ -86,68 +86,68 @@ export function ProjectCard({
                             )}
                         </div>
 
-                    <CardHeader className="p-4 pb-2 space-y-2 flex-1">
-                        <div className="flex items-start justify-between gap-2">
-                            <CardTitle className="text-base font-semibold line-clamp-1 group-hover:text-primary transition-colors flex-1">
-                                {project.name}
-                            </CardTitle>
-                            <div className="flex items-center gap-2">
-                                {onSelect && (
-                                    <input
-                                        type="checkbox"
-                                        checked={isSelected}
-                                        onChange={(e) => {
-                                            e.stopPropagation();
-                                            onSelect(project.id, e.target.checked);
-                                        }}
-                                        onClick={(e) => e.stopPropagation()}
-                                        className="select-checkbox h-4 w-4 rounded border-input cursor-pointer"
-                                    />
-                                )}
-                                <ProjectStatusBadge status={project.status} size="sm" showLabel={false} />
+                        <CardHeader className="p-4 pb-2 space-y-2 flex-1">
+                            <div className="flex items-start justify-between gap-2">
+                                <CardTitle className="text-base font-semibold line-clamp-1 group-hover:text-primary transition-colors flex-1">
+                                    {project.name}
+                                </CardTitle>
+                                <div className="flex items-center gap-2">
+                                    {onSelect && (
+                                        <input
+                                            type="checkbox"
+                                            checked={isSelected}
+                                            onChange={(e) => {
+                                                e.stopPropagation();
+                                                onSelect(project.id, e.target.checked);
+                                            }}
+                                            onClick={(e) => e.stopPropagation()}
+                                            className="select-checkbox h-4 w-4 rounded border-input cursor-pointer"
+                                        />
+                                    )}
+                                    <ProjectStatusBadge status={project.status} size="sm" showLabel={false} />
+                                </div>
                             </div>
-                        </div>
-                        <CardDescription className="line-clamp-2 text-xs min-h-[2.5rem]">
-                            {project.description || "暂无描述"}
-                        </CardDescription>
-                        <div className="flex items-center gap-2 mt-2">
-                            <ComicModeBadge mode={project.comicMode} size="sm" />
-                        </div>
-                        
-                        {/* Stats */}
-                        {(panelCount !== undefined || characterCount !== undefined || sceneCount !== undefined) && (
-                            <div className="flex items-center gap-3 mt-3 pt-3 border-t text-xs text-muted-foreground">
-                                {panelCount !== undefined && (
-                                    <div className="flex items-center gap-1">
-                                        <ImageIcon className="h-3.5 w-3.5" />
-                                        <span>{panelCount}</span>
-                                    </div>
-                                )}
-                                {characterCount !== undefined && (
-                                    <div className="flex items-center gap-1">
-                                        <Users className="h-3.5 w-3.5" />
-                                        <span>{characterCount}</span>
-                                    </div>
-                                )}
-                                {sceneCount !== undefined && (
-                                    <div className="flex items-center gap-1">
-                                        <Film className="h-3.5 w-3.5" />
-                                        <span>{sceneCount}</span>
-                                    </div>
-                                )}
+                            <CardDescription className="line-clamp-2 text-xs min-h-[2.5rem]">
+                                {project.description || "暂无描述"}
+                            </CardDescription>
+                            <div className="flex items-center gap-2 mt-2">
+                                <ComicModeBadge mode={project.comicMode} size="sm" />
                             </div>
-                        )}
-                    </CardHeader>
 
-                    <CardFooter className="p-4 pt-0 text-xs text-muted-foreground mt-auto border-t">
-                        <div className="flex items-center justify-between w-full">
-                            <div className="flex items-center gap-1.5 bg-secondary/50 px-2 py-1 rounded-md">
-                                <Clock className="h-3 w-3" />
-                                <RelativeTime date={project.updatedAt} />
+                            {/* Stats */}
+                            {(panelCount !== undefined || characterCount !== undefined || sceneCount !== undefined) && (
+                                <div className="flex items-center gap-3 mt-3 pt-3 border-t text-xs text-muted-foreground">
+                                    {panelCount !== undefined && (
+                                        <div className="flex items-center gap-1">
+                                            <ImageIcon className="h-3.5 w-3.5" />
+                                            <span>{panelCount}</span>
+                                        </div>
+                                    )}
+                                    {characterCount !== undefined && (
+                                        <div className="flex items-center gap-1">
+                                            <Users className="h-3.5 w-3.5" />
+                                            <span>{characterCount}</span>
+                                        </div>
+                                    )}
+                                    {sceneCount !== undefined && (
+                                        <div className="flex items-center gap-1">
+                                            <Film className="h-3.5 w-3.5" />
+                                            <span>{sceneCount}</span>
+                                        </div>
+                                    )}
+                                </div>
+                            )}
+                        </CardHeader>
+
+                        <CardFooter className="p-4 pt-0 text-xs text-muted-foreground mt-auto border-t">
+                            <div className="flex items-center justify-between w-full">
+                                <div className="flex items-center gap-1.5 bg-secondary/50 px-2 py-1 rounded-md">
+                                    <Clock className="h-3 w-3" />
+                                    <RelativeTime date={project.updatedAt} />
+                                </div>
                             </div>
-                        </div>
-                    </CardFooter>
-                </Card>
+                        </CardFooter>
+                    </Card>
                 </Link>
             </div>
 

@@ -78,8 +78,7 @@ async function handleSunoTaskPoll(
                         panelId: task.panelId,
                         metadata: task.metadata,
                     },
-                    resultUrl,
-                    projectId
+                    resultUrl
                 );
             }
 
@@ -183,8 +182,7 @@ function updateSFXTrackId(
 async function downloadAndUpdateSunoAudio(
     suno: SunoAdapter,
     task: { id: string; type: AsyncTaskType; externalId: string; panelId: string; metadata: string | null },
-    audioUrl: string,
-    _projectId: string
+    audioUrl: string
 ): Promise<string> {
     try {
         const filename = getSunoAudioFilename(task.type, task.externalId);

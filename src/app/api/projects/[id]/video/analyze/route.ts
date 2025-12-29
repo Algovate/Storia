@@ -3,7 +3,7 @@ import prisma from "@/lib/db";
 import { getProjectId, handleApiError, successResponse, notFoundResponse } from "@/lib/apiUtils";
 import { getGeminiClient, MODEL_CONFIG } from "@/lib/geminiConfig";
 import type { SoundDesignSpec, SoundEffectTrigger, BGMPlan, VoiceConfig, Character } from "@/types/project";
-import { serializeSoundDesignSpec, isValidBGMMood, getBPMRangeForMood, SOUND_EFFECT_TYPES, type BGMMood, type SoundEffectType } from "@/lib/soundDesign";
+import { serializeSoundDesignSpec, isValidBGMMood, getBPMRangeForMood, type BGMMood } from "@/lib/soundDesign";
 import { emitTaskUpdate } from "@/lib/socket";
 import { loadImageAsBase64 } from "@/lib/panelGeneration";
 import { analyzeImageForVideoParams, analyzeImageForAudioParams } from "@/lib/ai/visualParameterAnalysis";
@@ -114,20 +114,20 @@ export async function POST(
 
     try {
         const projectId = await getProjectId(params);
-        
+
         // Parse request body for scope and filter options
         let requestBody: {
             scope?: "audio" | "video" | "all";
             panelIds?: string[];
             sceneIds?: string[];
         } = {};
-        
+
         try {
             requestBody = await request.json().catch(() => ({}));
         } catch {
             // Request body is optional
         }
-        
+
         const scope = requestBody.scope || "all";
         const filterPanelIds = requestBody.panelIds;
         const filterSceneIds = requestBody.sceneIds;
@@ -201,7 +201,7 @@ export async function POST(
         }
 
         // Build enhanced context for AI analysis
-        const panelsData: PanelAnalysisInput[] = await Promise.all(panelsToAnalyze.map(async (p, index) => {
+        const panelsData: PanelAnalysisInput[] = await Promise.all(panelsToAnalyze.map(async (p) => {
             const allPanels = project.panels;
             const panelIndex = allPanels.findIndex(panel => panel.id === p.id);
             const prevPanel = panelIndex > 0 ? allPanels[panelIndex - 1] : null;
@@ -294,7 +294,7 @@ export async function POST(
         const batchSize = 5;
         for (let i = 0; i < panelsData.length; i += batchSize) {
             const batch = panelsData.slice(i, i + batchSize);
-            
+
             // Perform visual and dialogue analysis in parallel for this batch
             const analysisPromises = batch.map(async (panel) => {
                 const visualVideoResult = panel.imageData && (scope === "all" || scope === "video")
@@ -310,7 +310,7 @@ export async function POST(
                         return null;
                     })
                     : null;
-                
+
                 const visualAudioResult = panel.imageData && (scope === "all" || scope === "audio")
                     ? await analyzeImageForAudioParams(panel.imageData, {
                         action: panel.action,
@@ -324,7 +324,7 @@ export async function POST(
                         return null;
                     })
                     : null;
-                
+
                 // Find character for dialogue analysis
                 let dialogueAnalysisResult = null;
                 if (panel.dialogue && panel.characters && panel.characters.length > 0 && (scope === "all" || scope === "audio")) {
@@ -362,7 +362,7 @@ export async function POST(
                         return null;
                     });
                 }
-                
+
                 return {
                     panel,
                     visualVideoResult,
@@ -370,7 +370,7 @@ export async function POST(
                     dialogueAnalysisResult,
                 };
             });
-            
+
             const analysisResults = await Promise.all(analysisPromises);
 
             // ... (prompt generation and API call logic remains the same) ...
@@ -605,9 +605,9 @@ ${analysisResults.map(({ panel, visualVideoResult, visualAudioResult, dialogueAn
                     for (const config of batchConfigs) {
                         const analysisResult = analysisResults.find(r => r.panel.order === config.order);
                         if (!analysisResult) continue;
-                        
+
                         const { panel, visualVideoResult, visualAudioResult, dialogueAnalysisResult } = analysisResult;
-                        
+
                         // Build final config based on scope
                         const finalConfig: VideoDirectorConfig = {
                             panelId: panel.id,
@@ -649,7 +649,7 @@ ${analysisResults.map(({ panel, visualVideoResult, visualAudioResult, dialogueAn
                                 aiTransition || panel.currentConfig?.transitionType,
                                 "cut"
                             );
-                            
+
                             // Optimize transition based on previous panel
                             if (panel.prevPanel?.transitionType === "fade" && transition === "cut") {
                                 transition = "fade";
@@ -735,7 +735,7 @@ ${analysisResults.map(({ panel, visualVideoResult, visualAudioResult, dialogueAn
                                 const validSoundEffects: SoundEffectTrigger[] = soundEffectsToUse
                                     .map(sfx => validateSoundEffect(sfx, finalConfig.duration))
                                     .filter((sfx): sfx is SoundEffectTrigger => sfx !== null);
-                                
+
                                 if (validSoundEffects.length > 0) {
                                     soundDesign.soundEffects = validSoundEffects;
                                 }
@@ -811,7 +811,7 @@ ${analysisResults.map(({ panel, visualVideoResult, visualAudioResult, dialogueAn
                     for (const { panel } of analysisResults) {
                         const defaultConfig = buildDefaultVideoConfig(panel.id, panel);
                         defaultConfig.reasoning = "默认配置（AI分析失败）";
-                        
+
                         // Preserve existing sound design if scope includes audio
                         if (scope === "all" || scope === "audio") {
                             if (panel.soundDesignSpec) {
@@ -822,7 +822,7 @@ ${analysisResults.map(({ panel, visualVideoResult, visualAudioResult, dialogueAn
                                 }
                             }
                         }
-                        
+
                         configs.push(defaultConfig);
                     }
                 }
@@ -832,7 +832,7 @@ ${analysisResults.map(({ panel, visualVideoResult, visualAudioResult, dialogueAn
                 for (const { panel } of analysisResults) {
                     const defaultConfig = buildDefaultVideoConfig(panel.id, panel);
                     defaultConfig.reasoning = "默认配置（处理错误）";
-                    
+
                     // Preserve existing sound design if scope includes audio
                     if (scope === "all" || scope === "audio") {
                         if (panel.soundDesignSpec) {
@@ -843,7 +843,7 @@ ${analysisResults.map(({ panel, visualVideoResult, visualAudioResult, dialogueAn
                             }
                         }
                     }
-                    
+
                     configs.push(defaultConfig);
                 }
             }
@@ -944,23 +944,23 @@ export async function PATCH(
             if (config.soundDesign) {
                 // Merge voiceConfig and narration into soundDesign if they exist
                 const mergedSoundDesign: SoundDesignSpec = { ...config.soundDesign };
-                
+
                 // Add voiceLine if voiceConfig is provided
                 if (config.voiceConfig && !mergedSoundDesign.voiceLine) {
                     mergedSoundDesign.voiceLine = {
                         voiceConfig: config.voiceConfig,
                     };
                 }
-                
+
                 // Add narration if provided
                 if (config.narration) {
                     mergedSoundDesign.narration = config.narration;
                 }
-                
+
                 // Add volumeBalance to soundDesign if provided (store as metadata)
                 // Note: volumeBalance is typically used at mixing time, not stored in panel
                 // But we can store it in soundDesignSpec for reference
-                
+
                 // Add bgmNarrationAdjustment to BGM if provided
                 if (config.bgmNarrationAdjustment && mergedSoundDesign.bgm) {
                     mergedSoundDesign.bgm.narrationAdjustment = config.bgmNarrationAdjustment;
@@ -971,7 +971,7 @@ export async function PATCH(
                         narrationAdjustment: config.bgmNarrationAdjustment,
                     };
                 }
-                
+
                 const serialized = serializeSoundDesignSpec(mergedSoundDesign);
                 if (serialized) {
                     updateData.soundDesignSpec = serialized;

@@ -14,8 +14,7 @@ const generateMusicSchema = z.object({
 });
 
 export async function POST(
-    request: NextRequest,
-    { params }: { params: Promise<{ id: string }> }
+    request: NextRequest
 ) {
     try {
         const body = await request.json();
@@ -48,8 +47,7 @@ export async function POST(
 }
 
 export async function GET(
-    request: NextRequest,
-    { params }: { params: Promise<{ id: string }> }
+    request: NextRequest
 ) {
     try {
         const searchParams = request.nextUrl.searchParams;

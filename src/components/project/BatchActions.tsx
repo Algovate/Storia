@@ -16,9 +16,7 @@ interface BatchActionsProps {
 
 export function BatchActions({
     selectedIds,
-    onSelectionChange,
     onClearSelection,
-    totalCount,
 }: BatchActionsProps) {
     const [showDeleteDialog, setShowDeleteDialog] = useState(false);
     const [isDeleting, setIsDeleting] = useState(false);

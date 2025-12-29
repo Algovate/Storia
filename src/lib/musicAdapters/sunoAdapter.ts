@@ -1,6 +1,8 @@
 import fs from 'fs';
-import path from 'path';
+import { Readable } from 'stream';
 import { pipeline } from 'stream/promises';
+
+
 
 export interface SunoGenerationResult {
     id: string;
@@ -32,11 +34,11 @@ interface SunoApiResponse {
                 imageUrl: string;
                 title: string;
                 duration: number;
-                [key: string]: any;
+                [key: string]: unknown;
             }>;
-            [key: string]: any;
+            [key: string]: unknown;
         };
-        [key: string]: any;
+        [key: string]: unknown;
     } | null;
 }
 
@@ -168,6 +170,8 @@ export class SunoAdapter {
         if (!response.ok) throw new Error(`Failed to download audio: ${response.status}`);
 
         const fileStream = fs.createWriteStream(outputPath);
-        await pipeline(response.body as any, fileStream);
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const nodeStream = Readable.fromWeb(response.body as any);
+        await pipeline(nodeStream, fileStream);
     }
 }

@@ -14,8 +14,8 @@ export async function createPanelsZip(
     outputPath: string,
     projectName: string,
     panels: PanelData[] = [],
-    width: number = 1024,
-    height: number = 1024,
+    _width: number = 1024,
+    _height: number = 1024,
     projectId?: string,
     projectDetails?: { description?: string | null; thumbnailUrl?: string | null }
 ): Promise<void> {
@@ -24,7 +24,7 @@ export async function createPanelsZip(
         const archive = archiver("zip", { zlib: { level: 9 } });
 
         output.on("close", () => {
-            console.log(`[ZIP] Created panels zip: ${archive.pointer()} total bytes`);
+            console.log(`[ZIP] Created panels zip: ${archive.pointer()} total bytes. Target size: ${_width}x${_height}`);
             resolve();
         });
 
@@ -32,7 +32,7 @@ export async function createPanelsZip(
         archive.pipe(output);
 
         // Add panel images
-        addPanelImages(archive, panelUrls, projectName, width, height)
+        addPanelImages(archive, panelUrls, projectName)
             .then(() => {
                 // Add metadata/subtitles if panels provided
                 if (panels && panels.length > 0) {
@@ -62,9 +62,7 @@ export async function createPanelsZip(
 async function addPanelImages(
     archive: archiver.Archiver,
     panelUrls: string[],
-    projectName: string,
-    _width: number,
-    _height: number
+    projectName: string
 ): Promise<number> {
     const fetchPromises = panelUrls.map(async (url, index) => {
         try {

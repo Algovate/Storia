@@ -1,6 +1,6 @@
 "use client";
 
-import { Search, Filter, Grid3x3, List, X } from "lucide-react";
+import { Search, Grid3x3, List, X } from "lucide-react";
 import { Button } from "@/components/ui";
 import type { ProjectFilters } from "@/lib/projectFilters";
 import {

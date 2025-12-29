@@ -1,6 +1,9 @@
 import { NextRequest } from "next/server";
 import prisma from "@/lib/db";
 import { getProjectId, handleApiError, successResponse, notFoundResponse, badRequestResponse } from "@/lib/apiUtils";
+import { Panel } from "@prisma/client";
+import { VideoShotSpec } from "@/types/shotSpec";
+import { GenerationResult } from "@/lib/videoAdapters";
 import { z } from "zod";
 import { generateShotSpecFromPanel } from "@/lib/motionPlanner";
 import { getVideoAdapter, updateSpecStatus } from "@/lib/videoAdapters";
@@ -27,15 +30,20 @@ const generateShotSchema = z.object({
 /**
  * Transform Prisma Panel to PanelInput for Motion Planner
  */
-function toPanelInput(panel: any, model: string) {
+
+
+/**
+ * Transform Prisma Panel to PanelInput for Motion Planner
+ */
+function toPanelInput(panel: Panel, model: string) {
     return {
         id: panel.id,
-        action: panel.action,
-        emotion: panel.emotion,
-        cameraType: panel.cameraType,
-        cameraMotion: panel.cameraMotion,
-        imageUrl: panel.imageUrl,
-        videoDuration: panel.videoDuration,
+        action: panel.action || "",
+        emotion: panel.emotion || "",
+        cameraType: panel.cameraType || "",
+        cameraMotion: panel.cameraMotion || "",
+        imageUrl: panel.imageUrl || "",
+        videoDuration: panel.videoDuration || 4,
         videoModel: model,
     };
 }
@@ -45,10 +53,10 @@ function toPanelInput(panel: any, model: string) {
  */
 async function handleGenerationResult(
     projectId: string,
-    panel: any,
+    panel: Panel,
     model: string,
-    shotSpec: any,
-    genResult: any,
+    shotSpec: VideoShotSpec,
+    genResult: GenerationResult,
     isAsync: boolean
 ) {
     const prompt = shotSpec.inputs.positivePrompt;

@@ -10,8 +10,7 @@ import { ProjectStatusBadge } from "./ProjectStatusBadge";
 import { ComicModeBadge } from "./ComicModeBadge";
 import { DeleteProjectButton } from "./DeleteProjectButton";
 import { formatRelativeTime } from "@/lib/utils";
-import { BookOpen, Clock, FileText, Users, ImageIcon, MoreVertical } from "lucide-react";
-import { Button } from "@/components/ui";
+import { BookOpen, Clock, FileText, Users, ImageIcon } from "lucide-react";
 
 interface ProjectListCardProps {
     project: Project;
@@ -38,7 +37,6 @@ function RelativeTime({ date }: { date: Date | string }) {
 
 export function ProjectListCard({ project, panelCount, characterCount, sceneCount }: ProjectListCardProps) {
     const router = useRouter();
-    const [showMenu, setShowMenu] = useState(false);
 
     return (
         <div className="relative group">

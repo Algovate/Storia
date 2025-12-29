@@ -4,7 +4,7 @@
  */
 
 import type { SoundDesignSpec, SoundEffectTrigger, VoiceConfig } from "@/types/project";
-import { isValidBGMMood, getBPMRangeForMood, SOUND_EFFECT_TYPES, type BGMMood, type SoundEffectType } from "@/lib/soundDesign";
+import { isValidBGMMood, SOUND_EFFECT_TYPES, type BGMMood, type SoundEffectType } from "@/lib/soundDesign";
 import { parseAIResponse, isValidEnum, clamp } from "./aiResponseParser";
 
 // Valid enum values
@@ -72,7 +72,7 @@ export function validateSoundEffect(
     maxDuration: number
 ): SoundEffectTrigger | null {
     if (typeof sfx !== 'object' || sfx === null) return null;
-    
+
     const obj = sfx as Record<string, unknown>;
     if (!('type' in obj) || !('triggerTime' in obj)) return null;
     if (typeof obj.triggerTime !== 'number') return null;

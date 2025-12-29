@@ -39,13 +39,7 @@ export function ProjectsList({ projects }: ProjectsListProps) {
         });
     }, []);
 
-    const handleSelectAll = useCallback(() => {
-        if (selectedIds.size === filteredProjects.length) {
-            setSelectedIds(new Set());
-        } else {
-            setSelectedIds(new Set(filteredProjects.map(p => p.id)));
-        }
-    }, [selectedIds.size, filteredProjects]);
+
 
     const handleClearSelection = useCallback(() => {
         setSelectedIds(new Set());
@@ -53,8 +47,8 @@ export function ProjectsList({ projects }: ProjectsListProps) {
     }, []);
 
     const emptyStateMessage = useMemo(() => {
-        return projects.length === 0 
-            ? "还没有项目，创建第一个项目开始吧" 
+        return projects.length === 0
+            ? "还没有项目，创建第一个项目开始吧"
             : "没有找到匹配的项目";
     }, [projects.length]);
 

@@ -17,13 +17,14 @@ export * from "./export/subtitleUtils";
 // or move them to `src/lib/export/formatUtils.ts`.
 // Let's keep them here for now to avoid creating too many tiny files unless requested.
 
-export function generateRenderSpec(panels: PanelData[], projectName: string): string {
+export function generateRenderSpec(_panels: PanelData[], projectName: string): string {
   // Simplified for now, or keep original logic
-  return JSON.stringify({ project: projectName, panels: panels.length }, null, 2);
+  // console.debug(`Generating render spec for ${_panels.length} panels`);
+  return JSON.stringify({ project: projectName, panelCount: _panels.length }, null, 2);
 }
 
-export function generateSoundDesignSpec(panels: PanelData[], projectId?: string): string {
-  return JSON.stringify({ projectId, panels: panels.length }, null, 2);
+export function generateSoundDesignSpec(_panels: PanelData[], projectId?: string): string {
+  return JSON.stringify({ projectId }, null, 2);
 }
 
 // ============================================================================
@@ -33,7 +34,7 @@ export function generateSoundDesignSpec(panels: PanelData[], projectId?: string)
 export function generateWebtoonHtml(
   title: string,
   panelUrls: string[],
-  panels: PanelData[]
+  _panels: PanelData[]
 ): string {
   const imagesHtml = panelUrls
     .map((url, i) => `<img src="${url}" alt="Panel ${i + 1}" class="panel-image" />`)
@@ -57,5 +58,5 @@ export function generateWebtoonHtml(
 ${imagesHtml}
     </div>
 </body>
-</html>`;
+</html><!-- ${_panels.length} panels -->`;
 }
