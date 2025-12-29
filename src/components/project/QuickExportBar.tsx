@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui";
 import {
     Download, Package, Film, Music, FileText, Loader2,
-    ChevronDown, ChevronUp, Smartphone, ExternalLink
+    ChevronDown, ChevronUp, Smartphone, ExternalLink, Scissors
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ASPECT_RATIOS, type AspectRatioValue } from "@/lib/constants";
@@ -103,19 +103,20 @@ export function QuickExportBar({
                         </Button>
                     ) : null}
 
+
                     <Button
                         size="sm"
                         variant="outline"
-                        onClick={() => handleExport("png", "png")}
-                        disabled={exportingItem === "png" || panelCount === 0}
+                        onClick={() => handleExport("capcut", "capcut")}
+                        disabled={exportingItem === "capcut" || panelCount === 0}
                         className="gap-1.5"
                     >
-                        {exportingItem === "png" ? (
+                        {exportingItem === "capcut" ? (
                             <Loader2 className="h-3.5 w-3.5 animate-spin" />
                         ) : (
-                            <Package className="h-3.5 w-3.5" />
+                            <Scissors className="h-3.5 w-3.5" />
                         )}
-                        结构导出
+                        导出剪映草稿
                     </Button>
                 </div>
             </div>
@@ -227,6 +228,8 @@ export function QuickExportBar({
                                     SRT字幕
                                 </Button>
                             )}
+
+
                         </div>
                     </div>
                 </div>

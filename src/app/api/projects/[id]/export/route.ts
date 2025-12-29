@@ -6,6 +6,7 @@ import {
   createPanelsZip,
   createAudioZip,
   createVideoZip,
+  createCapCutZip,
   stitchVideo,
   generateWebtoonHtml,
   cleanupOldExports,
@@ -137,6 +138,18 @@ export async function POST(
         }
 
         await createVideoZip(videoPanels, videoZipPath, safeProjectName);
+        exportUrl = `/exports/${projectId}/${filename}`;
+        break;
+
+      case "capcut":
+        filename = `${safeProjectName}_capcut_draft.zip`;
+        const capcutZipPath = path.join(exportDir, filename);
+        await createCapCutZip(
+          capcutZipPath,
+          safeProjectName,
+          project.panels as PanelData[],
+          { width: Number(width), height: Number(height), fps: 30 }
+        );
         exportUrl = `/exports/${projectId}/${filename}`;
         break;
 

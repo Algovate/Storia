@@ -150,6 +150,7 @@ export function generateCapCutDraft(
                 duration: durationMicro,
             },
             speed: 1.0,
+            volume: 0, // Mute video track to prevent conflict with separate audio track
         });
 
         currentTime += duration;
