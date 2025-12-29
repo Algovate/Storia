@@ -156,6 +156,10 @@ export async function inferMotionFromAction(
             if (!['zoom_in', 'zoom_out', 'pan_left', 'pan_right', 'shake', 'static'].includes(result.cameraMotion)) {
                 result.cameraMotion = 'static';
             }
+            // Ensure motionPrompt exists
+            if (!result.motionPrompt) {
+                result.motionPrompt = buildMotionPrompt(action, emotion);
+            }
 
             return result;
         }

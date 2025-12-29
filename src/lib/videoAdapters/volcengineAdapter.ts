@@ -130,7 +130,7 @@ export class VolcengineAdapter implements VideoAdapter {
             }
 
             console.log('[VolcengineAdapter] Creating task with model:', requestBody.model);
-            console.log('[VolcengineAdapter] Prompt:', inputs.positivePrompt.substring(0, 100));
+            console.log('[VolcengineAdapter] Prompt:', (inputs.positivePrompt || '').substring(0, 100));
 
             // Submit task
             const response = await fetch(`${this.baseUrl}/api/v3/contents/generations/tasks`, {
