@@ -143,16 +143,35 @@ export async function POST(
       case "video-full":
         filename = `${safeProjectName}_full_movie.mp4`;
         const moviePath = path.join(exportDir, filename);
-        // Extract video URLs in order
-        const movieUrls = project.panels
-          .filter((p) => p.videoUrl)
-          .map((p) => p.videoUrl as string);
+        // Extract video URLs in order with panel info
+        const panelsWithVideo = project.panels.filter((p) => p.videoUrl);
+        const movieUrls = panelsWithVideo.map((p) => p.videoUrl as string);
 
         if (movieUrls.length === 0) {
           return badRequestResponse("没有可拼接的视频文件");
         }
 
-        await stitchVideo(movieUrls, moviePath);
+        // Stitch videos and get info about any downloaded remote videos
+        const { downloadedVideos } = await stitchVideo(
+          movieUrls,
+          moviePath,
+          projectId,
+          panelsWithVideo as PanelData[]
+        );
+
+        // Update database with local paths for any downloaded videos
+        for (const { panelId, localPath } of downloadedVideos) {
+          try {
+            await prisma.panel.update({
+              where: { id: panelId },
+              data: { videoUrl: localPath },
+            });
+            console.log(`[Export] Updated panel ${panelId} videoUrl to ${localPath}`);
+          } catch (err) {
+            console.error(`[Export] Failed to update panel ${panelId}:`, err);
+          }
+        }
+
         exportUrl = `/exports/${projectId}/${filename}`;
         break;
 

@@ -257,12 +257,61 @@ export async function stitchVideo(
   outputPath: string,
   projectId?: string,
   panels?: PanelData[]
-): Promise<void> {
+): Promise<{ downloadedVideos: Array<{ panelId: string; localPath: string }> }> {
   ensureDirectoryExists(path.dirname(outputPath));
 
-  const videoPaths = videoUrls
-    .map((url) => path.join(process.cwd(), "public", url))
-    .filter((p) => fs.existsSync(p));
+  // Resolve video paths - handle both local paths and remote URLs
+  const videoPaths: string[] = [];
+  const downloadedVideos: Array<{ panelId: string; localPath: string }> = [];
+
+  for (let i = 0; i < videoUrls.length; i++) {
+    const url = videoUrls[i];
+    const panel = panels?.[i];
+
+    if (url.startsWith('http://') || url.startsWith('https://')) {
+      // Remote URL - download to permanent local storage
+      try {
+        if (projectId) {
+          // Save to permanent location
+          const videoDir = path.join(process.cwd(), "public", "video", "generated", projectId);
+          ensureDirectoryExists(videoDir);
+
+          const panelId = panel?.id || `panel_${i}`;
+          const timestamp = Date.now();
+          const filename = `${panelId}_${timestamp}.mp4`;
+          const localPath = path.join(videoDir, filename);
+
+          console.log(`[StitchVideo] Downloading remote video ${i + 1}/${videoUrls.length}...`);
+          await downloadFile(url, localPath);
+
+          if (fs.existsSync(localPath)) {
+            videoPaths.push(localPath);
+            // Track for database update
+            const relativePath = `/video/generated/${projectId}/${filename}`;
+            if (panel?.id) {
+              downloadedVideos.push({ panelId: panel.id, localPath: relativePath });
+            }
+            console.log(`[StitchVideo] Saved to ${relativePath}`);
+          }
+        } else {
+          // No projectId - use temp file (will be cleaned up)
+          const tempPath = path.join(path.dirname(outputPath), `temp_video_${i}_${Date.now()}.mp4`);
+          await downloadFile(url, tempPath);
+          if (fs.existsSync(tempPath)) {
+            videoPaths.push(tempPath);
+          }
+        }
+      } catch (err) {
+        console.error(`Failed to download video from ${url}:`, err);
+      }
+    } else {
+      // Local path
+      const localPath = path.join(process.cwd(), "public", url);
+      if (fs.existsSync(localPath)) {
+        videoPaths.push(localPath);
+      }
+    }
+  }
 
   if (videoPaths.length === 0) {
     throw new Error("没有可拼接的视频文件");
@@ -280,12 +329,15 @@ export async function stitchVideo(
     } catch (e) {
       console.warn("Failed to delete temp concat list:", e);
     }
+    // Note: Downloaded videos are now saved permanently, no cleanup needed
   };
+
 
   // If no projectId or advanced features, use simple fallback
   // For MVP BGM support, we assume advanced mode if we have project context
   if (!projectId) {
-    return simpleStitch(listFilePath, outputPath, cleanup);
+    await simpleStitch(listFilePath, outputPath, cleanup);
+    return { downloadedVideos };
   }
 
   // 2. Advanced Audio Mixing Logic
@@ -303,7 +355,7 @@ export async function stitchVideo(
       // No BGM/SFX, just move temp video to output
       fs.renameSync(tempVideoPath, outputPath);
       cleanup();
-      return;
+      return { downloadedVideos };
     }
 
     // Step C: Mix Base Video Audio + Generated Track
@@ -346,6 +398,8 @@ export async function stitchVideo(
     }
     cleanup();
   }
+
+  return { downloadedVideos };
 }
 
 /**
@@ -670,6 +724,31 @@ export function generateWebtoonHtml(
 // ============================================================================
 // Utility Functions
 // ============================================================================
+
+/**
+ * Download a file from a URL to a local path
+ */
+async function downloadFile(url: string, destPath: string): Promise<void> {
+  const response = await fetch(url);
+  if (!response.ok) {
+    throw new Error(`Failed to download: ${response.status} ${response.statusText}`);
+  }
+  const buffer = await response.arrayBuffer();
+  fs.writeFileSync(destPath, Buffer.from(buffer));
+}
+
+/**
+ * Cleanup temp files created during video stitching
+ */
+function cleanupTempFiles(files: string[]): void {
+  for (const file of files) {
+    try {
+      if (fs.existsSync(file)) fs.unlinkSync(file);
+    } catch (e) {
+      console.warn(`Failed to delete temp file ${file}:`, e);
+    }
+  }
+}
 
 function ensureDirectoryExists(dir: string): void {
   if (!fs.existsSync(dir)) {

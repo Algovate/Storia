@@ -21,7 +21,7 @@ const VIDEO_MODELS = [
         icon: Zap,
     },
     {
-        value: "volcengine-v2",
+        value: "volcengine-seedance",
         label: "AI视频",
         badge: "Volcengine",
         description: "高品质AI生成，画面更流畅自然",

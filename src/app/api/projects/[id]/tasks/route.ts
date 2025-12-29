@@ -5,6 +5,8 @@ import { getVideoAdapter } from "@/lib/videoAdapters";
 import '@/lib/videoAdapters/localAdapter';
 import '@/lib/videoAdapters/volcengineAdapter';
 import { emitTaskUpdate, emitTaskComplete, emitPanelUpdate } from "@/lib/socket";
+import * as fs from "node:fs";
+import * as path from "node:path";
 
 export const dynamic = 'force-dynamic';
 
@@ -24,6 +26,44 @@ interface TaskWithPanel {
         order: number;
         action: string;
     } | null;
+}
+
+/**
+ * Download a remote video file to local storage
+ * Returns the local path (relative to /public) or null if download fails
+ */
+async function downloadVideoToLocal(remoteUrl: string, projectId: string, panelId: string): Promise<string | null> {
+    try {
+        // Create directory if it doesn't exist
+        const videoDir = path.join(process.cwd(), "public", "video", "generated", projectId);
+        if (!fs.existsSync(videoDir)) {
+            fs.mkdirSync(videoDir, { recursive: true });
+        }
+
+        // Generate filename with timestamp to avoid conflicts
+        const timestamp = Date.now();
+        const filename = `${panelId}_${timestamp}.mp4`;
+        const localPath = path.join(videoDir, filename);
+
+        // Download the file
+        console.log(`[TaskPoll] Downloading video from ${remoteUrl.substring(0, 100)}...`);
+        const response = await fetch(remoteUrl);
+        if (!response.ok) {
+            console.error(`[TaskPoll] Download failed: ${response.status} ${response.statusText}`);
+            return null;
+        }
+
+        const buffer = await response.arrayBuffer();
+        fs.writeFileSync(localPath, Buffer.from(buffer));
+
+        // Return relative path for database storage
+        const relativePath = `/video/generated/${projectId}/${filename}`;
+        console.log(`[TaskPoll] Video saved to ${relativePath}`);
+        return relativePath;
+    } catch (err) {
+        console.error(`[TaskPoll] Failed to download video:`, err);
+        return null;
+    }
 }
 
 /**
@@ -154,14 +194,29 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
                     if (newStatus === "SUCCEEDED" && resultUrl && task.panelId) {
                         try {
-                            // First update videoUrl (Critical)
+                            // Check if this is a remote URL that needs to be downloaded
+                            let videoUrlToSave = resultUrl;
+                            if (resultUrl.startsWith('http://') || resultUrl.startsWith('https://')) {
+                                // Download remote video to local storage
+                                const localPath = await downloadVideoToLocal(resultUrl, projectId, task.panelId);
+                                if (localPath) {
+                                    videoUrlToSave = localPath;
+                                } else {
+                                    console.warn(`[TaskPoll] Failed to download video, falling back to remote URL`);
+                                }
+                            }
+
+                            // Update videoUrl (Critical)
                             await prisma.panel.update({
                                 where: { id: task.panelId },
                                 data: {
-                                    videoUrl: resultUrl,
+                                    videoUrl: videoUrlToSave,
                                 },
                             });
-                            console.log(`[TaskPoll] Panel ${task.panelId} updated with videoUrl: ${resultUrl}`);
+                            console.log(`[TaskPoll] Panel ${task.panelId} updated with videoUrl: ${videoUrlToSave}`);
+
+                            // Update resultUrl in results for websocket emit
+                            resultUrl = videoUrlToSave;
 
                             // Then try to update videoModel (Non-critical / Susceptible to schema drift)
                             try {
