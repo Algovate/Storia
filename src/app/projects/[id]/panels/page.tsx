@@ -271,7 +271,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
     const generatedCount = panels.filter((p) => p.imageUrl || p.status === "APPROVED").length;
     const panelsWithAudio = panels.filter((p) => p.audioUrl).length;
     const panelsWithVideo = panels.filter((p) => p.videoUrl).length;
-    const progress = panels.length > 0 ? (generatedCount / panels.length) * 100 : 0;
+
 
 
     // Check for unsaved changes
@@ -795,7 +795,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
 
     // Derived state
     const rejectedPanels = panels.filter((p) => p.status === "REJECTED");
-    const hasRejectedPanels = rejectedPanels.length > 0;
+
 
     // Retry all rejected panels
     async function handleRetryRejectedPanels() {

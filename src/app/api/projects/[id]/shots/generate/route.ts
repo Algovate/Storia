@@ -21,21 +21,95 @@ const generateShotSchema = z.object({
 });
 
 // =============================================================================
-// POST /api/projects/[id]/shots/generate
+// Helper Functions
 // =============================================================================
 
 /**
- * Generate video from ShotSpec for one or more panels
- *
- * Request body:
- * - panelId: string (single panel)
- * - panelIds: string[] (multiple panels)
- * - model: 'local-ffmpeg' | 'volcengine-seedance' | 'volcengine-seedance-pro' (optional)
- * - skipInference: boolean (skip AI motion inference, use rule-based)
- *
- * Response:
- * - results: Array<{ panelId, success, videoUrl?, taskId?, error? }>
+ * Transform Prisma Panel to PanelInput for Motion Planner
  */
+function toPanelInput(panel: any, model: string) {
+    return {
+        id: panel.id,
+        action: panel.action,
+        emotion: panel.emotion,
+        cameraType: panel.cameraType,
+        cameraMotion: panel.cameraMotion,
+        imageUrl: panel.imageUrl,
+        videoDuration: panel.videoDuration,
+        videoModel: model,
+    };
+}
+
+/**
+ * Create or update tasks and panel data based on generation result
+ */
+async function handleGenerationResult(
+    projectId: string,
+    panel: any,
+    model: string,
+    shotSpec: any,
+    genResult: any,
+    isAsync: boolean
+) {
+    const prompt = shotSpec.inputs.positivePrompt;
+
+    // 1. Update Panel Data
+    const updateData: Record<string, unknown> = {
+        motionPrompt: prompt,
+        negativePrompt: shotSpec.inputs.negativePrompt,
+        shotSpecJson: JSON.stringify(updateSpecStatus(shotSpec, genResult)),
+    };
+
+    if (genResult.assetUrl) {
+        updateData.videoUrl = genResult.assetUrl;
+        updateData.videoModel = model;
+    }
+
+    await prisma.panel.update({
+        where: { id: panel.id },
+        data: updateData,
+    });
+
+    // 2. Create Task Record
+    if (isAsync && genResult.taskId) {
+        // Async task (e.g. Volcengine)
+        await prisma.asyncTask.create({
+            data: {
+                projectId,
+                panelId: panel.id,
+                type: 'VIDEO_GENERATION',
+                externalId: genResult.taskId,
+                model: model,
+                status: 'RUNNING',
+                metadata: JSON.stringify({
+                    prompt: prompt?.substring(0, 200),
+                }),
+            },
+        });
+    } else if (genResult.assetUrl) {
+        // Sync task completed (e.g. Local FFmpeg)
+        await prisma.asyncTask.create({
+            data: {
+                projectId,
+                panelId: panel.id,
+                type: 'VIDEO_GENERATION',
+                externalId: `local-${Date.now()}`,
+                model: model,
+                status: 'SUCCEEDED',
+                resultUrl: genResult.assetUrl,
+                metadata: JSON.stringify({
+                    prompt: prompt?.substring(0, 200),
+                    duration: genResult.metadata?.duration
+                }),
+            },
+        });
+    }
+}
+
+// =============================================================================
+// POST /api/projects/[id]/shots/generate
+// =============================================================================
+
 export async function POST(
     request: NextRequest,
     { params }: { params: Promise<{ id: string }> }
@@ -94,20 +168,10 @@ export async function POST(
                     ? nextPanel.imageUrl
                     : undefined;
 
-                // Generate ShotSpec - create a minimal panel object with required fields
-                const panelForSpec = {
-                    id: panel.id,
-                    action: panel.action,
-                    emotion: panel.emotion,
-                    cameraType: panel.cameraType,
-                    cameraMotion: panel.cameraMotion,
-                    imageUrl: panel.imageUrl,
-                    videoDuration: panel.videoDuration,
-                    videoModel: selectedModel,
-                };
-
+                // Generate ShotSpec
+                const panelInput = toPanelInput(panel, selectedModel);
                 const shotSpec = await generateShotSpecFromPanel(
-                    panelForSpec,
+                    panelInput,
                     {
                         model: selectedModel,
                         skipInference,
@@ -119,57 +183,14 @@ export async function POST(
                 const genResult = await adapter.generate(shotSpec);
 
                 if (genResult.success) {
-                    // Update panel with result
-                    const updateData: Record<string, unknown> = {
-                        motionPrompt: shotSpec.inputs.positivePrompt,
-                        negativePrompt: shotSpec.inputs.negativePrompt,
-                        shotSpecJson: JSON.stringify(updateSpecStatus(shotSpec, genResult)),
-                    };
-
-                    // If sync generation (local-ffmpeg), we have the URL immediately
-                    if (genResult.assetUrl) {
-                        updateData.videoUrl = genResult.assetUrl;
-                        updateData.videoModel = selectedModel; // Only update model if we have the video
-                    }
-
-                    await prisma.panel.update({
-                        where: { id: panel.id },
-                        data: updateData,
-                    });
-
-                    // Create AsyncTask record for async tasks (Volcengine, etc.) or sync tasks (Local) to show in history
-                    if (genResult.taskId && capabilities.asyncGeneration) {
-                        await prisma.asyncTask.create({
-                            data: {
-                                projectId,
-                                panelId: panel.id,
-                                type: 'VIDEO_GENERATION',
-                                externalId: genResult.taskId,
-                                model: selectedModel,
-                                status: 'RUNNING',
-                                metadata: JSON.stringify({
-                                    prompt: shotSpec.inputs.positivePrompt?.substring(0, 200),
-                                }),
-                            },
-                        });
-                    } else if (genResult.assetUrl) {
-                        // For sync generation, create a completed task record
-                        await prisma.asyncTask.create({
-                            data: {
-                                projectId,
-                                panelId: panel.id,
-                                type: 'VIDEO_GENERATION',
-                                externalId: `local-${Date.now()}`,
-                                model: selectedModel,
-                                status: 'SUCCEEDED',
-                                resultUrl: genResult.assetUrl,
-                                metadata: JSON.stringify({
-                                    prompt: shotSpec.inputs.positivePrompt?.substring(0, 200),
-                                    duration: genResult.metadata?.duration
-                                }),
-                            },
-                        });
-                    }
+                    await handleGenerationResult(
+                        projectId,
+                        panel,
+                        selectedModel,
+                        shotSpec,
+                        genResult,
+                        capabilities.asyncGeneration
+                    );
 
                     results.push({
                         panelId: panel.id,
@@ -188,6 +209,7 @@ export async function POST(
                 }
 
             } catch (error) {
+                console.error(`Error generating shot for panel ${panel.id}:`, error);
                 results.push({
                     panelId: panel.id,
                     order: panel.order,

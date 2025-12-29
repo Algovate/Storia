@@ -8,7 +8,7 @@ import {
     LayoutGrid, Play, RotateCcw, XCircle,
     Sparkles, Volume2
 } from "lucide-react";
-import { cn } from "@/lib/utils";
+
 import type { Panel } from "@/types/project";
 
 interface PanelPreviewCardProps {

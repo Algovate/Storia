@@ -5,8 +5,7 @@ import { getVideoAdapter } from "@/lib/videoAdapters";
 import '@/lib/videoAdapters/localAdapter';
 import '@/lib/videoAdapters/volcengineAdapter';
 import { emitTaskUpdate, emitTaskComplete, emitPanelUpdate } from "@/lib/socket";
-import * as fs from "node:fs";
-import * as path from "node:path";
+import { downloadProjectVideo } from "@/lib/exportUtils";
 
 export const dynamic = 'force-dynamic';
 
@@ -32,39 +31,7 @@ interface TaskWithPanel {
  * Download a remote video file to local storage
  * Returns the local path (relative to /public) or null if download fails
  */
-async function downloadVideoToLocal(remoteUrl: string, projectId: string, panelId: string): Promise<string | null> {
-    try {
-        // Create directory if it doesn't exist
-        const videoDir = path.join(process.cwd(), "public", "video", "generated", projectId);
-        if (!fs.existsSync(videoDir)) {
-            fs.mkdirSync(videoDir, { recursive: true });
-        }
 
-        // Generate filename with timestamp to avoid conflicts
-        const timestamp = Date.now();
-        const filename = `${panelId}_${timestamp}.mp4`;
-        const localPath = path.join(videoDir, filename);
-
-        // Download the file
-        console.log(`[TaskPoll] Downloading video from ${remoteUrl.substring(0, 100)}...`);
-        const response = await fetch(remoteUrl);
-        if (!response.ok) {
-            console.error(`[TaskPoll] Download failed: ${response.status} ${response.statusText}`);
-            return null;
-        }
-
-        const buffer = await response.arrayBuffer();
-        fs.writeFileSync(localPath, Buffer.from(buffer));
-
-        // Return relative path for database storage
-        const relativePath = `/video/generated/${projectId}/${filename}`;
-        console.log(`[TaskPoll] Video saved to ${relativePath}`);
-        return relativePath;
-    } catch (err) {
-        console.error(`[TaskPoll] Failed to download video:`, err);
-        return null;
-    }
-}
 
 /**
  * GET /api/projects/:id/tasks
@@ -198,7 +165,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
                             let videoUrlToSave = resultUrl;
                             if (resultUrl.startsWith('http://') || resultUrl.startsWith('https://')) {
                                 // Download remote video to local storage
-                                const localPath = await downloadVideoToLocal(resultUrl, projectId, task.panelId);
+                                const localPath = await downloadProjectVideo(resultUrl, projectId, task.panelId);
                                 if (localPath) {
                                     videoUrlToSave = localPath;
                                 } else {

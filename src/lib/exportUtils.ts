@@ -273,25 +273,16 @@ export async function stitchVideo(
       try {
         if (projectId) {
           // Save to permanent location
-          const videoDir = path.join(process.cwd(), "public", "video", "generated", projectId);
-          ensureDirectoryExists(videoDir);
-
           const panelId = panel?.id || `panel_${i}`;
-          const timestamp = Date.now();
-          const filename = `${panelId}_${timestamp}.mp4`;
-          const localPath = path.join(videoDir, filename);
+          const relativePath = await downloadProjectVideo(url, projectId, panelId);
 
-          console.log(`[StitchVideo] Downloading remote video ${i + 1}/${videoUrls.length}...`);
-          await downloadFile(url, localPath);
-
-          if (fs.existsSync(localPath)) {
+          if (relativePath) {
+            const localPath = path.join(process.cwd(), "public", relativePath);
             videoPaths.push(localPath);
             // Track for database update
-            const relativePath = `/video/generated/${projectId}/${filename}`;
             if (panel?.id) {
               downloadedVideos.push({ panelId: panel.id, localPath: relativePath });
             }
-            console.log(`[StitchVideo] Saved to ${relativePath}`);
           }
         } else {
           // No projectId - use temp file (will be cleaned up)
@@ -738,15 +729,34 @@ async function downloadFile(url: string, destPath: string): Promise<void> {
 }
 
 /**
- * Cleanup temp files created during video stitching
+ * Downloads a remote project video to permanent local storage
+ * Returns the relative path for database storage (e.g. /video/generated/...)
  */
-function cleanupTempFiles(files: string[]): void {
-  for (const file of files) {
-    try {
-      if (fs.existsSync(file)) fs.unlinkSync(file);
-    } catch (e) {
-      console.warn(`Failed to delete temp file ${file}:`, e);
+export async function downloadProjectVideo(
+  remoteUrl: string,
+  projectId: string,
+  panelId: string
+): Promise<string | null> {
+  try {
+    const videoDir = path.join(process.cwd(), "public", "video", "generated", projectId);
+    ensureDirectoryExists(videoDir);
+
+    const timestamp = Date.now();
+    const filename = `${panelId}_${timestamp}.mp4`;
+    const localPath = path.join(videoDir, filename);
+
+    console.log(`[Download] Downloading video from ${remoteUrl.substring(0, 50)}...`);
+    await downloadFile(remoteUrl, localPath);
+
+    if (fs.existsSync(localPath)) {
+      const relativePath = `/video/generated/${projectId}/${filename}`;
+      console.log(`[Download] Saved to ${relativePath}`);
+      return relativePath;
     }
+    return null;
+  } catch (err) {
+    console.error(`[Download] Failed to download video for panel ${panelId}:`, err);
+    return null;
   }
 }
 
