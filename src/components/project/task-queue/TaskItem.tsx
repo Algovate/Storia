@@ -1,14 +1,36 @@
 import { Badge } from "@/components/ui";
-import { Clock, Video, Download } from "lucide-react";
+import { Clock, Video, Download, ExternalLink, Image as ImageIcon, Music } from "lucide-react";
 import { cn, formatRelativeTime, formatDuration } from "@/lib/utils";
 import type { AsyncTask } from "@/types/task";
 import { statusConfig, typeConfig } from "@/config/task";
+
+// Get result action based on task type
+function getResultAction(task: AsyncTask): { label: string; icon: typeof Download; action: 'download' | 'open' | 'none' } | null {
+    if (task.status !== "SUCCEEDED" || !task.resultUrl) return null;
+
+    switch (task.type) {
+        case "VIDEO_STITCH":
+            return { label: "下载视频", icon: Download, action: 'download' };
+        case "VIDEO_GENERATION":
+            return { label: "查看视频", icon: Video, action: 'open' };
+        case "PANEL_GENERATION":
+        case "IMAGE_GENERATION":
+            return { label: "查看图片", icon: ImageIcon, action: 'open' };
+        case "AUDIO_GENERATION":
+        case "BGM_GENERATION":
+        case "SFX_GENERATION":
+            return { label: "播放音频", icon: Music, action: 'open' };
+        default:
+            return task.resultUrl ? { label: "查看结果", icon: ExternalLink, action: 'open' } : null;
+    }
+}
 
 export const TaskItem = ({ task }: { task: AsyncTask }) => {
     // Safety check for invalid status
     const status = statusConfig[task.status as keyof typeof statusConfig] || statusConfig.PENDING;
     const typeInfo = typeConfig[task.type] || { label: task.type, icon: Video };
     const TypeIcon = typeInfo.icon;
+    const resultAction = getResultAction(task);
 
     return (
         <div className="group flex items-center gap-3 py-2 px-3 border-b last:border-0 hover:bg-muted/40 transition-colors">
@@ -38,20 +60,22 @@ export const TaskItem = ({ task }: { task: AsyncTask }) => {
                     )}
                 </div>
 
-                {/* Error or Panel Action or Download Link */}
+                {/* Error or Result Action or Panel Action */}
                 {task.error ? (
                     <span className="text-[10px] text-red-500 truncate" title={task.error}>
                         {task.error}
                     </span>
-                ) : task.status === "SUCCEEDED" && task.resultUrl && task.type === "VIDEO_STITCH" ? (
+                ) : resultAction ? (
                     <a
-                        href={task.resultUrl}
-                        download
+                        href={task.resultUrl!}
+                        download={resultAction.action === 'download' ? true : undefined}
+                        target={resultAction.action === 'open' ? '_blank' : undefined}
+                        rel={resultAction.action === 'open' ? 'noopener noreferrer' : undefined}
                         className="text-[10px] text-primary hover:underline flex items-center gap-1"
                         onClick={(e) => e.stopPropagation()}
                     >
-                        <Download className="h-3 w-3" />
-                        点击下载完整视频
+                        <resultAction.icon className="h-3 w-3" />
+                        {resultAction.label}
                     </a>
                 ) : task.panel?.action ? (
                     <span className="text-[10px] text-muted-foreground/70 truncate" title={task.panel.action}>
