@@ -1,0 +1,173 @@
+import fs from 'fs';
+import path from 'path';
+import { pipeline } from 'stream/promises';
+
+export interface SunoGenerationResult {
+    id: string;
+    status: 'submitted' | 'processing' | 'complete' | 'error';
+    audio_url?: string;
+    image_url?: string;
+    title?: string;
+    duration?: number;
+    error?: string;
+}
+
+export interface SunoGenerateOptions {
+    model?: string;
+    customMode?: boolean;
+    callBackUrl?: string;
+}
+
+// Internal types for API response
+interface SunoApiResponse {
+    code: number;
+    msg: string;
+    data: {
+        taskId: string;
+        status?: string;
+        failReason?: string;
+        response?: {
+            sunoData?: Array<{
+                audioUrl: string;
+                imageUrl: string;
+                title: string;
+                duration: number;
+                [key: string]: any;
+            }>;
+            [key: string]: any;
+        };
+        [key: string]: any;
+    } | null;
+}
+
+export class SunoAdapter {
+    private apiKey: string;
+    private baseUrl: string;
+
+    constructor(apiKey: string) {
+        this.apiKey = apiKey;
+        this.baseUrl = process.env.SUNO_API_URL || "https://api.sunoapi.org/api/v1";
+    }
+
+    /**
+     * Generate music (BGM or SFX)
+     */
+    async generate(prompt: string, isInstrumental: boolean = true, options: SunoGenerateOptions = {}): Promise<SunoGenerationResult[]> {
+        try {
+            console.log(`[SunoAdapter] Requesting generation from: ${this.baseUrl}/generate`);
+
+            const response = await fetch(`${this.baseUrl}/generate`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${this.apiKey}`
+                },
+                body: JSON.stringify({
+                    prompt,
+                    instrumental: isInstrumental,
+                    wait_audio: false,
+                    callBackUrl: options.callBackUrl || "https://example.com/callback",
+                    customMode: options.customMode ?? false,
+                    model: options.model || "V4_5ALL"
+                })
+            });
+
+            if (!response.ok) {
+                let errorBody = "";
+                try { errorBody = await response.text(); } catch { }
+                throw new Error(`Suno API Error: ${response.status} ${response.statusText} - ${errorBody}`);
+            }
+
+            const data = await response.json() as SunoApiResponse;
+
+            // Wrapper specific response handling
+            if (data.code === 200 && data.data && data.data.taskId) {
+                return [{
+                    id: data.data.taskId,
+                    status: 'submitted'
+                }];
+            }
+
+            // Fallback
+            return [] as SunoGenerationResult[];
+        } catch (error) {
+            console.error("Suno generation failed:", error);
+            throw error;
+        }
+    }
+
+    /**
+     * Get generation status using record-info endpoint
+     */
+    async getStatus(ids: string[]): Promise<SunoGenerationResult[]> {
+        const results = await Promise.all(ids.map(async (taskId) => {
+            try {
+                const url = `${this.baseUrl}/generate/record-info?taskId=${taskId}`;
+                const response = await fetch(url, {
+                    headers: {
+                        'Authorization': `Bearer ${this.apiKey}`
+                    }
+                });
+
+                if (!response.ok) {
+                    console.warn(`Failed to get status for ${taskId}: ${response.status}`);
+                    return { id: taskId, status: 'error' as const, error: `HTTP ${response.status}` };
+                }
+
+                const data = await response.json() as SunoApiResponse;
+
+                if (data.code === 200 && data.data) {
+                    const info = data.data;
+
+                    const statusMap: Record<string, SunoGenerationResult['status']> = {
+                        'PENDING': 'processing',
+                        'TEXT_SUCCESS': 'processing',
+                        'FIRST_SUCCESS': 'processing',
+                        'SUCCESS': 'complete',
+                        'CREATE_TASK_FAILED': 'error',
+                        'GENERATE_AUDIO_FAILED': 'error',
+                        'CALLBACK_EXCEPTION': 'error',
+                        'SENSITIVE_WORD_ERROR': 'error'
+                    };
+
+                    const mappedStatus = statusMap[info.status || ''] || 'processing';
+
+                    const result: SunoGenerationResult = {
+                        id: taskId,
+                        status: mappedStatus,
+                        error: info.failReason
+                    };
+
+                    // Try to find audio url in response.sunoData
+                    if (info.response?.sunoData && Array.isArray(info.response.sunoData)) {
+                        const clip = info.response.sunoData.find((c) => c.audioUrl);
+                        if (clip) {
+                            result.audio_url = clip.audioUrl;
+                            result.image_url = clip.imageUrl;
+                            result.title = clip.title;
+                            result.duration = clip.duration;
+                        }
+                    }
+
+                    return result;
+                }
+
+                return { id: taskId, status: 'processing' as const }; // Fallback
+
+            } catch (e) {
+                console.error(`Error checking status for ${taskId}`, e);
+                return { id: taskId, status: 'error' as const, error: String(e) };
+            }
+        }));
+
+        return results;
+    }
+
+    async downloadAudio(url: string, outputPath: string): Promise<void> {
+        const response = await fetch(url);
+        if (!response.ok) throw new Error(`Failed to download audio: ${response.status}`);
+
+        const fileStream = fs.createWriteStream(outputPath);
+        await pipeline(response.body as any, fileStream);
+    }
+}
