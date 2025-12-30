@@ -139,8 +139,8 @@ export function useBatchOperations({
 
                 if (res.ok) {
                     const data = await res.json();
-                    // Trigger task queue update
-                    if (data.taskId && setTaskLastUpdate) {
+                    // Trigger task queue update (batchId indicates tasks were created)
+                    if (data.batchId && setTaskLastUpdate) {
                         setTaskLastUpdate(Date.now());
                     }
                     successCount = targetPanels.length; // All panels queued
