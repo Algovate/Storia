@@ -17,6 +17,7 @@ import { VOICES, DEFAULT_VOICE, VOICE_MAPPING } from "../voiceConstants";
 import { isValidVoiceId } from "../voiceRecommendation";
 import { buildTTSPrompt } from "../ttsPromptBuilder";
 import type { VoiceConfig } from "@/types/project";
+import { sanitizeTextForTTS } from "../ttsUtils";
 
 // Set ffmpeg path
 ffmpeg.setFfmpegPath(ffmpegInstaller.path);
@@ -56,11 +57,7 @@ export class GeminiAdapter implements TTSAdapter {
         }
 
         // Pre-processing: Strip character name prefix (e.g. "Arthur: Hello")
-        let textToSpeak = request.text;
-        const prefixMatch = textToSpeak.match(/^[^:：]+[:：]\s*/);
-        if (prefixMatch) {
-            textToSpeak = textToSpeak.substring(prefixMatch[0].length);
-        }
+        const textToSpeak = sanitizeTextForTTS(request.text);
 
         // Build prompt with style instructions
         const promptText = buildTTSPrompt(

@@ -95,94 +95,9 @@ export async function POST(
         });
 
         // 5. Smart Dialogue Splitting (Post-Creation Adjustment)
-        if (sourcePanel?.dialogue && sourcePanel.dialogue.length > 30) {
-            const fullText = sourcePanel.dialogue;
-            const midPoint = Math.floor(fullText.length / 2);
-
-            // Priority 1: Sentence Endings (Strong Pause)
-            // Splitting here is safest for TTS as it's a natural breath point.
-            const majorPunctuationRegex = /[。！？!?]/g;
-
-            // Priority 2: Clause Endings (Weak Pause) - only used if no major punctuation found near middle
-            const minorPunctuationRegex = /[，；,;]/g;
-
-            let match;
-            let bestSplitIndex = -1;
-            let minDistance = Infinity;
-            let splitType: 'major' | 'minor' = 'minor';
-
-            // First pass: Check for major punctuation
-            while ((match = majorPunctuationRegex.exec(fullText)) !== null) {
-                const distance = Math.abs(match.index - midPoint);
-                if (distance < minDistance) {
-                    minDistance = distance;
-                    bestSplitIndex = match.index;
-                    splitType = 'major';
-                }
-            }
-
-            // Second pass: If no good major split found (e.g. too far from middle), try minor
-            // Threshold: if closest major split is more than 30% away from center, look for minor
-            if (minDistance > fullText.length * 0.3) {
-                let minorMinDistance = Infinity;
-                let minorBestSplitIndex = -1;
-
-                while ((match = minorPunctuationRegex.exec(fullText)) !== null) {
-                    const distance = Math.abs(match.index - midPoint);
-                    if (distance < minorMinDistance) {
-                        minorMinDistance = distance;
-                        minorBestSplitIndex = match.index;
-                    }
-                }
-
-                // If we found a better-placed minor split, use it
-                if (minorBestSplitIndex !== -1 && minorMinDistance < minDistance) {
-                    bestSplitIndex = minorBestSplitIndex;
-                    splitType = 'minor';
-                }
-            }
-
-            if (bestSplitIndex > 5 && bestSplitIndex < fullText.length - 5) {
-                let firstHalf = fullText.substring(0, bestSplitIndex + 1);
-                let secondHalf = fullText.substring(bestSplitIndex + 1);
-
-                // Check for speaker prefix (e.g. "Arthur: ")
-                const speakerMatch = fullText.match(/^([^:：]+)[:：]/);
-                const speakerPrefix = speakerMatch ? speakerMatch[0] : "";
-
-                // TTS Optimization: Add ellipses to hint continuity if splitting at a minor pause
-                if (splitType === 'minor') {
-                    // Check if it's Chinese context based on punctuation
-                    const isChinese = /[，。！？]/.test(fullText);
-                    const ellipsis = isChinese ? "……" : "...";
-
-                    // Modify first half end
-                    firstHalf += ellipsis;
-                    // Modify second half start
-                    // If we have a speaker prefix, put the ellipsis AFTER the prefix
-                    if (speakerPrefix) {
-                        secondHalf = speakerPrefix + ellipsis + secondHalf;
-                    } else {
-                        secondHalf = ellipsis + secondHalf;
-                    }
-                } else if (speakerPrefix) {
-                    // Start of a new sentence (major split), but we still need to preserve attribution
-                    // Prepend the speaker name to the second half so it's assigned to the right character
-                    secondHalf = speakerPrefix + secondHalf;
-                }
-
-                await prisma.panel.update({
-                    where: { id: sourcePanel.id },
-                    data: { dialogue: firstHalf }
-                });
-
-                await prisma.panel.update({
-                    where: { id: panel.id },
-                    data: { dialogue: secondHalf }
-                });
-
-                panel.dialogue = secondHalf;
-            }
+        if (sourcePanel && panel) {
+            const { splitDialogueForContinuation } = await import("@/lib/dialogueSplitter");
+            await splitDialogueForContinuation(sourcePanel, panel);
         }
 
         await resequencePanelOrders(projectId);

@@ -9,6 +9,7 @@
 import { v4 as uuidv4 } from "uuid";
 import type { TTSAdapter, TTSRequest, TTSResult, TTSVoice } from "./types";
 import { VOLCENGINE_VOICES, DEFAULT_VOLCENGINE_VOICE, getVolcengineVoice } from "./volcengineVoices";
+import { sanitizeTextForTTS } from "../ttsUtils";
 
 /**
  * Volcengine TTS API endpoint (V3 for TTS 2.0 support)
@@ -60,11 +61,7 @@ export class VolcengineAdapter implements TTSAdapter {
 
         // Pre-processing: Strip character name prefix (e.g. "Arthur: Hello")
         // This allows we to store attribution in the text but not have it read aloud
-        let textToSpeak = request.text;
-        const prefixMatch = textToSpeak.match(/^[^:：]+[:：]\s*/);
-        if (prefixMatch) {
-            textToSpeak = textToSpeak.substring(prefixMatch[0].length);
-        }
+        const textToSpeak = sanitizeTextForTTS(request.text);
 
         // Build request payload according to API docs
         const payload = {

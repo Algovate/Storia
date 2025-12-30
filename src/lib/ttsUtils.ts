@@ -83,3 +83,23 @@ export function getTextToSpeak(
 ): string | null {
     return narration || dialogue || null;
 }
+
+/**
+ * Sanitizes text for TTS generation by stripping metadata prefixes that shouldn't be spoken.
+ * Specifically removes "CharacterName: " prefixes used for attribution.
+ * 
+ * @param text The raw text input (e.g. "Arthur: Hello world")
+ * @returns The sanitized text for speech generation (e.g. "Hello world")
+ */
+export function sanitizeTextForTTS(text: string): string {
+    let textToSpeak = text;
+    // Match "Name:" or "Name：" followed by optional whitespace
+    // We assume names don't contain colons
+    const prefixMatch = textToSpeak.match(/^[^:：]+[:：]\s*/);
+
+    if (prefixMatch) {
+        textToSpeak = textToSpeak.substring(prefixMatch[0].length);
+    }
+
+    return textToSpeak;
+}
