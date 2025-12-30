@@ -61,6 +61,17 @@ export async function POST(
             }
         });
 
+        // 3.5 If we have a source panel, we should force its transitionType to "cut".
+        // Rationale: The new panel starts with the source panel's end frame. 
+        // This means the transition is a perfect visual match (time continuity).
+        // Therefore, we shouldn't attempt to fade/dissolve FROM the source panel TO the new panel.
+        if (validated.sourcePanelId) {
+            await prisma.panel.update({
+                where: { id: validated.sourcePanelId },
+                data: { transitionType: "cut" }
+            });
+        }
+
         // 4. Create the new panel, copying attributes from source if available
         const panel = await prisma.panel.create({
             data: {
@@ -76,6 +87,10 @@ export async function POST(
                 transitionType: sourcePanel?.transitionType || "cut",
                 videoDuration: sourcePanel?.videoDuration || 4,
                 status: validated.imageUrl ? "APPROVED" : "PENDING",
+                // Copy sound design
+                soundDesignSpec: sourcePanel?.soundDesignSpec || null,
+                bgmMood: sourcePanel?.bgmMood || null,
+                previousPanelId: validated.sourcePanelId || null,
             }
         });
 
