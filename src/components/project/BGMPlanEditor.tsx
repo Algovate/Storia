@@ -5,9 +5,10 @@ import { Input, Label, Button } from "@/components/ui";
 import { Music, Loader2, Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { BGMPlan } from "@/types/project";
-import { getBPMRangeForMood, BGM_MOODS } from "@/lib/soundDesign";
+import { getBPMRangeForMood } from "@/lib/soundDesign";
 import { BGM_LIBRARY } from "@/lib/musicLibrary";
 import { useSunoGeneration } from "@/hooks/useSunoGeneration";
+import { BGMMoodSelector } from "./bgm/BGMMoodSelector";
 
 interface BGMPlanEditorProps {
     bgm: BGMPlan | null | undefined;
@@ -202,26 +203,10 @@ export function BGMPlanEditor({
                     </div>
 
                     {/* Mood selection */}
-                    <div>
-                        <Label className="text-xs text-muted-foreground mb-2 block">情绪类型</Label>
-                        <div className="flex flex-wrap gap-1.5">
-                            {BGM_MOODS.map((mood) => (
-                                <button
-                                    key={mood.value}
-                                    onClick={() => handleMoodChange(mood.value)}
-                                    className={cn(
-                                        "flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium transition-all",
-                                        currentBgm.mood === mood.value
-                                            ? `${mood.color} text-white`
-                                            : "bg-muted/50 hover:bg-muted"
-                                    )}
-                                >
-                                    <span className={cn("h-1.5 w-1.5 rounded-full", mood.color)} />
-                                    {mood.label}
-                                </button>
-                            ))}
-                        </div>
-                    </div>
+                    <BGMMoodSelector
+                        selectedMood={currentBgm.mood}
+                        onSelect={handleMoodChange}
+                    />
 
                     {/* BPM Range */}
                     <div>
@@ -324,4 +309,3 @@ export function BGMPlanEditor({
         </div>
     );
 }
-

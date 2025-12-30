@@ -1,20 +1,18 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { Button, Label } from "@/components/ui";
 import {
     Music,
     Loader2,
-    Play,
-    Pause,
-    Volume2,
-    Sparkles,
     Check,
-    AlertCircle
+    AlertCircle,
+    Sparkles
 } from "lucide-react";
-import { cn } from "@/lib/utils";
 import { useProjectBGM } from "@/hooks/useProjectBGM";
 import { BGM_MOODS } from "@/lib/soundDesign";
+import { BGMMoodSelector } from "./BGMMoodSelector";
+import { BGMPlayer } from "./BGMPlayer";
 
 interface ProjectBGMConfigProps {
     projectId: string;
@@ -34,8 +32,6 @@ export function ProjectBGMConfig({ projectId, onClose }: ProjectBGMConfigProps) 
     } = useProjectBGM({ projectId });
 
     const [selectedMood, setSelectedMood] = useState<string | null>(null);
-    const [isPlaying, setIsPlaying] = useState(false);
-    const audioRef = useRef<HTMLAudioElement | null>(null);
 
     // Initialize selected mood from config
     useEffect(() => {
@@ -43,29 +39,6 @@ export function ProjectBGMConfig({ projectId, onClose }: ProjectBGMConfigProps) 
             setSelectedMood(bgmConfig.mood);
         }
     }, [bgmConfig?.mood, selectedMood]);
-
-    // Handle audio playback
-    const togglePlay = () => {
-        if (!audioRef.current || !audioUrl) return;
-
-        if (isPlaying) {
-            audioRef.current.pause();
-            setIsPlaying(false);
-        } else {
-            audioRef.current.play();
-            setIsPlaying(true);
-        }
-    };
-
-    // Stop playing when audio ends
-    useEffect(() => {
-        const audio = audioRef.current;
-        if (!audio) return;
-
-        const handleEnded = () => setIsPlaying(false);
-        audio.addEventListener('ended', handleEnded);
-        return () => audio.removeEventListener('ended', handleEnded);
-    }, [audioUrl]);
 
     const handleMoodSelect = (mood: string) => {
         setSelectedMood(mood);
@@ -78,9 +51,6 @@ export function ProjectBGMConfig({ projectId, onClose }: ProjectBGMConfigProps) 
 
     const handleVolumeChange = (volume: number) => {
         updateConfig({ volume });
-        if (audioRef.current) {
-            audioRef.current.volume = volume;
-        }
     };
 
     return (
@@ -126,77 +96,20 @@ export function ProjectBGMConfig({ projectId, onClose }: ProjectBGMConfigProps) 
 
             {/* Audio Player */}
             {audioUrl && (
-                <div className="p-4 bg-muted/50 rounded-lg space-y-3">
-                    <audio ref={audioRef} src={audioUrl} preload="metadata" />
-
-                    <div className="flex items-center gap-3">
-                        <Button
-                            variant="outline"
-                            size="icon"
-                            onClick={togglePlay}
-                            className="h-10 w-10"
-                        >
-                            {isPlaying ? (
-                                <Pause className="h-5 w-5" />
-                            ) : (
-                                <Play className="h-5 w-5" />
-                            )}
-                        </Button>
-
-                        <div className="flex-1">
-                            <div className="text-sm font-medium">
-                                {bgmConfig?.mood ? BGM_MOODS.find(m => m.value === bgmConfig.mood)?.label || bgmConfig.mood : '背景音乐'}
-                            </div>
-                            <div className="text-xs text-muted-foreground">
-                                {projectStyle || '自定义风格'}
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* Volume Control */}
-                    <div className="flex items-center gap-2">
-                        <Volume2 className="h-4 w-4 text-muted-foreground" />
-                        <input
-                            type="range"
-                            min="0"
-                            max="1"
-                            step="0.1"
-                            value={bgmConfig?.volume ?? 0.3}
-                            onChange={(e) => handleVolumeChange(parseFloat(e.target.value))}
-                            className="flex-1 h-2 bg-muted rounded-full appearance-none cursor-pointer"
-                        />
-                        <span className="text-xs text-muted-foreground w-8">
-                            {Math.round((bgmConfig?.volume ?? 0.3) * 100)}%
-                        </span>
-                    </div>
-                </div>
+                <BGMPlayer
+                    audioUrl={audioUrl}
+                    title={bgmConfig?.mood ? BGM_MOODS.find(m => m.value === bgmConfig.mood)?.label || bgmConfig.mood : '背景音乐'}
+                    subtitle={projectStyle || '自定义风格'}
+                    volume={bgmConfig?.volume ?? 0.3}
+                    onVolumeChange={handleVolumeChange}
+                />
             )}
 
             {/* Mood Selection */}
-            <div className="space-y-3">
-                <Label>选择情绪风格</Label>
-                <div className="grid grid-cols-5 gap-2">
-                    {BGM_MOODS.map((mood) => (
-                        <button
-                            key={mood.value}
-                            onClick={() => handleMoodSelect(mood.value)}
-                            className={cn(
-                                "flex flex-col items-center p-2 rounded-lg border transition-all",
-                                "hover:border-primary/50 hover:bg-primary/5",
-                                selectedMood === mood.value
-                                    ? "border-primary bg-primary/10"
-                                    : "border-border"
-                            )}
-                        >
-                            <div className={cn(
-                                "w-4 h-4 rounded-full mb-1",
-                                mood.color
-                            )} />
-                            <span className="text-xs">{mood.label}</span>
-                        </button>
-                    ))}
-                </div>
-            </div>
+            <BGMMoodSelector
+                selectedMood={selectedMood}
+                onSelect={handleMoodSelect}
+            />
 
             {/* Generate Button */}
             <Button

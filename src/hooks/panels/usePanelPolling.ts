@@ -42,6 +42,7 @@ export function usePanelPolling({
     const panelsRef = useRef(panels);
     const toastRef = useRef(toast);
 
+    // Keep refs updated
     useEffect(() => {
         panelsRef.current = panels;
     }, [panels]);
@@ -50,30 +51,66 @@ export function usePanelPolling({
         toastRef.current = toast;
     }, [toast]);
 
-    // WebSocket handlers for real-time panel updates
-    const handlePanelUpdate = useCallback((payload: PanelUpdatePayload) => {
-        setPanels(prev => prev.map(panel =>
-            panel.id === payload.panelId
-                ? {
-                    ...panel,
-                    status: payload.status as Panel["status"],
-                    imageUrl: payload.imageUrl ?? panel.imageUrl,
-                    audioUrl: payload.audioUrl ?? panel.audioUrl,
-                    videoUrl: payload.videoUrl ?? panel.videoUrl,
-                    errorMessage: payload.errorMessage ?? panel.errorMessage,
-                }
-                : panel
-        ));
-
-        // Check if generation is complete (no more GENERATING/CHECKING panels)
-        const stillGenerating = panelsRef.current.some(p =>
-            p.status === "GENERATING" || p.status === "CHECKING"
+    /**
+     * Check if generation is complete based on panel statuses
+     * Returns true if generation should stop
+     */
+    const checkCompletion = useCallback((currentPanels: Panel[]) => {
+        // Find if any panel is still processing
+        const generatingPanel = currentPanels.find(p =>
+            p.status === "GENERATING" || p.status === "CHECKING" || p.status === "PENDING"
         );
-        if (!stillGenerating && isGenerating) {
-            setIsGenerating(false);
-            setCurrentGeneratingPanelOrder(null);
-            toastRef.current.success("生成任务结束");
+
+        if (generatingPanel) {
+            // Still generating, update current panel order
+            setCurrentGeneratingPanelOrder(generatingPanel.order);
+            return false;
         }
+
+        // All done
+        setIsGenerating(false);
+        setCurrentGeneratingPanelOrder(null);
+        toastRef.current.success("生成任务结束");
+        return true;
+
+    }, [setIsGenerating, setCurrentGeneratingPanelOrder]);
+
+    /**
+     * WebSocket Handlers
+     */
+    const handlePanelUpdate = useCallback((payload: PanelUpdatePayload) => {
+        setPanels(prev => {
+            const newPanels = prev.map(panel =>
+                panel.id === payload.panelId
+                    ? {
+                        ...panel,
+                        status: payload.status as Panel["status"],
+                        imageUrl: payload.imageUrl ?? panel.imageUrl,
+                        audioUrl: payload.audioUrl ?? panel.audioUrl,
+                        videoUrl: payload.videoUrl ?? panel.videoUrl,
+                        errorMessage: payload.errorMessage ?? panel.errorMessage,
+                        // Update order if provided, though usually static
+                        order: payload.order ?? panel.order,
+                    }
+                    : panel
+            );
+
+            // Calculate completion status from the *computed* new state
+            const stillGenerating = newPanels.some(p =>
+                p.status === "GENERATING" || p.status === "CHECKING" || p.status === "PENDING"
+            );
+
+            if (!stillGenerating && isGenerating) {
+                // Schedule the state update to avoid conflicts during render
+                setTimeout(() => {
+                    setIsGenerating(false);
+                    setCurrentGeneratingPanelOrder(null);
+                    toastRef.current.success("生成任务结束");
+                }, 0);
+            }
+
+            return newPanels;
+        });
     }, [isGenerating, setPanels, setIsGenerating, setCurrentGeneratingPanelOrder]);
 
     const handleBatchProgress = useCallback((payload: BatchProgressPayload) => {
@@ -88,7 +125,9 @@ export function usePanelPolling({
         }
     }, [setBatchProgress, setCurrentGeneratingPanelOrder]);
 
-    // Initialize WebSocket connection
+    /**
+     * WebSocket Connection
+     */
     const { isConnected: isSocketConnected } = useSocket({
         projectId,
         onPanelUpdate: handlePanelUpdate,
@@ -96,9 +135,53 @@ export function usePanelPolling({
         enabled: true,
     });
 
-    // Fallback polling - only active when WebSocket is disconnected and generation is running
+    /**
+     * Polling Function logic
+     */
+    const pollProject = useCallback(async () => {
+        try {
+            const response = await fetch(`/api/projects/${projectId}?timestamp=${Date.now()}`);
+            if (!response.ok) return;
+
+            const data = await response.json();
+            const newPanels: Panel[] = data.panels || [];
+
+            // Update all standard states
+            setPanels(newPanels);
+            setProject(data);
+            setOriginalPanels(JSON.parse(JSON.stringify(newPanels)));
+
+            // Infer progress for batch operations since http polling doesn't give us the separate progress event
+            const total = newPanels.length;
+            const completed = newPanels.filter(p => !["GENERATING", "CHECKING", "PENDING"].includes(p.status)).length;
+
+            // Find the active one for order tracking
+            const activePanel = newPanels.find(p => ["GENERATING", "CHECKING"].includes(p.status));
+
+            if (isGenerating) {
+                setBatchProgress(prev => ({
+                    ...prev,
+                    current: completed,
+                    total: total,
+                    // If we don't know the type from polling, keep previous or default to "processing"
+                    type: prev.type || "processing",
+                    currentPanelOrder: activePanel ? activePanel.order : (prev.currentPanelOrder || 0)
+                }));
+            }
+
+            // Check if we are done
+            checkCompletion(newPanels);
+
+        } catch (err) {
+            console.error("Failed to poll project:", err);
+        }
+    }, [projectId, isGenerating, setPanels, setProject, setOriginalPanels, setBatchProgress, checkCompletion]);
+
+    /**
+     * Fallback Polling Effect
+     */
     useEffect(() => {
-        // Skip polling if WebSocket is connected - we get real-time updates
+        // Stop polling if socket is connected
         if (isSocketConnected) {
             if (pollingIntervalRef.current) {
                 clearInterval(pollingIntervalRef.current);
@@ -107,49 +190,11 @@ export function usePanelPolling({
             return;
         }
 
+        // Only poll if we are supposedly generating
         if (!isGenerating) return;
 
-        // Poll for updates as fallback
-        pollingIntervalRef.current = setInterval(async () => {
-            try {
-                const response = await fetch(`/api/projects/${projectId}?timestamp=${Date.now()}`);
-                if (response.ok) {
-                    const data = await response.json();
-                    const newPanels = data.panels || [];
-                    const completedCount = newPanels.filter((p: Panel) => p.imageUrl || p.status === "APPROVED").length;
-
-                    // Find currently generating panel
-                    const generatingPanel = newPanels.find((p: Panel) =>
-                        p.status === "GENERATING" || p.status === "CHECKING"
-                    );
-                    if (generatingPanel) {
-                        setCurrentGeneratingPanelOrder(generatingPanel.order + 1);
-                    } else {
-                        setCurrentGeneratingPanelOrder(null);
-                    }
-
-                    setPanels(newPanels);
-                    setProject(data);
-                    setOriginalPanels(JSON.parse(JSON.stringify(newPanels)));
-
-                    if (!generatingPanel) {
-                        setIsGenerating(false);
-                        setCurrentGeneratingPanelOrder(null);
-                        if (pollingIntervalRef.current) {
-                            clearInterval(pollingIntervalRef.current);
-                            pollingIntervalRef.current = null;
-                        }
-                        // Only show success message if we actually have new completed items
-                        const currentCompleted = panelsRef.current.filter((p) => p.imageUrl || p.status === "APPROVED").length;
-                        if (completedCount > currentCompleted) {
-                            toastRef.current.success("生成任务结束");
-                        }
-                    }
-                }
-            } catch (err) {
-                console.error("Failed to poll project:", err);
-            }
-        }, 2000);
+        // Start polling
+        pollingIntervalRef.current = setInterval(pollProject, 2000);
 
         return () => {
             if (pollingIntervalRef.current) {
@@ -157,7 +202,7 @@ export function usePanelPolling({
                 pollingIntervalRef.current = null;
             }
         };
-    }, [isGenerating, projectId, isSocketConnected, setPanels, setProject, setOriginalPanels, setIsGenerating, setCurrentGeneratingPanelOrder]);
+    }, [isGenerating, isSocketConnected, pollProject]);
 
     // Cleanup on unmount
     useEffect(() => {
