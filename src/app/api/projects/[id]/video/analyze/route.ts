@@ -4,7 +4,7 @@ import { getProjectId, handleApiError, successResponse, notFoundResponse } from 
 import { getGeminiClient, MODEL_CONFIG } from "@/lib/geminiConfig";
 import type { SoundDesignSpec, SoundEffectTrigger, BGMPlan, VoiceConfig, Character } from "@/types/project";
 import { serializeSoundDesignSpec, isValidBGMMood, getBPMRangeForMood, type BGMMood } from "@/lib/soundDesign";
-import { emitTaskUpdate } from "@/lib/socket";
+import { emitTaskUpdate, emitTaskComplete } from "@/lib/socket";
 import { loadImageAsBase64 } from "@/lib/panelGeneration";
 import { analyzeImageForVideoParams, analyzeImageForAudioParams } from "@/lib/ai/visualParameterAnalysis";
 import { analyzeDialogueForVoiceParams } from "@/lib/voiceParameterRecommendation";
@@ -116,9 +116,10 @@ export async function POST(
     { params }: { params: Promise<{ id: string }> }
 ) {
     let taskId: string | undefined;
+    let projectId: string | undefined;
 
     try {
-        const projectId = await getProjectId(params);
+        projectId = await getProjectId(params);
 
         // Parse request body for scope and filter options
         let requestBody: {
@@ -344,7 +345,7 @@ export async function POST(
                     // Convert CharacterForAnalysis to Character for the analysis function
                     const character: Character = {
                         id: charForAnalysis.id,
-                        projectId: projectId, // Use current projectId
+                        projectId: projectId!, // Use current projectId (guaranteed to be defined here)
                         name: charForAnalysis.name,
                         description: null,
                         appearance: "",
@@ -885,6 +886,14 @@ ${analysisResults.map(({ panel, visualVideoResult, visualAudioResult, dialogueAn
                     progress: 100
                 }
             }).catch(console.error);
+
+            // Notify frontend via WebSocket
+            emitTaskComplete({
+                projectId,
+                taskId,
+                status: "SUCCEEDED",
+                progress: 100
+            });
         }
 
         return successResponse({
@@ -897,14 +906,26 @@ ${analysisResults.map(({ panel, visualVideoResult, visualAudioResult, dialogueAn
     } catch (error) {
         // Update task failure
         if (taskId) {
+            const errorMsg = error instanceof Error ? error.message : "Unknown error";
             await prisma.asyncTask.update({
                 where: { id: taskId },
                 data: {
                     status: "FAILED",
-                    error: error instanceof Error ? error.message : "Unknown error",
+                    error: errorMsg,
                     progress: 100
                 }
             }).catch(console.error);
+
+            // Notify frontend via WebSocket
+            if (projectId) {
+                emitTaskUpdate({
+                    projectId,
+                    taskId,
+                    status: "FAILED",
+                    progress: 100,
+                    error: errorMsg
+                });
+            }
         }
         return handleApiError(error, "analyze video");
     }

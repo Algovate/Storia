@@ -119,12 +119,18 @@ export const AI_CONFIG: AIConfig = {
     })(),
 };
 
-// Validate configuration on startup
-if (process.env.NODE_ENV !== "test") {
+// Validate configuration on startup (only log once, using global to persist across hot reloads)
+declare global {
+    // eslint-disable-next-line no-var
+    var _aiConfigLogged: boolean | undefined;
+}
+
+if (process.env.NODE_ENV !== "test" && !globalThis._aiConfigLogged) {
+    globalThis._aiConfigLogged = true;
     if (!process.env.LLM_API_KEY) {
         console.warn("⚠️  Warning: LLM_API_KEY is not set. API calls will fail.");
     }
-    
+
     // Log model configuration (without sensitive data)
     console.log("📋 AI Configuration:");
     console.log(`   Models: ${Object.keys(MODEL_CONFIG).length} configured`);
@@ -220,7 +226,7 @@ export async function withRetry<T>(
     // Use environment variable config if parameters not provided
     const effectiveMaxRetries = maxRetries ?? AI_CONFIG.maxRetries;
     const effectiveBaseDelayMs = baseDelayMs ?? AI_CONFIG.retryBaseDelayMs;
-    
+
     let lastError: Error | undefined;
     for (let attempt = 0; attempt < effectiveMaxRetries; attempt++) {
         try {
