@@ -129,6 +129,10 @@ export async function POST(
                         rhythmTag: panelData.rhythmTag || "normal",
                         dialogue,
                         narration,
+                        // New AI-generated fields
+                        videoDuration: panelData.videoDuration || 5,
+                        transitionType: panelData.transitionType || "cut",
+                        cameraMotion: panelData.cameraMotion || "static",
                     },
                 });
             }

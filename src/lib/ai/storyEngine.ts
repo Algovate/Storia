@@ -38,7 +38,10 @@ export async function parseStory(storyText: string) {
             "cameraAngle": "机位角度（eye-level/high-angle/low-angle/dutch/bird-eye，可选，默认eye-level）",
             "rhythmTag": "节奏标签（slow/normal/fast/dramatic/pause）",
             "dialogue": "角色台词（可选，如果是角色对话）",
-            "narration": "旁白文本（可选，如果是旁白场景）"
+            "narration": "旁白文本（可选，如果是旁白场景）",
+            "videoDuration": "视频时长（秒，数字，根据节奏推断：slow=8, normal=5, fast=3, dramatic=6, pause=2）",
+            "transitionType": "转场类型（cut/fade/dissolve，根据叙事推断：默认cut，场景/情绪变化用fade，回忆/闪回用dissolve）",
+            "cameraMotion": "镜头运动（static/zoom_in/zoom_out/pan_left/pan_right/shake，根据动作推断：默认static，强调用zoom_in，追逐用pan，混乱用shake）"
           }
         ]
       }
@@ -67,7 +70,19 @@ export async function parseStory(storyText: string) {
       - dutch（倾斜）：紧张、不安、追逐
       - bird-eye（鸟瞰）：全局俯视、战场概览
       - eye-level（默认）：标准平视
-  11. 只输出 JSON，不要其他解释`;
+  12. 为每个分镜推断视频时长（videoDuration），基于 rhythmTag：slow=8秒, normal=5秒, fast=3秒, dramatic=6秒, pause=2秒
+  13. 为每个分镜推断转场类型（transitionType）：
+      - cut（默认）：快节奏、动作连续
+      - fade：情绪转换、场景柔和切换
+      - dissolve：回忆、闪回、时间流逝
+  14. 为每个分镜推断镜头运动（cameraMotion）：
+      - static（默认）：静态镜头
+      - zoom_in：聚焦、情感强调
+      - zoom_out：展示全景、揭示
+      - pan_left/pan_right：跟随动作、扫视场景
+      - shake：混乱、战斗、紧张
+  15. 只输出 JSON，不要其他解释`;
+
 
   const response = await genAI.models.generateContent({
     model: MODEL_CONFIG.storyParse,
