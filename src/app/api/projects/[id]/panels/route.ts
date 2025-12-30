@@ -2,7 +2,7 @@
 import { NextRequest } from "next/server";
 import prisma from "@/lib/db";
 import { getProjectId, handleApiError, successResponse, badRequestResponse } from "@/lib/apiUtils";
-import { resequencePanelOrders } from "@/lib/panelUtils";
+import { resequencePanelOrders, resolveSceneId, shiftPanelOrders } from "@/lib/panelUtils";
 import { z } from "zod";
 
 const createPanelSchema = z.object({
@@ -32,34 +32,15 @@ export async function POST(
             });
         }
 
-        // 2. If sceneId is not provided, use source panel's scene or find first scene
-        let sceneId = validated.sceneId || sourcePanel?.sceneId;
-
-        if (!sceneId) {
-            // Find appropriate scene through Story relation
-            const firstScene = await prisma.scene.findFirst({
-                where: {
-                    story: { projectId }
-                },
-                orderBy: { order: 'asc' }
-            });
-            if (firstScene) sceneId = firstScene.id;
-        }
+        // 2. Resolve Scene ID
+        const sceneId = await resolveSceneId(projectId, validated.sceneId, sourcePanel?.sceneId);
 
         if (!sceneId) {
             return badRequestResponse("No scenes found in project. Please create a scene first.");
         }
 
         // 3. Shift panels with order >= newOrder
-        await prisma.panel.updateMany({
-            where: {
-                projectId,
-                order: { gte: validated.order }
-            },
-            data: {
-                order: { increment: 1 }
-            }
-        });
+        await shiftPanelOrders(projectId, validated.order);
 
         // 3.5 If we have a source panel, we should force its transitionType to "cut".
         // Rationale: The new panel starts with the source panel's end frame. 

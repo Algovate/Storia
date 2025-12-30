@@ -8,6 +8,11 @@ interface SplitResult {
     secondHalfUpdate: string;
 }
 
+// Priority 1: Sentence Endings (Strong Pause)
+const MAJOR_PUNCTUATION_REGEX = /[。！？!?]/g;
+// Priority 2: Clause Endings (Weak Pause)
+const MINOR_PUNCTUATION_REGEX = /[，；,;]/g;
+
 /**
  * Smartly splits long dialogue into two parts for panel continuation.
  * Handles punctuation priorities and speaker attribution preservation.
@@ -23,18 +28,17 @@ export async function splitDialogueForContinuation(
     const fullText = sourcePanel.dialogue;
     const midPoint = Math.floor(fullText.length / 2);
 
-    // Priority 1: Sentence Endings (Strong Pause)
-    const majorPunctuationRegex = /[。！？!?]/g;
-    // Priority 2: Clause Endings (Weak Pause)
-    const minorPunctuationRegex = /[，；,;]/g;
-
     let match;
     let bestSplitIndex = -1;
     let minDistance = Infinity;
     let splitType: 'major' | 'minor' = 'minor';
 
+    // Reset regex state
+    MAJOR_PUNCTUATION_REGEX.lastIndex = 0;
+    MINOR_PUNCTUATION_REGEX.lastIndex = 0;
+
     // First pass: Check for major punctuation
-    while ((match = majorPunctuationRegex.exec(fullText)) !== null) {
+    while ((match = MAJOR_PUNCTUATION_REGEX.exec(fullText)) !== null) {
         const distance = Math.abs(match.index - midPoint);
         if (distance < minDistance) {
             minDistance = distance;
@@ -48,7 +52,7 @@ export async function splitDialogueForContinuation(
         let minorMinDistance = Infinity;
         let minorBestSplitIndex = -1;
 
-        while ((match = minorPunctuationRegex.exec(fullText)) !== null) {
+        while ((match = MINOR_PUNCTUATION_REGEX.exec(fullText)) !== null) {
             const distance = Math.abs(match.index - midPoint);
             if (distance < minorMinDistance) {
                 minorMinDistance = distance;

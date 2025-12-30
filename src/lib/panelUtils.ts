@@ -87,3 +87,44 @@ export function validatePanelForManualApproval(panel: Panel): string | null {
 
     return null;
 }
+
+/**
+ * Resolve the scene ID for a new panel.
+ * Uses provided sceneId, or source panel's sceneId, or the first scene in the project.
+ */
+export async function resolveSceneId(
+    projectId: string,
+    providedSceneId?: string,
+    sourcePanelSceneId?: string | null
+): Promise<string | null> {
+    if (providedSceneId) return providedSceneId;
+    if (sourcePanelSceneId) return sourcePanelSceneId;
+
+    const firstScene = await prisma.scene.findFirst({
+        where: {
+            story: { projectId }
+        },
+        orderBy: { order: 'asc' }
+    });
+
+    return firstScene ? firstScene.id : null;
+}
+
+/**
+ * Increment the order of panels starting from a given order index.
+ * Used when inserting a new panel in the middle of a sequence.
+ */
+export async function shiftPanelOrders(
+    projectId: string,
+    startOrder: number
+): Promise<void> {
+    await prisma.panel.updateMany({
+        where: {
+            projectId,
+            order: { gte: startOrder }
+        },
+        data: {
+            order: { increment: 1 }
+        }
+    });
+}
