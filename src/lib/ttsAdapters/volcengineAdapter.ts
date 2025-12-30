@@ -58,6 +58,14 @@ export class VolcengineAdapter implements TTSAdapter {
         const voice = getVolcengineVoice(request.voiceId);
         const voiceType = voice?.voiceType || this.resolveVoiceType(request.voiceId);
 
+        // Pre-processing: Strip character name prefix (e.g. "Arthur: Hello")
+        // This allows we to store attribution in the text but not have it read aloud
+        let textToSpeak = request.text;
+        const prefixMatch = textToSpeak.match(/^[^:：]+[:：]\s*/);
+        if (prefixMatch) {
+            textToSpeak = textToSpeak.substring(prefixMatch[0].length);
+        }
+
         // Build request payload according to API docs
         const payload = {
             app: {
@@ -76,14 +84,14 @@ export class VolcengineAdapter implements TTSAdapter {
             },
             request: {
                 reqid: uuidv4(),
-                text: request.text,
+                text: textToSpeak,
                 text_type: "plain",
                 operation: "query",
             },
         };
 
         console.log(`[Volcengine TTS] Config: cluster=${this.cluster}, appId=${this.appId.substring(0, 4)}****, token=${this.token.substring(0, 8)}****`);
-        console.log(`[Volcengine TTS] Generating speech: voiceType=${voiceType}, textLength=${request.text.length}`);
+        console.log(`[Volcengine TTS] Generating speech: voiceType=${voiceType}, textLength=${textToSpeak.length}`);
 
         try {
             const response = await fetch(VOLCENGINE_API_URL, {

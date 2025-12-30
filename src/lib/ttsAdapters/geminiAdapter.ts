@@ -55,10 +55,17 @@ export class GeminiAdapter implements TTSAdapter {
             voiceConfig.speed = request.speed > 1.0 ? "fast" : request.speed < 1.0 ? "slow" : "normal";
         }
 
+        // Pre-processing: Strip character name prefix (e.g. "Arthur: Hello")
+        let textToSpeak = request.text;
+        const prefixMatch = textToSpeak.match(/^[^:：]+[:：]\s*/);
+        if (prefixMatch) {
+            textToSpeak = textToSpeak.substring(prefixMatch[0].length);
+        }
+
         // Build prompt with style instructions
         const promptText = buildTTSPrompt(
             voiceConfig,
-            request.text,
+            textToSpeak,
             request.emotion,
             null,  // character
             null,  // sceneMood
@@ -74,7 +81,7 @@ export class GeminiAdapter implements TTSAdapter {
             },
         };
 
-        console.log(`[Gemini TTS] Generating speech: voice=${voiceName}, textLength=${request.text.length}`);
+        console.log(`[Gemini TTS] Generating speech: voice=${voiceName}, textLength=${textToSpeak.length}`);
 
         try {
             const config: GenerateContentConfig & { speechConfig: GeminiSpeechConfig } = {
