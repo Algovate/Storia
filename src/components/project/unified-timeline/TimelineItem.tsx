@@ -92,7 +92,7 @@ export function TimelineItem({
                     // Status-based borders (override transparent if not selected)
                     !isSelected && isProcessing && "border-blue-500/50 shadow-blue-500/10",
                     !isSelected && isApproved && "border-green-500/30",
-                    !isSelected && isRejected && "border-red-500/30",
+                    !isSelected && isRejected && "border-red-500/70 ring-1 ring-red-500/40",
                 )}
             >
                 {/* Image Content */}
@@ -153,6 +153,11 @@ export function TimelineItem({
                     </div>
 
                     <div className="flex items-center gap-0.5">
+                        {isRejected && (
+                            <div className="px-1 py-0.5 rounded bg-destructive/90 text-[9px] font-bold text-white shadow-sm">
+                                失败
+                            </div>
+                        )}
                         {isProcessing && (
                             <div className="h-3.5 w-3.5 rounded-full bg-blue-500/90 flex items-center justify-center shadow-sm animate-pulse border border-white/20">
                                 <Loader2 className="h-2 w-2 text-white animate-spin" />

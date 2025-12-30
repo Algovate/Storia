@@ -68,6 +68,9 @@ export function PanelPreviewCard({
     const containerRef = useRef<HTMLDivElement>(null);
     const dragStateRef = useRef<{ startX: number; startY: number; startXPercent: number; startYPercent: number } | null>(null);
     const [toolbarPos, setToolbarPos] = useState({ x: 50, y: 88 });
+    const hasImage = !!panel?.imageUrl;
+    const hasAudio = !!panel?.audioUrl;
+    const hasVideo = !!panel?.videoUrl;
     const normalizedAspectRatio = aspectRatio?.includes(":") ? aspectRatio.replace(":", "/") : aspectRatio;
     const previewAspectRatio = normalizedAspectRatio || "16/9";
 
@@ -169,20 +172,38 @@ export function PanelPreviewCard({
             )}
             {/* Panel info overlay */}
             {panel.imageUrl && (
-                <div className="absolute top-2 left-2 z-20 flex gap-2 pointer-events-none">
-                    <Badge variant="secondary" className="backdrop-blur-md bg-background/50 border-white/20">
+                <div className="absolute top-2 left-2 z-20 flex gap-2">
+                    <Badge
+                        variant="secondary"
+                        className="bg-black/80 text-white border-white/20 hover:bg-black/80 hover:text-white"
+                        title="分镜编号"
+                    >
                         #{panelIndex + 1}
                     </Badge>
-                    {panel.audioUrl && (
-                        <Badge variant="secondary" className="backdrop-blur-md bg-purple-500/20 text-purple-200 border-purple-500/30 gap-1">
-                            <Music className="h-3 w-3" />
-                        </Badge>
-                    )}
-                    {panel.videoUrl && (
-                        <Badge variant="secondary" className="backdrop-blur-md bg-green-500/20 text-green-200 border-green-500/30 gap-1">
-                            <Video className="h-3 w-3" />
-                        </Badge>
-                    )}
+                    <Badge
+                        variant="secondary"
+                        className={`border gap-1 hover:text-white ${hasImage ? "bg-blue-600 text-white border-blue-400/60 hover:bg-blue-600" : "bg-black/80 text-white/70 border-white/20 hover:bg-black/80"}`}
+                        title={hasImage ? "已生成图像" : "未生成图像"}
+                    >
+                        <ImageIcon className="h-3 w-3" />
+                        <span className="text-[10px]">图</span>
+                    </Badge>
+                    <Badge
+                        variant="secondary"
+                        className={`border gap-1 hover:text-white ${hasAudio ? "bg-purple-600 text-white border-purple-400/60 hover:bg-purple-600" : "bg-black/80 text-white/70 border-white/20 hover:bg-black/80"}`}
+                        title={hasAudio ? "已生成配音" : "未生成配音"}
+                    >
+                        <Music className="h-3 w-3" />
+                        <span className="text-[10px]">音</span>
+                    </Badge>
+                    <Badge
+                        variant="secondary"
+                        className={`border gap-1 hover:text-white ${hasVideo ? "bg-green-600 text-white border-green-400/60 hover:bg-green-600" : "bg-black/80 text-white/70 border-white/20 hover:bg-black/80"}`}
+                        title={hasVideo ? "已生成视频" : "未生成视频"}
+                    >
+                        <Video className="h-3 w-3" />
+                        <span className="text-[10px]">视</span>
+                    </Badge>
                 </div>
             )}
 
