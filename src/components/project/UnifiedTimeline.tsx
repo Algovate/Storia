@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useEffect } from "react";
+import { useRef, useEffect, Fragment } from "react";
 import { cn } from "@/lib/utils";
 import type { Panel } from "@/types/project";
 
@@ -19,6 +19,7 @@ interface UnifiedTimelineProps {
 }
 
 import { TimelineItem } from "@/components/project/unified-timeline/TimelineItem";
+import { TimelineConnector } from "@/components/project/unified-timeline/TimelineConnector";
 
 export function UnifiedTimeline({
     panels,
@@ -72,49 +73,54 @@ export function UnifiedTimeline({
                     const isSelected = index === selectedIndex;
                     const isRegenerating = regeneratingPanelId === panel.id;
 
+                    // Connector Logic
+                    const nextPanel = panels[index + 1];
+
                     return (
-                        <TimelineItem
-                            key={panel.id}
-                            dragRef={isSelected ? selectedItemRef : undefined}
-                            panel={panel}
-                            index={index}
-                            isSelected={isSelected}
-                            isGenerating={isGenerating}
-                            isRegenerating={isRegenerating}
-                            isBatchMode={isBatchMode}
-                            isBatchSelected={selectedPanelIds.has(panel.id)}
-                            onSelect={() => onSelect(index)}
-                            onToggleSelect={(e) => {
-                                e?.stopPropagation();
-                                if (onToggleSelect) onToggleSelect(panel.id);
-                            }}
-                            draggable={!!onReorder && !isGenerating}
-                            onDragStart={() => {
-                                if (onReorder) dragStartIndex.current = index;
-                            }}
-                            onDragOver={(e) => {
-                                if (onReorder && dragStartIndex.current !== null) {
-                                    e.preventDefault();
-                                    dragOverIndex.current = index;
-                                }
-                            }}
-                            onDragEnd={() => {
-                                if (onReorder && dragStartIndex.current !== null && dragOverIndex.current !== null) {
-                                    const startIdx = dragStartIndex.current;
-                                    const endIdx = dragOverIndex.current;
-
-                                    if (startIdx !== endIdx) {
-                                        const newPanels = [...panels];
-                                        const [removed] = newPanels.splice(startIdx, 1);
-                                        newPanels.splice(endIdx, 0, removed);
-                                        onReorder(newPanels);
+                        <Fragment key={panel.id}>
+                            <TimelineItem
+                                dragRef={isSelected ? selectedItemRef : undefined}
+                                panel={panel}
+                                index={index}
+                                isSelected={isSelected}
+                                isGenerating={isGenerating}
+                                isRegenerating={isRegenerating}
+                                isBatchMode={isBatchMode}
+                                isBatchSelected={selectedPanelIds.has(panel.id)}
+                                onSelect={() => onSelect(index)}
+                                onToggleSelect={(e) => {
+                                    e?.stopPropagation();
+                                    if (onToggleSelect) onToggleSelect(panel.id);
+                                }}
+                                draggable={!!onReorder && !isGenerating}
+                                onDragStart={() => {
+                                    if (onReorder) dragStartIndex.current = index;
+                                }}
+                                onDragOver={(e) => {
+                                    if (onReorder && dragStartIndex.current !== null) {
+                                        e.preventDefault();
+                                        dragOverIndex.current = index;
                                     }
+                                }}
+                                onDragEnd={() => {
+                                    if (onReorder && dragStartIndex.current !== null && dragOverIndex.current !== null) {
+                                        const startIdx = dragStartIndex.current;
+                                        const endIdx = dragOverIndex.current;
 
-                                    dragStartIndex.current = null;
-                                    dragOverIndex.current = null;
-                                }
-                            }}
-                        />
+                                        if (startIdx !== endIdx) {
+                                            const newPanels = [...panels];
+                                            const [removed] = newPanels.splice(startIdx, 1);
+                                            newPanels.splice(endIdx, 0, removed);
+                                            onReorder(newPanels);
+                                        }
+
+                                        dragStartIndex.current = null;
+                                        dragOverIndex.current = null;
+                                    }
+                                }}
+                            />
+                            <TimelineConnector panel={panel} nextPanel={nextPanel} />
+                        </Fragment>
                     );
                 })}
             </div>

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { cn } from "@/lib/utils";
-import { Edit2, Video, Info, Volume2, Clock, Wand2, Zap, Layers, Video as VideoIcon, Loader2 } from "lucide-react";
+import { ChevronRight, Edit2, Video, Info, Volume2, Clock, Wand2, Zap, Layers, Video as VideoIcon, Loader2 } from "lucide-react";
 import type { Panel, Character, SoundDesignSpec } from "@/types/project";
 import { parseSoundDesignSpec, serializeSoundDesignSpec } from "@/lib/soundDesign";
 
@@ -44,6 +44,7 @@ interface PanelDetailTabsProps {
     isGeneratingEndFrame?: boolean;
     onInsertPanel?: (imageUrl: string) => void;
     onPreviewImageChange?: (url: string | null) => void;
+    onCollapse?: () => void;
 }
 
 type TabType = "edit" | "video" | "sound" | "info";
@@ -100,6 +101,7 @@ export function PanelDetailTabs({
     isGeneratingEndFrame = false,
     onInsertPanel,
     onPreviewImageChange,
+    onCollapse,
 }: PanelDetailTabsProps) {
     const [activeTab, setActiveTab] = useState<TabType>("edit");
     const [isBatchGenerating, setIsBatchGenerating] = useState(false);
@@ -179,9 +181,22 @@ export function PanelDetailTabs({
                                 视频
                             </div>
                         </div>
-                        <span className={cn("text-[10px] font-medium px-2 py-0.5 rounded-full border shrink-0", statusStyle)}>
-                            {statusLabel}
-                        </span>
+                        <div className="flex items-center gap-2 shrink-0">
+                            {onCollapse && (
+                                <button
+                                    type="button"
+                                    onClick={onCollapse}
+                                    className="h-7 w-7 rounded-md border border-border/60 bg-background/70 text-muted-foreground hover:text-foreground hover:bg-background transition-colors flex items-center justify-center"
+                                    aria-label="收起分镜详情"
+                                    title="收起分镜详情"
+                                >
+                                    <ChevronRight className="h-4 w-4" />
+                                </button>
+                            )}
+                            <span className={cn("text-[10px] font-medium px-2 py-0.5 rounded-full border", statusStyle)}>
+                                {statusLabel}
+                            </span>
+                        </div>
                     </div>
                 </div>
                 <div className="grid grid-cols-4 gap-0.5 px-2 pb-1">

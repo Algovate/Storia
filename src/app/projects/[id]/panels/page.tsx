@@ -12,7 +12,7 @@ import {
     TopToolbar,
 } from "@/components/project";
 import { TaskQueuePanel } from "@/components/project/TaskQueuePanel";
-import { Loader2, LayoutGrid } from "lucide-react";
+import { ChevronLeft, Loader2, LayoutGrid } from "lucide-react";
 
 import type { Project, Panel } from "@/types/project";
 import { useSocket } from "@/hooks/useSocket";
@@ -44,6 +44,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
     const [selectedPanelIndex, setSelectedPanelIndex] = useState(0);
     const [previewImageUrl, setPreviewImageUrl] = useState<string | null>(null);
     const [taskLastUpdate, setTaskLastUpdate] = useState<number>(0);
+    const [isDetailPanelOpen, setIsDetailPanelOpen] = useState(true);
 
     // Refs
     const toast = useToast();
@@ -528,32 +529,47 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                             </div>
 
                             {/* Right: Detail panel */}
-                            <div className="w-[480px] border-l bg-background flex flex-col shrink-0">
-                                {selectedPanel && (
-                                    <PanelDetailTabs
-                                        panel={selectedPanel}
-                                        comicMode={project?.comicMode}
-                                        characters={project?.characters || []}
-                                        onPanelChange={handlePanelChange}
-                                        onSavePanel={handleSavePanel}
-                                        hasUnsavedChanges={hasUnsavedChanges(selectedPanel.id)}
-                                        isSaving={savingPanel === selectedPanel.id}
-                                        onApprove={handleApprovePanel}
-                                        isApproving={approvingPanel === selectedPanel.id}
-                                        videoConfig={selectedVideoConfig}
-                                        onVideoConfigChange={handleVideoConfigChange}
-                                        onSmartVideoAdjust={handleSmartVideoAdjust}
-                                        onGenerateEndFrame={handleGenerateEndFrame}
-                                        isAnalyzingVideo={isAnalyzingVideo}
-                                        isGeneratingEndFrame={isGeneratingEndFrame}
-                                        onPreviewImageChange={setPreviewImageUrl}
-                                        onInsertPanel={(imageUrl) => {
-                                            if (!selectedPanel) return;
-                                            handleInsertPanelFromImage(imageUrl, selectedPanel.order + 1, selectedPanel.id);
-                                        }}
-                                    />
-                                )}
-                            </div>
+                            {isDetailPanelOpen ? (
+                                <div className="w-[480px] border-l bg-background flex flex-col shrink-0">
+                                    {selectedPanel && (
+                                        <PanelDetailTabs
+                                            panel={selectedPanel}
+                                            comicMode={project?.comicMode}
+                                            characters={project?.characters || []}
+                                            onPanelChange={handlePanelChange}
+                                            onSavePanel={handleSavePanel}
+                                            hasUnsavedChanges={hasUnsavedChanges(selectedPanel.id)}
+                                            isSaving={savingPanel === selectedPanel.id}
+                                            onApprove={handleApprovePanel}
+                                            isApproving={approvingPanel === selectedPanel.id}
+                                            videoConfig={selectedVideoConfig}
+                                            onVideoConfigChange={handleVideoConfigChange}
+                                            onSmartVideoAdjust={handleSmartVideoAdjust}
+                                            onGenerateEndFrame={handleGenerateEndFrame}
+                                            isAnalyzingVideo={isAnalyzingVideo}
+                                            isGeneratingEndFrame={isGeneratingEndFrame}
+                                            onPreviewImageChange={setPreviewImageUrl}
+                                            onInsertPanel={(imageUrl) => {
+                                                if (!selectedPanel) return;
+                                                handleInsertPanelFromImage(imageUrl, selectedPanel.order + 1, selectedPanel.id);
+                                            }}
+                                            onCollapse={() => setIsDetailPanelOpen(false)}
+                                        />
+                                    )}
+                                </div>
+                            ) : (
+                                <div className="w-10 border-l bg-muted/10 flex items-center justify-center shrink-0">
+                                    <button
+                                        type="button"
+                                        onClick={() => setIsDetailPanelOpen(true)}
+                                        className="h-8 w-8 rounded-md border border-border/60 bg-background/70 text-muted-foreground hover:text-foreground hover:bg-background transition-colors flex items-center justify-center"
+                                        aria-label="展开分镜详情"
+                                        title="展开分镜详情"
+                                    >
+                                        <ChevronLeft className="h-4 w-4" />
+                                    </button>
+                                </div>
+                            )}
                         </div>
                     )
                     }

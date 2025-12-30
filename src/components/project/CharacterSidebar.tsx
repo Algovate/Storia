@@ -3,7 +3,7 @@
 import { Sidebar } from "./Sidebar";
 import { EmptyState } from "./EmptyState";
 import { CharacterGrid } from "./CharacterGrid";
-import { Users } from "lucide-react";
+import { ChevronLeft, Users } from "lucide-react";
 import type { useCharacters } from "@/hooks/useCharacters";
 
 interface CharacterSidebarProps {
@@ -11,9 +11,10 @@ interface CharacterSidebarProps {
     hasParsed: boolean;
     onImageClick: (characterId: string) => void;
     ttsModel?: string;
+    onCollapse?: () => void;
 }
 
-export function CharacterSidebar({ characters, hasParsed, onImageClick, ttsModel }: CharacterSidebarProps) {
+export function CharacterSidebar({ characters, hasParsed, onImageClick, ttsModel, onCollapse }: CharacterSidebarProps) {
     return (
         <Sidebar
             width="w-[360px]"
@@ -21,6 +22,17 @@ export function CharacterSidebar({ characters, hasParsed, onImageClick, ttsModel
                 icon: Users,
                 title: "角色列表",
                 badge: characters.badge,
+                actions: onCollapse ? (
+                    <button
+                        type="button"
+                        onClick={onCollapse}
+                        className="h-7 w-7 rounded-md border border-border/60 bg-background/70 text-muted-foreground hover:text-foreground hover:bg-background transition-colors flex items-center justify-center"
+                        aria-label="收起角色列表"
+                        title="收起角色列表"
+                    >
+                        <ChevronLeft className="h-4 w-4" />
+                    </button>
+                ) : null,
             }}
         >
             {!hasParsed ? (
@@ -46,4 +58,3 @@ export function CharacterSidebar({ characters, hasParsed, onImageClick, ttsModel
         </Sidebar>
     );
 }
-

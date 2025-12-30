@@ -6,7 +6,7 @@ import { Button, Badge, ConfirmDialog } from "@/components/ui";
 import {
     Loader2, Music, Video, ChevronLeft, ChevronRight,
     LayoutGrid, Play, RotateCcw, XCircle,
-    Sparkles, Volume2, ImageIcon, Trash2, GripVertical
+    Sparkles, Volume2, ImageIcon, Trash2, GripVertical, Link2, GitBranch
 } from "lucide-react";
 import { useState, useRef } from "react";
 import type { Panel } from "@/types/project";
@@ -189,7 +189,7 @@ export function PanelPreviewCard({
             )}
             {/* Panel info overlay */}
             {panel.imageUrl && (
-                <div className="absolute top-2 left-2 z-20 flex gap-2">
+                <div className="absolute top-2 left-2 z-20 flex flex-wrap gap-2 max-w-[90%]">
                     <Badge
                         variant="secondary"
                         className="bg-black/80 text-white border-white/20 hover:bg-black/80 hover:text-white"
@@ -197,6 +197,31 @@ export function PanelPreviewCard({
                     >
                         #{panel.order + 1}
                     </Badge>
+
+                    {/* Extension Badge */}
+                    {panel.previousPanelId && (
+                        <Badge
+                            variant="secondary"
+                            className="bg-orange-600/80 text-white border-orange-400/30 hover:bg-orange-600/90 gap-1 px-1.5"
+                            title="延续分镜 (Extended Shot)"
+                        >
+                            <GitBranch className="h-3 w-3 rotate-90" />
+                            <span className="text-[10px]">延</span>
+                        </Badge>
+                    )}
+
+                    {/* Continuity Badge */}
+                    {panel.transitionType && ['fade', 'dissolve', 'wipe'].includes(panel.transitionType) && (
+                        <Badge
+                            variant="secondary"
+                            className="bg-indigo-600/80 text-white border-indigo-400/30 hover:bg-indigo-600/90 gap-1 px-1.5"
+                            title={`过渡效果: ${panel.transitionType}`}
+                        >
+                            <Link2 className="h-3 w-3" />
+                            <span className="text-[10px] capitalize">{panel.transitionType}</span>
+                        </Badge>
+                    )}
+
                     <Badge
                         variant="secondary"
                         className={`border gap-1 hover:text-white ${hasImage ? "bg-blue-600 text-white border-blue-400/60 hover:bg-blue-600" : "bg-black/80 text-white/70 border-white/20 hover:bg-black/80"}`}

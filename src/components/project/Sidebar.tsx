@@ -9,6 +9,7 @@ interface SidebarProps {
         icon: LucideIcon;
         title: string;
         badge?: string | number;
+        actions?: ReactNode;
     };
     children: ReactNode;
     footer?: ReactNode;
@@ -16,7 +17,7 @@ interface SidebarProps {
 }
 
 export function Sidebar({ width = "w-[360px]", header, children, footer, className }: SidebarProps) {
-    const { icon: Icon, title, badge } = header;
+    const { icon: Icon, title, badge, actions } = header;
 
     return (
         <div className={`${width} border-r bg-muted/10 flex flex-col h-full shrink-0 ${className || ""}`}>
@@ -25,10 +26,15 @@ export function Sidebar({ width = "w-[360px]", header, children, footer, classNa
                     <Icon className="h-3.5 w-3.5" />
                     {title}
                 </span>
-                {badge !== undefined && (
-                    <span className="text-[10px] text-muted-foreground">
-                        {badge}
-                    </span>
+                {(actions || badge !== undefined) && (
+                    <div className="flex items-center gap-2">
+                        {actions}
+                        {badge !== undefined && (
+                            <span className="text-[10px] text-muted-foreground">
+                                {badge}
+                            </span>
+                        )}
+                    </div>
                 )}
             </div>
             <div className="flex-1 overflow-y-auto p-2 scrollbar-thin">
@@ -42,4 +48,3 @@ export function Sidebar({ width = "w-[360px]", header, children, footer, classNa
         </div>
     );
 }
-
