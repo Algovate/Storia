@@ -15,6 +15,7 @@ export interface Project {
     imageStyle?: string | null; // Custom style prompt (e.g., "Noir", "Watercolor", "Cinematic")
     consistencyProfile?: string | null; // JSON string
     fullMovieUrl?: string | null; // Pre-generated full movie
+    bgmConfig?: ProjectBGMConfig | null; // Project-level BGM configuration
     story?: Story | null;
     characters?: Character[];
     panels?: Panel[];
@@ -93,6 +94,31 @@ export interface GenerationHistory {
     createdAt: Date;
 }
 
+// 项目级 BGM 配置
+export interface ProjectBGMConfig {
+    // 状态
+    enabled: boolean;                    // 是否启用项目级 BGM
+
+    // 音乐源
+    source: 'library' | 'generated' | 'custom';  // 来源类型
+    trackId?: string;                    // 曲目ID（库或生成）
+    customUrl?: string;                  // 自定义音频URL
+
+    // 生成参数
+    mood?: string;                       // 情绪类型
+    style?: string;                      // 音乐风格（从项目自动推断）
+    generationTaskId?: string;           // Suno 生成任务ID
+
+    // 播放配置
+    volume: number;                      // 音量 0-1
+    fadeInDuration: number;              // 淡入时长（秒）
+    fadeOutDuration: number;             // 淡出时长（秒）
+    loopEnabled: boolean;                // 是否循环
+
+    // 与对白的平衡
+    duckingEnabled: boolean;             // 是否启用 sidechain ducking
+    duckingAmount: number;               // ducking 程度 0-1
+}
 // Sound Design Types
 export interface SoundDesignSpec {
     // 角色音线配置（从 Character 继承，可覆盖）
@@ -127,7 +153,12 @@ export interface SoundEffectTrigger {
 
 export interface BGMPlan {
     // Execution fields
-    action?: 'start' | 'stop' | 'continue';
+    // - 'project': Use project-level BGM (default when project has bgmConfig)
+    // - 'override': Use panel-specific BGM
+    // - 'silence': No BGM for this panel
+    // - 'fade': Fade out project BGM during this panel
+    // - 'start'/'stop'/'continue': Legacy panel-level control
+    action?: 'start' | 'stop' | 'continue' | 'project' | 'override' | 'silence' | 'fade';
     trackId?: string;          // ID from library
     volume?: number;           // 0.0 to 1.0
 

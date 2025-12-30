@@ -25,7 +25,7 @@ export function BGMPlanEditor({
     projectId,
 }: BGMPlanEditorProps) {
     const [isGeneratingBGM, setIsGeneratingBGM] = useState(false);
-    
+
     const { generateForPanel, error: generationError } = useSunoGeneration({
         projectId: projectId || "",
         onSuccess: (result) => {
@@ -64,13 +64,13 @@ export function BGMPlanEditor({
 
     const handleGenerateBGM = async () => {
         if (!panelId || !projectId) return;
-        
+
         // Ensure mood is set before generating
         if (!currentBgm.mood) {
             // Default to calm if no mood is set
             updateBgm({ mood: "calm" });
         }
-        
+
         setIsGeneratingBGM(true);
         try {
             await generateForPanel(panelId, { generateBGM: true, generateSFX: false });
@@ -80,9 +80,9 @@ export function BGMPlanEditor({
         }
     };
 
-    // Can generate if: action is 'start', has panelId and projectId
+    // Can generate if: action is 'override', has panelId and projectId
     // Mood will be set to default if not provided
-    const canGenerate = action === 'start' && !!panelId && !!projectId;
+    const canGenerate = action === 'override' && !!panelId && !!projectId;
 
     return (
         <div className="space-y-4">
@@ -94,13 +94,13 @@ export function BGMPlanEditor({
             {/* Action Selection */}
             <div className="flex gap-2 p-1 bg-muted rounded-lg">
                 {[
-                    { value: 'continue', label: '保持' },
-                    { value: 'start', label: '开始/切换' },
-                    { value: 'stop', label: '停止' },
+                    { value: 'project', label: '项目BGM' },
+                    { value: 'override', label: '覆盖' },
+                    { value: 'silence', label: '静音' },
                 ].map((opt) => (
                     <button
                         key={opt.value}
-                        onClick={() => updateBgm({ action: opt.value as 'start' | 'stop' | 'continue' })}
+                        onClick={() => updateBgm({ action: opt.value as 'project' | 'override' | 'silence' })}
                         className={cn(
                             "flex-1 px-3 py-1.5 text-xs font-medium rounded-md transition-all",
                             action === opt.value
@@ -113,15 +113,22 @@ export function BGMPlanEditor({
                 ))}
             </div>
 
-            {action === 'stop' ? (
+            {/* Action-specific content */}
+            {(action === 'project' || action === 'continue') ? (
+                <div className="text-xs text-muted-foreground text-center py-4 bg-muted/20 rounded-lg flex flex-col items-center gap-2">
+                    <Music className="h-5 w-5 text-primary" />
+                    <span>使用项目级背景音乐</span>
+                    <span className="text-[10px]">在工具栏 BGM 按钮配置</span>
+                </div>
+            ) : action === 'silence' ? (
+                <div className="text-xs text-muted-foreground text-center py-4 bg-muted/20 rounded-lg">
+                    在此分镜不播放背景音乐
+                </div>
+            ) : action === 'stop' ? (
                 <div className="text-xs text-muted-foreground text-center py-4 bg-muted/20 rounded-lg">
                     在此处停止背景音乐
                 </div>
-            ) : action === 'continue' ? (
-                <div className="text-xs text-muted-foreground text-center py-4 bg-muted/20 rounded-lg">
-                    继续播放上一分镜的音乐
-                </div>
-            ) : (
+            ) : action === 'override' ? (
                 <>
                     {/* Track Selection */}
                     <div>
@@ -166,7 +173,7 @@ export function BGMPlanEditor({
                                     variant="outline"
                                     disabled
                                     className="h-8 px-3 text-xs gap-1.5"
-                                    title={!panelId || !projectId ? "需要 panelId 和 projectId" : action !== 'start' ? "请先选择'开始/切换'" : ""}
+                                    title={!panelId || !projectId ? "需要 panelId 和 projectId" : action !== 'override' ? "请先选择'覆盖'" : ""}
                                 >
                                     <Sparkles className="h-3 w-3" />
                                     生成 BGM
@@ -175,7 +182,7 @@ export function BGMPlanEditor({
                         </div>
                         {canGenerate && !isGeneratingBGM && (
                             <p className="text-xs text-muted-foreground mt-1">
-                                {!currentBgm.mood 
+                                {!currentBgm.mood
                                     ? "💡 提示：建议先选择情绪类型，然后点击生成按钮创建 BGM"
                                     : currentBgm.trackId
                                         ? "💡 点击生成按钮可重新生成 BGM（将覆盖当前选择）"
@@ -184,7 +191,7 @@ export function BGMPlanEditor({
                         )}
                         {!canGenerate && (
                             <p className="text-xs text-muted-foreground mt-1">
-                                {action !== 'start' ? "💡 请先选择'开始/切换'才能生成 BGM" : "💡 需要 panelId 和 projectId 才能生成"}
+                                {action !== 'override' ? "💡 请先选择'覆盖'才能生成分镜专属 BGM" : "💡 需要 panelId 和 projectId 才能生成"}
                             </p>
                         )}
                         {generationError && (
@@ -313,7 +320,7 @@ export function BGMPlanEditor({
                         </label>
                     </div>
                 </>
-            )}
+            ) : null}
         </div>
     );
 }

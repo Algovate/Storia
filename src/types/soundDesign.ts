@@ -1,5 +1,10 @@
 export interface BgmTrackSpec {
-    action: 'start' | 'stop' | 'continue';
+    // - 'project': Use project-level BGM (default when project has bgmConfig)
+    // - 'override': Use panel-specific BGM
+    // - 'silence': No BGM for this panel
+    // - 'fade': Fade out project BGM during this panel
+    // - 'start'/'stop'/'continue': Legacy panel-level control
+    action: 'start' | 'stop' | 'continue' | 'project' | 'override' | 'silence' | 'fade';
     trackId?: string; // ID from library
     volume?: number;  // 0.0 to 1.0 (default 1.0)
     fadeDuration?: number; // seconds (default 1.0)

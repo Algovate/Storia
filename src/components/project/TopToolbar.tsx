@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { Button, Badge, Separator } from "@/components/ui";
 import { ComicModeBadge } from "@/components/project";
+import { ProjectBGMButton } from "@/components/project/bgm";
 import type { Project, Panel } from "@/types/project";
 import { cn } from "@/lib/utils";
 
@@ -223,6 +224,11 @@ export function TopToolbar({
                                 {isAnalyzingVideo ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Wand2 className="h-3.5 w-3.5" />}
                                 <span className="hidden lg:inline">AI导演</span>
                             </Button>
+
+                            {/* Project BGM - shown only when not in batch mode */}
+                            {!isBatchMode && project && (
+                                <ProjectBGMButton projectId={project.id} />
+                            )}
 
                             {/* Audio */}
                             <Button

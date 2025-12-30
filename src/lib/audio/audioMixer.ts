@@ -1,24 +1,42 @@
 import path from "path";
 import fs from "fs";
 import ffmpeg from "fluent-ffmpeg";
-import { PanelData } from "@/types/project";
+import { PanelData, ProjectBGMConfig } from "@/types/project";
 import { SoundDesignSpec } from "@/types/soundDesign";
+
+/**
+ * Project-level BGM options for the mixer
+ */
+export interface ProjectBGMOptions {
+    config: ProjectBGMConfig;
+    audioUrl: string;  // Resolved audio URL from AsyncTask
+}
 
 /**
  * Generates a mixed audio file with professional sidechain ducking
  * 
  * Pipeline:
  * 1. Mix all Voice tracks -> [voice_mix]
- * 2. Mix all BGM tracks -> [bgm_mix]
+ * 2. Mix all BGM tracks -> [bgm_mix] (project-level or panel-level)
  * 3. Mix all SFX tracks -> [sfx_mix]
  * 4. Apply sidechain compression: [bgm_mix] ducked by [voice_mix]
  * 5. Final mix: [voice_mix] + [ducked_bgm] + [sfx_mix]
+ * 
+ * @param panels - Array of panel data
+ * @param projectId - Project ID
+ * @param workDir - Working directory for output
+ * @param projectBGM - Optional project-level BGM configuration
  */
-export async function generateMixedAudioTrack(panels: PanelData[], projectId: string, workDir: string): Promise<string | null> {
+export async function generateMixedAudioTrack(
+    panels: PanelData[],
+    projectId: string,
+    workDir: string,
+    projectBGM?: ProjectBGMOptions
+): Promise<string | null> {
     if (!panels || panels.length === 0) return null;
 
-    // Check if we have any audio content
-    const hasAudio = panels.some(p => p.audioUrl || p.soundDesignSpec);
+    // Check if we have any audio content (voice, BGM, or SFX)
+    const hasAudio = panels.some(p => p.audioUrl || p.soundDesignSpec) || !!projectBGM?.audioUrl;
     if (!hasAudio) return null;
 
     const inputs: string[] = [];
@@ -35,6 +53,56 @@ export async function generateMixedAudioTrack(panels: PanelData[], projectId: st
     const VOL_VOICE = 1.0;
     const VOL_BGM = 0.3; // Base BGM volume before matching
     const VOL_SFX = 0.7;
+
+    // Calculate total duration for project BGM
+    const totalDuration = panels.reduce((acc, p) => acc + (p.videoDuration || 5), 0);
+
+    // ========== Project-Level BGM ==========
+    // Add project BGM as a continuous background track if provided
+    if (projectBGM?.audioUrl && projectBGM.config.enabled) {
+        const bgmPath = projectBGM.audioUrl.startsWith('http')
+            ? projectBGM.audioUrl  // Remote URL - FFmpeg can handle it
+            : projectBGM.audioUrl.startsWith('/')
+                ? path.join(process.cwd(), 'public', projectBGM.audioUrl)
+                : path.join(process.cwd(), 'public', projectBGM.audioUrl);
+
+        // Check if local file exists
+        const isRemote = projectBGM.audioUrl.startsWith('http');
+        if (isRemote || fs.existsSync(bgmPath)) {
+            inputs.push(bgmPath);
+            const vol = (projectBGM.config.volume || 0.3) * VOL_BGM;
+
+            // Build filter for project BGM with loop and fade
+            let projectBgmFilter = `[${inputIndex}:a]`;
+
+            // Loop if enabled and needed
+            if (projectBGM.config.loopEnabled) {
+                // aloop with -1 loops forever, we limit by atrim
+                projectBgmFilter += `aloop=loop=-1:size=44100*60,`;  // 60 second loop buffer
+            }
+
+            // Trim to total duration
+            projectBgmFilter += `atrim=0:${totalDuration},`;
+
+            // Apply fade in/out
+            const fadeIn = projectBGM.config.fadeInDuration || 2;
+            const fadeOut = projectBGM.config.fadeOutDuration || 3;
+            projectBgmFilter += `afade=t=in:st=0:d=${fadeIn},`;
+            projectBgmFilter += `afade=t=out:st=${Math.max(0, totalDuration - fadeOut)}:d=${fadeOut},`;
+
+            // Apply volume
+            projectBgmFilter += `volume=${vol}[project_bgm]`;
+
+            filterComplex.push(projectBgmFilter);
+            bgmStreams.push(`[project_bgm]`);
+            inputIndex++;
+
+            console.log(`[AudioMix] Added project-level BGM: ${path.basename(bgmPath)}, vol=${vol}, duration=${totalDuration}s`);
+        } else {
+            console.warn(`[AudioMix] Project BGM file not found: ${bgmPath}`);
+        }
+    }
+
 
     // Pass 1: Collect Inputs & Build Streams
     for (const panel of panels) {
@@ -62,8 +130,16 @@ export async function generateMixedAudioTrack(panels: PanelData[], projectId: st
             if (panel.soundDesignSpec) spec = JSON.parse(panel.soundDesignSpec);
         } catch { }
 
-        // BGM
-        if (spec.bgm && spec.bgm.action === 'start' && spec.bgm.trackId) {
+        // Panel-level BGM - only process if:
+        // 1. Panel has explicit override action with trackId
+        // 2. Or panel has 'start' action and no project BGM is active
+        const bgmAction = spec.bgm?.action;
+        const shouldAddPanelBgm = spec.bgm?.trackId && (
+            bgmAction === 'override' ||  // Explicit override always wins
+            (bgmAction === 'start' && !projectBGM?.audioUrl)  // Legacy 'start' only if no project BGM
+        );
+
+        if (shouldAddPanelBgm && spec.bgm) {
             // File lookup priority:
             // 1. bgm_{trackId}.mp3 (Suno generated format)
             // 2. {trackId}.mp3 (library file format)

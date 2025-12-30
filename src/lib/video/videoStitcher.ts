@@ -1,9 +1,10 @@
 import path from "path";
 import fs from "fs";
 import ffmpeg from "fluent-ffmpeg";
-import { PanelData } from "@/types/project";
-import { generateMixedAudioTrack } from "@/lib/audio/audioMixer";
+import { PanelData, ProjectBGMConfig } from "@/types/project";
+import { generateMixedAudioTrack, ProjectBGMOptions } from "@/lib/audio/audioMixer";
 import { downloadProjectVideo } from "@/lib/utils/fileUtils";
+import prisma from "@/lib/db";
 
 // ============================================================================
 // Video Utility Functions
@@ -97,7 +98,44 @@ export async function stitchVideo(
             let mixedAudioPath: string | null = null;
             if (projectId && panels) {
                 try {
-                    mixedAudioPath = await generateMixedAudioTrack(panels, projectId, workDir);
+                    // Fetch project BGM config
+                    let projectBGM: ProjectBGMOptions | undefined;
+
+                    const project = await prisma.project.findUnique({
+                        where: { id: projectId },
+                        select: { bgmConfig: true },
+                    });
+
+                    if (project?.bgmConfig) {
+                        try {
+                            const bgmConfig = JSON.parse(project.bgmConfig) as ProjectBGMConfig;
+
+                            if (bgmConfig.enabled && bgmConfig.trackId) {
+                                // Find the audio URL from AsyncTask
+                                const bgmTask = await prisma.asyncTask.findFirst({
+                                    where: {
+                                        externalId: bgmConfig.trackId,
+                                        status: 'SUCCEEDED',
+                                    },
+                                    select: { resultUrl: true },
+                                });
+
+                                if (bgmTask?.resultUrl) {
+                                    projectBGM = {
+                                        config: bgmConfig,
+                                        audioUrl: bgmTask.resultUrl,
+                                    };
+                                    console.log(`[Stitch] Using project BGM: ${bgmTask.resultUrl}`);
+                                } else {
+                                    console.warn(`[Stitch] Project BGM trackId ${bgmConfig.trackId} not found or not ready`);
+                                }
+                            }
+                        } catch (parseErr) {
+                            console.warn('[Stitch] Failed to parse bgmConfig:', parseErr);
+                        }
+                    }
+
+                    mixedAudioPath = await generateMixedAudioTrack(panels, projectId, workDir, projectBGM);
                 } catch (e) {
                     console.error("[Stitch] Global mixing failed, falling back to concat:", e);
                 }

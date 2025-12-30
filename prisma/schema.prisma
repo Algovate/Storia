@@ -47,6 +47,7 @@ model Project {
   globalNegativePrompt String?    // Negative prompt applied to all panels
   consistencyProfile String?      // JSON: consistency profile configuration
   fullMovieUrl      String?       // Pre-generated full movie URL
+  bgmConfig         String?       // JSON: ProjectBGMConfig - project-level BGM settings
   createdAt         DateTime      @default(now())
   updatedAt         DateTime      @updatedAt
 
