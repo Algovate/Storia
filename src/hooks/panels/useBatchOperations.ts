@@ -121,7 +121,7 @@ export function useBatchOperations({
 
         let successCount = 0;
 
-        // For video generation, use batch API to avoid creating duplicate parent tasks
+        // For video generation, use batch API to submit all panels at once
         if (type === 'video') {
             const videoModel = project?.videoModel || 'local-ffmpeg';
             
