@@ -202,10 +202,14 @@ export async function POST(
                 // Generate PanelInput first
                 const panelInput = toPanelInput(panel, selectedModel);
 
-                // Get end frame: prioritize panel's endImageUrl, fallback to next panel's start frame
+                // Check transition type: only "fade", "dissolve", "wipe" imply a smooth morph into next panel
+                const isTransitionEnabled = ['fade', 'dissolve', 'wipe'].includes(panel.transitionType || 'cut');
+
+                // Get end frame: prioritize panel's explicit endImageUrl.
+                // Fallback to next panel's start frame ONLY if we are doing a smooth transition.
                 const nextPanel = panels[i + 1];
                 const endImageUrl = capabilities.supportsKeyframeConstraint
-                    ? (panelInput.endImageUrl || (nextPanel ? nextPanel.imageUrl : undefined))
+                    ? (panelInput.endImageUrl || (isTransitionEnabled && nextPanel ? nextPanel.imageUrl : undefined))
                     : undefined;
 
                 // Generate ShotSpec
