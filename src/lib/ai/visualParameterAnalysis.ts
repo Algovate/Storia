@@ -106,7 +106,7 @@ export async function analyzeImageForVideoParams(
         });
 
         const text = response.text || "";
-        
+
         const validCameraMotions = ["zoom_in", "zoom_out", "pan_left", "pan_right", "shake", "static"] as const;
         const validCameraAngles = ["eye-level", "high-angle", "low-angle", "dutch", "bird-eye", "worm-eye"] as const;
         const validRhythmTags = ["slow", "normal", "fast", "dramatic", "pause"] as const;
@@ -119,13 +119,13 @@ export async function analyzeImageForVideoParams(
         );
 
         const result: VisualVideoParams = {
-            cameraMotion: isValidEnum(parsed.cameraMotion, validCameraMotions) 
-                ? parsed.cameraMotion 
+            cameraMotion: isValidEnum(parsed.cameraMotion, validCameraMotions)
+                ? parsed.cameraMotion
                 : "static",
             cameraAngle: parsed.cameraAngle === null || isValidEnum(parsed.cameraAngle, validCameraAngles)
                 ? parsed.cameraAngle || null
                 : null,
-            duration: parsed.duration ? clamp(parsed.duration, 2, 8) : undefined,
+            duration: parsed.duration ? clamp(parsed.duration, 2, 30) : undefined,
             rhythmTag: parsed.rhythmTag === null || isValidEnum(parsed.rhythmTag, validRhythmTags)
                 ? parsed.rhythmTag || null
                 : null,
@@ -212,7 +212,7 @@ export async function analyzeImageForAudioParams(
         });
 
         const text = response.text || "";
-        
+
         const validBGMMoods = ["tense", "sad", "epic", "calm", "mysterious"] as const;
 
         const parsed = parseAIResponse<Partial<VisualAudioParams>>(

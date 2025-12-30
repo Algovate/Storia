@@ -45,11 +45,12 @@ export function validateRhythmTag(value: unknown, fallback: string | null = null
 }
 
 /**
- * Validate and normalize duration (clamp between 2-8 seconds)
+ * Validate and normalize duration (clamp between 2 and maxDuration seconds)
+ * Default maxDuration is 120 seconds to support long shots and extension panels
  */
-export function validateDuration(value: unknown, fallback: number = 5): number {
+export function validateDuration(value: unknown, fallback: number = 5, maxDuration: number = 120): number {
     if (typeof value === 'number' && !isNaN(value)) {
-        return clamp(value, 2, 8);
+        return clamp(value, 2, maxDuration);
     }
     return fallback;
 }

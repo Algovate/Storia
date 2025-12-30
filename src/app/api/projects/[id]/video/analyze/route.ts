@@ -102,6 +102,11 @@ interface PanelAnalysisInput {
         // bgmMood is deprecated - use soundDesignSpec instead
     } | null;
     soundDesignSpec?: string | null; // Current sound design spec
+    // Extension and scene relationship fields
+    previousPanelId: string | null;  // Extension relationship
+    isSceneStart: boolean;           // Is first panel in scene
+    isSceneEnd: boolean;             // Is last panel in scene
+    isExtension: boolean;            // Is extension of previous panel
 }
 
 // POST /api/projects/[id]/video/analyze
@@ -154,6 +159,7 @@ export async function POST(
                         cameraMotion: true,
                         transitionType: true,
                         soundDesignSpec: true,
+                        previousPanelId: true,
                     }
                 },
                 characters: {
@@ -263,6 +269,11 @@ export async function POST(
                     rhythmTag: p.rhythmTag,
                 },
                 soundDesignSpec: p.soundDesignSpec,
+                // Extension and scene relationship fields
+                previousPanelId: p.previousPanelId,
+                isSceneStart: !prevPanel || prevPanel.sceneId !== p.sceneId,
+                isSceneEnd: !nextPanel || nextPanel.sceneId !== p.sceneId,
+                isExtension: !!p.previousPanelId,
             };
         }));
 
@@ -402,6 +413,8 @@ export async function POST(
    - 中等动作（对话、移动）: 4-5秒
    - 情绪场景（沉思、回忆、情感表达）: 5-7秒
    - 静态场景（风景、特写）: 6-8秒
+   - 延续分镜（isExtension=true）: 可延长至 10-30秒
+   - 长镜头/过渡场景: 可达 60-120秒
 
 2. **镜头运动 (cameraMotion)**:
    - 根据动作方向选择：向前冲用 zoom_in，后退用 zoom_out
@@ -432,12 +445,23 @@ export async function POST(
      - entryPoint: 通常为 0（从开始）
      - climaxPoint: 根据动作高潮点设置（约60-70%时长位置）
      - fadeIn: 通常为 true（淡入）
-     - fadeOut: 根据是否为场景结束决定（通常 false，除非是最后一个分镜）
+     - fadeOut: 根据是否为场景结束决定（isSceneEnd=true 时设为 true）
 
 6. **上下文连贯性**:
    - 考虑前一帧的 cameraMotion 和 transitionType
    - 避免突然的镜头切换（如从 shake 直接到 static）
    - 保持节奏感：快慢交替
+
+7. **场景关系**:
+   - **场景开头 (isSceneStart=true)**: 建议使用 fade 或 dissolve 转场进入，BGM fadeIn=true
+   - **场景结尾 (isSceneEnd=true)**: 建议使用 fade 转场离开，BGM fadeOut=true
+   - **同场景内**: 使用 cut 保持流畅
+
+8. **延续关系 (Extension)**:
+   - **延续分镜 (isExtension=true)**: 
+     - 使用 cut 转场保持连续性
+     - 镜头运动保持与前一分镜一致或渐变
+     - 可考虑更长时长（超过 8 秒）
 
 ## 分镜列表
 ${analysisResults.map(({ panel, visualVideoResult, visualAudioResult, dialogueAnalysisResult }) => {
@@ -464,7 +488,10 @@ ${analysisResults.map(({ panel, visualVideoResult, visualAudioResult, dialogueAn
 - **前一帧**: ${p.prevPanel ? `动作="${p.prevPanel.action}", 情绪=${p.prevPanel.emotion || "无"}, 镜头=${p.prevPanel.cameraMotion || "无"}, 转场=${p.prevPanel.transitionType || "无"}` : "无（第一帧）"}
 - **后一帧**: ${p.nextPanel ? `动作="${p.nextPanel.action}", 情绪=${p.nextPanel.emotion || "无"}` : "无（最后一帧）"}
 - **当前配置**: ${p.currentConfig ? `时长=${p.currentConfig.duration || "无"}s, 镜头=${p.currentConfig.cameraMotion || "无"}, 角度=${p.currentConfig.cameraAngle || "无"}, 转场=${p.currentConfig.transitionType || "无"}, 节奏=${p.currentConfig.rhythmTag || "无"}` : "无"}
-- **声音设计**: ${p.soundDesignSpec ? "已配置" : "未配置"}`;
+- **声音设计**: ${p.soundDesignSpec ? "已配置" : "未配置"}
+- **场景开头**: ${p.isSceneStart ? "是" : "否"}
+- **场景结尾**: ${p.isSceneEnd ? "是" : "否"}
+- **延续分镜**: ${p.isExtension ? `是 (延续自 ID: ${p.previousPanelId})` : "否"}`;
 
                 // Add visual analysis results if available
                 if (visualVideoResult && visualVideoResult.confidence > 0.5) {
