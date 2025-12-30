@@ -1,8 +1,9 @@
 import path from "path";
 import fs from "fs";
 import ffmpeg from "fluent-ffmpeg";
-import { PanelData, ProjectBGMConfig } from "@/types/project";
-import { SoundDesignSpec } from "@/types/soundDesign";
+import { PanelData, ProjectBGMConfig, SoundDesignSpec } from "@/types/project";
+import { resolveSFXPath } from "./sfxResolver";
+import { calculateSFXVolume, getTriggerTime, parseSoundDesignSpec } from "./sfxUtils";
 
 /**
  * Constants for audio mixing
@@ -38,6 +39,29 @@ interface FilterState {
     bgmStreams: string[];
     sfxStreams: string[];
     inputIndex: number;
+}
+
+/**
+ * Normalize audio file path (local or remote)
+ */
+function normalizeAudioPath(audioPath: string): string {
+    // Remote URLs are handled directly by ffmpeg
+    if (audioPath.startsWith('http')) {
+        return audioPath;
+    }
+
+    // Absolute paths are used as-is
+    if (path.isAbsolute(audioPath)) {
+        return audioPath;
+    }
+
+    // Relative paths: if starts with /, assume relative to public
+    if (audioPath.startsWith('/')) {
+        return path.join(process.cwd(), 'public', audioPath);
+    }
+
+    // Otherwise, assume relative to public
+    return path.join(process.cwd(), 'public', audioPath);
 }
 
 /**
@@ -109,16 +133,7 @@ function processProjectBGM(
 ) {
     if (!projectBGM.config.enabled || !projectBGM.audioUrl) return;
 
-    let bgmPath = projectBGM.audioUrl;
-    // Normalize path if local
-    if (!bgmPath.startsWith('http')) {
-        // If it starts with /, assume relative to public
-        if (bgmPath.startsWith('/')) {
-            bgmPath = path.join(process.cwd(), 'public', bgmPath);
-        } else if (!path.isAbsolute(bgmPath)) {
-            bgmPath = path.join(process.cwd(), 'public', bgmPath);
-        }
-    }
+    const bgmPath = normalizeAudioPath(projectBGM.audioUrl);
 
     // Verify existence if local
     if (!bgmPath.startsWith('http') && !fs.existsSync(bgmPath)) {
@@ -151,6 +166,64 @@ function processProjectBGM(
 }
 
 /**
+ * Build audio mix graph with sidechain ducking
+ */
+function buildMixGraph(state: FilterState): string[] {
+    const finalMixInputs: string[] = [];
+
+    // A. Voice Master
+    if (state.voiceStreams.length > 0) {
+        state.filterComplex.push(
+            `${state.voiceStreams.join('')}amix=inputs=${state.voiceStreams.length}:duration=longest:dropout_transition=0[voice_master_raw]`
+        );
+
+        // Prepare sidechain source for ducking
+        if (state.bgmStreams.length > 0) {
+            state.filterComplex.push(`[voice_master_raw]asplit=2[voice_main][voice_sc_pre]`);
+            state.filterComplex.push(`[voice_sc_pre]apad[voice_sc]`);
+        } else {
+            state.filterComplex.push(`[voice_master_raw]anull[voice_main]`);
+        }
+        finalMixInputs.push(`[voice_main]`);
+    }
+
+    // B. BGM Master & Ducking
+    if (state.bgmStreams.length > 0) {
+        state.filterComplex.push(
+            `${state.bgmStreams.join('')}amix=inputs=${state.bgmStreams.length}:duration=longest:dropout_transition=0[bgm_master]`
+        );
+
+        if (state.voiceStreams.length > 0) {
+            const { THRESHOLD, RATIO, ATTACK, RELEASE } = AUDIO_CONSTANTS.DUCKING;
+            const sc = `sidechaincompress=threshold=${THRESHOLD}:ratio=${RATIO}:attack=${ATTACK}:release=${RELEASE}`;
+            state.filterComplex.push(`[bgm_master][voice_sc]${sc}[bgm_ducked]`);
+            finalMixInputs.push(`[bgm_ducked]`);
+        } else {
+            finalMixInputs.push(`[bgm_master]`);
+        }
+    }
+
+    // C. SFX Master
+    if (state.sfxStreams.length > 0) {
+        state.filterComplex.push(
+            `${state.sfxStreams.join('')}amix=inputs=${state.sfxStreams.length}:duration=longest:dropout_transition=0[sfx_master]`
+        );
+        finalMixInputs.push(`[sfx_master]`);
+    }
+
+    // D. Final Output
+    if (finalMixInputs.length === 1) {
+        state.filterComplex.push(`${finalMixInputs[0]}anull[out]`);
+    } else if (finalMixInputs.length > 1) {
+        state.filterComplex.push(
+            `${finalMixInputs.join('')}amix=inputs=${finalMixInputs.length}:duration=longest:dropout_transition=0[out]`
+        );
+    }
+
+    return finalMixInputs;
+}
+
+/**
  * Process a single panel's audio (Voice, BGM override, SFX)
  */
 function processPanelAudio(
@@ -163,14 +236,7 @@ function processPanelAudio(
 
     // 1. Voice
     if (panel.audioUrl) {
-        // Simple resolution for voice logic
-        let audioPath = panel.audioUrl;
-        if (audioPath.startsWith('/')) {
-            audioPath = path.join(process.cwd(), 'public', audioPath);
-        } else if (!path.isAbsolute(audioPath) && !audioPath.startsWith('http')) {
-            audioPath = path.join(process.cwd(), 'public', audioPath);
-        }
-
+        const audioPath = normalizeAudioPath(panel.audioUrl);
         if (fs.existsSync(audioPath)) {
             state.inputs.push(audioPath);
             const idx = state.inputIndex++;
@@ -184,10 +250,7 @@ function processPanelAudio(
     }
 
     // Parse Sound Design
-    let spec: SoundDesignSpec = {};
-    try {
-        if (panel.soundDesignSpec) spec = JSON.parse(panel.soundDesignSpec);
-    } catch { }
+    const spec = parseSoundDesignSpec(panel.soundDesignSpec) as SoundDesignSpec;
 
     // 2. Panel BGM
     const bgmAction = spec.bgm?.action;
@@ -215,22 +278,25 @@ function processPanelAudio(
     // 3. SFX
     if (spec.soundEffects && Array.isArray(spec.soundEffects)) {
         for (const sfx of spec.soundEffects) {
-            if (!sfx.trackId) continue;
-
-            const sfxPath = resolveSmartAudioPath('sfx', sfx.trackId);
-            if (sfxPath) {
-                state.inputs.push(sfxPath);
-                const idx = state.inputIndex++;
-
-                const startTime = currentTime + (sfx.startTime || 0);
-                const delayMs = Math.round(startTime * 1000);
-                const vol = (sfx.volume || 1.0) * AUDIO_CONSTANTS.VOL_SFX;
-
-                state.filterComplex.push(
-                    `[${idx}:a]adelay=${delayMs}|${delayMs},volume=${vol}[sfx${idx}]`
-                );
-                state.sfxStreams.push(`[sfx${idx}]`);
+            const triggerTime = getTriggerTime(sfx);
+            const sfxPath = resolveSFXPath(sfx.trackId, sfx.type || 'impact');
+            
+            if (!sfxPath) {
+                console.warn(`[AudioMix] SFX not found: type=${sfx.type}, trackId=${sfx.trackId || 'none'}`);
+                continue;
             }
+
+            state.inputs.push(sfxPath);
+            const idx = state.inputIndex++;
+            const startTime = currentTime + triggerTime;
+            const delayMs = Math.round(startTime * 1000);
+            const baseVol = calculateSFXVolume(sfx);
+            const vol = baseVol * AUDIO_CONSTANTS.VOL_SFX;
+
+            state.filterComplex.push(
+                `[${idx}:a]adelay=${delayMs}|${delayMs},volume=${vol}[sfx${idx}]`
+            );
+            state.sfxStreams.push(`[sfx${idx}]`);
         }
     }
 }
@@ -277,77 +343,33 @@ export async function generateMixedAudioTrack(
     if (state.inputs.length === 0) return null;
 
     // 3. Build Final Mix Graph
-    const finalMixInputs: string[] = [];
-
-    // A. Voice Master
-    if (state.voiceStreams.length > 0) {
-        state.filterComplex.push(
-            `${state.voiceStreams.join('')}amix=inputs=${state.voiceStreams.length}:duration=longest:dropout_transition=0[voice_master_raw]`
-        );
-
-        // Prepare sidechain source
-        if (state.bgmStreams.length > 0) {
-            state.filterComplex.push(`[voice_master_raw]asplit=2[voice_main][voice_sc_pre]`);
-            state.filterComplex.push(`[voice_sc_pre]apad[voice_sc]`);
-        } else {
-            state.filterComplex.push(`[voice_master_raw]anull[voice_main]`);
-        }
-        finalMixInputs.push(`[voice_main]`);
-    }
-
-    // B. BGM Master & Ducking
-    if (state.bgmStreams.length > 0) {
-        state.filterComplex.push(
-            `${state.bgmStreams.join('')}amix=inputs=${state.bgmStreams.length}:duration=longest:dropout_transition=0[bgm_master]`
-        );
-
-        if (state.voiceStreams.length > 0) {
-            const { THRESHOLD, RATIO, ATTACK, RELEASE } = AUDIO_CONSTANTS.DUCKING;
-            const sc = `sidechaincompress=threshold=${THRESHOLD}:ratio=${RATIO}:attack=${ATTACK}:release=${RELEASE}`;
-            state.filterComplex.push(`[bgm_master][voice_sc]${sc}[bgm_ducked]`);
-            finalMixInputs.push(`[bgm_ducked]`);
-        } else {
-            finalMixInputs.push(`[bgm_master]`);
-        }
-    }
-
-    // C. SFX Master
-    if (state.sfxStreams.length > 0) {
-        state.filterComplex.push(
-            `${state.sfxStreams.join('')}amix=inputs=${state.sfxStreams.length}:duration=longest:dropout_transition=0[sfx_master]`
-        );
-        finalMixInputs.push(`[sfx_master]`);
-    }
-
-    // D. Final Output
+    const finalMixInputs = buildMixGraph(state);
     if (finalMixInputs.length === 0) return null;
 
-    if (finalMixInputs.length === 1) {
-        state.filterComplex.push(`${finalMixInputs[0]}anull[out]`);
-    } else {
-        state.filterComplex.push(
-            `${finalMixInputs.join('')}amix=inputs=${finalMixInputs.length}:duration=longest:dropout_transition=0[out]`
-        );
-    }
-
     const outputMixPath = path.join(workDir, `mixed_audio_${Date.now()}.mp3`);
+    return executeFFmpegMix(state, outputMixPath);
+}
 
+/**
+ * Execute FFmpeg audio mixing command
+ */
+function executeFFmpegMix(state: FilterState, outputPath: string): Promise<string | null> {
     return new Promise((resolve) => {
         const cmd = ffmpeg();
         state.inputs.forEach(i => cmd.input(i));
 
         cmd.complexFilter(state.filterComplex)
             .map('[out]')
-            .output(outputMixPath)
+            .output(outputPath)
             .on('start', (commandLine) => {
-                console.log('[AudioMix] Ffmpeg command:', commandLine);
+                console.log('[AudioMix] FFmpeg command:', commandLine);
             })
             .on('end', () => {
-                console.log(`[AudioMix] Generated mixed audio with sidechain: ${outputMixPath}`);
-                resolve(outputMixPath);
+                console.log(`[AudioMix] Generated mixed audio: ${outputPath}`);
+                resolve(outputPath);
             })
             .on('error', (err) => {
-                console.error("[AudioMix] Mixed audio generation error:", err);
+                console.error("[AudioMix] Audio mixing error:", err);
                 resolve(null);
             })
             .run();

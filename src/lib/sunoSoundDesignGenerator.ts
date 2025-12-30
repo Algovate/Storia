@@ -147,7 +147,7 @@ export async function generateFromSoundDesignSpec(
         }
     }
 
-    // Generate SFX for each sound effect without trackId
+    // Generate SFX for each sound effect without trackId (as fallback when library doesn't have it)
     if (spec.soundEffects && Array.isArray(spec.soundEffects)) {
         for (const sfx of spec.soundEffects) {
             if (sfx.trackId || !sfx.type) continue;
@@ -195,6 +195,7 @@ export async function generateFromSoundDesignSpec(
 
 /**
  * Helper: Check if panel needs audio generation
+ * SFX generation is used as fallback when library doesn't have the sound effect
  */
 function needsAudioGeneration(
     spec: ReturnType<typeof parseSoundDesignSpec>,
@@ -205,6 +206,7 @@ function needsAudioGeneration(
         spec.bgm.action === 'start' &&
         !spec.bgm.trackId;
 
+    // SFX generation as fallback when trackId is missing (library doesn't have it)
     const needsSFX = options.generateSFX !== false &&
         !!spec?.soundEffects &&
         Array.isArray(spec.soundEffects) &&
@@ -221,7 +223,7 @@ export async function generateBatchFromProject(
     apiKey: string,
     options?: {
         generateBGM?: boolean;
-        generateSFX?: boolean;
+        generateSFX?: boolean; // SFX generation as fallback when library doesn't have the sound effect
     }
 ): Promise<GenerationResult> {
     const opts = { generateBGM: true, generateSFX: true, ...options };

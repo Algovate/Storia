@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import prisma from "@/lib/db";
 import { getProjectId, handleApiError, successResponse } from "@/lib/apiUtils";
-import { handleSunoTaskPoll, handleVideoTaskPoll } from "@/lib/taskHandlers";
+import { handleAudioTaskExecution, handleQueuedVideoTask, handleSunoTaskPoll, handleVideoTaskPoll } from "@/lib/taskHandlers";
 import { AsyncTaskType } from "@prisma/client";
 
 export const dynamic = 'force-dynamic';
@@ -80,7 +80,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     try {
         const projectId = await getProjectId(params);
 
-        // Find all running tasks that have external IDs
+        // Find all running tasks that have external IDs (external API polling)
         const runningTasks = await prisma.asyncTask.findMany({
             where: {
                 projectId,
@@ -118,8 +118,49 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
             }
         }
 
+        // Handle queued video generation tasks (internal queue)
+        const queuedVideoTasks = await prisma.asyncTask.findMany({
+            where: {
+                projectId,
+                type: AsyncTaskType.VIDEO_GENERATION,
+                status: "PENDING",
+                externalId: null,
+                panelId: { not: null },
+            },
+            orderBy: { createdAt: "asc" },
+            take: 1,
+        });
+
+        for (const task of queuedVideoTasks) {
+            const result = await handleQueuedVideoTask(task);
+            if (result) {
+                updatedCount += result.updated ? 1 : 0;
+                results.push(result);
+            }
+        }
+
+        // Handle queued audio generation tasks (internal queue)
+        const audioTasks = await prisma.asyncTask.findMany({
+            where: {
+                projectId,
+                type: AsyncTaskType.AUDIO_GENERATION,
+                status: "PENDING",
+                panelId: { not: null },
+            },
+            orderBy: { createdAt: "asc" },
+            take: 3,
+        });
+
+        for (const task of audioTasks) {
+            const result = await handleAudioTaskExecution(task);
+            if (result) {
+                updatedCount += result.updated ? 1 : 0;
+                results.push(result);
+            }
+        }
+
         return successResponse({
-            message: `Polled ${runningTasks.length} tasks, updated ${updatedCount}`,
+            message: `Polled ${runningTasks.length} tasks, processed ${queuedVideoTasks.length} video tasks, processed ${audioTasks.length} audio tasks, updated ${updatedCount}`,
             updated: updatedCount,
             results,
         });

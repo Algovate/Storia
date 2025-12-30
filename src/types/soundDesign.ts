@@ -10,15 +10,24 @@ export interface BgmTrackSpec {
     fadeDuration?: number; // seconds (default 1.0)
 }
 
+/**
+ * @deprecated Use SoundEffectTrigger from @/types/project instead
+ * This interface uses startTime, but SoundEffectTrigger uses triggerTime for consistency
+ */
 export interface SoundEffectSpec {
     id: string; // Unique ID for this effect instance
     trackId: string; // ID from library
-    startTime: number; // Offset from panel start (seconds)
+    startTime: number; // Offset from panel start (seconds) - deprecated, use triggerTime in SoundEffectTrigger
     volume?: number;
 }
 
+/**
+ * @deprecated Use SoundDesignSpec from @/types/project instead
+ * This interface uses SoundEffectSpec[], but the project type uses SoundEffectTrigger[]
+ */
 export interface SoundDesignSpec {
     voiceId?: string; // Specific voice override for this panel
     bgm?: BgmTrackSpec;
+    /** @deprecated Use SoundEffectTrigger[] from @/types/project instead */
     soundEffects?: SoundEffectSpec[];
 }

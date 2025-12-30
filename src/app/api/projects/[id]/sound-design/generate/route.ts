@@ -8,7 +8,7 @@ import { z } from "zod";
 const generateSoundDesignSchema = z.object({
     panelId: z.string().optional(),
     generateBGM: z.boolean().optional().default(true),
-    generateSFX: z.boolean().optional().default(true),
+    generateSFX: z.boolean().optional().default(true), // SFX generation as fallback when library doesn't have the sound effect
 });
 
 // Helper: Fetch panel with required relations for sound design generation

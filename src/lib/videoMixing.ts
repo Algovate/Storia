@@ -1,6 +1,9 @@
 import prisma from "@/lib/db";
 import { mixAudioWithVideo } from "@/lib/video";
 import path from "path";
+import { resolveSFXPath } from "./audio/sfxResolver";
+import { calculateSFXVolume, getTriggerTime, parseSoundDesignSpec } from "./audio/sfxUtils";
+import type { SoundEffectTrigger } from "@/types/project";
 
 /**
  * Mixes audio layers (Dialogue, BGM, SFX) into a raw video file.
@@ -25,9 +28,8 @@ export async function mixVideoForPanel(
         }
 
         // 2. Prepare Audio Layers
-        const soundDesignSpec = panel.soundDesignSpec ? JSON.parse(panel.soundDesignSpec as string) : null;
+        const soundDesignSpec = parseSoundDesignSpec(panel.soundDesignSpec);
         const audioLayers: { url: string; startTime?: number; volume?: number }[] = [];
-        const trackIds: string[] = [];
 
         // Dialogue Layer
         if (panel.audioUrl) {
@@ -38,56 +40,44 @@ export async function mixVideoForPanel(
             });
         }
 
-        // Collect BGM/SFX IDs from Spec
+        // Add BGM (still using AsyncTask for BGM as it may be Suno-generated)
         if (soundDesignSpec?.bgm?.trackId) {
-            trackIds.push(soundDesignSpec.bgm.trackId);
-        }
-        if (soundDesignSpec?.soundEffects) {
-            soundDesignSpec.soundEffects.forEach((sfx: { trackId?: string }) => {
-                if (sfx.trackId) trackIds.push(sfx.trackId);
-            });
-        }
-
-        // Fetch Audio Assets from AsyncTasks
-        if (trackIds.length > 0) {
             const audioTasks = await prisma.asyncTask.findMany({
                 where: {
-                    externalId: { in: trackIds },
+                    externalId: soundDesignSpec.bgm.trackId,
                     status: 'SUCCEEDED',
                     resultUrl: { not: null }
                 },
                 select: { externalId: true, resultUrl: true }
             });
-            const audioMap = new Map(audioTasks.map(t => [t.externalId, t.resultUrl!]));
-
-            // Add BGM
-            if (soundDesignSpec?.bgm?.trackId) {
-                const bgmUrl = audioMap.get(soundDesignSpec.bgm.trackId);
-                if (bgmUrl) {
-                    const hasSpeech = !!panel.audioUrl;
-                    audioLayers.push({
-                        url: bgmUrl,
-                        startTime: soundDesignSpec.bgm.entryPoint || 0,
-                        volume: hasSpeech ? 0.4 : 1.0
-                    });
-                }
-            }
-
-            // Add SFX
-            if (soundDesignSpec?.soundEffects) {
-                soundDesignSpec.soundEffects.forEach((sfx: { trackId?: string; triggerTime?: number; intensity?: string }) => {
-                    if (sfx.trackId) {
-                        const sfxUrl = audioMap.get(sfx.trackId);
-                        if (sfxUrl) {
-                            audioLayers.push({
-                                url: sfxUrl,
-                                startTime: sfx.triggerTime || 0,
-                                volume: sfx.intensity === 'high' ? 1.0 : 0.7
-                            });
-                        }
-                    }
+            
+            if (audioTasks.length > 0 && audioTasks[0].resultUrl) {
+                const hasSpeech = !!panel.audioUrl;
+                audioLayers.push({
+                    url: audioTasks[0].resultUrl,
+                    startTime: soundDesignSpec.bgm.entryPoint || 0,
+                    volume: hasSpeech ? 0.4 : 1.0
                 });
             }
+        }
+
+        // Add SFX - using new resolver (completely library-based)
+        if (soundDesignSpec?.soundEffects) {
+            soundDesignSpec.soundEffects.forEach((sfx: SoundEffectTrigger | any) => {
+                const triggerTime = getTriggerTime(sfx);
+                const sfxPath = resolveSFXPath(sfx.trackId, sfx.type || 'impact');
+                
+                if (!sfxPath) {
+                    console.warn(`[VideoMixing] SFX not found: type=${sfx.type || 'unknown'}, trackId=${sfx.trackId || 'none'}`);
+                    return;
+                }
+
+                audioLayers.push({
+                    url: sfxPath,
+                    startTime: triggerTime,
+                    volume: calculateSFXVolume(sfx)
+                });
+            });
         }
 
         if (audioLayers.length === 0) {

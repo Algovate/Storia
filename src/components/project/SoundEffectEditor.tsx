@@ -5,7 +5,7 @@ import { Button, Card, CardContent, Input } from "@/components/ui";
 import { Plus, Trash2, Loader2, Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { SoundEffectTrigger } from "@/types/project";
-import { SFX_LIBRARY } from "@/lib/musicLibrary";
+import { SFX_LIBRARY, getDefaultSFXByType } from "@/lib/musicLibrary";
 import { useSunoGeneration } from "@/hooks/useSunoGeneration";
 
 interface SoundEffectEditorProps {
@@ -54,6 +54,12 @@ export function SoundEffectEditor({
             setGeneratingIndex(null);
         },
     });
+
+    // Check if library has a sound effect for the given type
+    const hasLibrarySFX = (type: string | undefined): boolean => {
+        if (!type) return false;
+        return !!getDefaultSFXByType(type);
+    };
 
     const handleGenerateSFX = async (index: number) => {
         if (!panelId || !projectId) return;
@@ -172,21 +178,21 @@ export function SoundEffectEditor({
                                                 }}
                                                 className="flex-1 h-8 rounded-md border border-input bg-background px-2 text-xs"
                                             >
-                                                <option value="">选择音效或生成新音效...</option>
+                                                <option value="">选择音效或使用 AI 生成...</option>
                                                 {SFX_LIBRARY.map((sfx) => (
                                                     <option key={sfx.id} value={sfx.id}>
                                                         {sfx.name}
                                                     </option>
                                                 ))}
                                             </select>
-                                            {panelId && projectId && (
+                                            {panelId && projectId && !hasLibrarySFX(effect.type) && (
                                                 <Button
                                                     onClick={() => handleGenerateSFX(index)}
                                                     disabled={isGenerating && generatingIndex === index}
                                                     size="sm"
                                                     variant="outline"
                                                     className="h-8 px-2 text-xs"
-                                                    title={effect.trackId ? "重新生成音效（将覆盖当前选择）" : "使用 AI 生成音效"}
+                                                    title="库中没有此类型音效，使用 AI 生成（Fallback）"
                                                 >
                                                     {isGenerating && generatingIndex === index ? (
                                                         <Loader2 className="h-3 w-3 animate-spin" />
@@ -196,11 +202,11 @@ export function SoundEffectEditor({
                                                 </Button>
                                             )}
                                         </div>
-                                        {!panelId || !projectId ? (
+                                        {panelId && projectId && !hasLibrarySFX(effect.type) && !effect.trackId && (
                                             <p className="text-xs text-muted-foreground mt-1">
-                                                需要 panelId 和 projectId 才能生成
+                                                💡 库中没有此类型音效，可点击生成按钮使用 AI 生成（Fallback）
                                             </p>
-                                        ) : null}
+                                        )}
                                     </div>
                                     <div>
                                         <label className="text-xs text-muted-foreground">触发时间</label>
@@ -279,7 +285,7 @@ export function SoundEffectEditor({
                                 }}
                                 className="flex-1 h-8 rounded-md border border-input bg-background px-2 text-xs"
                             >
-                                <option value="">选择音效或留空后生成新音效...</option>
+                                <option value="">选择音效或使用 AI 生成...</option>
                                 {SFX_LIBRARY.map((sfx) => (
                                     <option key={sfx.id} value={sfx.id}>
                                         {sfx.name}
@@ -328,9 +334,9 @@ export function SoundEffectEditor({
                                 <Plus className="h-4 w-4" />
                             </Button>
                         </div>
-                        {panelId && projectId && !newEffect.trackId && (
+                        {panelId && projectId && !newEffect.trackId && !hasLibrarySFX(newEffect.type) && (
                             <p className="text-xs text-muted-foreground">
-                                💡 提示：添加音效后，点击生成按钮可使用 AI 生成新音效
+                                💡 提示：库中没有此类型音效，添加后可使用 AI 生成（Fallback）
                             </p>
                         )}
                     </div>
