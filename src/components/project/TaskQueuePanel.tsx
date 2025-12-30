@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect } from "react";
-import { Card, CardContent, Badge, Button, Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui";
-import { RefreshCw, Video, ChevronDown, ChevronUp, Filter } from "lucide-react";
+import { Card, CardContent, Badge, Button, Tabs, TabsList, TabsTrigger, TabsContent, ConfirmDialog, useToast } from "@/components/ui";
+import { RefreshCw, Video, ChevronDown, ChevronUp, Filter, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { AsyncTask } from "@/types/task";
 import { useTaskQueue } from "@/hooks/useTaskQueue";
@@ -22,6 +22,7 @@ export function TaskQueuePanel({ projectId, onTaskComplete, pollInterval = 5000,
         isPolling,
         lastPolled,
         pollTasks,
+        fetchTasks,
         activeTasks
     } = useTaskQueue({
         projectId,
@@ -33,6 +34,9 @@ export function TaskQueuePanel({ projectId, onTaskComplete, pollInterval = 5000,
     const [isExpanded, setIsExpanded] = useState(false); // Default to collapsed (mini mode)
     const [activeTab, setActiveTab] = useState("active");
     const [filterType, setFilterType] = useState<string>("ALL");
+    const [showClearDialog, setShowClearDialog] = useState(false);
+    const [isClearing, setIsClearing] = useState(false);
+    const toast = useToast();
 
     // Automatically expand and switch to active tab when new tasks start
     useEffect(() => {
@@ -47,6 +51,33 @@ export function TaskQueuePanel({ projectId, onTaskComplete, pollInterval = 5000,
         tasks.filter(t => t.status === "SUCCEEDED" || t.status === "FAILED"),
         [tasks]
     );
+
+    // Clear tasks handler
+    const handleClearTasks = async () => {
+        setIsClearing(true);
+        try {
+            const res = await fetch(`/api/projects/${projectId}/tasks?confirm=true`, {
+                method: "DELETE",
+            });
+
+            if (!res.ok) {
+                const errorData = await res.json();
+                throw new Error(errorData.error || "清空任务失败");
+            }
+
+            const data = await res.json();
+            toast.success(data.message || `已清空 ${data.deleted || 0} 个任务`);
+            setShowClearDialog(false);
+
+            // Refresh tasks immediately
+            await fetchTasks();
+        } catch (err) {
+            console.error("Failed to clear tasks:", err);
+            toast.error(err instanceof Error ? err.message : "清空任务时出现错误");
+        } finally {
+            setIsClearing(false);
+        }
+    };
 
     // Don't render if no tasks ever
     if (tasks.length === 0) {
@@ -132,6 +163,21 @@ export function TaskQueuePanel({ projectId, onTaskComplete, pollInterval = 5000,
                                 </TabsList>
                             </div>
                         )}
+                        {isExpanded && tasks.length > 0 && (
+                            <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-6 w-6 text-muted-foreground hover:text-destructive"
+                                onClick={(e) => {
+                                    e.stopPropagation();
+                                    setShowClearDialog(true);
+                                }}
+                                disabled={isClearing}
+                                title="清空任务队列"
+                            >
+                                <Trash2 className="h-3 w-3" />
+                            </Button>
+                        )}
                         <Button
                             variant="ghost"
                             size="icon"
@@ -177,6 +223,19 @@ export function TaskQueuePanel({ projectId, onTaskComplete, pollInterval = 5000,
                     </CardContent>
                 )}
             </Tabs>
+
+            {/* Clear Tasks Confirmation Dialog */}
+            <ConfirmDialog
+                open={showClearDialog}
+                onClose={() => !isClearing && setShowClearDialog(false)}
+                onConfirm={handleClearTasks}
+                title="清空任务队列"
+                message={`确定要清空此项目的所有任务吗？此操作无法撤销，将删除所有任务记录（包括运行中、已完成和失败的任务）。`}
+                confirmText="清空"
+                cancelText="取消"
+                variant="destructive"
+                isLoading={isClearing}
+            />
         </Card>
     );
 }

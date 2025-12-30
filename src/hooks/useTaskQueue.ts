@@ -168,6 +168,7 @@ export function useTaskQueue({ projectId, pollInterval = 5000, onTaskComplete, l
         isPolling,
         lastPolled,
         pollTasks,
+        fetchTasks, // Expose fetchTasks for manual refresh
         activeTasks,
         isSocketConnected: isConnected, // Expose WebSocket connection status
     };
