@@ -1,20 +1,16 @@
-import { useState, useMemo } from "react";
-import { Filter } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { useMemo } from "react";
 import type { AsyncTask } from "@/types/task";
 import { TaskItem } from "./TaskItem";
-import { typeConfig } from "@/config/task";
 
 interface HistoryTaskListProps {
     tasks: AsyncTask[]; // Expects all tasks or just completed/failed ones? 
     // To be safe, let's say we pass *all* tasks and filter here, 
     // OR pass pre-filtered tasks. 
     // Let's pass pre-filtered (SUCCEEDED/FAILED) tasks to keep it simple.
+    filterType: string;
 }
 
-export function HistoryTaskList({ tasks }: HistoryTaskListProps) {
-    const [filterType, setFilterType] = useState<string>("ALL");
-
+export function HistoryTaskList({ tasks, filterType }: HistoryTaskListProps) {
     const filteredTasks = useMemo(() => {
         if (filterType === "ALL") return tasks;
         return tasks.filter(t => t.type === filterType);
@@ -22,29 +18,6 @@ export function HistoryTaskList({ tasks }: HistoryTaskListProps) {
 
     return (
         <>
-            {/* Filter Bar */}
-            <div className="px-3 py-2 flex items-center gap-1.5 overflow-x-auto border-b hide-scrollbar">
-                <Filter className="h-3 w-3 text-muted-foreground/60 mr-1 shrink-0" />
-                {["ALL", ...Object.keys(typeConfig)].map(type => {
-                    const isActive = filterType === type;
-                    const label = type === "ALL" ? "全部" : typeConfig[type]?.label || type;
-                    return (
-                        <button
-                            key={type}
-                            onClick={() => setFilterType(type)}
-                            className={cn(
-                                "px-2 py-0.5 rounded-full text-[10px] font-medium transition-colors whitespace-nowrap",
-                                isActive
-                                    ? "bg-primary text-primary-foreground"
-                                    : "bg-muted text-muted-foreground hover:bg-muted/80"
-                            )}
-                        >
-                            {label}
-                        </button>
-                    );
-                })}
-            </div>
-
             {/* List */}
             <div className="max-h-[300px] overflow-y-auto min-h-[150px]">
                 {filteredTasks.length === 0 ? (
