@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import prisma from "@/lib/db";
 import { getProjectId, handleApiError, successResponse, badRequestResponse } from "@/lib/apiUtils";
+import { resequencePanelOrders } from "@/lib/panelUtils";
 import { z } from "zod";
 
 const reorderPanelsSchema = z.object({
@@ -43,6 +44,8 @@ export async function POST(
             )
         );
 
+        await resequencePanelOrders(projectId);
+
         return successResponse({
             message: "Panels reordered successfully",
         });
@@ -50,4 +53,3 @@ export async function POST(
         return handleApiError(error, "reorder panels");
     }
 }
-

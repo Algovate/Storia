@@ -9,6 +9,7 @@ import { parseSoundDesignSpec, serializeSoundDesignSpec } from "@/lib/soundDesig
 // Sub-components
 import { EditTab } from "./panel-detail/EditTab";
 import { InfoTab } from "./panel-detail/InfoTab";
+import { VideoTab } from "./panel-detail/VideoTab";
 
 // Existing components
 import { SoundEffectEditor } from "./SoundEffectEditor";
@@ -38,7 +39,11 @@ interface PanelDetailTabsProps {
     onVideoConfigChange?: (field: string, value: string | number) => void;
     // Smart video adjust
     onSmartVideoAdjust?: (scope?: "audio" | "video" | "all") => Promise<void>;
+    onGenerateEndFrame?: () => void;
     isAnalyzingVideo?: boolean;
+    isGeneratingEndFrame?: boolean;
+    onInsertPanel?: (imageUrl: string) => void;
+    onPreviewImageChange?: (url: string | null) => void;
 }
 
 type TabType = "edit" | "video" | "sound" | "info";
@@ -90,7 +95,11 @@ export function PanelDetailTabs({
     videoConfig,
     onVideoConfigChange,
     onSmartVideoAdjust,
+    onGenerateEndFrame,
     isAnalyzingVideo = false,
+    isGeneratingEndFrame = false,
+    onInsertPanel,
+    onPreviewImageChange,
 }: PanelDetailTabsProps) {
     const [activeTab, setActiveTab] = useState<TabType>("edit");
     const [isBatchGenerating, setIsBatchGenerating] = useState(false);
@@ -100,6 +109,17 @@ export function PanelDetailTabs({
     const hasVideo = !!panel.videoUrl;
     const statusLabel = PANEL_STATUS_LABELS[panel.status] ?? panel.status;
     const statusStyle = PANEL_STATUS_STYLES[panel.status] ?? "bg-muted text-muted-foreground border-muted";
+
+    // Local state for end frame (synced via onVideoConfigChange eventually, assuming backend supports 'endImage')
+    // We need to store this in panel or videoConfig. For now, let's assume we pass it to onVideoConfigChange as a special field or handle it here.
+    // Actually, looking at PanelDetailTabsProps, we have onVideoConfigChange(field, value).
+    // Let's assume field 'endImage' is valid or we add it.
+
+    const handleEndFrameChange = (url: string | null) => {
+        if (onVideoConfigChange) {
+            onVideoConfigChange("endImage", url || ""); // Pass empty string to clear
+        }
+    };
 
     const { generateForProject, isGenerating: isSunoGenerating } = useSunoGeneration({
         projectId: panel.projectId,
@@ -195,160 +215,20 @@ export function PanelDetailTabs({
                 )}
 
                 {activeTab === "video" && (
-                    <div className="animate-in fade-in slide-in-from-bottom-2 duration-300 space-y-3">
-                        {!hasImage ? (
-                            <div className="flex flex-col items-center justify-center py-8 text-muted-foreground gap-2">
-                                <div className="bg-muted p-2.5 rounded-full">
-                                    <VideoIcon className="h-5 w-5 opacity-50" />
-                                </div>
-                                <p className="text-xs">请先生成漫画图片</p>
-                            </div>
-                        ) : (
-                            <>
-                                {/* AI Director */}
-                                {onSmartVideoAdjust && (
-                                    <div className="p-2.5 rounded-lg bg-gradient-to-r from-purple-500/10 to-blue-500/10 border border-purple-500/10 space-y-1.5">
-                                        <div className="flex items-center gap-1.5">
-                                            <Wand2 className="h-3.5 w-3.5 text-purple-500" />
-                                            <span className="text-xs font-medium text-purple-700">AI导演</span>
-                                        </div>
-                                        <div className="grid grid-cols-3 gap-1.5">
-                                            <Button
-                                                onClick={() => onSmartVideoAdjust("all")}
-                                                disabled={isAnalyzingVideo}
-                                                variant="ghost"
-                                                className="col-span-2 bg-background/50 hover:bg-background border border-purple-500/20 text-purple-600 hover:text-purple-700 h-7 text-xs"
-                                            >
-                                                {isAnalyzingVideo ? (
-                                                    <>
-                                                        <Loader2 className="h-3 w-3 mr-2 animate-spin" />
-                                                        分析中...
-                                                    </>
-                                                ) : (
-                                                    <>
-                                                        <Wand2 className="h-3 w-3 mr-2" />
-                                                        全部参数
-                                                    </>
-                                                )}
-                                            </Button>
-                                            <Button
-                                                onClick={() => onSmartVideoAdjust("video")}
-                                                disabled={isAnalyzingVideo}
-                                                variant="ghost"
-                                                size="sm"
-                                                className="bg-background/50 hover:bg-background border border-purple-500/20 text-purple-600 hover:text-purple-700 h-7 px-2 text-xs"
-                                            >
-                                                视频
-                                            </Button>
-                                            <Button
-                                                onClick={() => onSmartVideoAdjust("audio")}
-                                                disabled={isAnalyzingVideo}
-                                                variant="ghost"
-                                                size="sm"
-                                                className="bg-background/50 hover:bg-background border border-purple-500/20 text-purple-600 hover:text-purple-700 h-7 px-2 text-xs"
-                                            >
-                                                音频
-                                            </Button>
-                                        </div>
-                                        <p className="text-[10px] text-muted-foreground/60 text-center">
-                                            AI分析画面和对话，智能规划时长、运镜、转场、音效等参数
-                                        </p>
-                                    </div>
-                                )}
-
-                                {/* Duration Slider */}
-                                <div className="space-y-2.5">
-                                    <div className="flex items-center justify-between">
-                                        <div className="flex items-center gap-2">
-                                            <div className="p-1 bg-primary/10 rounded-md">
-                                                <Clock className="h-3.5 w-3.5 text-primary" />
-                                            </div>
-                                            <span className="text-sm font-medium">视频时长</span>
-                                        </div>
-                                        <span className="text-sm font-bold font-mono bg-muted px-2 py-0.5 rounded text-foreground">
-                                            {videoConfig?.duration || 5}s
-                                        </span>
-                                    </div>
-                                    <Slider
-                                        min={1}
-                                        max={10}
-                                        step={0.5}
-                                        value={[videoConfig?.duration || 5]}
-                                        onValueChange={(vals: number[]) => onVideoConfigChange?.("duration", vals[0])}
-                                        className="py-1.5"
-                                    />
-                                    <div className="flex justify-between text-[10px] text-muted-foreground px-1">
-                                        <span>1s</span>
-                                        <span>5s</span>
-                                        <span>10s</span>
-                                    </div>
-                                </div>
-
-                                <Separator />
-
-                                {/* Advanced Configs */}
-                                <Accordion type="multiple" defaultValue={["motion", "transition"]} className="space-y-1.5">
-                                    <AccordionItem value="motion" className="border-none">
-                                        <AccordionTrigger className="hover:no-underline py-1.5">
-                                            <div className="flex items-center gap-1.5">
-                                                <div className="p-1 bg-blue-500/10 rounded-md">
-                                                    <Video className="h-3.5 w-3.5 text-blue-500" />
-                                                </div>
-                                                <span className="text-sm font-medium">镜头运动</span>
-                                            </div>
-                                        </AccordionTrigger>
-                                        <AccordionContent className="pt-1.5">
-                                            <div className="grid grid-cols-3 gap-2">
-                                                {CAMERA_MOTIONS.map((motion) => (
-                                                    <button
-                                                        key={motion.value}
-                                                        onClick={() => onVideoConfigChange?.("cameraMotion", motion.value)}
-                                                        className={cn(
-                                                            "flex flex-col items-center justify-center p-1.5 rounded-lg border transition-all gap-0.5",
-                                                            videoConfig?.cameraMotion === motion.value
-                                                                ? "bg-primary/5 border-primary text-primary"
-                                                                : "bg-card hover:bg-muted/50 border-input text-muted-foreground hover:text-foreground"
-                                                        )}
-                                                    >
-                                                        <span className="text-sm leading-none">{motion.icon}</span>
-                                                        <span className="text-[10px] font-medium">{motion.label}</span>
-                                                    </button>
-                                                ))}
-                                            </div>
-                                        </AccordionContent>
-                                    </AccordionItem>
-
-                                    <AccordionItem value="transition" className="border-none">
-                                        <AccordionTrigger className="hover:no-underline py-1.5">
-                                            <div className="flex items-center gap-1.5">
-                                                <div className="p-1 bg-green-500/10 rounded-md">
-                                                    <Layers className="h-3.5 w-3.5 text-green-500" />
-                                                </div>
-                                                <span className="text-sm font-medium">转场效果</span>
-                                            </div>
-                                        </AccordionTrigger>
-                                        <AccordionContent className="pt-1.5">
-                                            <div className="grid grid-cols-4 gap-2">
-                                                {TRANSITIONS_CONFIG.map((trans) => (
-                                                    <button
-                                                        key={trans.value}
-                                                        onClick={() => onVideoConfigChange?.("transitionType", trans.value)}
-                                                        className={cn(
-                                                            "py-1 rounded-md text-[10px] font-medium transition-all border",
-                                                            videoConfig?.transitionType === trans.value
-                                                                ? "bg-primary/5 border-primary text-primary"
-                                                                : "bg-card hover:bg-muted/50 border-input text-muted-foreground hover:text-foreground"
-                                                        )}
-                                                    >
-                                                        {trans.label}
-                                                    </button>
-                                                ))}
-                                            </div>
-                                        </AccordionContent>
-                                    </AccordionItem>
-                                </Accordion>
-                            </>
-                        )}
+                    <div className="animate-in fade-in slide-in-from-bottom-2 duration-300">
+                        <VideoTab
+                            panel={panel}
+                            videoConfig={videoConfig}
+                            onVideoConfigChange={onVideoConfigChange}
+                            onSmartVideoAdjust={onSmartVideoAdjust}
+                            onGenerateEndFrame={onGenerateEndFrame}
+                            isAnalyzingVideo={isAnalyzingVideo}
+                            isGeneratingEndFrame={isGeneratingEndFrame}
+                            onEndFrameChange={handleEndFrameChange}
+                            endFrameUrl={(videoConfig as any)?.endImage} // Temporary cast until interface updated
+                            onInsertPanel={onInsertPanel}
+                            onPreviewImageChange={onPreviewImageChange}
+                        />
                     </div>
                 )}
 

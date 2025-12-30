@@ -100,7 +100,7 @@ export function TimelineItem({
                     <div className="relative w-full h-full bg-muted">
                         <Image
                             src={panel.imageUrl || ""}
-                            alt={`Panel ${index + 1}`}
+                            alt={`Panel ${panel.order + 1}`}
                             fill
                             className={cn(
                                 "object-cover transition-transform duration-500",
@@ -149,7 +149,7 @@ export function TimelineItem({
                         "px-1 py-0.5 rounded text-[9px] font-bold font-mono shadow-sm backdrop-blur-md transition-colors leading-none",
                         isSelected ? "bg-primary text-primary-foreground" : "bg-black/40 text-white/90"
                     )}>
-                        #{index + 1}
+                        #{panel.order + 1}
                     </div>
 
                     <div className="flex items-center gap-0.5">

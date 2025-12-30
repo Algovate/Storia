@@ -20,7 +20,7 @@ export const typeConfig: Record<string, { label: string; icon: typeof Video }> =
     AUDIO_GENERATION: { label: "音频", icon: Mic },
     PANEL_GENERATION: { label: "分镜", icon: LayoutDashboard },
     IMAGE_GENERATION: { label: "图片", icon: ImageIcon },
-    AI_ANALYSIS: { label: "分析", icon: LayoutDashboard },
+    AI_ANALYSIS: { label: "智能导演", icon: LayoutDashboard },
     BGM_GENERATION: { label: "BGM", icon: Music },
     SFX_GENERATION: { label: "音效", icon: Volume2 },
     VIDEO_STITCH: { label: "合成视频", icon: Film },

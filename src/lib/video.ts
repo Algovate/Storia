@@ -210,3 +210,147 @@ export async function mixAudioWithVideo(
             .save(absoluteOutputPath);
     });
 }
+
+/**
+ * Extract a frame from a video at a specific position (or 'last').
+ */
+export async function extractFrame(
+    videoUrl: string,
+    position: 'last' | number,
+    outputFilename: string,
+    outputDir: string
+): Promise<string> {
+    const isRemote = videoUrl.startsWith('http://') || videoUrl.startsWith('https://');
+    const absoluteVideoPath = isRemote ? videoUrl : resolvePath(videoUrl);
+    // Assume outputDir is relative to public
+    const absoluteOutputDir = path.join(process.cwd(), 'public', outputDir);
+    const absoluteOutputPath = path.join(absoluteOutputDir, outputFilename);
+
+    if (!fs.existsSync(absoluteOutputDir)) {
+        fs.mkdirSync(absoluteOutputDir, { recursive: true });
+    }
+
+    if (!isRemote && !fs.existsSync(absoluteVideoPath)) {
+        throw new Error(`Video file not found: ${absoluteVideoPath}`);
+    }
+
+    // Get duration if 'last'
+    let seekTime = 0;
+    if (position === 'last') {
+        const data = await new Promise<ffmpeg.FfprobeData>((resolve, reject) => {
+            ffmpeg.ffprobe(absoluteVideoPath, (err, data) => {
+                if (err) reject(err);
+                else resolve(data);
+            });
+        });
+        const duration = data.format.duration || 0;
+        // Seek to slightly before end to ensure we get a frame
+        seekTime = Math.max(0, duration - 0.1);
+    } else {
+        seekTime = position;
+    }
+
+    return new Promise((resolve, reject) => {
+        ffmpeg(absoluteVideoPath)
+            .seekInput(seekTime)
+            .frames(1)
+            .output(absoluteOutputPath)
+            .on('end', () => {
+                const publicUrl = `/${path.relative(path.join(process.cwd(), 'public'), absoluteOutputPath)}`;
+                resolve(publicUrl);
+            })
+            .on('error', (err) => {
+                console.error('Extract Frame Error:', err);
+                reject(err);
+            })
+            .run();
+    });
+}
+
+/**
+ * Download a remote URL to a local temp file
+ */
+async function downloadToTempFile(url: string, outputDir: string): Promise<string> {
+    const filename = `temp_${Date.now()}_${Math.random().toString(36).substring(7)}.mp4`;
+    const localPath = path.join(outputDir, filename);
+
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`Failed to download: ${url}`);
+
+    const buffer = Buffer.from(await response.arrayBuffer());
+    fs.writeFileSync(localPath, buffer);
+    return localPath;
+}
+
+/**
+ * Stitch multiple videos together (simple concat).
+ * Returns the public URL of the stitched video.
+ */
+export async function stitchVideos(
+    videoUrls: string[],
+    outputFilename: string,
+    outputDir: string
+): Promise<string> {
+    const absoluteOutputDir = path.join(process.cwd(), 'public', outputDir);
+    const absoluteOutputPath = path.join(absoluteOutputDir, outputFilename);
+
+    if (!fs.existsSync(absoluteOutputDir)) {
+        fs.mkdirSync(absoluteOutputDir, { recursive: true });
+    }
+
+    // Process inputs - download remote URLs (concat demuxer needs local files)
+    const tempFiles: string[] = [];
+    const validInputs: string[] = [];
+
+    for (const url of videoUrls) {
+        try {
+            if (url.startsWith('http://') || url.startsWith('https://')) {
+                console.log(`[Stitch] Downloading: ${url.substring(0, 60)}...`);
+                const localPath = await downloadToTempFile(url, absoluteOutputDir);
+                tempFiles.push(localPath);
+                validInputs.push(localPath);
+            } else {
+                const localPath = resolvePath(url);
+                if (fs.existsSync(localPath)) {
+                    validInputs.push(localPath);
+                }
+            }
+        } catch (err) {
+            console.error(`[Stitch] Failed to process: ${url}`, err);
+        }
+    }
+
+    if (validInputs.length === 0) {
+        tempFiles.forEach(f => { try { fs.unlinkSync(f); } catch { } });
+        throw new Error("No valid video inputs found for stitching");
+    }
+
+    console.log(`[Stitch] Stitching ${validInputs.length} videos...`);
+
+    const listFilename = `concat_list_${Date.now()}.txt`;
+    const listFilePath = path.join(absoluteOutputDir, listFilename);
+    const fileContent = validInputs.map(p => `file '${p.replace(/'/g, "'\\''")}'`).join('\n');
+    fs.writeFileSync(listFilePath, fileContent);
+
+    return new Promise((resolve, reject) => {
+        ffmpeg()
+            .input(listFilePath)
+            .inputOptions(['-f concat', '-safe 0'])
+            .outputOptions(['-c copy'])
+            .output(absoluteOutputPath)
+            .on('end', () => {
+                try { fs.unlinkSync(listFilePath); } catch { }
+                tempFiles.forEach(f => { try { fs.unlinkSync(f); } catch { } });
+                const publicUrl = `/${path.relative(path.join(process.cwd(), 'public'), absoluteOutputPath)}`;
+                console.log(`[Stitch] Success: ${publicUrl}`);
+                resolve(publicUrl);
+            })
+            .on('error', (err) => {
+                try { fs.unlinkSync(listFilePath); } catch { }
+                tempFiles.forEach(f => { try { fs.unlinkSync(f); } catch { } });
+                console.error('Stitch Videos Error:', err);
+                reject(err);
+            })
+            .run();
+    });
+}

@@ -13,7 +13,6 @@ import { SoundDesignSpec } from "@/types/soundDesign";
 
 interface PanelEditCardProps {
     panel: Panel;
-    index: number;
     isEditing: boolean;
     isSaving: boolean;
     hasUnsavedChanges: boolean;
@@ -25,7 +24,6 @@ interface PanelEditCardProps {
 
 export function PanelEditCard({
     panel,
-    index,
     isEditing,
     isSaving,
     hasUnsavedChanges,
@@ -50,9 +48,9 @@ export function PanelEditCard({
                 <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
                         <span className="h-6 w-6 rounded-md bg-primary/10 flex items-center justify-center text-xs font-bold text-primary">
-                            {index + 1}
+                            {panel.order + 1}
                         </span>
-                        <span className="text-sm font-medium text-foreground">{PANEL_UI.LABEL} {index + 1}</span>
+                        <span className="text-sm font-medium text-foreground">{PANEL_UI.LABEL} {panel.order + 1}</span>
                         {hasUnsavedChanges && !isEditing && (
                             <span className="h-1.5 w-1.5 rounded-full bg-yellow-500" title={PANEL_UI.UNSAVED} />
                         )}
@@ -86,7 +84,7 @@ export function PanelEditCard({
                         <>
                             <Image
                                 src={panel.imageUrl}
-                                alt={`Panel ${index + 1}`}
+                                alt={`Panel ${panel.order + 1}`}
                                 fill
                                 className="object-cover"
                                 sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"

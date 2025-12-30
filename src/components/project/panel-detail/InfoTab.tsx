@@ -185,7 +185,7 @@ export function InfoTab({
                         )}
                         <div className="flex justify-between">
                             <span className="text-muted-foreground">分镜编号:</span>
-                            <span className="font-mono">#{panel.order}</span>
+                            <span className="font-mono">#{panel.order + 1}</span>
                         </div>
                         {panel.previousPanelId && (
                             <div className="flex justify-between">

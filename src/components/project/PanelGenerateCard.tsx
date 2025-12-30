@@ -9,7 +9,6 @@ import type { Panel } from "@/types/project";
 
 interface PanelGenerateCardProps {
     panel: Panel;
-    index: number;
     isGenerating: boolean;
     isRegenerating: boolean;
     onRegenerate: () => void;
@@ -20,7 +19,6 @@ interface PanelGenerateCardProps {
 
 export function PanelGenerateCard({
     panel,
-    index,
     isGenerating,
     isRegenerating,
     onRegenerate,
@@ -47,7 +45,7 @@ export function PanelGenerateCard({
                     <>
                         <Image
                             src={displayImageUrl}
-                            alt={`Panel ${index + 1}`}
+                            alt={`Panel ${panel.order + 1}`}
                             fill
                             className="object-cover"
                             sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
@@ -79,7 +77,7 @@ export function PanelGenerateCard({
                                     {isRegenerating ? "重新生成中..." : "生成中..."}
                                 </span>
                                 <div className="mt-2 text-xs text-muted-foreground">
-                                    分镜 {index + 1}
+                                    分镜 {panel.order + 1}
                                 </div>
                             </div>
                         ) : (
@@ -93,7 +91,7 @@ export function PanelGenerateCard({
 
                 {/* Panel number badge */}
                 <div className="absolute top-3 left-3 h-7 w-7 rounded-lg bg-black/70 backdrop-blur-sm text-white flex items-center justify-center text-xs font-bold shadow-lg">
-                    {index + 1}
+                    {panel.order + 1}
                 </div>
 
                 {/* Status icon */}

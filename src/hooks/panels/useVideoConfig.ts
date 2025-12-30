@@ -8,6 +8,7 @@ export interface VideoConfig {
     cameraMotion: string;
     transitionType: string;
     bgmMood: string;
+    endImage?: string | null;
 }
 
 interface UseVideoConfigProps {
@@ -55,10 +56,18 @@ export function useVideoConfig({
                 cameraMotion: p.cameraMotion || "static",
                 transitionType: p.transitionType || "cut",
                 bgmMood,
+                endImage: p.endImageUrl,
             });
         });
         setVideoConfigs(configs);
     }, []);
+
+    // Initialize configs when panels change
+    useEffect(() => {
+        if (panels.length > 0) {
+            initializeConfigs(panels);
+        }
+    }, [panels, initializeConfigs]);
 
     // Generate video for panel
     const handleGenerateVideo = useCallback(async (model: string = 'local-ffmpeg') => {
@@ -68,7 +77,7 @@ export function useVideoConfig({
             const modelLabel = model.includes('volcengine') ? 'AI视频' : '动效视频';
             toastRef.current.info(`开始生成${modelLabel}...`);
 
-            const res = await fetch(`/ api / projects / ${projectId} /shots/generate`, {
+            const res = await fetch(`/api/projects/${projectId}/shots/generate`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
@@ -134,24 +143,25 @@ export function useVideoConfig({
             setVideoConfigs((prev) => {
                 const newConfigs = new Map(prev);
                 const current = newConfigs.get(selectedPanel.id) || {
-                    duration: 5,
-                    cameraMotion: "static",
-                    transitionType: "cut",
+                    duration: selectedPanel.videoDuration || 5,
+                    cameraMotion: selectedPanel.cameraMotion || "static",
+                    transitionType: selectedPanel.transitionType || "cut",
                     bgmMood: getBgmMoodFromPanel(selectedPanel) || "calm",
+                    endImage: selectedPanel.endImageUrl,
                 };
                 newConfigs.set(selectedPanel.id, { ...current, bgmMood: value as string });
                 return newConfigs;
             });
 
             try {
-                const res = await fetch(`/ api / projects / ${projectId} /panels/${selectedPanel.id} `, {
+                const res = await fetch(`/api/projects/${projectId}/panels/${selectedPanel.id}`, {
                     method: "PATCH",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({ soundDesignSpec: serialized }),
                 });
                 if (!res.ok) throw new Error("Failed to save sound design");
 
-                const panelRes = await fetch(`/ api / projects / ${projectId} /panels/${selectedPanel.id} `);
+                const panelRes = await fetch(`/api/projects/${projectId}/panels/${selectedPanel.id}`);
                 if (panelRes.ok) {
                     const updatedPanel = await panelRes.json();
                     setPanels((prev) => prev.map((p) => (p.id === selectedPanel.id ? updatedPanel : p)));
@@ -167,19 +177,37 @@ export function useVideoConfig({
         setVideoConfigs((prev) => {
             const newConfigs = new Map(prev);
             const current = newConfigs.get(selectedPanel.id) || {
-                duration: 5,
-                cameraMotion: "static",
-                transitionType: "cut",
+                duration: selectedPanel.videoDuration || 5,
+                cameraMotion: selectedPanel.cameraMotion || "static",
+                transitionType: selectedPanel.transitionType || "cut",
                 bgmMood: getBgmMoodFromPanel(selectedPanel) || "calm",
+                endImage: selectedPanel.endImageUrl,
             };
             newConfigs.set(selectedPanel.id, { ...current, [field]: value });
             return newConfigs;
         });
 
+        // Optimistically update panels state
+        const fieldName = field === "duration"
+            ? "videoDuration"
+            : field === "endImage"
+                ? "endImageUrl"
+                : field;
+        setPanels((prev) => prev.map((p) => {
+            if (p.id === selectedPanel.id) {
+                return { ...p, [fieldName]: value };
+            }
+            return p;
+        }));
+
         // Save to database
         try {
-            const fieldName = field === "duration" ? "videoDuration" : field;
-            const res = await fetch(`/ api / projects / ${projectId} /panels/${selectedPanel.id} `, {
+        const fieldName = field === "duration"
+            ? "videoDuration"
+            : field === "endImage"
+                ? "endImageUrl"
+                : field;
+            const res = await fetch(`/api/projects/${projectId}/panels/${selectedPanel.id}`, {
                 method: "PATCH",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ [fieldName]: value }),
@@ -201,7 +229,7 @@ export function useVideoConfig({
 
         setIsAnalyzingVideo(true);
         try {
-            const res = await fetch(`/ api / projects / ${projectId} /video/analyze`, {
+            const res = await fetch(`/api/projects/${projectId}/video/analyze`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
             });
@@ -234,7 +262,7 @@ export function useVideoConfig({
         try {
             const configsToApply = videoConfigsResult.filter(c => selectedPanelIds.has(c.panelId));
 
-            const res = await fetch(`/ api / projects / ${projectId} /video/analyze`, {
+            const res = await fetch(`/api/projects/${projectId}/video/analyze`, {
                 method: "PATCH",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ configs: configsToApply }),
@@ -246,7 +274,7 @@ export function useVideoConfig({
             }
 
             // Refresh project data
-            const projectRes = await fetch(`/ api / projects / ${projectId} `);
+            const projectRes = await fetch(`/api/projects/${projectId}`);
             if (projectRes.ok) {
                 const projectData = await projectRes.json();
                 setProject(projectData);
@@ -265,6 +293,46 @@ export function useVideoConfig({
         }
     }, [videoConfigsResult, projectId, setProject, setPanels, setOriginalPanels, initializeConfigs]);
 
+    // Generate End Frame
+    const [isGeneratingEndFrame, setIsGeneratingEndFrame] = useState(false);
+
+    const handleGenerateEndFrame = useCallback(async () => {
+        if (!selectedPanel?.imageUrl) {
+            toastRef.current.error("请先生成分镜图片");
+            return;
+        }
+
+        setIsGeneratingEndFrame(true);
+        try {
+            const res = await fetch(`/api/projects/${projectId}/panels/${selectedPanel.id}/end-frame`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({}),
+            });
+
+            if (!res.ok) {
+                const errorData = await res.json().catch(() => ({}));
+                throw new Error(errorData.error || "生成失败");
+            }
+
+            const data = await res.json();
+
+            // Update panel state
+            setPanels(prev => prev.map(p =>
+                p.id === selectedPanel.id
+                    ? { ...p, endImageUrl: data.imageUrl }
+                    : p
+            ));
+
+            toastRef.current.success("关键帧生成成功");
+        } catch (error) {
+            const errorMessage = error instanceof Error ? error.message : "生成失败";
+            toastRef.current.error(`生成失败: ${errorMessage}`);
+        } finally {
+            setIsGeneratingEndFrame(false);
+        }
+    }, [selectedPanel, projectId, setPanels]);
+
     return {
         // State
         videoConfigs,
@@ -274,10 +342,12 @@ export function useVideoConfig({
         setShowVideoConfigDialog,
         videoConfigsResult,
         isApplyingVideoConfigs,
+        isGeneratingEndFrame,
 
         // Methods
         initializeConfigs,
         handleGenerateVideo,
+        handleGenerateEndFrame,
         handleVideoConfigChange,
         handleSmartVideoAdjust,
         handleApplyVideoConfigs,

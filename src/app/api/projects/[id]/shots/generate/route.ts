@@ -18,7 +18,15 @@ import { mixVideoForPanel } from "@/lib/videoMixing";
 const generateShotSchema = z.object({
     panelId: z.string().optional(),
     panelIds: z.array(z.string()).optional(),
-    model: z.enum(['local-ffmpeg', 'volcengine-seedance', 'volcengine-seedance-pro']).optional(),
+    model: z.enum([
+        'local-ffmpeg',
+        'volcengine-seedance',
+        'volcengine-seedance-1-5-pro',
+        'volcengine-seedance-1-0-pro',
+        'volcengine-seedance-pro-fast',
+        'volcengine-seedance-pro',
+        'volcengine-seedance-lite'
+    ]).optional(),
     skipInference: z.boolean().optional(),
 }).refine(data => data.panelId || (data.panelIds && data.panelIds.length > 0), {
     message: "Either panelId or panelIds must be provided",
@@ -46,6 +54,7 @@ function toPanelInput(panel: Panel, model: string) {
         imageUrl: panel.imageUrl || "",
         videoDuration: panel.videoDuration || 4,
         videoModel: model,
+        endImageUrl: panel.endImageUrl || null,
     };
 }
 
@@ -58,7 +67,8 @@ async function handleGenerationResult(
     model: string,
     shotSpec: VideoShotSpec,
     genResult: GenerationResult,
-    isAsync: boolean
+    isAsync: boolean,
+    chainMetadata?: any
 ) {
     const prompt = shotSpec.inputs.positivePrompt;
 
@@ -108,6 +118,7 @@ async function handleGenerationResult(
                 status: 'RUNNING',
                 metadata: JSON.stringify({
                     prompt: prompt?.substring(0, 200),
+                    chain: chainMetadata,
                 }),
             },
         });
@@ -188,14 +199,16 @@ export async function POST(
             const panel = panels[i];
 
             try {
-                // Get next panel for keyframe constraint (if supported)
+                // Generate PanelInput first
+                const panelInput = toPanelInput(panel, selectedModel);
+
+                // Get end frame: prioritize panel's endImageUrl, fallback to next panel's start frame
                 const nextPanel = panels[i + 1];
-                const endImageUrl = capabilities.supportsKeyframeConstraint && nextPanel
-                    ? nextPanel.imageUrl
+                const endImageUrl = capabilities.supportsKeyframeConstraint
+                    ? (panelInput.endImageUrl || (nextPanel ? nextPanel.imageUrl : undefined))
                     : undefined;
 
                 // Generate ShotSpec
-                const panelInput = toPanelInput(panel, selectedModel);
                 const shotSpec = await generateShotSpecFromPanel(
                     panelInput,
                     {
@@ -205,17 +218,78 @@ export async function POST(
                     }
                 );
 
+                const duration = panelInput.videoDuration || 4;
+                const maxDuration = capabilities.maxDuration;
+
+                console.log(`[ChainDebug] Panel ${panel.id}: duration=${duration}, maxDuration=${maxDuration}`);
+
+                // Check if we need chaining (Duration > Max)
+                let isChained = false;
+                let chainMetadata = {};
+                let currentSegmentShotSpec = shotSpec;
+
+                if (duration > maxDuration && capabilities.supportsKeyframeConstraint) {
+                    isChained = true;
+                    const totalSegments = Math.ceil(duration / maxDuration);
+                    console.log(`[ChainDebug] Will chain: totalSegments=${totalSegments}, segmentDuration=${maxDuration}`);
+
+                    // For the FIRST segment:
+                    // Duration is maxDuration
+                    // End Frame is undefined (unless provided, but standard chain uses intermediate frames)
+                    // If user provided an End Frame for the WHOLE shot, it should only apply to the LAST segment.
+                    // But wait, if we chain, we generate seg 1 -> use last frame as start of seg 2.
+                    // So seg 1 constraint is: Start=PanelImage, End=None
+                    // Seg N constraint is: Start=Seg(N-1)LastFrame, End=PanelEndImage
+
+                    // Modify spec for first segment
+                    // ShotSpec parameters usually have 'duration'. We need to override it.
+                    // Note: shotSpec generated above might already have the full duration (e.g. 20s).
+                    // We must force it to maxDuration (10s) for the actual api call.
+                    if (currentSegmentShotSpec.parameters) {
+                        currentSegmentShotSpec = {
+                            ...shotSpec,
+                            parameters: {
+                                ...shotSpec.parameters,
+                                duration: maxDuration,
+                            }
+                        };
+                        // Also remove end image constraint for first segment if it's not the only one
+                        // (Actually we probably shouldn't pass endImage to generateShotSpecFromPanel if we are chaining,
+                        // unless we are smart about it. But `generateShotSpecFromPanel` is simple.)
+                        // Let's just trust `updateSpecWithChain` logic if we had it, or manually fix here.
+                        if (currentSegmentShotSpec.inputs.endImage && totalSegments > 1) {
+                            // First segment shouldn't have the final end frame constraint
+                            // because the end frame is for t=20s, not t=10s.
+                            // We need to shallow copy inputs to avoid mutating original spec
+                            const newInputs = { ...currentSegmentShotSpec.inputs };
+                            delete newInputs.endImage;
+                            currentSegmentShotSpec.inputs = newInputs;
+                        }
+                    }
+
+                    chainMetadata = {
+                        isChain: true,
+                        totalSegments,
+                        currentSegment: 1,
+                        segmentDuration: maxDuration,
+                        targetDuration: duration,
+                        finalEndImageUrl: endImageUrl, // Store the user's desired end frame for the last segment
+                        segmentUrls: [] // To store accumulated video segments
+                    };
+                }
+
                 // Generate video using adapter
-                const genResult = await adapter.generate(shotSpec);
+                const genResult = await adapter.generate(currentSegmentShotSpec);
 
                 if (genResult.success) {
                     await handleGenerationResult(
                         projectId,
                         panel,
                         selectedModel,
-                        shotSpec,
+                        currentSegmentShotSpec,
                         genResult,
-                        capabilities.asyncGeneration
+                        capabilities.asyncGeneration,
+                        chainMetadata // Pass chain metadata
                     );
 
                     results.push({

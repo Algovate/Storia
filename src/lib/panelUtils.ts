@@ -32,6 +32,29 @@ export async function updateProjectStatusFromPanels(projectId: string): Promise<
 }
 
 /**
+ * Re-sequence panel orders to be contiguous starting from 0.
+ * Prevents gaps after deletes/inserts.
+ */
+export async function resequencePanelOrders(projectId: string): Promise<void> {
+    const panels = await prisma.panel.findMany({
+        where: { projectId },
+        orderBy: { order: "asc" },
+        select: { id: true },
+    });
+
+    if (panels.length === 0) return;
+
+    await prisma.$transaction(
+        panels.map((panel, index) =>
+            prisma.panel.update({
+                where: { id: panel.id },
+                data: { order: index },
+            })
+        )
+    );
+}
+
+/**
  * Build manual approval error message
  * Appends manual approval note to existing error message if present
  */
@@ -64,4 +87,3 @@ export function validatePanelForManualApproval(panel: Panel): string | null {
 
     return null;
 }
-

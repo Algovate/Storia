@@ -23,11 +23,15 @@ export type ShotSpecStatus = 'pending' | 'generating' | 'completed' | 'failed';
  * Video generation model identifier
  */
 export type VideoModel =
-    | 'local-ffmpeg'           // FFmpeg Ken Burns (fallback)
-    | 'volcengine-seedance'    // 火山引擎 Seedance
-    | 'volcengine-seedance-pro'// 火山引擎 Seedance Pro
-    | 'sora-beta'              // OpenAI Sora (future)
-    | 'veo-beta';              // Google Veo (future)
+    | 'local-ffmpeg'              // FFmpeg Ken Burns (fallback)
+    | 'volcengine-seedance'       // 火山引擎 Seedance 1.5 Pro (default)
+    | 'volcengine-seedance-1-5-pro' // 火山引擎 Seedance 1.5 Pro
+    | 'volcengine-seedance-1-0-pro' // 火山引擎 Seedance 1.0 Pro
+    | 'volcengine-seedance-pro-fast' // 火山引擎 Seedance 1.0 Pro Fast
+    | 'volcengine-seedance-pro'   // 火山引擎 Seedance Pro (legacy)
+    | 'volcengine-seedance-lite'  // 火山引擎 Seedance Lite
+    | 'sora-beta'                 // OpenAI Sora (future)
+    | 'veo-beta';                 // Google Veo (future)
 
 // =============================================================================
 // Input Specifications

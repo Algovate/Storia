@@ -85,10 +85,14 @@ export class VolcengineAdapter implements VideoAdapter {
             // Build content array (multimodal format)
             const content: VolcengineContent[] = [];
 
-            // Add text prompt
+            // Add text prompt with duration suffix (Volcengine uses --dur N format)
+            const duration = parameters.duration || 5;
+            const promptWithDuration = `${inputs.positivePrompt} --dur ${duration}`;
+            console.log(`[VolcengineAdapter] Prompt with duration suffix: ${promptWithDuration.substring(0, 100)}...`);
+
             content.push({
                 type: 'text',
-                text: inputs.positivePrompt,
+                text: promptWithDuration,
             });
 
             // Add start frame image
@@ -105,23 +109,33 @@ export class VolcengineAdapter implements VideoAdapter {
                 role: 'first_frame',
             });
 
-            // Add end frame image if provided
-            if (inputs.endImage) {
+            // Add end frame image if provided AND model supports it
+            // Note: Only pro-fast model does NOT support last_frame constraint
+            // Supported: 1-5-pro, 1-0-pro, 1-0-lite-i2v
+            const modelName = this.getModelName(parameters.model);
+            const supportsLastFrame = !modelName.includes('pro-fast');
+
+            if (inputs.endImage && supportsLastFrame) {
                 const endImageUrl = await this.prepareImageUrl(inputs.endImage);
                 if (endImageUrl) {
+                    console.log(`[VolcengineAdapter] Using end frame constraint: ${endImageUrl.substring(0, 60)}...`);
                     content.push({
                         type: 'image_url',
                         image_url: { url: endImageUrl },
                         role: 'last_frame',
                     });
                 }
+            } else if (inputs.endImage) {
+                console.log(`[VolcengineAdapter] Model ${modelName} does not support last_frame, skipping end frame constraint`);
+            } else {
+                console.log(`[VolcengineAdapter] No end frame constraint provided`);
             }
 
-            // Build request body
-            const modelName = this.getModelName(parameters.model);
+            // Build request body (duration is already embedded in prompt text as --dur N)
             const requestBody: VolcengineCreateRequest = {
                 model: modelName,
                 content,
+                // Note: duration is now embedded in the prompt text as --dur N
             };
 
             // Only add generate_audio for 1.5-pro model
@@ -131,6 +145,16 @@ export class VolcengineAdapter implements VideoAdapter {
 
             console.log('[VolcengineAdapter] Creating task with model:', requestBody.model);
             console.log('[VolcengineAdapter] Prompt:', (inputs.positivePrompt || '').substring(0, 100));
+            // Log request body with truncated image data to avoid terminal spam
+            const logSafeBody = {
+                ...requestBody,
+                content: requestBody.content.map(c =>
+                    c.type === 'image_url'
+                        ? { ...c, image_url: { url: c.image_url?.url?.substring(0, 60) + '...[truncated]' } }
+                        : c
+                )
+            };
+            console.log('[VolcengineAdapter] Request body:', JSON.stringify(logSafeBody, null, 2));
 
             // Submit task
             const response = await fetch(`${this.baseUrl}/api/v3/contents/generations/tasks`, {
@@ -239,10 +263,10 @@ export class VolcengineAdapter implements VideoAdapter {
     getCapabilities(): AdapterCapabilities {
         return {
             supportsKeyframeConstraint: true, // Volcengine supports start/end frame
-            maxDuration: 10,
-            minDuration: 2,
+            maxDuration: 12, // 1-5-pro supports 4-12 seconds
+            minDuration: 4,  // 1-5-pro minimum is 4 seconds
             asyncGeneration: true, // Volcengine is async
-            resolutions: ['720p', '1080p'],
+            resolutions: ['480p', '720p'], // 1-5-pro supports 480p and 720p
         };
     }
 
@@ -253,11 +277,18 @@ export class VolcengineAdapter implements VideoAdapter {
     private getModelName(model: string): string {
         // Map our model names to Volcengine model IDs
         switch (model) {
+            case 'volcengine-seedance-1-5-pro':
+                return 'doubao-seedance-1-5-pro-251215';  // Latest, supports audio + last_frame
+            case 'volcengine-seedance-1-0-pro':
+                return 'doubao-seedance-1-0-pro-250528';  // High quality, supports last_frame
+            case 'volcengine-seedance-pro-fast':
             case 'volcengine-seedance-pro':
-                return 'doubao-seedance-1-0-pro-fast-251015';  // Fast model
+                return 'doubao-seedance-1-0-pro-fast-251015';  // Fast, no last_frame
+            case 'volcengine-seedance-lite':
+                return 'doubao-seedance-1-0-lite-i2v-250428';  // Lite, supports last_frame
             case 'volcengine-seedance':
             default:
-                return 'doubao-seedance-1-0-pro-fast-251015';
+                return 'doubao-seedance-1-5-pro-251215';  // Default to latest
         }
     }
 
@@ -298,4 +329,9 @@ export class VolcengineAdapter implements VideoAdapter {
 // =============================================================================
 
 registerAdapter('volcengine-seedance', () => new VolcengineAdapter());
+registerAdapter('volcengine-seedance-1-5-pro', () => new VolcengineAdapter());
+registerAdapter('volcengine-seedance-1-0-pro', () => new VolcengineAdapter());
+registerAdapter('volcengine-seedance-pro-fast', () => new VolcengineAdapter());
 registerAdapter('volcengine-seedance-pro', () => new VolcengineAdapter());
+registerAdapter('volcengine-seedance-lite', () => new VolcengineAdapter());
+

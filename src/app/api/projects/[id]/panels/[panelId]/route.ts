@@ -8,6 +8,7 @@ import {
     notFoundResponse,
     noContentResponse,
 } from "@/lib/apiUtils";
+import { resequencePanelOrders } from "@/lib/panelUtils";
 
 
 
@@ -36,6 +37,7 @@ const updatePanelSchema = z.object({
     cameraMotion: z.string().optional().nullable(),
     transitionType: z.string().optional().nullable(),
     bgmMood: z.string().optional().nullable(),
+    endImageUrl: z.string().optional().nullable(),
     // Sound Design
     soundDesignSpec: z.string().optional().nullable(),
     // Timeline Control (PRD 6.2)
@@ -126,6 +128,8 @@ export async function DELETE(
         await prisma.panel.deleteMany({
             where: { id: panelId, projectId },
         });
+
+        await resequencePanelOrders(projectId);
 
         return noContentResponse();
     } catch (error) {

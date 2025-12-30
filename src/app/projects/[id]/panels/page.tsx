@@ -16,7 +16,7 @@ import { Loader2, LayoutGrid } from "lucide-react";
 
 import type { Project, Panel } from "@/types/project";
 import { useSocket } from "@/hooks/useSocket";
-import type { PanelUpdatePayload, BatchProgressPayload } from "@/types/socket";
+import type { PanelUpdatePayload, BatchProgressPayload, TaskUpdatePayload } from "@/types/socket";
 import {
     usePanelEditor,
     usePanelGeneration,
@@ -42,6 +42,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
     const [panels, setPanels] = useState<Panel[]>([]);
     const [originalPanels, setOriginalPanels] = useState<Panel[]>([]);
     const [selectedPanelIndex, setSelectedPanelIndex] = useState(0);
+    const [previewImageUrl, setPreviewImageUrl] = useState<string | null>(null);
     const [taskLastUpdate, setTaskLastUpdate] = useState<number>(0);
 
     // Refs
@@ -62,6 +63,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
         handleSavePanel,
         handleDeletePanel,
         handleReorderPanels,
+        handleInsertPanelFromImage,
     } = usePanelEditor({
         projectId,
         panels,
@@ -102,12 +104,14 @@ export default function PanelsPage({ params }: PanelsPageProps) {
         videoConfigs,
         generatingVideoPanel,
         isAnalyzingVideo,
+        isGeneratingEndFrame,
         showVideoConfigDialog,
         setShowVideoConfigDialog,
         videoConfigsResult,
         isApplyingVideoConfigs,
         initializeConfigs,
         handleGenerateVideo,
+        handleGenerateEndFrame,
         handleVideoConfigChange,
         handleSmartVideoAdjust,
         handleApplyVideoConfigs,
@@ -165,6 +169,10 @@ export default function PanelsPage({ params }: PanelsPageProps) {
     }, [selectedPanelIndex]);
 
     useEffect(() => {
+        setPreviewImageUrl(null);
+    }, [selectedPanel?.id]);
+
+    useEffect(() => {
         toastRef.current = toast;
     }, [toast]);
 
@@ -207,6 +215,9 @@ export default function PanelsPage({ params }: PanelsPageProps) {
         panelsRef.current = panels;
     }, [panels]);
 
+    // Track task progress for long-running tasks (like video chains)
+    const [taskProgressMap, setTaskProgressMap] = useState<Record<string, number>>({});
+
     // WebSocket handlers for real-time panel updates
     const handlePanelUpdate = useCallback((payload: PanelUpdatePayload) => {
         setPanels(prev => prev.map(panel =>
@@ -234,6 +245,15 @@ export default function PanelsPage({ params }: PanelsPageProps) {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [isGenerating]);
 
+    const handleTaskUpdate = useCallback((payload: TaskUpdatePayload) => {
+        if (payload.panelId && payload.progress !== undefined) {
+            setTaskProgressMap(prev => ({
+                ...prev,
+                [payload.panelId!]: payload.progress!
+            }));
+        }
+    }, []);
+
     const handleBatchProgress = useCallback((payload: BatchProgressPayload) => {
         setBatchProgress({
             current: payload.current,
@@ -250,6 +270,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
     const { isConnected: isSocketConnected } = useSocket({
         projectId,
         onPanelUpdate: handlePanelUpdate,
+        onTaskUpdate: handleTaskUpdate,
         onBatchProgress: handleBatchProgress,
         enabled: true,
     });
@@ -384,14 +405,19 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                         onSmartVideoAdjust={handleSmartVideoAdjust}
                         onDeleteSelected={async () => {
                             if (!confirm(`确定要删除 ${selectedPanelIds.size} 个分镜吗？此操作无法撤销。`)) return;
-                            for (const panelId of selectedPanelIds) {
-                                try {
-                                    await fetch(`/api/projects/${projectId}/panels/${panelId}`, {
-                                        method: "DELETE",
-                                    });
-                                } catch (error) {
-                                    console.error(`Failed to delete panel ${panelId}:`, error);
+                            try {
+                                const res = await fetch(`/api/projects/${projectId}/panels/batch-delete`, {
+                                    method: "POST",
+                                    headers: { "Content-Type": "application/json" },
+                                    body: JSON.stringify({ panelIds: Array.from(selectedPanelIds) }),
+                                });
+                                if (!res.ok) {
+                                    throw new Error("批量删除分镜失败");
                                 }
+                            } catch (error) {
+                                console.error("Failed to batch delete panels:", error);
+                                toastRef.current.error("批量删除分镜失败");
+                                return;
                             }
                             toastRef.current.success(`已删除 ${selectedPanelIds.size} 个分镜`);
                             setSelectedPanelIds(new Set());
@@ -438,6 +464,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                         panelIndex={selectedPanelIndex}
                                         totalPanels={panels.length}
                                         aspectRatio={project?.aspectRatio}
+                                        previewImageUrl={previewImageUrl}
                                         isGenerating={isGenerating}
                                         regeneratingPanel={regeneratingPanel}
                                         isVideoPlaying={isVideoPlaying}
@@ -458,7 +485,8 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                         }}
                                         onSetVideoPlaying={setIsVideoPlaying}
                                         onGenerateAudio={handleGenerateAudio}
-                                        onGenerateVideo={() => handleGenerateVideo()}
+                                        onGenerateVideo={(model) => handleGenerateVideo(model)}
+                                        generationProgress={selectedPanel ? taskProgressMap[selectedPanel.id] : undefined}
                                         onPlayAudio={() => {
                                             if (!selectedPanel?.audioUrl) return;
                                             const audio = new Audio(selectedPanel.audioUrl);
@@ -499,7 +527,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                             </div>
 
                             {/* Right: Detail panel */}
-                            <div className="w-[420px] border-l bg-background flex flex-col shrink-0">
+                            <div className="w-[480px] border-l bg-background flex flex-col shrink-0">
                                 {selectedPanel && (
                                     <PanelDetailTabs
                                         panel={selectedPanel}
@@ -514,7 +542,14 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                         videoConfig={selectedVideoConfig}
                                         onVideoConfigChange={handleVideoConfigChange}
                                         onSmartVideoAdjust={handleSmartVideoAdjust}
+                                        onGenerateEndFrame={handleGenerateEndFrame}
                                         isAnalyzingVideo={isAnalyzingVideo}
+                                        isGeneratingEndFrame={isGeneratingEndFrame}
+                                        onPreviewImageChange={setPreviewImageUrl}
+                                        onInsertPanel={(imageUrl) => {
+                                            if (!selectedPanel) return;
+                                            handleInsertPanelFromImage(imageUrl, selectedPanel.order + 1, selectedPanel.id);
+                                        }}
                                     />
                                 )}
                             </div>

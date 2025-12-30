@@ -40,6 +40,8 @@ interface PanelPreviewCardProps {
     isRegeneratingImage?: boolean;
     onDeletePanel?: () => Promise<void>;
     isDeletingPanel?: boolean;
+    generationProgress?: number;
+    previewImageUrl?: string | null;
 }
 
 export function PanelPreviewCard({
@@ -53,6 +55,8 @@ export function PanelPreviewCard({
     generatingAudioPanel,
     generatingVideoPanel,
     selectedGenerationModel,
+    generationProgress,
+    previewImageUrl = null,
     onPrevPanel,
     onNextPanel,
     onSetVideoPlaying,
@@ -71,6 +75,9 @@ export function PanelPreviewCard({
     const hasImage = !!panel?.imageUrl;
     const hasAudio = !!panel?.audioUrl;
     const hasVideo = !!panel?.videoUrl;
+    const displayImageUrl = previewImageUrl || panel?.imageUrl;
+    const hasDisplayImage = !!displayImageUrl;
+    const isEndFramePreview = !!previewImageUrl;
     const normalizedAspectRatio = aspectRatio?.includes(":") ? aspectRatio.replace(":", "/") : aspectRatio;
     const previewAspectRatio = normalizedAspectRatio || "16/9";
 
@@ -112,7 +119,7 @@ export function PanelPreviewCard({
 
     return (
         <div ref={containerRef} className="relative w-full h-full flex items-center justify-center">
-            {panel.imageUrl ? (
+            {hasDisplayImage ? (
                 <div
                     className="relative w-full max-w-full max-h-full bg-black"
                     style={{ aspectRatio: previewAspectRatio }}
@@ -137,13 +144,23 @@ export function PanelPreviewCard({
                     ) : (
                         <>
                             <Image
-                                src={panel.imageUrl}
-                                alt={`Panel ${panelIndex + 1} `}
+                                src={displayImageUrl}
+                                alt={`Panel ${panel.order + 1} `}
                                 fill
                                 className="object-contain object-bottom"
                                 sizes="(max-width: 768px) 100vw, 60vw"
                                 priority
                             />
+                            {isEndFramePreview && (
+                                <div className="absolute bottom-2 left-2 z-10">
+                                    <Badge
+                                        variant="secondary"
+                                        className="bg-black/80 text-white border-white/20 hover:bg-black/80 hover:text-white"
+                                    >
+                                        预览：结束帧
+                                    </Badge>
+                                </div>
+                            )}
                             {/* Regenerating overlay */}
                             {regeneratingPanel === panel.id && (
                                 <div className="absolute inset-0 bg-background/50 backdrop-blur-sm flex items-center justify-center">
@@ -178,7 +195,7 @@ export function PanelPreviewCard({
                         className="bg-black/80 text-white border-white/20 hover:bg-black/80 hover:text-white"
                         title="分镜编号"
                     >
-                        #{panelIndex + 1}
+                        #{panel.order + 1}
                     </Badge>
                     <Badge
                         variant="secondary"
@@ -330,48 +347,58 @@ export function PanelPreviewCard({
                             <div className="h-4 w-[1px] bg-white/20 mx-1" />
 
                             {/* Indication of current model */}
-                            {selectedGenerationModel === 'volcengine-seedance-pro' && (
+                            {selectedGenerationModel.startsWith('volcengine') && (
                                 <div className="flex items-center gap-1 text-[10px] text-white/70 px-2 py-1 bg-white/10 rounded">
                                     <Sparkles className="h-3 w-3 text-purple-400" />
                                     <span>AI</span>
                                 </div>
                             )}
 
-                            <Button
-                                variant="ghost"
-                                size="icon"
-                                className="h-8 w-8 rounded-full text-white/70 hover:bg-white/20 hover:text-white"
+                            {/* Progress Ring / Percentage for Chain Task */}
+                            {generatingVideoPanel === panel.id && generationProgress !== undefined && generationProgress > 0 && (
+                                <div className="absolute -bottom-2 w-full text-center">
+                                    <span className="text-[9px] text-white/80 font-mono">{generationProgress}%</span>
+                                </div>
+                            )}
+
+                            <button
+                                className="p-2 rounded-full hover:bg-white/10 transition-colors"
                                 onClick={() => onGenerateVideo(selectedGenerationModel)}
                                 disabled={generatingVideoPanel === panel.id || isGenerating}
-                                title={`重新生成视频(${selectedGenerationModel === 'volcengine-seedance-pro' ? 'AI' : '动效'})`}
+                                title={`重新生成视频(${selectedGenerationModel.startsWith('volcengine') ? 'AI' : '动效'})${generationProgress ? ` ${generationProgress}%` : ''}`}
                             >
                                 {generatingVideoPanel === panel.id ? (
-                                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                    <div className="relative">
+                                        <Loader2 className="h-3.5 w-3.5 animate-spin text-white" />
+                                    </div>
                                 ) : (
-                                    <RotateCcw className="h-3.5 w-3.5" />
+                                    <RotateCcw className="h-3.5 w-3.5 text-white" />
                                 )}
-                            </Button>
+                            </button>
                         </div>
                     ) : (
-                        <div className="flex items-center">
+                        <div className="flex items-center relative">
                             <Button
                                 variant="ghost"
                                 size="sm"
                                 className="h-8 rounded-full px-3 text-white hover:bg-white/20 hover:text-white gap-1.5 font-normal"
                                 onClick={() => onGenerateVideo(selectedGenerationModel)}
                                 disabled={generatingVideoPanel === panel.id || isGenerating}
-                                title="生成视频"
+                                title={`生成视频(${selectedGenerationModel.startsWith('volcengine') ? 'AI' : '动效'})${generationProgress ? ` ${generationProgress}%` : ''}`}
                             >
                                 {generatingVideoPanel === panel.id ? (
                                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
                                 ) : (
                                     <Video className="h-3.5 w-3.5" />
                                 )}
-                                生成视频
+                                {generatingVideoPanel === panel.id && generationProgress !== undefined && generationProgress > 0
+                                    ? `生成中 ${generationProgress}%`
+                                    : "生成视频"
+                                }
                             </Button>
 
                             {/* Indication if AI Model (optional, or just keep simple) */}
-                            {selectedGenerationModel === 'volcengine-seedance-pro' && (
+                            {selectedGenerationModel.startsWith('volcengine') && (
                                 <div className="absolute right-[-24px] top-1/2 -translate-y-1/2">
                                     <Sparkles className="h-3 w-3 text-purple-400 opacity-70" />
                                 </div>

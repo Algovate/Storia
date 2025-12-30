@@ -6,6 +6,7 @@ import { buildBGMPrompt } from "@/lib/sunoPromptBuilder";
 import { extractProjectAudioStyle } from "@/lib/sunoPromptBuilder";
 import { getBPMRangeForMood } from "@/lib/soundDesign";
 import { AsyncTaskType } from "@prisma/client";
+import { emitTaskUpdate } from "@/lib/socket";
 
 // Helper: Parse bgmConfig from project
 function parseBGMConfig(config: string | null): ProjectBGMConfig | null {
@@ -215,7 +216,7 @@ export async function POST(
         const taskId = results[0].id;
 
         // Create async task for tracking
-        await prisma.asyncTask.create({
+        const asyncTask = await prisma.asyncTask.create({
             data: {
                 projectId,
                 type: AsyncTaskType.BGM_GENERATION,
@@ -228,6 +229,14 @@ export async function POST(
                     projectLevel: true,
                 }),
             },
+        });
+
+        emitTaskUpdate({
+            taskId: asyncTask.id,
+            projectId,
+            panelId: null,
+            status: asyncTask.status,
+            progress: asyncTask.progress ?? undefined,
         });
 
         // Update project BGM config

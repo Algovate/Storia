@@ -160,6 +160,50 @@ export function usePanelEditor({
         }
     }, [projectId, selectedPanel?.id, setPanels, setOriginalPanels, setSelectedPanelIndex]);
 
+    // Insert new panel from image (typically using previous panel's end frame as new panel's start frame)
+    const handleInsertPanelFromImage = useCallback(async (imageUrl: string, targetOrder: number, sourcePanelId?: string) => {
+        try {
+            // Find current scene ID from neighboring panels
+            const prevPanel = panels.find(p => p.order === targetOrder - 1);
+            const nextPanel = panels.find(p => p.order === targetOrder);
+            const sceneId = prevPanel?.sceneId || nextPanel?.sceneId;
+
+            const res = await fetch(`/api/projects/${projectId}/panels`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    sceneId,
+                    order: targetOrder,
+                    imageUrl,
+                    action: "Continued Shot",
+                    sourcePanelId, // Copy attributes from source panel
+                }),
+            });
+
+            if (!res.ok) throw new Error("创建新分镜失败");
+
+            const newPanel = await res.json();
+            toastRef.current.success("已创建新分镜");
+
+            // Refresh all panels to get correct orders
+            const projectRes = await fetch(`/api/projects/${projectId}`);
+            if (projectRes.ok) {
+                const projectData = await projectRes.json();
+                setPanels(projectData.panels || []);
+                setOriginalPanels(JSON.parse(JSON.stringify(projectData.panels || [])));
+
+                // Select the new panel
+                const newIndex = (projectData.panels || []).findIndex((p: Panel) => p.id === newPanel.id);
+                if (newIndex >= 0) setSelectedPanelIndex(newIndex);
+            }
+
+        } catch (error) {
+            console.error("Insert panel error:", error);
+            toastRef.current.error("创建新分镜失败");
+        }
+    }, [projectId, panels, setPanels, setOriginalPanels, setSelectedPanelIndex]);
+
+
     return {
         // State
         savingPanel,
@@ -171,5 +215,6 @@ export function usePanelEditor({
         handleSavePanel,
         handleDeletePanel,
         handleReorderPanels,
+        handleInsertPanelFromImage,
     };
 }

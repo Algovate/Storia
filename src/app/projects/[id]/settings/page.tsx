@@ -23,10 +23,24 @@ const VIDEO_MODELS = [
     },
     {
         value: "volcengine-seedance",
-        label: "AI视频",
-        badge: "Volcengine",
-        description: "高品质AI生成，画面更流畅自然",
+        label: "AI视频 1.5 Pro",
+        badge: "推荐",
+        description: "最高品质，支持首尾帧约束和音画同生",
         icon: Sparkles,
+    },
+    {
+        value: "volcengine-seedance-1-0-pro",
+        label: "AI视频 1.0 Pro",
+        badge: "高质量",
+        description: "高品质生成，支持首尾帧约束，最高1080p",
+        icon: Sparkles,
+    },
+    {
+        value: "volcengine-seedance-pro-fast",
+        label: "AI视频 1.0 Fast",
+        badge: "快速",
+        description: "快速生成，不支持首尾帧约束",
+        icon: Zap,
     },
 ];
 

@@ -257,3 +257,60 @@ Character: ${characterDescription}`;
 
     return imageResult;
 }
+
+export async function generateEndFrameImage(
+    startFrameData: string,
+    action: string,
+    cameraMotion: string | null,
+    characterDescription: string,
+    comicMode?: string,
+    imageStyle?: string | null,
+    aspectRatio?: string
+): Promise<ImageGenerationResult> {
+    const motionPromptMap: Record<string, string> = {
+        "zoom_in": "The camera calculates a zoom in. The subject should appear slightly closer/larger.",
+        "zoom_out": "The camera calculates a zoom out. The subject should appear slightly further/smaller.",
+        "pan_left": "The camera pans left. The scene shifts slightly to the right.",
+        "pan_right": "The camera pans right. The scene shifts slightly to the left.",
+        "shake": "Dynamic camera shake. The angle might be slightly askew implies movement.",
+        "static": "Static shot. Very subtle movement or change in expression.",
+    };
+
+    let prompt = `Generate the END FRAME for a motion interpolation.
+Reference Image: Start Frame (Provided)
+Action Context: ${action}
+Camera Movement: ${cameraMotion ? motionPromptMap[cameraMotion] || cameraMotion : "Subtle movement"}
+
+Character: ${characterDescription}
+
+Requirements:
+- MUST match the Start Frame's style, composition, and character details EXACTLY.
+- Represents the state AFTER the camera movement/action is complete.
+- This image will be used as the last keyframe for video generation.
+- High consistency is critical.`;
+
+    if (imageStyle) {
+        prompt += `\nStyle: ${imageStyle}`;
+    }
+
+    const images = [{ data: startFrameData, mimeType: "image/png" }];
+    const contents = buildContentArray(prompt, images);
+
+    const aspect = aspectRatio || IMAGE_GENERATION_CONFIG.aspectRatio;
+
+    const response = await genAI.models.generateContent({
+        model: MODEL_CONFIG.imageGeneration,
+        contents,
+        config: {
+            responseModalities: ["Text", "Image"],
+            imageConfig: { aspectRatio: aspect },
+        },
+    });
+
+    const imageResult = extractImageFromResponse(response);
+    if (!imageResult) {
+        throw new Error("No image generated for end frame");
+    }
+
+    return imageResult;
+}
