@@ -1,6 +1,6 @@
 import path from "path";
 import fs from "fs";
-import ffmpeg from "fluent-ffmpeg";
+import ffmpeg, { FfmpegCommand } from "fluent-ffmpeg";
 import { PanelData, ProjectBGMConfig } from "@/types/project";
 import { generateMixedAudioTrack, ProjectBGMOptions } from "@/lib/audio/audioMixer";
 import prisma from "@/lib/db";
@@ -11,14 +11,261 @@ import {
 } from "./videoStitcherUtils";
 
 // ============================================================================
-// Video Utility Functions
+// Constants
+// ============================================================================
+
+const SCALE_FILTER = "scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2,setsar=1";
+
+const BASE_VIDEO_OPTIONS = [
+    '-c:v', 'libx264',
+    '-preset', 'medium',
+    '-crf', '23',
+    '-movflags', '+faststart',
+    '-pix_fmt', 'yuv420p',
+];
+
+const AUDIO_CODEC_OPTIONS = [
+    '-c:a', 'aac',
+    '-b:a', '192k',
+];
+
+// ============================================================================
+// Helper Functions
+// ============================================================================
+
+/**
+ * Fetch project BGM configuration from database
+ */
+async function fetchProjectBGMConfig(projectId: string): Promise<ProjectBGMOptions | undefined> {
+    const project = await prisma.project.findUnique({
+        where: { id: projectId },
+        select: { bgmConfig: true },
+    });
+
+    if (!project?.bgmConfig) return undefined;
+
+    try {
+        const bgmConfig = JSON.parse(project.bgmConfig) as ProjectBGMConfig;
+
+        if (!bgmConfig.enabled || !bgmConfig.trackId) return undefined;
+
+        const bgmTask = await prisma.asyncTask.findFirst({
+            where: {
+                externalId: bgmConfig.trackId,
+                status: 'SUCCEEDED',
+            },
+            select: { resultUrl: true },
+        });
+
+        if (bgmTask?.resultUrl) {
+            console.log(`[Stitch] Using project BGM: ${bgmTask.resultUrl}`);
+            return {
+                config: bgmConfig,
+                audioUrl: bgmTask.resultUrl,
+            };
+        }
+
+        console.warn(`[Stitch] Project BGM trackId ${bgmConfig.trackId} not found or not ready`);
+        return undefined;
+    } catch (parseErr) {
+        console.warn('[Stitch] Failed to parse bgmConfig:', parseErr);
+        return undefined;
+    }
+}
+
+interface FilterBuildResult {
+    filterComplexStr: string;
+    hasAudio: boolean;
+}
+
+/**
+ * Build video scale filters for all inputs
+ */
+function buildVideoFilters(inputCount: number): { filterParts: string[]; videoNodes: string[] } {
+    const filterParts: string[] = [];
+    const videoNodes: string[] = [];
+
+    for (let i = 0; i < inputCount; i++) {
+        filterParts.push(`[${i}:v]${SCALE_FILTER}[v${i}]`);
+        videoNodes.push(`[v${i}]`);
+    }
+
+    return { filterParts, videoNodes };
+}
+
+/**
+ * Build audio filters based on per-input audio availability
+ */
+function buildAudioFilters(
+    audioPerInput: boolean[],
+    filterParts: string[],
+    videoNodes: string[]
+): FilterBuildResult {
+    const anyHasAudio = audioPerInput.some(Boolean);
+
+    if (!anyHasAudio) {
+        // No input audio - only concat video
+        filterParts.push(`${videoNodes.join('')}concat=n=${audioPerInput.length}:v=1:a=0[v_out]`);
+        return {
+            filterComplexStr: filterParts.join(';'),
+            hasAudio: false,
+        };
+    }
+
+    // Build audio node filters
+    const audioNodes: string[] = [];
+    audioPerInput.forEach((hasAudio, index) => {
+        if (hasAudio) {
+            filterParts.push(`[${index}:a]anull[a${index}]`);
+        } else {
+            filterParts.push(`anullsrc=r=44100:cl=stereo[a${index}]`);
+            console.log(`[Stitch] Input ${index} has no audio, generating silent track`);
+        }
+        audioNodes.push(`[a${index}]`);
+    });
+
+    // Build interleaved concat: [v0][a0][v1][a1]...[vN][aN]concat=n=N:v=1:a=1
+    const interleavedNodes: string[] = [];
+    for (let i = 0; i < audioPerInput.length; i++) {
+        interleavedNodes.push(videoNodes[i]);
+        interleavedNodes.push(audioNodes[i]);
+    }
+    filterParts.push(`${interleavedNodes.join('')}concat=n=${audioPerInput.length}:v=1:a=1[v_out][a_out]`);
+
+    return {
+        filterComplexStr: filterParts.join(';'),
+        hasAudio: true,
+    };
+}
+
+interface AudioOutputConfig {
+    filterComplexStr: string;
+    outputOptions: string[];
+    needsAudioInput: boolean;
+    logMessage: string;
+}
+
+/**
+ * Configure output options based on audio availability
+ */
+function configureAudioOutput(
+    hasInputAudio: boolean,
+    mixedAudioPath: string | null,
+    filterComplexStr: string,
+    validInputCount: number
+): AudioOutputConfig {
+    const mixedAudioExists = mixedAudioPath && fs.existsSync(mixedAudioPath);
+
+    // Case 1: Mix original video audio with additional audio (BGM/SFX)
+    if (hasInputAudio && mixedAudioExists) {
+        const mixedAudioIndex = validInputCount;
+        const finalFilter = `${filterComplexStr};[a_out][${mixedAudioIndex}:a]amix=inputs=2:duration=longest:dropout_transition=0[a_final]`;
+
+        return {
+            filterComplexStr: finalFilter,
+            outputOptions: [
+                '-filter_complex', finalFilter,
+                ...BASE_VIDEO_OPTIONS,
+                '-map', '[v_out]',
+                '-map', '[a_final]',
+                ...AUDIO_CODEC_OPTIONS,
+                '-shortest'
+            ],
+            needsAudioInput: true,
+            logMessage: "[Stitch] Mixing original video audio with BGM/SFX audio",
+        };
+    }
+
+    // Case 2: Use original video audio tracks only
+    if (hasInputAudio) {
+        return {
+            filterComplexStr,
+            outputOptions: [
+                '-filter_complex', filterComplexStr,
+                ...BASE_VIDEO_OPTIONS,
+                '-map', '[v_out]',
+                '-map', '[a_out]',
+                ...AUDIO_CODEC_OPTIONS,
+            ],
+            needsAudioInput: false,
+            logMessage: "[Stitch] Using original video audio tracks only",
+        };
+    }
+
+    // Case 3: Use mixed audio only (no original video audio)
+    if (mixedAudioExists) {
+        return {
+            filterComplexStr,
+            outputOptions: [
+                '-filter_complex', filterComplexStr,
+                ...BASE_VIDEO_OPTIONS,
+                '-map', '[v_out]',
+                `-map`, `${validInputCount}:a`,
+                ...AUDIO_CODEC_OPTIONS,
+                '-shortest'
+            ],
+            needsAudioInput: true,
+            logMessage: "[Stitch] Using mixed audio only (no original video audio)",
+        };
+    }
+
+    // Case 4: No audio available
+    return {
+        filterComplexStr,
+        outputOptions: [
+            '-filter_complex', filterComplexStr,
+            ...BASE_VIDEO_OPTIONS,
+            '-map', '[v_out]'
+        ],
+        needsAudioInput: false,
+        logMessage: "[Stitch] No audio available, outputting video only.",
+    };
+}
+
+/**
+ * Execute FFmpeg command with proper event handling
+ */
+function executeFfmpegCommand(
+    cmd: FfmpegCommand,
+    outputPath: string,
+    tempFiles: string[],
+    mixedAudioPath: string | null
+): Promise<void> {
+    return new Promise((resolve, reject) => {
+        cmd.output(outputPath)
+            .on('start', (commandLine) => {
+                console.log('[Stitch] Executing Ffmpeg command:', commandLine);
+            })
+            .on('error', (err, _stdout, stderr) => {
+                console.error('[Stitch] Error:', err.message);
+                console.error('[Stitch] Ffmpeg stderr:', stderr);
+                cleanupTempFiles(tempFiles);
+                if (mixedAudioPath && fs.existsSync(mixedAudioPath)) {
+                    cleanupTempFiles([mixedAudioPath]);
+                }
+                reject(err);
+            })
+            .on('end', () => {
+                console.log('[Stitch] Video created successfully:', outputPath);
+                if (mixedAudioPath && fs.existsSync(mixedAudioPath)) {
+                    try { fs.unlinkSync(mixedAudioPath); } catch { /* ignore */ }
+                }
+                resolve();
+            })
+            .run();
+    });
+}
+
+// ============================================================================
+// Main Export Functions
 // ============================================================================
 
 /**
  * Stitch multiple videos into one with complex audio mixing (Speech + BGM + SFX)
  * @param videoUrls List of panel video URLs
  * @param outputPath Destination file path
- * @param renderSpec Optional RenderSpec to drive audio mixing (if null, falls back to simple stitch)
+ * @param projectId Optional project ID for BGM/SFX mixing
+ * @param panels Optional panel data for audio timing
  */
 export async function stitchVideo(
     videoUrls: string[],
@@ -27,224 +274,55 @@ export async function stitchVideo(
     panels?: PanelData[]
 ): Promise<{ downloadedVideos: Array<{ panelId: string; localPath: string }> }> {
     const downloadedVideos: Array<{ panelId: string; localPath: string }> = [];
+    const workDir = path.dirname(outputPath);
 
-    return new Promise(async (resolve, reject) => {
-        // Create a temp work dir for mixing artifacts
-        const workDir = path.dirname(outputPath);
+    // Ensure the work directory exists
+    if (!fs.existsSync(workDir)) {
+        fs.mkdirSync(workDir, { recursive: true });
+    }
 
-        // Ensure the work directory exists
-        if (!fs.existsSync(workDir)) {
-            fs.mkdirSync(workDir, { recursive: true });
-        }
+    // 1. Prepare video input files
+    const { validInputs, tempFiles, downloadedVideos: prepDownloaded } =
+        await prepareVideoInputs(videoUrls, projectId, panels, workDir);
 
-        let tempFiles: string[] = [];
+    downloadedVideos.push(...prepDownloaded);
 
+    // 2. Generate Mixed Audio Track (if project context exists)
+    let mixedAudioPath: string | null = null;
+    if (projectId && panels) {
         try {
-            // 1. Prepare video input files
-            const { validInputs, tempFiles: tempFilesFromPrep, downloadedVideos: prepDownloaded } =
-                await prepareVideoInputs(videoUrls, projectId, panels, workDir);
-
-            tempFiles = tempFilesFromPrep;
-            downloadedVideos.push(...prepDownloaded);
-
-            const cmd = ffmpeg();
-            validInputs.forEach(url => cmd.input(url));
-
-            // 3. Generate Mixed Audio Track (if project context exists)
-            // Restore high robustness global mixing
-            let mixedAudioPath: string | null = null;
-            if (projectId && panels) {
-                try {
-                    // Fetch project BGM config
-                    let projectBGM: ProjectBGMOptions | undefined;
-
-                    const project = await prisma.project.findUnique({
-                        where: { id: projectId },
-                        select: { bgmConfig: true },
-                    });
-
-                    if (project?.bgmConfig) {
-                        try {
-                            const bgmConfig = JSON.parse(project.bgmConfig) as ProjectBGMConfig;
-
-                            if (bgmConfig.enabled && bgmConfig.trackId) {
-                                // Find the audio URL from AsyncTask
-                                const bgmTask = await prisma.asyncTask.findFirst({
-                                    where: {
-                                        externalId: bgmConfig.trackId,
-                                        status: 'SUCCEEDED',
-                                    },
-                                    select: { resultUrl: true },
-                                });
-
-                                if (bgmTask?.resultUrl) {
-                                    projectBGM = {
-                                        config: bgmConfig,
-                                        audioUrl: bgmTask.resultUrl,
-                                    };
-                                    console.log(`[Stitch] Using project BGM: ${bgmTask.resultUrl}`);
-                                } else {
-                                    console.warn(`[Stitch] Project BGM trackId ${bgmConfig.trackId} not found or not ready`);
-                                }
-                            }
-                        } catch (parseErr) {
-                            console.warn('[Stitch] Failed to parse bgmConfig:', parseErr);
-                        }
-                    }
-
-                    mixedAudioPath = await generateMixedAudioTrack(panels, projectId, workDir, projectBGM);
-                } catch (e) {
-                    console.error("[Stitch] Global mixing failed, falling back to concat:", e);
-                }
-            }
-
-            // 4. Build Complex Filter as a single string
-            // Using raw -filter_complex option instead of fluent-ffmpeg's complexFilter()
-            // to avoid filter graph re-parsing issues
-            const filterParts: string[] = [];
-            const videoNodes: string[] = [];
-
-            // Scale and SAR settings for standard 1080p
-            const scaleFilter = "scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2,setsar=1";
-
-            validInputs.forEach((_, index) => {
-                filterParts.push(`[${index}:v]${scaleFilter}[v${index}]`);
-                videoNodes.push(`[v${index}]`);
-            });
-
-            // 2. Check which input videos have audio streams (per-input check)
-            const audioPerInput = await checkVideoAudioPerInput(validInputs);
-            const anyHasAudio = audioPerInput.some(hasAudio => hasAudio);
-
-            // Build audio filters and concat
-            const audioNodes: string[] = [];
-            let filterComplexStr: string;
-
-            if (anyHasAudio) {
-                validInputs.forEach((_, index) => {
-                    if (audioPerInput[index]) {
-                        filterParts.push(`[${index}:a]anull[a${index}]`);
-                    } else {
-                        filterParts.push(`anullsrc=r=44100:cl=stereo[a${index}]`);
-                        console.log(`[Stitch] Input ${index} has no audio, generating silent track`);
-                    }
-                    audioNodes.push(`[a${index}]`);
-                });
-
-                // Build interleaved concat: [v0][a0][v1][a1]...[vN][aN]concat=n=N:v=1:a=1
-                const interleavedNodes: string[] = [];
-                for (let i = 0; i < validInputs.length; i++) {
-                    interleavedNodes.push(videoNodes[i]);
-                    interleavedNodes.push(audioNodes[i]);
-                }
-                filterParts.push(`${interleavedNodes.join('')}concat=n=${validInputs.length}:v=1:a=1[v_out][a_out]`);
-
-                // Join all filter parts with semicolons
-                filterComplexStr = filterParts.join(';');
-            } else {
-                // No input audio - only concat video
-                filterParts.push(`${videoNodes.join('')}concat=n=${validInputs.length}:v=1:a=0[v_out]`);
-                filterComplexStr = filterParts.join(';');
-            }
-
-            const hasInputAudio = anyHasAudio;
-
-            // 5. Handle Audio - build final output options
-            if (hasInputAudio && mixedAudioPath && fs.existsSync(mixedAudioPath)) {
-                // Mix original video audio with additional audio (BGM/SFX)
-                cmd.input(mixedAudioPath);
-                const mixedAudioIndex = validInputs.length;
-
-                // Add amix filter to final filter string
-                filterComplexStr += `;[a_out][${mixedAudioIndex}:a]amix=inputs=2:duration=longest:dropout_transition=0[a_final]`;
-
-                cmd.outputOptions([
-                    '-filter_complex', filterComplexStr,
-                    '-c:v', 'libx264',
-                    '-preset', 'medium',
-                    '-crf', '23',
-                    '-movflags', '+faststart',
-                    '-pix_fmt', 'yuv420p',
-                    '-map', '[v_out]',
-                    '-map', '[a_final]',
-                    '-c:a', 'aac',
-                    '-b:a', '192k',
-                    '-shortest'
-                ]);
-                console.log("[Stitch] Mixing original video audio with BGM/SFX audio");
-            } else {
-                // Handle audio output based on availability
-                if (hasInputAudio) {
-                    cmd.outputOptions([
-                        '-filter_complex', filterComplexStr,
-                        '-c:v', 'libx264',
-                        '-preset', 'medium',
-                        '-crf', '23',
-                        '-movflags', '+faststart',
-                        '-pix_fmt', 'yuv420p',
-                        '-map', '[v_out]',
-                        '-map', '[a_out]',
-                        '-c:a', 'aac',
-                        '-b:a', '192k'
-                    ]);
-                    console.log("[Stitch] Using original video audio tracks only");
-                } else if (mixedAudioPath && fs.existsSync(mixedAudioPath)) {
-                    cmd.input(mixedAudioPath);
-                    cmd.outputOptions([
-                        '-filter_complex', filterComplexStr,
-                        '-c:v', 'libx264',
-                        '-preset', 'medium',
-                        '-crf', '23',
-                        '-movflags', '+faststart',
-                        '-pix_fmt', 'yuv420p',
-                        '-map', '[v_out]',
-                        `-map`, `${validInputs.length}:a`,
-                        '-c:a', 'aac',
-                        '-b:a', '192k',
-                        '-shortest'
-                    ]);
-                    console.log("[Stitch] Using mixed audio only (no original video audio)");
-                } else {
-                    cmd.outputOptions([
-                        '-filter_complex', filterComplexStr,
-                        '-c:v', 'libx264',
-                        '-preset', 'medium',
-                        '-crf', '23',
-                        '-movflags', '+faststart',
-                        '-pix_fmt', 'yuv420p',
-                        '-map', '[v_out]'
-                    ]);
-                    console.warn("[Stitch] No audio available, outputting video only.");
-                }
-            }
-
-            cmd.output(outputPath)
-                .on('start', (commandLine) => {
-                    console.log('[Stitch] Executing Ffmpeg command:', commandLine);
-                })
-                .on('error', (err, stdout, stderr) => {
-                    console.error('[Stitch] Error:', err.message);
-                    console.error('[Stitch] Ffmpeg stderr:', stderr);
-                    // Cleanup temp files
-                    cleanupTempFiles(tempFiles);
-                    if (mixedAudioPath && fs.existsSync(mixedAudioPath)) {
-                        cleanupTempFiles([mixedAudioPath]);
-                    }
-                    reject(err);
-                })
-                .on('end', () => {
-                    console.log('[Stitch] Video created successfully:', outputPath);
-                    if (mixedAudioPath && fs.existsSync(mixedAudioPath)) {
-                        try { fs.unlinkSync(mixedAudioPath); } catch { }
-                    }
-                    resolve({ downloadedVideos });
-                })
-                .run();
-
-        } catch (error) {
-            reject(error);
+            const projectBGM = await fetchProjectBGMConfig(projectId);
+            mixedAudioPath = await generateMixedAudioTrack(panels, projectId, workDir, projectBGM);
+        } catch (e) {
+            console.error("[Stitch] Global mixing failed, falling back to concat:", e);
         }
-    });
+    }
+
+    // 3. Build FFmpeg command with inputs
+    const cmd = ffmpeg();
+    validInputs.forEach(url => cmd.input(url));
+
+    // 4. Build video filters
+    const { filterParts, videoNodes } = buildVideoFilters(validInputs.length);
+
+    // 5. Check audio availability and build audio filters
+    const audioPerInput = await checkVideoAudioPerInput(validInputs);
+    const { filterComplexStr, hasAudio } = buildAudioFilters(audioPerInput, filterParts, videoNodes);
+
+    // 6. Configure audio output options
+    const audioConfig = configureAudioOutput(hasAudio, mixedAudioPath, filterComplexStr, validInputs.length);
+
+    if (audioConfig.needsAudioInput && mixedAudioPath) {
+        cmd.input(mixedAudioPath);
+    }
+
+    cmd.outputOptions(audioConfig.outputOptions);
+    console.log(audioConfig.logMessage);
+
+    // 7. Execute FFmpeg command
+    await executeFfmpegCommand(cmd, outputPath, tempFiles, mixedAudioPath);
+
+    return { downloadedVideos };
 }
 
 /**
