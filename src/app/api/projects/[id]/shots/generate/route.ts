@@ -44,7 +44,12 @@ const generateShotSchema = z.object({
 /**
  * Transform Prisma Panel to PanelInput for Motion Planner
  */
-function toPanelInput(panel: Panel, model: string) {
+function toPanelInput(panel: Panel, model: string, projectConfig?: any) {
+    const soundSpec = panel.soundDesignSpec ? JSON.parse(panel.soundDesignSpec as string) : {};
+    const enableModelAudio = soundSpec.enableModelAudio !== undefined
+        ? soundSpec.enableModelAudio
+        : (projectConfig?.enableModelAudio ?? false);
+
     return {
         id: panel.id,
         action: panel.action || "",
@@ -55,6 +60,7 @@ function toPanelInput(panel: Panel, model: string) {
         videoDuration: panel.videoDuration || 4,
         videoModel: model,
         endImageUrl: panel.endImageUrl || null,
+        enableModelAudio,
     };
 }
 
@@ -159,6 +165,17 @@ export async function POST(
         // Get panel IDs to process
         const targetPanelIds = panelIds || (panelId ? [panelId] : []);
 
+        // Fetch project to get default config
+        const project = await prisma.project.findUnique({
+            where: { id: projectId },
+            select: { videoGenerationConfig: true }
+        });
+
+        // Parse project config if it exists
+        const projectVideoConfig = project?.videoGenerationConfig
+            ? JSON.parse(project.videoGenerationConfig as string)
+            : null;
+
         // Fetch panels with project validation
         const panels = await prisma.panel.findMany({
             where: {
@@ -200,7 +217,7 @@ export async function POST(
 
             try {
                 // Generate PanelInput first
-                const panelInput = toPanelInput(panel, selectedModel);
+                const panelInput = toPanelInput(panel, selectedModel, projectVideoConfig);
 
                 // Check transition type: only "fade", "dissolve", "wipe" imply a smooth morph into next panel
                 const isTransitionEnabled = ['fade', 'dissolve', 'wipe'].includes(panel.transitionType || 'cut');

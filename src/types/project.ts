@@ -16,6 +16,8 @@ export interface Project {
     consistencyProfile?: string | null; // JSON string
     fullMovieUrl?: string | null; // Pre-generated full movie
     bgmConfig?: ProjectBGMConfig | null; // Project-level BGM configuration
+    videoGenerationConfig?: ProjectVideoGenerationConfig | null; // Project-level video settings
+
     story?: Story | null;
     characters?: Character[];
     panels?: Panel[];
@@ -119,6 +121,10 @@ export interface ProjectBGMConfig {
     duckingEnabled: boolean;             // 是否启用 sidechain ducking
     duckingAmount: number;               // ducking 程度 0-1
 }
+
+export interface ProjectVideoGenerationConfig {
+    enableModelAudio?: boolean;
+}
 // Sound Design Types
 export interface SoundDesignSpec {
     // 角色音线配置（从 Character 继承，可覆盖）
@@ -140,6 +146,9 @@ export interface SoundDesignSpec {
 
     // BGM 规划
     bgm?: BGMPlan;
+
+    // Model Audio (Seedance 1.5 Pro)
+    enableModelAudio?: boolean;
 }
 
 export interface SoundEffectTrigger {

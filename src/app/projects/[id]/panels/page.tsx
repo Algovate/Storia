@@ -117,6 +117,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
         handleApplyVideoConfigs,
     } = useVideoConfig({
         projectId,
+        project,
         panels,
         setPanels,
         setOriginalPanels,
@@ -199,7 +200,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                 setOriginalPanels(JSON.parse(JSON.stringify(fetchedPanels)));
 
                 // Initialize video configs
-                initializeConfigs(fetchedPanels);
+                initializeConfigs(fetchedPanels, data.videoGenerationConfig);
             } catch {
                 toastRef.current.error("加载项目失败");
             } finally {

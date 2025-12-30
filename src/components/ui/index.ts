@@ -12,5 +12,6 @@ export { Label } from "./Label";
 export { Slider } from "./slider";
 export { Separator } from "./separator";
 export { ScrollArea, ScrollBar } from "./scroll-area";
+export { Switch } from "./switch";
 export { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from "./accordion";
 export { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "./dropdown-menu";

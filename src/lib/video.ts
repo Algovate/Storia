@@ -137,6 +137,17 @@ export async function mixAudioWithVideo(
         return videoUrl;
     }
 
+    // Check if input video has audio stream
+    const hasSourceAudio = await new Promise<boolean>((resolve) => {
+        ffmpeg.ffprobe(absoluteVideoPath, (err, metadata) => {
+            if (err) resolve(false);
+            else {
+                const audioStream = metadata.streams.find(s => s.codec_type === 'audio');
+                resolve(!!audioStream);
+            }
+        });
+    });
+
     return new Promise((resolve, reject) => {
         let command = ffmpeg(absoluteVideoPath);
 
@@ -147,9 +158,13 @@ export async function mixAudioWithVideo(
 
         // Construct complex filter
         const filterComplex: string[] = [];
-
-        // Audio mixing logic
         const mixInputs: string[] = [];
+
+        // Add source audio to mix if present
+        if (hasSourceAudio) {
+            // Source video is Input 0
+            mixInputs.push('[0:a]');
+        }
 
         validLayers.forEach((layer, index) => {
             // Input index starts at 1 (0 is video)
@@ -171,12 +186,20 @@ export async function mixAudioWithVideo(
         });
 
         // Mix all audio streams
+        // Note: If only source audio and no layers, we technically don't need amix, but it's fine.
         if (mixInputs.length > 1) {
             // duration=longest ensures we include all audio (e.g. BGM).
             // We'll rely on -shortest to trim the END of the video.
             filterComplex.push(`${mixInputs.join('')}amix=inputs=${mixInputs.length}:duration=longest[a_mixed]`);
-        } else {
+        } else if (mixInputs.length === 1) {
+            // Just pass the single audio stream through (e.g. source only, or single layer only)
             filterComplex.push(`${mixInputs[0]}anull[a_mixed]`);
+        } else {
+            // Should not happen as we check layers length check above, BUT if layers are empty and no source audio...
+            // The function top check handles layers=0.
+            // But if layers>0 but invalid?
+            // Safest is to create silent audio if nothing else.
+            filterComplex.push(`anullsrc=channel_layout=stereo:sample_rate=44100[a_mixed]`);
         }
 
         // Add pad filter to extend audio indefinitely with silence

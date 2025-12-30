@@ -1,6 +1,6 @@
 import { useState, useRef } from "react";
 import Image from "next/image";
-import { Button, Slider, Separator, Accordion, AccordionItem, AccordionTrigger, AccordionContent, Card, CardContent } from "@/components/ui";
+import { Button, Slider, Separator, Accordion, AccordionItem, AccordionTrigger, AccordionContent, Card, CardContent, Switch } from "@/components/ui";
 import { Video as VideoIcon, Clock, Wand2, Layers, Camera, Upload, X, Loader2, ArrowRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Panel } from "@/types/project";
@@ -10,12 +10,13 @@ interface VideoConfig {
     cameraMotion: string;
     transitionType: string;
     bgmMood: string;
+    enableModelAudio?: boolean;
 }
 
 interface VideoTabProps {
     panel: Panel;
     videoConfig?: VideoConfig;
-    onVideoConfigChange?: (field: string, value: string | number) => void;
+    onVideoConfigChange?: (field: string, value: string | number | boolean) => void;
     onSmartVideoAdjust?: (scope?: "audio" | "video" | "all") => Promise<void>;
     isAnalyzingVideo?: boolean;
     onEndFrameChange?: (url: string | null) => void; // New prop for end frame
@@ -300,6 +301,22 @@ export function VideoTab({
                     </AccordionContent>
                 </AccordionItem>
             </Accordion>
+
+            <Separator />
+
+            {/* Model Audio Toggle */}
+            <div className="flex items-center justify-between space-x-2">
+                <div className="flex flex-col space-y-1">
+                    <span className="text-sm font-medium leading-none">环境音效</span>
+                    <span className="text-[10px] text-muted-foreground">
+                        仅支持 Seedance 1.5 Pro 模型
+                    </span>
+                </div>
+                <Switch
+                    checked={videoConfig?.enableModelAudio || false}
+                    onCheckedChange={(checked) => onVideoConfigChange?.("enableModelAudio", checked)}
+                />
+            </div>
         </div >
     );
 }

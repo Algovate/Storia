@@ -36,7 +36,7 @@ interface PanelDetailTabsProps {
         transitionType: string;
         bgmMood: string;
     };
-    onVideoConfigChange?: (field: string, value: string | number) => void;
+    onVideoConfigChange?: (field: string, value: string | number | boolean) => void;
     // Smart video adjust
     onSmartVideoAdjust?: (scope?: "audio" | "video" | "all") => Promise<void>;
     onGenerateEndFrame?: () => void;

@@ -1,5 +1,5 @@
 import { useState, useCallback, useRef, useEffect } from "react";
-import type { Panel, SoundDesignSpec } from "@/types/project";
+import type { Panel, SoundDesignSpec, ProjectVideoGenerationConfig, Project } from "@/types/project";
 import { parseSoundDesignSpec, serializeSoundDesignSpec, getBgmMoodFromPanel, getBPMRangeForMood } from "@/lib/soundDesign";
 import type { VideoDirectorConfig } from "@/components/project/SmartVideoConfigDialog";
 
@@ -9,10 +9,12 @@ export interface VideoConfig {
     transitionType: string;
     bgmMood: string;
     endImage?: string | null;
+    enableModelAudio?: boolean;
 }
 
 interface UseVideoConfigProps {
     projectId: string;
+    project: Project | null;
     panels: Panel[];
     setPanels: React.Dispatch<React.SetStateAction<Panel[]>>;
     setOriginalPanels: React.Dispatch<React.SetStateAction<Panel[]>>;
@@ -24,6 +26,7 @@ interface UseVideoConfigProps {
 
 export function useVideoConfig({
     projectId,
+    project,
     panels,
     setPanels,
     setOriginalPanels,
@@ -47,16 +50,24 @@ export function useVideoConfig({
     }, [toast]);
 
     // Initialize video configs from panels
-    const initializeConfigs = useCallback((fetchedPanels: Panel[]) => {
+    const initializeConfigs = useCallback((fetchedPanels: Panel[], projectConfig?: ProjectVideoGenerationConfig | null) => {
         const configs = new Map<string, VideoConfig>();
         fetchedPanels.forEach((p: Panel) => {
+            const soundSpec = parseSoundDesignSpec(p.soundDesignSpec) || {};
             const bgmMood = getBgmMoodFromPanel(p) || "calm";
+
+            // Check for explicit panel setting first, then project default, then false
+            const enableModelAudio = soundSpec.enableModelAudio !== undefined
+                ? soundSpec.enableModelAudio
+                : (projectConfig?.enableModelAudio ?? false);
+
             configs.set(p.id, {
                 duration: p.videoDuration || 5,
                 cameraMotion: p.cameraMotion || "static",
                 transitionType: p.transitionType || "cut",
                 bgmMood,
                 endImage: p.endImageUrl,
+                enableModelAudio,
             });
         });
         setVideoConfigs(configs);
@@ -65,9 +76,9 @@ export function useVideoConfig({
     // Initialize configs when panels change
     useEffect(() => {
         if (panels.length > 0) {
-            initializeConfigs(panels);
+            initializeConfigs(panels, project?.videoGenerationConfig);
         }
-    }, [panels, initializeConfigs]);
+    }, [panels, project, initializeConfigs]);
 
     // Generate video for panel
     const handleGenerateVideo = useCallback(async (model: string = 'local-ffmpeg') => {
@@ -118,58 +129,84 @@ export function useVideoConfig({
         }
     }, [selectedPanel, projectId, setPanels, setTaskLastUpdate]);
 
+    // Helper to update sound design spec
+    const updateSoundDesign = async (updater: (prev: SoundDesignSpec) => SoundDesignSpec) => {
+        if (!selectedPanel) return;
+
+        const currentSpec = parseSoundDesignSpec(selectedPanel.soundDesignSpec) || {};
+        const updatedSpec = updater(currentSpec);
+        const serialized = serializeSoundDesignSpec(updatedSpec);
+
+        // Optimistic update
+        setVideoConfigs((prev) => {
+            const newConfigs = new Map(prev);
+            const current = newConfigs.get(selectedPanel.id) || {
+                duration: selectedPanel.videoDuration || 5,
+                cameraMotion: selectedPanel.cameraMotion || "static",
+                transitionType: selectedPanel.transitionType || "cut",
+                bgmMood: getBgmMoodFromPanel(selectedPanel) || "calm",
+                endImage: selectedPanel.endImageUrl,
+                enableModelAudio: currentSpec.enableModelAudio || false,
+            };
+            newConfigs.set(selectedPanel.id, {
+                ...current,
+                bgmMood: updatedSpec.bgm?.mood || current.bgmMood,
+                enableModelAudio: updatedSpec.enableModelAudio !== undefined ? updatedSpec.enableModelAudio : current.enableModelAudio
+            });
+            return newConfigs;
+        });
+
+        try {
+            const res = await fetch(`/api/projects/${projectId}/panels/${selectedPanel.id}`, {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ soundDesignSpec: serialized }),
+            });
+            if (!res.ok) throw new Error("Failed to save sound design");
+
+            // Refetch panel to ensure consistency
+            const panelRes = await fetch(`/api/projects/${projectId}/panels/${selectedPanel.id}`);
+            if (panelRes.ok) {
+                const updatedPanel = await panelRes.json();
+                setPanels((prev) => prev.map((p) => (p.id === selectedPanel.id ? updatedPanel : p)));
+            }
+        } catch (error) {
+            console.error("Failed to save sound design:", error);
+            toastRef.current.error("保存失败");
+            // Revert optimistic update (optional, but good practice - simplified here for brevity)
+        }
+    };
+
     // Handle video config change
-    const handleVideoConfigChange = useCallback(async (field: string, value: string | number) => {
+    const handleVideoConfigChange = useCallback(async (field: string, value: string | number | boolean) => {
         if (!selectedPanel) return;
 
         // Handle bgmMood specially
         if (field === "bgmMood") {
-            const currentSpec = parseSoundDesignSpec(selectedPanel.soundDesignSpec) || {};
-            const mood = value as string;
-            const updatedSpec: SoundDesignSpec = {
-                ...currentSpec,
-                bgm: {
-                    ...currentSpec.bgm,
-                    mood,
-                    bpmRange: currentSpec.bgm?.bpmRange || getBPMRangeForMood(mood),
-                    entryPoint: currentSpec.bgm?.entryPoint ?? 0,
-                    climaxPoint: currentSpec.bgm?.climaxPoint ?? (selectedPanel.videoDuration || 5) * 0.6,
-                    fadeIn: currentSpec.bgm?.fadeIn ?? true,
-                    fadeOut: currentSpec.bgm?.fadeOut ?? false,
-                },
-            };
-            const serialized = serializeSoundDesignSpec(updatedSpec);
-
-            setVideoConfigs((prev) => {
-                const newConfigs = new Map(prev);
-                const current = newConfigs.get(selectedPanel.id) || {
-                    duration: selectedPanel.videoDuration || 5,
-                    cameraMotion: selectedPanel.cameraMotion || "static",
-                    transitionType: selectedPanel.transitionType || "cut",
-                    bgmMood: getBgmMoodFromPanel(selectedPanel) || "calm",
-                    endImage: selectedPanel.endImageUrl,
+            await updateSoundDesign((currentSpec) => {
+                const mood = value as string;
+                return {
+                    ...currentSpec,
+                    bgm: {
+                        ...currentSpec.bgm,
+                        mood,
+                        bpmRange: currentSpec.bgm?.bpmRange || getBPMRangeForMood(mood),
+                        entryPoint: currentSpec.bgm?.entryPoint ?? 0,
+                        climaxPoint: currentSpec.bgm?.climaxPoint ?? (selectedPanel.videoDuration || 5) * 0.6,
+                        fadeIn: currentSpec.bgm?.fadeIn ?? true,
+                        fadeOut: currentSpec.bgm?.fadeOut ?? false,
+                    },
                 };
-                newConfigs.set(selectedPanel.id, { ...current, bgmMood: value as string });
-                return newConfigs;
             });
+            return;
+        }
 
-            try {
-                const res = await fetch(`/api/projects/${projectId}/panels/${selectedPanel.id}`, {
-                    method: "PATCH",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ soundDesignSpec: serialized }),
-                });
-                if (!res.ok) throw new Error("Failed to save sound design");
-
-                const panelRes = await fetch(`/api/projects/${projectId}/panels/${selectedPanel.id}`);
-                if (panelRes.ok) {
-                    const updatedPanel = await panelRes.json();
-                    setPanels((prev) => prev.map((p) => (p.id === selectedPanel.id ? updatedPanel : p)));
-                }
-            } catch (error) {
-                console.error("Failed to save BGM mood:", error);
-                toastRef.current.error("保存失败");
-            }
+        // Handle enableModelAudio specially
+        if (field === "enableModelAudio") {
+            await updateSoundDesign((currentSpec) => ({
+                ...currentSpec,
+                enableModelAudio: value as boolean,
+            }));
             return;
         }
 
@@ -182,6 +219,7 @@ export function useVideoConfig({
                 transitionType: selectedPanel.transitionType || "cut",
                 bgmMood: getBgmMoodFromPanel(selectedPanel) || "calm",
                 endImage: selectedPanel.endImageUrl,
+                enableModelAudio: false
             };
             newConfigs.set(selectedPanel.id, { ...current, [field]: value });
             return newConfigs;
@@ -202,11 +240,11 @@ export function useVideoConfig({
 
         // Save to database
         try {
-        const fieldName = field === "duration"
-            ? "videoDuration"
-            : field === "endImage"
-                ? "endImageUrl"
-                : field;
+            const fieldName = field === "duration"
+                ? "videoDuration"
+                : field === "endImage"
+                    ? "endImageUrl"
+                    : field;
             const res = await fetch(`/api/projects/${projectId}/panels/${selectedPanel.id}`, {
                 method: "PATCH",
                 headers: { "Content-Type": "application/json" },

@@ -48,6 +48,7 @@ model Project {
   consistencyProfile String?      // JSON: consistency profile configuration
   fullMovieUrl      String?       // Pre-generated full movie URL
   bgmConfig         String?       // JSON: ProjectBGMConfig - project-level BGM settings
+  videoGenerationConfig String?   // JSON: ProjectVideoGenerationConfig - project-level video settings (e.g. enableModelAudio)
   createdAt         DateTime      @default(now())
   updatedAt         DateTime      @updatedAt
 

@@ -60,6 +60,7 @@ export interface PanelInput {
     videoDuration?: number | null;
     videoModel?: string | null;
     negativePrompt?: string | null;
+    enableModelAudio?: boolean;
 }
 
 // =============================================================================
@@ -284,6 +285,14 @@ export async function generateShotSpecFromPanel(
 
     // Create ShotSpec
     const spec = createDefaultVideoShotSpec(panel.id, startImage, motionInference.motionPrompt, parameters);
+
+    // Pass audio generation flag to vendor params
+    if (panel.enableModelAudio) {
+        spec.vendorParams = {
+            ...spec.vendorParams,
+            style_preset: 'with_audio',
+        };
+    }
 
     // Add end image if provided (for keyframe constraint)
     if (options.endImageUrl || panel.endImageUrl) {

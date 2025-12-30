@@ -98,6 +98,7 @@ export default function SettingsPage({ params }: SettingsPageProps) {
     const [isRecommendingNarrator, setIsRecommendingNarrator] = useState(false);
     const [narratorRecommendReason, setNarratorRecommendReason] = useState<string>("");
     const [previewingVoiceId, setPreviewingVoiceId] = useState<string | null>(null);
+    const [enableModelAudio, setEnableModelAudio] = useState(false);
 
     // Track original values for change detection
     const [originalValues, setOriginalValues] = useState({
@@ -107,6 +108,7 @@ export default function SettingsPage({ params }: SettingsPageProps) {
         imageStyle: "",
         globalNegativePrompt: "",
         narratorVoiceId: "",
+        enableModelAudio: false,
     });
 
     // Fetch project
@@ -118,6 +120,9 @@ export default function SettingsPage({ params }: SettingsPageProps) {
                 const data = await res.json();
                 setProject(data);
                 const extractedNarratorVoiceId = data.narratorVoiceConfig?.voiceId || "";
+
+                const enableModelAudioVal = data.videoGenerationConfig?.enableModelAudio || false;
+
                 const values = {
                     aspectRatio: data.aspectRatio || "16:9",
                     videoModel: data.videoModel || "local-ffmpeg",
@@ -125,6 +130,7 @@ export default function SettingsPage({ params }: SettingsPageProps) {
                     imageStyle: data.imageStyle || "",
                     globalNegativePrompt: data.globalNegativePrompt || "",
                     narratorVoiceId: extractedNarratorVoiceId,
+                    enableModelAudio: enableModelAudioVal,
                 };
                 setAspectRatio(values.aspectRatio);
                 setVideoModel(values.videoModel);
@@ -132,6 +138,8 @@ export default function SettingsPage({ params }: SettingsPageProps) {
                 setImageStyle(values.imageStyle);
                 setGlobalNegativePrompt(values.globalNegativePrompt);
                 setNarratorVoiceId(values.narratorVoiceId);
+                setEnableModelAudio(values.enableModelAudio);
+
                 setOriginalValues(values);
             } catch {
                 toast.error("加载项目设置失败");
@@ -140,7 +148,7 @@ export default function SettingsPage({ params }: SettingsPageProps) {
             }
         }
         fetchProject();
-        // eslint-disable-next-line react-hooks/exhaustive-deps -- toast functions are stable due to useCallback
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [projectId]);
 
     // Track changes
@@ -151,9 +159,10 @@ export default function SettingsPage({ params }: SettingsPageProps) {
             ttsModel !== originalValues.ttsModel ||
             imageStyle !== originalValues.imageStyle ||
             globalNegativePrompt !== originalValues.globalNegativePrompt ||
-            narratorVoiceId !== originalValues.narratorVoiceId;
+            narratorVoiceId !== originalValues.narratorVoiceId ||
+            enableModelAudio !== originalValues.enableModelAudio;
         setHasChanges(changed);
-    }, [aspectRatio, videoModel, ttsModel, imageStyle, globalNegativePrompt, narratorVoiceId, originalValues]);
+    }, [aspectRatio, videoModel, ttsModel, imageStyle, globalNegativePrompt, narratorVoiceId, enableModelAudio, originalValues]);
 
     async function handleSave() {
         setIsSaving(true);
@@ -165,6 +174,8 @@ export default function SettingsPage({ params }: SettingsPageProps) {
                     timbre: "thick",
                     speed: "normal",
                     emotionVariation: false,
+                    // Preserve speech habits if editing the same voice config in future? 
+                    // For now, simpler is better.
                 }
                 : null;
 
@@ -178,12 +189,13 @@ export default function SettingsPage({ params }: SettingsPageProps) {
                     imageStyle,
                     globalNegativePrompt,
                     narratorVoiceConfig,
+                    videoGenerationConfig: { enableModelAudio },
                 }),
             });
             if (!res.ok) throw new Error("Failed to save settings");
             const updated = await res.json();
             setProject(updated);
-            setOriginalValues({ aspectRatio, videoModel, ttsModel, imageStyle, globalNegativePrompt, narratorVoiceId });
+            setOriginalValues({ aspectRatio, videoModel, ttsModel, imageStyle, globalNegativePrompt, narratorVoiceId, enableModelAudio });
             setHasChanges(false);
             toast.success("设置已保存");
         } catch {
@@ -200,6 +212,7 @@ export default function SettingsPage({ params }: SettingsPageProps) {
         setImageStyle(originalValues.imageStyle);
         setGlobalNegativePrompt(originalValues.globalNegativePrompt);
         setNarratorVoiceId(originalValues.narratorVoiceId);
+        setEnableModelAudio(originalValues.enableModelAudio);
     }
 
     function getAspectRatioIcon(ratio: string) {
@@ -384,6 +397,29 @@ export default function SettingsPage({ params }: SettingsPageProps) {
                                             })}
                                         </div>
                                     </div>
+
+                                    {/* Model Audio Setting */}
+                                    {videoModel.includes("seedance") && (
+                                        <div className="space-y-3 pt-4 border-t border-border/50">
+                                            <div className="flex items-center justify-between">
+                                                <div className="flex items-center gap-2">
+                                                    <Volume2 className="h-4 w-4 text-primary" />
+                                                    <label className="text-sm font-medium">默认开启环境音效</label>
+                                                </div>
+                                                <div className="flex items-center gap-2">
+                                                    <button
+                                                        onClick={() => setEnableModelAudio(!enableModelAudio)}
+                                                        className={`w-11 h-6 rounded-full transition-colors relative ${enableModelAudio ? 'bg-primary' : 'bg-muted'}`}
+                                                    >
+                                                        <span className={`absolute top-1 left-1 bg-white w-4 h-4 rounded-full transition-transform ${enableModelAudio ? 'translate-x-5' : 'translate-x-0'}`} />
+                                                    </button>
+                                                </div>
+                                            </div>
+                                            <p className="text-xs text-muted-foreground">
+                                                启用后，该项目下所有新生成的视频将默认包含由 Seedance 模型生成的环境音效。
+                                            </p>
+                                        </div>
+                                    )}
                                 </CardContent>
                             </Card>
 
@@ -692,4 +728,3 @@ export default function SettingsPage({ params }: SettingsPageProps) {
         </div>
     );
 }
-

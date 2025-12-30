@@ -21,6 +21,10 @@ const voiceConfigSchema = z.object({
     speechHabits: z.string().optional(),
 }).nullable();
 
+const videoGenerationConfigSchema = z.object({
+    enableModelAudio: z.boolean().optional(),
+}).nullable();
+
 const updateProjectSchema = z.object({
     name: z.string().min(1).max(100).optional(),
     description: z.string().max(500).optional(),
@@ -30,6 +34,7 @@ const updateProjectSchema = z.object({
     imageStyle: z.string().optional(), // Custom style prompt
     globalNegativePrompt: z.string().optional(), // Negative prompt
     narratorVoiceConfig: voiceConfigSchema.optional(), // Project narrator voice config
+    videoGenerationConfig: videoGenerationConfigSchema.optional(), // Project video config
 });
 
 // GET /api/projects/[id] - Get project details
@@ -87,10 +92,22 @@ export async function GET(
             }
         }
 
+        let videoGenerationConfig = null;
+        // Access videoGenerationConfig using type assertion
+        const projectWithVideoConfig = project as typeof project & { videoGenerationConfig?: string | null };
+        if (projectWithVideoConfig.videoGenerationConfig) {
+            try {
+                videoGenerationConfig = JSON.parse(projectWithVideoConfig.videoGenerationConfig);
+            } catch {
+                console.warn("Failed to parse videoGenerationConfig");
+            }
+        }
+
         const transformedProject = {
             ...project,
             characters: transformCharacters(project.characters),
             narratorVoiceConfig,
+            videoGenerationConfig,
         };
 
         return successResponse(transformedProject);
@@ -109,11 +126,18 @@ export async function PATCH(
         const body = await request.json();
         const validatedData = updateProjectSchema.parse(body);
 
-        // Serialize narratorVoiceConfig to JSON string for storage
+        // Serialize narratorVoiceConfig and others to JSON string for storage
         const dataToUpdate: Record<string, unknown> = { ...validatedData };
+
         if (validatedData.narratorVoiceConfig !== undefined) {
             dataToUpdate.narratorVoiceConfig = validatedData.narratorVoiceConfig
                 ? JSON.stringify(validatedData.narratorVoiceConfig)
+                : null;
+        }
+
+        if (validatedData.videoGenerationConfig !== undefined) {
+            dataToUpdate.videoGenerationConfig = validatedData.videoGenerationConfig
+                ? JSON.stringify(validatedData.videoGenerationConfig)
                 : null;
         }
 
