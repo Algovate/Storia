@@ -45,21 +45,8 @@ app.prepare().then(() => {
         pingInterval: 25000,
     });
 
-    // Handle WebSocket upgrade requests manually
-    // This is needed because Next.js doesn't know how to handle WebSocket upgrades
-    httpServer.on("upgrade", (req, socket, head) => {
-        const pathname = req.url?.split("?")[0];
-        if (pathname === "/api/socket" || pathname === "/api/socket/") {
-            // Let Socket.io handle this upgrade
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            io.engine.handleUpgrade(req as any, socket, head);
-        } else {
-            // Close the connection for non-socket upgrade requests
-            socket.destroy();
-        }
-    });
-
     // Register the Socket.io instance globally for API routes to use
+    // Note: Socket.IO automatically handles WebSocket upgrades for its configured path
     setSocketIO(io);
 
     // Handle socket connections
