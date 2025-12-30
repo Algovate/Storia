@@ -12,6 +12,7 @@ export interface Project {
     videoModel?: string; // Video generation model (default "local-ffmpeg")
     ttsModel?: string; // TTS engine: "volcengine" | "gemini" (default "volcengine")
     narratorVoiceConfig?: VoiceConfig | null; // Project-level narrator voice configuration
+    imageStyle?: string | null; // Custom style prompt (e.g., "Noir", "Watercolor", "Cinematic")
     consistencyProfile?: string | null; // JSON string
     fullMovieUrl?: string | null; // Pre-generated full movie
     story?: Story | null;

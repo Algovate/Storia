@@ -37,6 +37,11 @@ export async function stitchVideo(
         // Create a temp work dir for mixing artifacts
         const workDir = path.dirname(outputPath);
 
+        // Ensure the work directory exists
+        if (!fs.existsSync(workDir)) {
+            fs.mkdirSync(workDir, { recursive: true });
+        }
+
         try {
             // Pre-process video inputs: download remote ones if needed
             if (projectId && panels && panels.length === videoUrls.length) {
