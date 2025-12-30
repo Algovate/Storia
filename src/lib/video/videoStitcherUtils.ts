@@ -36,6 +36,75 @@ export async function downloadToTempFile(url: string, outputDir: string): Promis
 }
 
 /**
+ * Prepare video inputs for a Project context (downloads from panel IDs)
+ */
+async function prepareProjectInputs(
+    videoUrls: string[],
+    projectId: string,
+    panels: PanelData[]
+): Promise<{ validInputs: string[]; downloadedVideos: Array<{ panelId: string; localPath: string }> }> {
+    const validInputs: string[] = [];
+    const downloadedVideos: Array<{ panelId: string; localPath: string }> = [];
+
+    for (let i = 0; i < panels.length; i++) {
+        const panel = panels[i];
+        const url = videoUrls[i];
+
+        if (url.startsWith('http://') || url.startsWith('https://')) {
+            try {
+                const localPath = await downloadProjectVideo(url, projectId, panel.id);
+                if (localPath) {
+                    const absPath = path.join(process.cwd(), 'public', localPath);
+                    validInputs.push(absPath);
+                    downloadedVideos.push({ panelId: panel.id, localPath });
+                } else {
+                    console.warn(`[Stitch] Failed to download video for panel ${panel.id}, using remote URL`);
+                    validInputs.push(url);
+                }
+            } catch (err) {
+                console.error(`[Stitch] Error downloading video for panel ${panel.id}:`, err);
+                validInputs.push(url); // Fallback to remote URL
+            }
+        } else {
+            const resolvedPath = resolveVideoPath(url);
+            validInputs.push(resolvedPath);
+        }
+    }
+    return { validInputs, downloadedVideos };
+}
+
+/**
+ * Prepare video inputs for simple usage (temp file downloads)
+ */
+async function prepareSimpleInputs(
+    videoUrls: string[],
+    workDir?: string
+): Promise<{ validInputs: string[]; tempFiles: string[] }> {
+    const validInputs: string[] = [];
+    const tempFiles: string[] = [];
+
+    for (const url of videoUrls) {
+        try {
+            if (url.startsWith('http://') || url.startsWith('https://')) {
+                if (workDir) {
+                    const localPath = await downloadToTempFile(url, workDir);
+                    tempFiles.push(localPath);
+                    validInputs.push(localPath);
+                } else {
+                    validInputs.push(url); // Use remote URL if no workDir
+                }
+            } else {
+                const resolvedPath = resolveVideoPath(url);
+                validInputs.push(resolvedPath);
+            }
+        } catch (err) {
+            console.error(`[Stitch] Failed to process: ${url}`, err);
+        }
+    }
+    return { validInputs, tempFiles };
+}
+
+/**
  * Prepare video inputs: download remote videos and resolve local paths
  */
 export async function prepareVideoInputs(
@@ -48,56 +117,20 @@ export async function prepareVideoInputs(
     tempFiles: string[];
     downloadedVideos: Array<{ panelId: string; localPath: string }>;
 }> {
-    const tempFiles: string[] = [];
-    const validInputs: string[] = [];
-    const downloadedVideos: Array<{ panelId: string; localPath: string }> = [];
+    let tempFiles: string[] = [];
+    let validInputs: string[] = [];
+    let downloadedVideos: Array<{ panelId: string; localPath: string }> = [];
 
     // If we have panel context, use detailed download logic
     if (projectId && panels && panels.length === videoUrls.length && workDir) {
-        for (let i = 0; i < panels.length; i++) {
-            const panel = panels[i];
-            const url = videoUrls[i];
-
-            if (url.startsWith('http://') || url.startsWith('https://')) {
-                try {
-                    const localPath = await downloadProjectVideo(url, projectId, panel.id);
-                    if (localPath) {
-                        const absPath = path.join(process.cwd(), 'public', localPath);
-                        validInputs.push(absPath);
-                        downloadedVideos.push({ panelId: panel.id, localPath });
-                    } else {
-                        console.warn(`[Stitch] Failed to download video for panel ${panel.id}, using remote URL`);
-                        validInputs.push(url);
-                    }
-                } catch (err) {
-                    console.error(`[Stitch] Error downloading video for panel ${panel.id}:`, err);
-                    validInputs.push(url); // Fallback to remote URL
-                }
-            } else {
-                const resolvedPath = resolveVideoPath(url);
-                validInputs.push(resolvedPath);
-            }
-        }
+        const result = await prepareProjectInputs(videoUrls, projectId, panels);
+        validInputs = result.validInputs;
+        downloadedVideos = result.downloadedVideos;
     } else {
         // Simple mode: process URLs directly
-        for (const url of videoUrls) {
-            try {
-                if (url.startsWith('http://') || url.startsWith('https://')) {
-                    if (workDir) {
-                        const localPath = await downloadToTempFile(url, workDir);
-                        tempFiles.push(localPath);
-                        validInputs.push(localPath);
-                    } else {
-                        validInputs.push(url); // Use remote URL if no workDir
-                    }
-                } else {
-                    const resolvedPath = resolveVideoPath(url);
-                    validInputs.push(resolvedPath);
-                }
-            } catch (err) {
-                console.error(`[Stitch] Failed to process: ${url}`, err);
-            }
-        }
+        const result = await prepareSimpleInputs(videoUrls, workDir);
+        validInputs = result.validInputs;
+        tempFiles = result.tempFiles;
     }
 
     // Filter to only valid inputs (existing files or remote URLs)
@@ -105,7 +138,7 @@ export async function prepareVideoInputs(
 
     if (filteredInputs.length === 0) {
         // Cleanup temp files before throwing
-        tempFiles.forEach(f => { try { fs.unlinkSync(f); } catch { } });
+        cleanupTempFiles(tempFiles);
         throw new Error("没有可拼接的视频文件");
     }
 

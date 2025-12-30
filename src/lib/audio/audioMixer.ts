@@ -226,79 +226,114 @@ function buildMixGraph(state: FilterState): string[] {
 /**
  * Process a single panel's audio (Voice, BGM override, SFX)
  */
-function processPanelAudio(
+/**
+ * Add voice track to the audio state
+ */
+function addVoiceTrack(
     state: FilterState,
-    panel: PanelData,
+    audioUrl: string | undefined | null,
+    currentTime: number
+) {
+    if (!audioUrl) return;
+
+    const audioPath = normalizeAudioPath(audioUrl);
+    if (!fs.existsSync(audioPath)) return;
+
+    state.inputs.push(audioPath);
+    const idx = state.inputIndex++;
+    const delayMs = Math.round(currentTime * 1000);
+
+    state.filterComplex.push(
+        `[${idx}:a]adelay=${delayMs}|${delayMs},volume=${AUDIO_CONSTANTS.VOL_VOICE}[voice${idx}]`
+    );
+    state.voiceStreams.push(`[voice${idx}]`);
+}
+
+/**
+ * Add panel-specific BGM to the audio state
+ */
+function addPanelBGM(
+    state: FilterState,
+    spec: SoundDesignSpec,
     currentTime: number,
     projectBGMUrl?: string
 ) {
-    // const duration = panel.videoDuration || 5; // Unused in this scope
-
-    // 1. Voice
-    if (panel.audioUrl) {
-        const audioPath = normalizeAudioPath(panel.audioUrl);
-        if (fs.existsSync(audioPath)) {
-            state.inputs.push(audioPath);
-            const idx = state.inputIndex++;
-            const delayMs = Math.round(currentTime * 1000);
-
-            state.filterComplex.push(
-                `[${idx}:a]adelay=${delayMs}|${delayMs},volume=${AUDIO_CONSTANTS.VOL_VOICE}[voice${idx}]`
-            );
-            state.voiceStreams.push(`[voice${idx}]`);
-        }
-    }
-
-    // Parse Sound Design
-    const spec = parseSoundDesignSpec(panel.soundDesignSpec) as SoundDesignSpec;
-
-    // 2. Panel BGM
     const bgmAction = spec.bgm?.action;
     const shouldAddPanelBgm = spec.bgm?.trackId && (
         bgmAction === 'override' ||
         (bgmAction === 'start' && !projectBGMUrl)
     );
 
-    if (shouldAddPanelBgm && spec.bgm?.trackId) {
-        const trackPath = resolveSmartAudioPath('bgm', spec.bgm.trackId);
-        if (trackPath) {
-            state.inputs.push(trackPath);
-            const idx = state.inputIndex++;
+    if (!shouldAddPanelBgm || !spec.bgm?.trackId) return;
 
-            const delayMs = Math.round(currentTime * 1000);
-            const vol = (spec.bgm.volume || 1.0) * AUDIO_CONSTANTS.VOL_BGM;
+    const trackPath = resolveSmartAudioPath('bgm', spec.bgm.trackId);
+    if (!trackPath) return;
 
-            state.filterComplex.push(
-                `[${idx}:a]adelay=${delayMs}|${delayMs},volume=${vol}[bgm${idx}]`
-            );
-            state.bgmStreams.push(`[bgm${idx}]`);
+    state.inputs.push(trackPath);
+    const idx = state.inputIndex++;
+
+    const delayMs = Math.round(currentTime * 1000);
+    const vol = (spec.bgm.volume || 1.0) * AUDIO_CONSTANTS.VOL_BGM;
+
+    state.filterComplex.push(
+        `[${idx}:a]adelay=${delayMs}|${delayMs},volume=${vol}[bgm${idx}]`
+    );
+    state.bgmStreams.push(`[bgm${idx}]`);
+}
+
+/**
+ * Add sound effects to the audio state
+ */
+function addSoundEffects(
+    state: FilterState,
+    sfxList: any[] | undefined,
+    currentTime: number
+) {
+    if (!sfxList || !Array.isArray(sfxList)) return;
+
+    for (const sfx of sfxList) {
+        const triggerTime = getTriggerTime(sfx);
+        const sfxPath = resolveSFXPath(sfx.trackId, sfx.type || 'impact');
+
+        if (!sfxPath) {
+            console.warn(`[AudioMix] SFX not found: type=${sfx.type}, trackId=${sfx.trackId || 'none'}`);
+            continue;
         }
+
+        state.inputs.push(sfxPath);
+        const idx = state.inputIndex++;
+        const startTime = currentTime + triggerTime;
+        const delayMs = Math.round(startTime * 1000);
+        const baseVol = calculateSFXVolume(sfx);
+        const vol = baseVol * AUDIO_CONSTANTS.VOL_SFX;
+
+        state.filterComplex.push(
+            `[${idx}:a]adelay=${delayMs}|${delayMs},volume=${vol}[sfx${idx}]`
+        );
+        state.sfxStreams.push(`[sfx${idx}]`);
     }
+}
+
+/**
+ * Process a single panel's audio (Voice, BGM override, SFX)
+ */
+function processPanelAudio(
+    state: FilterState,
+    panel: PanelData,
+    currentTime: number,
+    projectBGMUrl?: string
+) {
+    // 1. Voice
+    addVoiceTrack(state, panel.audioUrl, currentTime);
+
+    // Parse Sound Design
+    const spec = parseSoundDesignSpec(panel.soundDesignSpec) as SoundDesignSpec;
+
+    // 2. Panel BGM
+    addPanelBGM(state, spec, currentTime, projectBGMUrl);
 
     // 3. SFX
-    if (spec.soundEffects && Array.isArray(spec.soundEffects)) {
-        for (const sfx of spec.soundEffects) {
-            const triggerTime = getTriggerTime(sfx);
-            const sfxPath = resolveSFXPath(sfx.trackId, sfx.type || 'impact');
-            
-            if (!sfxPath) {
-                console.warn(`[AudioMix] SFX not found: type=${sfx.type}, trackId=${sfx.trackId || 'none'}`);
-                continue;
-            }
-
-            state.inputs.push(sfxPath);
-            const idx = state.inputIndex++;
-            const startTime = currentTime + triggerTime;
-            const delayMs = Math.round(startTime * 1000);
-            const baseVol = calculateSFXVolume(sfx);
-            const vol = baseVol * AUDIO_CONSTANTS.VOL_SFX;
-
-            state.filterComplex.push(
-                `[${idx}:a]adelay=${delayMs}|${delayMs},volume=${vol}[sfx${idx}]`
-            );
-            state.sfxStreams.push(`[sfx${idx}]`);
-        }
-    }
+    addSoundEffects(state, spec.soundEffects, currentTime);
 }
 
 /**
