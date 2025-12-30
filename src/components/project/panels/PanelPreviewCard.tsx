@@ -6,9 +6,9 @@ import { Button, Badge, ConfirmDialog } from "@/components/ui";
 import {
     Loader2, Music, Video, ChevronLeft, ChevronRight,
     LayoutGrid, Play, RotateCcw, XCircle,
-    Sparkles, Volume2, ImageIcon, Trash2
+    Sparkles, Volume2, ImageIcon, Trash2, GripVertical
 } from "lucide-react";
-import { useState } from "react";
+import { useState, useRef } from "react";
 import type { Panel } from "@/types/project";
 
 interface PanelPreviewCardProps {
@@ -16,6 +16,7 @@ interface PanelPreviewCardProps {
     panel: Panel | undefined;
     panelIndex: number;
     totalPanels: number;
+    aspectRatio?: string;
 
     // State
     isGenerating: boolean;
@@ -45,6 +46,7 @@ export function PanelPreviewCard({
     panel,
     panelIndex,
     totalPanels,
+    aspectRatio,
     isGenerating,
     regeneratingPanel,
     isVideoPlaying,
@@ -63,12 +65,55 @@ export function PanelPreviewCard({
     isDeletingPanel = false,
 }: PanelPreviewCardProps) {
     const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+    const containerRef = useRef<HTMLDivElement>(null);
+    const dragStateRef = useRef<{ startX: number; startY: number; startXPercent: number; startYPercent: number } | null>(null);
+    const [toolbarPos, setToolbarPos] = useState({ x: 50, y: 88 });
+    const normalizedAspectRatio = aspectRatio?.includes(":") ? aspectRatio.replace(":", "/") : aspectRatio;
+    const previewAspectRatio = normalizedAspectRatio || "16/9";
+
+    const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+
+    const handleToolbarPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
+        if (!containerRef.current) return;
+        const rect = containerRef.current.getBoundingClientRect();
+        dragStateRef.current = {
+            startX: event.clientX,
+            startY: event.clientY,
+            startXPercent: toolbarPos.x,
+            startYPercent: toolbarPos.y,
+        };
+        event.currentTarget.setPointerCapture(event.pointerId);
+        event.preventDefault();
+    };
+
+    const handleToolbarPointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
+        if (!containerRef.current || !dragStateRef.current) return;
+        const rect = containerRef.current.getBoundingClientRect();
+        const deltaX = event.clientX - dragStateRef.current.startX;
+        const deltaY = event.clientY - dragStateRef.current.startY;
+        const startX = (dragStateRef.current.startXPercent / 100) * rect.width;
+        const startY = (dragStateRef.current.startYPercent / 100) * rect.height;
+        const nextX = clamp(((startX + deltaX) / rect.width) * 100, 5, 95);
+        const nextY = clamp(((startY + deltaY) / rect.height) * 100, 8, 95);
+        setToolbarPos({ x: nextX, y: nextY });
+    };
+
+    const handleToolbarPointerUp = (event: React.PointerEvent<HTMLDivElement>) => {
+        if (dragStateRef.current) {
+            dragStateRef.current = null;
+        }
+        event.currentTarget.releasePointerCapture(event.pointerId);
+    };
+
     if (!panel) return null;
 
     return (
-        <div className="relative w-full h-full flex items-center justify-center">
+        <div ref={containerRef} className="relative w-full h-full flex items-center justify-center">
             {panel.imageUrl ? (
-                <div className="relative h-[calc(100%-2rem)] w-[calc(100%-2rem)] max-w-[90%] max-h-[90%] min-h-[200px]">
+                <div
+                    className="relative w-full max-w-full max-h-full bg-black"
+                    style={{ aspectRatio: previewAspectRatio }}
+                >
                     {/* Video Player Overlay */}
                     {isVideoPlaying && panel.videoUrl ? (
                         <div className="absolute inset-0 z-20 bg-black flex items-center justify-center rounded-lg overflow-hidden">
@@ -92,27 +137,10 @@ export function PanelPreviewCard({
                                 src={panel.imageUrl}
                                 alt={`Panel ${panelIndex + 1} `}
                                 fill
-                                className="object-contain"
+                                className="object-contain object-bottom"
                                 sizes="(max-width: 768px) 100vw, 60vw"
                                 priority
                             />
-                            {/* Panel info overlay */}
-                            <div className="absolute top-2 left-2 flex gap-2">
-                                <Badge variant="secondary" className="backdrop-blur-md bg-background/50 border-white/20">
-                                    #{panelIndex + 1}
-                                </Badge>
-                                {panel.audioUrl && (
-                                    <Badge variant="secondary" className="backdrop-blur-md bg-purple-500/20 text-purple-200 border-purple-500/30 gap-1">
-                                        <Music className="h-3 w-3" />
-                                    </Badge>
-                                )}
-                                {panel.videoUrl && (
-                                    <Badge variant="secondary" className="backdrop-blur-md bg-green-500/20 text-green-200 border-green-500/30 gap-1">
-                                        <Video className="h-3 w-3" />
-                                    </Badge>
-                                )}
-                            </div>
-
                             {/* Regenerating overlay */}
                             {regeneratingPanel === panel.id && (
                                 <div className="absolute inset-0 bg-background/50 backdrop-blur-sm flex items-center justify-center">
@@ -125,7 +153,7 @@ export function PanelPreviewCard({
                     )}
                 </div>
             ) : (
-                <div className="h-[400px] aspect-[3/4] rounded-xl border-2 border-dashed flex flex-col items-center justify-center gap-3 bg-muted/20">
+                <div className="h-[320px] aspect-[3/4] rounded-xl border-2 border-dashed flex flex-col items-center justify-center gap-3 bg-muted/20">
                     {regeneratingPanel === panel.id || isGenerating ? (
                         <>
                             <Loader2 className="h-8 w-8 animate-spin text-primary" />
@@ -136,6 +164,24 @@ export function PanelPreviewCard({
                             <LayoutGrid className="h-10 w-10 text-muted-foreground/30" />
                             <p className="text-sm text-muted-foreground">待生成</p>
                         </>
+                    )}
+                </div>
+            )}
+            {/* Panel info overlay */}
+            {panel.imageUrl && (
+                <div className="absolute top-2 left-2 z-20 flex gap-2 pointer-events-none">
+                    <Badge variant="secondary" className="backdrop-blur-md bg-background/50 border-white/20">
+                        #{panelIndex + 1}
+                    </Badge>
+                    {panel.audioUrl && (
+                        <Badge variant="secondary" className="backdrop-blur-md bg-purple-500/20 text-purple-200 border-purple-500/30 gap-1">
+                            <Music className="h-3 w-3" />
+                        </Badge>
+                    )}
+                    {panel.videoUrl && (
+                        <Badge variant="secondary" className="backdrop-blur-md bg-green-500/20 text-green-200 border-green-500/30 gap-1">
+                            <Video className="h-3 w-3" />
+                        </Badge>
                     )}
                 </div>
             )}
@@ -162,7 +208,20 @@ export function PanelPreviewCard({
 
             {/* Floating Media Toolbar */}
             {panel.imageUrl && (
-                <div className="absolute bottom-6 left-1/2 -translate-x-1/2 flex items-center gap-2 p-1.5 rounded-full bg-black/80 backdrop-blur-md border border-white/10 shadow-2xl z-20 animate-in slide-in-from-bottom-4 fade-in duration-300">
+                <div
+                    className="absolute flex items-center gap-2 p-1.5 rounded-full bg-black/80 backdrop-blur-md border border-white/10 shadow-2xl z-20 animate-in slide-in-from-bottom-4 fade-in duration-300"
+                    style={{ left: `${toolbarPos.x}%`, top: `${toolbarPos.y}%`, transform: "translate(-50%, -50%)" }}
+                >
+                    <div
+                        className="h-8 w-6 rounded-full bg-white/10 text-white/70 flex items-center justify-center cursor-move touch-none"
+                        title="拖动移动控制条"
+                        onPointerDown={handleToolbarPointerDown}
+                        onPointerMove={handleToolbarPointerMove}
+                        onPointerUp={handleToolbarPointerUp}
+                        onPointerCancel={handleToolbarPointerUp}
+                    >
+                        <GripVertical className="h-3.5 w-3.5" />
+                    </div>
 
                     {/* Regenerate Image Control */}
                     {onRegenerateImage && (

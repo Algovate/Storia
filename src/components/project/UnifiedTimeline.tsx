@@ -63,59 +63,61 @@ export function UnifiedTimeline({
         <div
             ref={containerRef}
             className={cn(
-                "flex gap-3 p-4 overflow-x-auto scrollbar-thin scrollbar-thumb-muted-foreground/10 hover:scrollbar-thumb-muted-foreground/30 scrollbar-track-transparent items-center min-h-[120px]",
+                "overflow-x-auto scrollbar-thin scrollbar-thumb-muted-foreground/10 hover:scrollbar-thumb-muted-foreground/30 scrollbar-track-transparent min-h-[80px]",
                 className
             )}
         >
-            {panels.map((panel, index) => {
-                const isSelected = index === selectedIndex;
-                const isRegenerating = regeneratingPanelId === panel.id;
+            <div className="flex min-w-full w-max justify-center items-center gap-1.5 p-1.5">
+                {panels.map((panel, index) => {
+                    const isSelected = index === selectedIndex;
+                    const isRegenerating = regeneratingPanelId === panel.id;
 
-                return (
-                    <TimelineItem
-                        key={panel.id}
-                        dragRef={isSelected ? selectedItemRef : undefined}
-                        panel={panel}
-                        index={index}
-                        isSelected={isSelected}
-                        isGenerating={isGenerating}
-                        isRegenerating={isRegenerating}
-                        isBatchMode={isBatchMode}
-                        isBatchSelected={selectedPanelIds.has(panel.id)}
-                        onSelect={() => onSelect(index)}
-                        onToggleSelect={(e) => {
-                            e?.stopPropagation();
-                            if (onToggleSelect) onToggleSelect(panel.id);
-                        }}
-                        draggable={!!onReorder && !isGenerating}
-                        onDragStart={() => {
-                            if (onReorder) dragStartIndex.current = index;
-                        }}
-                        onDragOver={(e) => {
-                            if (onReorder && dragStartIndex.current !== null) {
-                                e.preventDefault();
-                                dragOverIndex.current = index;
-                            }
-                        }}
-                        onDragEnd={() => {
-                            if (onReorder && dragStartIndex.current !== null && dragOverIndex.current !== null) {
-                                const startIdx = dragStartIndex.current;
-                                const endIdx = dragOverIndex.current;
-
-                                if (startIdx !== endIdx) {
-                                    const newPanels = [...panels];
-                                    const [removed] = newPanels.splice(startIdx, 1);
-                                    newPanels.splice(endIdx, 0, removed);
-                                    onReorder(newPanels);
+                    return (
+                        <TimelineItem
+                            key={panel.id}
+                            dragRef={isSelected ? selectedItemRef : undefined}
+                            panel={panel}
+                            index={index}
+                            isSelected={isSelected}
+                            isGenerating={isGenerating}
+                            isRegenerating={isRegenerating}
+                            isBatchMode={isBatchMode}
+                            isBatchSelected={selectedPanelIds.has(panel.id)}
+                            onSelect={() => onSelect(index)}
+                            onToggleSelect={(e) => {
+                                e?.stopPropagation();
+                                if (onToggleSelect) onToggleSelect(panel.id);
+                            }}
+                            draggable={!!onReorder && !isGenerating}
+                            onDragStart={() => {
+                                if (onReorder) dragStartIndex.current = index;
+                            }}
+                            onDragOver={(e) => {
+                                if (onReorder && dragStartIndex.current !== null) {
+                                    e.preventDefault();
+                                    dragOverIndex.current = index;
                                 }
+                            }}
+                            onDragEnd={() => {
+                                if (onReorder && dragStartIndex.current !== null && dragOverIndex.current !== null) {
+                                    const startIdx = dragStartIndex.current;
+                                    const endIdx = dragOverIndex.current;
 
-                                dragStartIndex.current = null;
-                                dragOverIndex.current = null;
-                            }
-                        }}
-                    />
-                );
-            })}
+                                    if (startIdx !== endIdx) {
+                                        const newPanels = [...panels];
+                                        const [removed] = newPanels.splice(startIdx, 1);
+                                        newPanels.splice(endIdx, 0, removed);
+                                        onReorder(newPanels);
+                                    }
+
+                                    dragStartIndex.current = null;
+                                    dragOverIndex.current = null;
+                                }
+                            }}
+                        />
+                    );
+                })}
+            </div>
         </div>
     );
 }

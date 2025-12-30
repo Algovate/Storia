@@ -145,12 +145,12 @@ export function PanelDetailTabs({
         <div className="flex flex-col h-full bg-background relative">
             {/* Header + Tabs */}
             <div className="shrink-0 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80">
-                <div className="px-3 pt-3 pb-2">
-                    <div className="flex items-center justify-between gap-3">
-                        <div className="flex items-center gap-2 min-w-0">
-                            <span className="text-[11px] text-muted-foreground">分镜</span>
-                            <span className="text-base font-semibold leading-none">#{panel.order + 1}</span>
-                            <div className="flex items-center gap-2 text-[11px] text-muted-foreground ml-2">
+                <div className="px-2 pt-2 pb-1">
+                    <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                            <span className="text-[10px] text-muted-foreground">分镜</span>
+                            <span className="text-[13px] font-semibold leading-none">#{panel.order + 1}</span>
+                            <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground ml-1.5">
                                 <span className={cn("h-1.5 w-1.5 rounded-full", hasImage ? "bg-emerald-500" : "bg-muted-foreground/50")} />
                                 图像
                                 <span className={cn("h-1.5 w-1.5 rounded-full", hasAudio ? "bg-emerald-500" : "bg-muted-foreground/50")} />
@@ -159,24 +159,24 @@ export function PanelDetailTabs({
                                 视频
                             </div>
                         </div>
-                        <span className={cn("text-[11px] font-medium px-2.5 py-1 rounded-full border shrink-0", statusStyle)}>
+                        <span className={cn("text-[10px] font-medium px-2 py-0.5 rounded-full border shrink-0", statusStyle)}>
                             {statusLabel}
                         </span>
                     </div>
                 </div>
-                <div className="grid grid-cols-4 gap-1 px-3 pb-2">
+                <div className="grid grid-cols-4 gap-0.5 px-2 pb-1">
                     {tabs.map((tab) => (
                         <button
                             key={tab.id}
                             onClick={() => setActiveTab(tab.id)}
                             className={cn(
-                                "flex items-center justify-center gap-1 rounded-md border px-2 py-1 text-xs font-medium transition-all",
+                                "flex items-center justify-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] font-medium transition-all",
                                 activeTab === tab.id
                                     ? "bg-primary/10 text-primary border-primary/40"
                                     : "bg-muted/30 text-muted-foreground border-transparent hover:text-foreground hover:bg-muted/60"
                             )}
                         >
-                            <tab.icon className="h-3.5 w-3.5" />
+                            <tab.icon className="h-3 w-3" />
                             {tab.label}
                         </button>
                     ))}

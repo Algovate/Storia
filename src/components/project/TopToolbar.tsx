@@ -67,6 +67,17 @@ export function TopToolbar({
     onDeleteSelected,
     onExport,
 }: TopToolbarProps) {
+    const styleLabelMap: Record<string, string> = {
+        "Japanese Manga, Clean Lines": "日式黑白",
+        "Cinematic, Dramatic Lighting": "电影质感",
+        "Watercolor, Soft Colors": "水彩风格",
+        "American Comic, Bold Colors": "美漫风格",
+        "Cyberpunk, Neon Glow": "赛博朋克",
+        "80s Anime, Cel Shaded": "复古动画",
+    };
+
+    const imageStyle = project?.imageStyle?.trim();
+    const styleLabel = imageStyle ? (styleLabelMap[imageStyle] || "自定义风格") : null;
 
     const rejectedPanelsCount = panels.filter(p => p.status === "REJECTED").length;
     const hasRejectedPanels = rejectedPanelsCount > 0;
@@ -104,6 +115,15 @@ export function TopToolbar({
                         <>
                             <Separator orientation="vertical" className="h-6" />
                             <ComicModeBadge mode={project.comicMode} size="sm" />
+                            {styleLabel && (
+                                <Badge
+                                    variant="secondary"
+                                    className="gap-1 h-6 font-normal bg-muted/50"
+                                    title={imageStyle || undefined}
+                                >
+                                    {styleLabel}
+                                </Badge>
+                            )}
                         </>
                     )}
 

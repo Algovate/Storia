@@ -81,7 +81,7 @@ export function TimelineItem({
             {/* Main Card Container */}
             <div
                 className={cn(
-                    "relative w-20 aspect-[3/4] rounded-lg overflow-hidden transition-all duration-300",
+                    "relative w-16 aspect-[3/4] rounded-lg overflow-hidden transition-all duration-300",
                     "border shadow-sm",
                     // Selection State
                     isSelected
@@ -143,50 +143,48 @@ export function TimelineItem({
                     </div>
                 )}
 
-                {/* Number Badge */}
-                <div className={cn(
-                    "absolute bottom-1 left-1 px-1 py-0.5 rounded text-[9px] font-bold font-mono shadow-sm backdrop-blur-md transition-colors leading-none",
-                    isSelected ? "bg-primary text-primary-foreground" : "bg-black/40 text-white/90"
-                )}>
-                    #{index + 1}
-                </div>
+                {/* Bottom Compact Meta Row */}
+                <div className="absolute bottom-1 left-1 right-1 flex items-center justify-between gap-1">
+                    <div className={cn(
+                        "px-1 py-0.5 rounded text-[9px] font-bold font-mono shadow-sm backdrop-blur-md transition-colors leading-none",
+                        isSelected ? "bg-primary text-primary-foreground" : "bg-black/40 text-white/90"
+                    )}>
+                        #{index + 1}
+                    </div>
 
-                {/* Top Right Media Indicators */}
-                <div className="absolute top-1 right-1 flex flex-col gap-0.5">
-                    {/* Status Circle */}
-                    {isProcessing && (
-                        <div className="h-3.5 w-3.5 rounded-full bg-blue-500/90 flex items-center justify-center shadow-sm animate-pulse border border-white/20">
-                            <Loader2 className="h-2 w-2 text-white animate-spin" />
-                        </div>
-                    )}
+                    <div className="flex items-center gap-0.5">
+                        {isProcessing && (
+                            <div className="h-3.5 w-3.5 rounded-full bg-blue-500/90 flex items-center justify-center shadow-sm animate-pulse border border-white/20">
+                                <Loader2 className="h-2 w-2 text-white animate-spin" />
+                            </div>
+                        )}
 
-                    {/* Media Type Badges */}
-                    {(hasAudio || hasVideo) && (
-                        <div className="flex flex-col gap-0.5 bg-black/40 backdrop-blur-md rounded-full p-[1px] border border-white/10">
-                            {hasAudio && (
-                                <div className="h-3 w-3 rounded-full bg-purple-500/80 flex items-center justify-center">
-                                    <Music className="h-1.5 w-1.5 text-white" />
-                                </div>
-                            )}
-                            {hasVideo && (
-                                <div className="h-3 w-3 rounded-full bg-emerald-500/80 flex items-center justify-center">
-                                    <Video className="h-1.5 w-1.5 text-white" />
-                                </div>
-                            )}
-                        </div>
-                    )}
+                        {(hasAudio || hasVideo) && (
+                            <div className="flex items-center gap-0.5 bg-black/40 backdrop-blur-md rounded-full p-[1px] border border-white/10">
+                                {hasAudio && (
+                                    <div className="h-3 w-3 rounded-full bg-purple-500/80 flex items-center justify-center">
+                                        <Music className="h-1.5 w-1.5 text-white" />
+                                    </div>
+                                )}
+                                {hasVideo && (
+                                    <div className="h-3 w-3 rounded-full bg-emerald-500/80 flex items-center justify-center">
+                                        <Video className="h-1.5 w-1.5 text-white" />
+                                    </div>
+                                )}
+                            </div>
+                        )}
 
-                    {/* Completion Check */}
-                    {isCompleted && !isProcessing && (
-                        <div className="h-3.5 w-3.5 rounded-full bg-green-500 flex items-center justify-center shadow-sm border border-white/20">
-                            <Check className="h-2 w-2 text-white" />
-                        </div>
-                    )}
-                    {(isRejected) && (
-                        <div className="h-3.5 w-3.5 rounded-full bg-destructive flex items-center justify-center shadow-sm border border-white/20">
-                            <XCircle className="h-2 w-2 text-white" />
-                        </div>
-                    )}
+                        {isCompleted && !isProcessing && (
+                            <div className="h-3.5 w-3.5 rounded-full bg-green-500 flex items-center justify-center shadow-sm border border-white/20">
+                                <Check className="h-2 w-2 text-white" />
+                            </div>
+                        )}
+                        {isRejected && (
+                            <div className="h-3.5 w-3.5 rounded-full bg-destructive flex items-center justify-center shadow-sm border border-white/20">
+                                <XCircle className="h-2 w-2 text-white" />
+                            </div>
+                        )}
+                    </div>
                 </div>
             </div>
 

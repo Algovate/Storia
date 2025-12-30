@@ -164,7 +164,25 @@ export function useBatchOperations({
                 }
 
                 if (res.ok) {
-                    if (type !== 'image') {
+                    if (type === 'image') {
+                        const data = await res.json().catch(() => null);
+                        const result = data?.results?.[0];
+
+                        if (result?.panelId === panel.id) {
+                            setPanels((prev) => prev.map((p) => (
+                                p.id === panel.id
+                                    ? {
+                                        ...p,
+                                        status: result.status ?? p.status,
+                                        imageUrl: result.imageUrl ?? p.imageUrl,
+                                        errorMessage: result.errorMessage ?? p.errorMessage,
+                                    }
+                                    : p
+                            )));
+                        }
+
+                        successCount++;
+                    } else {
                         const data = await res.json();
 
                         // Handle batch update based on type
@@ -188,8 +206,6 @@ export function useBatchOperations({
                                 }
                             }
                         }
-                    } else {
-                        successCount++;
                     }
                 } else {
                     console.error(`Failed to generate ${type} for panel ${panel.id}`);
@@ -205,7 +221,9 @@ export function useBatchOperations({
             setBatchProgress({ current: 0, total: 0, type: "", currentPanelOrder: 0 });
             toastRef.current.success(`${type === 'audio' ? "音频" : "视频"}生成完成：${successCount}/${targetPanels.length} 成功`);
         } else {
-            toastRef.current.success(`已开始生成 ${targetPanels.length} 个分镜图片`);
+            setIsGenerating(false);
+            setCurrentGeneratingPanelOrder(null);
+            toastRef.current.success(`已完成生成 ${targetPanels.length} 个分镜图片`);
         }
     }, [isBatchMode, selectedPanelIds, panels, project, videoConfigs, projectId, setPanels, setIsGenerating, setCurrentGeneratingPanelOrder, setTaskLastUpdate]);
 

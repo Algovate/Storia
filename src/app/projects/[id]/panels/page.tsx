@@ -437,6 +437,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                         panel={selectedPanel}
                                         panelIndex={selectedPanelIndex}
                                         totalPanels={panels.length}
+                                        aspectRatio={project?.aspectRatio}
                                         isGenerating={isGenerating}
                                         regeneratingPanel={regeneratingPanel}
                                         isVideoPlaying={isVideoPlaying}
