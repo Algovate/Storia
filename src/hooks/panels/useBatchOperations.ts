@@ -120,106 +120,112 @@ export function useBatchOperations({
         toastRef.current.info(`开始${mode === 'fill' ? "" : "重新"}生成 ${targetPanels.length} 个分镜${typeNames[type]}...`);
 
         let successCount = 0;
-        for (let i = 0; i < targetPanels.length; i++) {
-            const panel = targetPanels[i];
 
-            if (type !== 'image') {
-                setBatchProgress({
-                    current: i + 1,
-                    total: targetPanels.length,
-                    type: type === 'audio' ? "音频" : "视频",
-                    currentPanelOrder: panel.order + 1
-                });
-            } else {
-                setCurrentGeneratingPanelOrder(panel.order + 1);
-            }
-
+        // For video generation, use batch API to avoid creating duplicate parent tasks
+        if (type === 'video') {
+            const videoModel = project?.videoModel || 'local-ffmpeg';
+            
             try {
-                let res;
-                if (type === 'image') {
-                    res = await fetch(`/api/projects/${projectId}/panels/generate`, {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({ panelId: panel.id }),
-                    });
-                } else if (type === 'audio') {
-                    res = await fetch(`/api/projects/${projectId}/audio/generate`, {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({ panelId: panel.id }),
-                    });
-                } else { // video
-                    const videoModel = project?.videoModel || 'local-ffmpeg';
-
-                    // Use shared shots/generate API which supports both Local and AI models
-                    res = await fetch(`/api/projects/${projectId}/shots/generate`, {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({
-                            panelId: panel.id,
-                            model: videoModel,
-                            skipInference: videoModel === 'local-ffmpeg'
-                        }),
-                    });
-                }
+                // Batch call: send all panel IDs at once
+                const res = await fetch(`/api/projects/${projectId}/shots/generate`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        panelIds: targetPanels.map(p => p.id),
+                        model: videoModel,
+                        skipInference: videoModel === 'local-ffmpeg'
+                    }),
+                });
 
                 if (res.ok) {
-                    if (type === 'image') {
-                        const data = await res.json().catch(() => null);
-                        const result = data?.results?.[0];
-
-                        if (result?.panelId === panel.id) {
-                            setPanels((prev) => prev.map((p) => (
-                                p.id === panel.id
-                                    ? {
-                                        ...p,
-                                        status: result.status ?? p.status,
-                                        imageUrl: result.imageUrl ?? p.imageUrl,
-                                        errorMessage: result.errorMessage ?? p.errorMessage,
-                                    }
-                                    : p
-                            )));
-                        }
-
-                        successCount++;
-                    } else {
-                        const data = await res.json();
-
-                        // Handle batch update based on type
-                        if (type === 'audio') {
-                            setPanels((prev) => prev.map((p) => (p.id === panel.id ? { ...p, audioUrl: data.audioUrl } : p)));
-                            successCount++;
-                        } else if (type === 'video') {
-                            const result = data.results?.[0];
-                            const currentVideoModel = project?.videoModel || 'local-ffmpeg';
-
-                            if (data.summary?.async) {
-                                // Async task started - success for now (will be tracked by TaskQueue)
-                                if (result?.taskId) {
-                                    if (setTaskLastUpdate) setTaskLastUpdate(Date.now());
-                                }
-                            } else {
-                                // Sync result
-                                if (result?.videoUrl) {
-                                    setPanels((prev) => prev.map((p) => (p.id === panel.id ? { ...p, videoUrl: result.videoUrl, videoModel: currentVideoModel } : p)));
-                                    successCount++;
-                                }
-                            }
-                        }
+                    const data = await res.json();
+                    // Trigger task queue update
+                    if (data.taskId && setTaskLastUpdate) {
+                        setTaskLastUpdate(Date.now());
                     }
+                    successCount = targetPanels.length; // All panels queued
                 } else {
-                    console.error(`Failed to generate ${type} for panel ${panel.id}`);
+                    const errorData = await res.json().catch(() => ({ error: "批量生成视频失败" }));
+                    toastRef.current.error(errorData.error || "批量生成视频失败");
                 }
             } catch (error) {
-                console.error(`Failed to generate ${type} for panel ${panel.id}:`, error);
+                console.error("Failed to batch generate videos:", error);
+                toastRef.current.error("批量生成视频时出现错误");
+            }
+        } else {
+            // For image and audio, process sequentially (as before)
+            for (let i = 0; i < targetPanels.length; i++) {
+                const panel = targetPanels[i];
+
+                if (type !== 'image') {
+                    setBatchProgress({
+                        current: i + 1,
+                        total: targetPanels.length,
+                        type: type === 'audio' ? "音频" : "视频",
+                        currentPanelOrder: panel.order + 1
+                    });
+                } else {
+                    setCurrentGeneratingPanelOrder(panel.order + 1);
+                }
+
+                try {
+                    let res;
+                    if (type === 'image') {
+                        res = await fetch(`/api/projects/${projectId}/panels/generate`, {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ panelId: panel.id }),
+                        });
+                    } else if (type === 'audio') {
+                        res = await fetch(`/api/projects/${projectId}/audio/generate`, {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ panelId: panel.id }),
+                        });
+                    }
+
+                    if (res && res.ok) {
+                        if (type === 'image') {
+                            const data = await res.json().catch(() => null);
+                            const result = data?.results?.[0];
+
+                            if (result?.panelId === panel.id) {
+                                setPanels((prev) => prev.map((p) => (
+                                    p.id === panel.id
+                                        ? {
+                                            ...p,
+                                            status: result.status ?? p.status,
+                                            imageUrl: result.imageUrl ?? p.imageUrl,
+                                            errorMessage: result.errorMessage ?? p.errorMessage,
+                                        }
+                                        : p
+                                )));
+                            }
+
+                            successCount++;
+                        } else if (type === 'audio') {
+                            const data = await res.json();
+                            setPanels((prev) => prev.map((p) => (p.id === panel.id ? { ...p, audioUrl: data.audioUrl } : p)));
+                            successCount++;
+                        }
+                    } else {
+                        console.error(`Failed to generate ${type} for panel ${panel.id}`);
+                    }
+                } catch (error) {
+                    console.error(`Failed to generate ${type} for panel ${panel.id}:`, error);
+                }
             }
         }
 
         // Cleanup
-        if (type !== 'image') {
+        if (type === 'video') {
             setIsBatchOperating(false);
             setBatchProgress({ current: 0, total: 0, type: "", currentPanelOrder: 0 });
-            toastRef.current.success(`${type === 'audio' ? "音频" : "视频"}生成完成：${successCount}/${targetPanels.length} 成功`);
+            toastRef.current.success(`已提交 ${successCount} 个视频生成任务，请在任务队列中查看进度`);
+        } else if (type === 'audio') {
+            setIsBatchOperating(false);
+            setBatchProgress({ current: 0, total: 0, type: "", currentPanelOrder: 0 });
+            toastRef.current.success(`音频生成完成：${successCount}/${targetPanels.length} 成功`);
         } else {
             setIsGenerating(false);
             setCurrentGeneratingPanelOrder(null);

@@ -2,12 +2,13 @@ import prisma from "@/lib/db";
 import { getVideoAdapter, VideoAdapter } from "@/lib/videoAdapters";
 import "@/lib/videoAdapters/localAdapter";
 import "@/lib/videoAdapters/volcengineAdapter";
-import { emitTaskUpdate, emitTaskComplete, emitPanelUpdate, emitBatchProgress } from "@/lib/socket";
-import { AsyncTaskStatus } from "@prisma/client";
+import { emitTaskUpdate, emitTaskComplete, emitPanelUpdate } from "@/lib/socket";
+import { AsyncTaskStatus, AsyncTaskType } from "@prisma/client";
 import { downloadProjectVideo } from "@/lib/exportUtils";
 import { mixVideoForPanel } from "@/lib/videoMixing";
 import { extractFrame, stitchVideos } from "@/lib/video";
 import { generateShotSpecFromPanel } from "@/lib/motionPlanner";
+import { parseBatchMetadata, updateBatchProgress as updateBatchProgressUtil } from "./batchUtils";
 
 /**
  * Interface for video tasks
@@ -20,70 +21,6 @@ interface VideoTaskContext {
     status: string;
     metadata: string | null;
     model: string | null;
-}
-
-function getParentTaskId(metadata?: string | null): string | null {
-    if (!metadata) return null;
-    try {
-        const parsed = JSON.parse(metadata) as { parentTaskId?: string };
-        return parsed.parentTaskId || null;
-    } catch {
-        return null;
-    }
-}
-
-async function updateBatchProgress(projectId: string, parentTaskId: string): Promise<void> {
-    const children = await prisma.asyncTask.findMany({
-        where: {
-            type: "VIDEO_GENERATION",
-            metadata: { contains: `"parentTaskId":"${parentTaskId}"` },
-            panelId: { not: null },
-        },
-        select: { status: true },
-    });
-
-    const total = children.length;
-    const completed = children.filter(t => t.status === AsyncTaskStatus.SUCCEEDED || t.status === AsyncTaskStatus.FAILED).length;
-    const failed = children.filter(t => t.status === AsyncTaskStatus.FAILED).length;
-
-    const progress = total === 0 ? 100 : Math.round((completed / total) * 100);
-    const status = completed === total
-        ? (failed > 0 ? AsyncTaskStatus.FAILED : AsyncTaskStatus.SUCCEEDED)
-        : AsyncTaskStatus.RUNNING;
-
-    await prisma.asyncTask.update({
-        where: { id: parentTaskId },
-        data: {
-            status,
-            progress: completed === total ? 100 : Math.min(progress, 99),
-            error: failed > 0 ? `Failed ${failed}/${total}` : undefined,
-        }
-    }).catch(console.error);
-
-    emitTaskUpdate({
-        projectId,
-        taskId: parentTaskId,
-        status,
-        progress: completed === total ? 100 : Math.min(progress, 99),
-        error: failed > 0 ? `Failed ${failed}/${total}` : undefined,
-    });
-
-    emitBatchProgress({
-        projectId,
-        current: completed,
-        total,
-        type: "video",
-    });
-
-    if (completed === total) {
-        emitTaskComplete({
-            projectId,
-            taskId: parentTaskId,
-            status,
-            progress: 100,
-            error: failed > 0 ? `Failed ${failed}/${total}` : undefined,
-        });
-    }
 }
 
 /**
@@ -384,7 +321,9 @@ export async function handleVideoTaskPoll(
                 );
             }
 
-            const parentTaskId = getParentTaskId(task.metadata);
+            const metadata = parseBatchMetadata(task.metadata);
+            const batchId = metadata.batchId || null;
+            const total = metadata.total || 0;
 
             // Emit WebSocket updates for real-time notification
             if (newStatus === "SUCCEEDED" || newStatus === "FAILED") {
@@ -407,8 +346,14 @@ export async function handleVideoTaskPoll(
                     });
                 }
 
-                if (parentTaskId) {
-                    await updateBatchProgress(projectId, parentTaskId);
+                if (batchId && total > 0) {
+                    await updateBatchProgressUtil(
+                        projectId,
+                        batchId,
+                        AsyncTaskType.VIDEO_GENERATION,
+                        total,
+                        "video"
+                    );
                 }
             } else {
                 emitTaskUpdate({

@@ -1,11 +1,12 @@
 import prisma from "@/lib/db";
 import { AsyncTaskStatus, AsyncTaskType, Panel } from "@prisma/client";
-import { emitBatchProgress, emitTaskComplete, emitTaskUpdate } from "@/lib/socket";
+import { emitTaskComplete, emitTaskUpdate } from "@/lib/socket";
 import { generateShotSpecFromPanel } from "@/lib/motionPlanner";
 import { getVideoAdapter, updateSpecStatus } from "@/lib/videoAdapters";
 import { mixVideoForPanel } from "@/lib/videoMixing";
 import { VideoShotSpec } from "@/types/shotSpec";
 import { GenerationResult } from "@/lib/videoAdapters";
+import { parseBatchMetadata, updateBatchProgress } from "./batchUtils";
 import '@/lib/videoAdapters/localAdapter';
 import '@/lib/videoAdapters/volcengineAdapter';
 
@@ -17,19 +18,13 @@ interface TaskResult {
 }
 
 type TaskMetadata = {
-    parentTaskId?: string;
+    batchId?: string;
     model?: string;
     skipInference?: boolean;
+    total?: number;
 };
 
-function parseTaskMetadata(metadata?: string | null): TaskMetadata {
-    if (!metadata) return {};
-    try {
-        return JSON.parse(metadata) as TaskMetadata;
-    } catch {
-        return {};
-    }
-}
+// Use parseBatchMetadata from batchUtils instead
 
 function toPanelInput(panel: Panel, model: string, projectConfig?: any) {
     const soundSpec = panel.soundDesignSpec ? JSON.parse(panel.soundDesignSpec as string) : {};
@@ -51,59 +46,6 @@ function toPanelInput(panel: Panel, model: string, projectConfig?: any) {
     };
 }
 
-async function updateBatchProgress(projectId: string, parentTaskId: string): Promise<void> {
-    const children = await prisma.asyncTask.findMany({
-        where: {
-            type: AsyncTaskType.VIDEO_GENERATION,
-            metadata: { contains: `"parentTaskId":"${parentTaskId}"` },
-            panelId: { not: null },
-        },
-        select: { status: true },
-    });
-
-    const total = children.length;
-    const completed = children.filter(t => t.status === AsyncTaskStatus.SUCCEEDED || t.status === AsyncTaskStatus.FAILED).length;
-    const failed = children.filter(t => t.status === AsyncTaskStatus.FAILED).length;
-
-    const progress = total === 0 ? 100 : Math.round((completed / total) * 100);
-    const status = completed === total
-        ? (failed > 0 ? AsyncTaskStatus.FAILED : AsyncTaskStatus.SUCCEEDED)
-        : AsyncTaskStatus.RUNNING;
-
-    await prisma.asyncTask.update({
-        where: { id: parentTaskId },
-        data: {
-            status,
-            progress: completed === total ? 100 : Math.min(progress, 99),
-            error: failed > 0 ? `Failed ${failed}/${total}` : undefined,
-        }
-    }).catch(console.error);
-
-    emitTaskUpdate({
-        projectId,
-        taskId: parentTaskId,
-        status,
-        progress: completed === total ? 100 : Math.min(progress, 99),
-        error: failed > 0 ? `Failed ${failed}/${total}` : undefined,
-    });
-
-    emitBatchProgress({
-        projectId,
-        current: completed,
-        total,
-        type: "video",
-    });
-
-    if (completed === total) {
-        emitTaskComplete({
-            projectId,
-            taskId: parentTaskId,
-            status,
-            progress: 100,
-            error: failed > 0 ? `Failed ${failed}/${total}` : undefined,
-        });
-    }
-}
 
 async function updatePanelForGeneration(
     projectId: string,
@@ -155,9 +97,26 @@ export async function handleQueuedVideoTask(task: {
         return { taskId: task.id, status: "skipped", error: "Missing panelId" };
     }
 
-    const metadata = parseTaskMetadata(task.metadata);
-    const parentTaskId = metadata.parentTaskId;
+    const batchMeta = parseBatchMetadata(task.metadata);
+    const metadata: TaskMetadata = {
+        batchId: batchMeta.batchId,
+        total: batchMeta.total,
+        // Parse additional fields if needed
+        ...(() => {
+            try {
+                const parsed = JSON.parse(task.metadata || '{}') as TaskMetadata;
+                return {
+                    model: parsed.model,
+                    skipInference: parsed.skipInference,
+                };
+            } catch {
+                return {};
+            }
+        })()
+    };
+    const batchId = metadata.batchId;
     const selectedModel = metadata.model || "local-ffmpeg";
+    const batchTotal = metadata.total || 0;
 
     await prisma.asyncTask.update({
         where: { id: task.id },
@@ -279,9 +238,10 @@ export async function handleQueuedVideoTask(task: {
                     externalId: genResult.taskId,
                     model: selectedModel,
                     metadata: JSON.stringify({
-                        parentTaskId,
+                        batchId,
                         prompt: currentSegmentShotSpec.inputs.positivePrompt?.substring(0, 200),
                         chain: chainMetadata,
+                        total: batchTotal,
                     }),
                 },
             });
@@ -294,10 +254,11 @@ export async function handleQueuedVideoTask(task: {
                     resultUrl: videoUrl || undefined,
                     model: selectedModel,
                     metadata: JSON.stringify({
-                        parentTaskId,
+                        batchId,
                         prompt: currentSegmentShotSpec.inputs.positivePrompt?.substring(0, 200),
                         duration: genResult.metadata?.duration,
                         aiVideoUrl: genResult.assetUrl,
+                        total: batchTotal,
                     }),
                 },
             });
@@ -312,8 +273,14 @@ export async function handleQueuedVideoTask(task: {
             resultUrl: videoUrl || undefined,
         });
 
-        if (!capabilities.asyncGeneration && parentTaskId) {
-            await updateBatchProgress(task.projectId, parentTaskId);
+        if (!capabilities.asyncGeneration && batchId && batchTotal > 0) {
+            await updateBatchProgress(
+                task.projectId,
+                batchId,
+                AsyncTaskType.VIDEO_GENERATION,
+                batchTotal,
+                "video"
+            );
         }
 
         return { taskId: task.id, status: capabilities.asyncGeneration ? "RUNNING" : "SUCCEEDED", updated: true };
@@ -338,8 +305,14 @@ export async function handleQueuedVideoTask(task: {
             error: errorMessage,
         });
 
-        if (parentTaskId) {
-            await updateBatchProgress(task.projectId, parentTaskId);
+        if (batchId && batchTotal > 0) {
+            await updateBatchProgress(
+                task.projectId,
+                batchId,
+                AsyncTaskType.VIDEO_GENERATION,
+                batchTotal,
+                "video"
+            );
         }
 
         return { taskId: task.id, status: "FAILED", error: errorMessage, updated: true };

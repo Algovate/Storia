@@ -133,20 +133,9 @@ export async function POST(
 
         const queuedPanels = queueResults.filter(r => r.queued);
 
-        const parentTask = await prisma.asyncTask.create({
-            data: {
-                projectId,
-                type: AsyncTaskType.AUDIO_GENERATION,
-                status: queuedPanels.length > 0 ? AsyncTaskStatus.RUNNING : AsyncTaskStatus.SUCCEEDED,
-                progress: queuedPanels.length > 0 ? 0 : 100,
-                metadata: JSON.stringify({
-                    batch: true,
-                    total: queuedPanels.length,
-                    skipExisting,
-                    panelIds: panelIds || null
-                })
-            }
-        });
+        // Create batch identifier for grouping child tasks
+        const { generateBatchId } = await import("@/lib/taskHandlers/batchUtils");
+        const batchId = queuedPanels.length > 0 ? generateBatchId() : null;
 
         if (queuedPanels.length > 0) {
             const ttsEngine = (project.ttsModel as string) || "volcengine";
@@ -157,29 +146,14 @@ export async function POST(
                     projectId,
                     panelId: panel.panelId,
                     type: AsyncTaskType.AUDIO_GENERATION,
-                    externalId: parentTask.id,
                     model,
                     status: AsyncTaskStatus.PENDING,
                     metadata: JSON.stringify({
+                        batchId,
                         skipExisting,
+                        total: queuedPanels.length
                     })
                 }))
-            });
-        }
-
-        emitTaskUpdate({
-            projectId,
-            taskId: parentTask.id,
-            status: parentTask.status,
-            progress: parentTask.progress ?? undefined
-        });
-
-        if (parentTask.status === AsyncTaskStatus.SUCCEEDED) {
-            emitTaskComplete({
-                projectId,
-                taskId: parentTask.id,
-                status: parentTask.status,
-                progress: parentTask.progress ?? 100
             });
         }
 
@@ -187,7 +161,7 @@ export async function POST(
         const skippedCount = queueResults.filter(r => !r.queued).length;
 
         return successResponse({
-            taskId: parentTask.id,
+            batchId,
             queued: queuedCount,
             skipped: skippedCount,
             results: queueResults,

@@ -65,21 +65,9 @@ export async function POST(
 
         const selectedModel = model || 'local-ffmpeg';
 
-        const parentTask = await prisma.asyncTask.create({
-            data: {
-                projectId,
-                type: AsyncTaskType.VIDEO_GENERATION,
-                status: panels.length > 0 ? AsyncTaskStatus.RUNNING : AsyncTaskStatus.SUCCEEDED,
-                progress: panels.length > 0 ? 0 : 100,
-                metadata: JSON.stringify({
-                    batch: true,
-                    total: panels.length,
-                    model: selectedModel,
-                    skipInference,
-                    panelIds: targetPanelIds
-                })
-            }
-        });
+        // Create batch identifier for grouping child tasks
+        const { generateBatchId } = await import("@/lib/taskHandlers/batchUtils");
+        const batchId = panels.length > 0 ? generateBatchId() : null;
 
         if (panels.length > 0) {
             await prisma.asyncTask.createMany({
@@ -90,32 +78,17 @@ export async function POST(
                     status: AsyncTaskStatus.PENDING,
                     model: selectedModel,
                     metadata: JSON.stringify({
-                        parentTaskId: parentTask.id,
+                        batchId,
                         model: selectedModel,
-                        skipInference
+                        skipInference,
+                        total: panels.length
                     })
                 }))
             });
         }
 
-        emitTaskUpdate({
-            projectId,
-            taskId: parentTask.id,
-            status: parentTask.status,
-            progress: parentTask.progress ?? undefined
-        });
-
-        if (parentTask.status === AsyncTaskStatus.SUCCEEDED) {
-            emitTaskComplete({
-                projectId,
-                taskId: parentTask.id,
-                status: parentTask.status,
-                progress: parentTask.progress ?? 100
-            });
-        }
-
         return successResponse({
-            taskId: parentTask.id,
+            batchId,
             queued: panels.length,
             message: `Queued ${panels.length} videos using ${selectedModel}`,
         });

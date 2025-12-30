@@ -2,7 +2,8 @@ import prisma from "@/lib/db";
 import { AsyncTaskType, AsyncTaskStatus } from "@prisma/client";
 import { generatePanelSpeech } from "@/lib/audioGeneration";
 import { generateFromSoundDesignSpec } from "@/lib/sunoSoundDesignGenerator";
-import { emitBatchProgress, emitTaskComplete, emitTaskUpdate } from "@/lib/socket";
+import { emitTaskComplete, emitTaskUpdate } from "@/lib/socket";
+import { parseBatchMetadata, updateBatchProgress } from "./batchUtils";
 
 interface TaskResult {
     taskId: string;
@@ -11,67 +12,24 @@ interface TaskResult {
     updated?: boolean;
 }
 
-function parseTaskMetadata(metadata?: string | null): { skipExisting?: boolean } {
-    if (!metadata) return {};
-    try {
-        return JSON.parse(metadata) as { skipExisting?: boolean };
-    } catch {
-        return {};
-    }
-}
-
-async function updateBatchProgress(projectId: string, parentTaskId: string): Promise<void> {
-    const children = await prisma.asyncTask.findMany({
-        where: {
-            externalId: parentTaskId,
-            type: AsyncTaskType.AUDIO_GENERATION,
-            panelId: { not: null },
-        },
-        select: { status: true },
-    });
-
-    const total = children.length;
-    const completed = children.filter(t => t.status === AsyncTaskStatus.SUCCEEDED || t.status === AsyncTaskStatus.FAILED).length;
-    const failed = children.filter(t => t.status === AsyncTaskStatus.FAILED).length;
-
-    const progress = total === 0 ? 100 : Math.round((completed / total) * 100);
-    const status = completed === total
-        ? (failed > 0 ? AsyncTaskStatus.FAILED : AsyncTaskStatus.SUCCEEDED)
-        : AsyncTaskStatus.RUNNING;
-
-    await prisma.asyncTask.update({
-        where: { id: parentTaskId },
-        data: {
-            status,
-            progress: completed === total ? 100 : Math.min(progress, 99),
-            error: failed > 0 ? `Failed ${failed}/${total}` : undefined,
+function parseTaskMetadata(metadata?: string | null): { 
+    skipExisting?: boolean; 
+    batchId?: string; 
+    total?: number;
+} {
+    const batchMeta = parseBatchMetadata(metadata);
+    const parsed = metadata ? (() => {
+        try {
+            return JSON.parse(metadata) as { skipExisting?: boolean };
+        } catch {
+            return {};
         }
-    }).catch(console.error);
-
-    emitTaskUpdate({
-        projectId,
-        taskId: parentTaskId,
-        status,
-        progress: completed === total ? 100 : Math.min(progress, 99),
-        error: failed > 0 ? `Failed ${failed}/${total}` : undefined,
-    });
-
-    emitBatchProgress({
-        projectId,
-        current: completed,
-        total,
-        type: "audio",
-    });
-
-    if (completed === total) {
-        emitTaskComplete({
-            projectId,
-            taskId: parentTaskId,
-            status,
-            progress: 100,
-            error: failed > 0 ? `Failed ${failed}/${total}` : undefined,
-        });
-    }
+    })() : {};
+    
+    return {
+        ...batchMeta,
+        skipExisting: parsed.skipExisting,
+    };
 }
 
 export async function handleAudioTaskExecution(task: {
@@ -86,6 +44,8 @@ export async function handleAudioTaskExecution(task: {
     }
 
     const metadata = parseTaskMetadata(task.metadata);
+    const batchId = metadata.batchId || null;
+    const batchTotal = metadata.total || 0;
 
     await prisma.asyncTask.update({
         where: { id: task.id },
@@ -164,8 +124,14 @@ export async function handleAudioTaskExecution(task: {
             resultUrl: audioUrl || undefined,
         });
 
-        if (task.externalId) {
-            await updateBatchProgress(task.projectId, task.externalId);
+        if (batchId && batchTotal > 0) {
+            await updateBatchProgress(
+                task.projectId,
+                batchId,
+                AsyncTaskType.AUDIO_GENERATION,
+                batchTotal,
+                "audio"
+            );
         }
 
         return { taskId: task.id, status: "SUCCEEDED", updated: true };
@@ -190,8 +156,14 @@ export async function handleAudioTaskExecution(task: {
             error: errorMessage,
         });
 
-        if (task.externalId) {
-            await updateBatchProgress(task.projectId, task.externalId);
+        if (batchId && batchTotal > 0) {
+            await updateBatchProgress(
+                task.projectId,
+                batchId,
+                AsyncTaskType.AUDIO_GENERATION,
+                batchTotal,
+                "audio"
+            );
         }
 
         return { taskId: task.id, status: "FAILED", error: errorMessage, updated: true };
