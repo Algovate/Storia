@@ -1,31 +1,55 @@
 /**
  * Unified Sound Effect Resolver
  * Resolves SFX file paths from library, completely independent of Suno generation
+ * Supports both legacy musicLibrary and new enhanced sfxLibrary
  */
 
 import path from "path";
 import fs from "fs";
 import { getSfxById, getDefaultSFXByType } from "@/lib/musicLibrary";
+import { getEnhancedSfxById, getEnhancedDefaultSFXByType } from "@/lib/audio/sfxLibrary";
+
+// Base directories for audio files
+const MUSIC_DIR = () => path.join(process.cwd(), 'public/music');
+const SFX_DIR = () => path.join(process.cwd(), 'public/sfx');
 
 /**
  * Resolves BGM or SFX paths with fallback logic (Library -> Legacy formats)
  * This is a simplified version that only uses library files
  */
 function resolveSmartAudioPath(type: 'bgm' | 'sfx', trackId: string): string | null {
-    const musicDir = path.join(process.cwd(), 'public/music');
+    const musicDir = MUSIC_DIR();
+    const sfxDir = SFX_DIR();
 
-    // 1. Try Library format: trackId.mp3 (for library entries)
+    // 1. Try new SFX directory first (for new library entries)
+    if (type === 'sfx') {
+        const newSfxPath = path.join(sfxDir, `${trackId}.mp3`);
+        if (fs.existsSync(newSfxPath)) {
+            console.log(`[SFXResolver] Found SFX (New Library): ${path.basename(newSfxPath)}`);
+            return newSfxPath;
+        }
+    }
+
+    // 2. Try legacy music directory
     const libPath = path.join(musicDir, `${trackId}.mp3`);
     if (fs.existsSync(libPath)) {
-        console.log(`[SFXResolver] Found ${type.toUpperCase()} (Library): ${path.basename(libPath)}`);
+        console.log(`[SFXResolver] Found ${type.toUpperCase()} (Legacy Library): ${path.basename(libPath)}`);
         return libPath;
     }
 
-    // 2. Try Legacy formats (SFX only)
+    // 3. Try Legacy formats (SFX only)
     if (type === 'sfx') {
-        const legacyPrefixes = ['impact_', 'ambient_', 'foley_'];
+        const legacyPrefixes = ['impact_', 'ambient_', 'foley_', 'env_', 'trans_', 'emotion_', 'ui_'];
         for (const lp of legacyPrefixes) {
             if (trackId.startsWith(lp)) {
+                // Try in new SFX directory
+                const newPath = path.join(sfxDir, `${trackId}.mp3`);
+                if (fs.existsSync(newPath)) {
+                    console.log(`[SFXResolver] Found SFX (New Format): ${path.basename(newPath)}`);
+                    return newPath;
+                }
+
+                // Try legacy sfx_ prefix format
                 const legacyPath = path.join(musicDir, `sfx_${trackId.replace(lp, '')}.mp3`);
                 if (fs.existsSync(legacyPath)) {
                     console.log(`[SFXResolver] Found SFX (Legacy): ${path.basename(legacyPath)}`);
@@ -40,7 +64,13 @@ function resolveSmartAudioPath(type: 'bgm' | 'sfx', trackId: string): string | n
 
 /**
  * Resolve sound effect file path
- * Completely relies on local sound effect library, no AsyncTask queries
+ * Supports both legacy musicLibrary and new enhanced sfxLibrary
+ * 
+ * Resolution order:
+ * 1. Try new enhanced library by ID
+ * 2. Try legacy musicLibrary by ID
+ * 3. Try direct file path matching
+ * 4. Fallback to default SFX by type
  * 
  * @param trackId - Optional track ID from library
  * @param type - Sound effect type (e.g., 'impact', 'explosion')
@@ -50,38 +80,95 @@ export function resolveSFXPath(
     trackId: string | undefined,
     type: string
 ): string | null {
-    const musicDir = path.join(process.cwd(), 'public/music');
+    const musicDir = MUSIC_DIR();
+    const sfxDir = SFX_DIR();
 
     // 1. If trackId is provided, try to find the library entry
     if (trackId) {
-        // Check if it's a library SFX ID
-        const sfx = getSfxById(trackId);
-        if (sfx) {
-            const filePath = path.join(musicDir, sfx.filename);
+        // 1a. Try new enhanced library first
+        const enhancedSfx = getEnhancedSfxById(trackId);
+        if (enhancedSfx) {
+            // Try new SFX directory
+            const newPath = path.join(sfxDir, enhancedSfx.filename);
+            if (fs.existsSync(newPath)) {
+                console.log(`[SFXResolver] Found SFX by enhanced library ID: ${trackId} -> ${enhancedSfx.filename}`);
+                return newPath;
+            }
+            // Fallback to music directory
+            const legacyPath = path.join(musicDir, enhancedSfx.filename);
+            if (fs.existsSync(legacyPath)) {
+                console.log(`[SFXResolver] Found SFX by enhanced library ID (music dir): ${trackId} -> ${enhancedSfx.filename}`);
+                return legacyPath;
+            }
+        }
+
+        // 1b. Try legacy library
+        const legacySfx = getSfxById(trackId);
+        if (legacySfx) {
+            const filePath = path.join(musicDir, legacySfx.filename);
             if (fs.existsSync(filePath)) {
-                console.log(`[SFXResolver] Found SFX by library ID: ${trackId} -> ${sfx.filename}`);
+                console.log(`[SFXResolver] Found SFX by legacy library ID: ${trackId} -> ${legacySfx.filename}`);
                 return filePath;
             }
         }
-        
-        // Fallback: Try direct filename matching (for legacy or custom files)
+
+        // 1c. Fallback: Try direct filename matching
         const localPath = resolveSmartAudioPath('sfx', trackId);
         if (localPath) return localPath;
     }
-    
+
     // 2. Fallback: Get default SFX by type from library
     if (type) {
-        const defaultSFX = getDefaultSFXByType(type);
-        if (defaultSFX) {
-            const filePath = path.join(musicDir, defaultSFX.filename);
+        // 2a. Try enhanced library first
+        const enhancedDefault = getEnhancedDefaultSFXByType(type);
+        if (enhancedDefault) {
+            // Try new SFX directory
+            const newPath = path.join(sfxDir, enhancedDefault.filename);
+            if (fs.existsSync(newPath)) {
+                console.log(`[SFXResolver] Found default SFX for type '${type}' (enhanced): ${enhancedDefault.filename}`);
+                return newPath;
+            }
+            // Fallback to music directory
+            const legacyPath = path.join(musicDir, enhancedDefault.filename);
+            if (fs.existsSync(legacyPath)) {
+                console.log(`[SFXResolver] Found default SFX for type '${type}' (enhanced, music dir): ${enhancedDefault.filename}`);
+                return legacyPath;
+            }
+        }
+
+        // 2b. Try legacy library
+        const legacyDefault = getDefaultSFXByType(type);
+        if (legacyDefault) {
+            const filePath = path.join(musicDir, legacyDefault.filename);
             if (fs.existsSync(filePath)) {
-                console.log(`[SFXResolver] Found default SFX for type '${type}': ${defaultSFX.filename}`);
+                console.log(`[SFXResolver] Found default SFX for type '${type}' (legacy): ${legacyDefault.filename}`);
                 return filePath;
             }
         }
     }
-    
+
     console.warn(`[SFXResolver] No sound effect found for type: ${type}, trackId: ${trackId || 'none'}`);
     return null;
 }
 
+/**
+ * Check if a sound effect file exists in any of the supported directories
+ */
+export function sfxFileExists(filename: string): boolean {
+    const sfxPath = path.join(SFX_DIR(), filename);
+    const musicPath = path.join(MUSIC_DIR(), filename);
+    return fs.existsSync(sfxPath) || fs.existsSync(musicPath);
+}
+
+/**
+ * Get the full path for a sound effect file
+ */
+export function getSfxFilePath(filename: string): string | null {
+    const sfxPath = path.join(SFX_DIR(), filename);
+    if (fs.existsSync(sfxPath)) return sfxPath;
+
+    const musicPath = path.join(MUSIC_DIR(), filename);
+    if (fs.existsSync(musicPath)) return musicPath;
+
+    return null;
+}

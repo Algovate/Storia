@@ -152,7 +152,11 @@ export function useTaskQueue({ projectId, pollInterval = 5000, onTaskComplete, l
 
         // When WebSocket is connected, reduce polling frequency significantly
         // Still need some polling for external API task status updates
-        const effectivePollInterval = isConnected ? Math.max(pollInterval * 6, 30000) : pollInterval;
+        // But if there are many PENDING tasks, poll more frequently to start them quickly
+        const hasManyPendingTasks = tasks.filter(t => t.status === "PENDING").length > 5;
+        const effectivePollInterval = isConnected 
+            ? (hasManyPendingTasks ? 5000 : Math.max(pollInterval * 6, 30000))  // Poll every 5s if many pending, else 30s
+            : pollInterval;
 
         const interval = setInterval(pollTasks, effectivePollInterval);
         return () => clearInterval(interval);

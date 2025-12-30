@@ -3,8 +3,12 @@ import fs from "fs";
 import ffmpeg from "fluent-ffmpeg";
 import { PanelData, ProjectBGMConfig } from "@/types/project";
 import { generateMixedAudioTrack, ProjectBGMOptions } from "@/lib/audio/audioMixer";
-import { downloadProjectVideo } from "@/lib/utils/fileUtils";
 import prisma from "@/lib/db";
+import {
+    prepareVideoInputs,
+    checkVideoAudioPerInput,
+    cleanupTempFiles,
+} from "./videoStitcherUtils";
 
 // ============================================================================
 // Video Utility Functions
@@ -25,16 +29,6 @@ export async function stitchVideo(
     const downloadedVideos: Array<{ panelId: string; localPath: string }> = [];
 
     return new Promise(async (resolve, reject) => {
-        // 1. Prepare video input files
-        // Since some videoUrls might remain remote (if fallback happens), we ensure we have local paths
-        // But actually, for FFmpeg concat via complex filter, input urls usually work, 
-        // BUT for stitching reliability, having local files is better.
-        // The previous implementation assumed mixed local/remote logic.
-        // We'll stick to the logic: if generic stitch, try to use input paths.
-
-        // However, our new logic prefers downloading all remote videos first (via downloadProjectVideo).
-        const localVideoPaths: string[] = [];
-
         // Create a temp work dir for mixing artifacts
         const workDir = path.dirname(outputPath);
 
@@ -43,57 +37,20 @@ export async function stitchVideo(
             fs.mkdirSync(workDir, { recursive: true });
         }
 
+        let tempFiles: string[] = [];
+
         try {
-            // Pre-process video inputs: download remote ones if needed
-            if (projectId && panels && panels.length === videoUrls.length) {
-                // Detailed mode: we have panel context
-                for (let i = 0; i < panels.length; i++) {
-                    const panel = panels[i];
-                    const url = videoUrls[i];
+            // 1. Prepare video input files
+            const { validInputs, tempFiles: tempFilesFromPrep, downloadedVideos: prepDownloaded } =
+                await prepareVideoInputs(videoUrls, projectId, panels, workDir);
 
-                    if (url.startsWith('http')) {
-                        const localPath = await downloadProjectVideo(url, projectId, panel.id);
-                        if (localPath) {
-                            const absPath = path.join(process.cwd(), 'public', localPath);
-                            localVideoPaths.push(absPath);
-                            downloadedVideos.push({ panelId: panel.id, localPath });
-                        } else {
-                            // Fallback: use url directly (FFmpeg might handle it) but warn
-                            console.warn(`[Stitch] Failed to download video for panel ${panel.id}, using remote URL`);
-                            localVideoPaths.push(url);
-                        }
-                    } else {
-                        // Assume local relative path
-                        const absPath = url.startsWith('/')
-                            ? path.join(process.cwd(), 'public', url)
-                            : path.join(process.cwd(), 'public', url);
-
-                        // Check if file exists, if not, try raw path
-                        if (fs.existsSync(absPath)) {
-                            localVideoPaths.push(absPath);
-                        } else if (fs.existsSync(url)) {
-                            localVideoPaths.push(url);
-                        } else {
-                            // Last resort
-                            localVideoPaths.push(url);
-                        }
-                    }
-                }
-            } else {
-                // Simple mode: just use provided URLs assuming they are paths
-                localVideoPaths.push(...videoUrls);
-            }
-
-            // Check if we have valid inputs
-            const validInputs = localVideoPaths.filter(p => p.startsWith('http') || fs.existsSync(p));
-            if (validInputs.length === 0) {
-                return reject(new Error("没有可拼接的视频文件"));
-            }
+            tempFiles = tempFilesFromPrep;
+            downloadedVideos.push(...prepDownloaded);
 
             const cmd = ffmpeg();
             validInputs.forEach(url => cmd.input(url));
 
-            // 2. Generate Mixed Audio Track (if project context exists)
+            // 3. Generate Mixed Audio Track (if project context exists)
             // Restore high robustness global mixing
             let mixedAudioPath: string | null = null;
             if (projectId && panels) {
@@ -141,58 +98,124 @@ export async function stitchVideo(
                 }
             }
 
-            // 3. Build Complex Filter
-            const complexFilter: string[] = [];
+            // 4. Build Complex Filter as a single string
+            // Using raw -filter_complex option instead of fluent-ffmpeg's complexFilter()
+            // to avoid filter graph re-parsing issues
+            const filterParts: string[] = [];
             const videoNodes: string[] = [];
 
             // Scale and SAR settings for standard 1080p
-            // We force 1920x1080, SAR 1:1, DAR 16:9 to prevent concat issues
             const scaleFilter = "scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2,setsar=1";
 
             validInputs.forEach((_, index) => {
-                complexFilter.push(`[${index}:v]${scaleFilter}[v${index}]`);
+                filterParts.push(`[${index}:v]${scaleFilter}[v${index}]`);
                 videoNodes.push(`[v${index}]`);
             });
 
-            // Concat video ONLY
-            const concatFilter = `${videoNodes.join('')}concat=n=${validInputs.length}:v=1:a=0[v_out]`;
+            // 2. Check which input videos have audio streams (per-input check)
+            const audioPerInput = await checkVideoAudioPerInput(validInputs);
+            const anyHasAudio = audioPerInput.some(hasAudio => hasAudio);
 
-            complexFilter.push(concatFilter);
+            // Build audio filters and concat
+            const audioNodes: string[] = [];
+            let filterComplexStr: string;
 
-            cmd.complexFilter(complexFilter);
+            if (anyHasAudio) {
+                validInputs.forEach((_, index) => {
+                    if (audioPerInput[index]) {
+                        filterParts.push(`[${index}:a]anull[a${index}]`);
+                    } else {
+                        filterParts.push(`anullsrc=r=44100:cl=stereo[a${index}]`);
+                        console.log(`[Stitch] Input ${index} has no audio, generating silent track`);
+                    }
+                    audioNodes.push(`[a${index}]`);
+                });
 
-            // 4. Output Options
-            const outputOptions = [
-                '-c:v libx264',
-                '-preset medium',
-                '-crf 23',
-                '-movflags +faststart',
-                '-pix_fmt yuv420p'
-            ];
+                // Build interleaved concat: [v0][a0][v1][a1]...[vN][aN]concat=n=N:v=1:a=1
+                const interleavedNodes: string[] = [];
+                for (let i = 0; i < validInputs.length; i++) {
+                    interleavedNodes.push(videoNodes[i]);
+                    interleavedNodes.push(audioNodes[i]);
+                }
+                filterParts.push(`${interleavedNodes.join('')}concat=n=${validInputs.length}:v=1:a=1[v_out][a_out]`);
 
-            cmd.outputOptions(outputOptions);
-
-            // 5. Handle Audio
-            if (mixedAudioPath && fs.existsSync(mixedAudioPath)) {
-                // Add mixed audio as the last input
-                cmd.input(mixedAudioPath);
-                // Map [v_out] and the last input for audio
-                cmd.outputOptions([
-                    '-map [v_out]',
-                    `-map ${validInputs.length}:a`, // The last input (mixed audio)
-                    '-c:a aac',
-                    '-b:a 192k',
-                    '-shortest' // Stop when video ends
-                ]);
+                // Join all filter parts with semicolons
+                filterComplexStr = filterParts.join(';');
             } else {
-                // Fallback: If global mixing failed, try to use just video or simple concat if possible.
-                // Since we dropped [a_out] above, we can't map it.
-                // If we want robustness, we could switch `concatFilter` dynamically?
-                // For now, let's just output video-only if mixing fails, as that's safe.
-                // OR, we can try to copy audio from first input? No, that's bad.
-                // The correct fallback would be to use simpleStitch/concat audio, but our filter graph is hardcoded.
-                console.warn("[Stitch] No mixed audio available, outputting video only.");
-                cmd.outputOptions(['-map [v_out]']);
+                // No input audio - only concat video
+                filterParts.push(`${videoNodes.join('')}concat=n=${validInputs.length}:v=1:a=0[v_out]`);
+                filterComplexStr = filterParts.join(';');
+            }
+
+            const hasInputAudio = anyHasAudio;
+
+            // 5. Handle Audio - build final output options
+            if (hasInputAudio && mixedAudioPath && fs.existsSync(mixedAudioPath)) {
+                // Mix original video audio with additional audio (BGM/SFX)
+                cmd.input(mixedAudioPath);
+                const mixedAudioIndex = validInputs.length;
+
+                // Add amix filter to final filter string
+                filterComplexStr += `;[a_out][${mixedAudioIndex}:a]amix=inputs=2:duration=longest:dropout_transition=0[a_final]`;
+
+                cmd.outputOptions([
+                    '-filter_complex', filterComplexStr,
+                    '-c:v', 'libx264',
+                    '-preset', 'medium',
+                    '-crf', '23',
+                    '-movflags', '+faststart',
+                    '-pix_fmt', 'yuv420p',
+                    '-map', '[v_out]',
+                    '-map', '[a_final]',
+                    '-c:a', 'aac',
+                    '-b:a', '192k',
+                    '-shortest'
+                ]);
+                console.log("[Stitch] Mixing original video audio with BGM/SFX audio");
+            } else {
+                // Handle audio output based on availability
+                if (hasInputAudio) {
+                    cmd.outputOptions([
+                        '-filter_complex', filterComplexStr,
+                        '-c:v', 'libx264',
+                        '-preset', 'medium',
+                        '-crf', '23',
+                        '-movflags', '+faststart',
+                        '-pix_fmt', 'yuv420p',
+                        '-map', '[v_out]',
+                        '-map', '[a_out]',
+                        '-c:a', 'aac',
+                        '-b:a', '192k'
+                    ]);
+                    console.log("[Stitch] Using original video audio tracks only");
+                } else if (mixedAudioPath && fs.existsSync(mixedAudioPath)) {
+                    cmd.input(mixedAudioPath);
+                    cmd.outputOptions([
+                        '-filter_complex', filterComplexStr,
+                        '-c:v', 'libx264',
+                        '-preset', 'medium',
+                        '-crf', '23',
+                        '-movflags', '+faststart',
+                        '-pix_fmt', 'yuv420p',
+                        '-map', '[v_out]',
+                        `-map`, `${validInputs.length}:a`,
+                        '-c:a', 'aac',
+                        '-b:a', '192k',
+                        '-shortest'
+                    ]);
+                    console.log("[Stitch] Using mixed audio only (no original video audio)");
+                } else {
+                    cmd.outputOptions([
+                        '-filter_complex', filterComplexStr,
+                        '-c:v', 'libx264',
+                        '-preset', 'medium',
+                        '-crf', '23',
+                        '-movflags', '+faststart',
+                        '-pix_fmt', 'yuv420p',
+                        '-map', '[v_out]'
+                    ]);
+                    console.warn("[Stitch] No audio available, outputting video only.");
+                }
             }
 
             cmd.output(outputPath)
@@ -202,9 +225,10 @@ export async function stitchVideo(
                 .on('error', (err, stdout, stderr) => {
                     console.error('[Stitch] Error:', err.message);
                     console.error('[Stitch] Ffmpeg stderr:', stderr);
-                    // Only cleanup if mixed audio was temp
+                    // Cleanup temp files
+                    cleanupTempFiles(tempFiles);
                     if (mixedAudioPath && fs.existsSync(mixedAudioPath)) {
-                        try { fs.unlinkSync(mixedAudioPath); } catch { }
+                        cleanupTempFiles([mixedAudioPath]);
                     }
                     reject(err);
                 })

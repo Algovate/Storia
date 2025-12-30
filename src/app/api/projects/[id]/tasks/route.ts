@@ -80,6 +80,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     try {
         const projectId = await getProjectId(params);
 
+        let updatedCount = 0;
+        const results: Array<{ taskId: string; status: string; error?: string }> = [];
+
         // Find all running tasks that have external IDs (external API polling)
         const runningTasks = await prisma.asyncTask.findMany({
             where: {
@@ -88,13 +91,6 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
                 externalId: { not: null },
             },
         });
-
-        if (runningTasks.length === 0) {
-            return successResponse({ message: "No pending tasks to poll", updated: 0 });
-        }
-
-        let updatedCount = 0;
-        const results: Array<{ taskId: string; status: string; error?: string }> = [];
 
         for (const task of runningTasks) {
             // Handle Suno API tasks (BGM and SFX generation)
@@ -119,6 +115,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         }
 
         // Handle queued video generation tasks (internal queue)
+        // Process up to 5 tasks concurrently to improve throughput
+        // This ensures batch operations start processing quickly
         const queuedVideoTasks = await prisma.asyncTask.findMany({
             where: {
                 projectId,
@@ -128,7 +126,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
                 panelId: { not: null },
             },
             orderBy: { createdAt: "asc" },
-            take: 1,
+            take: 5,
         });
 
         for (const task of queuedVideoTasks) {

@@ -290,23 +290,15 @@ export async function extractFrame(
     });
 }
 
-/**
- * Download a remote URL to a local temp file
- */
-async function downloadToTempFile(url: string, outputDir: string): Promise<string> {
-    const filename = `temp_${Date.now()}_${Math.random().toString(36).substring(7)}.mp4`;
-    const localPath = path.join(outputDir, filename);
-
-    const response = await fetch(url);
-    if (!response.ok) throw new Error(`Failed to download: ${url}`);
-
-    const buffer = Buffer.from(await response.arrayBuffer());
-    fs.writeFileSync(localPath, buffer);
-    return localPath;
-}
+// Import shared utilities
+import { prepareVideoInputs, cleanupTempFiles } from "./video/videoStitcherUtils";
 
 /**
  * Stitch multiple videos together (simple concat).
+ * Returns the public URL of the stitched video.
+ */
+/**
+ * Stitch multiple videos together using simple concat (fast, preserves audio).
  * Returns the public URL of the stitched video.
  */
 export async function stitchVideos(
@@ -321,56 +313,41 @@ export async function stitchVideos(
         fs.mkdirSync(absoluteOutputDir, { recursive: true });
     }
 
-    // Process inputs - download remote URLs (concat demuxer needs local files)
-    const tempFiles: string[] = [];
-    const validInputs: string[] = [];
-
-    for (const url of videoUrls) {
-        try {
-            if (url.startsWith('http://') || url.startsWith('https://')) {
-                console.log(`[Stitch] Downloading: ${url.substring(0, 60)}...`);
-                const localPath = await downloadToTempFile(url, absoluteOutputDir);
-                tempFiles.push(localPath);
-                validInputs.push(localPath);
-            } else {
-                const localPath = resolvePath(url);
-                if (fs.existsSync(localPath)) {
-                    validInputs.push(localPath);
-                }
-            }
-        } catch (err) {
-            console.error(`[Stitch] Failed to process: ${url}`, err);
-        }
-    }
-
-    if (validInputs.length === 0) {
-        tempFiles.forEach(f => { try { fs.unlinkSync(f); } catch { } });
-        throw new Error("No valid video inputs found for stitching");
-    }
+    // Prepare video inputs
+    const { validInputs, tempFiles } = await prepareVideoInputs(videoUrls, undefined, undefined, absoluteOutputDir);
 
     console.log(`[Stitch] Stitching ${validInputs.length} videos...`);
 
+    // Create concat list file
     const listFilename = `concat_list_${Date.now()}.txt`;
     const listFilePath = path.join(absoluteOutputDir, listFilename);
     const fileContent = validInputs.map(p => `file '${p.replace(/'/g, "'\\''")}'`).join('\n');
     fs.writeFileSync(listFilePath, fileContent);
 
     return new Promise((resolve, reject) => {
+        // Use concat demuxer with explicit audio/video codec mapping
+        // -c:v copy: copy video streams (fast, no re-encoding)
+        // -c:a aac: re-encode audio to ensure compatibility (some inputs may have different audio formats)
+        // This ensures audio is preserved even if input videos have different audio codecs
         ffmpeg()
             .input(listFilePath)
             .inputOptions(['-f concat', '-safe 0'])
-            .outputOptions(['-c copy'])
+            .outputOptions([
+                '-c:v copy',  // Copy video streams (fast)
+                '-c:a aac',   // Re-encode audio to AAC for compatibility
+                '-b:a 192k',  // Audio bitrate
+                '-map 0:v',   // Map all video streams
+                '-map 0:a?'   // Map all audio streams (if present, ? makes it optional)
+            ])
             .output(absoluteOutputPath)
             .on('end', () => {
-                try { fs.unlinkSync(listFilePath); } catch { }
-                tempFiles.forEach(f => { try { fs.unlinkSync(f); } catch { } });
+                cleanupTempFiles([listFilePath, ...tempFiles]);
                 const publicUrl = `/${path.relative(path.join(process.cwd(), 'public'), absoluteOutputPath)}`;
                 console.log(`[Stitch] Success: ${publicUrl}`);
                 resolve(publicUrl);
             })
             .on('error', (err) => {
-                try { fs.unlinkSync(listFilePath); } catch { }
-                tempFiles.forEach(f => { try { fs.unlinkSync(f); } catch { } });
+                cleanupTempFiles([listFilePath, ...tempFiles]);
                 console.error('Stitch Videos Error:', err);
                 reject(err);
             })

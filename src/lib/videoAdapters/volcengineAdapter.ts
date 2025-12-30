@@ -85,14 +85,27 @@ export class VolcengineAdapter implements VideoAdapter {
             // Build content array (multimodal format)
             const content: VolcengineContent[] = [];
 
-            // Add text prompt with duration suffix (Volcengine uses --dur N format)
-            const duration = parameters.duration || 5;
-            const promptWithDuration = `${inputs.positivePrompt} --dur ${duration}`;
-            console.log(`[VolcengineAdapter] Prompt with duration suffix: ${promptWithDuration.substring(0, 100)}...`);
+            // Get model name first to check capabilities
+            const modelName = this.getModelName(parameters.model);
+            const capabilities = this.getCapabilities();
+            
+            // Clamp duration to supported range (4-12 seconds for 1-5-pro)
+            // Ensure duration is an integer as API expects whole seconds
+            let duration = parameters.duration || 5;
+            duration = Math.max(capabilities.minDuration, Math.min(capabilities.maxDuration, duration));
+            duration = Math.round(duration); // Ensure integer value
+            
+            // Build prompt text with --dur parameter
+            // According to API docs, duration is specified via --dur N in the text prompt
+            // Format: "prompt text --dur 5 --fps 24 ..."
+            // The --dur parameter should be an integer (whole seconds)
+            const promptText = `${inputs.positivePrompt} --dur ${duration}`;
+            console.log(`[VolcengineAdapter] Prompt with --dur ${duration}: ${promptText.substring(0, 100)}...`);
+            console.log(`[VolcengineAdapter] Using duration: ${duration}s (integer, clamped to ${capabilities.minDuration}-${capabilities.maxDuration}s) for model ${modelName}`);
 
             content.push({
                 type: 'text',
-                text: promptWithDuration,
+                text: promptText,
             });
 
             // Add start frame image
@@ -112,7 +125,6 @@ export class VolcengineAdapter implements VideoAdapter {
             // Add end frame image if provided AND model supports it
             // Note: Only pro-fast model does NOT support last_frame constraint
             // Supported: 1-5-pro, 1-0-pro, 1-0-lite-i2v
-            const modelName = this.getModelName(parameters.model);
             const supportsLastFrame = !modelName.includes('pro-fast');
 
             if (inputs.endImage && supportsLastFrame) {

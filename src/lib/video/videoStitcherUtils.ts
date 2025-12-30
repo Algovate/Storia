@@ -1,0 +1,172 @@
+import path from "path";
+import fs from "fs";
+import ffmpeg from "fluent-ffmpeg";
+import { PanelData } from "@/types/project";
+import { downloadProjectVideo } from "@/lib/utils/fileUtils";
+
+/**
+ * Resolve a video URL to an absolute local path
+ */
+export function resolveVideoPath(url: string): string {
+    if (url.startsWith('/')) {
+        const absPath = path.join(process.cwd(), 'public', url);
+        if (fs.existsSync(absPath)) {
+            return absPath;
+        }
+    }
+    if (fs.existsSync(url)) {
+        return url;
+    }
+    return url; // Return as-is if can't resolve (might be remote URL)
+}
+
+/**
+ * Download a remote video URL to a local temp file
+ */
+export async function downloadToTempFile(url: string, outputDir: string): Promise<string> {
+    const filename = `temp_${Date.now()}_${Math.random().toString(36).substring(7)}.mp4`;
+    const localPath = path.join(outputDir, filename);
+
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`Failed to download: ${url}`);
+
+    const buffer = Buffer.from(await response.arrayBuffer());
+    fs.writeFileSync(localPath, buffer);
+    return localPath;
+}
+
+/**
+ * Prepare video inputs: download remote videos and resolve local paths
+ */
+export async function prepareVideoInputs(
+    videoUrls: string[],
+    projectId?: string,
+    panels?: PanelData[],
+    workDir?: string
+): Promise<{
+    validInputs: string[];
+    tempFiles: string[];
+    downloadedVideos: Array<{ panelId: string; localPath: string }>;
+}> {
+    const tempFiles: string[] = [];
+    const validInputs: string[] = [];
+    const downloadedVideos: Array<{ panelId: string; localPath: string }> = [];
+
+    // If we have panel context, use detailed download logic
+    if (projectId && panels && panels.length === videoUrls.length && workDir) {
+        for (let i = 0; i < panels.length; i++) {
+            const panel = panels[i];
+            const url = videoUrls[i];
+
+            if (url.startsWith('http://') || url.startsWith('https://')) {
+                try {
+                    const localPath = await downloadProjectVideo(url, projectId, panel.id);
+                    if (localPath) {
+                        const absPath = path.join(process.cwd(), 'public', localPath);
+                        validInputs.push(absPath);
+                        downloadedVideos.push({ panelId: panel.id, localPath });
+                    } else {
+                        console.warn(`[Stitch] Failed to download video for panel ${panel.id}, using remote URL`);
+                        validInputs.push(url);
+                    }
+                } catch (err) {
+                    console.error(`[Stitch] Error downloading video for panel ${panel.id}:`, err);
+                    validInputs.push(url); // Fallback to remote URL
+                }
+            } else {
+                const resolvedPath = resolveVideoPath(url);
+                validInputs.push(resolvedPath);
+            }
+        }
+    } else {
+        // Simple mode: process URLs directly
+        for (const url of videoUrls) {
+            try {
+                if (url.startsWith('http://') || url.startsWith('https://')) {
+                    if (workDir) {
+                        const localPath = await downloadToTempFile(url, workDir);
+                        tempFiles.push(localPath);
+                        validInputs.push(localPath);
+                    } else {
+                        validInputs.push(url); // Use remote URL if no workDir
+                    }
+                } else {
+                    const resolvedPath = resolveVideoPath(url);
+                    validInputs.push(resolvedPath);
+                }
+            } catch (err) {
+                console.error(`[Stitch] Failed to process: ${url}`, err);
+            }
+        }
+    }
+
+    // Filter to only valid inputs (existing files or remote URLs)
+    const filteredInputs = validInputs.filter(p => p.startsWith('http') || fs.existsSync(p));
+
+    if (filteredInputs.length === 0) {
+        // Cleanup temp files before throwing
+        tempFiles.forEach(f => { try { fs.unlinkSync(f); } catch { } });
+        throw new Error("没有可拼接的视频文件");
+    }
+
+    return {
+        validInputs: filteredInputs,
+        tempFiles,
+        downloadedVideos,
+    };
+}
+
+/**
+ * Check which video files have audio streams
+ * Returns an array of booleans - one for each input indicating if it has audio
+ */
+export async function checkVideoAudioPerInput(inputs: string[]): Promise<boolean[]> {
+    const results: boolean[] = [];
+
+    for (const inputPath of inputs) {
+        // Skip remote URLs for probing - assume they have audio
+        if (inputPath.startsWith('http://') || inputPath.startsWith('https://')) {
+            results.push(true); // Optimistic assumption for remote URLs
+            continue;
+        }
+
+        try {
+            const probeData = await new Promise<ffmpeg.FfprobeData>((resolve, reject) => {
+                ffmpeg.ffprobe(inputPath, (err, data) => {
+                    if (err) reject(err);
+                    else resolve(data);
+                });
+            });
+            const audioStream = probeData.streams.find(s => s.codec_type === 'audio');
+            results.push(!!audioStream);
+        } catch (e) {
+            console.warn(`[Stitch] Failed to probe audio for ${inputPath}:`, e);
+            results.push(false); // Assume no audio if probe fails
+        }
+    }
+    return results;
+}
+
+/**
+ * Check if any video files have audio streams (legacy helper)
+ */
+export async function checkVideoAudio(inputs: string[]): Promise<boolean> {
+    const perInputAudio = await checkVideoAudioPerInput(inputs);
+    return perInputAudio.some(hasAudio => hasAudio);
+}
+
+/**
+ * Cleanup temporary files
+ */
+export function cleanupTempFiles(files: string[]): void {
+    files.forEach(file => {
+        try {
+            if (fs.existsSync(file)) {
+                fs.unlinkSync(file);
+            }
+        } catch (err) {
+            console.warn(`[Stitch] Failed to cleanup temp file ${file}:`, err);
+        }
+    });
+}
+
