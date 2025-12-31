@@ -260,32 +260,24 @@ function buildRejectionReason(
 
 // NOTE: Action Mode FX processing removed - all panels use single imageUrl
 
-// Generate thumbnail from first approved panel
+// Generate thumbnail from an approved panel image
 export async function generateProjectThumbnail(
     projectId: string,
     imageUrl: string
 ): Promise<string | null> {
     try {
-        const approvedCount = await prisma.panel.count({
-            where: {
-                projectId,
-                status: "APPROVED",
-                imageUrl: { not: null },
-            },
-        });
-
-        if (approvedCount === 1) {
-            const imageData = await loadImageAsBase64(imageUrl);
-            if (imageData) {
-                const thumbnailFilename = `project_${projectId}.png`;
-                return await generateThumbnail(
-                    imageData,
-                    thumbnailFilename,
-                    "public/images",
-                    400,
-                    300
-                );
-            }
+        // Simply generate thumbnail from the provided image
+        // The caller is responsible for checking if project already has a thumbnail
+        const imageData = await loadImageAsBase64(imageUrl);
+        if (imageData) {
+            const thumbnailFilename = `project_${projectId}.png`;
+            return await generateThumbnail(
+                imageData,
+                thumbnailFilename,
+                "public/images",
+                400,
+                300
+            );
         }
     } catch (error) {
         console.error("Failed to generate project thumbnail:", error);
