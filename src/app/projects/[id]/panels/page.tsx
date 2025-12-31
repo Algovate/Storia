@@ -116,6 +116,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
         handleVideoConfigChange,
         handleSmartVideoAdjust,
         handleApplyVideoConfigs,
+        handleAnalysisComplete,
     } = useVideoConfig({
         projectId,
         project,
@@ -472,7 +473,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                         isVideoPlaying={isVideoPlaying}
                                         generatingAudioPanel={generatingAudioPanel}
                                         generatingVideoPanel={generatingVideoPanel}
-                                        selectedGenerationModel={project?.videoModel || 'local-ffmpeg'}
+                                        selectedGenerationModel={project?.videoModel || 'volcengine-seedance'}
                                         onPrevPanel={() => {
                                             if (selectedPanelIndex > 0) {
                                                 setSelectedPanelIndex(Math.max(0, selectedPanelIndex - 1));
@@ -579,6 +580,11 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                         projectId={projectId}
                         lastUpdate={taskLastUpdate}
                         onTaskComplete={(task) => {
+                            // Handle AI Analysis completion
+                            if (task.type === 'AI_ANALYSIS') {
+                                handleAnalysisComplete(task);
+                            }
+
                             // Refetch panels when a task completes
                             if (task.panel) {
                                 fetch(`/api/projects/${projectId}`)

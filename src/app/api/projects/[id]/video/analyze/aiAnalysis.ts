@@ -5,8 +5,11 @@
 import { getGeminiClient, MODEL_CONFIG } from "@/lib/geminiConfig";
 import { analyzeImageForVideoParams, analyzeImageForAudioParams } from "@/lib/ai/visualParameterAnalysis";
 import { analyzeDialogueForVoiceParams } from "@/lib/voiceParameterRecommendation";
-import type { Character } from "@/types/project";
-import type { PanelAnalysisInput, PanelAnalysisResult } from "./types";
+import type { Character, Project, Panel } from "@/types/project";
+import type { PanelAnalysisInput, PanelAnalysisResult, CharacterForAnalysis, VideoDirectorConfig } from "./types";
+import { loadImageAsBase64 } from "@/lib/panelGeneration";
+import { buildVideoDirectorConfig } from "@/lib/ai/configBuilder";
+import { parseAIBatchConfigs, buildDefaultVideoConfig } from "@/lib/ai/videoConfigBuilder";
 
 // Re-export parseAIBatchConfigs from videoConfigBuilder
 export { parseAIBatchConfigs } from "@/lib/ai/videoConfigBuilder";
@@ -154,7 +157,7 @@ function buildPanelPromptSection(result: PanelAnalysisResult): string {
         promptSection += `
 - **视觉分析（音频参数）**: ${visualAudioResult.reasoning}
   - 推荐BGM情绪: ${visualAudioResult.bgmMood || "未推荐"}
-  - 推荐音效: ${visualAudioResult.suggestedSfx?.map((sfx: { type: string; triggerTime: number }) => `${sfx.type}@${sfx.triggerTime}s`).join(", ") || "无"}
+  - 推荐音效: ${visualAudioResult.soundEffects?.map((sfx: { type: string; triggerTime: number }) => `${sfx.type}@${sfx.triggerTime}s`).join(", ") || "无"}
   - 置信度: ${(visualAudioResult.confidence * 100).toFixed(0)}%`;
     }
 
@@ -291,4 +294,175 @@ export async function callVideoAnalysisAI(prompt: string): Promise<string> {
     });
 
     return response.text || "";
+}
+
+/**
+ * Load project data and transform into PanelAnalysisInput format
+ */
+export async function loadPanelDataForAnalysis(
+    project: Project & {
+        panels: Panel[];
+        characters?: Character[];
+        story?: {
+            scenes?: {
+                id: string;
+                mood: string | null;
+                setting: string | null;
+            }[];
+        } | null;
+    },
+    panelsToProcess: Panel[]
+): Promise<PanelAnalysisInput[]> {
+    return Promise.all(panelsToProcess.map(async (p) => {
+        const allPanels = project.panels || [];
+        const panelIndex = allPanels.findIndex(panel => panel.id === p.id);
+        const prevPanel = panelIndex > 0 ? allPanels[panelIndex - 1] : null;
+        const nextPanel = panelIndex < allPanels.length - 1 ? allPanels[panelIndex + 1] : null;
+
+        // Find scene for this panel
+        const scene = project.story?.scenes?.find(s => s.id === p.sceneId) || project.story?.scenes?.[0];
+
+        // Load image data if imageUrl exists
+        let imageData: string | null = null;
+        if (p.imageUrl) {
+            imageData = (await loadImageAsBase64(p.imageUrl)) || null;
+        }
+
+        // Find characters for this panel (if dialogue exists)
+        // Convert Prisma character data to CharacterForAnalysis format
+        const characters: CharacterForAnalysis[] = (project.characters || []).map(char => ({
+            id: char.id,
+            name: char.name,
+            gender: char.gender || null,
+            ageRange: char.ageRange || null,
+            profession: char.profession || null,
+            personality: char.personality,
+            voiceConfig: typeof char.voiceConfig === 'string'
+                ? char.voiceConfig
+                : (char.voiceConfig ? JSON.stringify(char.voiceConfig) : null),
+            voiceId: char.voiceId || null,
+        }));
+
+        return {
+            id: p.id,
+            order: p.order,
+            action: p.action,
+            emotion: p.emotion,
+            dialogue: p.dialogue,
+            actionSemantic: p.actionSemantic || null,
+            cameraType: p.cameraType,
+            cameraAngle: p.cameraAngle,
+            rhythmTag: p.rhythmTag,
+            sceneId: p.sceneId,
+            sceneMood: scene?.mood || null,
+            sceneSetting: scene?.setting || null,
+            imageUrl: p.imageUrl,
+            imageData,
+            characters,
+            prevPanel: prevPanel ? {
+                action: prevPanel.action,
+                emotion: prevPanel.emotion,
+                cameraMotion: prevPanel.cameraMotion || null,
+                transitionType: prevPanel.transitionType || null,
+            } : null,
+            nextPanel: nextPanel ? {
+                action: nextPanel.action,
+                emotion: nextPanel.emotion,
+            } : null,
+            currentConfig: {
+                duration: p.videoDuration || null,
+                cameraMotion: p.cameraMotion || null,
+                cameraAngle: p.cameraAngle || null,
+                transitionType: p.transitionType || null,
+                rhythmTag: p.rhythmTag || null,
+            },
+            soundDesignSpec: typeof p.soundDesignSpec === 'string'
+                ? p.soundDesignSpec
+                : (p.soundDesignSpec ? JSON.stringify(p.soundDesignSpec) : null),
+            // Extension and scene relationship fields
+            previousPanelId: p.previousPanelId,
+            isSceneStart: !prevPanel || prevPanel.sceneId !== p.sceneId,
+            isSceneEnd: !nextPanel || nextPanel.sceneId !== p.sceneId,
+            isExtension: !!p.previousPanelId,
+        };
+    }));
+}
+
+/**
+ * Perform batch analysis on prepared panel data
+ */
+export async function performBatchAnalysis(
+    panelsData: PanelAnalysisInput[],
+    scope: "audio" | "video" | "all",
+    projectId: string
+): Promise<VideoDirectorConfig[]> {
+    const analysisResults = await analyzePanelBatch(panelsData, scope, projectId);
+
+    // Generate prompt
+    const prompt = buildAnalysisPrompt(analysisResults);
+
+    // Call AI
+    try {
+        const aiResponseText = await callVideoAnalysisAI(prompt);
+        const batchConfigs = parseAIBatchConfigs(aiResponseText);
+
+        const configs: VideoDirectorConfig[] = [];
+
+        if (batchConfigs.length > 0) {
+            for (const config of batchConfigs) {
+                const analysisResult = analysisResults.find(r => r.panel.order === config.order);
+                if (!analysisResult) continue;
+
+                const { panel, visualVideoResult, visualAudioResult, dialogueAnalysisResult } = analysisResult;
+
+                // Build final config using config builder
+                const finalConfig = buildVideoDirectorConfig(
+                    panel,
+                    config,
+                    scope,
+                    visualVideoResult,
+                    visualAudioResult,
+                    dialogueAnalysisResult
+                );
+
+                configs.push(finalConfig);
+            }
+        } else {
+            // Fill with defaults if AI provided no structured output
+            for (const { panel } of analysisResults) {
+                configs.push(createDefaultConfig(panel, scope, "默认配置（AI分析失败）"));
+            }
+        }
+
+        return configs;
+    } catch (error) {
+        console.error("AI Analysis Batch Error:", error);
+        // Fill with defaults on error
+        return analysisResults.map(({ panel }) =>
+            createDefaultConfig(panel, scope, "默认配置（处理错误）")
+        );
+    }
+}
+
+function createDefaultConfig(
+    panel: PanelAnalysisInput,
+    scope: "audio" | "video" | "all",
+    reasoning: string
+): VideoDirectorConfig {
+    const defaultConfig = buildDefaultVideoConfig(panel.id, {
+        currentConfig: panel.currentConfig
+    });
+    defaultConfig.reasoning = reasoning;
+
+    // Preserve existing sound design if scope includes audio
+    if (scope === "all" || scope === "audio") {
+        if (panel.soundDesignSpec) {
+            try {
+                defaultConfig.soundDesign = JSON.parse(panel.soundDesignSpec);
+            } catch {
+                // Ignore parse errors
+            }
+        }
+    }
+    return defaultConfig;
 }

@@ -63,7 +63,7 @@ export async function POST(
             );
         }
 
-        const selectedModel = model || 'local-ffmpeg';
+        const selectedModel = model || 'volcengine-seedance';
 
         // Create batch identifier for grouping child tasks
         const { generateBatchId } = await import("@/lib/taskHandlers/batchUtils");

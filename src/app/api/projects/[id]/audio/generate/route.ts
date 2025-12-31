@@ -55,7 +55,7 @@ export async function POST(
             return badRequestResponse(validation.reason || "无法生成语音");
         }
 
-        // Create Task Record (RUNNING)
+        // Create Task Record (PENDING)
         // Get TTS engine from project settings
         const ttsEngine: TTSEngine = (panel.project.ttsModel as TTSEngine) || "volcengine";
 
@@ -64,37 +64,24 @@ export async function POST(
                 projectId,
                 panelId: panelId,
                 type: 'AUDIO_GENERATION',
-                externalId: `audio - ${Date.now()} `,
+                externalId: `audio-${Date.now()}`,
                 model: ttsEngine === "volcengine" ? "volcengine-tts" : "gemini-tts",
-                status: 'RUNNING', // Start as running
+                status: 'PENDING', // Start as PENDING for async processing
                 metadata: JSON.stringify({
                     text: textToSpeak?.substring(0, 100),
                     voiceId: voiceId || null,
                     isNarration,
-                    ttsEngine
+                    ttsEngine,
+                    // Note: We don't store batchId for single tasks
                 }),
             },
         });
 
-        const speechResult = await generatePanelSpeech(panel, {
-            text,
-            voiceId,
-            ttsEngineOverride: ttsEngine
-        });
-
-        // Update task to SUCCEEDED
-        await prisma.asyncTask.update({
-            where: { id: task.id },
-            data: {
-                status: 'SUCCEEDED',
-                resultUrl: speechResult.audioUrl,
-                progress: 100
-            }
-        });
-
+        // Return taskId immediately
         return successResponse({
-            audioUrl: speechResult.audioUrl,
-            message: "Audio generated successfully"
+            taskId: task.id,
+            status: 'PENDING',
+            message: "Audio generation task submitted"
         });
 
     } catch (error) {

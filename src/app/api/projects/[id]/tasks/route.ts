@@ -83,6 +83,24 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         let updatedCount = 0;
         const results: Array<{ taskId: string; status: string; error?: string }> = [];
 
+        // Find AI analysis tasks (internal async processing)
+        const analysisTasks = await prisma.asyncTask.findMany({
+            where: {
+                projectId,
+                status: { in: ["PENDING", "RUNNING"] },
+                type: "AI_ANALYSIS",
+            },
+        });
+
+        for (const task of analysisTasks) {
+            const { handleAIAnalysisTask } = await import("@/lib/taskHandlers/aiAnalysis");
+            const result = await handleAIAnalysisTask(task);
+            if (result) {
+                updatedCount += result.updated ? 1 : 0;
+                results.push(result);
+            }
+        }
+
         // Find all running tasks that have external IDs (external API polling)
         const runningTasks = await prisma.asyncTask.findMany({
             where: {
@@ -158,7 +176,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         }
 
         return successResponse({
-            message: `Polled ${runningTasks.length} tasks, processed ${queuedVideoTasks.length} video tasks, processed ${audioTasks.length} audio tasks, updated ${updatedCount}`,
+            message: `Polled ${analysisTasks.length + runningTasks.length} tasks, processed ${queuedVideoTasks.length} video tasks, processed ${audioTasks.length} audio tasks, updated ${updatedCount}`,
             updated: updatedCount,
             results,
         });
@@ -179,7 +197,7 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
     try {
         const projectId = await getProjectId(params);
         const { searchParams } = new URL(req.url);
-        
+
         // Require explicit confirmation
         const confirm = searchParams.get("confirm");
         if (confirm !== "true") {
@@ -188,11 +206,11 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
 
         // Optional status filter (comma-separated)
         const statusFilter = searchParams.get("status");
-        
+
         // Build where clause
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const where: any = { projectId };
-        
+
         if (statusFilter) {
             const statuses = statusFilter.split(",").map(s => s.trim().toUpperCase());
             // Validate statuses

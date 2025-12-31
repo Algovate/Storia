@@ -59,7 +59,7 @@ export function useVideoConfig({
             // Check for explicit panel setting first, then project default, then false
             const enableModelAudio = soundSpec.enableModelAudio !== undefined
                 ? soundSpec.enableModelAudio
-                : (projectConfig?.enableModelAudio ?? false);
+                : (projectConfig?.enableModelAudio ?? true);
 
             configs.set(p.id, {
                 duration: p.videoDuration || 5,
@@ -81,7 +81,7 @@ export function useVideoConfig({
     }, [panels, project, initializeConfigs]);
 
     // Generate video for panel
-    const handleGenerateVideo = useCallback(async (model: string = 'local-ffmpeg') => {
+    const handleGenerateVideo = useCallback(async (model: string = 'volcengine-seedance') => {
         if (!selectedPanel) return;
         setGeneratingVideoPanel(selectedPanel.id);
         try {
@@ -146,7 +146,7 @@ export function useVideoConfig({
                 transitionType: selectedPanel.transitionType || "cut",
                 bgmMood: getBgmMoodFromPanel(selectedPanel) || "calm",
                 endImage: selectedPanel.endImageUrl,
-                enableModelAudio: currentSpec.enableModelAudio || false,
+                enableModelAudio: currentSpec.enableModelAudio ?? true,
             };
             newConfigs.set(selectedPanel.id, {
                 ...current,
@@ -219,7 +219,7 @@ export function useVideoConfig({
                 transitionType: selectedPanel.transitionType || "cut",
                 bgmMood: getBgmMoodFromPanel(selectedPanel) || "calm",
                 endImage: selectedPanel.endImageUrl,
-                enableModelAudio: false
+                enableModelAudio: true
             };
             newConfigs.set(selectedPanel.id, { ...current, [field]: value });
             return newConfigs;
@@ -278,16 +278,47 @@ export function useVideoConfig({
             }
 
             const data = await res.json();
-            setVideoConfigsResult(data.configs || []);
-            setShowVideoConfigDialog(true);
-            toastRef.current.success(`已分析 ${data.configs?.length || 0} 个分镜的视频参数`);
+
+            // If we got a taskId, it means the task is running asynchronously
+            if (data.taskId) {
+                toastRef.current.info("AI分析任务已提交，请稍候...");
+                setTaskLastUpdate(Date.now());
+                // We keep isAnalyzingVideo true until the task completes
+            } else if (data.configs) {
+                // Fallback for synchronous results (if any)
+                setVideoConfigsResult(data.configs || []);
+                setShowVideoConfigDialog(true);
+                toastRef.current.success(`已分析 ${data.configs?.length || 0} 个分镜的视频参数`);
+                setIsAnalyzingVideo(false);
+            }
         } catch (error) {
             const errorMessage = error instanceof Error ? error.message : "分析失败";
             toastRef.current.error(`智能调整失败: ${errorMessage} `);
-        } finally {
             setIsAnalyzingVideo(false);
         }
-    }, [panels.length, projectId]);
+    }, [panels.length, projectId, setTaskLastUpdate]);
+
+    // Handle analysis completion (called by external task queue listener)
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const handleAnalysisComplete = useCallback((task: any) => {
+        if (task.type === 'AI_ANALYSIS' && task.status === 'SUCCEEDED') {
+            setIsAnalyzingVideo(false);
+            try {
+                const metadata = typeof task.metadata === 'string' ? JSON.parse(task.metadata) : task.metadata;
+                if (metadata && metadata.configs) {
+                    setVideoConfigsResult(metadata.configs);
+                    setShowVideoConfigDialog(true);
+                    toastRef.current.success("AI分析完成");
+                }
+            } catch (e) {
+                console.error("Failed to parse analysis results", e);
+                toastRef.current.error("解析分析结果失败");
+            }
+        } else if (task.type === 'AI_ANALYSIS' && task.status === 'FAILED') {
+            setIsAnalyzingVideo(false);
+            toastRef.current.error(`AI分析失败: ${task.error || '未知错误'}`);
+        }
+    }, []);
 
     // Apply video configs
     const handleApplyVideoConfigs = useCallback(async (selectedPanelIds: Set<string>) => {
@@ -389,5 +420,6 @@ export function useVideoConfig({
         handleVideoConfigChange,
         handleSmartVideoAdjust,
         handleApplyVideoConfigs,
+        handleAnalysisComplete,
     };
 }

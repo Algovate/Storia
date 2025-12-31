@@ -1,112 +1,190 @@
-
 import { NextResponse } from "next/server";
 import fs from "fs";
 import path from "path";
-
 import ffmpegPath from "@ffmpeg-installer/ffmpeg";
 import { execFile } from "child_process";
 import { promisify } from "util";
 
+// =============================================================================
+// Constants
+// =============================================================================
+
+const AUDIO_EXTENSIONS = [".mp3", ".wav", ".ogg"];
+const MIN_VALID_FILE_SIZE = 1024; // 1KB
+
 const execFileAsync = promisify(execFile);
 
+// =============================================================================
+// Helper Functions
+// =============================================================================
+
+/**
+ * Check if an audio file is valid using ffmpeg
+ */
 async function isValidAudio(filePath: string): Promise<boolean> {
     try {
-        // Run ffmpeg to check for errors. 
+        // Run ffmpeg to check for errors
         // -v error: strict error logging
         // -i: input
         // -f null -: decode to nowhere
-        await execFileAsync(ffmpegPath.path, ['-v', 'error', '-i', filePath, '-f', 'null', '-']);
+        await execFileAsync(ffmpegPath.path, ["-v", "error", "-i", filePath, "-f", "null", "-"]);
         return true;
-    } catch (e) {
+    } catch {
         // If it exits with non-zero, it's corrupt or not audio
         return false;
     }
 }
+
+/**
+ * Check if a file is an audio file based on extension
+ */
+function isAudioFile(filePath: string): boolean {
+    return AUDIO_EXTENSIONS.some(ext => filePath.endsWith(ext));
+}
+
+/**
+ * Clean a directory by removing invalid audio files
+ * Returns the count of deleted files
+ */
+async function cleanDirectory(dir: string): Promise<number> {
+    if (!fs.existsSync(dir)) return 0;
+
+    let deletedCount = 0;
+    const items = fs.readdirSync(dir);
+
+    for (const item of items) {
+        const fullPath = path.join(dir, item);
+        const stat = fs.statSync(fullPath);
+
+        if (stat.isDirectory()) {
+            // Recursively clean subdirectories
+            deletedCount += await cleanDirectory(fullPath);
+
+            // Remove empty directories
+            if (fs.readdirSync(fullPath).length === 0) {
+                fs.rmdirSync(fullPath);
+                console.log(`[SFX Clean] Removed empty directory: ${fullPath}`);
+            }
+        } else {
+            // Check file validity
+            const shouldDelete = await shouldDeleteFile(fullPath, stat);
+            if (shouldDelete) {
+                fs.unlinkSync(fullPath);
+                deletedCount++;
+            }
+        }
+    }
+
+    return deletedCount;
+}
+
+/**
+ * Determine if a file should be deleted
+ */
+async function shouldDeleteFile(filePath: string, stat: fs.Stats): Promise<boolean> {
+    // Check 1: File is too small (likely placeholder or corrupt)
+    if (stat.size < MIN_VALID_FILE_SIZE) {
+        console.log(`[SFX Clean] Deleted small file: ${filePath}`);
+        return true;
+    }
+
+    // Check 2: Audio file integrity
+    if (isAudioFile(filePath)) {
+        const isValid = await isValidAudio(filePath);
+        if (!isValid) {
+            console.log(`[SFX Clean] Deleted corrupt file: ${filePath}`);
+            return true;
+        }
+    }
+
+    return false;
+}
+
+interface SfxEntry {
+    category: string;
+    filename: string;
+}
+
+/**
+ * Prune missing entries from the SFX data file
+ * Returns the count of pruned entries
+ */
+function pruneMissingEntries(sfxDataPath: string, publicSfxDir: string): number {
+    if (!fs.existsSync(sfxDataPath)) {
+        console.log("[SFX Clean] sfxData.json not found, skipping prune");
+        return 0;
+    }
+
+    try {
+        const rawData = fs.readFileSync(sfxDataPath, "utf-8");
+        const sfxList: SfxEntry[] = JSON.parse(rawData);
+
+        if (!Array.isArray(sfxList)) {
+            console.error("[SFX Clean] sfxData.json is not an array");
+            return 0;
+        }
+
+        const originalLength = sfxList.length;
+        const validSfx = sfxList.filter(sfx => {
+            const filePath = path.join(publicSfxDir, sfx.category, sfx.filename);
+            return fs.existsSync(filePath);
+        });
+
+        const prunedCount = originalLength - validSfx.length;
+
+        if (prunedCount > 0) {
+            fs.writeFileSync(sfxDataPath, JSON.stringify(validSfx, null, 2), "utf-8");
+            console.log(`[SFX Clean] Pruned ${prunedCount} missing entries from library`);
+        }
+
+        return prunedCount;
+    } catch (error) {
+        console.error("[SFX Clean] Failed to parse sfxData.json:", error);
+        return 0;
+    }
+}
+
+/**
+ * Build response message
+ */
+function buildResponseMessage(deletedCount: number, prunedCount: number, didPrune: boolean): string {
+    const parts = [`Cleaned ${deletedCount} broken files.`];
+    if (didPrune) {
+        parts.push(`Pruned ${prunedCount} missing entries from library.`);
+    }
+    return parts.join(" ");
+}
+
+// =============================================================================
+// Route Handler
+// =============================================================================
+
 export async function POST(req: Request) {
     try {
         const { prune } = await req.json().catch(() => ({ prune: false }));
+
         const publicSfxDir = path.join(process.cwd(), "public/sfx");
         const sfxDataPath = path.join(process.cwd(), "src/lib/audio/sfxData.json");
 
-        let deletedCount = 0;
+        // Step 1: Clean filesystem (remove invalid/corrupt files)
+        const deletedCount = await cleanDirectory(publicSfxDir);
+
+        // Step 2: Prune missing entries from config (if requested)
         let prunedCount = 0;
-
-        // 1. Clean Filesystem
-        async function cleanDir(dir: string) {
-            if (!fs.existsSync(dir)) return;
-            const items = fs.readdirSync(dir);
-            for (const item of items) {
-                const fullPath = path.join(dir, item);
-                const stat = fs.statSync(fullPath);
-                if (stat.isDirectory()) {
-                    await cleanDir(fullPath);
-                    if (fs.readdirSync(fullPath).length === 0) fs.rmdirSync(fullPath);
-                } else {
-                    // 1. Basic Size Check
-                    if (stat.size < 1024) {
-                        fs.unlinkSync(fullPath);
-                        deletedCount++;
-                        console.log(`Deleted small file: ${fullPath}`);
-                        continue;
-                    }
-
-                    // 2. Deep Integrity Check
-                    // Only check audio extensions to avoid checking weird files if any
-                    if (fullPath.endsWith('.mp3') || fullPath.endsWith('.wav') || fullPath.endsWith('.ogg')) {
-                        const isValid = await isValidAudio(fullPath);
-                        if (!isValid) {
-                            fs.unlinkSync(fullPath);
-                            deletedCount++;
-                            console.log(`Deleted corrupt file: ${fullPath}`);
-                        }
-                    }
-                }
-            }
-        }
-        await cleanDir(publicSfxDir);
-
-        // 2. Prune Configuration (Remove missing entries)
         if (prune) {
-            // Read current data specifically from file to ensure we edit source
-            // Note: We import ENHANCED_SFX_LIBRARY, but we need to write back to json.
-            // We'll read the raw file to preserve structure if possible, or just generate new.
-            // The task implies sfxData.json exists.
-
-            if (fs.existsSync(sfxDataPath)) {
-                const rawData = fs.readFileSync(sfxDataPath, 'utf-8');
-                let sfxList = [];
-                try {
-                    sfxList = JSON.parse(rawData);
-                } catch (e) {
-                    console.error("Failed to parse sfxData.json", e);
-                }
-
-                if (Array.isArray(sfxList)) {
-                    const originalLength = sfxList.length;
-                    const validSfx = sfxList.filter((sfx: any) => {
-                        const filePath = path.join(publicSfxDir, sfx.category, sfx.filename);
-                        return fs.existsSync(filePath);
-                    });
-
-                    if (validSfx.length !== originalLength) {
-                        prunedCount = originalLength - validSfx.length;
-                        fs.writeFileSync(sfxDataPath, JSON.stringify(validSfx, null, 2), 'utf-8');
-                    }
-                }
-            }
+            prunedCount = pruneMissingEntries(sfxDataPath, publicSfxDir);
         }
-
-        const msgParts = [`Cleaned ${deletedCount} broken files.`];
-        if (prune) msgParts.push(`Pruned ${prunedCount} missing entries from library.`);
 
         return NextResponse.json({
             success: true,
-            message: msgParts.join(" ")
+            deletedCount,
+            prunedCount,
+            message: buildResponseMessage(deletedCount, prunedCount, prune)
         });
 
-    } catch (error: unknown) {
+    } catch (error) {
         const errorMessage = error instanceof Error ? error.message : "Unknown error";
-        console.error("Clean error:", error);
+        console.error("[SFX Clean] Error:", error);
         return NextResponse.json({ success: false, error: errorMessage }, { status: 500 });
     }
 }

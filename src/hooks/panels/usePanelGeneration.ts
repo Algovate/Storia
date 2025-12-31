@@ -20,7 +20,7 @@ export function usePanelGeneration({
     setProject,
     selectedPanel,
     toast,
-    // setTaskLastUpdate,
+    setTaskLastUpdate,
 }: UsePanelGenerationProps) {
     // State
     const [isGenerating, setIsGenerating] = useState(false);
@@ -138,18 +138,33 @@ export function usePanelGeneration({
         if (!selectedPanel) return;
         setGeneratingAudioPanel(selectedPanel.id);
         try {
-            toastRef.current.info("开始生成配音...");
             const res = await fetch(`/api/projects/${projectId}/audio/generate`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ panelId: selectedPanel.id }),
             });
-            if (!res.ok) throw new Error("生成配音失败");
+
+            if (!res.ok) {
+                const errorData = await res.json().catch(() => ({}));
+                throw new Error(errorData.message || "生成配音失败");
+            }
+
             const data = await res.json();
-            setPanels((prev) => prev.map((p) => (p.id === selectedPanel.id ? { ...p, audioUrl: data.audioUrl } : p)));
-            toastRef.current.success("配音生成成功");
-        } catch {
-            toastRef.current.error("配音生成过程中出现错误");
+
+            // Handle async task response
+            if (data.taskId) {
+                toastRef.current.info("配音生成任务已提交");
+                setTaskLastUpdate(Date.now());
+                // The global task queue will track progress.
+                // We clear the local loading state immediately as it's now an async background task.
+            } else if (data.audioUrl) {
+                // Fallback for synchronous behavior (if API reverts or mixed behavior)
+                setPanels((prev) => prev.map((p) => (p.id === selectedPanel.id ? { ...p, audioUrl: data.audioUrl } : p)));
+                toastRef.current.success("配音生成成功");
+            }
+        } catch (error) {
+            const errorMessage = error instanceof Error ? error.message : "配音生成过程中出现错误";
+            toastRef.current.error(errorMessage);
         } finally {
             setGeneratingAudioPanel(null);
         }

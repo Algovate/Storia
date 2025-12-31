@@ -6,6 +6,7 @@ export interface AsyncTask {
     progress: number | null;
     error: string | null;
     resultUrl: string | null;
+    metadata?: any;
     createdAt: string;
     updatedAt: string;
     panel?: {

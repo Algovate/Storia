@@ -1,7 +1,7 @@
 import { useState, useRef } from "react";
 import Image from "next/image";
-import { Button, Slider, Separator, Accordion, AccordionItem, AccordionTrigger, AccordionContent, Card, CardContent, Switch } from "@/components/ui";
-import { Video as VideoIcon, Clock, Wand2, Layers, Camera, Upload, X, Loader2, ArrowRight } from "lucide-react";
+import { Slider, Separator, Accordion, AccordionItem, AccordionTrigger, AccordionContent, Switch } from "@/components/ui";
+import { Video as VideoIcon, Clock, Wand2, Layers, Upload, X, Loader2, ArrowRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Panel } from "@/types/project";
 

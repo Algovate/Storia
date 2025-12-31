@@ -11,6 +11,8 @@ import {
     errorResponse,
 } from "@/lib/apiUtils";
 import { transformCharacters } from "@/lib/characterUtils";
+import { recommendTopVoice, getDefaultVoiceByGender } from "@/lib/voiceRecommender";
+import { voiceIdToVoiceConfig } from "@/lib/characterUtils";
 
 const parseStorySchema = z.object({
     rawText: z.string().min(10, "故事内容至少需要10个字符"),
@@ -96,6 +98,53 @@ export async function POST(
             )
         );
 
+        // Auto-configure voice for each character
+        console.log(`[Story Parse] Auto-configuring voices for ${characters.length} characters...`);
+        await Promise.all(
+            characters.map(async (char) => {
+                try {
+                    // Get parsed character data for AI recommendation
+                    const parsedChar = parsedData.characters.find(
+                        (c: { name: string }) => c.name === char.name
+                    );
+
+                    // Try AI recommendation first
+                    const recommendation = await recommendTopVoice({
+                        name: char.name,
+                        gender: char.gender,
+                        ageRange: char.ageRange,
+                        personality: char.personality || parsedChar?.personality,
+                        description: `${char.appearance} ${char.clothing}`,
+                        role: char.storyRole,
+                    });
+
+                    // Use AI recommendation or fallback to gender-based default
+                    const voice = recommendation || getDefaultVoiceByGender(char.gender);
+                    const voiceConfig = voiceIdToVoiceConfig(voice.voiceId);
+
+                    // Update character with voice configuration
+                    await prisma.character.update({
+                        where: { id: char.id },
+                        data: {
+                            voiceId: voice.voiceId,
+                            voiceConfig: JSON.stringify(voiceConfig),
+                        },
+                    });
+
+                    console.log(`[Story Parse] Configured voice for ${char.name}: ${voice.voiceName} (${voice.reason})`);
+                } catch (error) {
+                    console.error(`[Story Parse] Failed to configure voice for ${char.name}:`, error);
+                    // Continue with other characters even if one fails
+                }
+            })
+        );
+
+        // Fetch updated characters with voice config
+        const updatedCharacters = await prisma.character.findMany({
+            where: { projectId },
+            include: { referenceImage: true },
+        });
+
         // Create scenes and panels
         let panelOrder = 0;
         for (let i = 0; i < parsedData.scenes.length; i++) {
@@ -159,7 +208,7 @@ export async function POST(
 
         return successResponse({
             story: completeStory,
-            characters: transformCharacters(characters),
+            characters: transformCharacters(updatedCharacters),
             message: `成功解析 ${parsedData.scenes.length} 个场景，${panelOrder} 个分镜`,
         });
     } catch (error) {

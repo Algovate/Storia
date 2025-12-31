@@ -276,7 +276,7 @@ export async function generateShotSpecFromPanel(
 
     // Build parameters
     const parameters: VideoModelParameters = {
-        model: (options.model || panel.videoModel || 'local-ffmpeg') as VideoModelParameters['model'],
+        model: (options.model || panel.videoModel || 'volcengine-seedance') as VideoModelParameters['model'],
         duration: baseDuration,
         fps: 24,
         motionLevel: motionInference.motionLevel,

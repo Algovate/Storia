@@ -61,7 +61,6 @@ export async function updateBatchProgress(
     const completed = children.filter(
         (t: { status: string }) => t.status === AsyncTaskStatus.SUCCEEDED || t.status === AsyncTaskStatus.FAILED
     ).length;
-    const failed = children.filter((t: { status: string }) => t.status === AsyncTaskStatus.FAILED).length;
 
     // Use provided total if available, otherwise use children count
     const actualTotal = total > 0 ? total : children.length;

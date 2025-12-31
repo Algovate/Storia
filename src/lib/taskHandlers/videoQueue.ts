@@ -1,6 +1,6 @@
 import prisma from "@/lib/db";
 import { AsyncTaskStatus, AsyncTaskType, Panel } from "@prisma/client";
-import { emitTaskComplete, emitTaskUpdate } from "@/lib/socket";
+import { emitTaskUpdate } from "@/lib/socket";
 import { generateShotSpecFromPanel } from "@/lib/motionPlanner";
 import { getVideoAdapter, updateSpecStatus } from "@/lib/videoAdapters";
 import { mixVideoForPanel } from "@/lib/videoMixing";
@@ -26,11 +26,11 @@ type TaskMetadata = {
 
 // Use parseBatchMetadata from batchUtils instead
 
-function toPanelInput(panel: Panel, model: string, projectConfig?: any) {
+function toPanelInput(panel: Panel, model: string, projectConfig?: { enableModelAudio?: boolean }) {
     const soundSpec = panel.soundDesignSpec ? JSON.parse(panel.soundDesignSpec as string) : {};
     const enableModelAudio = soundSpec.enableModelAudio !== undefined
         ? soundSpec.enableModelAudio
-        : (projectConfig?.enableModelAudio ?? false);
+        : (projectConfig?.enableModelAudio ?? true);
 
     return {
         id: panel.id,
@@ -115,7 +115,7 @@ export async function handleQueuedVideoTask(task: {
         })()
     };
     const batchId = metadata.batchId;
-    const selectedModel = metadata.model || "local-ffmpeg";
+    const selectedModel = metadata.model || "volcengine-seedance";
     const batchTotal = metadata.total || 0;
 
     await prisma.asyncTask.update({

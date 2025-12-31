@@ -1,77 +1,142 @@
-
 import { NextResponse } from "next/server";
 import fs from "fs";
 import path from "path";
 import { ENHANCED_SFX_LIBRARY } from "@/lib/audio/sfxLibrary";
+import { EnhancedSoundEffect } from "@/lib/audio/sfxCategories";
 import prisma from "@/lib/db";
 import { handleSunoTaskPoll } from "@/lib/taskHandlers/suno";
-import { AsyncTaskType } from "@prisma/client";
+import { AsyncTaskType, AsyncTask } from "@prisma/client";
 
-export async function GET() {
-    const publicSfxPath = path.join(process.cwd(), "public/sfx");
+// =============================================================================
+// Constants
+// =============================================================================
 
-    // 1. Fetch active tasks
-    const activeTasks = await prisma.asyncTask.findMany({
+const LIBRARY_PROJECT_ID = "LIBRARY_SYSTEM";
+
+type SfxStatus = "present" | "missing" | "generating";
+
+type SfxStatusEntry = EnhancedSoundEffect & {
+    status: SfxStatus;
+};
+
+// =============================================================================
+// Helper Functions
+// =============================================================================
+
+/**
+ * Fetch active SFX generation tasks from the database
+ */
+async function fetchActiveTasks(): Promise<AsyncTask[]> {
+    return prisma.asyncTask.findMany({
         where: {
-            projectId: "LIBRARY_SYSTEM",
+            projectId: LIBRARY_PROJECT_ID,
             status: { in: ["PENDING", "RUNNING"] },
             type: AsyncTaskType.SFX_GENERATION
         }
     });
+}
 
-    // 2. Poll Suno for updates
-    if (activeTasks.length > 0) {
-        await Promise.all(activeTasks.map(async (task) => {
-            await handleSunoTaskPoll({
-                id: task.id,
-                type: task.type,
-                externalId: task.externalId,
-                panelId: task.panelId,
-                projectId: task.projectId,
-                status: task.status,
-                metadata: task.metadata
-            }, "LIBRARY_SYSTEM");
-        }));
+/**
+ * Poll Suno API for task status updates
+ */
+async function pollTasksForUpdates(tasks: AsyncTask[]): Promise<void> {
+    if (tasks.length === 0) return;
+
+    await Promise.all(tasks.map(task =>
+        handleSunoTaskPoll({
+            id: task.id,
+            type: task.type,
+            externalId: task.externalId,
+            panelId: task.panelId,
+            projectId: task.projectId,
+            status: task.status,
+            metadata: task.metadata
+        }, LIBRARY_PROJECT_ID)
+    ));
+}
+
+/**
+ * Build a map of SFX IDs to their generation status
+ */
+function buildTaskStatusMap(tasks: AsyncTask[]): Map<string, SfxStatus> {
+    const taskMap = new Map<string, SfxStatus>();
+
+    for (const task of tasks) {
+        if (!task.metadata) continue;
+
+        try {
+            const meta = JSON.parse(task.metadata);
+            if (meta.sfxId) {
+                taskMap.set(meta.sfxId, "generating");
+            }
+        } catch {
+            // Ignore parse errors
+        }
     }
 
-    // 3. Re-fetch tasks to get updated status
-    const updatedTasks = await prisma.asyncTask.findMany({
-        where: {
-            projectId: "LIBRARY_SYSTEM",
-            // We want to know about recently failed/succeeded ones too? 
-            // Only strictly active ones matter for "generating" status display.
-            status: { in: ["PENDING", "RUNNING"] }
-        }
-    });
+    return taskMap;
+}
 
-    const tasksBySfxId = new Map<string, string>(); // sfxId -> status
-    updatedTasks.forEach(task => {
-        if (task.metadata) {
-            try {
-                const meta = JSON.parse(task.metadata);
-                if (meta.sfxId) {
-                    tasksBySfxId.set(meta.sfxId, "generating");
-                }
-            } catch (e) { }
-        }
-    });
+/**
+ * Determine the status of an SFX entry
+ */
+function getSfxStatus(
+    sfxId: string,
+    filePath: string,
+    taskStatusMap: Map<string, SfxStatus>
+): SfxStatus {
+    const exists = fs.existsSync(filePath);
 
-    const statusList = ENHANCED_SFX_LIBRARY.map((sfx) => {
+    if (exists) {
+        return "present";
+    }
+
+    if (taskStatusMap.has(sfxId)) {
+        return "generating";
+    }
+
+    return "missing";
+}
+
+/**
+ * Build the complete status list for all SFX entries
+ */
+function buildStatusList(
+    publicSfxPath: string,
+    taskStatusMap: Map<string, SfxStatus>
+): SfxStatusEntry[] {
+    return ENHANCED_SFX_LIBRARY.map(sfx => {
         const filePath = path.join(publicSfxPath, sfx.category, sfx.filename);
-        const exists = fs.existsSync(filePath);
-
-        // If file exists, it's present. 
-        // If not exists but task is running, it's generating.
-        let status = exists ? "present" : "missing";
-        if (status === "missing" && tasksBySfxId.has(sfx.id)) {
-            status = "generating";
-        }
+        const status = getSfxStatus(sfx.id, filePath, taskStatusMap);
 
         return {
             ...sfx,
             status,
         };
     });
+}
+
+// =============================================================================
+// Route Handler
+// =============================================================================
+
+export async function GET() {
+    const publicSfxPath = path.join(process.cwd(), "public/sfx");
+
+    // Step 1: Fetch active generation tasks
+    const activeTasks = await fetchActiveTasks();
+
+    // Step 2: Poll Suno for status updates on active tasks
+    await pollTasksForUpdates(activeTasks);
+
+    // Step 3: Re-fetch tasks to get updated statuses
+    const updatedTasks = await fetchActiveTasks();
+
+    // Step 4: Build task status map
+    const taskStatusMap = buildTaskStatusMap(updatedTasks);
+
+    // Step 5: Build and return status list
+    const statusList = buildStatusList(publicSfxPath, taskStatusMap);
 
     return NextResponse.json(statusList);
 }

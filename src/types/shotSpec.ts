@@ -197,7 +197,7 @@ export function createDefaultVideoShotSpec(
             negativePrompt: 'distorted, blur, text, watermark, low quality',
         },
         parameters: {
-            model: 'local-ffmpeg',
+            model: 'volcengine-seedance',
             duration: options?.duration ?? 5,
             fps: options?.fps ?? 24,
             motionLevel: options?.motionLevel ?? 5,

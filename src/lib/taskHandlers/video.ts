@@ -3,7 +3,7 @@ import { getVideoAdapter, VideoAdapter } from "@/lib/videoAdapters";
 import "@/lib/videoAdapters/localAdapter";
 import "@/lib/videoAdapters/volcengineAdapter";
 import { emitTaskUpdate, emitTaskComplete, emitPanelUpdate } from "@/lib/socket";
-import { AsyncTaskStatus, AsyncTaskType } from "@prisma/client";
+import { AsyncTaskType } from "@prisma/client";
 import { downloadProjectVideo } from "@/lib/exportUtils";
 import { mixVideoForPanel } from "@/lib/videoMixing";
 import { extractFrame, stitchVideos } from "@/lib/video";

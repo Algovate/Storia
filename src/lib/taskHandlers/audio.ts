@@ -2,7 +2,7 @@ import prisma from "@/lib/db";
 import { AsyncTaskType, AsyncTaskStatus } from "@prisma/client";
 import { generatePanelSpeech } from "@/lib/audioGeneration";
 import { generateFromSoundDesignSpec } from "@/lib/sunoSoundDesignGenerator";
-import { emitTaskComplete, emitTaskUpdate } from "@/lib/socket";
+import { emitTaskUpdate } from "@/lib/socket";
 import { parseBatchMetadata, updateBatchProgress } from "./batchUtils";
 
 interface TaskResult {
@@ -12,9 +12,9 @@ interface TaskResult {
     updated?: boolean;
 }
 
-function parseTaskMetadata(metadata?: string | null): { 
-    skipExisting?: boolean; 
-    batchId?: string; 
+function parseTaskMetadata(metadata?: string | null): {
+    skipExisting?: boolean;
+    batchId?: string;
     total?: number;
 } {
     const batchMeta = parseBatchMetadata(metadata);
@@ -25,7 +25,7 @@ function parseTaskMetadata(metadata?: string | null): {
             return {};
         }
     })() : {};
-    
+
     return {
         ...batchMeta,
         skipExisting: parsed.skipExisting,

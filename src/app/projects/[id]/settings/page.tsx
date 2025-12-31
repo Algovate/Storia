@@ -83,7 +83,7 @@ export default function SettingsPage({ params }: SettingsPageProps) {
 
     // Form state
     const [aspectRatio, setAspectRatio] = useState<string>("16:9");
-    const [videoModel, setVideoModel] = useState<string>("local-ffmpeg");
+    const [videoModel, setVideoModel] = useState<string>("volcengine-seedance");
     const [ttsModel, setTtsModel] = useState<string>("volcengine");
     const [imageStyle, setImageStyle] = useState<string>("");
     const [globalNegativePrompt, setGlobalNegativePrompt] = useState<string>("");
@@ -91,17 +91,17 @@ export default function SettingsPage({ params }: SettingsPageProps) {
     const [isRecommendingNarrator, setIsRecommendingNarrator] = useState(false);
     const [narratorRecommendReason, setNarratorRecommendReason] = useState<string>("");
     const [previewingVoiceId, setPreviewingVoiceId] = useState<string | null>(null);
-    const [enableModelAudio, setEnableModelAudio] = useState(false);
+    const [enableModelAudio, setEnableModelAudio] = useState(true);
 
     // Track original values for change detection
     const [originalValues, setOriginalValues] = useState({
         aspectRatio: "16:9",
-        videoModel: "local-ffmpeg",
+        videoModel: "volcengine-seedance",
         ttsModel: "volcengine",
         imageStyle: "",
         globalNegativePrompt: "",
         narratorVoiceId: "",
-        enableModelAudio: false,
+        enableModelAudio: true,
     });
 
     // Fetch project
@@ -114,11 +114,11 @@ export default function SettingsPage({ params }: SettingsPageProps) {
                 setProject(data);
                 const extractedNarratorVoiceId = data.narratorVoiceConfig?.voiceId || "";
 
-                const enableModelAudioVal = data.videoGenerationConfig?.enableModelAudio || false;
+                const enableModelAudioVal = data.videoGenerationConfig?.enableModelAudio ?? true;
 
                 const values = {
                     aspectRatio: data.aspectRatio || "16:9",
-                    videoModel: data.videoModel || "local-ffmpeg",
+                    videoModel: data.videoModel || "volcengine-seedance",
                     ttsModel: data.ttsModel || "volcengine",
                     imageStyle: data.imageStyle || "",
                     globalNegativePrompt: data.globalNegativePrompt || "",

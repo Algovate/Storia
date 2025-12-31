@@ -123,7 +123,7 @@ export function useBatchOperations({
 
         // For video generation, use batch API to submit all panels at once
         if (type === 'video') {
-            const videoModel = project?.videoModel || 'local-ffmpeg';
+            const videoModel = project?.videoModel || 'volcengine-seedance';
             
             try {
                 // Batch call: send all panel IDs at once

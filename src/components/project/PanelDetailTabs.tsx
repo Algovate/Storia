@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { cn } from "@/lib/utils";
-import { ChevronRight, Edit2, Video, Info, Volume2, Clock, Wand2, Zap, Layers, Video as VideoIcon, Loader2 } from "lucide-react";
+import { ChevronRight, Edit2, Video, Info, Volume2, Zap, Loader2 } from "lucide-react";
 import type { Panel, Character, SoundDesignSpec } from "@/types/project";
 import { parseSoundDesignSpec, serializeSoundDesignSpec } from "@/lib/soundDesign";
 
@@ -14,7 +14,7 @@ import { VideoTab } from "./panel-detail/VideoTab";
 // Existing components
 import { SoundEffectEditor } from "./SoundEffectEditor";
 import { BGMPlanEditor } from "./BGMPlanEditor";
-import { Button, Card, CardContent, Slider, Separator, Accordion, AccordionItem, AccordionTrigger, AccordionContent } from "@/components/ui";
+import { Button, Card, CardContent, Separator } from "@/components/ui";
 import { useSunoGeneration } from "@/hooks/useSunoGeneration";
 
 interface PanelDetailTabsProps {
@@ -49,21 +49,7 @@ interface PanelDetailTabsProps {
 
 type TabType = "edit" | "video" | "sound" | "info";
 
-const CAMERA_MOTIONS = [
-    { value: "static", label: "静止", icon: "□" },
-    { value: "zoom_in", label: "推进", icon: "⊕" },
-    { value: "zoom_out", label: "拉远", icon: "⊖" },
-    { value: "pan_left", label: "左移", icon: "←" },
-    { value: "pan_right", label: "右移", icon: "→" },
-    { value: "shake", label: "震动", icon: "≋" },
-];
 
-const TRANSITIONS_CONFIG = [
-    { value: "cut", label: "直切" },
-    { value: "fade", label: "淡入" },
-    { value: "dissolve", label: "溶解" },
-    { value: "wipe", label: "划变" },
-];
 
 const PANEL_STATUS_LABELS: Record<string, string> = {
     PENDING: "待生成",

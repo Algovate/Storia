@@ -9,7 +9,7 @@ export interface Project {
     thumbnailData?: Uint8Array | null;
     comicMode?: string; // "normal" | "action"
     aspectRatio?: string; // Aspect ratio for all panels (default "16:9")
-    videoModel?: string; // Video generation model (default "local-ffmpeg")
+    videoModel?: string; // Video generation model (default "volcengine-seedance")
     ttsModel?: string; // TTS engine: "volcengine" | "gemini" (default "volcengine")
     narratorVoiceConfig?: VoiceConfig | null; // Project-level narrator voice configuration
     imageStyle?: string | null; // Custom style prompt (e.g., "Noir", "Watercolor", "Cinematic")

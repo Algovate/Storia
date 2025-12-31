@@ -40,6 +40,8 @@ export async function POST(request: NextRequest) {
                 description: validatedData.description,
                 ttsModel: validatedData.ttsModel,
                 imageStyle: validatedData.imageStyle,
+                videoModel: "volcengine-seedance",
+                videoGenerationConfig: JSON.stringify({ enableModelAudio: true }),
             },
         });
 
