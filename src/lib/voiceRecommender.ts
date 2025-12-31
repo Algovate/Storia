@@ -2,6 +2,11 @@
  * Voice Recommender Module
  * 提取音线推荐核心逻辑为可复用函数
  * 可被 API 路由和内部调用使用
+ * 
+ * 优化特性:
+ * - 批量推荐：一次 AI 调用为多个角色推荐音色
+ * - 智能默认：根据性别和年龄选择更合适的默认音色
+ * - 性能日志：记录推荐耗时
  */
 
 import { genAI, MODEL_CONFIG } from "@/lib/gemini";
@@ -29,29 +34,43 @@ export interface VoiceRecommendResult {
     analysis: string;
 }
 
+// 批量推荐结果
+export interface BatchVoiceRecommendResult {
+    [characterName: string]: VoiceRecommendation;
+}
+
 /**
- * 根据角色属性智能推荐音色
+ * 构建音色列表描述（复用）
+ */
+function buildVoiceDescriptions(gender?: string | null) {
+    let candidates = [...VOLCENGINE_VOICES];
+    if (gender === "male" || gender === "female") {
+        candidates = candidates.filter(v => v.gender === gender);
+    }
+
+    return {
+        candidates,
+        descriptions: candidates.map(v => ({
+            id: v.id,
+            name: v.name,
+            gender: v.gender,
+            category: v.category ? VOICE_CATEGORY_LABELS[v.category] : "通用",
+            ageGroup: v.ageGroup || "adult",
+            tags: v.tags?.join("、") || "",
+            description: v.description || "",
+            hasEmotion: v.emotion && v.emotion.length > 0,
+        }))
+    };
+}
+
+/**
+ * 根据角色属性智能推荐音色（单个角色）
  * @param params 角色属性参数
  * @returns 推荐结果，包含推荐列表和分析
  */
 export async function recommendVoices(params: VoiceRecommendParams): Promise<VoiceRecommendResult> {
-    // Filter voices by gender if specified
-    let candidates = [...VOLCENGINE_VOICES];
-    if (params.gender === "male" || params.gender === "female") {
-        candidates = candidates.filter(v => v.gender === params.gender);
-    }
-
-    // Build voice list description for AI
-    const voiceDescriptions = candidates.map(v => ({
-        id: v.id,
-        name: v.name,
-        gender: v.gender,
-        category: v.category ? VOICE_CATEGORY_LABELS[v.category] : "通用",
-        ageGroup: v.ageGroup || "adult",
-        tags: v.tags?.join("、") || "",
-        description: v.description || "",
-        hasEmotion: v.emotion && v.emotion.length > 0,
-    }));
+    const startTime = Date.now();
+    const { candidates, descriptions } = buildVoiceDescriptions(params.gender);
 
     const prompt = `你是一个专业的配音导演，需要为动漫/漫画角色选择最合适的配音音色。
 
@@ -64,7 +83,7 @@ export async function recommendVoices(params: VoiceRecommendParams): Promise<Voi
 - 角色类型：${params.role || "未指定"}
 
 ## 可用音色列表：
-${JSON.stringify(voiceDescriptions, null, 2)}
+${JSON.stringify(descriptions, null, 2)}
 
 ## 任务：
 请根据角色的性格、年龄、背景选择最匹配的 3 个音色。
@@ -89,7 +108,7 @@ ${JSON.stringify(voiceDescriptions, null, 2)}
 5. 只输出 JSON，不要其他内容`;
 
     const response = await genAI.models.generateContent({
-        model: MODEL_CONFIG.actionAnalysis, // Use a fast model
+        model: MODEL_CONFIG.actionAnalysis,
         contents: prompt,
         config: {
             responseMimeType: "application/json",
@@ -121,20 +140,130 @@ ${JSON.stringify(voiceDescriptions, null, 2)}
 
     // Fallback if AI didn't return valid recommendations
     if (recommendations.length === 0) {
-        const fallback = candidates[0];
-        recommendations.push({
-            voiceId: fallback.id,
-            voiceName: fallback.name,
-            voiceType: fallback.voiceType || "",
-            confidence: 70,
-            reason: "默认推荐",
-        });
+        const fallback = getSmartDefaultVoice(params.gender, params.ageRange);
+        recommendations.push(fallback);
     }
+
+    console.log(`[Voice Recommender] Single: ${params.name} in ${Date.now() - startTime}ms`);
 
     return {
         recommendations,
         analysis: aiResult.analysis || "已根据角色属性分析推荐音色",
     };
+}
+
+/**
+ * 批量为多个角色推荐音色（一次 AI 调用）
+ * 性能优化：减少 API 调用次数
+ * @param characters 角色列表
+ * @returns 每个角色的最佳推荐
+ */
+export async function recommendVoicesBatch(
+    characters: VoiceRecommendParams[]
+): Promise<BatchVoiceRecommendResult> {
+    if (characters.length === 0) return {};
+
+    const startTime = Date.now();
+
+    // 如果只有一个角色，直接用单个推荐
+    if (characters.length === 1) {
+        const result = await recommendTopVoice(characters[0]);
+        return result ? { [characters[0].name]: result } : {};
+    }
+
+    // 获取所有音色（不按性别过滤，因为有多个角色）
+    const { candidates, descriptions } = buildVoiceDescriptions(null);
+
+    // 构建角色列表描述
+    const charactersDesc = characters.map((c, i) => ({
+        index: i + 1,
+        name: c.name,
+        gender: c.gender || "未指定",
+        ageRange: c.ageRange || "未指定",
+        personality: c.personality || "未提供",
+        description: c.description || "",
+        role: c.role || "未指定",
+    }));
+
+    const prompt = `你是一个专业的配音导演，需要为多个动漫/漫画角色选择最合适的配音音色。
+
+## 角色列表（共${characters.length}个）：
+${JSON.stringify(charactersDesc, null, 2)}
+
+## 可用音色列表：
+${JSON.stringify(descriptions, null, 2)}
+
+## 任务：
+为每个角色选择最匹配的 1 个音色。
+
+## 返回 JSON 格式：
+{
+  "assignments": [
+    {
+      "characterName": "角色名称",
+      "voiceId": "音色ID",
+      "confidence": 匹配度(0-100),
+      "reason": "推荐理由（20字以内）"
+    }
+  ]
+}
+
+要求：
+1. 每个角色必须有对应的音色
+2. 音色必须在性别上匹配（男性角色用男声，女性角色用女声）
+3. 尽量避免多个角色使用相同音色
+4. 只输出 JSON，不要其他内容`;
+
+    try {
+        const response = await genAI.models.generateContent({
+            model: MODEL_CONFIG.actionAnalysis,
+            contents: prompt,
+            config: {
+                responseMimeType: "application/json",
+            },
+        });
+
+        const text = response.text || "";
+        if (!text.trim()) {
+            throw new Error("Empty response from AI");
+        }
+
+        const aiResult = JSON.parse(text);
+        const result: BatchVoiceRecommendResult = {};
+
+        // 处理 AI 返回的分配结果
+        for (const assignment of aiResult.assignments || []) {
+            const voice = candidates.find(v => v.id === assignment.voiceId);
+            if (voice) {
+                result[assignment.characterName] = {
+                    voiceId: voice.id,
+                    voiceName: voice.name,
+                    voiceType: voice.voiceType || "",
+                    confidence: assignment.confidence || 80,
+                    reason: assignment.reason || "AI推荐",
+                };
+            }
+        }
+
+        // 为未分配的角色使用智能默认值
+        for (const char of characters) {
+            if (!result[char.name]) {
+                result[char.name] = getSmartDefaultVoice(char.gender, char.ageRange);
+            }
+        }
+
+        console.log(`[Voice Recommender] Batch: ${characters.length} characters in ${Date.now() - startTime}ms`);
+        return result;
+    } catch (error) {
+        console.error("[Voice Recommender] Batch failed, falling back to defaults:", error);
+
+        // 失败时为所有角色使用智能默认值
+        const result: BatchVoiceRecommendResult = {};
+        for (const char of characters) {
+            result[char.name] = getSmartDefaultVoice(char.gender, char.ageRange);
+        }
+        return result;
+    }
 }
 
 /**
@@ -153,13 +282,35 @@ export async function recommendTopVoice(params: VoiceRecommendParams): Promise<V
 }
 
 /**
- * 根据性别快速获取默认音色（无需 AI 调用）
- * 用于 fallback 或快速配置
+ * 智能获取默认音色（根据性别和年龄）
+ * 提供更准确的 fallback
  */
-export function getDefaultVoiceByGender(gender?: string | null): VoiceRecommendation {
-    const candidates = gender === "female" || gender === "male"
+export function getSmartDefaultVoice(gender?: string | null, ageRange?: string | null): VoiceRecommendation {
+    // 按性别过滤
+    let candidates = gender === "female" || gender === "male"
         ? VOLCENGINE_VOICES.filter(v => v.gender === gender)
         : VOLCENGINE_VOICES;
+
+    // 尝试按年龄段进一步筛选
+    if (ageRange && candidates.length > 1) {
+        const ageGroupMap: Record<string, string[]> = {
+            "child": ["child", "teenager"],
+            "teenager": ["teenager", "young"],
+            "young": ["young", "adult"],
+            "adult": ["adult"],
+            "middle": ["adult", "middle"],
+            "old": ["adult", "elderly"],
+        };
+
+        const targetGroups = ageGroupMap[ageRange.toLowerCase()] || ["adult"];
+        const ageFiltered = candidates.filter(v =>
+            targetGroups.includes(v.ageGroup || "adult")
+        );
+
+        if (ageFiltered.length > 0) {
+            candidates = ageFiltered;
+        }
+    }
 
     const voice = candidates[0];
     return {
@@ -167,6 +318,16 @@ export function getDefaultVoiceByGender(gender?: string | null): VoiceRecommenda
         voiceName: voice.name,
         voiceType: voice.voiceType || "",
         confidence: 60,
-        reason: "默认音色",
+        reason: "智能默认",
     };
 }
+
+/**
+ * 根据性别快速获取默认音色（无需 AI 调用）
+ * 用于 fallback 或快速配置
+ * @deprecated 使用 getSmartDefaultVoice 替代
+ */
+export function getDefaultVoiceByGender(gender?: string | null): VoiceRecommendation {
+    return getSmartDefaultVoice(gender, null);
+}
+
