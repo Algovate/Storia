@@ -24,6 +24,7 @@ interface SunoTaskContext {
     type: AsyncTaskType;
     externalId: string | null;
     panelId: string | null;
+    projectId: string;
     status: string;
     metadata: string | null;
 }
@@ -126,7 +127,30 @@ async function handleSunoSuccess(
         const relativePath = await downloadAudioToLocal(suno, audioUrl, filename);
 
         // specific handling for panel-related tasks
-        if (task.panelId) {
+        if (task.projectId === "LIBRARY_SYSTEM" && task.metadata) {
+            const metadata = JSON.parse(task.metadata);
+            const { targetFilename, category } = metadata;
+
+            if (targetFilename && category) {
+                const libraryPath = path.join(process.cwd(), 'public/sfx', category, targetFilename);
+                const libraryDir = path.dirname(libraryPath);
+
+                if (!fs.existsSync(libraryDir)) fs.mkdirSync(libraryDir, { recursive: true });
+
+                // Copy from the downloaded location (relativePath is typically /music/...)
+                // relativePath is like "/music/sfx_xxx.mp3", mapped to public/music/...
+                const sourcePath = path.join(process.cwd(), 'public', relativePath);
+
+                try {
+                    fs.copyFileSync(sourcePath, libraryPath);
+                    console.log(`[TaskPoll] Installed library SFX: ${libraryPath}`);
+
+                    // Cleanup source if we want, but keeping it in /music is fine as backup
+                } catch (err) {
+                    console.error(`[TaskPoll] Failed to install library SFX to ${libraryPath}`, err);
+                }
+            }
+        } else if (task.panelId) {
             // Update panel's soundDesignSpec with trackId
             const panel = await prisma.panel.findUnique({
                 where: { id: task.panelId },

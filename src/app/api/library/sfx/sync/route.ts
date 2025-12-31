@@ -6,7 +6,9 @@ import { ENHANCED_SFX_LIBRARY } from "@/lib/audio/sfxLibrary";
 import AdmZip from "adm-zip";
 import { Readable } from "stream";
 import { finished } from "stream/promises";
-
+import { SunoAdapter } from "@/lib/musicAdapters/sunoAdapter";
+import prisma from "@/lib/db";
+import { AsyncTaskType } from "@prisma/client";
 // Mapping of Kenney packs to our categories
 const KENNEY_PACKS = [
     {
@@ -37,8 +39,12 @@ async function downloadFile(url: string, destPath: string) {
     await finished(Readable.fromWeb(res.body).pipe(fileStream));
 }
 
-export async function POST() {
+export async function POST(req: Request) {
     try {
+        const body = await req.json().catch(() => ({}));
+        const { generateMissing } = body;
+        const apiKey = body.apiKey || process.env.SUNO_API_KEY;
+
         const tempDir = path.join(process.cwd(), "temp_sfx_download");
         const publicSfxDir = path.join(process.cwd(), "public/sfx");
 
@@ -139,13 +145,65 @@ export async function POST() {
             }
         }
 
+        // 4. (Optional) Generate Missing with Suno
+        let generatedCount = 0;
+        let generationErrors = [];
+
+        if (generateMissing && apiKey) {
+            console.log("Starting Suno generation for missing files...");
+            const suno = new SunoAdapter(apiKey);
+
+            for (const sfx of ENHANCED_SFX_LIBRARY) {
+                const targetPath = path.join(publicSfxDir, sfx.category, sfx.filename);
+
+                // If missing or empty
+                if (!fs.existsSync(targetPath) || fs.statSync(targetPath).size < 1000) {
+                    console.log(`Generating missing SFX: ${sfx.id} (${sfx.nameEn})`);
+
+                    try {
+                        const prompt = `Sound Effect: ${sfx.nameEn}, ${sfx.description || sfx.nameEn}. Style: High quality, clear, professional sound effect.`;
+                        const results = await suno.generate(prompt, true, {
+                            model: "V4_5ALL",
+                            customMode: true
+                        });
+
+                        if (results.length > 0) {
+                            const trackId = results[0].id;
+                            // Create AsyncTask for polling
+                            await prisma.asyncTask.create({
+                                data: {
+                                    projectId: "LIBRARY_SYSTEM", // Special project ID for library tasks
+                                    panelId: null, // No panel
+                                    type: AsyncTaskType.SFX_GENERATION,
+                                    externalId: trackId,
+                                    model: 'suno',
+                                    status: 'PENDING',
+                                    metadata: JSON.stringify({
+                                        sfxId: sfx.id,
+                                        targetFilename: sfx.filename,
+                                        category: sfx.category
+                                    }),
+                                },
+                            });
+                            generatedCount++;
+                        }
+                    } catch (err: any) {
+                        console.error(`Failed to generate ${sfx.id}`, err);
+                        generationErrors.push(`${sfx.id}: ${err.message}`);
+                    }
+                }
+            }
+        }
+
         // Cleanup
         fs.rmSync(tempDir, { recursive: true, force: true });
 
         return NextResponse.json({
             success: true,
             mappedCount,
-            message: `Synced ${mappedCount} files.`
+            generatedCount,
+            errors: generationErrors.length > 0 ? generationErrors : undefined,
+            message: `Synced ${mappedCount} files. Initiated ${generatedCount} generations.`
         });
 
     } catch (error: unknown) {

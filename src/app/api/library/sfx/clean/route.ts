@@ -3,7 +3,25 @@ import { NextResponse } from "next/server";
 import fs from "fs";
 import path from "path";
 
+import ffmpegPath from "@ffmpeg-installer/ffmpeg";
+import { execFile } from "child_process";
+import { promisify } from "util";
 
+const execFileAsync = promisify(execFile);
+
+async function isValidAudio(filePath: string): Promise<boolean> {
+    try {
+        // Run ffmpeg to check for errors. 
+        // -v error: strict error logging
+        // -i: input
+        // -f null -: decode to nowhere
+        await execFileAsync(ffmpegPath.path, ['-v', 'error', '-i', filePath, '-f', 'null', '-']);
+        return true;
+    } catch (e) {
+        // If it exits with non-zero, it's corrupt or not audio
+        return false;
+    }
+}
 export async function POST(req: Request) {
     try {
         const { prune } = await req.json().catch(() => ({ prune: false }));
@@ -13,27 +31,39 @@ export async function POST(req: Request) {
         let deletedCount = 0;
         let prunedCount = 0;
 
-        // 1. Clean Filesystem (0-byte files)
-        function cleanDir(dir: string) {
+        // 1. Clean Filesystem
+        async function cleanDir(dir: string) {
             if (!fs.existsSync(dir)) return;
             const items = fs.readdirSync(dir);
             for (const item of items) {
                 const fullPath = path.join(dir, item);
                 const stat = fs.statSync(fullPath);
                 if (stat.isDirectory()) {
-                    cleanDir(fullPath);
+                    await cleanDir(fullPath);
                     if (fs.readdirSync(fullPath).length === 0) fs.rmdirSync(fullPath);
                 } else {
-                    // Delete 0-byte files OR very small files (likely placeholders/garbage text)
-                    // 1KB threshold is safe for MP3s
+                    // 1. Basic Size Check
                     if (stat.size < 1024) {
                         fs.unlinkSync(fullPath);
                         deletedCount++;
+                        console.log(`Deleted small file: ${fullPath}`);
+                        continue;
+                    }
+
+                    // 2. Deep Integrity Check
+                    // Only check audio extensions to avoid checking weird files if any
+                    if (fullPath.endsWith('.mp3') || fullPath.endsWith('.wav') || fullPath.endsWith('.ogg')) {
+                        const isValid = await isValidAudio(fullPath);
+                        if (!isValid) {
+                            fs.unlinkSync(fullPath);
+                            deletedCount++;
+                            console.log(`Deleted corrupt file: ${fullPath}`);
+                        }
                     }
                 }
             }
         }
-        cleanDir(publicSfxDir);
+        await cleanDir(publicSfxDir);
 
         // 2. Prune Configuration (Remove missing entries)
         if (prune) {
