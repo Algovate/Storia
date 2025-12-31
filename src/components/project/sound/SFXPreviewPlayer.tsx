@@ -36,8 +36,15 @@ export function SFXPreviewPlayer({
     const [error, setError] = useState<string | null>(null);
 
     // Construct audio URL - try sfx directory first, fall back to music
-    const audioUrl = `/sfx/${sfx.filename}`;
+    const audioUrl = `/sfx/${sfx.category}/${sfx.filename}`;
     const fallbackUrl = `/music/${sfx.filename}`;
+
+    const onPlayStateChangeRef = useRef(onPlayStateChange);
+
+    // Update ref when prop changes
+    useEffect(() => {
+        onPlayStateChangeRef.current = onPlayStateChange;
+    }, [onPlayStateChange]);
 
     // Create audio element on mount
     useEffect(() => {
@@ -60,7 +67,7 @@ export function SFXPreviewPlayer({
         const handleEnded = () => {
             setIsPlaying(false);
             setProgress(0);
-            onPlayStateChange?.(false);
+            onPlayStateChangeRef.current?.(false);
         };
 
         const handleError = () => {
@@ -86,7 +93,7 @@ export function SFXPreviewPlayer({
             audio.pause();
             audio.src = '';
         };
-    }, [audioUrl, fallbackUrl, onPlayStateChange]);
+    }, [audioUrl, fallbackUrl]); // Removed onPlayStateChange from deps
 
     const togglePlay = useCallback(() => {
         const audio = audioRef.current;
@@ -100,16 +107,16 @@ export function SFXPreviewPlayer({
         if (isPlaying) {
             audio.pause();
             setIsPlaying(false);
-            onPlayStateChange?.(false);
+            onPlayStateChangeRef.current?.(false);
         } else {
             audio.play().then(() => {
                 setIsPlaying(true);
-                onPlayStateChange?.(true);
+                onPlayStateChangeRef.current?.(true);
             }).catch(() => {
                 setError("播放失败");
             });
         }
-    }, [isPlaying, audioUrl, onPlayStateChange]);
+    }, [isPlaying, audioUrl]);
 
     const toggleMute = useCallback(() => {
         const audio = audioRef.current;

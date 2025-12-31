@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo, useCallback } from "react";
+import { useState, useMemo, useCallback, useEffect } from "react";
 import { Button, Input, Badge } from "@/components/ui";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
@@ -73,20 +73,47 @@ export function SFXBrowser({
     const [pendingSelection, setPendingSelection] = useState<EnhancedSoundEffect | null>(null);
     const [playingSfxId, setPlayingSfxId] = useState<string | null>(null);
 
+    const [availableSFX, setAvailableSFX] = useState<EnhancedSoundEffect[]>([]);
+
+    // Fetch available SFX on mount
+    useEffect(() => {
+        const fetchStatus = async () => {
+            try {
+                const res = await fetch("/api/library/sfx/status");
+                if (res.ok) {
+                    const data: (EnhancedSoundEffect & { status: string })[] = await res.json();
+                    setAvailableSFX(data.filter(s => s.status === 'present'));
+                }
+            } catch (error) {
+                console.error("Failed to fetch SFX status:", error);
+                // Fallback to static list if API fails, but this might show missing ones
+                setAvailableSFX(getAllSFX());
+            }
+        };
+        fetchStatus();
+    }, []);
+
     // Get filtered sound effects
     const filteredSFX = useMemo(() => {
-        let results: EnhancedSoundEffect[];
+        let results = availableSFX;
 
+        // Apply search
         if (searchQuery.trim()) {
-            results = searchSFX(searchQuery);
-        } else if (activeCategory === 'all') {
-            results = getAllSFX();
-        } else {
-            results = getSfxByCategory(activeCategory);
+            const query = searchQuery.toLowerCase();
+            results = results.filter(sfx =>
+                sfx.name.toLowerCase().includes(query) ||
+                sfx.nameEn?.toLowerCase().includes(query) ||
+                sfx.tags?.some(tag => tag.toLowerCase().includes(query))
+            );
+        }
+
+        // Apply category filter
+        if (activeCategory !== 'all') {
+            results = results.filter(sfx => sfx.category === activeCategory);
         }
 
         return results;
-    }, [activeCategory, searchQuery]);
+    }, [availableSFX, activeCategory, searchQuery]);
 
     // Group by subcategory for display
     const groupedSFX = useMemo(() => {

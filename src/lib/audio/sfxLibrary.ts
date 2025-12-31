@@ -78,8 +78,35 @@ export function searchSFX(query: string): EnhancedSoundEffect[] {
 
 /** Get default SFX by type (backward compatibility) */
 export function getEnhancedDefaultSFXByType(type: string): EnhancedSoundEffect | undefined {
+    // 1. Try exact map match
     const libraryId = TYPE_TO_ID_MAP[type.toLowerCase()];
-    return libraryId ? getEnhancedSfxById(libraryId) : undefined;
+    if (libraryId) {
+        const exact = getEnhancedSfxById(libraryId);
+        if (exact) return exact;
+    }
+
+    // 2. Fallback: Search by tags/subcategory matching the type
+    // This provides a fallback if the mapped ID is missing but other suitable SFX exist
+    const candidates = searchSFX(type);
+    return candidates.length > 0 ? candidates[0] : undefined;
+}
+
+/** Get all SFX candidates for a type (for robust resolution) */
+export function getEnhancedCandidatesByType(type: string): EnhancedSoundEffect[] {
+    const candidates: EnhancedSoundEffect[] = [];
+
+    // 1. Try exact map match as primary candidate
+    const libraryId = TYPE_TO_ID_MAP[type.toLowerCase()];
+    if (libraryId) {
+        const exact = getEnhancedSfxById(libraryId);
+        if (exact) candidates.push(exact);
+    }
+
+    // 2. Add others matching the type
+    const others = searchSFX(type).filter(s => s.id !== libraryId);
+    candidates.push(...others);
+
+    return candidates;
 }
 
 /** Get SFX grouped by category */

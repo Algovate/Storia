@@ -7,7 +7,7 @@
 import path from "path";
 import fs from "fs";
 import { getSfxById, getDefaultSFXByType } from "@/lib/musicLibrary";
-import { getEnhancedSfxById, getEnhancedDefaultSFXByType } from "@/lib/audio/sfxLibrary";
+import { getEnhancedSfxById, getEnhancedCandidatesByType } from "@/lib/audio/sfxLibrary";
 
 // Base directories for audio files
 const MUSIC_DIR = () => path.join(process.cwd(), 'public/music');
@@ -117,26 +117,27 @@ export function resolveSFXPath(
         if (localPath) return localPath;
     }
 
-    // 2. Fallback: Get default SFX by type from library
+    // 2. Fallback: Get valid default SFX by type from library (checking availability)
     if (type) {
-        // 2a. Try enhanced library first
-        const enhancedDefault = getEnhancedDefaultSFXByType(type);
-        if (enhancedDefault) {
-            // Try new SFX directory
-            const newPath = path.join(sfxDir, enhancedDefault.filename);
+        // 2a. Try enhanced library candidates
+        // We get a list of candidates (mapped default + others) and check which one actually exists
+        const candidates = getEnhancedCandidatesByType(type);
+
+        for (const candidate of candidates) {
+            const newPath = path.join(sfxDir, candidate.filename);
             if (fs.existsSync(newPath)) {
-                console.log(`[SFXResolver] Found default SFX for type '${type}' (enhanced): ${enhancedDefault.filename}`);
+                console.log(`[SFXResolver] Found SFX for type '${type}' (enhanced candidate): ${candidate.filename}`);
                 return newPath;
             }
-            // Fallback to music directory
-            const legacyPath = path.join(musicDir, enhancedDefault.filename);
+            // check legacy path just in case
+            const legacyPath = path.join(musicDir, candidate.filename);
             if (fs.existsSync(legacyPath)) {
-                console.log(`[SFXResolver] Found default SFX for type '${type}' (enhanced, music dir): ${enhancedDefault.filename}`);
+                console.log(`[SFXResolver] Found SFX for type '${type}' (enhanced candidate, music dir): ${candidate.filename}`);
                 return legacyPath;
             }
         }
 
-        // 2b. Try legacy library
+        // 2b. Try legacy library default (if still not found)
         const legacyDefault = getDefaultSFXByType(type);
         if (legacyDefault) {
             const filePath = path.join(musicDir, legacyDefault.filename);

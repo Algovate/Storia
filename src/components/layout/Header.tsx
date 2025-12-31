@@ -38,6 +38,15 @@ export function Header({
                             </span>
                         </Link>
 
+                        <div className="hidden md:flex items-center ml-6 gap-6">
+                            <Link
+                                href="/library/sfx"
+                                className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+                            >
+                                素材库
+                            </Link>
+                        </div>
+
                         {/* Project context divider */}
                         {projectName && (
                             <>
