@@ -169,7 +169,7 @@ export async function DELETE(
         // Delete thumbnail file if exists
         if (project?.thumbnailUrl?.startsWith("/")) {
             try {
-                const filePath = path.join(process.cwd(), "public", project.thumbnailUrl);
+                const filePath = path.join(process.cwd(), "public", project.thumbnailUrl.replace(/^\/+/, ""));
                 if (fs.existsSync(filePath)) {
                     fs.unlinkSync(filePath);
                 }

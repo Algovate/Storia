@@ -55,7 +55,7 @@ const MAX_RETRIES = AI_CONFIG.panelGenerationMaxRetries;
 export async function loadImageAsBase64(imageUrl: string): Promise<string | undefined> {
     try {
         if (imageUrl.startsWith("/")) {
-            const filePath = path.join(process.cwd(), "public", imageUrl);
+            const filePath = path.join(process.cwd(), "public", imageUrl.replace(/^\/+/, ""));
             if (fs.existsSync(filePath)) {
                 const data = fs.readFileSync(filePath);
                 return data.toString("base64");

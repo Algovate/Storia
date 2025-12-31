@@ -38,7 +38,8 @@ export async function generateThumbnail(
     const fullDir = path.join(process.cwd(), directory);
     await fs.mkdir(fullDir, { recursive: true });
 
-    const thumbnailFilename = filename.replace(/\.(png|jpg|jpeg)$/i, "_thumb.$1");
+    const parsedName = path.parse(filename).name;
+    const thumbnailFilename = `${parsedName}_thumb.png`;
     const filePath = path.join(fullDir, thumbnailFilename);
     const buffer = Buffer.from(imageData, "base64");
 

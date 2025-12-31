@@ -21,7 +21,7 @@ const setThumbnailFromPanelSchema = z.object({
 function loadImageAsBase64(imageUrl: string): string | undefined {
     try {
         if (imageUrl.startsWith("/")) {
-            const filePath = path.join(process.cwd(), "public", imageUrl);
+            const filePath = path.join(process.cwd(), "public", imageUrl.replace(/^\/+/, ""));
             if (fs.existsSync(filePath)) {
                 return fs.readFileSync(filePath).toString("base64");
             }
@@ -36,7 +36,7 @@ function loadImageAsBase64(imageUrl: string): string | undefined {
 function deleteThumbnailFile(thumbnailUrl: string | null) {
     if (!thumbnailUrl?.startsWith("/")) return;
     try {
-        const filePath = path.join(process.cwd(), "public", thumbnailUrl);
+        const filePath = path.join(process.cwd(), "public", thumbnailUrl.replace(/^\/+/, ""));
         if (fs.existsSync(filePath)) {
             fs.unlinkSync(filePath);
         }

@@ -8,7 +8,7 @@ import { handleApiError, successResponse } from "@/lib/apiUtils";
 function loadImageAsBase64(imageUrl: string): string | undefined {
     try {
         if (imageUrl.startsWith("/")) {
-            const filePath = path.join(process.cwd(), "public", imageUrl);
+            const filePath = path.join(process.cwd(), "public", imageUrl.replace(/^\/+/, ""));
             if (fs.existsSync(filePath)) {
                 return fs.readFileSync(filePath).toString("base64");
             }
