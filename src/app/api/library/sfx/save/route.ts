@@ -5,12 +5,29 @@ import path from "path";
 import { SunoAdapter } from "@/lib/musicAdapters/sunoAdapter";
 import { EnhancedSoundEffect } from "@/lib/audio/sfxCategories";
 
+const RUNTIME_SFX_DATA_PATH = path.join(process.cwd(), "public/sfx/sfxData.json");
+const FALLBACK_SFX_DATA_PATH = path.join(process.cwd(), "src/lib/audio/data/sfxData.json");
+
+function loadBaseSfxData(): EnhancedSoundEffect[] {
+    if (fs.existsSync(RUNTIME_SFX_DATA_PATH)) {
+        return JSON.parse(fs.readFileSync(RUNTIME_SFX_DATA_PATH, "utf-8"));
+    }
+    if (fs.existsSync(FALLBACK_SFX_DATA_PATH)) {
+        return JSON.parse(fs.readFileSync(FALLBACK_SFX_DATA_PATH, "utf-8"));
+    }
+    return [];
+}
+
 // Helper to update the JSON file
 async function updateSfxData(newSfx: EnhancedSoundEffect) {
-    const dataPath = path.join(process.cwd(), "src/lib/audio/data/sfxData.json");
+    const dataPath = RUNTIME_SFX_DATA_PATH;
     try {
-        const fileContent = fs.readFileSync(dataPath, "utf-8");
-        const currentData: EnhancedSoundEffect[] = JSON.parse(fileContent);
+        const dataDir = path.dirname(dataPath);
+        if (!fs.existsSync(dataDir)) {
+            fs.mkdirSync(dataDir, { recursive: true });
+        }
+
+        const currentData = loadBaseSfxData();
 
         // Check for duplicates by ID
         if (currentData.some(s => s.id === newSfx.id)) {

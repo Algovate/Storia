@@ -164,7 +164,7 @@ export async function POST(req: Request) {
         const { prune } = await req.json().catch(() => ({ prune: false }));
 
         const publicSfxDir = path.join(process.cwd(), "public/sfx");
-        const sfxDataPath = path.join(process.cwd(), "src/lib/audio/sfxData.json");
+        const sfxDataPath = path.join(process.cwd(), "public/sfx/sfxData.json");
 
         // Step 1: Clean filesystem (remove invalid/corrupt files)
         const deletedCount = await cleanDirectory(publicSfxDir);

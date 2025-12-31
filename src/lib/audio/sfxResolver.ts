@@ -7,7 +7,7 @@
 import path from "path";
 import fs from "fs";
 import { getSfxById, getDefaultSFXByType } from "@/lib/musicLibrary";
-import { getEnhancedSfxById, getEnhancedCandidatesByType } from "@/lib/audio/sfxLibrary";
+import { getRuntimeSfxById, getRuntimeCandidatesByType } from "@/lib/audio/sfxLibraryRuntime";
 
 // Base directories for audio files
 const MUSIC_DIR = () => path.join(process.cwd(), 'public/music');
@@ -86,9 +86,15 @@ export function resolveSFXPath(
     // 1. If trackId is provided, try to find the library entry
     if (trackId) {
         // 1a. Try new enhanced library first
-        const enhancedSfx = getEnhancedSfxById(trackId);
+        const enhancedSfx = getRuntimeSfxById(trackId);
         if (enhancedSfx) {
             // Try new SFX directory
+            const categorizedPath = path.join(sfxDir, enhancedSfx.category, enhancedSfx.filename);
+            if (fs.existsSync(categorizedPath)) {
+                console.log(`[SFXResolver] Found SFX by enhanced library ID: ${trackId} -> ${enhancedSfx.filename}`);
+                return categorizedPath;
+            }
+
             const newPath = path.join(sfxDir, enhancedSfx.filename);
             if (fs.existsSync(newPath)) {
                 console.log(`[SFXResolver] Found SFX by enhanced library ID: ${trackId} -> ${enhancedSfx.filename}`);
@@ -121,9 +127,15 @@ export function resolveSFXPath(
     if (type) {
         // 2a. Try enhanced library candidates
         // We get a list of candidates (mapped default + others) and check which one actually exists
-        const candidates = getEnhancedCandidatesByType(type);
+        const candidates = getRuntimeCandidatesByType(type);
 
         for (const candidate of candidates) {
+            const categorizedPath = path.join(sfxDir, candidate.category, candidate.filename);
+            if (fs.existsSync(categorizedPath)) {
+                console.log(`[SFXResolver] Found SFX for type '${type}' (enhanced candidate): ${candidate.filename}`);
+                return categorizedPath;
+            }
+
             const newPath = path.join(sfxDir, candidate.filename);
             if (fs.existsSync(newPath)) {
                 console.log(`[SFXResolver] Found SFX for type '${type}' (enhanced candidate): ${candidate.filename}`);

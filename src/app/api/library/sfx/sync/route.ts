@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import fs from "fs";
 import path from "path";
-import { ENHANCED_SFX_LIBRARY } from "@/lib/audio/sfxLibrary";
+import { loadRuntimeSfxLibrary } from "@/lib/audio/sfxLibraryRuntime";
 import AdmZip from "adm-zip";
 import { Readable } from "stream";
 import { finished } from "stream/promises";
@@ -148,12 +148,13 @@ function findBestMatch(
  */
 function mapExtractedFiles(
     audioFiles: string[],
-    publicSfxDir: string
+    publicSfxDir: string,
+    library: ReturnType<typeof loadRuntimeSfxLibrary>
 ): { mappedCount: number; usedFiles: Set<string> } {
     let mappedCount = 0;
     const usedFiles = new Set<string>();
 
-    for (const sfx of ENHANCED_SFX_LIBRARY) {
+    for (const sfx of library) {
         const targetPath = path.join(publicSfxDir, sfx.category, sfx.filename);
 
         // Skip if already exists
@@ -184,13 +185,14 @@ function mapExtractedFiles(
  */
 async function generateMissingSfx(
     apiKey: string,
-    publicSfxDir: string
+    publicSfxDir: string,
+    library: ReturnType<typeof loadRuntimeSfxLibrary>
 ): Promise<{ generatedCount: number; errors: string[] }> {
     const suno = new SunoAdapter(apiKey);
     let generatedCount = 0;
     const errors: string[] = [];
 
-    for (const sfx of ENHANCED_SFX_LIBRARY) {
+    for (const sfx of library) {
         const targetPath = path.join(publicSfxDir, sfx.category, sfx.filename);
 
         // Check if missing or too small (< 1KB suggests corruption/placeholder)
@@ -267,7 +269,8 @@ export async function POST(req: Request) {
         console.log(`[SFX Sync] Found ${audioFiles.length} extracted audio files.`);
 
         // Step 3: Map files to library entries
-        const { mappedCount } = mapExtractedFiles(audioFiles, publicSfxDir);
+        const library = loadRuntimeSfxLibrary();
+        const { mappedCount } = mapExtractedFiles(audioFiles, publicSfxDir, library);
 
         // Step 4: Generate missing files with Suno (if requested)
         let generatedCount = 0;
@@ -275,7 +278,7 @@ export async function POST(req: Request) {
 
         if (generateMissing && apiKey) {
             console.log("[SFX Sync] Starting Suno generation for missing files...");
-            const result = await generateMissingSfx(apiKey, publicSfxDir);
+            const result = await generateMissingSfx(apiKey, publicSfxDir, library);
             generatedCount = result.generatedCount;
             generationErrors = result.errors;
         }

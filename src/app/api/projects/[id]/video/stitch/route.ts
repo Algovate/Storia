@@ -73,22 +73,22 @@ export async function POST(
         await stitchVideo(videoUrls, outputPath, projectId, project.panels);
 
         // Generate SRT subtitle file
-        const videoDuration = 5; // Default duration per panel in seconds
         let srtContent = "";
         let currentTime = 0;
         let subtitleIndex = 1;
 
         for (const panel of panelsWithVideo) {
+            const panelDuration = panel.videoDuration || 5;
             const text = panel.dialogue || panel.narration;
             if (text) {
                 const startTime = formatSrtTime(currentTime);
-                const endTime = formatSrtTime(currentTime + videoDuration);
+                const endTime = formatSrtTime(currentTime + panelDuration);
                 srtContent += `${subtitleIndex}\n`;
                 srtContent += `${startTime} --> ${endTime}\n`;
                 srtContent += `${text}\n\n`;
                 subtitleIndex++;
             }
-            currentTime += videoDuration;
+            currentTime += panelDuration;
         }
 
         // Save SRT file

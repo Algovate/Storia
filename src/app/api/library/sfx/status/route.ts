@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import fs from "fs";
 import path from "path";
-import { ENHANCED_SFX_LIBRARY } from "@/lib/audio/sfxLibrary";
 import { EnhancedSoundEffect } from "@/lib/audio/sfxCategories";
+import { loadRuntimeSfxLibrary } from "@/lib/audio/sfxLibraryRuntime";
 import prisma from "@/lib/db";
 import { handleSunoTaskPoll } from "@/lib/taskHandlers/suno";
 import { AsyncTaskType, AsyncTask } from "@prisma/client";
@@ -105,7 +105,7 @@ function buildStatusList(
     publicSfxPath: string,
     taskStatusMap: Map<string, SfxStatus>
 ): SfxStatusEntry[] {
-    return ENHANCED_SFX_LIBRARY.map(sfx => {
+    return loadRuntimeSfxLibrary().map(sfx => {
         const filePath = path.join(publicSfxPath, sfx.category, sfx.filename);
         const status = getSfxStatus(sfx.id, filePath, taskStatusMap);
 
