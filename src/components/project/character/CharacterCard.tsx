@@ -136,7 +136,7 @@ export function CharacterCard({
                         <h4 className="font-bold text-sm truncate text-foreground/90">{character.name}</h4>
                         {character.isMain && (
                             <Badge variant="secondary" className="h-4 px-1 text-[9px] uppercase font-bold tracking-wider bg-amber-500/10 text-amber-600 border-amber-200 dark:border-amber-800">
-                                PROTAGONIST
+                                主角
                             </Badge>
                         )}
                     </div>
@@ -151,7 +151,7 @@ export function CharacterCard({
                             </div>
                         )}
                         <span className="truncate opacity-70 text-[11px]">
-                            {character.description || "No description provided"}
+                            {character.description || "未提供描述"}
                         </span>
                     </div>
                 </div>
@@ -167,7 +167,7 @@ export function CharacterCard({
                             onGenerate();
                         }}
                         disabled={isGenerating}
-                        title={hasImage ? "Regenerate Appearance" : "Generate Appearance"}
+                        title={hasImage ? "重新生成外观" : "生成外观"}
                     >
                         {isGenerating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Wand2 className="h-4 w-4" />}
                     </Button>
@@ -180,7 +180,7 @@ export function CharacterCard({
                                 e.stopPropagation();
                                 onConfirm();
                             }}
-                            title="Confirm Selection"
+                            title="确认选择"
                         >
                             <Check className="h-4 w-4" />
                         </Button>
@@ -217,7 +217,7 @@ export function CharacterCard({
                             {/* Floating Stats */}
                             {isConfirmed && (
                                 <div className="absolute top-3 right-3 bg-green-500/90 backdrop-blur-sm text-white text-[10px] px-2.5 py-1 rounded-full font-bold shadow-sm flex items-center gap-1.5 border border-white/20">
-                                    <Check className="h-3 w-3" /> CONFIRMED
+                                    <Check className="h-3 w-3" /> 已确认
                                 </div>
                             )}
                         </div>
@@ -236,24 +236,24 @@ export function CharacterCard({
                         <div className="space-y-6">
                             {/* Quick Stats Row */}
                             <div className="flex flex-wrap gap-2 pb-2 border-b border-border/40">
-                                <AttributeTag icon={User} label="Gender" value={character.gender === 'male' ? 'Male' : character.gender === 'female' ? 'Female' : character.gender} />
-                                <AttributeTag icon={Sparkles} label="Age" value={character.ageRange} />
+                                <AttributeTag icon={User} label="性别" value={character.gender === 'male' ? '男' : character.gender === 'female' ? '女' : character.gender} />
+                                <AttributeTag icon={Sparkles} label="年龄" value={character.ageRange} />
                             </div>
 
                             {/* Main Descriptions */}
                             <div className="space-y-4">
-                                <DetailGroup icon={Palette} title="Visual Appearance">
+                                <DetailGroup icon={Palette} title="视觉外观">
                                     <div className="grid grid-cols-1 gap-3">
-                                        <DetailItem label="Physical Traits" content={character.appearance} />
-                                        <DetailItem label="Outfit" content={character.clothing} />
-                                        <DetailItem label="Color Palette" content={character.colors} />
+                                        <DetailItem label="外貌特征" content={character.appearance} />
+                                        <DetailItem label="服装" content={character.clothing} />
+                                        <DetailItem label="配色方案" content={character.colors} />
                                     </div>
                                 </DetailGroup>
 
-                                <DetailGroup icon={Sparkles} title="Personality & Background">
+                                <DetailGroup icon={Sparkles} title="性格与背景">
                                     <div className="space-y-2">
-                                        <DetailItem label="Core Personality" content={character.personality} />
-                                        <DetailItem label="Background Story" content={character.description} />
+                                        <DetailItem label="核心性格" content={character.personality} />
+                                        <DetailItem label="背景故事" content={character.description} />
                                     </div>
                                 </DetailGroup>
                             </div>
@@ -265,32 +265,32 @@ export function CharacterCard({
 
                                     <div className="flex items-center gap-2 text-xs font-bold text-purple-700/80 dark:text-purple-300">
                                         <Mic className="h-3.5 w-3.5" />
-                                        <span>VOICE MODEL</span>
+                                        <span>语音模型</span>
                                     </div>
 
                                     <div className="grid grid-cols-2 gap-y-3 gap-x-4 text-[11px]">
                                         <div className="flex flex-col gap-0.5">
-                                            <span className="opacity-50 uppercase tracking-wider text-[9px] font-semibold">Voice Actor</span>
+                                            <span className="opacity-50 uppercase tracking-wider text-[9px] font-semibold">配音演员</span>
                                             <span className="font-medium text-foreground">
                                                 {VOICES.find(v => v.id === (character.voiceConfig?.voiceId || character.voiceId))?.name || (character.voiceConfig?.voiceId || character.voiceId)}
                                             </span>
                                         </div>
                                         {character.voiceConfig?.timbre && (
                                             <div className="flex flex-col gap-0.5">
-                                                <span className="opacity-50 uppercase tracking-wider text-[9px] font-semibold">Timbre</span>
+                                                <span className="opacity-50 uppercase tracking-wider text-[9px] font-semibold">音色</span>
                                                 <span className="font-medium text-foreground capitalize">{character.voiceConfig.timbre}</span>
                                             </div>
                                         )}
                                         {character.voiceConfig?.speed && (
                                             <div className="flex flex-col gap-0.5">
-                                                <span className="opacity-50 uppercase tracking-wider text-[9px] font-semibold">Speed</span>
+                                                <span className="opacity-50 uppercase tracking-wider text-[9px] font-semibold">语速</span>
                                                 <span className="font-medium text-foreground capitalize">{character.voiceConfig.speed}</span>
                                             </div>
                                         )}
                                         {character.voiceConfig?.emotionVariation && (
                                             <div className="flex flex-col gap-0.5">
-                                                <span className="opacity-50 uppercase tracking-wider text-[9px] font-semibold">Dynamics</span>
-                                                <span className="font-medium text-foreground">Enabled</span>
+                                                <span className="opacity-50 uppercase tracking-wider text-[9px] font-semibold">动态</span>
+                                                <span className="font-medium text-foreground">已启用</span>
                                             </div>
                                         )}
                                     </div>
@@ -313,7 +313,7 @@ export function CharacterCard({
                                     onClick={() => setIsEditing(true)}
                                 >
                                     <Edit2 className="h-3.5 w-3.5 mr-2 opacity-50" />
-                                    Edit Character Profile
+                                    编辑角色资料
                                 </Button>
                             )}
                         </div>

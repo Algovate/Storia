@@ -46,9 +46,14 @@ export async function POST(
         }
 
         // Parse story
+        const narrationPreference = (project.narrationPreference === "auto" || 
+            project.narrationPreference === "low" || 
+            project.narrationPreference === "none") 
+            ? project.narrationPreference as "auto" | "low" | "none"
+            : "auto";
         let parsedData;
         try {
-            parsedData = await parseStory(rawText);
+            parsedData = await parseStory(rawText, { narrationPreference });
         } catch (err) {
             console.error("Story parsing failed:", err);
             return errorResponse("故事解析失败，请检查内容后重试", 422);
@@ -164,7 +169,9 @@ export async function POST(
                 // Ensure dialogue and narration are mutually exclusive
                 // If both exist, prefer dialogue (character speech takes precedence)
                 const dialogue = panelData.dialogue || null;
-                const narration = (!dialogue && panelData.narration) ? panelData.narration : null;
+                const narration = (!dialogue && panelData.narration && narrationPreference !== "none")
+                    ? panelData.narration
+                    : null;
 
                 await prisma.panel.create({
                     data: {

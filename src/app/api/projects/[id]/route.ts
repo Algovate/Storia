@@ -33,6 +33,7 @@ const updateProjectSchema = z.object({
     imageStyle: z.string().optional(), // Custom style prompt
     globalNegativePrompt: z.string().optional(), // Negative prompt
     narratorVoiceConfig: voiceConfigSchema.optional(), // Project narrator voice config
+    narrationPreference: z.enum(["auto", "low", "none"]).optional(),
     videoGenerationConfig: videoGenerationConfigSchema.optional(), // Project video config
 });
 

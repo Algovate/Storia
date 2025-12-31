@@ -214,7 +214,7 @@ export function PanelPreviewCard({
                         <Badge
                             variant="secondary"
                             className="bg-orange-600/80 text-white border-orange-400/30 hover:bg-orange-600/90 gap-1 px-1.5"
-                            title="延续分镜 (Extended Shot)"
+                            title="延续分镜"
                         >
                             <GitBranch className="h-3 w-3 rotate-90" />
                             <span className="text-[10px]">延</span>

@@ -134,7 +134,7 @@ export const TaskItem = ({ task }: { task: AsyncTask }) => {
 
                         {/* Voice */}
                         {metadata.voiceId && (
-                            <span className="flex items-center gap-1 text-[10px] text-muted-foreground/80 shrink-0" title={`Voice: ${metadata.voiceId}`}>
+                            <span className="flex items-center gap-1 text-[10px] text-muted-foreground/80 shrink-0" title={`语音: ${metadata.voiceId}`}>
                                 <User className="h-3 w-3 opacity-70" />
                                 <span className="truncate max-w-[80px]">{metadata.voiceId}</span>
                             </span>

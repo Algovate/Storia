@@ -3,7 +3,24 @@ import {
   MODEL_CONFIG,
 } from "../geminiConfig";
 
-export async function parseStory(storyText: string) {
+type NarrationPreference = "auto" | "low" | "none";
+
+function buildNarrationInstruction(preference: NarrationPreference): string {
+  if (preference === "none") {
+    return "旁白控制：不生成 narration 字段，全部用 dialogue 推进剧情。";
+  }
+  if (preference === "low") {
+    return "旁白控制：尽量少用 narration，旁白分镜不超过总数的 20%，优先用 dialogue。";
+  }
+  return "旁白控制：保持对话与旁白平衡，按剧情需要分配。";
+}
+
+export async function parseStory(
+  storyText: string,
+  options?: { narrationPreference?: NarrationPreference }
+) {
+  const narrationPreference = options?.narrationPreference || "auto";
+  const narrationInstruction = buildNarrationInstruction(narrationPreference);
   const prompt = `你是一个专业的漫画编剧。请将以下故事解析为场景和分镜。
   
   故事内容：
@@ -58,6 +75,7 @@ export async function parseStory(storyText: string) {
   7. 提取角色的性格特征（personality），用于声音个性化
   8. 区分对话和旁白：如果分镜是角色对话，使用 dialogue 字段；如果是旁白/叙述性文字，使用 narration 字段。dialogue 和 narration 互斥，一个分镜只能有其中一个
   9. **重要**：生成 dialogue 时，必须包含说话角色的名字，格式为 "角色名：台词內容"（例如："李雷：你好啊！"）。这对于后续的语音生成至关重要。
+  9.1 ${narrationInstruction}
   10. 为每个分镜标注节奏（rhythmTag）：
      - slow: 情感沉淀、回忆、独白场景（推荐时长 7-10 秒）
      - normal: 标准叙事、对话场景（推荐时长 4-6 秒）
@@ -152,4 +170,3 @@ export async function improveStory(
 
   return text.trim();
 }
-

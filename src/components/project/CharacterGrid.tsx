@@ -54,7 +54,7 @@ export function CharacterGrid({
                         <span className="bg-primary/10 text-primary p-1 rounded-md">
                             <Users className="w-3.5 h-3.5" />
                         </span>
-                        Cast & Characters
+                        角色列表
                     </h3>
 
                     <div className="h-4 w-px bg-border/60 mx-1"></div>
@@ -65,7 +65,7 @@ export function CharacterGrid({
                             allConfirmed ? "bg-green-500" : "bg-primary"
                         )}></div>
                         <span className="text-[10px] font-medium text-muted-foreground">
-                            {confirmedCount} / {characters.length} Ready
+                            {confirmedCount} / {characters.length} 就绪
                         </span>
                     </div>
                 </div>
@@ -77,10 +77,10 @@ export function CharacterGrid({
                         className="h-7 px-2.5 text-xs gap-1.5 text-muted-foreground hover:text-foreground hover:bg-muted/80 transition-colors"
                         onClick={onBatchGenerate}
                         disabled={isBatchGenerating || allHaveImages}
-                        title="Generate Sketches for All"
+                        title="为所有角色生成草图"
                     >
                         {isBatchGenerating ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Zap className="h-3.5 w-3.5" />}
-                        <span className="hidden sm:inline">Generate All</span>
+                        <span className="hidden sm:inline">全部生成</span>
                     </Button>
                     <Button
                         variant="ghost"
@@ -93,10 +93,10 @@ export function CharacterGrid({
                         )}
                         onClick={onBatchConfirm}
                         disabled={!hasAnyImage || allConfirmed}
-                        title="Confirm All Available"
+                        title="确认所有可用角色"
                     >
                         <Check className="h-3.5 w-3.5" />
-                        <span className="hidden sm:inline">Confirm All</span>
+                        <span className="hidden sm:inline">全部确认</span>
                     </Button>
                 </div>
             </div>

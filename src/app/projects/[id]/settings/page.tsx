@@ -55,6 +55,28 @@ const TTS_MODELS = [
     },
 ];
 
+const NARRATION_PREFERENCES: Array<{
+    value: "auto" | "low" | "none";
+    label: string;
+    description: string;
+}> = [
+    {
+        value: "auto",
+        label: "自动",
+        description: "按剧情需要平衡旁白与对话",
+    },
+    {
+        value: "low",
+        label: "少旁白",
+        description: "尽量用对话推进，旁白不超过 20%",
+    },
+    {
+        value: "none",
+        label: "无旁白",
+        description: "不生成旁白，仅输出对话",
+    },
+];
+
 
 
 // Get narrator voices from Volcengine voice list (narrator + suitable mature voices)
@@ -91,9 +113,19 @@ export default function SettingsPage({ params }: SettingsPageProps) {
     const [narratorRecommendReason, setNarratorRecommendReason] = useState<string>("");
     const [previewingVoiceId, setPreviewingVoiceId] = useState<string | null>(null);
     const [enableModelAudio, setEnableModelAudio] = useState(true);
+    const [narrationPreference, setNarrationPreference] = useState<"auto" | "low" | "none">("auto");
 
     // Track original values for change detection
-    const [originalValues, setOriginalValues] = useState({
+    const [originalValues, setOriginalValues] = useState<{
+        aspectRatio: string;
+        videoModel: string;
+        ttsModel: string;
+        imageStyle: string;
+        globalNegativePrompt: string;
+        narratorVoiceId: string;
+        enableModelAudio: boolean;
+        narrationPreference: "auto" | "low" | "none";
+    }>({
         aspectRatio: "16:9",
         videoModel: "volcengine-seedance",
         ttsModel: "volcengine",
@@ -101,6 +133,7 @@ export default function SettingsPage({ params }: SettingsPageProps) {
         globalNegativePrompt: "",
         narratorVoiceId: "",
         enableModelAudio: true,
+        narrationPreference: "auto",
     });
 
     // Fetch project
@@ -115,6 +148,11 @@ export default function SettingsPage({ params }: SettingsPageProps) {
 
                 const enableModelAudioVal = data.videoGenerationConfig?.enableModelAudio ?? true;
 
+                const narrationPreferenceVal = (data.narrationPreference === "auto" || 
+                    data.narrationPreference === "low" || 
+                    data.narrationPreference === "none") 
+                    ? data.narrationPreference as "auto" | "low" | "none"
+                    : "auto";
                 const values = {
                     aspectRatio: data.aspectRatio || "16:9",
                     videoModel: data.videoModel || "volcengine-seedance",
@@ -123,6 +161,7 @@ export default function SettingsPage({ params }: SettingsPageProps) {
                     globalNegativePrompt: data.globalNegativePrompt || "",
                     narratorVoiceId: extractedNarratorVoiceId,
                     enableModelAudio: enableModelAudioVal,
+                    narrationPreference: narrationPreferenceVal,
                 };
                 setAspectRatio(values.aspectRatio);
                 setVideoModel(values.videoModel);
@@ -131,6 +170,7 @@ export default function SettingsPage({ params }: SettingsPageProps) {
                 setGlobalNegativePrompt(values.globalNegativePrompt);
                 setNarratorVoiceId(values.narratorVoiceId);
                 setEnableModelAudio(values.enableModelAudio);
+                setNarrationPreference(values.narrationPreference);
 
                 setOriginalValues(values);
             } catch {
@@ -152,9 +192,10 @@ export default function SettingsPage({ params }: SettingsPageProps) {
             imageStyle !== originalValues.imageStyle ||
             globalNegativePrompt !== originalValues.globalNegativePrompt ||
             narratorVoiceId !== originalValues.narratorVoiceId ||
-            enableModelAudio !== originalValues.enableModelAudio;
+            enableModelAudio !== originalValues.enableModelAudio ||
+            narrationPreference !== originalValues.narrationPreference;
         setHasChanges(changed);
-    }, [aspectRatio, videoModel, ttsModel, imageStyle, globalNegativePrompt, narratorVoiceId, enableModelAudio, originalValues]);
+    }, [aspectRatio, videoModel, ttsModel, imageStyle, globalNegativePrompt, narratorVoiceId, enableModelAudio, narrationPreference, originalValues]);
 
     async function handleSave() {
         setIsSaving(true);
@@ -181,13 +222,14 @@ export default function SettingsPage({ params }: SettingsPageProps) {
                     imageStyle,
                     globalNegativePrompt,
                     narratorVoiceConfig,
+                    narrationPreference,
                     videoGenerationConfig: { enableModelAudio },
                 }),
             });
             if (!res.ok) throw new Error("Failed to save settings");
             const updated = await res.json();
             setProject(updated);
-            setOriginalValues({ aspectRatio, videoModel, ttsModel, imageStyle, globalNegativePrompt, narratorVoiceId, enableModelAudio });
+            setOriginalValues({ aspectRatio, videoModel, ttsModel, imageStyle, globalNegativePrompt, narratorVoiceId, enableModelAudio, narrationPreference });
             setHasChanges(false);
             toast.success("设置已保存");
         } catch {
@@ -228,6 +270,7 @@ export default function SettingsPage({ params }: SettingsPageProps) {
         setGlobalNegativePrompt(originalValues.globalNegativePrompt);
         setNarratorVoiceId(originalValues.narratorVoiceId);
         setEnableModelAudio(originalValues.enableModelAudio);
+        setNarrationPreference(originalValues.narrationPreference);
     }
 
     function getAspectRatioIcon(ratio: string) {
@@ -489,6 +532,32 @@ export default function SettingsPage({ params }: SettingsPageProps) {
                                                 );
                                             })}
                                         </div>
+                                    </div>
+
+                                    {/* Narration Preference */}
+                                    <div className="space-y-3 pt-4 border-t border-border/50">
+                                        <div className="flex items-center gap-2">
+                                            <Mic className="h-4 w-4 text-primary" />
+                                            <label className="text-sm font-medium">旁白强度</label>
+                                        </div>
+                                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                            {NARRATION_PREFERENCES.map((option) => (
+                                                <button
+                                                    key={option.value}
+                                                    onClick={() => setNarrationPreference(option.value)}
+                                                    className={`flex flex-col items-start gap-1 p-3 rounded-lg border-2 text-left transition-all ${narrationPreference === option.value
+                                                        ? "border-primary bg-primary/5"
+                                                        : "border-transparent bg-muted/30 hover:bg-muted/50"
+                                                        }`}
+                                                >
+                                                    <span className="text-sm font-medium">{option.label}</span>
+                                                    <span className="text-xs text-muted-foreground">{option.description}</span>
+                                                </button>
+                                            ))}
+                                        </div>
+                                        <p className="text-xs text-muted-foreground">
+                                            仅影响新生成分镜的旁白比例，已生成的分镜不会自动修改。
+                                        </p>
                                     </div>
 
                                     {/* Narrator Voice Selector */}
