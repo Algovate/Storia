@@ -46,9 +46,9 @@ export async function POST(
         }
 
         // Parse story
-        const narrationPreference = (project.narrationPreference === "auto" || 
-            project.narrationPreference === "low" || 
-            project.narrationPreference === "none") 
+        const narrationPreference = (project.narrationPreference === "auto" ||
+            project.narrationPreference === "low" ||
+            project.narrationPreference === "none")
             ? project.narrationPreference as "auto" | "low" | "none"
             : "auto";
         let parsedData;
@@ -159,6 +159,7 @@ export async function POST(
                 data: {
                     storyId: story.id,
                     order: i,
+                    name: sceneData.name || `场景 ${i + 1}`,
                     description: sceneData.description,
                     mood: sceneData.mood,
                     setting: sceneData.setting,

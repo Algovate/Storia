@@ -23,6 +23,7 @@ interface SceneReferenceImage {
 interface Scene {
     id: string;
     order: number;
+    name?: string | null;
     description: string;
     mood?: string | null;
     setting?: string | null;
@@ -151,7 +152,7 @@ function SceneCard({
                 {/* Info */}
                 <div className="flex-1 min-w-0 flex flex-col justify-center gap-1.5">
                     <div className="flex items-center gap-2">
-                        <h4 className="font-bold text-sm truncate text-foreground/90">场景 {index + 1}</h4>
+                        <h4 className="font-bold text-sm truncate text-foreground/90">{scene.name || `场景 ${index + 1}`}</h4>
                         {panelCount > 0 && (
                             <Badge variant="secondary" className="h-4 px-1.5 text-[9px] bg-cyan-500/10 text-cyan-600 border-cyan-500/30">
                                 <Film className="h-2.5 w-2.5 mr-0.5" />

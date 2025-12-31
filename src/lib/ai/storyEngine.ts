@@ -44,6 +44,7 @@ export async function parseStory(
     ],
     "scenes": [
       {
+        "name": "场景名称（简短有意义的标题，如：初遇、决战时刻、真相大白）",
         "description": "场景描述",
         "mood": "场景氛围（如：温馨、紧张、悲伤）",
         "setting": "场景地点",

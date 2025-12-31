@@ -76,6 +76,7 @@ model Scene {
   storyId     String
   story       Story    @relation(fields: [storyId], references: [id], onDelete: Cascade)
   order       Int
+  name        String?  // AI-generated meaningful scene name (e.g., "初遇", "决战时刻")
   description String
   mood        String?
   setting     String?
