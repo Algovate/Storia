@@ -119,30 +119,9 @@ export const AI_CONFIG: AIConfig = {
     })(),
 };
 
-// Validate configuration on startup (only log once, using global to persist across hot reloads)
-declare global {
-    // eslint-disable-next-line no-var
-    var _aiConfigLogged: boolean | undefined;
-}
-
-if (process.env.NODE_ENV !== "test" && !globalThis._aiConfigLogged) {
-    globalThis._aiConfigLogged = true;
-    if (!process.env.LLM_API_KEY) {
-        console.warn("⚠️  Warning: LLM_API_KEY is not set. API calls will fail.");
-    }
-
-    // Log model configuration (without sensitive data)
-    console.log("📋 AI Configuration:");
-    console.log(`   Models: ${Object.keys(MODEL_CONFIG).length} configured`);
-    console.log(`   Max Retries: ${AI_CONFIG.maxRetries}`);
-    console.log(`   Retry Base Delay: ${AI_CONFIG.retryBaseDelayMs}ms`);
-    console.log(`   Panel Generation Max Retries: ${AI_CONFIG.panelGenerationMaxRetries}`);
-    if (AI_CONFIG.temperature !== undefined) {
-        console.log(`   Temperature: ${AI_CONFIG.temperature}`);
-    }
-    if (AI_CONFIG.maxTokens !== undefined) {
-        console.log(`   Max Tokens: ${AI_CONFIG.maxTokens}`);
-    }
+// Validate configuration on startup
+if (process.env.NODE_ENV !== "test" && !process.env.LLM_API_KEY) {
+    console.warn("⚠️  Warning: LLM_API_KEY is not set. API calls will fail.");
 }
 
 // Legacy exports for backward compatibility

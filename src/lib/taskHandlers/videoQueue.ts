@@ -255,9 +255,13 @@ export async function handleQueuedVideoTask(task: {
             };
         }
 
+        // Record generation start time for timeout tracking
+        const generationStartTime = Date.now();
+
         const genResult = await adapter.generate(currentSegmentShotSpec);
 
         if (!genResult.success) {
+            console.error(`[VideoQueue] Video generation failed for task ${task.id}:`, genResult.error);
             throw new Error(genResult.error || "Video generation failed");
         }
 
@@ -282,6 +286,7 @@ export async function handleQueuedVideoTask(task: {
                         prompt: currentSegmentShotSpec.inputs.positivePrompt?.substring(0, 200),
                         chain: chainMetadata,
                         total: batchTotal,
+                        createdAt: generationStartTime, // Track when task was created for timeout
                     }),
                 },
             });

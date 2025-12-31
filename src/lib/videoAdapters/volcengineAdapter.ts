@@ -100,8 +100,6 @@ export class VolcengineAdapter implements VideoAdapter {
             // Format: "prompt text --dur 5 --fps 24 ..."
             // The --dur parameter should be an integer (whole seconds)
             const promptText = `${inputs.positivePrompt} --dur ${duration}`;
-            console.log(`[VolcengineAdapter] Prompt with --dur ${duration}: ${promptText.substring(0, 100)}...`);
-            console.log(`[VolcengineAdapter] Using duration: ${duration}s (integer, clamped to ${capabilities.minDuration}-${capabilities.maxDuration}s) for model ${modelName}`);
 
             content.push({
                 type: 'text',
@@ -130,17 +128,12 @@ export class VolcengineAdapter implements VideoAdapter {
             if (inputs.endImage && supportsLastFrame) {
                 const endImageUrl = await this.prepareImageUrl(inputs.endImage);
                 if (endImageUrl) {
-                    console.log(`[VolcengineAdapter] Using end frame constraint: ${endImageUrl.substring(0, 60)}...`);
                     content.push({
                         type: 'image_url',
                         image_url: { url: endImageUrl },
                         role: 'last_frame',
                     });
                 }
-            } else if (inputs.endImage) {
-                console.log(`[VolcengineAdapter] Model ${modelName} does not support last_frame, skipping end frame constraint`);
-            } else {
-                console.log(`[VolcengineAdapter] No end frame constraint provided`);
             }
 
             // Build request body (duration is already embedded in prompt text as --dur N)
@@ -154,19 +147,6 @@ export class VolcengineAdapter implements VideoAdapter {
             if (modelName.includes('1-5-pro') && volcParams?.style_preset === 'with_audio') {
                 requestBody.generate_audio = true;
             }
-
-            console.log('[VolcengineAdapter] Creating task with model:', requestBody.model);
-            console.log('[VolcengineAdapter] Prompt:', (inputs.positivePrompt || '').substring(0, 100));
-            // Log request body with truncated image data to avoid terminal spam
-            const logSafeBody = {
-                ...requestBody,
-                content: requestBody.content.map(c =>
-                    c.type === 'image_url'
-                        ? { ...c, image_url: { url: c.image_url?.url?.substring(0, 60) + '...[truncated]' } }
-                        : c
-                )
-            };
-            console.log('[VolcengineAdapter] Request body:', JSON.stringify(logSafeBody, null, 2));
 
             // Submit task
             const response = await fetch(`${this.baseUrl}/api/v3/contents/generations/tasks`, {
@@ -195,8 +175,6 @@ export class VolcengineAdapter implements VideoAdapter {
                     error: 'No task ID returned from Volcengine API',
                 };
             }
-
-            console.log('[VolcengineAdapter] Task created:', result.id);
 
             // Return task ID for async polling
             return {
@@ -227,17 +205,26 @@ export class VolcengineAdapter implements VideoAdapter {
         }
 
         try {
-            const response = await fetch(`${this.baseUrl}/api/v3/contents/generations/tasks/${taskId}`, {
+            // Add timeout to fetch (30 seconds)
+            const controller = new AbortController();
+            const timeoutId = setTimeout(() => controller.abort(), 30000);
+
+            const url = `${this.baseUrl}/api/v3/contents/generations/tasks/${taskId}`;
+
+            const response = await fetch(url, {
                 method: 'GET',
                 headers: {
                     'Authorization': `Bearer ${this.apiKey}`,
                 },
-            });
+                signal: controller.signal,
+            }).finally(() => clearTimeout(timeoutId));
 
             if (!response.ok) {
+                const errorText = await response.text().catch(() => 'Unknown error');
+                console.error(`[VolcengineAdapter] Status check failed for task ${taskId}:`, response.status, errorText);
                 return {
                     status: 'failed',
-                    error: `Status check failed: ${response.status}`,
+                    error: `Status check failed: ${response.status} - ${errorText}`,
                 };
             }
 
@@ -250,7 +237,6 @@ export class VolcengineAdapter implements VideoAdapter {
                 case 'running':
                     return { status: 'processing' };
                 case 'succeeded':
-                    console.log(`[DEBUG_FIX] Volcengine response content:`, JSON.stringify(result.content));
                     return {
                         status: 'completed',
                         assetUrl: result.content?.video_url,
@@ -265,9 +251,23 @@ export class VolcengineAdapter implements VideoAdapter {
             }
 
         } catch (error) {
+            const isTimeout = error instanceof Error && error.name === 'AbortError';
+            const errorMessage = isTimeout 
+                ? 'API请求超时 (30秒)'
+                : (error instanceof Error ? error.message : 'Status check failed');
+            
+            console.error(`[VolcengineAdapter] Error checking status for task ${taskId}:`, errorMessage);
+            
+            // Don't mark as failed on timeout - just return pending so we can retry
+            if (isTimeout) {
+                return {
+                    status: 'pending',
+                };
+            }
+            
             return {
                 status: 'failed',
-                error: error instanceof Error ? error.message : 'Status check failed',
+                error: errorMessage,
             };
         }
     }

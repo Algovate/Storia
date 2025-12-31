@@ -161,8 +161,6 @@ function processProjectBGM(
 
     state.filterComplex.push(filters);
     state.bgmStreams.push(`[project_bgm]`);
-
-    console.log(`[AudioMix] Added Project BGM: vol=${vol}, duration=${totalDuration}s`);
 }
 
 /**
@@ -396,11 +394,7 @@ function executeFFmpegMix(state: FilterState, outputPath: string): Promise<strin
         cmd.complexFilter(state.filterComplex)
             .map('[out]')
             .output(outputPath)
-            .on('start', (commandLine) => {
-                console.log('[AudioMix] FFmpeg command:', commandLine);
-            })
             .on('end', () => {
-                console.log(`[AudioMix] Generated mixed audio: ${outputPath}`);
                 resolve(outputPath);
             })
             .on('error', (err) => {

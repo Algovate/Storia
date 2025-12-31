@@ -138,11 +138,13 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         // Filter out tasks whose panel dependencies are not yet satisfied
         const { canProcessVideoTask } = await import("@/lib/taskHandlers/videoQueue");
 
+        // Find queued video tasks - include both PENDING and RUNNING tasks without externalId
+        // RUNNING without externalId means the task was started but API call failed or didn't return taskId
         const queuedVideoTasks = await prisma.asyncTask.findMany({
             where: {
                 projectId,
                 type: AsyncTaskType.VIDEO_GENERATION,
-                status: "PENDING",
+                status: { in: ["PENDING", "RUNNING"] }, // Also check RUNNING tasks without externalId
                 externalId: null,
                 panelId: { not: null },
             },
@@ -153,9 +155,12 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         // Filter tasks to only include those with satisfied dependencies
         const processableTasks = [];
         for (const task of queuedVideoTasks) {
-            if (task.panelId && await canProcessVideoTask(task.panelId)) {
-                processableTasks.push(task);
-                if (processableTasks.length >= 5) break;
+            if (task.panelId) {
+                const canProcess = await canProcessVideoTask(task.panelId);
+                if (canProcess) {
+                    processableTasks.push(task);
+                    if (processableTasks.length >= 5) break;
+                }
             }
         }
 
@@ -187,8 +192,67 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
             }
         }
 
+        // Handle stuck VIDEO_STITCH tasks (internal processing, no external API)
+        // Check for tasks that have been running too long
+        // Use shorter timeout for VIDEO_STITCH (10 minutes) since it's CPU-intensive and shouldn't take that long
+        // Also check if progress hasn't changed for a while (stuck indicator)
+        const STITCH_TIMEOUT_MS = 10 * 60 * 1000; // 10 minutes
+        const PROGRESS_STUCK_MS = 5 * 60 * 1000; // 5 minutes without progress change
+        
+        const stuckStitchTasks = await prisma.asyncTask.findMany({
+            where: {
+                projectId,
+                type: AsyncTaskType.VIDEO_STITCH,
+                status: "RUNNING",
+            },
+        });
+
+        for (const task of stuckStitchTasks) {
+            const taskAge = Date.now() - task.createdAt.getTime();
+            const timeSinceUpdate = Date.now() - task.updatedAt.getTime();
+
+            // Check for timeout or stuck progress (progress hasn't changed for 5 minutes and is still low)
+            const isTimeout = taskAge > STITCH_TIMEOUT_MS;
+            const isProgressStuck = timeSinceUpdate > PROGRESS_STUCK_MS && 
+                                   task.progress !== null && 
+                                   task.progress < 80; // Progress should reach 80% after stitching completes
+
+            if (isTimeout || isProgressStuck) {
+                const reason = isTimeout 
+                    ? `任务超时 (运行时间超过 ${STITCH_TIMEOUT_MS / 1000 / 60} 分钟)`
+                    : `任务卡住 (进度 ${task.progress}% 超过 ${PROGRESS_STUCK_MS / 1000 / 60} 分钟未更新)`;
+                
+                console.warn(`[TaskPoll] VIDEO_STITCH task ${task.id} failed: ${reason} (age: ${Math.round(taskAge / 1000 / 60)} min, progress: ${task.progress}%, last update: ${Math.round(timeSinceUpdate / 1000 / 60)} min ago)`);
+
+                try {
+                    await prisma.asyncTask.update({
+                        where: { id: task.id },
+                        data: {
+                            status: "FAILED",
+                            error: reason,
+                            progress: 100,
+                        },
+                    });
+
+                    const { emitTaskComplete } = await import("@/lib/socket");
+                    emitTaskComplete({
+                        taskId: task.id,
+                        projectId,
+                        panelId: null,
+                        status: "FAILED",
+                        error: reason,
+                    });
+
+                    updatedCount++;
+                    results.push({ taskId: task.id, status: "FAILED", error: reason });
+                } catch (updateError) {
+                    console.error(`[TaskPoll] Failed to update VIDEO_STITCH task ${task.id}:`, updateError);
+                }
+            }
+        }
+
         return successResponse({
-            message: `Polled ${analysisTasks.length + runningTasks.length} tasks, processed ${queuedVideoTasks.length} video tasks, processed ${audioTasks.length} audio tasks, updated ${updatedCount}`,
+            message: `Polled ${analysisTasks.length + runningTasks.length} tasks, processed ${queuedVideoTasks.length} video tasks, processed ${audioTasks.length} audio tasks, checked ${stuckStitchTasks.length} stitch tasks, updated ${updatedCount}`,
             updated: updatedCount,
             results,
         });

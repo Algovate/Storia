@@ -15,8 +15,6 @@ export async function mixVideoForPanel(
     rawVideoUrl: string
 ): Promise<string> {
     try {
-        console.log(`[VideoMixing] Starting mix for panel ${panelId} with raw video ${rawVideoUrl}`);
-
         // 1. Fetch Panel Data
         const panel = await prisma.panel.findUnique({
             where: { id: panelId },

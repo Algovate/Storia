@@ -316,8 +316,6 @@ export async function stitchVideos(
     // Prepare video inputs
     const { validInputs, tempFiles } = await prepareVideoInputs(videoUrls, undefined, undefined, absoluteOutputDir);
 
-    console.log(`[Stitch] Stitching ${validInputs.length} videos...`);
-
     // Create concat list file
     const listFilename = `concat_list_${Date.now()}.txt`;
     const listFilePath = path.join(absoluteOutputDir, listFilename);
@@ -343,7 +341,6 @@ export async function stitchVideos(
             .on('end', () => {
                 cleanupTempFiles([listFilePath, ...tempFiles]);
                 const publicUrl = `/${path.relative(path.join(process.cwd(), 'public'), absoluteOutputPath)}`;
-                console.log(`[Stitch] Success: ${publicUrl}`);
                 resolve(publicUrl);
             })
             .on('error', (err) => {

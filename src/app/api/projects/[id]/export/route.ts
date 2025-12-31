@@ -198,12 +198,27 @@ export async function POST(
               progress: 10,
             });
 
-            // Stitch videos
+            // Stitch videos with progress updates
             const { downloadedVideos } = await stitchVideo(
               movieUrls,
               moviePathAsync,
               projectId,
-              panelsWithVideo as PanelData[]
+              panelsWithVideo as PanelData[],
+              async (progress) => {
+                // Map stitch progress (0-100) to overall task progress (10-80)
+                const mappedProgress = 10 + Math.floor(progress * 0.7);
+                await prisma.asyncTask.update({
+                  where: { id: task.id },
+                  data: { progress: mappedProgress },
+                });
+                emitTaskUpdate({
+                  taskId: task.id,
+                  projectId,
+                  panelId: null,
+                  status: "RUNNING",
+                  progress: mappedProgress,
+                });
+              }
             );
 
             // Update progress: video stitched

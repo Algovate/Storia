@@ -1,9 +1,8 @@
 import prisma from "@/lib/db";
-import { getVideoAdapter, VideoAdapter } from "@/lib/videoAdapters";
+import { getVideoAdapter, type VideoAdapter } from "@/lib/videoAdapters";
 import "@/lib/videoAdapters/localAdapter";
 import "@/lib/videoAdapters/volcengineAdapter";
 import { emitTaskUpdate, emitTaskComplete, emitPanelUpdate } from "@/lib/socket";
-import { AsyncTaskType } from "@prisma/client";
 import { downloadProjectVideo } from "@/lib/exportUtils";
 import { mixVideoForPanel } from "@/lib/videoMixing";
 import { extractFrame, stitchVideos } from "@/lib/video";
@@ -69,7 +68,6 @@ async function prepareNextChainedSegment(
         // Remaining duration = total target - (already generated segments * segmentDuration)
         const alreadyGenerated = chain.currentSegment * chain.segmentDuration;
         segmentDuration = Math.max(4, chain.targetDuration - alreadyGenerated); // Min 4s for Volcengine
-        console.log(`[Chain] Last segment ${nextSegmentNumber}/${chain.totalSegments}: using remaining duration ${segmentDuration}s (target=${chain.targetDuration}s, generated=${alreadyGenerated}s)`);
     }
     panelInput.videoDuration = segmentDuration;
 
@@ -95,16 +93,16 @@ async function handleVideoCompletion(
     resultUrl: string
 ): Promise<string> {
     try {
-        console.log(`[TaskPoll] Handling video completion for task ${task.id}, panel ${task.panelId}`);
 
         // Check if this is a remote URL that needs to be downloaded
+        if (!task.panelId) {
+            throw new Error("Panel ID is required for video completion");
+        }
+
         let videoUrlToSave = resultUrl;
         if (resultUrl.startsWith('http://') || resultUrl.startsWith('https://')) {
             // Download remote video to local storage
-            // safe implicit assert: if we are here, panelId must be present for remote download context usually, 
-            // but let's be safe or just assert if we know caller guarantees it.
-            // Actually caller guarantees it.
-            const localPath = await downloadProjectVideo(resultUrl, projectId, task.panelId!);
+            const localPath = await downloadProjectVideo(resultUrl, projectId, task.panelId);
             if (localPath) {
                 videoUrlToSave = localPath;
             } else {
@@ -113,20 +111,19 @@ async function handleVideoCompletion(
         }
 
         // Perform audio mixing
-        const mixedVideoUrl = await mixVideoForPanel(projectId, task.panelId!, videoUrlToSave);
+        const mixedVideoUrl = await mixVideoForPanel(projectId, task.panelId, videoUrlToSave);
         const aiVideoUrl = videoUrlToSave;
 
         // Update panel with both URLs
         await prisma.panel.update({
-            where: { id: task.panelId! },
+            where: { id: task.panelId },
             data: {
                 videoUrl: mixedVideoUrl,
-                aiVideoUrl: aiVideoUrl,
+                aiVideoUrl: aiVideoUrl as string,
                 // Update model if needed
                 videoModel: task.model,
-            },
+            } as Record<string, unknown>,
         });
-        console.log(`[TaskPoll] Panel ${task.panelId} updated with videoUrl: ${mixedVideoUrl}`);
 
         return mixedVideoUrl;
 
@@ -164,14 +161,16 @@ async function handleChainProcessing(
 
             // Check if there are more segments
             if (chain.currentSegment < chain.totalSegments) {
-                console.log(`[Chain] Processing segment ${chain.currentSegment + 1}/${chain.totalSegments} for task ${task.id}`);
-
                 // 1. Extract Last Frame from current segment to use as start for next
                 const frameName = `frame_${task.id}_${chain.currentSegment}.png`;
                 const startImageUrl = await extractFrame(currentResultUrl, 'last', frameName, 'temp_frames');
 
                 // 2. Fetch Panel Data to build next spec
-                const panel = await prisma.panel.findUnique({ where: { id: task.panelId! } });
+                if (!task.panelId) {
+                    return { status: "FAILED", resultUrl: null, error: "Panel ID missing for chain", updated: true };
+                }
+                
+                const panel = await prisma.panel.findUnique({ where: { id: task.panelId } });
 
                 if (panel) {
                     // 3. Generate Shot Spec for Next Segment (using helper)
@@ -189,7 +188,8 @@ async function handleChainProcessing(
                         // UPDATE TASK TO CONTINUE RUNNING
                         chain.currentSegment += 1;
 
-                        await prisma.asyncTask.update({
+                        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                        await (prisma as any).asyncTask.update({
                             where: { id: task.id },
                             data: {
                                 externalId: nextGen.taskId, // Point to new job
@@ -217,13 +217,10 @@ async function handleChainProcessing(
                 }
             } else {
                 // === FINALIZE CHAIN ===
-                console.log(`[Chain] Finalizing chain with ${chain.segmentUrls.length} segments`);
-
                 // Stitch segments
                 const stitchName = `stitched_${task.id}.mp4`;
                 try {
                     const stitchedUrl = await stitchVideos(chain.segmentUrls, stitchName, 'generated_videos');
-                    console.log(`[Chain] Stitched video created: ${stitchedUrl}`);
                     return { status: "SUCCEEDED", resultUrl: stitchedUrl, error: null, updated: true };
                 } catch (stitchErr) {
                     console.error("Stitching failed:", stitchErr);
@@ -253,35 +250,91 @@ export async function handleVideoTaskPoll(
     }
 
     try {
+        // Check for timeout (30 minutes = 1800000 ms)
+        const TASK_TIMEOUT_MS = 30 * 60 * 1000;
+        
+        // Get task createdAt from database
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const taskRecord = await (prisma as any).asyncTask.findUnique({
+            where: { id: task.id },
+            select: { createdAt: true, metadata: true }
+        });
+
+        if (!taskRecord) {
+            return { taskId: task.id, status: "error", error: "Task not found in database" };
+        }
+        
+        const taskCreatedAt = taskRecord.createdAt.getTime();
+        const actualTaskAge = Date.now() - taskCreatedAt;
+        
+        if (actualTaskAge > TASK_TIMEOUT_MS) {
+            console.warn(`[TaskPoll] Task ${task.id} has timed out (age: ${Math.round(actualTaskAge / 1000 / 60)} minutes)`);
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            await (prisma as any).asyncTask.update({
+                where: { id: task.id },
+                data: {
+                    status: "FAILED",
+                    error: `任务超时 (运行时间超过 ${TASK_TIMEOUT_MS / 1000 / 60} 分钟)`,
+                    progress: 100,
+                },
+            });
+            
+            emitTaskComplete({
+                taskId: task.id,
+                projectId,
+                panelId: task.panelId,
+                status: "FAILED",
+                error: `任务超时 (运行时间超过 ${TASK_TIMEOUT_MS / 1000 / 60} 分钟)`,
+            });
+            
+            return { taskId: task.id, status: "FAILED", error: "Task timeout", updated: true };
+        }
+
         // Get the adapter for this model
         const adapter = getVideoAdapter(task.model);
+
         if (!adapter || !adapter.checkStatus) {
             return { taskId: task.id, status: "skipped", error: "No adapter or checkStatus method" };
         }
 
-        // Check task status
+        // Check task status with timeout
         const statusResult = await adapter.checkStatus(task.externalId);
 
         // Map status
         let newStatus = task.status;
         let resultUrl: string | null = null;
         let error: string | null = null;
+        let progress: number | undefined = undefined;
 
         switch (statusResult.status) {
-            case "pending":
+            case "pending": {
                 newStatus = "PENDING";
+                // Estimate progress based on task age (pending tasks usually start quickly)
+                progress = Math.min(10, Math.floor(actualTaskAge / 1000)); // 1% per second, max 10%
                 break;
-            case "processing":
+            }
+            case "processing": {
                 newStatus = "RUNNING";
+                // Estimate progress based on task age (assume 5-10 minutes for video generation)
+                // Start at 10%, increase to 90% over 8 minutes
+                const estimatedDuration = 8 * 60 * 1000; // 8 minutes
+                const elapsed = Math.min(actualTaskAge, estimatedDuration);
+                progress = Math.min(90, 10 + Math.floor((elapsed / estimatedDuration) * 80));
                 break;
-            case "completed":
+            }
+            case "completed": {
                 newStatus = "SUCCEEDED";
                 resultUrl = statusResult.assetUrl || null;
+                progress = 100;
                 break;
-            case "failed":
+            }
+            case "failed": {
                 newStatus = "FAILED";
                 error = statusResult.error || "Unknown error";
+                progress = 100;
+                console.error(`[TaskPoll] Task ${task.id} failed:`, error);
                 break;
+            }
         }
 
         // === CHAIN PROCESSING LOGIC ===
@@ -298,21 +351,22 @@ export async function handleVideoTaskPoll(
             }
         }
 
-        // Update task in database
-        if (newStatus !== task.status || resultUrl) {
-            await prisma.asyncTask.update({
+        // Update task in database (always update progress for better feedback)
+        const shouldUpdate = newStatus !== task.status || resultUrl || progress !== undefined;
+        if (shouldUpdate) {
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            await (prisma as any).asyncTask.update({
                 where: { id: task.id },
                 data: {
                     status: newStatus as "PENDING" | "RUNNING" | "SUCCEEDED" | "FAILED",
                     resultUrl,
                     error,
-                    progress: statusResult.status === "processing" ? 50 : undefined,
+                    progress: progress !== undefined ? progress : (task.status === "RUNNING" ? 50 : undefined),
+                    updatedAt: new Date(), // Ensure updatedAt is refreshed
                 },
             });
 
             // If completed, also update the panel's videoUrl
-            console.log(`[TaskPoll] Task ${task.id} finished. Status: ${newStatus}, ResultUrl: ${resultUrl}, PanelId: ${task.panelId}, Model: ${task.model}`);
-
             if (newStatus === "SUCCEEDED" && resultUrl && task.panelId) {
                 resultUrl = await handleVideoCompletion(
                     { id: task.id, panelId: task.panelId, model: task.model },
@@ -350,27 +404,55 @@ export async function handleVideoTaskPoll(
                     await updateBatchProgressUtil(
                         projectId,
                         batchId,
-                        AsyncTaskType.VIDEO_GENERATION,
+                        "VIDEO_GENERATION" as const,
                         total,
                         "video"
                     );
                 }
             } else {
+                // Emit progress update even if status hasn't changed (for better UX)
                 emitTaskUpdate({
                     taskId: task.id,
                     projectId,
                     panelId: task.panelId,
                     status: newStatus,
-                    progress: statusResult.status === "processing" ? 50 : undefined,
+                    progress: progress !== undefined ? progress : (statusResult.status === "processing" ? 50 : undefined),
                 });
             }
 
             return { taskId: task.id, status: newStatus, error: error || undefined, updated: true };
         }
 
-        return { taskId: task.id, status: "unchanged" };
+        // Even if status hasn't changed, update progress if available
+        if (progress !== undefined) {
+            emitTaskUpdate({
+                taskId: task.id,
+                projectId,
+                panelId: task.panelId,
+                status: newStatus,
+                progress,
+            });
+        }
+        
+        return { taskId: task.id, status: "unchanged", updated: progress !== undefined };
     } catch (err) {
         const errorMessage = err instanceof Error ? err.message : "Unknown error";
+        console.error(`[TaskPoll] Error polling task ${task.id}:`, err);
+        
+        // Update task with error if we can't check status
+        try {
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            await (prisma as any).asyncTask.update({
+                where: { id: task.id },
+                data: {
+                    error: `轮询状态失败: ${errorMessage}`,
+                    updatedAt: new Date(),
+                },
+            });
+        } catch (updateErr) {
+            console.error(`[TaskPoll] Failed to update task error:`, updateErr);
+        }
+        
         return { taskId: task.id, status: "error", error: errorMessage };
     }
 }

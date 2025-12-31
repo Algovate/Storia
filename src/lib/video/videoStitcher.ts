@@ -58,7 +58,6 @@ async function fetchProjectBGMConfig(projectId: string): Promise<ProjectBGMOptio
         });
 
         if (bgmTask?.resultUrl) {
-            console.log(`[Stitch] Using project BGM: ${bgmTask.resultUrl}`);
             return {
                 config: bgmConfig,
                 audioUrl: bgmTask.resultUrl,
@@ -119,7 +118,6 @@ function buildAudioFilters(
             filterParts.push(`[${index}:a]anull[a${index}]`);
         } else {
             filterParts.push(`anullsrc=r=44100:cl=stereo[a${index}]`);
-            console.log(`[Stitch] Input ${index} has no audio, generating silent track`);
         }
         audioNodes.push(`[a${index}]`);
     });
@@ -142,7 +140,6 @@ interface AudioOutputConfig {
     filterComplexStr: string;
     outputOptions: string[];
     needsAudioInput: boolean;
-    logMessage: string;
 }
 
 /**
@@ -172,7 +169,6 @@ function configureAudioOutput(
                 '-shortest'
             ],
             needsAudioInput: true,
-            logMessage: "[Stitch] Mixing original video audio with BGM/SFX audio",
         };
     }
 
@@ -188,7 +184,6 @@ function configureAudioOutput(
                 ...AUDIO_CODEC_OPTIONS,
             ],
             needsAudioInput: false,
-            logMessage: "[Stitch] Using original video audio tracks only",
         };
     }
 
@@ -205,7 +200,6 @@ function configureAudioOutput(
                 '-shortest'
             ],
             needsAudioInput: true,
-            logMessage: "[Stitch] Using mixed audio only (no original video audio)",
         };
     }
 
@@ -218,25 +212,70 @@ function configureAudioOutput(
             '-map', '[v_out]'
         ],
         needsAudioInput: false,
-        logMessage: "[Stitch] No audio available, outputting video only.",
     };
 }
 
 /**
- * Execute FFmpeg command with proper event handling
+ * Execute FFmpeg command with proper event handling and progress updates
  */
 function executeFfmpegCommand(
     cmd: FfmpegCommand,
     outputPath: string,
     tempFiles: string[],
-    mixedAudioPath: string | null
+    mixedAudioPath: string | null,
+    onProgress?: (progress: number) => void
 ): Promise<void> {
     return new Promise((resolve, reject) => {
+        let startTime = Date.now();
+        let lastProgressUpdate = 15;
+        let progressInterval: NodeJS.Timeout | null = null;
+
+        const cleanup = () => {
+            if (progressInterval) {
+                clearInterval(progressInterval);
+                progressInterval = null;
+            }
+        };
+
         cmd.output(outputPath)
-            .on('start', (commandLine) => {
-                console.log('[Stitch] Executing Ffmpeg command:', commandLine);
+            .on('start', () => {
+                startTime = Date.now();
+                if (onProgress) {
+                    onProgress(15); // Started encoding
+                }
+                // Set up periodic progress updates based on elapsed time
+                // This provides feedback even if ffmpeg doesn't emit progress events
+                progressInterval = setInterval(() => {
+                    const elapsed = Date.now() - startTime;
+                    // Estimate: encoding typically takes 1-3 minutes for video stitching
+                    // Use linear scaling to show progress over time
+                    const estimatedMax = 180000; // 3 minutes maximum estimate
+                    const elapsedRatio = Math.min(1, elapsed / estimatedMax);
+                    // Map to range 15-75, with slower progression as time goes on
+                    const timeBasedProgress = Math.min(74, 15 + Math.floor(elapsedRatio * 60));
+                    if (timeBasedProgress > lastProgressUpdate) {
+                        lastProgressUpdate = timeBasedProgress;
+                        if (onProgress) {
+                            onProgress(timeBasedProgress);
+                        }
+                    }
+                }, 5000); // Update every 5 seconds
+            })
+            .on('progress', (progress) => {
+                // progress.percent may be available for some ffmpeg operations
+                if (progress.percent !== undefined && typeof progress.percent === 'number') {
+                    // Map ffmpeg progress (0-100) to our range (15-75)
+                    const mappedProgress = 15 + Math.floor(progress.percent * 0.6);
+                    if (mappedProgress > lastProgressUpdate) {
+                        lastProgressUpdate = mappedProgress;
+                        if (onProgress) {
+                            onProgress(mappedProgress);
+                        }
+                    }
+                }
             })
             .on('error', (err, _stdout, stderr) => {
+                cleanup();
                 console.error('[Stitch] Error:', err.message);
                 console.error('[Stitch] Ffmpeg stderr:', stderr);
                 cleanupTempFiles(tempFiles);
@@ -246,7 +285,10 @@ function executeFfmpegCommand(
                 reject(err);
             })
             .on('end', () => {
-                console.log('[Stitch] Video created successfully:', outputPath);
+                cleanup();
+                if (onProgress) {
+                    onProgress(75); // Encoding complete
+                }
                 if (mixedAudioPath && fs.existsSync(mixedAudioPath)) {
                     try { fs.unlinkSync(mixedAudioPath); } catch { /* ignore */ }
                 }
@@ -266,12 +308,14 @@ function executeFfmpegCommand(
  * @param outputPath Destination file path
  * @param projectId Optional project ID for BGM/SFX mixing
  * @param panels Optional panel data for audio timing
+ * @param onProgress Optional progress callback (0-100)
  */
 export async function stitchVideo(
     videoUrls: string[],
     outputPath: string,
     projectId?: string,
-    panels?: PanelData[]
+    panels?: PanelData[],
+    onProgress?: (progress: number) => void
 ): Promise<{ downloadedVideos: Array<{ panelId: string; localPath: string }> }> {
     const downloadedVideos: Array<{ panelId: string; localPath: string }> = [];
     const workDir = path.dirname(outputPath);
@@ -300,7 +344,9 @@ export async function stitchVideo(
 
     // 3. Build FFmpeg command with inputs
     const cmd = ffmpeg();
-    validInputs.forEach(url => cmd.input(url));
+    for (const url of validInputs) {
+        cmd.input(url);
+    }
 
     // 4. Build video filters
     const { filterParts, videoNodes } = buildVideoFilters(validInputs.length);
@@ -317,10 +363,9 @@ export async function stitchVideo(
     }
 
     cmd.outputOptions(audioConfig.outputOptions);
-    console.log(audioConfig.logMessage);
 
-    // 7. Execute FFmpeg command
-    await executeFfmpegCommand(cmd, outputPath, tempFiles, mixedAudioPath);
+    // 7. Execute FFmpeg command with progress updates
+    await executeFfmpegCommand(cmd, outputPath, tempFiles, mixedAudioPath, onProgress);
 
     return { downloadedVideos };
 }

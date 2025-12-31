@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { createPortal } from "react-dom";
 import { Button } from "./Button";
 import { AlertTriangle, X } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -45,9 +46,9 @@ export function ConfirmDialog({
         }
     }, [open, onClose, isLoading]);
 
-    if (!open) return null;
+    if (!open || typeof document === "undefined") return null;
 
-    return (
+    return createPortal(
         <div
             className="fixed inset-0 z-50 flex items-center justify-center"
             onClick={(e) => {
@@ -106,7 +107,7 @@ export function ConfirmDialog({
                     </div>
                 </div>
             </div>
-        </div>
+        </div>,
+        document.body
     );
 }
-
