@@ -7,6 +7,7 @@ import {
 } from "@/lib/subtitleLayerGenerator";
 import { DialogueConfig, SFXConfig } from "@/lib/textDrawing";
 import { loadImage } from "canvas";
+import { loadPublicImageAsBase64 } from "@/lib/imageOperations";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import {
@@ -19,15 +20,13 @@ import {
 
 // Helper to get image dimensions
 async function getImageDimensions(imageUrl: string): Promise<{ width: number; height: number }> {
-    if (imageUrl.startsWith("/")) {
-        const filePath = path.join(process.cwd(), "public", imageUrl);
-        if (fs.existsSync(filePath)) {
-            try {
-                const img = await loadImage(fs.readFileSync(filePath));
-                return { width: img.width, height: img.height };
-            } catch (e) {
-                console.error("Failed to load image dimensions:", e);
-            }
+    const imageData = await loadPublicImageAsBase64(imageUrl);
+    if (imageData) {
+        try {
+            const img = await loadImage(Buffer.from(imageData, "base64"));
+            return { width: img.width, height: img.height };
+        } catch (e) {
+            console.error("Failed to load image dimensions:", e);
         }
     }
     return { width: 1024, height: 1024 };

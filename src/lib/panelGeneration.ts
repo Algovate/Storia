@@ -1,11 +1,10 @@
 import prisma from "@/lib/db";
 import { generatePanelImage, saveImageToFile, calculateImageSimilarity, generateThumbnail, type SimilarityResult } from "@/lib/gemini";
+import { loadPublicImageAsBase64 } from "@/lib/imageOperations";
 import { analyzeActionSemantic } from "@/lib/actionPlanner";
 import { FXConfig, FXType } from "@/lib/comicFxEngine";
 import { type ConsistencyProfile } from "@/lib/consistencyProfiles";
 import { AI_CONFIG } from "@/lib/geminiConfig";
-import * as fs from "node:fs";
-import * as path from "node:path";
 import type { Character, ReferenceImage, Panel, Scene } from "@prisma/client";
 import { updateProjectStatusFromPanels } from "@/lib/panelUtils";
 
@@ -53,18 +52,7 @@ const MAX_RETRIES = AI_CONFIG.panelGenerationMaxRetries;
 
 // Helper to load image as base64 from URL
 export async function loadImageAsBase64(imageUrl: string): Promise<string | undefined> {
-    try {
-        if (imageUrl.startsWith("/")) {
-            const filePath = path.join(process.cwd(), "public", imageUrl.replace(/^\/+/, ""));
-            if (fs.existsSync(filePath)) {
-                const data = fs.readFileSync(filePath);
-                return data.toString("base64");
-            }
-        }
-        return undefined;
-    } catch {
-        return undefined;
-    }
+    return loadPublicImageAsBase64(imageUrl);
 }
 
 // Helper function to derive FX configuration from action semantic

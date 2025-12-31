@@ -1,8 +1,7 @@
 import { NextRequest } from "next/server";
 import prisma from "@/lib/db";
 import { z } from "zod";
-import * as fs from "node:fs";
-import * as path from "node:path";
+import { deletePublicFile } from "@/lib/imageOperations";
 import {
     getProjectId,
     handleApiError,
@@ -169,10 +168,7 @@ export async function DELETE(
         // Delete thumbnail file if exists
         if (project?.thumbnailUrl?.startsWith("/")) {
             try {
-                const filePath = path.join(process.cwd(), "public", project.thumbnailUrl.replace(/^\/+/, ""));
-                if (fs.existsSync(filePath)) {
-                    fs.unlinkSync(filePath);
-                }
+                await deletePublicFile(project.thumbnailUrl);
             } catch (fileError) {
                 console.error("Failed to delete thumbnail file:", fileError);
             }

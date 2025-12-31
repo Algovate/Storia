@@ -1,9 +1,8 @@
 import { NextRequest } from "next/server";
 import prisma from "@/lib/db";
 import { generateReferenceImage, saveImageToFile, generateThumbnail } from "@/lib/gemini";
+import { loadPublicImageAsBase64 } from "@/lib/imageOperations";
 import { z } from "zod";
-import * as fs from "node:fs";
-import * as path from "node:path";
 import type { Character, ReferenceImage } from "@prisma/client";
 import {
     getRouteParams,
@@ -17,21 +16,6 @@ const confirmReferenceSchema = z.object({
 });
 
 type CharacterWithRef = Character & { referenceImage: ReferenceImage | null };
-
-// Helper to load image as base64
-function loadImageAsBase64FromFile(imageUrl: string): string | undefined {
-    try {
-        if (imageUrl.startsWith("/")) {
-            const filePath = path.join(process.cwd(), "public", imageUrl);
-            if (fs.existsSync(filePath)) {
-                return fs.readFileSync(filePath).toString("base64");
-            }
-        }
-        return undefined;
-    } catch {
-        return undefined;
-    }
-}
 
 // POST /api/projects/[id]/characters/[charId]/reference - Generate reference image
 export async function POST(
@@ -64,7 +48,7 @@ export async function POST(
         );
 
         if (styleRefChar?.referenceImage?.imageUrl) {
-            styleReferenceImageData = loadImageAsBase64FromFile(styleRefChar.referenceImage.imageUrl);
+            styleReferenceImageData = await loadPublicImageAsBase64(styleRefChar.referenceImage.imageUrl);
         }
 
         // Generate reference image

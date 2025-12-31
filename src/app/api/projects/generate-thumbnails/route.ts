@@ -1,23 +1,7 @@
 import prisma from "@/lib/db";
 import { generateThumbnail } from "@/lib/gemini";
-import * as fs from "node:fs";
-import * as path from "node:path";
+import { loadPublicImageAsBase64 } from "@/lib/imageOperations";
 import { handleApiError, successResponse } from "@/lib/apiUtils";
-
-// Helper to load image as base64
-function loadImageAsBase64(imageUrl: string): string | undefined {
-    try {
-        if (imageUrl.startsWith("/")) {
-            const filePath = path.join(process.cwd(), "public", imageUrl.replace(/^\/+/, ""));
-            if (fs.existsSync(filePath)) {
-                return fs.readFileSync(filePath).toString("base64");
-            }
-        }
-        return undefined;
-    } catch {
-        return undefined;
-    }
-}
 
 // POST /api/projects/generate-thumbnails - Generate thumbnails for projects without one
 export async function POST() {
@@ -51,7 +35,7 @@ export async function POST() {
             }
 
             try {
-                const panelImageData = loadImageAsBase64(firstPanel.imageUrl);
+                const panelImageData = await loadPublicImageAsBase64(firstPanel.imageUrl);
                 if (!panelImageData) {
                     results.push({ projectId: project.id, projectName: project.name, status: "failed", reason: "Failed to load panel image" });
                     failCount++;

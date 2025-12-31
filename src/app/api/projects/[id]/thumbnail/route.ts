@@ -1,9 +1,8 @@
 import { NextRequest } from "next/server";
 import prisma from "@/lib/db";
 import { generateThumbnail } from "@/lib/gemini";
+import { deletePublicFile, loadPublicImageAsBase64 } from "@/lib/imageOperations";
 import { z } from "zod";
-import * as fs from "node:fs";
-import * as path from "node:path";
 import {
     getProjectId,
     handleApiError,
@@ -17,31 +16,11 @@ const setThumbnailFromPanelSchema = z.object({
     panelId: z.string(),
 });
 
-// Helper to load image as base64
-function loadImageAsBase64(imageUrl: string): string | undefined {
+async function safeDeleteThumbnailFile(thumbnailUrl: string | null) {
     try {
-        if (imageUrl.startsWith("/")) {
-            const filePath = path.join(process.cwd(), "public", imageUrl.replace(/^\/+/, ""));
-            if (fs.existsSync(filePath)) {
-                return fs.readFileSync(filePath).toString("base64");
-            }
-        }
-        return undefined;
-    } catch {
-        return undefined;
-    }
-}
-
-// Helper to delete old thumbnail file
-function deleteThumbnailFile(thumbnailUrl: string | null) {
-    if (!thumbnailUrl?.startsWith("/")) return;
-    try {
-        const filePath = path.join(process.cwd(), "public", thumbnailUrl.replace(/^\/+/, ""));
-        if (fs.existsSync(filePath)) {
-            fs.unlinkSync(filePath);
-        }
-    } catch (e) {
-        console.error("Failed to delete thumbnail file:", e);
+        await deletePublicFile(thumbnailUrl);
+    } catch (error) {
+        console.error("Failed to delete thumbnail file:", error);
     }
 }
 
@@ -75,7 +54,7 @@ export async function POST(
         const arrayBuffer = await file.arrayBuffer();
         const base64Data = Buffer.from(arrayBuffer).toString("base64");
 
-        deleteThumbnailFile(project.thumbnailUrl);
+        await safeDeleteThumbnailFile(project.thumbnailUrl);
 
         const thumbnailUrl = await generateThumbnail(
             base64Data,
@@ -122,12 +101,12 @@ export async function PATCH(
             return notFoundResponse("Panel or panel image");
         }
 
-        const panelImageData = loadImageAsBase64(panel.imageUrl);
+        const panelImageData = await loadPublicImageAsBase64(panel.imageUrl);
         if (!panelImageData) {
             return errorResponse("Failed to load panel image", 500);
         }
 
-        deleteThumbnailFile(project.thumbnailUrl);
+        await safeDeleteThumbnailFile(project.thumbnailUrl);
 
         const thumbnailUrl = await generateThumbnail(
             panelImageData,
@@ -164,7 +143,7 @@ export async function DELETE(
             return notFoundResponse("Project");
         }
 
-        deleteThumbnailFile(project.thumbnailUrl);
+        await safeDeleteThumbnailFile(project.thumbnailUrl);
 
         await prisma.project.update({
             where: { id: projectId },
