@@ -7,6 +7,7 @@ const createProjectSchema = z.object({
     name: z.string().min(1, "项目名称不能为空").max(100),
     description: z.string().max(500).optional(),
     ttsModel: z.enum(["volcengine", "gemini"]).optional().default("volcengine"),
+    imageStyle: z.string().optional(),
 });
 
 // GET /api/projects - List all projects
@@ -38,6 +39,7 @@ export async function POST(request: NextRequest) {
                 name: validatedData.name,
                 description: validatedData.description,
                 ttsModel: validatedData.ttsModel,
+                imageStyle: validatedData.imageStyle,
             },
         });
 

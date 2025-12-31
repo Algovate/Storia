@@ -147,7 +147,7 @@ export async function POST(req: Request) {
 
         // 4. (Optional) Generate Missing with Suno
         let generatedCount = 0;
-        let generationErrors = [];
+        const generationErrors: string[] = [];
 
         if (generateMissing && apiKey) {
             console.log("Starting Suno generation for missing files...");

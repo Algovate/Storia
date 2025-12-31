@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Button, Input, Textarea, Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui";
 import { Header, PageContainer, PageHeader, Breadcrumb } from "@/components/layout";
-import { Sparkles, Loader2, AlertCircle, CheckCircle2, Zap, Volume2 } from "lucide-react";
+import { STYLE_PRESETS } from "@/lib/constants";
+import { Sparkles, Loader2, AlertCircle, CheckCircle2, Zap, Volume2, Palette } from "lucide-react";
 
 export default function NewProjectPage() {
     const router = useRouter();
@@ -14,6 +15,7 @@ export default function NewProjectPage() {
     const [name, setName] = useState("");
     const [description, setDescription] = useState("");
     const [ttsModel, setTtsModel] = useState("volcengine");
+    const [imageStyle, setImageStyle] = useState("");
 
     async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
         e.preventDefault();
@@ -24,7 +26,7 @@ export default function NewProjectPage() {
             const response = await fetch("/api/projects", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ name, description, ttsModel }),
+                body: JSON.stringify({ name, description, ttsModel, imageStyle }),
             });
 
             if (!response.ok) {
@@ -116,6 +118,41 @@ export default function NewProjectPage() {
                                     </div>
 
 
+
+                                    <div className="space-y-3">
+                                        <label className="text-sm font-medium flex items-center gap-2">
+                                            <Palette className="h-4 w-4" />
+                                            美术风格 <span className="text-muted-foreground font-normal">(可选)</span>
+                                        </label>
+                                        <div className="space-y-3">
+                                            <Input
+                                                value={imageStyle}
+                                                onChange={(e) => setImageStyle(e.target.value)}
+                                                placeholder="输入自定义风格描述，例如：Cinematic, Watercolor..."
+                                                disabled={isLoading}
+                                                className="h-11"
+                                            />
+                                            <div className="flex flex-wrap gap-2">
+                                                {STYLE_PRESETS.map((preset) => (
+                                                    <button
+                                                        key={preset.value}
+                                                        type="button"
+                                                        onClick={() => setImageStyle(preset.value)}
+                                                        className={`flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium transition-all ${imageStyle === preset.value
+                                                            ? "bg-primary text-primary-foreground shadow-sm"
+                                                            : "bg-muted/50 hover:bg-muted text-foreground"
+                                                            }`}
+                                                    >
+                                                        <span
+                                                            className="w-2.5 h-2.5 rounded-full"
+                                                            style={{ backgroundColor: preset.color }}
+                                                        />
+                                                        {preset.label}
+                                                    </button>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    </div>
 
                                     <div className="space-y-3">
                                         <label className="text-sm font-medium flex items-center gap-2">

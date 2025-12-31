@@ -4,7 +4,7 @@ import { useState, useEffect, use } from "react";
 import { Button, useToast, Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui";
 import { ProjectHeader } from "@/components/project";
 import { Loader2, Save, Settings, Palette, Video, Info, Monitor, Smartphone, Square, RotateCcw, Sparkles, Zap, Volume2, Mic, Play } from "lucide-react";
-import { ASPECT_RATIOS } from "@/lib/constants";
+import { ASPECT_RATIOS, STYLE_PRESETS } from "@/lib/constants";
 import { ProjectStatus } from "@prisma/client";
 import type { Project, VoiceConfig } from "@/types/project";
 import { VOLCENGINE_VOICES } from "@/lib/ttsAdapters/volcengineVoices";
@@ -61,14 +61,7 @@ const TTS_MODELS = [
     },
 ];
 
-const STYLE_PRESETS = [
-    { label: "日式黑白", value: "Japanese Manga, Clean Lines", color: "#1a1a1a" },
-    { label: "电影质感", value: "Cinematic, Dramatic Lighting", color: "#4a3728" },
-    { label: "水彩风格", value: "Watercolor, Soft Colors", color: "#7eb8c9" },
-    { label: "美漫风格", value: "American Comic, Bold Colors", color: "#e63946" },
-    { label: "赛博朋克", value: "Cyberpunk, Neon Glow", color: "#ff00ff" },
-    { label: "复古动画", value: "80s Anime, Cel Shaded", color: "#f4a261" },
-];
+
 
 // Get narrator voices from Volcengine voice list (narrator + suitable mature voices)
 const NARRATOR_VOICES = VOLCENGINE_VOICES.filter(v =>
@@ -533,7 +526,7 @@ export default function SettingsPage({ params }: SettingsPageProps) {
                                             </Button>
                                         </div>
                                         <p className="text-xs text-muted-foreground">
-                                            选择旁白音色，或点击"AI智能推荐"根据项目风格自动选择。
+                                            选择旁白音色，或点击&quot;AI智能推荐&quot;根据项目风格自动选择。
                                         </p>
                                         {narratorRecommendReason && (
                                             <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-primary/5 border border-primary/20">
