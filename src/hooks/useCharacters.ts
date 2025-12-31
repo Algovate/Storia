@@ -141,6 +141,38 @@ export function useCharacters({ projectId, initialCharacters = [], onUpdate }: U
         }
     }, [projectId, toast]);
 
+    const handleAddCharacter = useCallback(async () => {
+        try {
+            const res = await fetch(`/api/projects/${projectId}/characters`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ name: "新角色" }),
+            });
+
+            if (!res.ok) {
+                const data = await res.json();
+                throw new Error(data.error || "创建失败");
+            }
+
+            const newCharacter = await res.json();
+
+            // The backend returns the character object directly (successResponse wraps it in JSON)
+            if (newCharacter && newCharacter.id) {
+                setCharacters((prev) => [...prev, newCharacter]);
+                toast.success("已添加新角色");
+                onUpdate?.(); // Trigger external refresh if needed
+            } else if (newCharacter.data) {
+                // Fallback if structure changes
+                setCharacters((prev) => [...prev, newCharacter.data]);
+                toast.success("已添加新角色");
+                onUpdate?.();
+            }
+
+        } catch (err) {
+            toast.error(err instanceof Error ? err.message : "创建失败");
+        }
+    }, [projectId, toast, onUpdate]);
+
     const allConfirmed = characters.length > 0 && characters.every((c) => c.referenceImage?.isConfirmed);
     const confirmedCount = characters.filter((c) => c.referenceImage?.isConfirmed).length;
     const badge = characters.length > 0 ? `${confirmedCount}/${characters.length}` : undefined;
@@ -157,6 +189,6 @@ export function useCharacters({ projectId, initialCharacters = [], onUpdate }: U
         handleBatchGenerate,
         handleBatchConfirm,
         handleCharacterUpdate,
+        handleAddCharacter,
     };
 }
-

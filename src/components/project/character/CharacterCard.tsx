@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import Image from "next/image";
 import { Button, Badge } from "@/components/ui";
-import { Loader2, Check, Wand2, ChevronDown, ChevronUp, Edit2, Eye, Mic, Palette, User, Sparkles } from "lucide-react";
+import { Loader2, Check, Wand2, ChevronDown, ChevronUp, Edit2, Eye, Mic, Palette, User, Sparkles, Play, Pause } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Character, VoiceConfig } from "@/types/project";
 import { VOICES } from "@/config/voice";
+import { VOLCENGINE_VOICES } from "@/lib/ttsAdapters/volcengineVoices";
 import { CharacterEditForm } from "./CharacterEditForm";
 import { AttributeTag } from "./components/AttributeTag";
 import { DetailGroup } from "./components/DetailGroup";
@@ -34,6 +35,55 @@ export function CharacterCard({
     ...rest
 }: CharacterCardProps) {
     const [isEditing, setIsEditing] = useState(false);
+    const [isPreviewLoading, setIsPreviewLoading] = useState(false);
+    const [isPlayingPreview, setIsPlayingPreview] = useState(false);
+    const activeAudioRef = useRef<HTMLAudioElement | null>(null);
+
+    const handlePlayPreview = async (e: React.MouseEvent) => {
+        e.stopPropagation();
+
+        // precise voice ID lookup
+        const voiceId = character.voiceConfig?.voiceId || character.voiceId;
+        if (!voiceId) return;
+
+        if (isPlayingPreview && activeAudioRef.current) {
+            activeAudioRef.current.pause();
+            setIsPlayingPreview(false);
+            return;
+        }
+
+        try {
+            setIsPreviewLoading(true);
+            const response = await fetch("/api/voice/preview", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ voiceId }),
+            });
+
+            if (!response.ok) throw new Error("Failed to generate preview");
+
+            const data = await response.json();
+            const audio = new Audio(`data:audio/mp3;base64,${data.audio}`);
+
+            audio.onended = () => {
+                setIsPlayingPreview(false);
+                activeAudioRef.current = null;
+            };
+
+            audio.onpause = () => {
+                // handled by state update in click handler, but nice to rely on this if external pause happened
+            }
+
+            activeAudioRef.current = audio;
+            await audio.play();
+            setIsPlayingPreview(true);
+        } catch (error) {
+            console.error("Preview failed:", error);
+            // Optional: show toast
+        } finally {
+            setIsPreviewLoading(false);
+        }
+    };
 
     // Initialize voiceConfig from character, or create from voiceId for backward compatibility
     const initialVoiceConfig: VoiceConfig = character.voiceConfig ||
@@ -143,11 +193,26 @@ export function CharacterCard({
 
                     <div className="flex items-center gap-2 text-xs text-muted-foreground">
                         {(character.voiceConfig?.voiceId || character.voiceId) && (
-                            <div className="flex items-center gap-1 text-purple-600/80 bg-purple-500/5 px-1.5 py-0.5 rounded-full border border-purple-500/10">
+                            <div className="flex items-center gap-1 text-purple-600/80 bg-purple-500/5 px-1.5 py-0.5 rounded-full border border-purple-500/10 shrink-0 whitespace-nowrap">
                                 <Mic className="h-2.5 w-2.5" />
                                 <span className="font-semibold text-[9px]">
-                                    {VOICES.find(v => v.id === (character.voiceConfig?.voiceId || character.voiceId))?.name || (character.voiceConfig?.voiceId || character.voiceId)}
+                                    {VOICES.find(v => v.id === (character.voiceConfig?.voiceId || character.voiceId))?.name ||
+                                        VOLCENGINE_VOICES.find(v => v.id === (character.voiceConfig?.voiceId || character.voiceId))?.name ||
+                                        (character.voiceConfig?.voiceId || character.voiceId)}
                                 </span>
+                                <div
+                                    className="ml-1 pl-1 border-l border-purple-500/20 flex items-center cursor-pointer hover:text-purple-800 transition-colors"
+                                    onClick={handlePlayPreview}
+                                    title="试听音色"
+                                >
+                                    {isPreviewLoading ? (
+                                        <Loader2 className="h-2.5 w-2.5 animate-spin" />
+                                    ) : isPlayingPreview ? (
+                                        <Pause className="h-2.5 w-2.5" />
+                                    ) : (
+                                        <Play className="h-2.5 w-2.5" />
+                                    )}
+                                </div>
                             </div>
                         )}
                         <span className="truncate opacity-70 text-[11px]">
@@ -272,7 +337,9 @@ export function CharacterCard({
                                         <div className="flex flex-col gap-0.5">
                                             <span className="opacity-50 uppercase tracking-wider text-[9px] font-semibold">配音演员</span>
                                             <span className="font-medium text-foreground">
-                                                {VOICES.find(v => v.id === (character.voiceConfig?.voiceId || character.voiceId))?.name || (character.voiceConfig?.voiceId || character.voiceId)}
+                                                {VOICES.find(v => v.id === (character.voiceConfig?.voiceId || character.voiceId))?.name ||
+                                                    VOLCENGINE_VOICES.find(v => v.id === (character.voiceConfig?.voiceId || character.voiceId))?.name ||
+                                                    (character.voiceConfig?.voiceId || character.voiceId)}
                                             </span>
                                         </div>
                                         {character.voiceConfig?.timbre && (

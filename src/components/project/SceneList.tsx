@@ -4,7 +4,7 @@ import Image from "next/image";
 import { useState } from "react";
 import { Button, Badge, Textarea, Input } from "@/components/ui";
 import {
-    MapPin, Edit2, Save, Loader2, Wand2, Check,
+    MapPin, Edit2, Save, Loader2, Check, Wand2,
     ChevronDown, ChevronUp, X, Eye, Film
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -35,7 +35,6 @@ interface SceneListProps {
     editingId: string | null;
     savingId: string | null;
     generatingRefId?: string | null;
-    isBatchGenerating?: boolean;
     onEdit: (sceneId: string) => void;
     onCancel: () => void;
     onSave: (sceneId: string) => void;
@@ -43,8 +42,6 @@ interface SceneListProps {
     hasChanges: (sceneId: string) => boolean;
     onGenerateRef?: (sceneId: string) => void;
     onConfirmRef?: (sceneId: string) => void;
-    onBatchGenerateRef?: () => void;
-    onBatchConfirmRef?: () => void;
     onImageClick?: (sceneId: string) => void;
 }
 
@@ -110,52 +107,51 @@ function SceneCard({
             className={cn(
                 "relative rounded-xl overflow-hidden border transition-all duration-300",
                 "bg-card hover:shadow-lg",
-                refConfirmed && "ring-2 ring-green-500/30 border-green-500/50",
-                isExpanded && "shadow-xl"
+                refConfirmed && "ring-1 ring-green-500/50 border-green-500/50 bg-green-50/5 dark:bg-green-900/10",
+                isExpanded && "shadow-xl ring-1 ring-primary/20",
+                "group"
             )}
         >
             {/* Collapsed Header */}
             <div
-                className="flex items-center gap-2 p-2 cursor-pointer hover:bg-muted/30 transition-colors"
+                className="flex items-center gap-3 p-3 cursor-pointer hover:bg-muted/30 transition-colors"
                 onClick={onToggleExpand}
             >
                 {/* Thumbnail */}
-                <div className="relative h-12 w-12 rounded-lg overflow-hidden shrink-0 border bg-muted/50">
+                <div className="relative h-14 w-14 rounded-full overflow-hidden shrink-0 border bg-muted/50 shadow-sm ring-2 ring-background group-hover:scale-105 transition-transform duration-300">
                     {hasRef && scene.referenceImage?.thumbnailUrl ? (
                         <Image
                             src={scene.referenceImage.thumbnailUrl}
                             alt={`Scene ${index + 1}`}
                             fill
                             className="object-cover"
-                            sizes="48px"
+                            sizes="56px"
                         />
                     ) : (
-                        <div className="absolute inset-0 flex flex-col items-center justify-center gap-0.5">
+                        <div className="absolute inset-0 flex items-center justify-center bg-muted/30">
                             {isGeneratingRef ? (
-                                <Loader2 className="h-4 w-4 animate-spin text-primary" />
+                                <Loader2 className="h-5 w-5 animate-spin text-primary" />
                             ) : (
-                                <>
-                                    <MapPin className="h-4 w-4 text-muted-foreground/30" />
-                                    <span className="text-[10px] font-bold text-muted-foreground/50 font-mono">{index + 1}</span>
-                                </>
+                                <MapPin className="h-6 w-6 text-muted-foreground/20" />
                             )}
                         </div>
                     )}
+
                     {/* Status indicator */}
                     {refConfirmed && (
-                        <div className="absolute -top-1 -right-1 h-4 w-4 rounded-full bg-green-500 flex items-center justify-center border-2 border-card">
+                        <div className="absolute bottom-0 right-0 h-4 w-4 rounded-full bg-green-500 flex items-center justify-center border-[1.5px] border-white dark:border-zinc-900 shadow-sm">
                             <Check className="h-2.5 w-2.5 text-white" />
                         </div>
                     )}
                     {hasRef && !refConfirmed && (
-                        <div className="absolute -top-1 -right-1 h-3 w-3 rounded-full bg-yellow-500 animate-pulse border-2 border-card" />
+                        <div className="absolute bottom-0 right-0 h-4 w-4 rounded-full bg-amber-400 flex items-center justify-center border-[1.5px] border-white dark:border-zinc-900 animate-pulse shadow-sm" />
                     )}
                 </div>
 
                 {/* Info */}
-                <div className="flex-1 min-w-0">
+                <div className="flex-1 min-w-0 flex flex-col justify-center gap-1.5">
                     <div className="flex items-center gap-2">
-                        <h4 className="font-semibold text-sm">场景 {index + 1}</h4>
+                        <h4 className="font-bold text-sm truncate text-foreground/90">场景 {index + 1}</h4>
                         {panelCount > 0 && (
                             <Badge variant="secondary" className="h-4 px-1.5 text-[9px] bg-cyan-500/10 text-cyan-600 border-cyan-500/30">
                                 <Film className="h-2.5 w-2.5 mr-0.5" />
@@ -169,12 +165,12 @@ function SceneCard({
                 </div>
 
                 {/* Actions */}
-                <div className="flex items-center gap-1 shrink-0">
+                <div className="flex items-center gap-1 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
                     {onGenerateRef && (
                         <Button
                             size="icon"
                             variant="ghost"
-                            className="h-7 w-7"
+                            className="h-8 w-8 rounded-full hover:bg-muted"
                             onClick={(e) => {
                                 e.stopPropagation();
                                 onGenerateRef();
@@ -208,7 +204,7 @@ function SceneCard({
 
             {/* Expanded Content */}
             {isExpanded && (
-                <div className="border-t p-4 space-y-4 animate-in slide-in-from-top-2 duration-200">
+                <div className="border-t p-4 space-y-4 animate-in slide-in-from-top-2 duration-200 bg-muted/10">
                     {/* Full Reference Image */}
                     {hasRef && scene.referenceImage?.imageUrl && (
                         <div
@@ -328,7 +324,6 @@ export function SceneList({
     editingId,
     savingId,
     generatingRefId,
-    isBatchGenerating,
     onEdit,
     onCancel,
     onSave,
@@ -336,8 +331,6 @@ export function SceneList({
     hasChanges,
     onGenerateRef,
     onConfirmRef,
-    onBatchGenerateRef,
-    onBatchConfirmRef,
     onImageClick,
 }: SceneListProps) {
     const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -347,56 +340,10 @@ export function SceneList({
     }
 
     const confirmedRefs = scenes.filter(s => s.referenceImage?.isConfirmed).length;
-    const pendingRefs = scenes.filter(s => s.referenceImage?.imageUrl && !s.referenceImage?.isConfirmed).length;
-    const missingRefs = scenes.filter(s => !s.referenceImage?.imageUrl).length;
     const hasAllRefs = confirmedRefs === scenes.length && scenes.length > 0;
 
     return (
         <div className="space-y-3">
-
-            {/* Header with stats and actions */}
-            <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                    <span className="text-xs font-semibold text-foreground">场景列表</span>
-                    <span className={cn(
-                        "text-[10px] px-1.5 py-0.5 rounded-full font-medium",
-                        hasAllRefs
-                            ? "bg-green-500/10 text-green-600"
-                            : "bg-muted text-muted-foreground"
-                    )}>
-                        {confirmedRefs} / {scenes.length} 已确认
-                    </span>
-                </div>
-
-                <div className="flex gap-1">
-                    {onBatchGenerateRef && missingRefs > 0 && (
-                        <Button
-                            variant="ghost"
-                            size="sm"
-                            className="h-6 px-2 text-xs gap-1"
-                            onClick={onBatchGenerateRef}
-                            disabled={isBatchGenerating}
-                            title="批量生成"
-                        >
-                            {isBatchGenerating ? <Loader2 className="h-3 w-3 animate-spin" /> : <Wand2 className="h-3 w-3" />}
-                            生成
-                        </Button>
-                    )}
-                    {onBatchConfirmRef && pendingRefs > 0 && (
-                        <Button
-                            variant="ghost"
-                            size="sm"
-                            className="h-6 px-2 text-xs gap-1"
-                            onClick={onBatchConfirmRef}
-                            title="批量确认"
-                        >
-                            <Check className="h-3 w-3" />
-                            确认
-                        </Button>
-                    )}
-                </div>
-            </div>
-
             {/* Progress bar */}
             {scenes.length > 0 && (
                 <div className="h-1 bg-muted rounded-full overflow-hidden">
