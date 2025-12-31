@@ -111,9 +111,10 @@ export async function POST(
         for (const panel of panelsToProcess) {
             const hasSpeechContent = !!(panel.dialogue || panel.narration);
             const needsSpeech = hasSpeechContent && (!skipExisting || !panel.audioUrl);
-            const needsSfxBgm = !!apiKey && needsSfxOrBgm(panel.soundDesignSpec);
 
-            if (needsSpeech || needsSfxBgm) {
+            // Audio task is now strictly for Speech generation.
+            // SFX generation is handled by the sound-design/generate endpoint.
+            if (needsSpeech) {
                 queueResults.push({
                     panelId: panel.id,
                     panelOrder: panel.order,
@@ -141,19 +142,30 @@ export async function POST(
             const ttsEngine = (project.ttsModel as string) || "volcengine";
             const model = ttsEngine === "volcengine" ? "volcengine-tts" : "gemini-tts";
 
+            const panelsMap = new Map(panelsToProcess.map(p => [p.id, p]));
+
             await prisma.asyncTask.createMany({
-                data: queuedPanels.map(panel => ({
-                    projectId,
-                    panelId: panel.panelId,
-                    type: AsyncTaskType.AUDIO_GENERATION,
-                    model,
-                    status: AsyncTaskStatus.PENDING,
-                    metadata: JSON.stringify({
-                        batchId,
-                        skipExisting,
-                        total: queuedPanels.length
-                    })
-                }))
+                data: queuedPanels.map(item => {
+                    // Pre-calculate metadata for better UI feedback
+                    const panel = panelsMap.get(item.panelId);
+                    const text = (panel?.dialogue || panel?.narration || "").substring(0, 100);
+                    const isNarration = !panel?.dialogue && !!panel?.narration;
+
+                    return {
+                        projectId,
+                        panelId: item.panelId,
+                        type: AsyncTaskType.AUDIO_GENERATION,
+                        model,
+                        status: AsyncTaskStatus.PENDING,
+                        metadata: JSON.stringify({
+                            batchId,
+                            skipExisting,
+                            total: queuedPanels.length,
+                            text: text || undefined,
+                            isNarration
+                        })
+                    };
+                })
             });
         }
 

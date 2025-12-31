@@ -46,6 +46,8 @@ export async function handleAudioTaskExecution(task: {
     const metadata = parseTaskMetadata(task.metadata);
     const batchId = metadata.batchId || null;
     const batchTotal = metadata.total || 0;
+    // Default to false to separate Speech and SFX generation
+    const shouldGenerateSfx = !!(metadata as any).generateSfx;
 
     await prisma.asyncTask.update({
         where: { id: task.id },
@@ -85,12 +87,27 @@ export async function handleAudioTaskExecution(task: {
         if (shouldGenerateSpeech) {
             const speechResult = await generatePanelSpeech(panel, {});
             audioUrl = speechResult.audioUrl;
+
+            // Update metadata with actual generation info
+            const updatedMetadata = JSON.stringify({
+                ...metadata,
+                text: speechResult.textToSpeak?.substring(0, 100),
+                isNarration: speechResult.isNarration,
+                voiceId: speechResult.voiceId
+            });
+
+            await prisma.asyncTask.update({
+                where: { id: task.id },
+                data: {
+                    metadata: updatedMetadata
+                }
+            }).catch(console.error);
         } else {
             audioUrl = panel.audioUrl;
         }
 
         const apiKey = process.env.SUNO_API_KEY;
-        if (apiKey) {
+        if (apiKey && shouldGenerateSfx) {
             try {
                 const sfxResult = await generateFromSoundDesignSpec(
                     panel,

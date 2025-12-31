@@ -36,7 +36,7 @@
         "category": "impact",
         "subcategory": "punch",
         "filename": "sfx_punch_combo.mp3",
-        "duration": 1.0,
+        "duration": 1,
         "tags": [
             "fight",
             "combo",
@@ -80,7 +80,7 @@
         "category": "impact",
         "subcategory": "explosion",
         "filename": "sfx_explosion_distant.mp3",
-        "duration": 3.0,
+        "duration": 3,
         "tags": [
             "boom",
             "rumble"
@@ -108,7 +108,7 @@
         "category": "impact",
         "subcategory": "crash",
         "filename": "sfx_glass.mp3",
-        "duration": 1.0,
+        "duration": 1,
         "tags": [
             "glass",
             "shatter",
@@ -181,7 +181,7 @@
         "category": "environment",
         "subcategory": "rain",
         "filename": "sfx_rain_light.mp3",
-        "duration": 10.0,
+        "duration": 10,
         "tags": [
             "weather",
             "ambient"
@@ -196,7 +196,7 @@
         "category": "environment",
         "subcategory": "rain",
         "filename": "sfx_rain.mp3",
-        "duration": 10.0,
+        "duration": 10,
         "tags": [
             "weather",
             "storm",
@@ -212,7 +212,7 @@
         "category": "environment",
         "subcategory": "wind",
         "filename": "sfx_wind_gentle.mp3",
-        "duration": 8.0,
+        "duration": 8,
         "tags": [
             "weather",
             "ambient",
@@ -228,7 +228,7 @@
         "category": "environment",
         "subcategory": "wind",
         "filename": "sfx_wind.mp3",
-        "duration": 8.0,
+        "duration": 8,
         "tags": [
             "weather",
             "storm",
@@ -244,7 +244,7 @@
         "category": "environment",
         "subcategory": "fire",
         "filename": "sfx_fire.mp3",
-        "duration": 10.0,
+        "duration": 10,
         "tags": [
             "fire",
             "ambient",
@@ -260,7 +260,7 @@
         "category": "environment",
         "subcategory": "fire",
         "filename": "sfx_fire_roar.mp3",
-        "duration": 8.0,
+        "duration": 8,
         "tags": [
             "fire",
             "intense"
@@ -275,7 +275,7 @@
         "category": "environment",
         "subcategory": "water",
         "filename": "sfx_water.mp3",
-        "duration": 10.0,
+        "duration": 10,
         "tags": [
             "water",
             "nature",
@@ -291,7 +291,7 @@
         "category": "environment",
         "subcategory": "water",
         "filename": "sfx_splash.mp3",
-        "duration": 1.0,
+        "duration": 1,
         "tags": [
             "water",
             "splash"
@@ -305,7 +305,7 @@
         "category": "environment",
         "subcategory": "thunder",
         "filename": "sfx_thunder.mp3",
-        "duration": 3.0,
+        "duration": 3,
         "tags": [
             "storm",
             "weather",
@@ -320,7 +320,7 @@
         "category": "environment",
         "subcategory": "thunder",
         "filename": "sfx_thunder_rumble.mp3",
-        "duration": 5.0,
+        "duration": 5,
         "tags": [
             "storm",
             "ambient"
@@ -334,7 +334,7 @@
         "category": "foley",
         "subcategory": "footsteps",
         "filename": "sfx_footsteps.mp3",
-        "duration": 2.0,
+        "duration": 2,
         "tags": [
             "walk",
             "movement"
@@ -348,7 +348,7 @@
         "category": "foley",
         "subcategory": "footsteps",
         "filename": "sfx_footsteps_run.mp3",
-        "duration": 2.0,
+        "duration": 2,
         "tags": [
             "run",
             "chase",
@@ -363,7 +363,7 @@
         "category": "foley",
         "subcategory": "footsteps",
         "filename": "sfx_footsteps_heels.mp3",
-        "duration": 2.0,
+        "duration": 2,
         "tags": [
             "walk",
             "elegant"
@@ -435,7 +435,7 @@
         "category": "foley",
         "subcategory": "glass",
         "filename": "sfx_glass.mp3",
-        "duration": 1.0,
+        "duration": 1,
         "tags": [
             "glass",
             "break",
@@ -582,7 +582,7 @@
         "category": "transition",
         "subcategory": "whoosh",
         "filename": "sfx_whoosh_slow.mp3",
-        "duration": 1.0,
+        "duration": 1,
         "tags": [
             "whoosh",
             "smooth",
@@ -625,7 +625,7 @@
         "category": "transition",
         "subcategory": "rise",
         "filename": "sfx_rise.mp3",
-        "duration": 2.0,
+        "duration": 2,
         "tags": [
             "rise",
             "buildup",
@@ -655,7 +655,7 @@
         "category": "emotion",
         "subcategory": "tension",
         "filename": "sfx_tension.mp3",
-        "duration": 5.0,
+        "duration": 5,
         "tags": [
             "tension",
             "suspense",
@@ -685,7 +685,7 @@
         "category": "emotion",
         "subcategory": "relief",
         "filename": "sfx_relief.mp3",
-        "duration": 2.0,
+        "duration": 2,
         "tags": [
             "relief",
             "calm",
@@ -744,7 +744,7 @@
         "category": "emotion",
         "subcategory": "comedy",
         "filename": "sfx_fail.mp3",
-        "duration": 1.0,
+        "duration": 1,
         "tags": [
             "comedy",
             "fail",
@@ -766,5 +766,23 @@
             "comedy"
         ],
         "intensity": "soft"
+    },
+    {
+        "id": "98572fc3321efb0a9a3fba97d3c078cd",
+        "name": "沉重的脚步声",
+        "nameEn": "沉重的脚步声",
+        "category": "environment",
+        "subcategory": "custom",
+        "filename": "custom_1767170190305_OTI4ODRhNDEtNzk0MS00NDlmLTk1MzMtZGE1MmQzZjc0NzNj.mp3",
+        "duration": 185.84,
+        "tags": [
+            "custom",
+            "ai-generated",
+            "environment"
+        ],
+        "intensity": "medium",
+        "description": "沉重的脚步声",
+        "source": "custom",
+        "sourceId": "98572fc3321efb0a9a3fba97d3c078cd"
     }
 ]

@@ -35,9 +35,11 @@ export function SFXPreviewPlayer({
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
-    // Construct audio URL - try sfx directory first, fall back to music
-    const audioUrl = `/sfx/${sfx.category}/${sfx.filename}`;
-    const fallbackUrl = `/music/${sfx.filename}`;
+    // Construct audioUrl
+    // If sfx has a direct url (e.g. generated sfx), use it.
+    // Otherwise construct from category/filename.
+    const audioUrl = (sfx as any).url || `/sfx/${sfx.category}/${sfx.filename}`;
+    const fallbackUrl = (sfx as any).url ? "" : `/music/${sfx.filename}`;
 
     const onPlayStateChangeRef = useRef(onPlayStateChange);
 

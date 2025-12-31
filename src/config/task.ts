@@ -17,7 +17,7 @@ export const statusConfig: Record<string, StatusConfigItem> = {
 
 export const typeConfig: Record<string, { label: string; icon: typeof Video }> = {
     VIDEO_GENERATION: { label: "视频", icon: Video },
-    AUDIO_GENERATION: { label: "音频", icon: Mic },
+    AUDIO_GENERATION: { label: "配音", icon: Mic },
     PANEL_GENERATION: { label: "分镜", icon: LayoutDashboard },
     IMAGE_GENERATION: { label: "图片", icon: ImageIcon },
     AI_ANALYSIS: { label: "智能导演", icon: LayoutDashboard },

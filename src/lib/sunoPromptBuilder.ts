@@ -53,12 +53,12 @@ function mapComicModeToAudioStyle(comicMode: string | null | undefined): string 
 export function extractProjectAudioStyle(project: { imageStyle?: string | null; comicMode?: string | null }): string {
     const imageStyle = mapImageStyleToAudioStyle(project.imageStyle);
     const comicMode = mapComicModeToAudioStyle(project.comicMode);
-    
+
     const parts = [imageStyle];
     if (comicMode) {
         parts.push(comicMode);
     }
-    
+
     return parts.join(", ");
 }
 
@@ -108,33 +108,33 @@ export function buildBGMPrompt(
     sceneMood?: string | null
 ): string {
     const parts: string[] = [];
-    
+
     // Add project style prefix for consistency
     if (projectStyle) {
         parts.push(projectStyle);
     }
-    
+
     // Add mood description
     const moodDesc = mapMoodToDescription(bgmPlan.mood);
     parts.push(moodDesc);
-    
+
     // Add BPM range
     const bpmDesc = buildBPMDescription(bgmPlan.bpmRange);
     if (bpmDesc) {
         parts.push(bpmDesc);
     }
-    
+
     // Add scene mood influence if available
     if (sceneMood && sceneMood !== bgmPlan.mood) {
         parts.push(`scene mood: ${sceneMood}`);
     }
-    
+
     // Add type specification
     parts.push("background music");
-    
+
     // Add consistency marker
     parts.push("consistent style");
-    
+
     return parts.join(", ");
 }
 
@@ -199,19 +199,19 @@ function estimateSFXDuration(type: string, intensity?: string): string {
     if (shortTypes.includes(type.toLowerCase())) {
         return "0.5 seconds";
     }
-    
+
     // Medium effects (explosion, crash, thud)
     const mediumTypes = ["explosion", "crash", "thud", "splash"];
     if (mediumTypes.includes(type.toLowerCase())) {
         return intensity === "high" ? "2 seconds" : "1 second";
     }
-    
+
     // Long effects (wind, water, ambient)
     const longTypes = ["wind", "water", "fire", "electric"];
     if (longTypes.includes(type.toLowerCase())) {
         return "3-5 seconds";
     }
-    
+
     // Default
     return "1 second";
 }
@@ -224,27 +224,34 @@ export function buildSFXPrompt(
     projectStyle?: string
 ): string {
     const parts: string[] = [];
-    
+
     // Add project style prefix for consistency
     if (projectStyle) {
         parts.push(projectStyle);
     }
-    
-    // Add type description
-    const typeDesc = mapSFXTypeToDescription(sfxTrigger.type);
-    parts.push(typeDesc);
-    
+
+    // Add user description if available (Highest priority)
+    if (sfxTrigger.description) {
+        parts.push(sfxTrigger.description);
+    }
+
+    // Add type description (if valid type exists)
+    if (sfxTrigger.type) {
+        const typeDesc = mapSFXTypeToDescription(sfxTrigger.type);
+        parts.push(typeDesc);
+    }
+
     // Add intensity
     const intensityDesc = mapIntensityToDescription(sfxTrigger.intensity);
     parts.push(intensityDesc);
-    
+
     // Add duration estimate
     const duration = estimateSFXDuration(sfxTrigger.type, sfxTrigger.intensity);
     parts.push(duration);
-    
+
     // Add consistency marker
     parts.push("consistent style");
-    
+
     return parts.join(", ");
 }
 

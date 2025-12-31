@@ -345,8 +345,26 @@ export default function PanelsPage({ params }: PanelsPageProps) {
 
 
     const generatedCount = panels.filter((p) => p.imageUrl || p.status === "APPROVED").length;
-    const panelsWithAudio = panels.filter((p) => p.audioUrl).length;
+    const panelsWithAudio = panels.filter((p) => p.audioUrl).length; // Speech
     const panelsWithVideo = panels.filter((p) => p.videoUrl).length;
+    // Calculate panels with SFX (check if any sound effect has a trackId)
+    const panelsWithSfx = panels.filter((p) => {
+        try {
+            if (!p.soundDesignSpec) return false;
+            let spec;
+            if (typeof p.soundDesignSpec === 'string') {
+                spec = JSON.parse(p.soundDesignSpec);
+            } else {
+                spec = p.soundDesignSpec;
+            }
+            // Check for BGM or SFX with trackId
+            const hasBgm = spec.bgm?.trackId && spec.bgm.action === 'start';
+            const hasSfx = spec.soundEffects?.some((s: any) => s.trackId);
+            return hasBgm || hasSfx;
+        } catch {
+            return false;
+        }
+    }).length;
 
 
 
@@ -378,6 +396,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                         panels={panels}
                         generatedCount={generatedCount}
                         panelsWithAudio={panelsWithAudio}
+                        panelsWithSfx={panelsWithSfx}
                         panelsWithVideo={panelsWithVideo}
                         isGenerating={isGenerating}
                         currentGeneratingPanelOrder={currentGeneratingPanelOrder}
@@ -500,6 +519,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                         isRegeneratingImage={regeneratingPanel === selectedPanel?.id}
                                         onDeletePanel={handleDeletePanel}
                                         isDeletingPanel={deletingPanel === selectedPanel?.id}
+
                                     />
                                 </div>
 

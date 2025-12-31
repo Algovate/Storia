@@ -7,6 +7,7 @@ import { z } from "zod";
 
 const generateSoundDesignSchema = z.object({
     panelId: z.string().optional(),
+    panelIds: z.array(z.string()).optional(), // Support batch selection
     generateBGM: z.boolean().optional().default(true),
     generateSFX: z.boolean().optional().default(true), // SFX generation as fallback when library doesn't have the sound effect
 });
@@ -39,7 +40,7 @@ export async function POST(
     try {
         const projectId = await getProjectId(params);
         const body = await request.json();
-        const { panelId, generateBGM, generateSFX } = generateSoundDesignSchema.parse(body);
+        const { panelId, panelIds, generateBGM, generateSFX } = generateSoundDesignSchema.parse(body);
 
         const apiKey = process.env.SUNO_API_KEY;
         if (!apiKey) {
@@ -73,10 +74,11 @@ export async function POST(
             });
         }
 
-        // Otherwise, generate for all panels in the project
+        // Otherwise, generate for all panels in the project (or filtered list)
         const result = await generateBatchFromProject(projectId, apiKey, {
             generateBGM,
             generateSFX,
+            panelIds,
         });
 
         return successResponse({

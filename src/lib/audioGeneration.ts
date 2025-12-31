@@ -38,6 +38,7 @@ export interface GenerateSpeechResult {
     paddedDuration: number | null;
     textToSpeak: string | null;
     isNarration: boolean;
+    voiceId?: string;
 }
 
 function findCharacterForPanel(
@@ -207,6 +208,7 @@ export async function generatePanelSpeech(
         durationMs: audioDurationMs,
         paddedDuration,
         textToSpeak,
-        isNarration
+        isNarration,
+        voiceId: selectedVoiceConfig.voiceId
     };
 }

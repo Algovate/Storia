@@ -81,6 +81,17 @@ export function PanelPreviewCard({
     const normalizedAspectRatio = aspectRatio?.includes(":") ? aspectRatio.replace(":", "/") : aspectRatio;
     const previewAspectRatio = normalizedAspectRatio || "16/9";
 
+    // Calculate SFX presence
+    const hasSfx = (() => {
+        try {
+            if (!panel?.soundDesignSpec) return false;
+            const spec = typeof panel.soundDesignSpec === 'string' ? JSON.parse(panel.soundDesignSpec) : panel.soundDesignSpec;
+            return (spec.bgm?.trackId && spec.bgm.action === 'start') || spec.soundEffects?.some((s: any) => s.trackId);
+        } catch {
+            return false;
+        }
+    })();
+
     const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
     const handleToolbarPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
@@ -240,6 +251,14 @@ export function PanelPreviewCard({
                     </Badge>
                     <Badge
                         variant="secondary"
+                        className={`border gap-1 hover:text-white ${hasSfx ? "bg-amber-600 text-white border-amber-400/60 hover:bg-amber-600" : "bg-black/80 text-white/70 border-white/20 hover:bg-black/80"}`}
+                        title={hasSfx ? "已生成音效" : "未生成音效"}
+                    >
+                        <Volume2 className="h-3 w-3" />
+                        <span className="text-[10px]">效</span>
+                    </Badge>
+                    <Badge
+                        variant="secondary"
                         className={`border gap-1 hover:text-white ${hasVideo ? "bg-green-600 text-white border-green-400/60 hover:bg-green-600" : "bg-black/80 text-white/70 border-white/20 hover:bg-black/80"}`}
                         title={hasVideo ? "已生成视频" : "未生成视频"}
                     >
@@ -357,6 +376,8 @@ export function PanelPreviewCard({
 
                     <div className="h-4 w-[1px] bg-white/20" />
 
+
+
                     {/* Video Control */}
                     {panel.videoUrl ? (
                         <div className="flex items-center">
@@ -371,13 +392,7 @@ export function PanelPreviewCard({
                             </Button>
                             <div className="h-4 w-[1px] bg-white/20 mx-1" />
 
-                            {/* Indication of current model */}
-                            {selectedGenerationModel.startsWith('volcengine') && (
-                                <div className="flex items-center gap-1 text-[10px] text-white/70 px-2 py-1 bg-white/10 rounded">
-                                    <Sparkles className="h-3 w-3 text-purple-400" />
-                                    <span>AI</span>
-                                </div>
-                            )}
+
 
                             {/* Progress Ring / Percentage for Chain Task */}
                             {generatingVideoPanel === panel.id && generationProgress !== undefined && generationProgress > 0 && (
@@ -422,12 +437,7 @@ export function PanelPreviewCard({
                                 }
                             </Button>
 
-                            {/* Indication if AI Model (optional, or just keep simple) */}
-                            {selectedGenerationModel.startsWith('volcengine') && (
-                                <div className="absolute right-[-24px] top-1/2 -translate-y-1/2">
-                                    <Sparkles className="h-3 w-3 text-purple-400 opacity-70" />
-                                </div>
-                            )}
+
                         </div>
                     )}
 

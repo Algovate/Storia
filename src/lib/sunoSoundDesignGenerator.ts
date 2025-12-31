@@ -150,7 +150,9 @@ export async function generateFromSoundDesignSpec(
     // Generate SFX for each sound effect without trackId (as fallback when library doesn't have it)
     if (spec.soundEffects && Array.isArray(spec.soundEffects)) {
         for (const sfx of spec.soundEffects) {
-            if (sfx.trackId || !sfx.type) continue;
+            // If trackId exists (library file), skip generation.
+            // If neither type nor description exists, we can't generate anything, so skip.
+            if (sfx.trackId || (!sfx.type && !sfx.description)) continue;
 
             const trigger: SoundEffectTrigger = sfx;
             const prompt = buildSFXPrompt(trigger, projectStyle);
@@ -224,13 +226,20 @@ export async function generateBatchFromProject(
     options?: {
         generateBGM?: boolean;
         generateSFX?: boolean; // SFX generation as fallback when library doesn't have the sound effect
+        panelIds?: string[];
     }
 ): Promise<GenerationResult> {
     const opts = { generateBGM: true, generateSFX: true, ...options };
 
+    // Build query
+    const whereClause: any = { projectId };
+    if (opts.panelIds && opts.panelIds.length > 0) {
+        whereClause.id = { in: opts.panelIds };
+    }
+
     // Fetch all panels with their sound design specs
     const panels = await prisma.panel.findMany({
-        where: { projectId },
+        where: whereClause,
         include: {
             scene: {
                 select: {

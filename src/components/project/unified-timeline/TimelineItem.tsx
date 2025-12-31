@@ -144,7 +144,7 @@ export function TimelineItem({
                 )}
 
                 {/* Bottom Compact Meta Row */}
-                <div className="absolute bottom-1 left-1 right-1 flex items-center justify-between gap-1">
+                <div className="absolute bottom-1 left-1 right-1 flex items-end justify-between gap-1">
                     <div className={cn(
                         "px-1 py-0.5 rounded text-[9px] font-bold font-mono shadow-sm backdrop-blur-md transition-colors leading-none",
                         isSelected ? "bg-primary text-primary-foreground" : "bg-black/40 text-white/90"
@@ -152,27 +152,27 @@ export function TimelineItem({
                         #{panel.order + 1}
                     </div>
 
-                    <div className="flex items-center gap-0.5">
+                    <div className="flex flex-col items-center gap-1">
                         {isRejected && (
-                            <div className="px-1 py-0.5 rounded bg-destructive/90 text-[9px] font-bold text-white shadow-sm">
+                            <div className="px-1 py-0.5 rounded bg-destructive/90 text-[9px] font-bold text-white shadow-sm" title="生成失败">
                                 失败
                             </div>
                         )}
                         {isProcessing && (
-                            <div className="h-3.5 w-3.5 rounded-full bg-blue-500/90 flex items-center justify-center shadow-sm animate-pulse border border-white/20">
+                            <div className="h-3.5 w-3.5 rounded-full bg-blue-500/90 flex items-center justify-center shadow-sm animate-pulse border border-white/20" title="正在处理中...">
                                 <Loader2 className="h-2 w-2 text-white animate-spin" />
                             </div>
                         )}
 
                         {(hasAudio || hasVideo) && (
-                            <div className="flex items-center gap-0.5 bg-black/40 backdrop-blur-md rounded-full p-[1px] border border-white/10">
+                            <div className="flex flex-col items-center gap-0.5 bg-black/40 backdrop-blur-md rounded-full p-[1px] border border-white/10">
                                 {hasAudio && (
-                                    <div className="h-3 w-3 rounded-full bg-purple-500/80 flex items-center justify-center">
+                                    <div className="h-3 w-3 rounded-full bg-purple-500/80 flex items-center justify-center" title="已生成配音">
                                         <Music className="h-1.5 w-1.5 text-white" />
                                     </div>
                                 )}
                                 {hasVideo && (
-                                    <div className="h-3 w-3 rounded-full bg-emerald-500/80 flex items-center justify-center">
+                                    <div className="h-3 w-3 rounded-full bg-emerald-500/80 flex items-center justify-center" title="已生成视频">
                                         <Video className="h-1.5 w-1.5 text-white" />
                                     </div>
                                 )}
@@ -180,12 +180,12 @@ export function TimelineItem({
                         )}
 
                         {isCompleted && !isProcessing && (
-                            <div className="h-3.5 w-3.5 rounded-full bg-green-500 flex items-center justify-center shadow-sm border border-white/20">
+                            <div className="h-3.5 w-3.5 rounded-full bg-green-500 flex items-center justify-center shadow-sm border border-white/20" title="已完成">
                                 <Check className="h-2 w-2 text-white" />
                             </div>
                         )}
                         {isRejected && (
-                            <div className="h-3.5 w-3.5 rounded-full bg-destructive flex items-center justify-center shadow-sm border border-white/20">
+                            <div className="h-3.5 w-3.5 rounded-full bg-destructive flex items-center justify-center shadow-sm border border-white/20" title="生成失败">
                                 <XCircle className="h-2 w-2 text-white" />
                             </div>
                         )}

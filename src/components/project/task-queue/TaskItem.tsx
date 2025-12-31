@@ -1,5 +1,5 @@
 import { Badge } from "@/components/ui";
-import { Clock, Video, Download, ExternalLink, Image as ImageIcon, Music } from "lucide-react";
+import { Clock, Video, Download, ExternalLink, Image as ImageIcon, Music, User, Mic, Sparkles, Layers, ListTodo } from "lucide-react";
 import { cn, formatRelativeTime, formatDuration } from "@/lib/utils";
 import type { AsyncTask } from "@/types/task";
 import { statusConfig, typeConfig } from "@/config/task";
@@ -17,6 +17,7 @@ function getResultAction(task: AsyncTask): { label: string; icon: typeof Downloa
         case "IMAGE_GENERATION":
             return { label: "查看图片", icon: ImageIcon, action: 'open' };
         case "AUDIO_GENERATION":
+            return { label: "播放音频", icon: Mic, action: 'open' };
         case "BGM_GENERATION":
         case "SFX_GENERATION":
             return { label: "播放音频", icon: Music, action: 'open' };
@@ -32,6 +33,18 @@ export const TaskItem = ({ task }: { task: AsyncTask }) => {
     const TypeIcon = typeInfo.icon;
     const resultAction = getResultAction(task);
 
+    // Parse metadata safely
+    let metadata: any = {};
+    try {
+        if (typeof task.metadata === 'string') {
+            metadata = JSON.parse(task.metadata);
+        } else if (typeof task.metadata === 'object' && task.metadata !== null) {
+            metadata = task.metadata;
+        }
+    } catch (e) {
+        // ignore parsing error
+    }
+
     return (
         <div className="group grid grid-cols-[auto_1fr_auto] items-center gap-3 py-2 px-3 border-b last:border-0 hover:bg-muted/40 transition-colors">
             {/* Status Icon */}
@@ -45,40 +58,146 @@ export const TaskItem = ({ task }: { task: AsyncTask }) => {
                     <TypeIcon className="h-3 w-3 text-muted-foreground/70" />
                     {typeInfo.label}
                 </span>
+
+                {/* Panel Number */}
                 {task.panel && (
                     <span className="text-muted-foreground flex items-center gap-1 shrink-0">
                         <span className="text-muted-foreground/60">#</span>
                         {task.panel.order + 1}
                     </span>
                 )}
-                {task.model && (
-                    <Badge variant="outline" className="h-4 px-1.5 py-0 text-[9px] text-muted-foreground/80 font-normal border-muted shrink-0">
-                        {task.model.replace('volcengine-', '').replace('local-', '')}
-                    </Badge>
+
+                {/* Video Generation specific details */}
+                {task.type === "VIDEO_GENERATION" && (
+                    <>
+                        {task.model && (
+                            <Badge variant="outline" className="h-4 px-1.5 py-0 text-[9px] text-muted-foreground/80 font-normal border-muted shrink-0">
+                                {task.model.replace('volcengine-', '').replace('local-', '')}
+                            </Badge>
+                        )}
+                        {metadata.batchId && (
+                            <Badge variant="outline" className="h-4 px-1.5 py-0 text-[9px] text-muted-foreground/80 font-normal border-muted shrink-0 gap-1">
+                                <Layers className="h-2 w-2" />
+                                批量
+                            </Badge>
+                        )}
+                    </>
                 )}
-                <span className="min-w-0 text-[10px] text-muted-foreground/80 truncate">
-                    {task.error ? (
-                        <span className="text-red-500" title={task.error}>
-                            {task.error}
-                        </span>
-                    ) : resultAction ? (
-                        <a
-                            href={task.resultUrl!}
-                            download={resultAction.action === 'download' ? true : undefined}
-                            target={resultAction.action === 'open' ? '_blank' : undefined}
-                            rel={resultAction.action === 'open' ? 'noopener noreferrer' : undefined}
-                            className="text-primary hover:underline inline-flex items-center gap-1"
-                            onClick={(e) => e.stopPropagation()}
-                        >
-                            <resultAction.icon className="h-3 w-3" />
-                            {resultAction.label}
-                        </a>
-                    ) : task.panel?.action ? (
-                        <span title={task.panel.action}>{task.panel.action}</span>
-                    ) : (
-                        "-"
-                    )}
-                </span>
+
+                {/* Image Generation specific details */}
+                {(task.type === "PANEL_GENERATION" || task.type === "IMAGE_GENERATION") && metadata.action && (
+                    <span className="truncate text-[10px] text-muted-foreground/70 max-w-[200px]" title={metadata.action}>
+                        {metadata.action}
+                    </span>
+                )}
+
+                {/* SFX/BGM specific details */}
+                {(task.type === "SFX_GENERATION" || task.type === "BGM_GENERATION") && (
+                    <div className="flex items-center gap-2 shrink-0 max-w-[60%]">
+                        {metadata.mood && (
+                            <Badge variant="outline" className="h-4 px-1.5 py-0 text-[9px] font-normal border-muted shrink-0">
+                                {metadata.mood}
+                            </Badge>
+                        )}
+                        {metadata.prompt && (
+                            <span className="truncate text-[10px] text-muted-foreground/60 italic max-w-[150px]" title={metadata.prompt}>
+                                "{metadata.prompt}"
+                            </span>
+                        )}
+                    </div>
+                )}
+
+                {/* AI Analysis specific details */}
+                {task.type === "AI_ANALYSIS" && (
+                    <div className="flex items-center gap-2 shrink-0">
+                        {metadata.scope && (
+                            <Badge variant="outline" className="h-4 px-1.5 py-0 text-[9px] font-normal border-muted shrink-0 capitalize">
+                                {metadata.scope}
+                            </Badge>
+                        )}
+                        {metadata.panelCount && (
+                            <span className="flex items-center gap-1 text-[10px] text-muted-foreground/80">
+                                <ListTodo className="h-3 w-3 opacity-70" />
+                                Analyzing {metadata.panelCount} panels
+                            </span>
+                        )}
+                    </div>
+                )}
+
+                {/* Audio Task Specific Details */}
+                {task.type === "AUDIO_GENERATION" && (
+                    <div className="flex items-center gap-2 shrink-0 max-w-[60%]">
+                        {/* Type: Dialogue vs Narration */}
+                        <Badge variant="outline" className="h-4 px-1.5 py-0 text-[9px] font-normal border-muted shrink-0">
+                            {metadata.isNarration ? "旁白" : "对话"}
+                        </Badge>
+
+                        {/* Voice */}
+                        {metadata.voiceId && (
+                            <span className="flex items-center gap-1 text-[10px] text-muted-foreground/80 shrink-0" title={`Voice: ${metadata.voiceId}`}>
+                                <User className="h-3 w-3 opacity-70" />
+                                <span className="truncate max-w-[80px]">{metadata.voiceId}</span>
+                            </span>
+                        )}
+
+                        {/* Text Preview */}
+                        {metadata.text && (
+                            <span className="truncate text-[10px] text-muted-foreground/60 italic" title={metadata.text}>
+                                "{metadata.text}"
+                            </span>
+                        )}
+                    </div>
+                )}
+
+                {/* Error / Result / Fallback */}
+                {task.type !== "AUDIO_GENERATION" && task.type !== "SFX_GENERATION" && task.type !== "BGM_GENERATION" && task.type !== "PANEL_GENERATION" && task.type !== "IMAGE_GENERATION" && task.type !== "AI_ANALYSIS" && (
+                    <span className="min-w-0 text-[10px] text-muted-foreground/80 truncate">
+                        {task.error ? (
+                            <span className="text-red-500" title={task.error}>
+                                {task.error}
+                            </span>
+                        ) : resultAction ? (
+                            <a
+                                href={task.resultUrl!}
+                                download={resultAction.action === 'download' ? true : undefined}
+                                target={resultAction.action === 'open' ? '_blank' : undefined}
+                                rel={resultAction.action === 'open' ? 'noopener noreferrer' : undefined}
+                                className="text-primary hover:underline inline-flex items-center gap-1"
+                                onClick={(e) => e.stopPropagation()}
+                            >
+                                <resultAction.icon className="h-3 w-3" />
+                                {resultAction.label}
+                            </a>
+                        ) : task.panel?.action ? (
+                            <span title={task.panel.action}>{task.panel.action}</span>
+                        ) : (
+                            "-"
+                        )}
+                    </span>
+                )}
+
+                {/* Fallback for handled types that might have errors or results but we want to show them alongside the custom UI */}
+                {(task.type === "SFX_GENERATION" || task.type === "BGM_GENERATION" || task.type === "PANEL_GENERATION" || task.type === "IMAGE_GENERATION" || task.type === "AI_ANALYSIS") && (
+                    <span className="min-w-0 text-[10px] text-muted-foreground/80 truncate ml-auto mr-auto">
+                        {task.error ? (
+                            <span className="text-red-500" title={task.error}>
+                                {task.error}
+                            </span>
+                        ) : resultAction ? (
+                            <a
+                                href={task.resultUrl!}
+                                download={resultAction.action === 'download' ? true : undefined}
+                                target={resultAction.action === 'open' ? '_blank' : undefined}
+                                rel={resultAction.action === 'open' ? 'noopener noreferrer' : undefined}
+                                className="text-primary hover:underline inline-flex items-center gap-1"
+                                onClick={(e) => e.stopPropagation()}
+                            >
+                                <resultAction.icon className="h-3 w-3" />
+                                {resultAction.label}
+                            </a>
+                        ) : null}
+                    </span>
+                )}
             </div>
 
             {/* Right Side: Time/Duration */}

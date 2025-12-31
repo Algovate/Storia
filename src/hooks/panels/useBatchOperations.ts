@@ -67,7 +67,7 @@ export function useBatchOperations({
     }, [selectedPanelIds.size, panels]);
 
     // Unified batch generation handler
-    const handleBatchGenerate = useCallback(async (type: 'image' | 'audio' | 'video', mode: 'fill' | 'force') => {
+    const handleBatchGenerate = useCallback(async (type: 'image' | 'audio' | 'video' | 'sfx', mode: 'fill' | 'force') => {
         let targetPanels: Panel[] = [];
 
         // Base scope
@@ -99,10 +99,15 @@ export function useBatchOperations({
                     targetPanels = videoCandidates;
                 }
                 break;
+            case 'sfx':
+                const sfxCandidates = scope.filter(p => p.imageUrl);
+                // For SFX, we assume panels with images can generate SFX (based on image prompt/context)
+                targetPanels = sfxCandidates;
+                break;
         }
 
         if (targetPanels.length === 0) {
-            const typeNames = { image: "图片", audio: "音频", video: "视频" };
+            const typeNames = { image: "图片", audio: "配音", video: "视频", sfx: "音效" };
             const actionName = mode === 'fill' ? "生成" : "重新生成";
             toastRef.current.warning(`没有可${actionName}${typeNames[type]}的分镜`);
             return;
@@ -113,18 +118,22 @@ export function useBatchOperations({
             setIsGenerating(true);
         } else {
             setIsBatchOperating(true);
-            setBatchProgress({ current: 0, total: targetPanels.length, type: type === 'audio' ? "音频" : "视频", currentPanelOrder: 0 });
+            let progressType = "";
+            if (type === 'audio') progressType = "配音";
+            if (type === 'video') progressType = "视频";
+            if (type === 'sfx') progressType = "音效";
+            setBatchProgress({ current: 0, total: targetPanels.length, type: progressType, currentPanelOrder: 0 });
         }
 
-        const typeNames = { image: "图片", audio: "音频", video: "视频" };
+        const typeNames = { image: "图片", audio: "配音", video: "视频", sfx: "音效" };
         toastRef.current.info(`开始${mode === 'fill' ? "" : "重新"}生成 ${targetPanels.length} 个分镜${typeNames[type]}...`);
 
         let successCount = 0;
 
-        // For video generation, use batch API to submit all panels at once
+        // For video and audio generation, use batch API to submit all panels at once
         if (type === 'video') {
             const videoModel = project?.videoModel || 'volcengine-seedance';
-            
+
             try {
                 // Batch call: send all panel IDs at once
                 const res = await fetch(`/api/projects/${projectId}/shots/generate`, {
@@ -152,62 +161,97 @@ export function useBatchOperations({
                 console.error("Failed to batch generate videos:", error);
                 toastRef.current.error("批量生成视频时出现错误");
             }
+        } else if (type === 'audio') {
+            // Use batch API for audio generation
+            try {
+                const res = await fetch(`/api/projects/${projectId}/audio/batch`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        panelIds: targetPanels.map(p => p.id),
+                        skipExisting: mode === 'fill', // Skip existing only in 'fill' mode, force regenerate in 'force' mode
+                    }),
+                });
+
+                if (res.ok) {
+                    const data = await res.json();
+                    // Trigger task queue update (batchId indicates tasks were created)
+                    if (data.batchId && setTaskLastUpdate) {
+                        setTaskLastUpdate(Date.now());
+                    }
+                    successCount = data.queued || 0; // Use queued count from API response
+                    const skipped = data.skipped || 0;
+                    if (skipped > 0) {
+                        toastRef.current.info(`已跳过 ${skipped} 个分镜（已有音频或无文本）`);
+                    }
+                } else {
+                    const errorData = await res.json().catch(() => ({ error: "批量生成音频失败" }));
+                    toastRef.current.error(errorData.error || "批量生成音频失败");
+                }
+            } catch (error) {
+                console.error("Failed to batch generate audio:", error);
+                toastRef.current.error("批量生成音频时出现错误");
+            }
+        } else if (type === 'sfx') {
+            try {
+                // Call sound-design/generate endpoint
+                const res = await fetch(`/api/projects/${projectId}/sound-design/generate`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        panelIds: targetPanels.map(p => p.id),
+                        generateBGM: false,
+                        generateSFX: true,
+                    }),
+                });
+
+                if (res.ok) {
+                    const data = await res.json();
+                    if (setTaskLastUpdate) {
+                        setTaskLastUpdate(Date.now());
+                    }
+                    successCount = targetPanels.length; // Approximate, as API returns async tasks
+                    toastRef.current.success(`已提交 ${data.tasks?.length || 0} 个音效生成任务`);
+                } else {
+                    const errorData = await res.json().catch(() => ({ error: "批量生成音效失败" }));
+                    toastRef.current.error(errorData.error || "批量生成音效失败");
+                }
+            } catch (error) {
+                console.error("Failed to batch generate sfx:", error);
+                toastRef.current.error("批量生成音效时出现错误");
+            }
         } else {
-            // For image and audio, process sequentially (as before)
+            // For image, process sequentially (as before)
             for (let i = 0; i < targetPanels.length; i++) {
                 const panel = targetPanels[i];
 
-                if (type !== 'image') {
-                    setBatchProgress({
-                        current: i + 1,
-                        total: targetPanels.length,
-                        type: type === 'audio' ? "音频" : "视频",
-                        currentPanelOrder: panel.order + 1
-                    });
-                } else {
-                    setCurrentGeneratingPanelOrder(panel.order + 1);
-                }
+                setCurrentGeneratingPanelOrder(panel.order + 1);
 
                 try {
-                    let res;
-                    if (type === 'image') {
-                        res = await fetch(`/api/projects/${projectId}/panels/generate`, {
-                            method: "POST",
-                            headers: { "Content-Type": "application/json" },
-                            body: JSON.stringify({ panelId: panel.id }),
-                        });
-                    } else if (type === 'audio') {
-                        res = await fetch(`/api/projects/${projectId}/audio/generate`, {
-                            method: "POST",
-                            headers: { "Content-Type": "application/json" },
-                            body: JSON.stringify({ panelId: panel.id }),
-                        });
-                    }
+                    const res = await fetch(`/api/projects/${projectId}/panels/generate`, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ panelId: panel.id }),
+                    });
 
                     if (res && res.ok) {
-                        if (type === 'image') {
-                            const data = await res.json().catch(() => null);
-                            const result = data?.results?.[0];
+                        const data = await res.json().catch(() => null);
+                        const result = data?.results?.[0];
 
-                            if (result?.panelId === panel.id) {
-                                setPanels((prev) => prev.map((p) => (
-                                    p.id === panel.id
-                                        ? {
-                                            ...p,
-                                            status: result.status ?? p.status,
-                                            imageUrl: result.imageUrl ?? p.imageUrl,
-                                            errorMessage: result.errorMessage ?? p.errorMessage,
-                                        }
-                                        : p
-                                )));
-                            }
-
-                            successCount++;
-                        } else if (type === 'audio') {
-                            const data = await res.json();
-                            setPanels((prev) => prev.map((p) => (p.id === panel.id ? { ...p, audioUrl: data.audioUrl } : p)));
-                            successCount++;
+                        if (result?.panelId === panel.id) {
+                            setPanels((prev) => prev.map((p) => (
+                                p.id === panel.id
+                                    ? {
+                                        ...p,
+                                        status: result.status ?? p.status,
+                                        imageUrl: result.imageUrl ?? p.imageUrl,
+                                        errorMessage: result.errorMessage ?? p.errorMessage,
+                                    }
+                                    : p
+                            )));
                         }
+
+                        successCount++;
                     } else {
                         console.error(`Failed to generate ${type} for panel ${panel.id}`);
                     }
@@ -225,7 +269,11 @@ export function useBatchOperations({
         } else if (type === 'audio') {
             setIsBatchOperating(false);
             setBatchProgress({ current: 0, total: 0, type: "", currentPanelOrder: 0 });
-            toastRef.current.success(`音频生成完成：${successCount}/${targetPanels.length} 成功`);
+            toastRef.current.success(`已提交 ${successCount} 个音频生成任务，请在任务队列中查看进度`);
+        } else if (type === 'sfx') {
+            setIsBatchOperating(false);
+            setBatchProgress({ current: 0, total: 0, type: "", currentPanelOrder: 0 });
+            // Message already shown in main block
         } else {
             setIsGenerating(false);
             setCurrentGeneratingPanelOrder(null);

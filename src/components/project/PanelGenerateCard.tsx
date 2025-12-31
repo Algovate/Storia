@@ -254,7 +254,7 @@ function PanelMediaControls({ panel, onGenerateAudio, onGenerateVideo }: PanelMe
                     ) : (
                         <>
                             <Play className="h-3 w-3 mr-1 text-blue-500" />
-                            播放旁白
+                            播放配音
                         </>
                     )}
                 </Button>
@@ -274,7 +274,7 @@ function PanelMediaControls({ panel, onGenerateAudio, onGenerateVideo }: PanelMe
                     ) : (
                         <>
                             <Mic className="h-3 w-3 mr-1" />
-                            生成旁白
+                            生成配音
                         </>
                     )}
                 </Button>

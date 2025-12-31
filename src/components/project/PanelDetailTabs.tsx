@@ -109,7 +109,7 @@ export function PanelDetailTabs({
         }
     };
 
-    const { generateForProject, isGenerating: isSunoGenerating } = useSunoGeneration({
+    const { generateForProject, generateForPanel, isGenerating: isSunoGenerating } = useSunoGeneration({
         projectId: panel.projectId,
         onSuccess: () => {
             setIsBatchGenerating(false);
@@ -119,12 +119,13 @@ export function PanelDetailTabs({
         },
     });
 
-    const handleBatchGenerate = async () => {
+    const handleAutoGenerate = async () => {
         setIsBatchGenerating(true);
         try {
-            await generateForProject({ generateBGM: true, generateSFX: true });
+            // Only generate for the current panel
+            await generateForPanel(panel.id, { generateBGM: true, generateSFX: true });
         } catch (err) {
-            console.error("Failed to batch generate audio:", err);
+            console.error("Failed to generate audio for panel:", err);
         }
     };
 
@@ -163,6 +164,8 @@ export function PanelDetailTabs({
                                 图像
                                 <span className={cn("h-1.5 w-1.5 rounded-full", hasAudio ? "bg-emerald-500" : "bg-muted-foreground/50")} />
                                 配音
+                                <span className={cn("h-1.5 w-1.5 rounded-full", (soundDesignSpec.bgm?.trackId || soundDesignSpec.soundEffects?.some(s => s.trackId)) ? "bg-emerald-500" : "bg-muted-foreground/50")} />
+                                音效
                                 <span className={cn("h-1.5 w-1.5 rounded-full", hasVideo ? "bg-emerald-500" : "bg-muted-foreground/50")} />
                                 视频
                             </div>
@@ -244,19 +247,7 @@ export function PanelDetailTabs({
                             </div>
                         ) : (
                             <>
-                                <Card className="border-none shadow-none bg-muted/20">
-                                    <CardContent className="p-2.5 flex items-start gap-2">
-                                        <Zap className="h-4 w-4 text-yellow-500 shrink-0 mt-0.5" />
-                                        <div>
-                                            <h4 className="text-sm font-medium mb-1">自动配音</h4>
-                                            <p className="text-xs text-muted-foreground leading-relaxed">
-                                                系统将根据对话内容和角色设定自动生成语音。
-                                                <br />
-                                                <span className="opacity-70">如需调整音色，请前往角色管理页面。</span>
-                                            </p>
-                                        </div>
-                                    </CardContent>
-                                </Card>
+
 
                                 <div className="space-y-2.5">
                                     <div className="flex items-center justify-between">
@@ -270,12 +261,12 @@ export function PanelDetailTabs({
                                             </p>
                                         </div>
                                         <Button
-                                            onClick={handleBatchGenerate}
+                                            onClick={handleAutoGenerate}
                                             disabled={isBatchGenerating || isSunoGenerating}
                                             size="sm"
                                             variant="outline"
                                             className="h-6.5 px-2 text-[11px] gap-1.5"
-                                            title="批量生成所有分镜的 BGM 和 SFX"
+                                            title="自动分析画面内容并生成音效"
                                         >
                                             {isBatchGenerating || isSunoGenerating ? (
                                                 <>
@@ -285,7 +276,7 @@ export function PanelDetailTabs({
                                             ) : (
                                                 <>
                                                     <Zap className="h-2.5 w-2.5" />
-                                                    批量生成
+                                                    自动生成
                                                 </>
                                             )}
                                         </Button>
