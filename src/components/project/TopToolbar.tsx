@@ -2,7 +2,7 @@
 "use client";
 
 import { ToolbarStats, ToolbarActions } from "@/components/project/toolbar";
-import type { Project, Panel } from "@/types/project";
+import type { Project, Panel, BatchProgress } from "@/types/project";
 
 interface TopToolbarProps {
     project: Project | null;
@@ -16,12 +16,7 @@ interface TopToolbarProps {
     isGenerating: boolean;
     currentGeneratingPanelOrder: number | null;
     isBatchOperating: boolean;
-    batchProgress: {
-        current: number;
-        total: number;
-        type: string;
-        currentPanelOrder: number;
-    };
+    batchProgress: BatchProgress;
     isAnalyzingVideo: boolean;
     isExporting: boolean;
 

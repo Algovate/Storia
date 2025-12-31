@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useEffect, use } from "react";
-import { Button, useToast, Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui";
+import { useRouter } from "next/navigation";
+import { Button, useToast, Card, CardHeader, CardTitle, CardDescription, CardContent, ConfirmDialog } from "@/components/ui";
 import { ProjectHeader } from "@/components/project";
 import { Loader2, Save, Settings, Palette, Video, Info, Monitor, Smartphone, Square, RotateCcw, Sparkles, Zap, Volume2, Mic, Play } from "lucide-react";
 import { ASPECT_RATIOS, STYLE_PRESETS } from "@/lib/constants";
@@ -67,12 +68,17 @@ const NARRATOR_VOICES = VOLCENGINE_VOICES.filter(v =>
 
 export default function SettingsPage({ params }: SettingsPageProps) {
     const { id: projectId } = use(params);
+    const router = useRouter();
     const toast = useToast();
 
     const [isLoading, setIsLoading] = useState(true);
     const [isSaving, setIsSaving] = useState(false);
     const [project, setProject] = useState<Project | null>(null);
     const [hasChanges, setHasChanges] = useState(false);
+
+    // Reset Dialog State
+    const [isResetDialogOpen, setIsResetDialogOpen] = useState(false);
+    const [isResetting, setIsResetting] = useState(false);
 
     // Form state
     const [aspectRatio, setAspectRatio] = useState<string>("16:9");
@@ -191,7 +197,30 @@ export default function SettingsPage({ params }: SettingsPageProps) {
         }
     }
 
-    function handleReset() {
+    async function handleResetProject() {
+        setIsResetting(true);
+        try {
+            const res = await fetch(`/api/projects/${projectId}/reset`, {
+                method: "POST",
+            });
+            if (!res.ok) throw new Error("Failed to reset project");
+
+            toast.success("项目已清空");
+            setIsResetDialogOpen(false);
+
+            // Refresh and optionally redirect or reload data
+            router.refresh();
+            // Fetch fresh data to update UI immediately without full reload if possible, 
+            // but refreshing the page is safer to clear all states
+            window.location.reload();
+        } catch {
+            toast.error("清空项目失败");
+        } finally {
+            setIsResetting(false);
+        }
+    }
+
+    function handleDiscardChanges() {
         setAspectRatio(originalValues.aspectRatio);
         setVideoModel(originalValues.videoModel);
         setTtsModel(originalValues.ttsModel);
@@ -621,6 +650,35 @@ export default function SettingsPage({ params }: SettingsPageProps) {
                                     </div>
                                 </CardContent>
                             </Card>
+
+                            {/* Danger Zone */}
+                            <Card className="border-red-200 dark:border-red-900 shadow-sm bg-red-50/50 dark:bg-red-900/10 backdrop-blur-sm">
+                                <CardHeader className="pb-4">
+                                    <div className="flex items-center gap-2">
+                                        <RotateCcw className="h-5 w-5 text-red-600 dark:text-red-400" />
+                                        <CardTitle className="text-lg text-red-600 dark:text-red-400">危险区域</CardTitle>
+                                    </div>
+                                    <CardDescription>执行不可逆的操作</CardDescription>
+                                </CardHeader>
+                                <CardContent className="space-y-4">
+                                    <div className="flex items-center justify-between p-4 bg-background/50 rounded-lg border border-red-200/50 dark:border-red-800/50">
+                                        <div>
+                                            <h4 className="text-sm font-medium text-red-800 dark:text-red-300">清空所有生成数据</h4>
+                                            <p className="text-xs text-red-600/80 dark:text-red-400/80 mt-1 max-w-sm">
+                                                这将删除该项目的所有分镜、角色、音效和视频，并将项目状态重置为初始状态。仅保留项目基本信息和故事内容。
+                                            </p>
+                                        </div>
+                                        <Button
+                                            variant="destructive"
+                                            size="sm"
+                                            onClick={() => setIsResetDialogOpen(true)}
+                                            className="ml-4 shrink-0"
+                                        >
+                                            清空项目
+                                        </Button>
+                                    </div>
+                                </CardContent>
+                            </Card>
                         </div>
 
                         {/* Right Column - Project Info Sidebar */}
@@ -667,7 +725,7 @@ export default function SettingsPage({ params }: SettingsPageProps) {
                                     <Button
                                         variant="outline"
                                         className="w-full justify-start gap-2"
-                                        onClick={handleReset}
+                                        onClick={handleDiscardChanges}
                                         disabled={!hasChanges}
                                     >
                                         <RotateCcw className="h-4 w-4" />
@@ -711,6 +769,18 @@ export default function SettingsPage({ params }: SettingsPageProps) {
                     </Button>
                 </div>
             </div>
+
+            <ConfirmDialog
+                open={isResetDialogOpen}
+                onClose={() => setIsResetDialogOpen(false)}
+                onConfirm={handleResetProject}
+                title="确认清空项目？"
+                message="此操作将永久删除该项目的所有分镜、生成图片、音效和视频数据。项目状态将重置为初始状态。此操作无法撤销。"
+                confirmText="确认清空"
+                cancelText="取消"
+                variant="destructive"
+                isLoading={isResetting}
+            />
         </div>
     );
 }

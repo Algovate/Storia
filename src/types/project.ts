@@ -261,3 +261,10 @@ export interface PanelData {
         mood?: string;
     };
 }
+
+export interface BatchProgress {
+    current: number;
+    total: number;
+    type: string;
+    currentPanelOrder: number;
+}

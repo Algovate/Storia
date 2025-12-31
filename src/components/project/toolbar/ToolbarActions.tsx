@@ -8,9 +8,9 @@ import {
     Volume2, Mic
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import type { Project } from "@/types/project";
+import type { Project, BatchProgress } from "@/types/project";
 
-interface ToolbarActionsProps {
+export interface ToolbarActionsProps {
     project: Project | null;
     panelsCount: number;
 
@@ -26,7 +26,7 @@ interface ToolbarActionsProps {
     isBatchMode: boolean;
     selectedPanelIds: Set<string>;
     isBatchOperating: boolean;
-    batchProgress: { current: number; total: number; type: string; currentPanelOrder: number };
+    batchProgress: BatchProgress;
 
     // Handlers
     onToggleBatchMode: () => void;

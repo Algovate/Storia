@@ -4,7 +4,7 @@ import { Image as ImageIcon, Mic, Volume2, Video } from "lucide-react";
 import type { Project, Panel } from "@/types/project";
 import { STYLE_PRESETS } from "@/lib/constants";
 
-interface ToolbarStatsProps {
+export interface ToolbarStatsProps {
     project: Project | null;
     panels: Panel[];
     generatedCount: number;
