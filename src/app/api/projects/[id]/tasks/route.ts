@@ -135,6 +135,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         // Handle queued video generation tasks (internal queue)
         // Process up to 5 tasks concurrently to improve throughput
         // This ensures batch operations start processing quickly
+        // Filter out tasks whose panel dependencies are not yet satisfied
+        const { canProcessVideoTask } = await import("@/lib/taskHandlers/videoQueue");
+
         const queuedVideoTasks = await prisma.asyncTask.findMany({
             where: {
                 projectId,
@@ -144,10 +147,19 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
                 panelId: { not: null },
             },
             orderBy: { createdAt: "asc" },
-            take: 5,
+            take: 10, // Fetch more since some may be filtered out
         });
 
+        // Filter tasks to only include those with satisfied dependencies
+        const processableTasks = [];
         for (const task of queuedVideoTasks) {
+            if (task.panelId && await canProcessVideoTask(task.panelId)) {
+                processableTasks.push(task);
+                if (processableTasks.length >= 5) break;
+            }
+        }
+
+        for (const task of processableTasks) {
             const result = await handleQueuedVideoTask(task);
             if (result) {
                 updatedCount += result.updated ? 1 : 0;

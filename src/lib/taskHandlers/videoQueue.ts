@@ -26,6 +26,46 @@ type TaskMetadata = {
 
 // Use parseBatchMetadata from batchUtils instead
 
+/**
+ * Check if a video generation task can be processed.
+ * Returns false if the panel has transition effects but the next panel's image is not available.
+ */
+export async function canProcessVideoTask(panelId: string): Promise<boolean> {
+    const panel = await prisma.panel.findUnique({
+        where: { id: panelId },
+        select: {
+            transitionType: true,
+            order: true,
+            projectId: true,
+            endImageUrl: true
+        }
+    });
+
+    if (!panel) return false;
+
+    // If endImageUrl is already set, dependency is satisfied
+    if (panel.endImageUrl) return true;
+
+    // Check if transition effect requires the next panel's image
+    const isTransitionEnabled = ['fade', 'dissolve', 'wipe'].includes(panel.transitionType || 'cut');
+    if (!isTransitionEnabled) return true;
+
+    // Check if next panel has an image
+    const nextPanel = await prisma.panel.findFirst({
+        where: {
+            projectId: panel.projectId,
+            order: panel.order + 1
+        },
+        select: { imageUrl: true }
+    });
+
+    // If there's no next panel (this is the last one), can proceed
+    if (!nextPanel) return true;
+
+    // If next panel has an image, can proceed
+    return !!nextPanel.imageUrl;
+}
+
 function toPanelInput(panel: Panel, model: string, projectConfig?: { enableModelAudio?: boolean }) {
     const soundSpec = panel.soundDesignSpec ? JSON.parse(panel.soundDesignSpec as string) : {};
     const enableModelAudio = soundSpec.enableModelAudio !== undefined
