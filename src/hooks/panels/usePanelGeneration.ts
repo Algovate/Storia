@@ -40,7 +40,9 @@ export function usePanelGeneration({
     // Cleanup on unmount
     useEffect(() => {
         return () => {
-            if (singlePanelPollRef.current) clearInterval(singlePanelPollRef.current);
+            // eslint-disable-next-line react-hooks/exhaustive-deps
+            const pollRef = singlePanelPollRef.current;
+            if (pollRef) clearInterval(pollRef);
         };
     }, []);
 
@@ -168,7 +170,7 @@ export function usePanelGeneration({
         } finally {
             setGeneratingAudioPanel(null);
         }
-    }, [selectedPanel, projectId, setPanels]);
+    }, [selectedPanel, projectId, setPanels, setTaskLastUpdate]);
 
     // Retry all rejected panels
     const handleRetryRejectedPanels = useCallback(async () => {

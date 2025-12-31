@@ -130,7 +130,7 @@ export function useVideoConfig({
     }, [selectedPanel, projectId, setPanels, setTaskLastUpdate]);
 
     // Helper to update sound design spec
-    const updateSoundDesign = async (updater: (prev: SoundDesignSpec) => SoundDesignSpec) => {
+    const updateSoundDesign = useCallback(async (updater: (prev: SoundDesignSpec) => SoundDesignSpec) => {
         if (!selectedPanel) return;
 
         const currentSpec = parseSoundDesignSpec(selectedPanel.soundDesignSpec) || {};
@@ -175,7 +175,7 @@ export function useVideoConfig({
             toastRef.current.error("保存失败");
             // Revert optimistic update (optional, but good practice - simplified here for brevity)
         }
-    };
+    }, [selectedPanel, projectId, setPanels]);
 
     // Handle video config change
     const handleVideoConfigChange = useCallback(async (field: string, value: string | number | boolean) => {
@@ -256,7 +256,7 @@ export function useVideoConfig({
         } catch (error) {
             console.error("Failed to save video config:", error);
         }
-    }, [selectedPanel, projectId, setPanels]);
+    }, [selectedPanel, projectId, setPanels, updateSoundDesign]);
 
     // Smart video adjust
     const handleSmartVideoAdjust = useCallback(async () => {

@@ -1,8 +1,6 @@
 import { NextRequest } from "next/server";
 import prisma from "@/lib/db";
 import { getProjectId, handleApiError, successResponse, notFoundResponse } from "@/lib/apiUtils";
-import { parseSoundDesignSpec } from "@/lib/soundDesign";
-import { emitTaskComplete, emitTaskUpdate } from "@/lib/socket";
 import { AsyncTaskStatus, AsyncTaskType } from "@prisma/client";
 
 import { z } from "zod";
@@ -24,20 +22,6 @@ interface BatchQueueResult {
     panelOrder: number;
     queued: boolean;
     reason?: string;
-}
-
-// =============================================================================
-// Helper Functions
-// =============================================================================
-
-function needsSfxOrBgm(soundDesignSpec: string | null): boolean {
-    const spec = parseSoundDesignSpec(soundDesignSpec);
-    if (!spec) return false;
-
-    const needsBgm = !!spec.bgm && spec.bgm.action === "start" && !spec.bgm.trackId;
-    const needsSfx = Array.isArray(spec.soundEffects) && spec.soundEffects.some(sfx => !sfx.trackId);
-
-    return needsBgm || needsSfx;
 }
 
 // =============================================================================
@@ -65,8 +49,6 @@ export async function POST(
         const projectId = await getProjectId(params);
         const body = await request.json();
         const { panelIds, skipExisting } = batchGenerateSchema.parse(body);
-
-        const apiKey = process.env.SUNO_API_KEY;
 
         // Fetch project with panels
         const project = await prisma.project.findUnique({

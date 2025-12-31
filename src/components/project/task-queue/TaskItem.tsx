@@ -101,7 +101,7 @@ export const TaskItem = ({ task }: { task: AsyncTask }) => {
                         )}
                         {metadata.prompt && (
                             <span className="truncate text-[10px] text-muted-foreground/60 italic max-w-[150px]" title={metadata.prompt}>
-                                "{metadata.prompt}"
+                                &quot;{metadata.prompt}&quot;
                             </span>
                         )}
                     </div>
@@ -143,7 +143,7 @@ export const TaskItem = ({ task }: { task: AsyncTask }) => {
                         {/* Text Preview */}
                         {metadata.text && (
                             <span className="truncate text-[10px] text-muted-foreground/60 italic" title={metadata.text}>
-                                "{metadata.text}"
+                                &quot;{metadata.text}&quot;
                             </span>
                         )}
                     </div>
