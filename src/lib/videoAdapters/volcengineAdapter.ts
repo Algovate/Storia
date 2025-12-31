@@ -88,13 +88,13 @@ export class VolcengineAdapter implements VideoAdapter {
             // Get model name first to check capabilities
             const modelName = this.getModelName(parameters.model);
             const capabilities = this.getCapabilities();
-            
+
             // Clamp duration to supported range (4-12 seconds for 1-5-pro)
             // Ensure duration is an integer as API expects whole seconds
             let duration = parameters.duration || 5;
             duration = Math.max(capabilities.minDuration, Math.min(capabilities.maxDuration, duration));
             duration = Math.round(duration); // Ensure integer value
-            
+
             // Build prompt text with --dur parameter
             // According to API docs, duration is specified via --dur N in the text prompt
             // Format: "prompt text --dur 5 --fps 24 ..."
@@ -290,17 +290,12 @@ export class VolcengineAdapter implements VideoAdapter {
         // Map our model names to Volcengine model IDs
         switch (model) {
             case 'volcengine-seedance-1-5-pro':
-                return 'doubao-seedance-1-5-pro-251215';  // Latest, supports audio + last_frame
-            case 'volcengine-seedance-1-0-pro':
-                return 'doubao-seedance-1-0-pro-250528';  // High quality, supports last_frame
+                return 'ep-20251231120504-vds7m';  // Doubao-Seedance-1.5-pro via endpoint
             case 'volcengine-seedance-pro-fast':
-            case 'volcengine-seedance-pro':
                 return 'doubao-seedance-1-0-pro-fast-251015';  // Fast, no last_frame
-            case 'volcengine-seedance-lite':
-                return 'doubao-seedance-1-0-lite-i2v-250428';  // Lite, supports last_frame
             case 'volcengine-seedance':
             default:
-                return 'doubao-seedance-1-5-pro-251215';  // Default to latest
+                return 'ep-20251231120504-vds7m';  // Default to Doubao-Seedance-1.5-pro via endpoint
         }
     }
 
@@ -342,8 +337,5 @@ export class VolcengineAdapter implements VideoAdapter {
 
 registerAdapter('volcengine-seedance', () => new VolcengineAdapter());
 registerAdapter('volcengine-seedance-1-5-pro', () => new VolcengineAdapter());
-registerAdapter('volcengine-seedance-1-0-pro', () => new VolcengineAdapter());
 registerAdapter('volcengine-seedance-pro-fast', () => new VolcengineAdapter());
-registerAdapter('volcengine-seedance-pro', () => new VolcengineAdapter());
-registerAdapter('volcengine-seedance-lite', () => new VolcengineAdapter());
 

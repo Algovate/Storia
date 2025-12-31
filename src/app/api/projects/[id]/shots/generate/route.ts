@@ -16,10 +16,7 @@ const generateShotSchema = z.object({
         'local-ffmpeg',
         'volcengine-seedance',
         'volcengine-seedance-1-5-pro',
-        'volcengine-seedance-1-0-pro',
-        'volcengine-seedance-pro-fast',
-        'volcengine-seedance-pro',
-        'volcengine-seedance-lite'
+        'volcengine-seedance-pro-fast'
     ]).optional(),
     skipInference: z.boolean().optional(),
 }).refine(data => data.panelId || (data.panelIds && data.panelIds.length > 0), {
