@@ -141,12 +141,13 @@ export function useCharacters({ projectId, initialCharacters = [], onUpdate }: U
         }
     }, [projectId, toast]);
 
-    const handleAddCharacter = useCallback(async () => {
+    const handleAddCharacter = useCallback(async (characterName?: string) => {
+        const name = characterName?.trim() || "新角色";
         try {
             const res = await fetch(`/api/projects/${projectId}/characters`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ name: "新角色" }),
+                body: JSON.stringify({ name }),
             });
 
             if (!res.ok) {
@@ -159,12 +160,12 @@ export function useCharacters({ projectId, initialCharacters = [], onUpdate }: U
             // The backend returns the character object directly (successResponse wraps it in JSON)
             if (newCharacter && newCharacter.id) {
                 setCharacters((prev) => [...prev, newCharacter]);
-                toast.success("已添加新角色");
+                toast.success(`已添加角色「${newCharacter.name}」`);
                 onUpdate?.(); // Trigger external refresh if needed
             } else if (newCharacter.data) {
                 // Fallback if structure changes
                 setCharacters((prev) => [...prev, newCharacter.data]);
-                toast.success("已添加新角色");
+                toast.success(`已添加角色「${newCharacter.data.name}」`);
                 onUpdate?.();
             }
 

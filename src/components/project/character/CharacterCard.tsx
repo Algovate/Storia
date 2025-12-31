@@ -191,9 +191,9 @@ export function CharacterCard({
                         )}
                     </div>
 
-                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                    <div className="flex flex-col gap-1 text-xs text-muted-foreground">
                         {(character.voiceConfig?.voiceId || character.voiceId) && (
-                            <div className="flex items-center gap-1 text-purple-600/80 bg-purple-500/5 px-1.5 py-0.5 rounded-full border border-purple-500/10 shrink-0 whitespace-nowrap">
+                            <div className="flex items-center gap-1 text-purple-600/80 bg-purple-500/5 px-1.5 py-0.5 rounded-full border border-purple-500/10 shrink-0 whitespace-nowrap w-fit">
                                 <Mic className="h-2.5 w-2.5" />
                                 <span className="font-semibold text-[9px]">
                                     {VOICES.find(v => v.id === (character.voiceConfig?.voiceId || character.voiceId))?.name ||
@@ -215,7 +215,7 @@ export function CharacterCard({
                                 </div>
                             </div>
                         )}
-                        <span className="truncate opacity-70 text-[11px]">
+                        <span className="line-clamp-2 opacity-70 text-[11px] leading-snug">
                             {character.description || "未提供描述"}
                         </span>
                     </div>
@@ -390,5 +390,4 @@ export function CharacterCard({
         </div>
     );
 }
-
 

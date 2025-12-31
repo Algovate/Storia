@@ -159,7 +159,7 @@ function SceneCard({
                             </Badge>
                         )}
                     </div>
-                    <p className="text-xs text-muted-foreground line-clamp-1 mt-0.5">
+                    <p className="text-xs text-muted-foreground line-clamp-2 mt-0.5 leading-snug">
                         {scene.description}
                     </p>
                 </div>

@@ -27,3 +27,4 @@ export { saveImageToFile, generateThumbnail } from "./imageOperations";
 export * from "./ai/storyEngine";
 export * from "./ai/imageGenerator";
 export * from "./ai/visionAnalysis";
+export * from "./ai/analyzeCharacter";
