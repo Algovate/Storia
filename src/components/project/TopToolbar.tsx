@@ -79,7 +79,7 @@ export function TopToolbar({
     const progress = getProgressWidth();
 
     return (
-        <div className="relative border-b bg-background/95 backdrop-blur-sm shrink-0 z-10 shadow-sm">
+        <div className="relative border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 shrink-0 z-50 shadow-sm">
             <div className="flex items-center justify-between px-4 py-2 gap-4 h-14">
                 {/* LEFT: Identity & Status */}
                 <ToolbarStats

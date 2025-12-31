@@ -12,11 +12,27 @@ interface HeaderProps {
     onMenuClick?: () => void;
 }
 
+export interface NavItem {
+    label: string;
+    href: string;
+}
+
+interface HeaderProps {
+    showNewProject?: boolean;
+    projectName?: string;
+    projectStatus?: string;
+    onMenuClick?: () => void;
+    navItems?: NavItem[];
+    rightContent?: React.ReactNode;
+}
+
 export function Header({
     showNewProject = true,
     projectName,
     projectStatus,
-    onMenuClick
+    onMenuClick,
+    navItems,
+    rightContent
 }: HeaderProps) {
     const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -39,12 +55,24 @@ export function Header({
                         </Link>
 
                         <div className="hidden md:flex items-center ml-6 gap-6">
-                            <Link
-                                href="/library/sfx"
-                                className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
-                            >
-                                素材库
-                            </Link>
+                            {navItems ? (
+                                navItems.map((item) => (
+                                    <Link
+                                        key={item.href}
+                                        href={item.href}
+                                        className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+                                    >
+                                        {item.label}
+                                    </Link>
+                                ))
+                            ) : (
+                                <Link
+                                    href="/library/sfx"
+                                    className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+                                >
+                                    素材库
+                                </Link>
+                            )}
                         </div>
 
                         {/* Project context divider */}
@@ -67,24 +95,30 @@ export function Header({
 
                     {/* Right: Actions */}
                     <div className="flex items-center gap-3">
-                        {showNewProject && (
-                            <Link href="/projects/new">
-                                <Button size="sm" className="hidden sm:flex">
-                                    <Plus className="mr-2 h-4 w-4" />
-                                    新建项目
-                                </Button>
-                            </Link>
-                        )}
+                        {rightContent ? (
+                            rightContent
+                        ) : (
+                            <>
+                                {showNewProject && (
+                                    <Link href="/projects/new">
+                                        <Button size="sm" className="hidden sm:flex">
+                                            <Plus className="mr-2 h-4 w-4" />
+                                            新建项目
+                                        </Button>
+                                    </Link>
+                                )}
 
-                        {onMenuClick && (
-                            <Button
-                                variant="ghost"
-                                size="icon"
-                                onClick={onMenuClick}
-                                className="hidden sm:flex"
-                            >
-                                <Settings className="h-4 w-4" />
-                            </Button>
+                                {onMenuClick && (
+                                    <Button
+                                        variant="ghost"
+                                        size="icon"
+                                        onClick={onMenuClick}
+                                        className="hidden sm:flex"
+                                    >
+                                        <Settings className="h-4 w-4" />
+                                    </Button>
+                                )}
+                            </>
                         )}
 
                         {/* Mobile menu button */}
@@ -106,8 +140,16 @@ export function Header({
                 {/* Mobile menu */}
                 {mobileMenuOpen && (
                     <div className="border-t py-4 sm:hidden">
-                        {showNewProject && (
-                            <Link href="/projects/new" className="block">
+                        {navItems && navItems.map((item) => (
+                            <Link key={item.href} href={item.href} className="block py-2">
+                                <div className="text-sm font-medium text-muted-foreground hover:text-foreground">
+                                    {item.label}
+                                </div>
+                            </Link>
+                        ))}
+
+                        {!rightContent && showNewProject && (
+                            <Link href="/projects/new" className="block mt-2">
                                 <Button variant="outline" className="w-full justify-start">
                                     <Plus className="mr-2 h-4 w-4" />
                                     新建项目
