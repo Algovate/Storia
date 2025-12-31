@@ -90,10 +90,10 @@ export const ASPECT_RATIOS = [
 export type AspectRatioValue = typeof ASPECT_RATIOS[number]["value"];
 
 export const STYLE_PRESETS = [
-    { label: "日式黑白", value: "Japanese Manga, Clean Lines", color: "#1a1a1a" },
-    { label: "电影质感", value: "Cinematic, Dramatic Lighting", color: "#4a3728" },
-    { label: "水彩风格", value: "Watercolor, Soft Colors", color: "#7eb8c9" },
-    { label: "美漫风格", value: "American Comic, Bold Colors", color: "#e63946" },
-    { label: "赛博朋克", value: "Cyberpunk, Neon Glow", color: "#ff00ff" },
-    { label: "复古动画", value: "80s Anime, Cel Shaded", color: "#f4a261" },
+    { label: "日式黑白", value: "Japanese Manga, Clean Lines, Monochrome", color: "#1a1a1a" },
+    { label: "电影质感", value: "Cinematic, Dramatic Lighting, Movie Still", color: "#4a3728" },
+    { label: "水彩风格", value: "Watercolor, Soft Colors, Artistic", color: "#7eb8c9" },
+    { label: "美漫风格", value: "American Comic, Bold Colors, Superhero Style", color: "#e63946" },
+    { label: "赛博朋克", value: "Cyberpunk, Neon Glow, Futuristic", color: "#ff00ff" },
+    { label: "复古动画", value: "80s Anime, Cel Shaded, Retro", color: "#f4a261" },
 ] as const;

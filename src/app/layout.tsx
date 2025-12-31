@@ -9,9 +9,9 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-    title: "Storia - Consistent Comic Generation",
-    description: "Transform your stories into consistent, beautiful comics with AI",
-    keywords: ["comic", "manga", "AI", "generation", "storytelling"],
+    title: "故事工坊 - AI 漫画创作助手",
+    description: "使用 AI 打造角色一致、画面精美的漫画故事",
+    keywords: ["comic", "manga", "AI", "generation", "storytelling", "漫画", "创作"],
 };
 
 export default function RootLayout({
