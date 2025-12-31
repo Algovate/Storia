@@ -6,7 +6,14 @@ import Link from "next/link";
 import { Button, Input, Textarea, Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui";
 import { Header, PageContainer, PageHeader, Breadcrumb } from "@/components/layout";
 import { STYLE_PRESETS } from "@/lib/constants";
-import { Sparkles, Loader2, AlertCircle, CheckCircle2, Zap, Volume2, Palette } from "lucide-react";
+import { Sparkles, Loader2, AlertCircle, CheckCircle2, Zap, Volume2, Palette, Clock } from "lucide-react";
+
+// Duration presets
+const DURATION_PRESETS = [
+    { value: 60, label: "短视频", description: "30-60秒，适合社交分享", color: "#10B981" },
+    { value: 180, label: "标准短片", description: "2-3分钟，推荐选择", color: "#6366F1", recommended: true },
+    { value: 300, label: "完整短片", description: "5分钟，详细叙事", color: "#8B5CF6" },
+];
 
 export default function NewProjectPage() {
     const router = useRouter();
@@ -16,17 +23,22 @@ export default function NewProjectPage() {
     const [description, setDescription] = useState("");
     const [ttsModel, setTtsModel] = useState("volcengine");
     const [imageStyle, setImageStyle] = useState("");
+    const [targetDuration, setTargetDuration] = useState(180); // Default 3 minutes
+    const [customDuration, setCustomDuration] = useState("");
+    const [useCustomDuration, setUseCustomDuration] = useState(false);
 
     async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
         e.preventDefault();
         setIsLoading(true);
         setError(null);
 
+        const finalDuration = useCustomDuration ? parseInt(customDuration) || 180 : targetDuration;
+
         try {
             const response = await fetch("/api/projects", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ name, description, ttsModel, imageStyle }),
+                body: JSON.stringify({ name, description, ttsModel, imageStyle, targetDuration: finalDuration }),
             });
 
             if (!response.ok) {
@@ -150,6 +162,75 @@ export default function NewProjectPage() {
                                                         {preset.label}
                                                     </button>
                                                 ))}
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    {/* Target Duration Selector */}
+                                    <div className="space-y-3">
+                                        <label className="text-sm font-medium flex items-center gap-2">
+                                            <Clock className="h-4 w-4" />
+                                            目标视频时长
+                                        </label>
+                                        <div className="space-y-3">
+                                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                                {DURATION_PRESETS.map((preset) => (
+                                                    <div
+                                                        key={preset.value}
+                                                        onClick={() => {
+                                                            setTargetDuration(preset.value);
+                                                            setUseCustomDuration(false);
+                                                        }}
+                                                        className={`cursor-pointer flex flex-col p-3 rounded-xl border-2 text-left transition-all ${!useCustomDuration && targetDuration === preset.value
+                                                                ? "border-primary bg-primary/5"
+                                                                : "border-transparent bg-muted/30 hover:bg-muted/50"
+                                                            }`}
+                                                    >
+                                                        <div className="flex items-center gap-2 mb-1">
+                                                            <span
+                                                                className="w-2 h-2 rounded-full"
+                                                                style={{ backgroundColor: preset.color }}
+                                                            />
+                                                            <span className="font-medium text-sm">{preset.label}</span>
+                                                            {preset.recommended && (
+                                                                <span className="text-[10px] px-1.5 py-0.5 rounded bg-primary/20 text-primary">
+                                                                    推荐
+                                                                </span>
+                                                            )}
+                                                        </div>
+                                                        <p className="text-xs text-muted-foreground">
+                                                            {preset.description}
+                                                        </p>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                            <div className="flex items-center gap-3">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setUseCustomDuration(!useCustomDuration)}
+                                                    className={`text-xs px-3 py-1.5 rounded-full transition-all ${useCustomDuration
+                                                            ? "bg-primary text-primary-foreground"
+                                                            : "bg-muted/50 hover:bg-muted text-muted-foreground"
+                                                        }`}
+                                                >
+                                                    自定义时长
+                                                </button>
+                                                {useCustomDuration && (
+                                                    <div className="flex items-center gap-2">
+                                                        <Input
+                                                            type="number"
+                                                            value={customDuration}
+                                                            onChange={(e) => setCustomDuration(e.target.value)}
+                                                            placeholder="180"
+                                                            min={30}
+                                                            max={600}
+                                                            className="w-24 h-8"
+                                                        />
+                                                        <span className="text-xs text-muted-foreground">
+                                                            秒 (30-600)
+                                                        </span>
+                                                    </div>
+                                                )}
                                             </div>
                                         </div>
                                     </div>

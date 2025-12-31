@@ -45,15 +45,20 @@ export async function POST(
             console.error("Comic mode detection failed:", err);
         }
 
-        // Parse story
+        // Parse story with target duration from project config
         const narrationPreference = (project.narrationPreference === "auto" ||
             project.narrationPreference === "low" ||
             project.narrationPreference === "none")
             ? project.narrationPreference as "auto" | "low" | "none"
             : "auto";
+        const targetDuration = project.targetDuration || 180;
+
         let parsedData;
         try {
-            parsedData = await parseStory(rawText, { narrationPreference });
+            parsedData = await parseStory(rawText, {
+                narrationPreference,
+                targetDuration,
+            });
         } catch (err) {
             console.error("Story parsing failed:", err);
             return errorResponse("故事解析失败，请检查内容后重试", 422);

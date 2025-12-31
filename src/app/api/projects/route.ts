@@ -8,6 +8,7 @@ const createProjectSchema = z.object({
     description: z.string().max(500).optional(),
     ttsModel: z.enum(["volcengine", "gemini"]).optional().default("volcengine"),
     imageStyle: z.string().optional(),
+    targetDuration: z.number().min(30).max(600).optional().default(180), // 30s - 10min, default 3min
 });
 
 // GET /api/projects - List all projects
@@ -40,6 +41,7 @@ export async function POST(request: NextRequest) {
                 description: validatedData.description,
                 ttsModel: validatedData.ttsModel,
                 imageStyle: validatedData.imageStyle,
+                targetDuration: validatedData.targetDuration,
                 videoModel: "volcengine-seedance",
                 videoGenerationConfig: JSON.stringify({ enableModelAudio: true }),
             },

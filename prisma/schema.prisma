@@ -50,6 +50,7 @@ model Project {
   fullMovieUrl      String?       // Pre-generated full movie URL
   bgmConfig         String?       // JSON: ProjectBGMConfig - project-level BGM settings
   videoGenerationConfig String?   // JSON: ProjectVideoGenerationConfig - project-level video settings (e.g. enableModelAudio)
+  targetDuration    Int?      @default(180) // Target video duration in seconds (default 3 min)
   createdAt         DateTime      @default(now())
   updatedAt         DateTime      @updatedAt
 
