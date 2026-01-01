@@ -135,7 +135,7 @@ export function PanelDetailTabs({
     };
 
     // Helper: Check if panel can be manually approved
-    const canManuallyApprove = panel.status === "REJECTED" && hasImage && !!onApprove;
+    const canManuallyApprove = (panel.status === "REJECTED" || panel.status === "FAILED") && hasImage && !!onApprove;
 
     // Parse sound design spec
     const soundDesignSpec = parseSoundDesignSpec(

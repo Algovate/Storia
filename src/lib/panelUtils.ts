@@ -81,9 +81,10 @@ export function validatePanelForManualApproval(panel: Panel): string | null {
         return "Panel is already approved";
     }
 
-    if (panel.status === "FAILED") {
-        return "Cannot approve a panel that failed to generate. Please regenerate the panel first.";
-    }
+    // Constraint removed: Allow approving FAILED panels if they have an image (checked above)
+    // if (panel.status === "FAILED") {
+    //     return "Cannot approve a panel that failed to generate. Please regenerate the panel first.";
+    // }
 
     return null;
 }
