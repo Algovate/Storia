@@ -1,51 +1,7 @@
 import prisma from "@/lib/db";
 import { transformCharacters, voiceIdToVoiceConfig } from "@/lib/characterUtils";
 import { recommendVoicesBatch, VoiceRecommendParams } from "@/lib/voiceRecommender";
-
-// Types based on the parsed data structure
-interface ParsedCharacter {
-    name: string;
-    description: string;
-    appearance: string;
-    clothing: string;
-    colors: string[] | string;
-    gender?: string;
-    ageRange?: string;
-    profession?: string;
-    storyRole?: string;
-    personality?: string;
-}
-
-interface ParsedPanel {
-    action: string;
-    evidenceRefs?: string | string[];
-    shotReason?: string;
-    emotion?: string;
-    cameraType?: string;
-    cameraAngle?: string;
-    rhythmTag?: string;
-    dialogue?: string;
-    narration?: string;
-    charactersOnScreen?: string[];
-    characterConstraints?: any;
-    promptConstraints?: any;
-}
-
-interface ParsedScene {
-    name?: string;
-    description: string;
-    mood?: string;
-    setting?: string;
-    evidenceRefs?: string | string[];
-    evidenceNote?: string;
-    sceneReason?: string;
-    panels: ParsedPanel[];
-}
-
-interface ParsedStoryData {
-    characters: ParsedCharacter[];
-    scenes: ParsedScene[];
-}
+import { ParsedStoryData, ParsedCharacter, ParsedScene } from "@/lib/types/story";
 
 export class StoryService {
     /**
@@ -161,9 +117,6 @@ export class StoryService {
 
         for (let i = 0; i < scenes.length; i++) {
             const sceneData = scenes[i];
-            const sceneEvidenceRefs = Array.isArray(sceneData.evidenceRefs)
-                ? JSON.stringify(sceneData.evidenceRefs)
-                : (typeof sceneData.evidenceRefs === "string" ? JSON.stringify([sceneData.evidenceRefs]) : null);
 
             const scene = await tx.scene.create({
                 data: {
@@ -173,17 +126,13 @@ export class StoryService {
                     description: sceneData.description,
                     mood: sceneData.mood,
                     setting: sceneData.setting,
-                    evidenceRefs: sceneEvidenceRefs,
+                    evidenceRefs: this.serializeList(sceneData.evidenceRefs),
                     evidenceNote: sceneData.evidenceNote || null,
                     sceneReason: sceneData.sceneReason || null,
                 },
             });
 
             for (const panelData of sceneData.panels) {
-                const panelEvidenceRefs = Array.isArray(panelData.evidenceRefs)
-                    ? JSON.stringify(panelData.evidenceRefs)
-                    : (typeof panelData.evidenceRefs === "string" ? JSON.stringify([panelData.evidenceRefs]) : null);
-
                 // Ensure dialogue and narration are mutually exclusive
                 const dialogue = panelData.dialogue || null;
                 const narration = (!dialogue && panelData.narration && narrationPreference !== "none")
@@ -196,7 +145,7 @@ export class StoryService {
                         sceneId: scene.id,
                         order: panelOrder++,
                         action: panelData.action,
-                        evidenceRefs: panelEvidenceRefs,
+                        evidenceRefs: this.serializeList(panelData.evidenceRefs),
                         shotReason: panelData.shotReason || null,
                         emotion: panelData.emotion,
                         cameraType: panelData.cameraType,
@@ -207,9 +156,7 @@ export class StoryService {
                         videoDuration: 5,
                         transitionType: "cut",
                         cameraMotion: "static",
-                        charactersOnScreen: Array.isArray(panelData.charactersOnScreen)
-                            ? JSON.stringify(panelData.charactersOnScreen)
-                            : null,
+                        charactersOnScreen: this.serializeList(panelData.charactersOnScreen),
                         characterConstraints: panelData.characterConstraints
                             ? JSON.stringify(panelData.characterConstraints)
                             : null,
@@ -223,6 +170,16 @@ export class StoryService {
         }
 
         return { sceneCount: scenes.length, panelCount: totalPanels };
+    }
+
+    /**
+     * Helper to serialize string arrays or single strings into JSON
+     */
+    private static serializeList<T>(data: T | T[] | undefined | null): string | null {
+        if (!data) return null;
+        return Array.isArray(data)
+            ? JSON.stringify(data)
+            : (typeof data === "string" ? JSON.stringify([data]) : null);
     }
 
     /**

@@ -1,0 +1,43 @@
+export interface ParsedCharacter {
+    name: string;
+    description: string;
+    appearance: string;
+    clothing: string;
+    colors: string[] | string;
+    gender?: string;
+    ageRange?: string;
+    profession?: string;
+    storyRole?: string;
+    personality?: string;
+}
+
+export interface ParsedPanel {
+    action: string;
+    evidenceRefs?: string | string[];
+    shotReason?: string;
+    emotion?: string;
+    cameraType?: string;
+    cameraAngle?: string;
+    rhythmTag?: string;
+    dialogue?: string;
+    narration?: string;
+    charactersOnScreen?: string[];
+    characterConstraints?: any;
+    promptConstraints?: any;
+}
+
+export interface ParsedScene {
+    name?: string;
+    description: string;
+    mood?: string;
+    setting?: string;
+    evidenceRefs?: string | string[];
+    evidenceNote?: string;
+    sceneReason?: string;
+    panels: ParsedPanel[];
+}
+
+export interface ParsedStoryData {
+    characters: ParsedCharacter[];
+    scenes: ParsedScene[];
+}
