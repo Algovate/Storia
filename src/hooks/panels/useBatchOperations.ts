@@ -68,7 +68,7 @@ export function useBatchOperations({
     }, [selectedPanelIds.size, panels]);
 
     // Unified batch generation handler
-    // Helper: Poll for task completion
+    // Helper: Poll for task completion - returns task object (may be succeeded, failed, or null on timeout)
     const pollTask = useCallback(async (taskId: string): Promise<any> => {
         let attempts = 0;
         const maxAttempts = 120; // 4 minutes (long timeout for generation)
@@ -91,12 +91,10 @@ export function useBatchOperations({
                 console.warn("Polling network error (retrying):", e);
             }
 
-            // Check task status outside try-catch so failures propagate immediately
+            // Check task status - return task object for both success and failure
             if (task) {
-                if (task.status === "SUCCEEDED") return task;
-                if (task.status === "FAILED") {
-                    // This is a permanent failure, don't retry
-                    throw new Error(task.error || "Generation failed");
+                if (task.status === "SUCCEEDED" || task.status === "FAILED") {
+                    return task; // Return task object, let caller handle status
                 }
                 // PENDING or PROCESSING - continue polling
             }
@@ -104,7 +102,7 @@ export function useBatchOperations({
             await new Promise(resolve => setTimeout(resolve, 2000));
             attempts++;
         }
-        throw new Error("Task timeout");
+        return { status: "TIMEOUT", error: "Task timeout" }; // Return timeout as status, not exception
     }, [projectId]);
 
     const handleBatchGenerate = useCallback(async (type: 'image' | 'audio' | 'video' | 'sfx', mode: 'fill' | 'force') => {
@@ -268,6 +266,7 @@ export function useBatchOperations({
                 setCurrentGeneratingPanelOrder(panel.order + 1);
 
                 try {
+                    console.log(`[useBatchOperations] Generating panel ${panel.id}, skipConsistencyCheck = ${skipConsistencyCheck}`);
                     const res = await fetch(`/api/projects/${projectId}/panels/generate`, {
                         method: "POST",
                         headers: { "Content-Type": "application/json" },
@@ -282,33 +281,34 @@ export function useBatchOperations({
                             const taskId = data.results[0].taskId;
                             // Trigger task queue UI refresh
                             if (setTaskLastUpdate) setTaskLastUpdate(Date.now());
-                            await pollTask(taskId);
+                            const task = await pollTask(taskId);
 
-                            // Refresh panel data after success
-                            // Since we don't get the full result from pollTask easily without complex type, 
-                            // let's fetch the specific panel or just update status if we assume success.
-                            // Better: fetch the panel from DB or endpoint.
-                            // Actually, pollTask returns the task object which includes resultUrl in my implementation above.
-                            // But simpler is to assume success means it's in DB, we can manually flip state or re-fetch panels.
-                            // Let's manually flip state to APPROVED to be responsive, or re-fetch.
-                            // Re-fetching one panel isn't easy with setPanels unless we know usage.
-                            // `data.results` from API might contain initial info.
-
-                            // Let's retry fetching the single panel to get fresh data
-                            // Note: There isn't a GET /api/projects/:id/panels/:panelId endpoint standard here, usually just GET /panels.
-                            // We can assume success and set status APPROVED.
-
-                            setPanels((prev) => prev.map((p) => (
-                                p.id === panel.id
-                                    ? {
-                                        ...p,
-                                        status: "APPROVED",
-                                        // resultUrl might be in task, but let's blindly update for now or fetch list later
-                                        // Ideally we should refetch all panels after batch is done, or periodically.
-                                        // But to keep UI consistently updating:
-                                    }
-                                    : p
-                            )));
+                            // Handle task result based on status
+                            if (task.status === "SUCCEEDED") {
+                                setPanels((prev) => prev.map((p) => (
+                                    p.id === panel.id
+                                        ? {
+                                            ...p,
+                                            status: "APPROVED",
+                                            imageUrl: task.resultUrl ?? p.imageUrl,
+                                        }
+                                        : p
+                                )));
+                                successCount++;
+                            } else {
+                                // FAILED or TIMEOUT - quality check rejection is expected, not an error
+                                console.log(`Panel ${panel.id} generation result: ${task.status} - ${task.error || 'No details'}`);
+                                setPanels((prev) => prev.map((p) => (
+                                    p.id === panel.id
+                                        ? {
+                                            ...p,
+                                            status: task.status === "TIMEOUT" ? "FAILED" : "REJECTED",
+                                            errorMessage: task.error,
+                                            imageUrl: task.resultUrl ?? p.imageUrl, // Keep rejected image
+                                        }
+                                        : p
+                                )));
+                            }
                         } else {
                             // Synchronous fallback (if any, though we removed it)
                             const result = data?.results?.[0];
@@ -324,18 +324,18 @@ export function useBatchOperations({
                                         : p
                                 )));
                             }
+                            successCount++;
                         }
-
-                        successCount++;
                     } else {
-                        console.error(`Failed to generate ${type} for panel ${panel.id}`);
+                        console.warn(`API request failed for panel ${panel.id}`);
                         // Mark as failed in UI
                         setPanels((prev) => prev.map((p) => (
                             p.id === panel.id ? { ...p, status: "FAILED" } : p
                         )));
                     }
                 } catch (error) {
-                    console.error(`Failed to generate ${type} for panel ${panel.id}:`, error);
+                    // Only catches network errors, not quality check failures
+                    console.warn(`Network error generating panel ${panel.id}:`, error);
                     setPanels((prev) => prev.map((p) => (
                         p.id === panel.id ? { ...p, status: "FAILED" } : p
                     )));

@@ -70,6 +70,7 @@ export async function handleQueuedPanelTask(task: AsyncTask) {
             try {
                 const metadata = typeof task.metadata === 'string' ? JSON.parse(task.metadata) : task.metadata;
                 skipConsistencyCheck = metadata.skipConsistencyCheck === true;
+                console.log(`[panelQueue] Task ${task.id}: skipConsistencyCheck = ${skipConsistencyCheck}, metadata =`, metadata);
             } catch {
                 // Ignore parse error, default to false
             }
