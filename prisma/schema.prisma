@@ -184,6 +184,7 @@ model Panel {
   
   // ShotSpec Layer (PRD 0.8 - 生产指令)
   endImageUrl     String?     // End frame image URL (for keyframe constraint)
+  useEndFrame     Boolean     @default(false) // AI recommendation: whether to use end frame
   motionPrompt    String?     // AI-derived motion/action description
   negativePrompt  String?     // Negative prompt for video generation
   shotSpecJson    String?     // Full ShotSpec JSON for export/import

@@ -122,6 +122,7 @@ export async function PATCH(
                 subtitleInTime?: number | null;
                 subtitleOutTime?: number | null;
                 soundDesignSpec?: string;
+                useEndFrame?: boolean;
             } = {};
 
             // Update video parameters
@@ -204,6 +205,11 @@ export async function PATCH(
                         updateData.soundDesignSpec = serialized;
                     }
                 }
+            }
+
+            // Update useEndFrame if provided
+            if (config.useEndFrame !== undefined) {
+                updateData.useEndFrame = config.useEndFrame;
             }
 
             if (Object.keys(updateData).length > 0) {
