@@ -1,5 +1,6 @@
 import { useState, useCallback, useRef, useEffect } from "react";
 import type { Panel, Project } from "@/types/project";
+import type { TaskUpdatePayload } from "@/types/socket";
 import { isSpeakableText } from "@/lib/ttsUtils";
 
 interface VideoConfig {
@@ -47,6 +48,17 @@ export function useBatchOperations({
         toastRef.current = toast;
     }, [toast]);
 
+    // Pending tasks registry for WebSocket-based completion
+    const pendingTasksRef = useRef<Map<string, (payload: TaskUpdatePayload) => void>>(new Map());
+
+    // Callback to handle task updates from WebSocket
+    const handleTaskUpdate = useCallback((payload: TaskUpdatePayload) => {
+        const resolver = pendingTasksRef.current.get(payload.taskId);
+        if (resolver) {
+            resolver(payload);
+        }
+    }, []);
+
     // Toggle batch mode
     const toggleBatchMode = useCallback(() => {
         if (!isBatchMode) {
@@ -68,41 +80,27 @@ export function useBatchOperations({
     }, [selectedPanelIds.size, panels]);
 
     // Unified batch generation handler
-    // Helper: Poll for task completion - returns task object (may be succeeded, failed, or null on timeout)
-    const pollTask = useCallback(async (taskId: string): Promise<any> => {
-        let attempts = 0;
-        const maxAttempts = 120; // 4 minutes (long timeout for generation)
+    // Helper: Wait for task completion via WebSocket events
+    const waitForTask = useCallback((taskId: string): Promise<TaskUpdatePayload> => {
+        return new Promise((resolve) => {
+            // Timeout fallback (4 minutes)
+            const timeout = setTimeout(() => {
+                pendingTasksRef.current.delete(taskId);
+                resolve({ taskId, projectId, status: "TIMEOUT", error: "Task timeout" });
+            }, 240000);
 
-        while (attempts < maxAttempts) {
-            let task = null;
-
-            try {
-                // Trigger processing
-                await fetch(`/api/projects/${projectId}/tasks`, { method: "POST" }).catch(e => console.warn("Trigger poll failed", e));
-
-                // Check status
-                const res = await fetch(`/api/projects/${projectId}/tasks?type=PANEL_GENERATION`, { method: "GET" });
-                if (res.ok) {
-                    const data = await res.json();
-                    task = data.tasks?.find((t: any) => t.id === taskId);
+            // Register resolver
+            pendingTasksRef.current.set(taskId, (payload) => {
+                if (payload.status === "SUCCEEDED" || payload.status === "FAILED") {
+                    clearTimeout(timeout);
+                    pendingTasksRef.current.delete(taskId);
+                    resolve(payload);
                 }
-            } catch (e) {
-                // Network errors are retryable
-                console.warn("Polling network error (retrying):", e);
-            }
+            });
 
-            // Check task status - return task object for both success and failure
-            if (task) {
-                if (task.status === "SUCCEEDED" || task.status === "FAILED") {
-                    return task; // Return task object, let caller handle status
-                }
-                // PENDING or PROCESSING - continue polling
-            }
-
-            await new Promise(resolve => setTimeout(resolve, 2000));
-            attempts++;
-        }
-        return { status: "TIMEOUT", error: "Task timeout" }; // Return timeout as status, not exception
+            // Also trigger initial processing (fire and forget)
+            fetch(`/api/projects/${projectId}/tasks`, { method: "POST" }).catch(() => { });
+        });
     }, [projectId]);
 
     const handleBatchGenerate = useCallback(async (type: 'image' | 'audio' | 'video' | 'sfx', mode: 'fill' | 'force') => {
@@ -281,7 +279,7 @@ export function useBatchOperations({
                             const taskId = data.results[0].taskId;
                             // Trigger task queue UI refresh
                             if (setTaskLastUpdate) setTaskLastUpdate(Date.now());
-                            const task = await pollTask(taskId);
+                            const task = await waitForTask(taskId);
 
                             // Handle task result based on status
                             if (task.status === "SUCCEEDED") {
@@ -379,5 +377,6 @@ export function useBatchOperations({
         toggleBatchMode,
         toggleSelectAll,
         handleBatchGenerate,
+        handleTaskUpdate, // For WebSocket integration
     };
 }

@@ -141,6 +141,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
         handleBatchGenerate,
         skipConsistencyCheck,
         setSkipConsistencyCheck,
+        handleTaskUpdate: onBatchTaskUpdate, // For WebSocket-based task completion
     } = useBatchOperations({
         projectId,
         project,
@@ -252,13 +253,16 @@ export default function PanelsPage({ params }: PanelsPageProps) {
     }, [isGenerating]);
 
     const handleTaskUpdate = useCallback((payload: TaskUpdatePayload) => {
+        // Update progress map for UI
         if (payload.panelId && payload.progress !== undefined) {
             setTaskProgressMap(prev => ({
                 ...prev,
                 [payload.panelId!]: payload.progress!
             }));
         }
-    }, []);
+        // Forward to useBatchOperations for task completion
+        onBatchTaskUpdate(payload);
+    }, [onBatchTaskUpdate]);
 
     const handleBatchProgress = useCallback((payload: BatchProgressPayload) => {
         setBatchProgress({
