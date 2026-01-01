@@ -36,14 +36,18 @@ export async function POST(
         }
 
         // Detect comic mode
-        let detectedComicMode = "normal";
-        try {
-            const modeDetection = await detectComicMode(rawText);
-            detectedComicMode = modeDetection.mode;
-            console.log(`Comic mode: ${detectedComicMode} (${modeDetection.confidence})`);
-        } catch (err) {
-            console.error("Comic mode detection failed:", err);
-        }
+        console.time("story-parse-total");
+
+        // Prepare promises for parallel execution
+        const comicModePromise = detectComicMode(rawText)
+            .then(result => {
+                console.log(`Comic mode: ${result.mode} (${result.confidence})`);
+                return result.mode;
+            })
+            .catch(err => {
+                console.error("Comic mode detection failed:", err);
+                return "normal"; // Fallback
+            });
 
         // Parse story with target duration from project config
         const narrationPreference = (project.narrationPreference === "auto" ||
@@ -53,14 +57,23 @@ export async function POST(
             : "auto";
         const targetDuration = project.targetDuration || 180;
 
-        let parsedData;
-        try {
-            parsedData = await parseStory(rawText, {
-                narrationPreference,
-                targetDuration,
-            });
-        } catch (err) {
+        const parseStoryPromise = parseStory(rawText, {
+            narrationPreference,
+            targetDuration,
+        }).catch(err => {
             console.error("Story parsing failed:", err);
+            throw err; // Re-throw to be caught by Promise.all or handled below
+        });
+
+        // Execute in parallel
+        console.time("ai-parallel-tasks");
+        const [detectedComicMode, parsedData] = await Promise.all([
+            comicModePromise,
+            parseStoryPromise
+        ]);
+        console.timeEnd("ai-parallel-tasks");
+
+        if (!parsedData) {
             return errorResponse("故事解析失败，请检查内容后重试", 422);
         }
 
@@ -225,6 +238,7 @@ export async function POST(
             message: `成功解析 ${parsedData.scenes.length} 个场景，${panelOrder} 个分镜`,
         });
     } catch (error) {
+        console.timeEnd("story-parse-total");
         return handleApiError(error, "parse story");
     }
 }

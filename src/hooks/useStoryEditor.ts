@@ -55,7 +55,11 @@ export function useStoryEditor({ projectId, initialText = "", onParseSuccess }: 
             onParseSuccess?.(data);
             toast.success("故事解析成功！");
         } catch (err) {
-            toast.error(err instanceof Error ? err.message : "解析故事失败");
+            let message = err instanceof Error ? err.message : "解析故事失败";
+            if (message.includes("Failed to fetch")) {
+                message = "请求超时或网络异常，请重试";
+            }
+            toast.error(message);
         } finally {
             setIsParsing(false);
         }
@@ -100,8 +104,8 @@ export function useStoryEditor({ projectId, initialText = "", onParseSuccess }: 
     const recommendedMin = 500;
     const recommendedMax = 2000;
     const isRecommendedLength = wordCount >= recommendedMin && wordCount <= recommendedMax;
-    const paragraphCount = storyText.trim() 
-        ? storyText.split(/\n\n+/).filter(p => p.trim()).length 
+    const paragraphCount = storyText.trim()
+        ? storyText.split(/\n\n+/).filter(p => p.trim()).length
         : 0;
 
     return {

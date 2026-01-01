@@ -91,7 +91,11 @@ export function useScenes({ projectId, initialScenes = [], onUpdate }: UseScenes
             onUpdate?.();
             toast.success("场景母图生成成功");
         } catch (err) {
-            toast.error(err instanceof Error ? err.message : "生成场景母图失败");
+            let message = err instanceof Error ? err.message : "生成场景母图失败";
+            if (message.includes("Failed to fetch")) {
+                message = "请求超时，请稍后重试";
+            }
+            toast.error(message);
         } finally {
             setGeneratingSceneRef(null);
         }
@@ -151,6 +155,7 @@ export function useScenes({ projectId, initialScenes = [], onUpdate }: UseScenes
                 }
             } catch (e) {
                 console.error(`Failed to generate scene ref for ${scene.id}:`, e);
+                // We don't toast here to avoid spamming, but we could add a status indicator
             }
         }
 

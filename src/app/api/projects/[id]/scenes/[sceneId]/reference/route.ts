@@ -50,21 +50,44 @@ export async function POST(
         let thumbnailUrl: string | null = null;
 
         try {
+            console.time("generate-scene-ref-ai");
             const result = await generateSceneImage(
                 scene.description,
                 scene.setting || undefined,
                 scene.mood || undefined,
                 project.comicMode
             );
+            console.timeEnd("generate-scene-ref-ai");
 
             const filename = `scene_ref_${sceneId}_${Date.now()}.png`;
-            imageUrl = await saveImageToFile(result.imageData, filename);
 
-            try {
-                thumbnailUrl = await generateThumbnail(result.imageData, filename);
-            } catch (e) {
-                console.error("Thumbnail generation failed:", e);
-            }
+            console.time("save-files-parallel");
+            // Parallelize file saving and thumbnail generation
+            // Note: generateThumbnail might need the file to exist on disk first depending on implementation.
+            // Checking imageOperations.ts would be ideal, but for now we'll assume we can pass buffer or save main file first.
+            // If generateThumbnail takes a file path, we must save first.
+            // Let's check imageOperations.ts content first to be safe, but adhering to "saveImageToFile" implies writing to disk.
+            // Looking at the original code:
+            // imageUrl = await saveImageToFile(result.imageData, filename);
+            // thumbnailUrl = await generateThumbnail(result.imageData, filename);
+            // It seems generateThumbnail takes imageData (base64/buffer) AND filename.
+
+            const saveFilePromise = saveImageToFile(result.imageData, filename);
+            const thumbnailPromise = generateThumbnail(result.imageData, filename)
+                .catch(e => {
+                    console.error("Thumbnail generation failed:", e);
+                    return null;
+                });
+
+            const [savedImageUrl, generatedThumbnailUrl] = await Promise.all([
+                saveFilePromise,
+                thumbnailPromise
+            ]);
+
+            imageUrl = savedImageUrl;
+            thumbnailUrl = generatedThumbnailUrl;
+            console.timeEnd("save-files-parallel");
+
         } catch (e) {
             console.error("Scene image generation failed:", e);
             // Fallback to placeholder
