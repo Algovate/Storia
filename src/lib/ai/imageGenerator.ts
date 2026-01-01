@@ -276,21 +276,30 @@ export async function generateEndFrameImage(
         "static": "Static shot. Very subtle movement or change in expression.",
     };
 
+    const motionHint = cameraMotion ? motionPromptMap[cameraMotion] || cameraMotion : "Subtle movement";
+    const changeRequirement = cameraMotion === "static"
+        ? "Keep the same composition but introduce a subtle, noticeable change in pose, expression, lighting, or small object placement."
+        : "Introduce a visible change that reflects the camera movement or action; avoid returning the exact same frame.";
+
     let prompt = `Generate the END FRAME for a motion interpolation.
 Reference Image: Start Frame (Provided)
 Action Context: ${action}
-Camera Movement: ${cameraMotion ? motionPromptMap[cameraMotion] || cameraMotion : "Subtle movement"}
+Camera Movement: ${motionHint}
 
 Character: ${characterDescription}
 
 Requirements:
-- MUST match the Start Frame's style, composition, and character details EXACTLY.
+- Match the Start Frame's style and character details closely, but do not duplicate the image 1:1.
 - Represents the state AFTER the camera movement/action is complete.
+- ${changeRequirement}
 - This image will be used as the last keyframe for video generation.
 - High consistency is critical.`;
 
     if (imageStyle) {
         prompt += `\nStyle: ${imageStyle}`;
+    }
+    if (comicMode) {
+        prompt += `\nMode: ${comicMode}`;
     }
 
     const images = [{ data: startFrameData, mimeType: "image/png" }];
