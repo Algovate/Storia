@@ -1,8 +1,9 @@
 import { Badge, Separator } from "@/components/ui";
 import { ComicModeBadge } from "@/components/project";
-import { Image as ImageIcon, Mic, Volume2, Video } from "lucide-react";
+import { Clock, Image as ImageIcon, Mic, Volume2, Video } from "lucide-react";
 import type { Project, Panel } from "@/types/project";
 import { STYLE_PRESETS } from "@/lib/constants";
+import { calculateProjectTimeline, formatTime, getTotalDuration } from "@/lib/timelineConfig";
 
 export interface ToolbarStatsProps {
     project: Project | null;
@@ -40,6 +41,15 @@ export function ToolbarStats({
     };
 
     const styleLabel = getStyleLabel();
+    const totalDuration = getTotalDuration(
+        calculateProjectTimeline(
+            panels.map((panel) => ({
+                order: panel.order,
+                rhythmTag: panel.rhythmTag,
+                videoDuration: panel.videoDuration ?? null,
+            }))
+        )
+    );
 
     return (
         <div className="flex items-center gap-4 min-w-0">
@@ -70,6 +80,14 @@ export function ToolbarStats({
 
             {panels.length > 0 && (
                 <div className="hidden md:flex items-center gap-2 ml-2">
+                    <Badge
+                        variant="secondary"
+                        className="gap-1 h-6 font-normal bg-muted/50 cursor-help"
+                        title={`预计总时长: ${formatTime(totalDuration)}`}
+                    >
+                        <Clock className="h-3 w-3" />
+                        {formatTime(totalDuration)}
+                    </Badge>
                     <Badge
                         variant="secondary"
                         className="gap-1 h-6 font-normal bg-muted/50 cursor-help"

@@ -556,6 +556,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                         <PanelDetailTabs
                                             panel={selectedPanel}
                                             comicMode={project?.comicMode}
+                                            videoModel={project?.videoModel}
                                             characters={project?.characters || []}
                                             onPanelChange={handlePanelChange}
                                             onSavePanel={handleSavePanel}

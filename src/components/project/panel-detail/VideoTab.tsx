@@ -1,7 +1,7 @@
 import { useState, useRef } from "react";
 import Image from "next/image";
 import { Slider, Separator, Accordion, AccordionItem, AccordionTrigger, AccordionContent, Switch } from "@/components/ui";
-import { Video as VideoIcon, Clock, Wand2, Layers, Upload, X, Loader2, ArrowRight } from "lucide-react";
+import { Video as VideoIcon, Clock, Wand2, Layers, Upload, X, Loader2, ArrowRight, AlertTriangle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Panel } from "@/types/project";
 
@@ -16,6 +16,7 @@ interface VideoConfig {
 interface VideoTabProps {
     panel: Panel;
     videoConfig?: VideoConfig;
+    videoModel?: string | null;
     onVideoConfigChange?: (field: string, value: string | number | boolean) => void;
     onSmartVideoAdjust?: (scope?: "audio" | "video" | "all") => Promise<void>;
     isAnalyzingVideo?: boolean;
@@ -46,6 +47,7 @@ const TRANSITIONS_CONFIG = [
 export function VideoTab({
     panel,
     videoConfig,
+    videoModel,
     onVideoConfigChange,
     onSmartVideoAdjust,
     isAnalyzingVideo = false,
@@ -236,6 +238,17 @@ export function VideoTab({
                         )}
                     </div>
                 </div>
+
+                {/* Warning for unsupported model */}
+                {endFrameUrl && videoModel?.includes("pro-fast") && (
+                    <div className="flex items-start gap-2 p-2 bg-amber-50 rounded-md border border-amber-200 text-amber-700 mt-2">
+                        <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
+                        <div className="text-xs">
+                            <p className="font-medium">当前模型不支持结束帧</p>
+                            <p className="opacity-90">Seedance Pro FAST 模型会忽略结束帧。如需使用，请切换到标准版 Pro 模型。</p>
+                        </div>
+                    </div>
+                )}
             </div>
 
             <Separator />
