@@ -119,11 +119,34 @@ export async function handleQueuedPanelTask(task: AsyncTask) {
 
             return { taskId: task.id, status: "SUCCEEDED", updated: true };
 
-        } else if (result.status === "FAILED") {
-            throw new Error(result.errorMessage || "生成失败");
         } else {
-            // Rejected / Other
-            throw new Error(result.errorMessage || "一致性检测未通过 (已拒绝)");
+            // FAILED or REJECTED
+            // For both cases, if we have an image URL, we should save it to the task so the user can see what was generated
+            const isRejected = result.status === "REJECTED";
+            const errorMessage = result.errorMessage || (isRejected ? "一致性检测未通过 (已拒绝)" : "生成失败");
+
+            await prisma.asyncTask.update({
+                where: { id: task.id },
+                data: {
+                    status: "FAILED", // Task itself failed to produce a valid final result
+                    error: errorMessage,
+                    resultUrl: result.imageUrl, // Save the rejected/failed image
+                    progress: 100
+                }
+            });
+
+            // Also update Panel status so UI reflects it if looking at panel directly
+            // (processSinglePanel already updates the panel, but we emit event here)
+            emitPanelUpdate({
+                panelId: panel.id,
+                projectId: project.id,
+                status: result.status as PanelStatus, // Use actual status (REJECTED/FAILED)
+                errorMessage,
+                imageUrl: result.imageUrl // Emit image URL too
+            });
+
+            // Return as failed but processed
+            return { taskId: task.id, status: "FAILED", error: errorMessage, updated: true };
         }
 
     } catch (e) {

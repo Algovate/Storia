@@ -5,8 +5,12 @@ import type { AsyncTask } from "@/types/task";
 import { statusConfig, typeConfig } from "@/config/task";
 
 // Get result action based on task type
-function getResultAction(task: AsyncTask): { label: string; icon: typeof Download; action: 'download' | 'open' | 'none' } | null {
-    if (task.status !== "SUCCEEDED" || !task.resultUrl) return null;
+function getResultAction(task: AsyncTask): { label: string; icon: typeof Download | typeof ImageIcon; action: 'download' | 'open' | 'none'; isError?: boolean } | null {
+    if (!task.resultUrl) return null;
+
+    // Allow viewing result if URL exists, even if failed (e.g. rejected panels)
+    // checking status !== SUCCEEDED to mark it differently if needed
+    const isError = task.status !== "SUCCEEDED";
 
     switch (task.type) {
         case "VIDEO_STITCH":
@@ -15,7 +19,7 @@ function getResultAction(task: AsyncTask): { label: string; icon: typeof Downloa
             return { label: "查看视频", icon: Video, action: 'open' };
         case "PANEL_GENERATION":
         case "IMAGE_GENERATION":
-            return { label: "查看图片", icon: ImageIcon, action: 'open' };
+            return { label: isError ? "查看生成结果" : "查看图片", icon: ImageIcon, action: 'open', isError };
         case "AUDIO_GENERATION":
             return { label: "播放音频", icon: Mic, action: 'open' };
         case "BGM_GENERATION":
@@ -156,52 +160,59 @@ export const TaskItem = ({ task, onClick }: { task: AsyncTask; onClick?: () => v
                 )}
 
                 {/* Error / Result / Fallback */}
-                {task.type !== "AUDIO_GENERATION" && task.type !== "SFX_GENERATION" && task.type !== "BGM_GENERATION" && task.type !== "PANEL_GENERATION" && task.type !== "IMAGE_GENERATION" && task.type !== "AI_ANALYSIS" && (
-                    <span className="min-w-0 text-[10px] text-muted-foreground/80 truncate">
-                        {task.error ? (
-                            <span className="text-red-500" title={task.error}>
-                                {task.error}
-                            </span>
-                        ) : resultAction ? (
-                            <a
-                                href={task.resultUrl!}
-                                download={resultAction.action === 'download' ? true : undefined}
-                                target={resultAction.action === 'open' ? '_blank' : undefined}
-                                rel={resultAction.action === 'open' ? 'noopener noreferrer' : undefined}
-                                className="text-primary hover:underline inline-flex items-center gap-1"
-                                onClick={(e) => e.stopPropagation()}
-                            >
-                                <resultAction.icon className="h-3 w-3" />
-                                {resultAction.label}
-                            </a>
-                        ) : task.panel?.action ? (
-                            <span title={task.panel.action}>{task.panel.action}</span>
-                        ) : (
-                            "-"
-                        )}
-                    </span>
-                )}
+                <span className="min-w-0 text-[10px] text-muted-foreground/80 truncate flex items-center gap-2">
+                    {task.error && (
+                        <span className="text-red-500 truncate" title={task.error}>
+                            {task.error}
+                        </span>
+                    )}
+                    {resultAction && (
+                        <a
+                            href={task.resultUrl!}
+                            download={resultAction.action === 'download' ? true : undefined}
+                            target={resultAction.action === 'open' ? '_blank' : undefined}
+                            rel={resultAction.action === 'open' ? 'noopener noreferrer' : undefined}
+                            className={cn(
+                                "hover:underline inline-flex items-center gap-1 shrink-0",
+                                resultAction.isError ? "text-amber-600 dark:text-amber-500" : "text-primary"
+                            )}
+                            onClick={(e) => e.stopPropagation()}
+                        >
+                            <resultAction.icon className="h-3 w-3" />
+                            {resultAction.label}
+                        </a>
+                    )}
+                    {!task.error && !resultAction && (task.panel?.action ? (
+                        <span title={task.panel.action}>{task.panel.action}</span>
+                    ) : (
+                        "-"
+                    ))}
+                </span>
 
                 {/* Fallback for handled types that might have errors or results but we want to show them alongside the custom UI */}
                 {(task.type === "SFX_GENERATION" || task.type === "BGM_GENERATION" || task.type === "PANEL_GENERATION" || task.type === "IMAGE_GENERATION" || task.type === "AI_ANALYSIS") && (
-                    <span className="min-w-0 text-[10px] text-muted-foreground/80 truncate ml-auto mr-auto">
-                        {task.error ? (
-                            <span className="text-red-500" title={task.error}>
+                    <span className="min-w-0 text-[10px] text-muted-foreground/80 truncate ml-auto mr-auto flex items-center gap-2">
+                        {task.error && !resultAction && (
+                            <span className="text-red-500 truncate" title={task.error}>
                                 {task.error}
                             </span>
-                        ) : resultAction ? (
+                        )}
+                        {resultAction && (
                             <a
                                 href={task.resultUrl!}
                                 download={resultAction.action === 'download' ? true : undefined}
                                 target={resultAction.action === 'open' ? '_blank' : undefined}
                                 rel={resultAction.action === 'open' ? 'noopener noreferrer' : undefined}
-                                className="text-primary hover:underline inline-flex items-center gap-1"
+                                className={cn(
+                                    "hover:underline inline-flex items-center gap-1 shrink-0",
+                                    resultAction.isError ? "text-amber-600 dark:text-amber-500" : "text-primary"
+                                )}
                                 onClick={(e) => e.stopPropagation()}
                             >
                                 <resultAction.icon className="h-3 w-3" />
                                 {resultAction.label}
                             </a>
-                        ) : null}
+                        )}
                     </span>
                 )}
             </div>
