@@ -193,7 +193,11 @@ function mapIntensityToDescription(intensity?: string): string {
 /**
  * Estimate duration for SFX based on type
  */
-function estimateSFXDuration(type: string, intensity?: string): string {
+function estimateSFXDuration(type: string | undefined, intensity?: string): string {
+    if (!type) {
+        return "1 second";
+    }
+
     // Short effects (impact, click, pop)
     const shortTypes = ["impact", "click", "pop", "bang"];
     if (shortTypes.includes(type.toLowerCase())) {
@@ -254,4 +258,3 @@ export function buildSFXPrompt(
 
     return parts.join(", ");
 }
-

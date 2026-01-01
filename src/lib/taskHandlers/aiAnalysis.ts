@@ -125,8 +125,9 @@ export async function handleAIAnalysisTask(task: AsyncTask) {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const panelsData = await loadPanelDataForAnalysis(project as any, currentBatchPanels as any[]);
 
-        // Run Analysis (reusing logic from original route, extracted to helper)
-        const newConfigs = await performBatchAnalysis(panelsData, scope, projectId);
+        // Run Analysis with project's target duration context
+        const targetDuration = project.targetDuration || 180;
+        const newConfigs = await performBatchAnalysis(panelsData, scope, projectId, targetDuration);
 
         // Update Metadata
         const nextIndex = lastProcessedIndex + currentBatchPanels.length;

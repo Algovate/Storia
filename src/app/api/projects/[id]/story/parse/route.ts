@@ -187,14 +187,14 @@ export async function POST(
                         action: panelData.action,
                         emotion: panelData.emotion,
                         cameraType: panelData.cameraType,
-                        cameraAngle: panelData.cameraAngle || "eye-level",
-                        rhythmTag: panelData.rhythmTag || "normal",
+                        // Video parameters - use defaults, AI Director will optimize later
+                        cameraAngle: "eye-level",
+                        rhythmTag: "normal",
                         dialogue,
                         narration,
-                        // New AI-generated fields
-                        videoDuration: panelData.videoDuration || 5,
-                        transitionType: panelData.transitionType || "cut",
-                        cameraMotion: panelData.cameraMotion || "static",
+                        videoDuration: 5,        // Default 5 seconds, AI Director will optimize
+                        transitionType: "cut",   // Default cut, AI Director will optimize
+                        cameraMotion: "static",  // Default static, AI Director will optimize
                     },
                 });
             }

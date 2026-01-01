@@ -85,6 +85,12 @@ export function resolveSFXPath(
 
     // 1. If trackId is provided, try to find the library entry
     if (trackId) {
+        const generatedPath = path.join(musicDir, `sfx_${trackId}.mp3`);
+        if (fs.existsSync(generatedPath)) {
+            console.log(`[SFXResolver] Found generated SFX: ${path.basename(generatedPath)}`);
+            return generatedPath;
+        }
+
         // 1a. Try new enhanced library first
         const enhancedSfx = getRuntimeSfxById(trackId);
         if (enhancedSfx) {

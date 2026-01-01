@@ -185,27 +185,97 @@ function buildPanelPromptSection(result: PanelAnalysisResult): string {
 }
 
 /**
+ * Build duration context section for AI prompt based on project target duration
+ */
+function buildDurationContext(targetDuration: number, panelCount: number): string {
+    const minutes = Math.round(targetDuration / 60);
+    const avgDuration = Math.round(targetDuration / panelCount);
+
+    let longShotGuidance = "";
+    if (targetDuration >= 300) {
+        // 5+ minutes: strongly encourage long shots
+        longShotGuidance = `
+- **强烈建议使用长分镜**：至少 30% 的分镜应为 30-90 秒
+- 延续分镜必须使用 30-60 秒
+- 环境/建立镜头建议 45-90 秒`;
+    } else if (targetDuration >= 180) {
+        // 3-5 minutes: encourage some long shots
+        longShotGuidance = `
+- **建议使用长分镜**：包含 2-3 个 30-60 秒的长镜头
+- 延续分镜应使用 25-45 秒
+- 情感/转场镜头可用 20-40 秒`;
+    } else if (targetDuration >= 60) {
+        // 1-3 minutes: moderate approach
+        longShotGuidance = `
+- 可以在情感高潮处使用 15-30 秒长镜头
+- 大部分分镜保持 8-15 秒`;
+    } else {
+        // Under 1 minute: keep it snappy
+        longShotGuidance = `
+- 保持节奏紧凑，每镜 5-10 秒
+- 仅在核心场景使用 12-15 秒`;
+    }
+
+    return `- **目标总时长**: ${targetDuration} 秒（约 ${minutes} 分钟）
+- **当前分镜数**: ${panelCount} 格
+- **建议平均时长**: ${avgDuration} 秒/镜
+${longShotGuidance}
+
+**重要**：分配时长时，确保所有分镜时长之和接近目标总时长 ${targetDuration} 秒。`;
+}
+
+/**
  * Build the complete analysis prompt for AI
  */
-export function buildAnalysisPrompt(analysisResults: PanelAnalysisResult[]): string {
+export function buildAnalysisPrompt(analysisResults: PanelAnalysisResult[], targetDuration: number = 180): string {
     const panelSections = analysisResults.map(buildPanelPromptSection).join("\n");
+    const panelCount = analysisResults.length;
+    const avgDuration = Math.round(targetDuration / panelCount);
+
+    // Build duration guidance based on target
+    const durationContext = buildDurationContext(targetDuration, panelCount);
 
     return `你是一位专业的动态漫画视频导演。分析以下分镜序列，为每个分镜提供智能视频配置建议。
 
+## 项目时长规划
+${durationContext}
+
 ## 分析原则
 
-1. **时长 (duration)**: 
-   - 高强度动作（战斗、奔跑、爆炸）: 2-3秒
-   - 中等动作（对话、移动）: 4-5秒
-   - 情绪场景（沉思、回忆、情感表达）: 5-7秒
-   - 静态场景（风景、特写）: 6-8秒
-   - 延续分镜（isExtension=true）: 可延长至 10-30秒
-   - 长镜头/过渡场景: 可达 60-120秒
+1. **时长 (duration)** - 充分利用 2-120 秒范围:
+   
+   **短时长（2-8秒）**:
+   - 高强度动作（战斗、奔跑、爆炸）: 2-4秒
+   - 快速对话交流: 3-5秒
+   - 动作反应镜头: 2-3秒
+   
+   **中等时长（8-30秒）**:
+   - 情绪对话（含停顿、思考）: 8-15秒
+   - 角色独白/内心活动: 10-20秒
+   - 重要情节转折: 12-25秒
+   - 场景开头建立镜头 (isSceneStart=true): 10-20秒
+   
+   **长时长（30-120秒）- 主动使用以增强视觉效果**:
+   - 延续分镜 (isExtension=true): **30-60秒**（必须使用长时长！）
+   - 场景转换 + fade/dissolve 转场: 20-40秒
+   - 情感高潮/情绪爆发场景: 15-30秒
+   - 环境空镜/建立镜头 (wide + static): 30-90秒
+   - 回忆/闪回蒙太奇: 40-90秒
+   - 缓慢推进的悬疑/紧张场景: 30-60秒
+   - 战斗序列（多动作连续）: 20-45秒
+   
+   **触发长时长的条件（满足任一即建议 30+ 秒）**:
+   - isExtension=true（延续分镜）
+   - rhythmTag="slow" 或 "dramatic"
+   - 场景氛围 (sceneMood) 为"回忆"、"悲伤"、"神秘"、"史诗"
+   - 动作描述包含"缓慢"、"渐渐"、"慢慢"、"持续"
+   - 情绪从一种状态过渡到另一种（如从悲伤到释然）
 
 2. **镜头运动 (cameraMotion)**:
    - 根据动作方向选择：向前冲用 zoom_in，后退用 zoom_out
    - 根据动作类型：快速动作用 shake，静态用 static
    - 考虑 cameraType：close-up 多用 zoom_in/out，wide 多用 pan
+   - **长镜头建议**：长时长分镜用 slow zoom_in/out 或 static 保持稳定
 
 3. **转场效果 (transitionType)**:
    - 场景切换：用 fade 或 dissolve
@@ -213,11 +283,13 @@ export function buildAnalysisPrompt(analysisResults: PanelAnalysisResult[]): str
    - 情绪过渡：用 fade
    - 时间跳跃：用 wipe
    - 考虑前一帧的 transitionType，保持连贯性
+   - **fade/dissolve 转场时，建议增加时长 (15-30秒)**
 
 4. **BGM 氛围 (bgmMood)**:
    - 根据场景 mood 和情绪选择
    - 考虑情绪变化：从紧张到平静用 calm，从平静到紧张用 tense
    - 战斗场景用 epic，悲伤场景用 sad
+   - **长镜头 BGM**：需要足够时间展开旋律，建议 20+ 秒
 
 5. **声音设计 (soundDesign)**:
    - **音效 (soundEffects)**: 根据动作类型推荐音效触发点
@@ -225,6 +297,7 @@ export function buildAnalysisPrompt(analysisResults: PanelAnalysisResult[]): str
      - 移动动作：footstep, whoosh（在动作开始，约20%时长位置）
      - 开门/关门：door（在动作时刻，约40%时长位置）
      - 强度根据动作强度：高强度用 high，中等用 medium，轻微用 low
+     - **长镜头音效**：可设置多个触发点，如环境音在 0s、30s、60s 重复
    - **BGM 规划 (bgm)**:
      - mood: 与 bgmMood 保持一致
      - bpmRange: 根据 mood 设置（tense: [120,140], epic: [100,120], calm: [60,80], sad: [50,70], mysterious: [70,90]）
@@ -237,17 +310,19 @@ export function buildAnalysisPrompt(analysisResults: PanelAnalysisResult[]): str
    - 考虑前一帧的 cameraMotion 和 transitionType
    - 避免突然的镜头切换（如从 shake 直接到 static）
    - 保持节奏感：快慢交替
+   - **节奏规划**：每 3-5 个短镜头后插入 1 个长镜头以调节节奏
 
 7. **场景关系**:
-   - **场景开头 (isSceneStart=true)**: 建议使用 fade 或 dissolve 转场进入，BGM fadeIn=true
-   - **场景结尾 (isSceneEnd=true)**: 建议使用 fade 转场离开，BGM fadeOut=true
+   - **场景开头 (isSceneStart=true)**: 建议使用 fade 或 dissolve 转场进入，BGM fadeIn=true，**时长 15-30 秒建立氛围**
+   - **场景结尾 (isSceneEnd=true)**: 建议使用 fade 转场离开，BGM fadeOut=true，**时长 10-20 秒收尾**
    - **同场景内**: 使用 cut 保持流畅
 
-8. **延续关系 (Extension)**:
+8. **延续关系 (Extension)** - 必须使用长时长:
    - **延续分镜 (isExtension=true)**: 
      - 使用 cut 转场保持连续性
      - 镜头运动保持与前一分镜一致或渐变
-     - 可考虑更长时长（超过 8 秒）
+     - **强制使用长时长：30-60 秒（这是延续分镜的核心价值！）**
+     - 适合展现连续动作、情绪渐变、环境变化
 
 ## 分镜列表
 ${panelSections}
@@ -394,12 +469,13 @@ export async function loadPanelDataForAnalysis(
 export async function performBatchAnalysis(
     panelsData: PanelAnalysisInput[],
     scope: "audio" | "video" | "all",
-    projectId: string
+    projectId: string,
+    targetDuration: number = 180
 ): Promise<VideoDirectorConfig[]> {
     const analysisResults = await analyzePanelBatch(panelsData, scope, projectId);
 
-    // Generate prompt
-    const prompt = buildAnalysisPrompt(analysisResults);
+    // Generate prompt with project target duration context
+    const prompt = buildAnalysisPrompt(analysisResults, targetDuration);
 
     // Call AI
     try {

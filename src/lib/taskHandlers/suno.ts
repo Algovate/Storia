@@ -65,6 +65,18 @@ function updateSFXTrackId(
 ): void {
     const parsedMetadata = metadata ? JSON.parse(metadata) : {};
     const sfxType = parsedMetadata.type;
+    const triggerTime = parsedMetadata.triggerTime;
+
+    if (typeof triggerTime === "number") {
+        const matchingByTime = soundEffects.find(
+            (s: SoundEffectTrigger) =>
+                !s.trackId && Math.abs(s.triggerTime - triggerTime) < 0.01
+        );
+        if (matchingByTime) {
+            matchingByTime.trackId = trackId;
+            return;
+        }
+    }
 
     if (sfxType) {
         // Try to find SFX matching the type that doesn't have a trackId yet

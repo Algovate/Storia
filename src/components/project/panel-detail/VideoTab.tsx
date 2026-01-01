@@ -69,7 +69,7 @@ export function VideoTab({
     const uploadImage = async (
         e: React.ChangeEvent<HTMLInputElement>,
         setUploading: React.Dispatch<React.SetStateAction<boolean>>,
-        inputRef: React.RefObject<HTMLInputElement>,
+        inputRef: React.RefObject<HTMLInputElement | null>,
         onSuccess?: (url: string) => void,
         label: string = "image"
     ) => {
@@ -157,6 +157,16 @@ export function VideoTab({
                     <span>90s</span>
                     <span>120s</span>
                 </div>
+                {/* Long-shot hint */}
+                {(videoConfig?.duration || 5) >= 30 && (
+                    <div className="flex items-start gap-2 p-2 bg-blue-50 dark:bg-blue-950/30 rounded-md border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300">
+                        <VideoIcon className="h-4 w-4 shrink-0 mt-0.5" />
+                        <div className="text-xs">
+                            <p className="font-medium">长分镜模式</p>
+                            <p className="opacity-80">建议设置结束帧以增强视频连贯性。适合使用静止或缓慢推进/拉远的镜头运动。</p>
+                        </div>
+                    </div>
+                )}
             </div>
 
             <Separator />

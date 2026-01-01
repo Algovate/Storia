@@ -165,6 +165,7 @@ export async function generateFromSoundDesignSpec(
                     prompt,
                     type: trigger.type,
                     intensity: trigger.intensity,
+                    triggerTime: trigger.triggerTime,
                     projectStyle,
                 }
             );
@@ -287,4 +288,3 @@ export async function generateBatchFromProject(
         sfxCount: allTasks.filter(t => t.type === 'SFX').length,
     };
 }
-
