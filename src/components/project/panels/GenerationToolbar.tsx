@@ -106,7 +106,7 @@ export function GenerationToolbar({
                 disabled={isGenerating || (isBatchMode && selectedPanelIds.size === 0)}
                 size="sm"
                 className="gap-1.5 h-8"
-                title={isBatchMode ? `为 ${selectedPanelIds.size} 个分镜生成图片 (跳过已有)` : "为所有分镜生成图片 (跳过已有)"}
+                title={isBatchMode ? `顺序生成 ${selectedPanelIds.size} 个分镜图片（依赖上一张，按顺序执行）` : "顺序生成所有分镜图片（依赖上一张，按顺序执行）"}
             >
                 {isGenerating ? (
                     <>
@@ -116,7 +116,7 @@ export function GenerationToolbar({
                 ) : (
                     <>
                         <ImageIcon className="h-3.5 w-3.5" />
-                        生成图片{isBatchMode && selectedPanelIds.size < panels.length ? ` (${selectedPanelIds.size})` : ""}
+                        顺序生成{isBatchMode && selectedPanelIds.size < panels.length ? ` (${selectedPanelIds.size})` : ""}
                     </>
                 )}
             </Button>

@@ -73,8 +73,8 @@ DropdownMenuTrigger.displayName = "DropdownMenuTrigger"
 
 const DropdownMenuContent = React.forwardRef<
     HTMLDivElement,
-    React.HTMLAttributes<HTMLDivElement>
->(({ className, children, ...props }, ref) => {
+    React.HTMLAttributes<HTMLDivElement> & { align?: "start" | "end" | "center" }
+>(({ className, children, align = "end", ...props }, ref) => {
     const context = React.useContext(DropdownMenuContext)
     if (!context) throw new Error("DropdownMenuContent must be used within DropdownMenu")
 
@@ -84,7 +84,10 @@ const DropdownMenuContent = React.forwardRef<
         <div
             ref={ref}
             className={cn(
-                "absolute right-0 z-50 mt-2 w-56 origin-top-right rounded-md border bg-popover p-1 text-popover-foreground shadow-md transition-all animate-in fade-in-80 bg-white dark:bg-zinc-950",
+                "absolute z-50 mt-2 w-56 rounded-md border bg-popover p-1 text-popover-foreground shadow-md transition-all animate-in fade-in-80 bg-white dark:bg-zinc-950",
+                align === "end" && "right-0 origin-top-right",
+                align === "start" && "left-0 origin-top-left",
+                align === "center" && "left-1/2 -translate-x-1/2 origin-top",
                 className
             )}
             {...props}
@@ -97,18 +100,21 @@ DropdownMenuContent.displayName = "DropdownMenuContent"
 
 const DropdownMenuItem = React.forwardRef<
     HTMLDivElement,
-    React.HTMLAttributes<HTMLDivElement>
->(({ className, children, onClick, ...props }, ref) => {
+    React.HTMLAttributes<HTMLDivElement> & { disabled?: boolean }
+>(({ className, children, onClick, disabled, ...props }, ref) => {
     const context = React.useContext(DropdownMenuContext)
     return (
         <div
             ref={ref}
             onClick={(e) => {
+                if (disabled) return
                 if (onClick) onClick(e)
                 context?.setOpen(false)
             }}
+            data-disabled={disabled}
             className={cn(
                 "relative flex cursor-pointer select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none transition-colors hover:bg-accent hover:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50 hover:bg-zinc-100 dark:hover:bg-zinc-800",
+                disabled && "pointer-events-none opacity-50",
                 className
             )}
             {...props}

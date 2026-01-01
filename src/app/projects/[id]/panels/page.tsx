@@ -454,6 +454,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                             }
                         }}
                         onExport={handleExport}
+                        taskQueueHref="#task-queue"
                     />
 
                     {/* Main content area */}
@@ -602,6 +603,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                     <TaskQueuePanel
                         projectId={projectId}
                         lastUpdate={taskLastUpdate}
+                        id="task-queue"
                         onTaskComplete={(task) => {
                             // Handle AI Analysis completion
                             if (task.type === 'AI_ANALYSIS') {

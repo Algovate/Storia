@@ -467,6 +467,7 @@ export async function processSinglePanel(
                     imageUrl,
                     similarityScore,
                     status: consistencyResult.passed ? "SUCCESS" : "RETRY",
+                    errorMessage: consistencyResult.passed ? null : consistencyResult.rejectionReason,
                 },
             });
 

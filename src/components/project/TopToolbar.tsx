@@ -32,6 +32,7 @@ interface TopToolbarProps {
     onSmartVideoAdjust: () => void;
     onDeleteSelected: () => void;
     onExport: (format: 'video-full' | 'capcut') => Promise<void>;
+    taskQueueHref?: string;
 }
 
 export function TopToolbar({
@@ -56,6 +57,7 @@ export function TopToolbar({
     onSmartVideoAdjust,
     onDeleteSelected,
     onExport,
+    taskQueueHref,
 }: TopToolbarProps) {
     const rejectedPanelsCount = panels.filter(p => p.status === "REJECTED").length;
     const hasRejectedPanels = rejectedPanelsCount > 0;
@@ -87,27 +89,38 @@ export function TopToolbar({
                 />
 
                 {/* RIGHT: Actions Toolbar */}
-                <ToolbarActions
-                    project={project}
-                    panelsCount={panels.length}
-                    isGenerating={isGenerating}
-                    currentGeneratingPanelOrder={currentGeneratingPanelOrder}
-                    isAnalyzingVideo={isAnalyzingVideo}
-                    isExporting={isExporting}
-                    hasRejectedPanels={hasRejectedPanels}
-                    rejectedPanelsCount={rejectedPanelsCount}
-                    isBatchMode={isBatchMode}
-                    selectedPanelIds={selectedPanelIds}
-                    isBatchOperating={isBatchOperating}
-                    batchProgress={batchProgress}
-                    onToggleBatchMode={onToggleBatchMode}
-                    onSelectAll={onSelectAll}
-                    handleBatchGenerate={handleBatchGenerate}
-                    onSmartVideoAdjust={onSmartVideoAdjust}
-                    onRetryRejected={onRetryRejected}
-                    onDeleteSelected={onDeleteSelected}
-                    onExport={onExport}
-                />
+                <div className="flex items-center gap-3">
+                    {taskQueueHref && (
+                        <a
+                            href={taskQueueHref}
+                            className="hidden md:flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
+                        >
+                            <span className="h-1.5 w-1.5 rounded-full bg-primary/70" />
+                            任务队列
+                        </a>
+                    )}
+                    <ToolbarActions
+                        project={project}
+                        panelsCount={panels.length}
+                        isGenerating={isGenerating}
+                        currentGeneratingPanelOrder={currentGeneratingPanelOrder}
+                        isAnalyzingVideo={isAnalyzingVideo}
+                        isExporting={isExporting}
+                        hasRejectedPanels={hasRejectedPanels}
+                        rejectedPanelsCount={rejectedPanelsCount}
+                        isBatchMode={isBatchMode}
+                        selectedPanelIds={selectedPanelIds}
+                        isBatchOperating={isBatchOperating}
+                        batchProgress={batchProgress}
+                        onToggleBatchMode={onToggleBatchMode}
+                        onSelectAll={onSelectAll}
+                        handleBatchGenerate={handleBatchGenerate}
+                        onSmartVideoAdjust={onSmartVideoAdjust}
+                        onRetryRejected={onRetryRejected}
+                        onDeleteSelected={onDeleteSelected}
+                        onExport={onExport}
+                    />
+                </div>
             </div>
 
             {/* Seamless Progress Line */}

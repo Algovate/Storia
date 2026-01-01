@@ -14,9 +14,10 @@ interface TaskQueuePanelProps {
     onTaskClick?: (task: AsyncTask) => void;
     pollInterval?: number; // in ms, default 5000
     lastUpdate?: number; // External trigger to refresh tasks
+    id?: string;
 }
 
-export function TaskQueuePanel({ projectId, onTaskComplete, onTaskClick, pollInterval = 5000, lastUpdate }: TaskQueuePanelProps) {
+export function TaskQueuePanel({ projectId, onTaskComplete, onTaskClick, pollInterval = 5000, lastUpdate, id }: TaskQueuePanelProps) {
     const {
         tasks,
         stats,
@@ -86,10 +87,13 @@ export function TaskQueuePanel({ projectId, onTaskComplete, onTaskClick, pollInt
     }
 
     return (
-        <Card className={cn(
+        <Card
+            id={id}
+            className={cn(
             "border shadow-sm bg-card/50 backdrop-blur-sm transition-all",
             !isExpanded && "bg-card/80" // Slightly more visible when collapsed
-        )}>
+        )}
+        >
             <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
                 <div
                     className={cn(

@@ -73,6 +73,8 @@ export function useBatchOperations({
         const maxAttempts = 120; // 4 minutes (long timeout for generation)
 
         while (attempts < maxAttempts) {
+            let task = null;
+
             try {
                 // Trigger processing
                 await fetch(`/api/projects/${projectId}/tasks`, { method: "POST" }).catch(e => console.warn("Trigger poll failed", e));
@@ -81,15 +83,21 @@ export function useBatchOperations({
                 const res = await fetch(`/api/projects/${projectId}/tasks?type=PANEL_GENERATION`, { method: "GET" });
                 if (res.ok) {
                     const data = await res.json();
-                    const task = data.tasks?.find((t: any) => t.id === taskId);
-
-                    if (task) {
-                        if (task.status === "SUCCEEDED") return task;
-                        if (task.status === "FAILED") throw new Error(task.error || "Generation failed");
-                    }
+                    task = data.tasks?.find((t: any) => t.id === taskId);
                 }
             } catch (e) {
-                console.warn("Polling error (retrying):", e);
+                // Network errors are retryable
+                console.warn("Polling network error (retrying):", e);
+            }
+
+            // Check task status outside try-catch so failures propagate immediately
+            if (task) {
+                if (task.status === "SUCCEEDED") return task;
+                if (task.status === "FAILED") {
+                    // This is a permanent failure, don't retry
+                    throw new Error(task.error || "Generation failed");
+                }
+                // PENDING or PROCESSING - continue polling
             }
 
             await new Promise(resolve => setTimeout(resolve, 2000));
@@ -271,6 +279,8 @@ export function useBatchOperations({
                         // Handle Async Response
                         if (res.status === 202 && data?.results?.[0]?.taskId) {
                             const taskId = data.results[0].taskId;
+                            // Trigger task queue UI refresh
+                            if (setTaskLastUpdate) setTaskLastUpdate(Date.now());
                             await pollTask(taskId);
 
                             // Refresh panel data after success

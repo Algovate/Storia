@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { BookText, LayoutGrid, Home, Settings } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui";
+import { useEffect } from "react";
 
 interface ProjectHeaderProps {
     projectId: string;
@@ -38,6 +39,14 @@ export function ProjectHeader({ projectId, projectName, className }: ProjectHead
             active: pathname.includes("/settings"),
         },
     ];
+
+    useEffect(() => {
+        const activeTab = tabs.find((tab) => tab.active);
+        if (!activeTab) {
+            return;
+        }
+        document.title = `${activeTab.label} - AI 漫画创作助手`;
+    }, [pathname]);
 
     return (
         <div className={cn("sticky top-0 z-40 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60", className)}>

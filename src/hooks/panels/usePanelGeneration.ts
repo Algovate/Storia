@@ -31,25 +31,14 @@ export function usePanelGeneration({
 
     // Refs
     const toastRef = useRef(toast);
-    const singlePanelPollRef = useRef<NodeJS.Timeout | null>(null);
 
     useEffect(() => {
         toastRef.current = toast;
     }, [toast]);
 
-    // Cleanup on unmount
-    useEffect(() => {
-        return () => {
-            // eslint-disable-next-line react-hooks/exhaustive-deps
-            const pollRef = singlePanelPollRef.current;
-            if (pollRef) clearInterval(pollRef);
-        };
-    }, []);
-
     // Regenerate single panel
     const handleRegeneratePanel = useCallback(async () => {
         if (!selectedPanel) return;
-        if (singlePanelPollRef.current) clearInterval(singlePanelPollRef.current);
 
         setRegeneratingPanel(selectedPanel.id);
         try {
@@ -63,41 +52,20 @@ export function usePanelGeneration({
                 const errorMessage = errorData.error || errorData.message || `HTTP ${res.status}: ${res.statusText}`;
                 throw new Error(errorMessage);
             }
-            toastRef.current.success("开始重新生成该分镜...");
+            const data = await res.json().catch(() => ({}));
+            const result = data?.results?.[0];
+            if (result?.status === "FAILED") {
+                throw new Error(result.errorMessage || "创建任务失败");
+            }
+            toastRef.current.success("分镜重新生成任务已提交，可在任务队列查看进度");
             setTaskLastUpdate(Date.now());
-
-            // Poll for completion (fallback for non-WebSocket)
-            singlePanelPollRef.current = setInterval(async () => {
-                try {
-                    const projectRes = await fetch(`/api/projects/${projectId}`);
-                    if (projectRes.ok) {
-                        const projectData = await projectRes.json();
-                        const updatedPanel = projectData.panels?.find((p: Panel) => p.id === selectedPanel.id);
-                        if (updatedPanel?.imageUrl) {
-                            setProject(projectData);
-                            setPanels(projectData.panels || []);
-                            setOriginalPanels(JSON.parse(JSON.stringify(projectData.panels || [])));
-                            if (singlePanelPollRef.current) clearInterval(singlePanelPollRef.current);
-                            setRegeneratingPanel(null);
-                            toastRef.current.success("分镜重新生成完成");
-                        }
-                    }
-                } catch (err) {
-                    console.error("Failed to poll panel:", err);
-                }
-            }, 2000);
-
-            // Timeout after 60s
-            setTimeout(() => {
-                if (singlePanelPollRef.current) clearInterval(singlePanelPollRef.current);
-                setRegeneratingPanel(null);
-            }, 60000);
         } catch (error) {
             const errorMessage = error instanceof Error ? error.message : "重新生成失败";
             toastRef.current.error(`重新生成失败: ${errorMessage}`);
+        } finally {
             setRegeneratingPanel(null);
         }
-    }, [selectedPanel, projectId, setProject, setPanels, setOriginalPanels]);
+    }, [selectedPanel, projectId, setTaskLastUpdate]);
 
     // Approve panel
     const handleApprovePanel = useCallback(async () => {
@@ -180,6 +148,7 @@ export function usePanelGeneration({
 
         setIsGenerating(true);
         try {
+            let failedToQueue = 0;
             for (const panel of rejectedPanels) {
                 const res = await fetch(`/api/projects/${projectId}/panels/generate`, {
                     method: "POST",
@@ -189,9 +158,24 @@ export function usePanelGeneration({
                 if (!res.ok) {
                     const errorData = await res.json().catch(() => ({}));
                     console.error(`Failed to retry panel ${panel.id}:`, errorData);
+                    failedToQueue++;
+                    continue;
+                }
+                const data = await res.json().catch(() => ({}));
+                const result = data?.results?.[0];
+                if (result?.status === "FAILED") {
+                    console.error(`Failed to queue panel ${panel.id}:`, result);
+                    failedToQueue++;
                 }
             }
-            toastRef.current.success(`已开始重试 ${rejectedPanels.length} 个失败的分镜`);
+            if (failedToQueue > 0) {
+                toastRef.current.error(`有 ${failedToQueue} 个分镜未能创建任务`);
+            }
+            const queuedCount = rejectedPanels.length - failedToQueue;
+            if (queuedCount > 0) {
+                toastRef.current.success(`已提交 ${queuedCount} 个失败分镜的重试任务`);
+            }
+            setTaskLastUpdate(Date.now());
 
             // Refresh project data
             const projectRes = await fetch(`/api/projects/${projectId}`);
