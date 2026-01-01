@@ -1,4 +1,4 @@
-import { genAI, MODEL_CONFIG } from "../geminiConfig";
+import { genAI, MODEL_CONFIG, buildContentArray } from "../geminiConfig";
 
 export interface ExtractedCharacter {
     name: string;
@@ -46,9 +46,10 @@ ${storyText}
 3. 如果故事中完全没有提及该角色，返回基本默认值
 4. 只输出 JSON，不要其他解释`;
 
+    const contents = buildContentArray(prompt);
     const response = await genAI.models.generateContent({
         model: MODEL_CONFIG.storyParse,
-        contents: prompt,
+        contents,
         config: { responseMimeType: "application/json" },
     });
 

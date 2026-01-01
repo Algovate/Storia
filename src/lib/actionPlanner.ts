@@ -1,4 +1,4 @@
-import { genAI, MODEL_CONFIG } from "./gemini";
+import { genAI, MODEL_CONFIG, buildContentArray } from "./gemini";
 
 /**
  * Action Semantic Analysis Result
@@ -45,9 +45,10 @@ export async function analyzeActionSemantic(
 5. 只输出 JSON，不要其他解释`;
 
   try {
+    const contents = buildContentArray(prompt);
     const response = await genAI.models.generateContent({
       model: MODEL_CONFIG.actionAnalysis,
-      contents: prompt,
+      contents,
       config: {
         responseMimeType: "application/json",
       },

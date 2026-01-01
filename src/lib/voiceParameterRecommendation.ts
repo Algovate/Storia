@@ -175,17 +175,17 @@ export function recommendTimbre(character: Character): 'light' | 'thick' | undef
     // 1. Based on gender + ageRange
     if (character.gender && character.ageRange) {
         const key = `${character.ageRange.toLowerCase()}-${character.gender.toLowerCase()}`;
-        
+
         // Young females tend to have lighter voices
         if (['child-female', 'teen-female'].includes(key)) {
             return 'light';
         }
-        
+
         // Adult/elderly males tend to have thicker voices
         if (['adult-male', 'elder-male'].includes(key)) {
             return 'thick';
         }
-        
+
         // Adult females: can be either, but slightly lean towards light
         if (key === 'adult-female') {
             // Check profession to refine
@@ -194,13 +194,13 @@ export function recommendTimbre(character: Character): 'light' | 'thick' | undef
             }
             return 'light';
         }
-        
+
         // Elderly females: can be either, but slightly lean towards thick
         if (key === 'elder-female') {
             return 'thick';
         }
     }
-    
+
     // 2. Based on profession
     if (character.profession) {
         if (matchesProfession(character.profession, PROFESSION_CATEGORIES.lightVoice)) {
@@ -210,7 +210,7 @@ export function recommendTimbre(character: Character): 'light' | 'thick' | undef
             return 'thick';
         }
     }
-    
+
     // 3. Default: don't recommend (let system use default)
     return undefined;
 }
@@ -232,7 +232,7 @@ export function recommendSpeed(
             return 'slow';
         }
     }
-    
+
     // 2. Based on profession
     if (character.profession) {
         if (matchesProfession(character.profession, PROFESSION_CATEGORIES.fastSpeed)) {
@@ -242,7 +242,7 @@ export function recommendSpeed(
             return 'slow';
         }
     }
-    
+
     // 3. Based on storyRole
     if (character.storyRole) {
         const roleLower = character.storyRole.toLowerCase();
@@ -255,7 +255,7 @@ export function recommendSpeed(
             return undefined;
         }
     }
-    
+
     // 4. Scene mood influence (optional, subtle adjustment)
     if (sceneMood) {
         const moodLower = sceneMood.toLowerCase();
@@ -268,7 +268,7 @@ export function recommendSpeed(
             return 'slow';
         }
     }
-    
+
     // 5. Default: normal pace
     return 'normal';
 }
@@ -287,7 +287,7 @@ export function recommendEmotionVariation(character: Character): boolean {
             return false;
         }
     }
-    
+
     // 2. Based on storyRole
     if (character.storyRole) {
         const roleLower = character.storyRole.toLowerCase();
@@ -300,12 +300,12 @@ export function recommendEmotionVariation(character: Character): boolean {
             return false;
         }
     }
-    
+
     // 3. Based on isMain (main characters need more variation)
     if (character.isMain) {
         return true;
     }
-    
+
     // 4. Based on profession
     if (character.profession) {
         if (matchesProfession(character.profession, PROFESSION_CATEGORIES.expressive)) {
@@ -315,7 +315,7 @@ export function recommendEmotionVariation(character: Character): boolean {
             return false;
         }
     }
-    
+
     // 5. Default: true (most characters benefit from emotion variation)
     return true;
 }
@@ -326,7 +326,7 @@ export function recommendEmotionVariation(character: Character): boolean {
  */
 export function recommendSpeechHabits(character: Character): string | undefined {
     const habits: string[] = [];
-    
+
     // 1. Based on profession
     if (character.profession) {
         const professionHabit = findSpeechHabit(character.profession, PROFESSION_SPEECH_HABITS);
@@ -334,7 +334,7 @@ export function recommendSpeechHabits(character: Character): string | undefined 
             habits.push(professionHabit);
         }
     }
-    
+
     // 2. Based on personality
     if (character.personality) {
         const personalityHabit = findSpeechHabit(character.personality, PERSONALITY_SPEECH_HABITS);
@@ -342,7 +342,7 @@ export function recommendSpeechHabits(character: Character): string | undefined 
             habits.push(personalityHabit);
         }
     }
-    
+
     // 3. Based on storyRole
     if (character.storyRole) {
         const roleHabit = findSpeechHabit(character.storyRole, STORY_ROLE_SPEECH_HABITS);
@@ -350,7 +350,7 @@ export function recommendSpeechHabits(character: Character): string | undefined 
             habits.push(roleHabit);
         }
     }
-    
+
     // Return combined habits or undefined
     return habits.length > 0 ? habits.join(', ') : undefined;
 }
@@ -423,10 +423,12 @@ ${dialogue}
 只返回 JSON，不要其他文字。`;
 
     try {
+        const { getGeminiClient, MODEL_CONFIG, buildContentArray } = await import("@/lib/geminiConfig");
         const client = getGeminiClient();
+        const contents = buildContentArray(prompt);
         const response = await client.models.generateContent({
             model: MODEL_CONFIG.videoAnalysis,
-            contents: prompt,
+            contents,
             config: {
                 temperature: 0.3,
                 responseMimeType: "application/json"
@@ -434,14 +436,14 @@ ${dialogue}
         });
 
         const text = response.text || "";
-        
+
         const validTimbres = ["light", "thick"] as const;
         const validSpeeds = ["slow", "normal", "fast"] as const;
 
         const parsed = parseAIResponse<Partial<VoiceConfig> & { confidence?: number; reasoning?: string }>(
             text,
             {},
-            (val): val is Partial<VoiceConfig> & { confidence?: number; reasoning?: string } => 
+            (val): val is Partial<VoiceConfig> & { confidence?: number; reasoning?: string } =>
                 typeof val === 'object' && val !== null
         );
 
@@ -452,8 +454,8 @@ ${dialogue}
             speed: parsed.speed === null || isValidEnum(parsed.speed, validSpeeds)
                 ? (parsed.speed || undefined)
                 : undefined,
-            emotionVariation: typeof parsed.emotionVariation === 'boolean' 
-                ? parsed.emotionVariation 
+            emotionVariation: typeof parsed.emotionVariation === 'boolean'
+                ? parsed.emotionVariation
                 : parsed.emotionVariation ?? undefined,
             speechHabits: typeof parsed.speechHabits === 'string' ? parsed.speechHabits : undefined,
             confidence: clamp(parsed.confidence ?? 0.7, 0.0, 1.0),
@@ -478,12 +480,12 @@ export function recommendVoiceParameters(
     const recommended: VoiceConfig = {
         ...baseConfig,
     };
-    
+
     // Ensure voiceId is set (use existing recommendation logic)
     if (!recommended.voiceId) {
         recommended.voiceId = getVoiceNameForCharacter(character);
     }
-    
+
     // Recommend timbre if not set
     if (!recommended.timbre) {
         const recommendedTimbre = recommendTimbre(character);
@@ -491,7 +493,7 @@ export function recommendVoiceParameters(
             recommended.timbre = recommendedTimbre;
         }
     }
-    
+
     // Recommend speed if not set
     if (!recommended.speed) {
         const recommendedSpeed = recommendSpeed(character, sceneMood);
@@ -499,12 +501,12 @@ export function recommendVoiceParameters(
             recommended.speed = recommendedSpeed;
         }
     }
-    
+
     // Recommend emotionVariation if not set
     if (recommended.emotionVariation === undefined) {
         recommended.emotionVariation = recommendEmotionVariation(character);
     }
-    
+
     // Recommend speechHabits if not set
     if (!recommended.speechHabits) {
         const recommendedHabits = recommendSpeechHabits(character);
@@ -512,7 +514,7 @@ export function recommendVoiceParameters(
             recommended.speechHabits = recommendedHabits;
         }
     }
-    
+
     return recommended;
 }
 

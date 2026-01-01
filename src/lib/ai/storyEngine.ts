@@ -1,7 +1,9 @@
 import {
   genAI,
   MODEL_CONFIG,
+  buildContentArray,
 } from "../geminiConfig";
+import { sanitizeContent } from "./contentSanitizer";
 
 type NarrationPreference = "auto" | "low" | "none";
 
@@ -91,18 +93,89 @@ export async function parseStory(
   8. 只输出 JSON，不要其他解释`;
 
 
-  const response = await genAI.models.generateContent({
-    model: MODEL_CONFIG.storyParse,
-    contents: prompt,
-    config: { responseMimeType: "application/json" },
-  });
+  const contents = buildContentArray(prompt);
 
-  const text = response.text || "";
-  if (!text.trim()) {
-    throw new Error("Failed to parse story: Empty response");
+  try {
+    const response = await genAI.models.generateContent({
+      model: MODEL_CONFIG.storyParse,
+      contents,
+      config: {
+        responseMimeType: "application/json",
+        safetySettings: [
+          { category: "HARM_CATEGORY_HATE_SPEECH" as any, threshold: "BLOCK_NONE" as any },
+          { category: "HARM_CATEGORY_SEXUALLY_EXPLICIT" as any, threshold: "BLOCK_NONE" as any },
+          { category: "HARM_CATEGORY_DANGEROUS_CONTENT" as any, threshold: "BLOCK_NONE" as any },
+          { category: "HARM_CATEGORY_HARASSMENT" as any, threshold: "BLOCK_NONE" as any },
+        ],
+      },
+    });
+
+    console.log("[parseStory] Full response object:", JSON.stringify({
+      hasResponse: !!response,
+      hasCandidates: !!response.candidates,
+      candidatesLength: response.candidates?.length,
+      text: response.text,
+      usageMetadata: response.usageMetadata,
+      promptFeedback: response.promptFeedback,
+    }, null, 2));
+
+    const text = response.text || "";
+    if (!text.trim()) {
+      console.error("[parseStory] Empty response from AI:", {
+        model: MODEL_CONFIG.storyParse,
+        hasResponse: !!response,
+        candidatesLength: response.candidates?.length,
+        firstCandidate: response.candidates?.[0],
+        promptFeedback: response.promptFeedback,
+      });
+      throw new Error("Failed to parse story: Empty response");
+    }
+
+    return JSON.parse(text);
+
+  } catch (error: any) {
+    // Check if the error is due to blocked content
+    if (error.message?.includes("PROHIBITED_CONTENT") || error.message?.includes("Empty response")) {
+      console.warn("[parseStory] Content blocked by safety filters. Attempting to sanitize...");
+
+      try {
+        const sanitizedText = await sanitizeContent(storyText);
+        console.log("[parseStory] Retrying with sanitized content...");
+
+        // Re-construct the prompt with sanitized text
+        const sanitizedPrompt = prompt.replace(storyText, sanitizedText);
+        const retryContents = buildContentArray(sanitizedPrompt);
+
+        const retryResponse = await genAI.models.generateContent({
+          model: MODEL_CONFIG.storyParse,
+          contents: retryContents,
+          config: {
+            responseMimeType: "application/json",
+            safetySettings: [
+              { category: "HARM_CATEGORY_HATE_SPEECH" as any, threshold: "BLOCK_NONE" as any },
+              { category: "HARM_CATEGORY_SEXUALLY_EXPLICIT" as any, threshold: "BLOCK_NONE" as any },
+              { category: "HARM_CATEGORY_DANGEROUS_CONTENT" as any, threshold: "BLOCK_NONE" as any },
+              { category: "HARM_CATEGORY_HARASSMENT" as any, threshold: "BLOCK_NONE" as any },
+            ],
+          },
+        });
+
+        const retryText = retryResponse.text || "";
+        if (!retryText.trim()) {
+          throw new Error("Empty response after sanitization");
+        }
+
+        return JSON.parse(retryText);
+
+      } catch (sanitizeError) {
+        console.error("[parseStory] Sanitization failed or retry failed:", sanitizeError);
+        throw error; // Throw original error if sanitization fails
+      }
+    }
+
+    console.error("Error parsing story:", error);
+    throw error;
   }
-
-  return JSON.parse(text);
 }
 
 // Build panel count guidance based on target duration
@@ -134,13 +207,24 @@ export async function generateStory(prompt: string): Promise<string> {
   4. 包含生动的对话和具体的动作描写。
   5. 直接输出故事内容，不要标题，不要其他解释。`;
 
+  const contents = buildContentArray(systemPrompt);
+
   const response = await genAI.models.generateContent({
     model: MODEL_CONFIG.storyGeneration,
-    contents: systemPrompt,
+    contents,
+    config: {
+      safetySettings: [
+        { category: "HARM_CATEGORY_HATE_SPEECH" as any, threshold: "BLOCK_NONE" as any },
+        { category: "HARM_CATEGORY_SEXUALLY_EXPLICIT" as any, threshold: "BLOCK_NONE" as any },
+        { category: "HARM_CATEGORY_DANGEROUS_CONTENT" as any, threshold: "BLOCK_NONE" as any },
+        { category: "HARM_CATEGORY_HARASSMENT" as any, threshold: "BLOCK_NONE" as any },
+      ],
+    },
   });
 
   const text = response.text || "";
   if (!text.trim()) {
+    console.error("[generateStory] Empty response from AI");
     throw new Error("Failed to generate story: Empty response");
   }
 
@@ -164,13 +248,24 @@ export async function improveStory(
   3. 增强语言感染力和画面感。
   4. 直接输出优化后的故事内容，不要其他解释。`;
 
+  const contents = buildContentArray(systemPrompt);
+
   const response = await genAI.models.generateContent({
     model: MODEL_CONFIG.storyImprovement,
-    contents: systemPrompt,
+    contents,
+    config: {
+      safetySettings: [
+        { category: "HARM_CATEGORY_HATE_SPEECH" as any, threshold: "BLOCK_NONE" as any },
+        { category: "HARM_CATEGORY_SEXUALLY_EXPLICIT" as any, threshold: "BLOCK_NONE" as any },
+        { category: "HARM_CATEGORY_DANGEROUS_CONTENT" as any, threshold: "BLOCK_NONE" as any },
+        { category: "HARM_CATEGORY_HARASSMENT" as any, threshold: "BLOCK_NONE" as any },
+      ],
+    },
   });
 
   const text = response.text || "";
   if (!text.trim()) {
+    console.error("[improveStory] Empty response from AI");
     throw new Error("Failed to improve story: Empty response");
   }
 

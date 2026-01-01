@@ -9,7 +9,7 @@
  * - 性能日志：记录推荐耗时
  */
 
-import { genAI, MODEL_CONFIG } from "@/lib/gemini";
+import { genAI, MODEL_CONFIG, buildContentArray } from "@/lib/gemini";
 import { VOLCENGINE_VOICES, VOICE_CATEGORY_LABELS } from "@/lib/ttsAdapters/volcengineVoices";
 
 export interface VoiceRecommendParams {
@@ -107,9 +107,10 @@ ${JSON.stringify(descriptions, null, 2)}
 4. confidence 表示匹配程度，最高的排第一
 5. 只输出 JSON，不要其他内容`;
 
+    const contents = buildContentArray(prompt);
     const response = await genAI.models.generateContent({
         model: MODEL_CONFIG.actionAnalysis,
-        contents: prompt,
+        contents,
         config: {
             responseMimeType: "application/json",
         },
@@ -215,9 +216,10 @@ ${JSON.stringify(descriptions, null, 2)}
 4. 只输出 JSON，不要其他内容`;
 
     try {
+        const contents = buildContentArray(prompt);
         const response = await genAI.models.generateContent({
             model: MODEL_CONFIG.actionAnalysis,
-            contents: prompt,
+            contents,
             config: {
                 responseMimeType: "application/json",
             },

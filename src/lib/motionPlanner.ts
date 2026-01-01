@@ -5,7 +5,7 @@
  * Infers motion, camera movements, and prompts from static images and metadata.
  */
 
-import { genAI, MODEL_CONFIG } from './gemini';
+import { genAI, MODEL_CONFIG, buildContentArray } from './gemini';
 import {
     VideoShotSpec,
     createDefaultVideoShotSpec,
@@ -140,9 +140,10 @@ export async function inferMotionFromAction(
 4. negativePrompt 避免常见AI视频问题（如变形、模糊、水印）`;
 
     try {
+        const contents = buildContentArray(prompt);
         const response = await genAI.models.generateContent({
             model: MODEL_CONFIG.actionAnalysis,
-            contents: prompt,
+            contents,
             config: {
                 responseMimeType: 'application/json',
             },

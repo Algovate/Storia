@@ -3,7 +3,7 @@
  * Extracted from gemini.ts for better modularity
  */
 
-import { genAI, MODEL_CONFIG } from "../geminiConfig";
+import { genAI, MODEL_CONFIG, buildContentArray } from "../geminiConfig";
 
 // ============================================================================
 // Story Parsing
@@ -56,9 +56,10 @@ ${storyText}
 4. 对话需要是角色说的具体话语
 5. 只输出 JSON，不要其他解释`;
 
+    const contents = buildContentArray(prompt);
     const response = await genAI.models.generateContent({
         model: MODEL_CONFIG.storyParse,
-        contents: prompt,
+        contents,
         config: {
             responseMimeType: "application/json",
         },
@@ -96,9 +97,10 @@ export async function generateStory(prompt: string): Promise<string> {
 4. 包含生动的对话和具体的动作描写。
 5. 直接输出故事内容，不要标题，不要其他解释。`;
 
+    const contents = buildContentArray(systemPrompt);
     const response = await genAI.models.generateContent({
         model: MODEL_CONFIG.storyGeneration,
-        contents: systemPrompt,
+        contents,
     });
 
     const text = response.text || "";
@@ -129,9 +131,10 @@ ${currentText}
 3. 增强语言感染力和画面感。
 4. 直接输出优化后的故事内容，不要其他解释。`;
 
+    const contents = buildContentArray(systemPrompt);
     const response = await genAI.models.generateContent({
         model: MODEL_CONFIG.storyImprovement,
-        contents: systemPrompt,
+        contents,
     });
 
     const text = response.text || "";

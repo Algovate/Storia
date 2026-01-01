@@ -1,4 +1,4 @@
-import { genAI, MODEL_CONFIG } from "./gemini";
+import { genAI, MODEL_CONFIG, buildContentArray } from "./gemini";
 
 /**
  * Comic Mode Detection Result
@@ -38,9 +38,10 @@ ${storyText}
 4. 只输出 JSON，不要其他解释`;
 
   try {
+    const contents = buildContentArray(prompt);
     const response = await genAI.models.generateContent({
       model: MODEL_CONFIG.comicModeDetection,
-      contents: prompt,
+      contents,
       config: {
         responseMimeType: "application/json",
       },
