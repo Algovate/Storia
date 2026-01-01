@@ -7,6 +7,7 @@ import {
     type CharacterWithRef,
     type PanelWithScene
 } from "@/lib/panelGeneration";
+import { type CharacterReferenceInput, type HighFidelityOptions } from "@/lib/gemini";
 import { getConsistencyProfile } from "@/lib/consistencyProfiles";
 import { emitTaskUpdate, emitPanelUpdate } from "@/lib/socket";
 
@@ -76,6 +77,29 @@ export async function handleQueuedPanelTask(task: AsyncTask) {
             }
         }
 
+        // Collect all character reference images for multi-character consistency
+        // Nano Banana Pro supports up to 5 human reference images
+        const allCharacterRefs: CharacterReferenceInput[] = [];
+        for (const char of project.characters as CharacterWithRef[]) {
+            if (char.referenceImage?.isConfirmed && char.referenceImage.imageUrl) {
+                const charImageData = await loadImageAsBase64(char.referenceImage.imageUrl);
+                if (charImageData) {
+                    allCharacterRefs.push({
+                        name: char.name,
+                        referenceImageData: charImageData,
+                        isMain: char.isMain,
+                    });
+                }
+            }
+        }
+        console.log(`[panelQueue] Collected ${allCharacterRefs.length} character reference(s) for multi-character consistency`);
+
+        // High-fidelity options (can be extended to read from project settings)
+        // For now, enable high-fidelity mode when we have multiple character refs
+        const highFidelityOptions: HighFidelityOptions | null = allCharacterRefs.length > 1
+            ? { enabled: true, resolution: "2K" }
+            : null;
+
         // Previous panel data (Optional/Best Effort: Try to find immediately preceding panel's image)
         // In a strict queue, we might want to wait, but for parallel processing we often skip strict dependency for speed unless strictly enforced.
         // For now, consistent with current behavior, we might miss immediate previous context if running fully parallel,
@@ -98,7 +122,9 @@ export async function handleQueuedPanelTask(task: AsyncTask) {
             project.panels as any[],
             project.imageStyle,
             project.globalNegativePrompt,
-            skipConsistencyCheck
+            skipConsistencyCheck,
+            allCharacterRefs.length > 0 ? allCharacterRefs : null,
+            highFidelityOptions
         );
 
         if (result.status === "APPROVED") {

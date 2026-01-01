@@ -50,6 +50,8 @@ model Project {
   fullMovieUrl      String?       // Pre-generated full movie URL
   bgmConfig         String?       // JSON: ProjectBGMConfig - project-level BGM settings
   videoGenerationConfig String?   // JSON: ProjectVideoGenerationConfig - project-level video settings (e.g. enableModelAudio)
+  highFidelityMode  Boolean       @default(false) // Enable Nano Banana Pro for high-fidelity multi-character consistency
+  imageResolution   String        @default("1K")  // Image resolution: "1K" | "2K" | "4K" (only used with highFidelityMode)
   targetDuration    Int?      @default(180) // Target video duration in seconds (default 3 min)
   createdAt         DateTime      @default(now())
   updatedAt         DateTime      @updatedAt

@@ -120,6 +120,24 @@ export type PromptConstraints = {
     negative?: string[];
 };
 
+/**
+ * Character reference input for multi-character consistency
+ * Nano Banana Pro supports up to 5 human reference images
+ */
+export interface CharacterReferenceInput {
+    name: string;
+    referenceImageData: string;
+    isMain: boolean;
+}
+
+/**
+ * High-fidelity generation options using Nano Banana Pro
+ */
+export interface HighFidelityOptions {
+    enabled: boolean;
+    resolution?: "1K" | "2K" | "4K";
+}
+
 export async function generatePanelImage(
     action: string,
     emotion: string | null,
@@ -146,7 +164,9 @@ export async function generatePanelImage(
     globalNegativePrompt?: string | null,
     promptConstraints?: PromptConstraints | null,
     characterConstraints?: CharacterConstraints | null,
-    charactersOnScreen?: string[] | null
+    charactersOnScreen?: string[] | null,
+    allCharacterRefs?: CharacterReferenceInput[] | null,
+    highFidelityOptions?: HighFidelityOptions | null
 ): Promise<ImageGenerationResult> {
     const shouldUsePreviousPanel = usePreviousPanel !== false && previousPanelData !== undefined;
 
@@ -264,8 +284,35 @@ Character: ${characterDescription}`;
     }
 
     const images: Array<{ data: string; mimeType?: string }> = [];
-    if (referenceImageData) images.push({ data: referenceImageData, mimeType: "image/png" });
+
+    // Multi-character reference support: inject all visible characters' reference images
+    // Nano Banana Pro supports up to 5 human reference images for character consistency
+    if (allCharacterRefs && allCharacterRefs.length > 0 && charactersOnScreen && charactersOnScreen.length > 0) {
+        const visibleCharRefs = allCharacterRefs
+            .filter(c => charactersOnScreen.includes(c.name))
+            .slice(0, 5); // Nano Banana Pro limit: 5 human refs
+
+        for (const charRef of visibleCharRefs) {
+            images.push({ data: charRef.referenceImageData, mimeType: "image/png" });
+        }
+
+        // Add reference image labeling to prompt for better consistency
+        if (visibleCharRefs.length > 0) {
+            prompt += `\n\n[CHARACTER REFERENCE IMAGES]:`;
+            visibleCharRefs.forEach((charRef, idx) => {
+                prompt += `\n- Reference Image ${idx + 1}: "${charRef.name}" - Use this as the definitive visual reference for ${charRef.name}'s appearance, outfit, and features.`;
+            });
+            prompt += `\n\nIMPORTANT: Each character MUST look identical to their respective reference image. Maintain strict visual consistency.`;
+        }
+    } else {
+        // Fallback to single reference image (legacy behavior)
+        if (referenceImageData) images.push({ data: referenceImageData, mimeType: "image/png" });
+    }
+
+    // Scene reference image (object reference - counts towards 6 object refs in Nano Banana Pro)
     if (sceneReferenceImageData) images.push({ data: sceneReferenceImageData, mimeType: "image/png" });
+
+    // Previous panel for continuity
     if (shouldUsePreviousPanel && previousPanelData) {
         images.push({ data: previousPanelData, mimeType: "image/png" });
     }
@@ -275,12 +322,24 @@ Character: ${characterDescription}`;
     // Use provided aspect ratio or fall back to config default
     const targetAspectRatio = aspectRatio || IMAGE_GENERATION_CONFIG.aspectRatio;
 
+    // Select model and resolution based on high-fidelity mode
+    const useHighFidelity = highFidelityOptions?.enabled ?? false;
+    const modelToUse = useHighFidelity
+        ? MODEL_CONFIG.highFidelityImageGeneration
+        : MODEL_CONFIG.imageGeneration;
+
+    // Build image config with optional resolution for high-fidelity mode
+    const imageConfig: { aspectRatio: string; imageSize?: string } = { aspectRatio: targetAspectRatio };
+    if (useHighFidelity && highFidelityOptions?.resolution) {
+        imageConfig.imageSize = highFidelityOptions.resolution;
+    }
+
     const response = await genAI.models.generateContent({
-        model: MODEL_CONFIG.imageGeneration,
+        model: modelToUse,
         contents,
         config: {
             responseModalities: ["Text", "Image"],
-            imageConfig: { aspectRatio: targetAspectRatio },
+            imageConfig,
         },
     });
 

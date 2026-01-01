@@ -219,6 +219,17 @@ export async function POST(
                         videoDuration: 5,        // Default 5 seconds, AI Director will optimize
                         transitionType: "cut",   // Default cut, AI Director will optimize
                         cameraMotion: "static",  // Default static, AI Director will optimize
+
+                        // Enhanced constraints from AI
+                        charactersOnScreen: Array.isArray(panelData.charactersOnScreen)
+                            ? JSON.stringify(panelData.charactersOnScreen)
+                            : null,
+                        characterConstraints: panelData.characterConstraints
+                            ? JSON.stringify(panelData.characterConstraints)
+                            : null,
+                        promptConstraints: panelData.promptConstraints
+                            ? JSON.stringify(panelData.promptConstraints)
+                            : null,
                     },
                 });
             }

@@ -21,6 +21,8 @@ export {
     generateSceneImage,
     generatePanelImage,
     calculateImageSimilarity,
+    type CharacterReferenceInput,
+    type HighFidelityOptions,
 } from "../gemini";
 
 // Re-export configuration and utilities

@@ -1,5 +1,5 @@
 import prisma from "@/lib/db";
-import { generatePanelImage, saveImageToFile, calculateImageSimilarity, generateThumbnail, type SimilarityResult } from "@/lib/gemini";
+import { generatePanelImage, saveImageToFile, calculateImageSimilarity, generateThumbnail, type SimilarityResult, type CharacterReferenceInput, type HighFidelityOptions } from "@/lib/gemini";
 import { loadPublicImageAsBase64 } from "@/lib/imageOperations";
 import { analyzeActionSemantic } from "@/lib/actionPlanner";
 import { FXConfig, FXType } from "@/lib/comicFxEngine";
@@ -343,7 +343,9 @@ export async function processSinglePanel(
     allPanels: Panel[],
     imageStyle?: string | null,
     globalNegativePrompt?: string | null,
-    skipConsistencyCheck?: boolean
+    skipConsistencyCheck?: boolean,
+    allCharacterRefs?: CharacterReferenceInput[] | null,
+    highFidelityOptions?: HighFidelityOptions | null
 ): Promise<{ result: PanelGenerationResult; newPreviousPanelData: string | undefined }> {
     console.log(`[panels/generate] Processing panel ${panel.id} (order: ${panel.order})`);
 
@@ -433,7 +435,9 @@ export async function processSinglePanel(
                 globalNegativePrompt,
                 promptConstraints,
                 characterConstraints,
-                charactersOnScreen
+                charactersOnScreen,
+                allCharacterRefs,
+                highFidelityOptions
             );
 
             // Save image

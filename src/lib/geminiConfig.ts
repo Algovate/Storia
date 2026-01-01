@@ -15,6 +15,7 @@ export interface ModelConfig {
     storyImprovement: string;
     actionAnalysis: string;
     imageGeneration: string;
+    highFidelityImageGeneration: string;  // Nano Banana Pro for high-fidelity consistency
     similarityCheck: string;
     comicModeDetection: string;
     videoAnalysis: string;
@@ -97,6 +98,7 @@ export const MODEL_CONFIG: ModelConfig = {
     storyImprovement: process.env.STORY_IMPROVEMENT_MODEL || DEFAULT_TEXT_MODEL,
     actionAnalysis: process.env.ACTION_ANALYSIS_MODEL || DEFAULT_TEXT_MODEL,
     imageGeneration: process.env.IMAGE_GEN_MODEL || DEFAULT_IMAGE_MODEL,
+    highFidelityImageGeneration: process.env.HIGH_FIDELITY_IMAGE_MODEL || "models/gemini-3-pro-image-preview",
     similarityCheck: process.env.SIMILARITY_MODEL || DEFAULT_TEXT_MODEL,
     comicModeDetection: process.env.COMIC_MODE_DETECTION_MODEL || DEFAULT_TEXT_MODEL,
     videoAnalysis: process.env.VIDEO_ANALYSIS_MODEL || DEFAULT_TEXT_MODEL,
