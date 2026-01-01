@@ -32,6 +32,7 @@ const updatePanelSchema = z.object({
     ),
     dialogue: z.string().optional().nullable(),
     order: z.number().optional(),
+    imageUrl: z.string().optional().nullable(),
     // Video config fields
     videoDuration: z.number().optional().nullable(),
     cameraMotion: z.string().optional().nullable(),

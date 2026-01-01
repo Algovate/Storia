@@ -20,6 +20,7 @@ interface VideoTabProps {
     onVideoConfigChange?: (field: string, value: string | number | boolean) => void;
     onSmartVideoAdjust?: (scope?: "audio" | "video" | "all") => Promise<void>;
     isAnalyzingVideo?: boolean;
+    onStartFrameChange?: (url: string | null) => void;
     onEndFrameChange?: (url: string | null) => void; // New prop for end frame
     endFrameUrl?: string | null; // New prop for end frame
     onGenerateEndFrame?: () => void;
@@ -51,6 +52,7 @@ export function VideoTab({
     onVideoConfigChange,
     onSmartVideoAdjust,
     isAnalyzingVideo = false,
+    onStartFrameChange,
     onEndFrameChange,
     endFrameUrl,
     onGenerateEndFrame,
@@ -59,20 +61,26 @@ export function VideoTab({
     onPreviewImageChange,
 }: VideoTabProps) {
     const hasImage = !!panel.imageUrl;
+    const startFileInputRef = useRef<HTMLInputElement>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
     const [isUploading, setIsUploading] = useState(false);
+    const [isUploadingStart, setIsUploadingStart] = useState(false);
 
-    const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const uploadImage = async (
+        e: React.ChangeEvent<HTMLInputElement>,
+        setUploading: React.Dispatch<React.SetStateAction<boolean>>,
+        inputRef: React.RefObject<HTMLInputElement>,
+        onSuccess?: (url: string) => void,
+        label: string = "image"
+    ) => {
         const file = e.target.files?.[0];
         if (!file) return;
 
-        setIsUploading(true);
+        setUploading(true);
         try {
-            // Create form data
             const formData = new FormData();
             formData.append("file", file);
 
-            // Upload via API
             const res = await fetch(`/api/upload`, {
                 method: "POST",
                 body: formData,
@@ -81,27 +89,41 @@ export function VideoTab({
             if (!res.ok) throw new Error("Upload failed");
 
             const data = await res.json();
-            if (data.url && onEndFrameChange) {
-                onEndFrameChange(data.url);
-            }
+            if (data.url && onSuccess) onSuccess(data.url);
         } catch (error) {
-            console.error("Failed to upload end frame:", error);
+            console.error(`Failed to upload ${label}:`, error);
         } finally {
-            setIsUploading(false);
-            if (fileInputRef.current) fileInputRef.current.value = "";
+            setUploading(false);
+            if (inputRef.current) inputRef.current.value = "";
         }
     };
 
-    if (!hasImage) {
-        return (
-            <div className="flex flex-col items-center justify-center py-8 text-muted-foreground gap-2">
-                <div className="bg-muted p-2.5 rounded-full">
-                    <VideoIcon className="h-5 w-5 opacity-50" />
-                </div>
-                <p className="text-xs">请先生成漫画图片</p>
-            </div>
-        );
-    }
+    const handleStartUpload = (e: React.ChangeEvent<HTMLInputElement>) =>
+        uploadImage(e, setIsUploadingStart, startFileInputRef, onStartFrameChange || undefined, "start frame");
+
+    const handleUpload = (e: React.ChangeEvent<HTMLInputElement>) =>
+        uploadImage(e, setIsUploading, fileInputRef, onEndFrameChange || undefined, "end frame");
+
+    const renderUploadTile = (
+        onClick: () => void,
+        isLoading: boolean,
+        icon: React.ReactNode,
+        label: string
+    ) => (
+        <div
+            className="relative flex-1 rounded-md border border-dashed bg-background/60 hover:bg-background/80 transition-colors flex flex-col items-center justify-center cursor-pointer group"
+            onClick={onClick}
+        >
+            {isLoading ? (
+                <Loader2 className="h-4 w-4 text-muted-foreground animate-spin mb-1" />
+            ) : (
+                <>
+                    {icon}
+                    <span className="text-[9px] text-muted-foreground">{label}</span>
+                </>
+            )}
+        </div>
+    );
 
     return (
         <div className="space-y-4">
@@ -149,17 +171,68 @@ export function VideoTab({
                     {/* Start Frame (Static) */}
                     <div className="space-y-1.5">
                         <span className="text-[10px] text-muted-foreground pl-1">起始帧 (当前画面)</span>
-                        <div
-                            className="relative aspect-video rounded-md overflow-hidden border bg-muted cursor-pointer"
-                            onClick={() => onPreviewImageChange?.(null)}
-                        >
-                            <Image
-                                src={panel.imageUrl!}
-                                alt="Start frame"
-                                fill
-                                className="object-cover"
-                            />
-                        </div>
+                        {panel.imageUrl ? (
+                            <div
+                                className="relative aspect-video rounded-md overflow-hidden border bg-muted cursor-pointer group"
+                                onClick={() => onPreviewImageChange?.(null)}
+                            >
+                                <Image
+                                    src={panel.imageUrl}
+                                    alt="Start frame"
+                                    fill
+                                    className="object-cover"
+                                />
+                                <input
+                                    type="file"
+                                    ref={startFileInputRef}
+                                    className="hidden"
+                                    accept="image/*"
+                                    onChange={handleStartUpload}
+                                />
+                                <button
+                                    onClick={(event) => {
+                                        event.stopPropagation();
+                                        startFileInputRef.current?.click();
+                                    }}
+                                    className="absolute bottom-1 left-1 p-1 bg-black/50 rounded-full text-white opacity-0 group-hover:opacity-100 transition-opacity hover:bg-black/70"
+                                    title="上传新的起始帧"
+                                >
+                                    {isUploadingStart ? (
+                                        <Loader2 className="h-3 w-3 animate-spin" />
+                                    ) : (
+                                        <Upload className="h-3 w-3" />
+                                    )}
+                                </button>
+                                <button
+                                    onClick={(event) => {
+                                        event.stopPropagation();
+                                        onStartFrameChange?.(null);
+                                    }}
+                                    className="absolute top-1 right-1 p-1 bg-black/50 rounded-full text-white opacity-0 group-hover:opacity-100 transition-opacity hover:bg-black/70"
+                                    title="删除起始帧"
+                                >
+                                    <X className="h-3 w-3" />
+                                </button>
+                            </div>
+                        ) : (
+                            <div className="relative aspect-video rounded-md border border-dashed bg-muted/40 overflow-hidden">
+                                <div className="absolute inset-0 flex gap-1.5 p-1.5">
+                                    <input
+                                        type="file"
+                                        ref={startFileInputRef}
+                                        className="hidden"
+                                        accept="image/*"
+                                        onChange={handleStartUpload}
+                                    />
+                                    {renderUploadTile(
+                                        () => startFileInputRef.current?.click(),
+                                        isUploadingStart,
+                                        <Upload className="h-4 w-4 text-muted-foreground group-hover:text-primary mb-1" />,
+                                        "上传起始帧"
+                                    )}
+                                </div>
+                            </div>
+                        )}
                     </div>
 
                     {/* End Frame (Editable) */}
@@ -168,37 +241,27 @@ export function VideoTab({
                         {!endFrameUrl ? (
                             <div className="relative aspect-video rounded-md border border-dashed bg-muted/40 overflow-hidden">
                                 <div className="absolute inset-0 flex gap-1.5 p-1.5">
-                                    <div
-                                        className="relative flex-1 rounded-md border border-dashed bg-background/60 hover:bg-background/80 transition-colors flex flex-col items-center justify-center cursor-pointer group"
-                                        onClick={() => fileInputRef.current?.click()}
-                                    >
-                                        <input
-                                            type="file"
-                                            ref={fileInputRef}
-                                            className="hidden"
-                                            accept="image/*"
-                                            onChange={handleUpload}
-                                        />
-                                        {isUploading ? (
-                                            <Loader2 className="h-4 w-4 text-muted-foreground animate-spin" />
-                                        ) : (
-                                            <>
-                                                <Upload className="h-4 w-4 text-muted-foreground group-hover:text-primary mb-1" />
-                                                <span className="text-[9px] text-muted-foreground">上传</span>
-                                            </>
-                                        )}
-                                    </div>
-                                    <div
-                                        className="relative flex-1 rounded-md border border-dashed bg-background/60 hover:bg-background/80 transition-colors flex flex-col items-center justify-center cursor-pointer group"
-                                        onClick={() => onGenerateEndFrame?.()}
-                                    >
-                                        {isGeneratingEndFrame ? (
-                                            <Loader2 className="h-4 w-4 text-purple-500 animate-spin mb-1" />
-                                        ) : (
-                                            <Wand2 className="h-4 w-4 text-muted-foreground group-hover:text-purple-500 mb-1" />
-                                        )}
-                                        <span className="text-[9px] text-muted-foreground">智能生成</span>
-                                    </div>
+                                    <input
+                                        type="file"
+                                        ref={fileInputRef}
+                                        className="hidden"
+                                        accept="image/*"
+                                        onChange={handleUpload}
+                                    />
+                                    {renderUploadTile(
+                                        () => fileInputRef.current?.click(),
+                                        isUploading,
+                                        <Upload className="h-4 w-4 text-muted-foreground group-hover:text-primary mb-1" />,
+                                        "上传"
+                                    )}
+                                    {renderUploadTile(
+                                        () => {
+                                            if (hasImage) onGenerateEndFrame?.();
+                                        },
+                                        !!isGeneratingEndFrame,
+                                        <Wand2 className="h-4 w-4 text-muted-foreground group-hover:text-purple-500 mb-1" />,
+                                        "智能生成"
+                                    )}
                                 </div>
                             </div>
                         ) : (

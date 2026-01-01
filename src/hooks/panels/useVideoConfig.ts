@@ -402,6 +402,31 @@ export function useVideoConfig({
         }
     }, [selectedPanel, projectId, setPanels]);
 
+    const handleStartFrameChange = useCallback(async (url: string | null) => {
+        if (!selectedPanel) return;
+
+        setPanels(prev => prev.map(p =>
+            p.id === selectedPanel.id
+                ? { ...p, imageUrl: url }
+                : p
+        ));
+
+        try {
+            const res = await fetch(`/api/projects/${projectId}/panels/${selectedPanel.id}`, {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ imageUrl: url }),
+            });
+            if (!res.ok) {
+                const errorData = await res.json().catch(() => ({}));
+                throw new Error(errorData.error || "更新失败");
+            }
+        } catch (error) {
+            const errorMessage = error instanceof Error ? error.message : "更新失败";
+            toastRef.current.error(`更新失败: ${errorMessage}`);
+        }
+    }, [selectedPanel, projectId, setPanels]);
+
     return {
         // State
         videoConfigs,
@@ -417,6 +442,7 @@ export function useVideoConfig({
         initializeConfigs,
         handleGenerateVideo,
         handleGenerateEndFrame,
+        handleStartFrameChange,
         handleVideoConfigChange,
         handleSmartVideoAdjust,
         handleApplyVideoConfigs,

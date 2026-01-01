@@ -41,6 +41,7 @@ interface PanelDetailTabsProps {
     // Smart video adjust
     onSmartVideoAdjust?: (scope?: "audio" | "video" | "all") => Promise<void>;
     onGenerateEndFrame?: () => void;
+    onStartFrameChange?: (url: string | null) => void;
     isAnalyzingVideo?: boolean;
     isGeneratingEndFrame?: boolean;
     onInsertPanel?: (imageUrl: string) => void;
@@ -86,6 +87,7 @@ export function PanelDetailTabs({
     onVideoConfigChange,
     onSmartVideoAdjust,
     onGenerateEndFrame,
+    onStartFrameChange,
     isAnalyzingVideo = false,
     isGeneratingEndFrame = false,
     onInsertPanel,
@@ -230,6 +232,7 @@ export function PanelDetailTabs({
                             onVideoConfigChange={onVideoConfigChange}
                             onSmartVideoAdjust={onSmartVideoAdjust}
                             onGenerateEndFrame={onGenerateEndFrame}
+                            onStartFrameChange={onStartFrameChange}
                             isAnalyzingVideo={isAnalyzingVideo}
                             isGeneratingEndFrame={isGeneratingEndFrame}
                             onEndFrameChange={handleEndFrameChange}

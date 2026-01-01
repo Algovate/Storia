@@ -113,6 +113,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
         initializeConfigs,
         handleGenerateVideo,
         handleGenerateEndFrame,
+        handleStartFrameChange,
         handleVideoConfigChange,
         handleSmartVideoAdjust,
         handleApplyVideoConfigs,
@@ -568,6 +569,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                             onVideoConfigChange={handleVideoConfigChange}
                                             onSmartVideoAdjust={handleSmartVideoAdjust}
                                             onGenerateEndFrame={handleGenerateEndFrame}
+                                            onStartFrameChange={handleStartFrameChange}
                                             isAnalyzingVideo={isAnalyzingVideo}
                                             isGeneratingEndFrame={isGeneratingEndFrame}
                                             onPreviewImageChange={setPreviewImageUrl}
