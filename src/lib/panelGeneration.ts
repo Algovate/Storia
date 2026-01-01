@@ -223,13 +223,13 @@ function buildRejectionReason(
         if (referenceVisionQuotaExceeded) {
             failures.push(`角色一致性检查跳过（Vision API 不可用）`);
         } else {
-            failures.push(`角色一致性未达标 (Vision: ${similarityResult.vision.toFixed(2)} < ${characterThreshold})`);
+            failures.push(`角色一致性未达标 (当前: ${similarityResult.vision.toFixed(2)}, 阈值: ${characterThreshold})`);
         }
     }
 
     if (!colorPass) {
         const effectiveThreshold = referenceVisionQuotaExceeded ? (colorThreshold * 0.7) : colorThreshold;
-        failures.push(`色彩风格未达标 (Color: ${similarityResult.color.toFixed(2)} < ${effectiveThreshold.toFixed(2)})`);
+        failures.push(`色彩风格未达标 (当前: ${similarityResult.color.toFixed(2)}, 阈值: ${effectiveThreshold.toFixed(2)})`);
     }
 
     if (!continuityPass && continuitySimilarityResult) {
@@ -240,14 +240,14 @@ function buildRejectionReason(
         if (continuityVisionQuotaExceeded) {
             continuityFailures.push(`连续性视觉检查跳过（Vision API 不可用）`);
         } else if (continuitySimilarityResult.vision < continuityVisionThreshold) {
-            continuityFailures.push(`Vision: ${continuitySimilarityResult.vision.toFixed(2)} < ${continuityVisionThreshold}`);
+            continuityFailures.push(`视觉连续性 (当前: ${continuitySimilarityResult.vision.toFixed(2)}, 阈值: ${continuityVisionThreshold})`);
         }
 
         const effectiveContinuityColorThreshold = continuityVisionQuotaExceeded
             ? (continuityColorThreshold * 0.7)
             : continuityColorThreshold;
         if (continuitySimilarityResult.color < effectiveContinuityColorThreshold) {
-            continuityFailures.push(`Color: ${continuitySimilarityResult.color.toFixed(2)} < ${effectiveContinuityColorThreshold.toFixed(2)}`);
+            continuityFailures.push(`色彩连续性 (当前: ${continuitySimilarityResult.color.toFixed(2)}, 阈值: ${effectiveContinuityColorThreshold.toFixed(2)})`);
         }
 
         if (continuityFailures.length > 0) {
@@ -283,6 +283,16 @@ export async function generateProjectThumbnail(
         console.error("Failed to generate project thumbnail:", error);
     }
     return null;
+}
+
+// Helper: Fetch global attempt offset
+async function fetchGlobalAttemptOffset(panelId: string): Promise<number> {
+    const lastHistory = await prisma.generationHistory.findFirst({
+        where: { panelId },
+        orderBy: { attemptNumber: "desc" },
+        select: { attemptNumber: true }
+    });
+    return lastHistory?.attemptNumber || 0;
 }
 
 // Process a single panel 
@@ -339,14 +349,23 @@ export async function processSinglePanel(
     let successInfo: string | null = null;
     let needsManualReview = false;
 
+    // Generate image behavior: Safe Retry setup
+    const originalStatus = panel.status;
+    const originalImageUrl = panel.imageUrl;
+    const hasValidOriginal = originalStatus === "APPROVED" && originalImageUrl && !originalImageUrl.includes("placeholder");
+
+    // Fetch previous maximum attempt number
+    const globalAttemptOffset = await fetchGlobalAttemptOffset(panel.id);
+
     // Retry loop
     while (attempts < MAX_RETRIES && status !== "APPROVED") {
         attempts++;
+        const currentGlobalAttempt = globalAttemptOffset + attempts;
 
         // Exponential backoff
         if (attempts > 1) {
             const delay = Math.min(2000 * Math.pow(2, attempts - 2), 30000);
-            console.log(`[panels/generate] Waiting ${delay}ms before retry ${attempts}`);
+            console.log(`[panels/generate] Waiting ${delay}ms before retry ${attempts} (Global: ${currentGlobalAttempt})`);
             await new Promise(resolve => setTimeout(resolve, delay));
         }
 
@@ -369,7 +388,7 @@ export async function processSinglePanel(
                 attempts,
                 usePreviousPanel,
                 aspectRatio,
-                panel.narration, // Pass narration for special handling
+                panel.narration,
                 imageStyle,
                 globalNegativePrompt
             );
@@ -402,7 +421,7 @@ export async function processSinglePanel(
             await prisma.generationHistory.create({
                 data: {
                     panelId: panel.id,
-                    attemptNumber: attempts,
+                    attemptNumber: currentGlobalAttempt,
                     imageUrl,
                     similarityScore,
                     status: consistencyResult.passed ? "SUCCESS" : "RETRY",
@@ -415,9 +434,8 @@ export async function processSinglePanel(
                 successInfo = consistencyResult.successInfo;
             } else {
                 rejectionReason = consistencyResult.rejectionReason;
-                console.warn(`[panels/generate] Panel ${panel.id}, attempt ${attempts}: ${rejectionReason}`);
+                console.warn(`[panels/generate] Panel ${panel.id}, attempt ${attempts} (Global: ${currentGlobalAttempt}): ${rejectionReason}`);
 
-                // Handle quota exceeded on final attempt
                 if (consistencyResult.needsManualReview && attempts === MAX_RETRIES) {
                     status = "APPROVED";
                     needsManualReview = true;
@@ -431,48 +449,65 @@ export async function processSinglePanel(
             await prisma.generationHistory.create({
                 data: {
                     panelId: panel.id,
-                    attemptNumber: attempts,
+                    attemptNumber: globalAttemptOffset + attempts,
                     status: "FAILED",
                     errorMessage,
                 },
             });
 
+            // If this was the last attempt and it failed with exception, Record it.
+            // Safe retry logic will kick in after the loop if needed.
             if (attempts >= MAX_RETRIES) {
-                const placeholderUrl = "/images/placeholder-panel.svg";
-                imageUrl = placeholderUrl;
                 status = "FAILED";
-                similarityScore = 0.0;
-
                 await prisma.panel.update({
                     where: { id: panel.id },
-                    data: {
-                        errorMessage: `生成失败（已重试 ${MAX_RETRIES} 次）: ${errorMessage}`,
-                    },
+                    data: { errorMessage: `生成失败（已重试 ${MAX_RETRIES} 次）: ${errorMessage}` },
                 });
             }
         }
     }
 
-    // Final status
+    // Final status check & Safe Retry Logic
     if (status === "PENDING") {
         status = "REJECTED";
     }
 
+    // Consolidated Safe Retry: Restore if failed and had valid original
+    if ((status === "REJECTED" || status === "FAILED") && hasValidOriginal && originalImageUrl) {
+        console.log(`[panels/generate] Final status ${status} but restoring original valid image for panel ${panel.id}`);
+        imageUrl = originalImageUrl;
+        status = "APPROVED";
+
+        const failureNote = rejectionReason || "生成过程中断";
+        successInfo = `新生成尝试未通过 (${failureNote})，已保留原图片`;
+
+        rejectionReason = null;
+        needsManualReview = true;
+    }
 
     const finalStatus = status === "APPROVED" ? "APPROVED" : (status === "FAILED" ? "FAILED" : "REJECTED");
 
-    // Update panel
+    // Construct final error message for UI
+    let uiErrorMessage: string | null = null;
+    if (finalStatus === "APPROVED") {
+        uiErrorMessage = successInfo || "一致性检测已通过";
+        if (needsManualReview) {
+            uiErrorMessage = `✅ ${uiErrorMessage} ⚠️ (Safe Retry)`;
+        }
+    } else if (finalStatus === "REJECTED") {
+        uiErrorMessage = rejectionReason || "未通过一致性检测";
+    } else {
+        uiErrorMessage = panel.errorMessage; // Keep the one set in catch block
+    }
+
+    // Update panel with final result
     await prisma.panel.update({
         where: { id: panel.id },
         data: {
             imageUrl,
             status: finalStatus,
             previousPanelId: previousPanel?.id,
-            errorMessage: finalStatus === "APPROVED"
-                ? (needsManualReview
-                    ? `✅ ${successInfo || "一致性检测已通过"} ⚠️ 建议人工审核（API 配额超限，使用降级检查）`
-                    : (successInfo || "一致性检测已通过"))
-                : (finalStatus === "REJECTED" ? (rejectionReason || "未通过一致性检测") : panel.errorMessage),
+            errorMessage: uiErrorMessage,
         },
     });
 
@@ -489,7 +524,7 @@ export async function processSinglePanel(
             attempts,
             similarityScore,
             status: finalStatus,
-            errorMessage: finalStatus === "APPROVED" ? undefined : (finalStatus === "REJECTED" ? (rejectionReason || undefined) : (panel.errorMessage || undefined)),
+            errorMessage: uiErrorMessage || undefined,
         },
         newPreviousPanelData,
     };

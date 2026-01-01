@@ -120,10 +120,10 @@ export async function handleQueuedPanelTask(task: AsyncTask) {
             return { taskId: task.id, status: "SUCCEEDED", updated: true };
 
         } else if (result.status === "FAILED") {
-            throw new Error(result.errorMessage || "Generation failed");
+            throw new Error(result.errorMessage || "生成失败");
         } else {
             // Rejected / Other
-            throw new Error("Consistency check failed (Rejected)");
+            throw new Error(result.errorMessage || "一致性检测未通过 (已拒绝)");
         }
 
     } catch (e) {

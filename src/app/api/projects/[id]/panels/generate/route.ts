@@ -67,19 +67,19 @@ export async function POST(
         const mainCharacter = (project.characters as CharacterWithRef[]).find((c) => c.isMain);
 
         if (!mainCharacter) {
-            return badRequestResponse("Main character not found. Please set a main character first.");
+            return badRequestResponse("未找到主角。请先设置一个主角。");
         }
         if (!mainCharacter.referenceImage) {
-            return badRequestResponse("Main character reference image not uploaded. Please upload and confirm a reference image first.");
+            return badRequestResponse("主角参考图未上传。请先上传并确认参考图。");
         }
         if (!mainCharacter.referenceImage.isConfirmed) {
-            return badRequestResponse("Main character reference image not confirmed. Please confirm the reference image before generating panels.");
+            return badRequestResponse("主角参考图未确认。请先确认参考图再生成分镜。");
         }
 
         // Load reference image (Fast validation check before creating tasks)
         const referenceImageData = await loadImageAsBase64(mainCharacter.referenceImage.imageUrl);
         if (!referenceImageData) {
-            return badRequestResponse("Failed to load main character reference image. Please check if the image file exists.");
+            return badRequestResponse("加载主角参考图失败。请检查图片文件是否存在。");
         }
 
         // Determine panels to generate
@@ -142,7 +142,7 @@ export async function POST(
                 taskResults.push({
                     panelId: panel.id,
                     status: "FAILED",
-                    errorMessage: "Failed to create task"
+                    errorMessage: "创建任务失败"
                 });
             }
         }
