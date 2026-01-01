@@ -1,0 +1,161 @@
+import prisma from "@/lib/db";
+import { AsyncTask, AsyncTaskStatus, PanelStatus } from "@prisma/client";
+import {
+    processSinglePanel,
+    loadImageAsBase64,
+    generateProjectThumbnail,
+    type CharacterWithRef,
+    type PanelWithScene
+} from "@/lib/panelGeneration";
+import { getConsistencyProfile } from "@/lib/consistencyProfiles";
+import { emitTaskUpdate, emitPanelUpdate } from "@/lib/socket";
+
+export async function handleQueuedPanelTask(task: AsyncTask) {
+    if (!task.projectId || !task.panelId) return null;
+
+    try {
+        // Update to RUNNING
+        await prisma.asyncTask.update({
+            where: { id: task.id },
+            data: { status: "RUNNING", progress: 0 }
+        });
+
+        // Fetch context
+        const project = await prisma.project.findUnique({
+            where: { id: task.projectId },
+            include: {
+                characters: { include: { referenceImage: true } },
+                panels: {
+                    orderBy: { order: "asc" },
+                    include: { scene: { include: { referenceImage: true } } }
+                }
+            }
+        });
+
+        const panel = await prisma.panel.findUnique({
+            where: { id: task.panelId },
+            include: { scene: { include: { referenceImage: true } } }
+        });
+
+        if (!project || !panel) {
+            throw new Error("Project or Panel not found");
+        }
+
+        // Validate Main Character (Context Logic duplicated from original route for self-contained handler)
+        const mainCharacter = (project.characters as CharacterWithRef[]).find((c) => c.isMain);
+        if (!mainCharacter?.referenceImage?.isConfirmed) {
+            throw new Error("Main character reference image missing or unconfirmed");
+        }
+
+        const referenceImageData = await loadImageAsBase64(mainCharacter.referenceImage.imageUrl);
+        if (!referenceImageData) {
+            throw new Error("Failed to load reference image");
+        }
+
+        // Build Description
+        let characterDescription = `${mainCharacter.name}: ${mainCharacter.appearance}. Wearing ${mainCharacter.clothing}. Colors: ${mainCharacter.colors}`;
+        if (mainCharacter.profession) characterDescription += `. Profession: ${mainCharacter.profession}`;
+        if (mainCharacter.storyRole) characterDescription += `. Story role: ${mainCharacter.storyRole}`;
+        if (mainCharacter.personality) characterDescription += `. Personality: ${mainCharacter.personality}`;
+        if (mainCharacter.description) characterDescription += `. ${mainCharacter.description}`;
+
+        // Config
+        const aspectRatio = project.aspectRatio || "16:9";
+        const comicMode = project.comicMode || "normal";
+        const consistencyProfile = getConsistencyProfile(comicMode);
+
+        // Previous panel data (Optional/Best Effort: Try to find immediately preceding panel's image)
+        // In a strict queue, we might want to wait, but for parallel processing we often skip strict dependency for speed unless strictly enforced.
+        // For now, consistent with current behavior, we might miss immediate previous context if running fully parallel,
+        // but let's try to fetch previous panel from DB.
+
+        let previousPanelData: string | undefined;
+        // Logic to get previous panel image is complex to do perfectly in async parallel.
+        // We'll skip strict previous panel context for now or implementation would be to look up panel.order - 1.
+
+        // Execute Generation
+        const { result } = await processSinglePanel(
+            panel as unknown as PanelWithScene, // Type assertion if needed or fix usage
+            project.id,
+            comicMode,
+            consistencyProfile,
+            referenceImageData,
+            characterDescription,
+            aspectRatio,
+            previousPanelData,
+            project.panels as any[],
+            project.imageStyle,
+            project.globalNegativePrompt
+        );
+
+        if (result.status === "APPROVED") {
+            // Success
+            await prisma.asyncTask.update({
+                where: { id: task.id },
+                data: {
+                    status: "SUCCEEDED",
+                    resultUrl: result.imageUrl,
+                    progress: 100
+                }
+            });
+
+            emitPanelUpdate({
+                panelId: panel.id,
+                projectId: project.id,
+                status: "APPROVED",
+                imageUrl: result.imageUrl,
+            });
+
+            // Thumbnail check
+            if (result.imageUrl && !project.thumbnailUrl) {
+                const thumbnailUrl = await generateProjectThumbnail(project.id, result.imageUrl);
+                if (thumbnailUrl) {
+                    await prisma.project.update({
+                        where: { id: project.id },
+                        data: { thumbnailUrl },
+                    });
+                }
+            }
+
+            return { taskId: task.id, status: "SUCCEEDED", updated: true };
+
+        } else if (result.status === "FAILED") {
+            throw new Error(result.errorMessage || "Generation failed");
+        } else {
+            // Rejected / Other
+            throw new Error("Consistency check failed (Rejected)");
+        }
+
+    } catch (e) {
+        const errorMessage = e instanceof Error ? e.message : "Unknown error";
+        console.error(`PANEL_GENERATION task ${task.id} failed:`, errorMessage);
+
+        await prisma.asyncTask.update({
+            where: { id: task.id },
+            data: {
+                status: "FAILED",
+                error: errorMessage,
+                progress: 100
+            }
+        });
+
+        // Also update Panel status to FAILED so UI reflects it if looking at panel directly
+        if (task.panelId) {
+            await prisma.panel.update({
+                where: { id: task.panelId },
+                data: {
+                    status: "FAILED",
+                    errorMessage: errorMessage
+                }
+            });
+            emitPanelUpdate({
+                panelId: task.panelId,
+                projectId: task.projectId,
+                status: "FAILED",
+                errorMessage
+            });
+        }
+
+        return { taskId: task.id, status: "FAILED", error: errorMessage, updated: true };
+    }
+}

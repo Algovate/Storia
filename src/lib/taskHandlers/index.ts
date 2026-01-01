@@ -4,3 +4,4 @@ export * from './audio';
 export * from './videoQueue';
 export * from './batchUtils';
 export * from './imageQueue';
+export * from './panelQueue';

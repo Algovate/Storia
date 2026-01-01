@@ -211,6 +211,25 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
             }
         }
 
+        // Handle queued panel generation tasks
+        const panelTasks = await prisma.asyncTask.findMany({
+            where: {
+                projectId,
+                type: AsyncTaskType.PANEL_GENERATION,
+                status: { in: ["PENDING", "RUNNING"] },
+            },
+            take: 1, // Process 1 panel at a time per tick
+        });
+
+        for (const task of panelTasks) {
+            const { handleQueuedPanelTask } = await import("@/lib/taskHandlers/panelQueue");
+            const result = await handleQueuedPanelTask(task);
+            if (result) {
+                updatedCount += result.updated ? 1 : 0;
+                results.push(result);
+            }
+        }
+
         // Handle stuck VIDEO_STITCH tasks (internal processing, no external API)
         // Check for tasks that have been running too long
         // Use shorter timeout for VIDEO_STITCH (10 minutes) since it's CPU-intensive and shouldn't take that long
