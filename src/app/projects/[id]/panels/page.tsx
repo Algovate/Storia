@@ -454,7 +454,6 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                             }
                         }}
                         onExport={handleExport}
-                        taskQueueHref="#task-queue"
                     />
 
                     {/* Main content area */}
