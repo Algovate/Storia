@@ -1,7 +1,8 @@
 
 import prisma from "@/lib/db";
 import { AsyncTask, AsyncTaskStatus } from "@prisma/client";
-import { generateSceneImage, saveImageToFile, generateThumbnail } from "@/lib/gemini";
+import { generateSceneImage, saveImageToFile, generateThumbnail, generateEndFrameImage } from "@/lib/gemini";
+import { loadImageAsBase64 } from "@/lib/panelGeneration";
 
 /**
  * Handle execution of queued image generation tasks
@@ -20,13 +21,71 @@ export async function handleQueuedImageTask(task: AsyncTask) {
     try {
         // Parse metadata to get params
         const metadata = task.metadata ? JSON.parse(task.metadata as string) : {};
-        const { sceneId, description, setting, mood, comicMode } = metadata;
+        const { sceneId, description, setting, mood, comicMode, subType, panelId, startFrameUrl, action, cameraMotion, characterDescription, imageStyle, aspectRatio } = metadata;
 
+        console.time(`image-task-${task.id}`);
+
+        // --- BRANCH: END FRAME GENERATION ---
+        if (subType === "END_FRAME") {
+            if (!panelId || !startFrameUrl) {
+                throw new Error("Missing params for End Frame generation");
+            }
+
+            // Load Start Frame
+            const startFrameData = await loadImageAsBase64(startFrameUrl);
+            if (!startFrameData) throw new Error("Failed to load start frame");
+
+            // Generate
+            const result = await generateEndFrameImage(
+                startFrameData,
+                action || "",
+                cameraMotion,
+                characterDescription || "",
+                comicMode,
+                imageStyle,
+                aspectRatio
+            );
+
+            // Save
+            const filename = `end_frame_${panelId}_${Date.now()}.png`;
+            const imageUrl = await saveImageToFile(result.imageData, filename);
+
+            // Update Panel
+            await prisma.panel.update({
+                where: { id: panelId },
+                data: { endImageUrl: imageUrl }
+            });
+
+            console.timeEnd(`image-task-${task.id}`);
+
+            // Update Task
+            await prisma.asyncTask.update({
+                where: { id: task.id },
+                data: {
+                    status: "SUCCEEDED",
+                    progress: 100,
+                    resultUrl: imageUrl,
+                },
+            });
+
+            // Emit Socket Event
+            try {
+                const { emitPanelUpdate } = await import("@/lib/socket");
+                emitPanelUpdate({
+                    projectId: task.projectId,
+                    panelId: panelId,
+                    status: "APPROVED", // Or just update data
+                    endImageUrl: imageUrl
+                } as any);
+            } catch (e) { /* ignore */ }
+
+            return { taskId: task.id, status: "SUCCEEDED", updated: true, resultUrl: imageUrl };
+        }
+
+        // --- DEFAULT: SCENE GENERATION ---
         if (!sceneId) {
             throw new Error("Missing sceneId in task metadata");
         }
-
-        console.time(`image-task-${task.id}`);
 
         // 1. Generate Image
         const result = await generateSceneImage(

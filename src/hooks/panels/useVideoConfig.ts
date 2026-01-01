@@ -386,21 +386,29 @@ export function useVideoConfig({
 
             const data = await res.json();
 
-            // Update panel state
-            setPanels(prev => prev.map(p =>
-                p.id === selectedPanel.id
-                    ? { ...p, endImageUrl: data.imageUrl }
-                    : p
-            ));
+            // Handle Async Response
+            if (data.taskId) {
+                toastRef.current.info("关键帧生成任务已提交，请稍候...");
+                setTaskLastUpdate(Date.now());
+                // We don't set endImageUrl yet, waiting for task completion.
+                // The global task poller should handle updating the UI status or we rely on re-fetch.
+            } else if (data.imageUrl) {
+                // Fallback if sync
+                setPanels(prev => prev.map(p =>
+                    p.id === selectedPanel.id
+                        ? { ...p, endImageUrl: data.imageUrl }
+                        : p
+                ));
+                toastRef.current.success("关键帧生成成功");
+            }
 
-            toastRef.current.success("关键帧生成成功");
         } catch (error) {
             const errorMessage = error instanceof Error ? error.message : "生成失败";
             toastRef.current.error(`生成失败: ${errorMessage}`);
         } finally {
             setIsGeneratingEndFrame(false);
         }
-    }, [selectedPanel, projectId, setPanels]);
+    }, [selectedPanel, projectId, setPanels, setTaskLastUpdate]);
 
     const handleStartFrameChange = useCallback(async (url: string | null) => {
         if (!selectedPanel) return;

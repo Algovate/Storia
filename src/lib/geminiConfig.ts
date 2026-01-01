@@ -19,6 +19,7 @@ export interface ModelConfig {
     comicModeDetection: string;
     videoAnalysis: string;
     tts: string;
+    contentSanitizer: string;
 }
 
 export interface AIConfig {
@@ -100,6 +101,7 @@ export const MODEL_CONFIG: ModelConfig = {
     comicModeDetection: process.env.COMIC_MODE_DETECTION_MODEL || DEFAULT_TEXT_MODEL,
     videoAnalysis: process.env.VIDEO_ANALYSIS_MODEL || DEFAULT_TEXT_MODEL,
     tts: process.env.TTS_MODEL || DEFAULT_TTS_MODEL,
+    contentSanitizer: process.env.CONTENT_SANITIZER_MODEL || DEFAULT_TEXT_MODEL,
 };
 
 /**
