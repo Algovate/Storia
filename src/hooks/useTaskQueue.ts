@@ -54,8 +54,14 @@ export function useTaskQueue({ projectId, pollInterval = 5000, onTaskComplete, l
         return null;
     }, [projectId]);
 
+    const isPollingRef = useRef(false);
+
     const pollTasks = useCallback(async () => {
+        if (isPollingRef.current) return;
+
+        isPollingRef.current = true;
         setIsPolling(true);
+
         try {
             const res = await fetch(`/api/projects/${projectId}/tasks`, { method: "POST" });
             if (res.ok) {
@@ -78,6 +84,7 @@ export function useTaskQueue({ projectId, pollInterval = 5000, onTaskComplete, l
         } catch (error) {
             console.error("Failed to poll tasks:", error);
         } finally {
+            isPollingRef.current = false;
             setIsPolling(false);
         }
     }, [projectId, fetchTasks]);
@@ -155,13 +162,13 @@ export function useTaskQueue({ projectId, pollInterval = 5000, onTaskComplete, l
         // Still need some polling for external API task status updates
         // But if there are many PENDING tasks, poll more frequently to start them quickly
         const hasManyPendingTasks = tasks.filter(t => t.status === "PENDING").length > 5;
-        const hasRunningVideoTasks = tasks.some(t => 
-            (t.status === "PENDING" || t.status === "RUNNING") && 
+        const hasRunningVideoTasks = tasks.some(t =>
+            (t.status === "PENDING" || t.status === "RUNNING") &&
             t.type === "VIDEO_GENERATION"
         );
-        
+
         // More frequent polling for video tasks (10s) to show progress updates
-        const effectivePollInterval = isConnected 
+        const effectivePollInterval = isConnected
             ? (hasManyPendingTasks ? 5000 : hasRunningVideoTasks ? 10000 : Math.max(pollInterval * 6, 30000))  // Poll every 10s for video tasks, 30s otherwise
             : pollInterval;
 
