@@ -1,6 +1,5 @@
 import { NextRequest } from "next/server";
 import prisma from "@/lib/db";
-import { generateSceneImage, saveImageToFile, generateThumbnail } from "@/lib/gemini";
 import { z } from "zod";
 
 import {
@@ -9,6 +8,7 @@ import {
     successResponse,
     notFoundResponse,
 } from "@/lib/apiUtils";
+import { AsyncTaskType } from "@prisma/client";
 
 const confirmReferenceSchema = z.object({
     isConfirmed: z.boolean(),
@@ -45,74 +45,26 @@ export async function POST(
 
         const project = scene.story.project;
 
-        // Generate scene reference image
-        let imageUrl: string;
-        let thumbnailUrl: string | null = null;
-
-        try {
-            console.time("generate-scene-ref-ai");
-            const result = await generateSceneImage(
-                scene.description,
-                scene.setting || undefined,
-                scene.mood || undefined,
-                project.comicMode
-            );
-            console.timeEnd("generate-scene-ref-ai");
-
-            const filename = `scene_ref_${sceneId}_${Date.now()}.png`;
-
-            console.time("save-files-parallel");
-            // Parallelize file saving and thumbnail generation
-            // Note: generateThumbnail might need the file to exist on disk first depending on implementation.
-            // Checking imageOperations.ts would be ideal, but for now we'll assume we can pass buffer or save main file first.
-            // If generateThumbnail takes a file path, we must save first.
-            // Let's check imageOperations.ts content first to be safe, but adhering to "saveImageToFile" implies writing to disk.
-            // Looking at the original code:
-            // imageUrl = await saveImageToFile(result.imageData, filename);
-            // thumbnailUrl = await generateThumbnail(result.imageData, filename);
-            // It seems generateThumbnail takes imageData (base64/buffer) AND filename.
-
-            const saveFilePromise = saveImageToFile(result.imageData, filename);
-            const thumbnailPromise = generateThumbnail(result.imageData, filename)
-                .catch(e => {
-                    console.error("Thumbnail generation failed:", e);
-                    return null;
-                });
-
-            const [savedImageUrl, generatedThumbnailUrl] = await Promise.all([
-                saveFilePromise,
-                thumbnailPromise
-            ]);
-
-            imageUrl = savedImageUrl;
-            thumbnailUrl = generatedThumbnailUrl;
-            console.timeEnd("save-files-parallel");
-
-        } catch (e) {
-            console.error("Scene image generation failed:", e);
-            // Fallback to placeholder
-            imageUrl = `https://picsum.photos/seed/${sceneId}/512/512`;
-        }
-
-        // Create or update scene reference image
-        const referenceImage = scene.referenceImage
-            ? await prisma.sceneReferenceImage.update({
-                where: { id: scene.referenceImage.id },
-                data: { imageUrl, ...(thumbnailUrl && { thumbnailUrl }), isConfirmed: false },
-            })
-            : await prisma.sceneReferenceImage.create({
-                data: { sceneId, imageUrl, ...(thumbnailUrl && { thumbnailUrl }), isConfirmed: false },
-            });
+        // Create async task for image generation
+        const task = await prisma.asyncTask.create({
+            data: {
+                projectId,
+                type: AsyncTaskType.IMAGE_GENERATION,
+                status: "PENDING",
+                metadata: JSON.stringify({
+                    sceneId,
+                    description: scene.description,
+                    setting: scene.setting,
+                    mood: scene.mood,
+                    comicMode: project.comicMode
+                }),
+            },
+        });
 
         return successResponse({
-            referenceImage: {
-                id: referenceImage.id,
-                imageUrl: referenceImage.imageUrl,
-                thumbnailUrl: referenceImage.thumbnailUrl,
-                isConfirmed: referenceImage.isConfirmed,
-            },
-            message: "Scene reference image generated successfully",
-        });
+            taskId: task.id,
+            message: "Scene reference generation started",
+        }, 202);
     } catch (error) {
         return handleApiError(error, "generate scene reference image");
     }

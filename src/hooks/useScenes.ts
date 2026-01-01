@@ -75,6 +75,55 @@ export function useScenes({ projectId, initialScenes = [], onUpdate }: UseScenes
         );
     }, [scenes, originalScenes]);
 
+    const pollTask = useCallback(async (taskId: string): Promise<boolean> => {
+        let attempts = 0;
+        const maxAttempts = 30; // 60 seconds
+
+        while (attempts < maxAttempts) {
+            try {
+                // Call POST to trigger task processing and get results
+                const res = await fetch(`/api/projects/${projectId}/tasks`, {
+                    method: "POST",
+                });
+
+                if (res.ok) {
+                    const data = await res.json();
+
+                    // Check if our task is in the results (completed/failed in this tick)
+                    const result = data.results?.find((r: { taskId: string }) => r.taskId === taskId);
+
+                    if (result) {
+                        if (result.status === "SUCCEEDED") {
+                            return true;
+                        } else if (result.status === "FAILED") {
+                            throw new Error(result.error || "任务执行失败");
+                        }
+                    } else {
+                        // Not finished yet or already finished previously?
+                        // Double check status specifically if not in results
+                        const taskRes = await fetch(`/api/projects/${projectId}/tasks?type=IMAGE_GENERATION`, { method: "GET" });
+                        if (taskRes.ok) {
+                            const taskData = await taskRes.json();
+                            const task = taskData.tasks?.find((t: { id: string }) => t.id === taskId);
+                            if (task) {
+                                if (task.status === "SUCCEEDED") return true;
+                                if (task.status === "FAILED") throw new Error(task.error || "Execution failed");
+                            }
+                        }
+                    }
+                }
+            } catch (e) {
+                console.warn("Polling error (retrying):", e);
+                // Continue polling even if request fails (e.g. timeout)
+                // The task might still be running on server
+            }
+
+            await new Promise(resolve => setTimeout(resolve, 2000));
+            attempts++;
+        }
+        throw new Error("Task timeout");
+    }, [projectId]);
+
     const handleGenerateSceneRef = useCallback(async (sceneId: string) => {
         setGeneratingSceneRef(sceneId);
         try {
@@ -88,8 +137,29 @@ export function useScenes({ projectId, initialScenes = [], onUpdate }: UseScenes
                 throw new Error(data.error || "生成失败");
             }
 
-            onUpdate?.();
-            toast.success("场景母图生成成功");
+            const data = await res.json();
+
+            // If we got a task ID (202 Accepted), poll for completion
+            if (data.taskId) {
+                // toast.info("任务已开始，请稍候..."); // Optional: let user know async
+                await pollTask(data.taskId);
+
+                // Fetch updated scene data (or entire scenes list)
+                // Since this hook doesn't have a single-scene fetcher, we might trigger full update
+                if (onUpdate) {
+                    onUpdate();
+                } else {
+                    // Fallback: manually fetch scene
+                    // Implementation detail: we rely on onUpdate (refetch) usually.
+                    // But for good UX let's fetch list again if onUpdate is missing or just rely on parent.
+                }
+                toast.success("场景母图生成成功");
+            } else {
+                // Backward compatibility (if synchronous) or immediate success
+                onUpdate?.();
+                toast.success("场景母图生成成功");
+            }
+
         } catch (err) {
             let message = err instanceof Error ? err.message : "生成场景母图失败";
             if (message.includes("Failed to fetch")) {
@@ -99,7 +169,7 @@ export function useScenes({ projectId, initialScenes = [], onUpdate }: UseScenes
         } finally {
             setGeneratingSceneRef(null);
         }
-    }, [projectId, toast, onUpdate]);
+    }, [projectId, toast, onUpdate, pollTask]);
 
     const handleConfirmSceneRef = useCallback(async (sceneId: string) => {
         try {

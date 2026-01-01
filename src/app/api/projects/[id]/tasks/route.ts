@@ -192,13 +192,32 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
             }
         }
 
+        // Handle queued image generation tasks (e.g. scene references)
+        const imageTasks = await prisma.asyncTask.findMany({
+            where: {
+                projectId,
+                type: AsyncTaskType.IMAGE_GENERATION,
+                status: { in: ["PENDING", "RUNNING"] },
+            },
+            take: 1, // Process only 1 image task per tick to avoid timeouts
+        });
+
+        for (const task of imageTasks) {
+            const { handleQueuedImageTask } = await import("@/lib/taskHandlers/imageQueue");
+            const result = await handleQueuedImageTask(task);
+            if (result) {
+                updatedCount += result.updated ? 1 : 0;
+                results.push(result);
+            }
+        }
+
         // Handle stuck VIDEO_STITCH tasks (internal processing, no external API)
         // Check for tasks that have been running too long
         // Use shorter timeout for VIDEO_STITCH (10 minutes) since it's CPU-intensive and shouldn't take that long
         // Also check if progress hasn't changed for a while (stuck indicator)
         const STITCH_TIMEOUT_MS = 10 * 60 * 1000; // 10 minutes
         const PROGRESS_STUCK_MS = 5 * 60 * 1000; // 5 minutes without progress change
-        
+
         const stuckStitchTasks = await prisma.asyncTask.findMany({
             where: {
                 projectId,
@@ -213,15 +232,15 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
             // Check for timeout or stuck progress (progress hasn't changed for 5 minutes and is still low)
             const isTimeout = taskAge > STITCH_TIMEOUT_MS;
-            const isProgressStuck = timeSinceUpdate > PROGRESS_STUCK_MS && 
-                                   task.progress !== null && 
-                                   task.progress < 80; // Progress should reach 80% after stitching completes
+            const isProgressStuck = timeSinceUpdate > PROGRESS_STUCK_MS &&
+                task.progress !== null &&
+                task.progress < 80; // Progress should reach 80% after stitching completes
 
             if (isTimeout || isProgressStuck) {
-                const reason = isTimeout 
+                const reason = isTimeout
                     ? `任务超时 (运行时间超过 ${STITCH_TIMEOUT_MS / 1000 / 60} 分钟)`
                     : `任务卡住 (进度 ${task.progress}% 超过 ${PROGRESS_STUCK_MS / 1000 / 60} 分钟未更新)`;
-                
+
                 console.warn(`[TaskPoll] VIDEO_STITCH task ${task.id} failed: ${reason} (age: ${Math.round(taskAge / 1000 / 60)} min, progress: ${task.progress}%, last update: ${Math.round(timeSinceUpdate / 1000 / 60)} min ago)`);
 
                 try {
