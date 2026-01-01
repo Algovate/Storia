@@ -111,6 +111,15 @@ export async function handleQueuedPanelTask(task: AsyncTask) {
                 }
             });
 
+            // Emit task update for task queue UI
+            emitTaskUpdate({
+                taskId: task.id,
+                projectId: project.id,
+                status: "SUCCEEDED",
+                progress: 100,
+                resultUrl: result.imageUrl,
+            });
+
             emitPanelUpdate({
                 panelId: panel.id,
                 projectId: project.id,
@@ -147,6 +156,16 @@ export async function handleQueuedPanelTask(task: AsyncTask) {
                 }
             });
 
+            // Emit task update for task queue UI
+            emitTaskUpdate({
+                taskId: task.id,
+                projectId: project.id,
+                status: "FAILED",
+                progress: 100,
+                error: errorMessage,
+                resultUrl: result.imageUrl,
+            });
+
             // Also update Panel status so UI reflects it if looking at panel directly
             // (processSinglePanel already updates the panel, but we emit event here)
             emitPanelUpdate({
@@ -172,6 +191,15 @@ export async function handleQueuedPanelTask(task: AsyncTask) {
                 error: errorMessage,
                 progress: 100
             }
+        });
+
+        // Emit task update for task queue UI
+        emitTaskUpdate({
+            taskId: task.id,
+            projectId: task.projectId,
+            status: "FAILED",
+            progress: 100,
+            error: errorMessage,
         });
 
         // Also update Panel status to FAILED so UI reflects it if looking at panel directly
