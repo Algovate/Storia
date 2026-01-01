@@ -58,20 +58,78 @@ export class StoryService {
         comicMode: string,
         narrationPreference: "auto" | "low" | "none" = "auto"
     ) {
-        // Clear existing data
-        await prisma.story.deleteMany({ where: { projectId } });
-        await prisma.character.deleteMany({ where: { projectId } });
-        await prisma.panel.deleteMany({ where: { projectId } });
+        // Use a transaction to ensure all-or-nothing data persistance
+        // Note: autoConfigureVoices stays outside because it involves external AI calls
+        const { story, characters: savedCharacters, sceneCount, panelCount } = await prisma.$transaction(async (tx) => {
+            // 1. Clear existing data
+            await tx.story.deleteMany({ where: { projectId } });
+            await tx.character.deleteMany({ where: { projectId } });
+            await tx.panel.deleteMany({ where: { projectId } });
 
-        // Create story
-        const story = await prisma.story.create({
-            data: { projectId, rawText },
+            // 2. Create story
+            const story = await tx.story.create({
+                data: { projectId, rawText },
+            });
+
+            // 3. Create characters
+            const savedCharacters = await this.createCharacters(tx, projectId, parsedData.characters);
+
+            // 4. Create scenes and panels
+            const { sceneCount, panelCount } = await this.createScenesAndPanels(
+                tx,
+                story.id,
+                projectId,
+                parsedData.scenes,
+                narrationPreference
+            );
+
+            // 5. Update project status
+            await tx.project.update({
+                where: { id: projectId },
+                data: { status: "STORY_READY", comicMode },
+            });
+
+            return { story, characters: savedCharacters, sceneCount, panelCount };
         });
 
-        // Create characters
-        const characters = await Promise.all(
-            parsedData.characters.map((char, index) =>
-                prisma.character.create({
+        // Auto-configure voices (post-transaction)
+        await this.autoConfigureVoices(projectId, savedCharacters, parsedData.characters);
+
+        // Fetch complete data to return
+        const completeStory = await prisma.story.findUnique({
+            where: { id: story.id },
+            include: {
+                scenes: {
+                    orderBy: { order: "asc" },
+                    include: {
+                        panels: { orderBy: { order: "asc" } },
+                    },
+                },
+            },
+        });
+
+        // Re-fetch characters to get the updated voice configs
+        const updatedCharacters = await prisma.character.findMany({
+            where: { projectId },
+            include: { referenceImage: true },
+        });
+
+        return {
+            story: completeStory,
+            characters: transformCharacters(updatedCharacters),
+            sceneCount,
+            panelCount,
+        };
+    }
+
+    private static async createCharacters(
+        tx: any,
+        projectId: string,
+        characters: ParsedCharacter[]
+    ) {
+        return Promise.all(
+            characters.map((char, index) =>
+                tx.character.create({
                     data: {
                         projectId,
                         name: char.name,
@@ -89,29 +147,27 @@ export class StoryService {
                 })
             )
         );
+    }
 
-        // Auto-configure voices
-        await this.autoConfigureVoices(projectId, characters, parsedData.characters);
-
-        // Fetch updated characters with voice config
-        const updatedCharacters = await prisma.character.findMany({
-            where: { projectId },
-            include: { referenceImage: true },
-        });
-
-        // Create scenes and panels
+    private static async createScenesAndPanels(
+        tx: any,
+        storyId: string,
+        projectId: string,
+        scenes: ParsedScene[],
+        narrationPreference: "auto" | "low" | "none"
+    ) {
         let panelOrder = 0;
         let totalPanels = 0;
 
-        for (let i = 0; i < parsedData.scenes.length; i++) {
-            const sceneData = parsedData.scenes[i];
+        for (let i = 0; i < scenes.length; i++) {
+            const sceneData = scenes[i];
             const sceneEvidenceRefs = Array.isArray(sceneData.evidenceRefs)
                 ? JSON.stringify(sceneData.evidenceRefs)
                 : (typeof sceneData.evidenceRefs === "string" ? JSON.stringify([sceneData.evidenceRefs]) : null);
 
-            const scene = await prisma.scene.create({
+            const scene = await tx.scene.create({
                 data: {
-                    storyId: story.id,
+                    storyId: storyId,
                     order: i,
                     name: sceneData.name || `场景 ${i + 1}`,
                     description: sceneData.description,
@@ -129,13 +185,12 @@ export class StoryService {
                     : (typeof panelData.evidenceRefs === "string" ? JSON.stringify([panelData.evidenceRefs]) : null);
 
                 // Ensure dialogue and narration are mutually exclusive
-                // If both exist, prefer dialogue (character speech takes precedence)
                 const dialogue = panelData.dialogue || null;
                 const narration = (!dialogue && panelData.narration && narrationPreference !== "none")
                     ? panelData.narration
                     : null;
 
-                await prisma.panel.create({
+                await tx.panel.create({
                     data: {
                         projectId,
                         sceneId: scene.id,
@@ -145,16 +200,13 @@ export class StoryService {
                         shotReason: panelData.shotReason || null,
                         emotion: panelData.emotion,
                         cameraType: panelData.cameraType,
-                        // Video parameters - use defaults, AI Director will optimize later
                         cameraAngle: "eye-level",
                         rhythmTag: "normal",
                         dialogue,
                         narration,
-                        videoDuration: 5,        // Default 5 seconds, AI Director will optimize
-                        transitionType: "cut",   // Default cut, AI Director will optimize
-                        cameraMotion: "static",  // Default static, AI Director will optimize
-
-                        // Enhanced constraints from AI
+                        videoDuration: 5,
+                        transitionType: "cut",
+                        cameraMotion: "static",
                         charactersOnScreen: Array.isArray(panelData.charactersOnScreen)
                             ? JSON.stringify(panelData.charactersOnScreen)
                             : null,
@@ -170,31 +222,7 @@ export class StoryService {
             }
         }
 
-        // Update project status
-        await prisma.project.update({
-            where: { id: projectId },
-            data: { status: "STORY_READY", comicMode },
-        });
-
-        // Return complete data
-        const completeStory = await prisma.story.findUnique({
-            where: { id: story.id },
-            include: {
-                scenes: {
-                    orderBy: { order: "asc" },
-                    include: {
-                        panels: { orderBy: { order: "asc" } },
-                    },
-                },
-            },
-        });
-
-        return {
-            story: completeStory,
-            characters: transformCharacters(updatedCharacters),
-            sceneCount: parsedData.scenes.length,
-            panelCount: totalPanels,
-        };
+        return { sceneCount: scenes.length, panelCount: totalPanels };
     }
 
     /**
