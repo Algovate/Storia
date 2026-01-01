@@ -26,7 +26,7 @@ function getResultAction(task: AsyncTask): { label: string; icon: typeof Downloa
     }
 }
 
-export const TaskItem = ({ task }: { task: AsyncTask }) => {
+export const TaskItem = ({ task, onClick }: { task: AsyncTask; onClick?: () => void }) => {
     // Safety check for invalid status
     const status = statusConfig[task.status as keyof typeof statusConfig] || statusConfig.PENDING;
     const typeInfo = typeConfig[task.type] || { label: task.type, icon: Video };
@@ -46,7 +46,13 @@ export const TaskItem = ({ task }: { task: AsyncTask }) => {
     }
 
     return (
-        <div className="group grid grid-cols-[auto_1fr_auto] items-center gap-3 py-2 px-3 border-b last:border-0 hover:bg-muted/40 transition-colors">
+        <div
+            onClick={onClick}
+            className={cn(
+                "group grid grid-cols-[auto_1fr_auto] items-center gap-3 py-2 px-3 border-b last:border-0 transition-colors",
+                onClick ? "cursor-pointer hover:bg-muted/60" : "hover:bg-muted/40"
+            )}
+        >
             {/* Status Icon */}
             <div className={cn("p-1.5 rounded-full shrink-0", status.bg)}>
                 <status.icon className={cn("h-3.5 w-3.5", status.color, status.spinning && "animate-spin")} />

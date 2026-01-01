@@ -618,6 +618,11 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                     .catch(console.error);
                             }
                         }}
+                        onTaskClick={(task) => {
+                            if (task.type === 'AI_ANALYSIS') {
+                                handleAnalysisComplete(task);
+                            }
+                        }}
                     />
 
 

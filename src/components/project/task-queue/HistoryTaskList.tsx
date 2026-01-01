@@ -8,9 +8,10 @@ interface HistoryTaskListProps {
     // OR pass pre-filtered tasks. 
     // Let's pass pre-filtered (SUCCEEDED/FAILED) tasks to keep it simple.
     filterType: string;
+    onTaskClick?: (task: AsyncTask) => void;
 }
 
-export function HistoryTaskList({ tasks, filterType }: HistoryTaskListProps) {
+export function HistoryTaskList({ tasks, filterType, onTaskClick }: HistoryTaskListProps) {
     const filteredTasks = useMemo(() => {
         if (filterType === "ALL") return tasks;
         return tasks.filter(t => t.type === filterType);
@@ -27,7 +28,11 @@ export function HistoryTaskList({ tasks, filterType }: HistoryTaskListProps) {
                 ) : (
                     <>
                         {filteredTasks.slice(0, 20).map(task => (
-                            <TaskItem key={task.id} task={task} />
+                            <TaskItem
+                                key={task.id}
+                                task={task}
+                                onClick={onTaskClick ? () => onTaskClick(task) : undefined}
+                            />
                         ))}
                         {filteredTasks.length > 20 && (
                             <div className="py-2 text-center border-t border-dashed">

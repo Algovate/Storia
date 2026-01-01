@@ -11,11 +11,12 @@ import { typeConfig } from "@/config/task";
 interface TaskQueuePanelProps {
     projectId: string;
     onTaskComplete?: (task: AsyncTask) => void;
+    onTaskClick?: (task: AsyncTask) => void;
     pollInterval?: number; // in ms, default 5000
     lastUpdate?: number; // External trigger to refresh tasks
 }
 
-export function TaskQueuePanel({ projectId, onTaskComplete, pollInterval = 5000, lastUpdate }: TaskQueuePanelProps) {
+export function TaskQueuePanel({ projectId, onTaskComplete, onTaskClick, pollInterval = 5000, lastUpdate }: TaskQueuePanelProps) {
     const {
         tasks,
         stats,
@@ -206,7 +207,11 @@ export function TaskQueuePanel({ projectId, onTaskComplete, pollInterval = 5000,
 
                         {/* History Tasks Tab */}
                         <TabsContent value="history" className="m-0 focus-visible:ring-0">
-                            <HistoryTaskList tasks={historyTasks} filterType={filterType} />
+                            <HistoryTaskList
+                                tasks={historyTasks}
+                                filterType={filterType}
+                                onTaskClick={onTaskClick}
+                            />
                         </TabsContent>
 
                         {/* Footer Status */}
