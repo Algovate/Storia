@@ -42,6 +42,12 @@ export function usePanelEditor({
         if (!panel || !original) return false;
         return (
             panel.action !== original.action ||
+            panel.evidenceRefs !== original.evidenceRefs ||
+            panel.evidenceNote !== original.evidenceNote ||
+            panel.shotReason !== original.shotReason ||
+            panel.charactersOnScreen !== original.charactersOnScreen ||
+            panel.characterConstraints !== original.characterConstraints ||
+            panel.promptConstraints !== original.promptConstraints ||
             panel.emotion !== original.emotion ||
             panel.cameraType !== original.cameraType ||
             panel.dialogue !== original.dialogue
@@ -64,6 +70,12 @@ export function usePanelEditor({
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
                     action: selectedPanel.action,
+                    evidenceRefs: selectedPanel.evidenceRefs,
+                    evidenceNote: selectedPanel.evidenceNote,
+                    shotReason: selectedPanel.shotReason,
+                    charactersOnScreen: selectedPanel.charactersOnScreen,
+                    characterConstraints: selectedPanel.characterConstraints,
+                    promptConstraints: selectedPanel.promptConstraints,
                     emotion: selectedPanel.emotion,
                     cameraType: selectedPanel.cameraType,
                     dialogue: selectedPanel.dialogue,

@@ -38,6 +38,9 @@ export interface Scene {
     description: string;
     mood: string | null;
     setting: string | null;
+    evidenceRefs?: string | null;
+    evidenceNote?: string | null;
+    sceneReason?: string | null;
     panels?: Panel[];
     referenceImage?: SceneReferenceImage | null;
 }
@@ -196,6 +199,12 @@ export interface Panel {
     cameraType: string | null;   // 景别 (PRD 6.2)
     cameraAngle: string | null;  // 机位角度 (PRD 6.2)
     action: string;
+    evidenceRefs?: string | null;
+    evidenceNote?: string | null;
+    shotReason?: string | null;
+    charactersOnScreen?: string | null;
+    characterConstraints?: string | null;
+    promptConstraints?: string | null;
     emotion: string | null;
     rhythmTag: string | null;  // 节奏标签: slow | normal | fast | dramatic | pause (PRD 6.2)
     dialogue: string | null;

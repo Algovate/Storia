@@ -172,6 +172,9 @@ export async function POST(
         let panelOrder = 0;
         for (let i = 0; i < parsedData.scenes.length; i++) {
             const sceneData = parsedData.scenes[i];
+            const sceneEvidenceRefs = Array.isArray(sceneData.evidenceRefs)
+                ? JSON.stringify(sceneData.evidenceRefs)
+                : (typeof sceneData.evidenceRefs === "string" ? JSON.stringify([sceneData.evidenceRefs]) : null);
 
             const scene = await prisma.scene.create({
                 data: {
@@ -181,10 +184,16 @@ export async function POST(
                     description: sceneData.description,
                     mood: sceneData.mood,
                     setting: sceneData.setting,
+                    evidenceRefs: sceneEvidenceRefs,
+                    evidenceNote: sceneData.evidenceNote || null,
+                    sceneReason: sceneData.sceneReason || null,
                 },
             });
 
             for (const panelData of sceneData.panels) {
+                const panelEvidenceRefs = Array.isArray(panelData.evidenceRefs)
+                    ? JSON.stringify(panelData.evidenceRefs)
+                    : (typeof panelData.evidenceRefs === "string" ? JSON.stringify([panelData.evidenceRefs]) : null);
                 // Ensure dialogue and narration are mutually exclusive
                 // If both exist, prefer dialogue (character speech takes precedence)
                 const dialogue = panelData.dialogue || null;
@@ -198,6 +207,8 @@ export async function POST(
                         sceneId: scene.id,
                         order: panelOrder++,
                         action: panelData.action,
+                        evidenceRefs: panelEvidenceRefs,
+                        shotReason: panelData.shotReason || null,
                         emotion: panelData.emotion,
                         cameraType: panelData.cameraType,
                         // Video parameters - use defaults, AI Director will optimize later

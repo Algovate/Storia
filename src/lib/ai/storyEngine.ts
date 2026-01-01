@@ -58,11 +58,16 @@ export async function parseStory(
         "description": "场景描述",
         "mood": "场景氛围（如：温馨、紧张、悲伤）",
         "setting": "场景地点",
+        "evidenceRefs": ["E1: 原文片段...", "E2: 原文片段..."],
+        "evidenceNote": "说明这些片段如何对应此场景",
+        "sceneReason": "该场景在叙事中的作用（推进/转折/铺垫/收束等）",
         "panels": [
           {
             "action": "动作描述（详细描写画面内容和角色动作）",
             "emotion": "角色情绪",
             "cameraType": "景别（close-up/medium-close/medium/medium-wide/wide）",
+            "evidenceRefs": ["E3: 原文片段..."],
+            "shotReason": "该分镜的叙事/视觉理由",
             "dialogue": "角色台词（可选，如果是角色对话）",
             "narration": "旁白文本（可选，如果是旁白场景）"
           }
@@ -82,6 +87,7 @@ export async function parseStory(
   5. 区分对话和旁白：dialogue 和 narration 互斥
   6. **重要**：生成 dialogue 时，必须包含说话角色的名字，格式为 "角色名：台词內容"
   7. ${narrationInstruction}
+  8. **来源追溯**：为每个场景/分镜提供 evidenceRefs（原文片段引用，可用 E1/E2 编号）与对应说明/理由
   
   **内容不足时的智能补充**：
   如果故事内容较简短，可以适当补充：
@@ -90,7 +96,7 @@ export async function parseStory(
   - 过渡场景
   - 角色反应镜头
   
-  8. 只输出 JSON，不要其他解释`;
+  9. 只输出 JSON，不要其他解释`;
 
 
   const contents = buildContentArray(prompt);

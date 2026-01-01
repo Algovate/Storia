@@ -4,6 +4,30 @@ import { Button, Card, CardHeader, CardContent, Textarea, Input, Badge } from "@
 import { MapPin, Loader2, Save, Edit2, X, BookOpen } from "lucide-react";
 import type { Scene } from "@/types/project";
 
+const parseStringArray = (raw?: string | null): string[] => {
+    if (!raw) return [];
+    try {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+            return parsed.map((item) => String(item).trim()).filter(Boolean);
+        }
+    } catch {
+        // Fall back to loose parsing below.
+    }
+    return raw
+        .split(/[\n,]/)
+        .map((item) => item.trim())
+        .filter(Boolean);
+};
+
+const serializeStringArray = (value: string): string | null => {
+    const items = value
+        .split(/[\n,]/)
+        .map((item) => item.trim())
+        .filter(Boolean);
+    return items.length ? JSON.stringify(items) : null;
+};
+
 interface SceneEditCardProps {
     scene: Scene;
     index: number;
@@ -132,6 +156,43 @@ export function SceneEditCard({
                             />
                         </div>
 
+                        {/* Evidence */}
+                        <div>
+                            <label className="text-xs font-medium text-muted-foreground mb-1.5 block">
+                                来源证据
+                            </label>
+                            <Textarea
+                                value={parseStringArray(scene.evidenceRefs).join("\n")}
+                                onChange={(e) => onChange("evidenceRefs", serializeStringArray(e.target.value))}
+                                className="min-h-[70px] text-sm resize-none"
+                                placeholder="每行一条证据，例如：E12：原文片段..."
+                            />
+                        </div>
+
+                        <div>
+                            <label className="text-xs font-medium text-muted-foreground mb-1.5 block">
+                                来源说明
+                            </label>
+                            <Textarea
+                                value={scene.evidenceNote || ""}
+                                onChange={(e) => onChange("evidenceNote", e.target.value || null)}
+                                className="min-h-[60px] text-sm resize-none"
+                                placeholder="说明为什么这段内容对应此场景..."
+                            />
+                        </div>
+
+                        <div>
+                            <label className="text-xs font-medium text-muted-foreground mb-1.5 block">
+                                场景理由
+                            </label>
+                            <Textarea
+                                value={scene.sceneReason || ""}
+                                onChange={(e) => onChange("sceneReason", e.target.value || null)}
+                                className="min-h-[60px] text-sm resize-none"
+                                placeholder="例如：承接转折，建立情绪基调..."
+                            />
+                        </div>
+
                         {hasUnsavedChanges && (
                             <div className="pt-2 border-t">
                                 <p className="text-xs text-muted-foreground">
@@ -156,6 +217,12 @@ export function SceneEditCard({
                                 </Badge>
                             </div>
                         )}
+                        {(scene.evidenceRefs || scene.sceneReason) && (
+                            <div className="flex items-center gap-2 text-xs">
+                                <BookOpen className="h-3 w-3 text-muted-foreground" />
+                                <span className="text-muted-foreground">已记录来源与理由</span>
+                            </div>
+                        )}
                         {scene.panels && scene.panels.length > 0 && (
                             <div className="flex items-center gap-2">
                                 <Badge variant="secondary" className="text-xs">
@@ -169,4 +236,3 @@ export function SceneEditCard({
         </Card>
     );
 }
-

@@ -47,6 +47,9 @@ export function useScenes({ projectId, initialScenes = [], onUpdate }: UseScenes
                     description: scene.description,
                     mood: scene.mood,
                     setting: scene.setting,
+                    evidenceRefs: scene.evidenceRefs ?? null,
+                    evidenceNote: scene.evidenceNote ?? null,
+                    sceneReason: scene.sceneReason ?? null,
                 }),
             });
 
@@ -71,13 +74,16 @@ export function useScenes({ projectId, initialScenes = [], onUpdate }: UseScenes
         return (
             scene.description !== original.description ||
             scene.mood !== original.mood ||
-            scene.setting !== original.setting
+            scene.setting !== original.setting ||
+            scene.evidenceRefs !== original.evidenceRefs ||
+            scene.evidenceNote !== original.evidenceNote ||
+            scene.sceneReason !== original.sceneReason
         );
     }, [scenes, originalScenes]);
 
-    const pollTask = useCallback(async (taskId: string): Promise<boolean> => {
+    const pollTask = useCallback(async (taskId: string, options?: { maxAttempts?: number }): Promise<boolean> => {
         let attempts = 0;
-        const maxAttempts = 30; // 60 seconds
+        const maxAttempts = options?.maxAttempts ?? 30; // 60 seconds
 
         while (attempts < maxAttempts) {
             try {
@@ -205,6 +211,8 @@ export function useScenes({ projectId, initialScenes = [], onUpdate }: UseScenes
 
         setIsBatchSceneGenerating(true);
         let successCount = 0;
+        let needsRefresh = false;
+        const maxAttempts = Math.max(30, scenesToGenerate.length * 30);
 
         for (const scene of scenesToGenerate) {
             try {
@@ -215,13 +223,23 @@ export function useScenes({ projectId, initialScenes = [], onUpdate }: UseScenes
                 });
 
                 if (res.ok) {
-                    successCount++;
                     const data = await res.json();
-                    setScenes(prev => prev.map(s =>
-                        s.id === scene.id
-                            ? { ...s, referenceImage: data.referenceImage }
-                            : s
-                    ));
+                    if (data.taskId) {
+                        successCount++;
+                        needsRefresh = true;
+                        await pollTask(data.taskId, { maxAttempts });
+                    } else {
+                        successCount++;
+                        if (data.referenceImage) {
+                            setScenes(prev => prev.map(s =>
+                                s.id === scene.id
+                                    ? { ...s, referenceImage: data.referenceImage }
+                                : s
+                            ));
+                        } else {
+                            needsRefresh = true;
+                        }
+                    }
                 }
             } catch (e) {
                 console.error(`Failed to generate scene ref for ${scene.id}:`, e);
@@ -231,8 +249,11 @@ export function useScenes({ projectId, initialScenes = [], onUpdate }: UseScenes
 
         setGeneratingSceneRef(null);
         setIsBatchSceneGenerating(false);
+        if (needsRefresh) {
+            onUpdate?.();
+        }
         toast.success(`已生成 ${successCount}/${scenesToGenerate.length} 个场景母图`);
-    }, [scenes, projectId, toast]);
+    }, [scenes, projectId, toast, onUpdate, pollTask, setScenes]);
 
     const handleBatchConfirmSceneRef = useCallback(async () => {
         const scenesToConfirm = scenes.filter(s => s.referenceImage?.imageUrl && !s.referenceImage?.isConfirmed);
@@ -289,4 +310,3 @@ export function useScenes({ projectId, initialScenes = [], onUpdate }: UseScenes
         handleBatchConfirmSceneRef,
     };
 }
-

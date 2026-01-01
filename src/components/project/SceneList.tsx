@@ -5,9 +5,10 @@ import { useState } from "react";
 import { Button, Badge, Textarea, Input } from "@/components/ui";
 import {
     MapPin, Edit2, Save, Loader2, Check, Wand2,
-    ChevronDown, ChevronUp, X, Eye, Film
+    ChevronDown, ChevronUp, X, Eye, Film, ShieldCheck
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { CAMERA_TYPES } from "@/lib/constants";
 
 // ============================================================================
 // Types
@@ -27,7 +28,21 @@ interface Scene {
     description: string;
     mood?: string | null;
     setting?: string | null;
-    panels?: Array<{ id: string; imageUrl?: string | null }>;
+    evidenceRefs?: string | null;
+    evidenceNote?: string | null;
+    sceneReason?: string | null;
+    panels?: Array<{
+        id: string;
+        imageUrl?: string | null;
+        action?: string;
+        emotion?: string | null;
+        cameraType?: string | null;
+        dialogue?: string | null;
+        narration?: string | null;
+        shotReason?: string | null;
+        evidenceRefs?: string | null;
+        charactersOnScreen?: string | null;
+    }>;
     referenceImage?: SceneReferenceImage | null;
 }
 
@@ -68,6 +83,35 @@ interface SceneCardProps {
 // Sub-components
 // ============================================================================
 
+const parseStringArray = (raw?: string | null): string[] => {
+    if (!raw) return [];
+    try {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+            return parsed.map((item) => String(item).trim()).filter(Boolean);
+        }
+    } catch {
+        // Fall back to loose parsing below.
+    }
+    return raw
+        .split(/[\n,]/)
+        .map((item) => item.trim())
+        .filter(Boolean);
+};
+
+const serializeStringArray = (value: string): string | null => {
+    const items = value
+        .split(/[\n,]/)
+        .map((item) => item.trim())
+        .filter(Boolean);
+    return items.length ? JSON.stringify(items) : null;
+};
+
+const getCameraLabel = (cameraType?: string | null) => {
+    if (!cameraType) return null;
+    return CAMERA_TYPES.find((c) => c.value === cameraType)?.label || cameraType;
+};
+
 function EmptyState() {
     return (
         <div className="flex flex-col items-center justify-center py-8 text-center">
@@ -102,7 +146,7 @@ function SceneCard({
     const refConfirmed = scene.referenceImage?.isConfirmed;
     const panelCount = scene.panels?.length || 0;
     const generatedPanels = scene.panels?.filter(p => p.imageUrl).length || 0;
-
+    const evidenceTags = parseStringArray(scene.evidenceRefs);
     return (
         <div
             className={cn(
@@ -158,6 +202,25 @@ function SceneCard({
                                 <Film className="h-2.5 w-2.5 mr-0.5" />
                                 {generatedPanels}/{panelCount}
                             </Badge>
+                        )}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1 text-[10px] text-muted-foreground">
+                        {scene.setting && (
+                            <span className="inline-flex items-center gap-1 rounded-full border border-border/60 bg-background/70 px-1.5 py-0.5">
+                                <MapPin className="h-3 w-3" />
+                                {scene.setting}
+                            </span>
+                        )}
+                        {scene.mood && (
+                            <span className="inline-flex items-center gap-1 rounded-full border border-border/60 bg-background/70 px-1.5 py-0.5">
+                                {scene.mood}
+                            </span>
+                        )}
+                        {scene.sceneReason && (
+                            <span className="inline-flex items-center gap-1 rounded-full border border-border/60 bg-background/70 px-1.5 py-0.5">
+                                <ShieldCheck className="h-3 w-3" />
+                                已记录理由
+                            </span>
                         )}
                     </div>
                     <p className="text-xs text-muted-foreground line-clamp-2 mt-0.5 leading-snug">
@@ -257,6 +320,35 @@ function SceneCard({
                                     />
                                 </div>
                             </div>
+                            <div>
+                                <label className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">来源证据</label>
+                                <Textarea
+                                    value={parseStringArray(scene.evidenceRefs).join("\n")}
+                                    onChange={(e) => onChange("evidenceRefs", serializeStringArray(e.target.value))}
+                                    placeholder="每行一条证据，例如：E12：原文片段..."
+                                    className="min-h-[70px] text-sm mt-1 resize-none"
+                                />
+                            </div>
+                            <div className="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">来源说明</label>
+                                    <Textarea
+                                        value={scene.evidenceNote || ""}
+                                        onChange={(e) => onChange("evidenceNote", e.target.value || null)}
+                                        placeholder="为何对应此场景..."
+                                        className="min-h-[60px] text-sm mt-1 resize-none"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">场景理由</label>
+                                    <Textarea
+                                        value={scene.sceneReason || ""}
+                                        onChange={(e) => onChange("sceneReason", e.target.value || null)}
+                                        placeholder="叙事/情绪/转折作用..."
+                                        className="min-h-[60px] text-sm mt-1 resize-none"
+                                    />
+                                </div>
+                            </div>
                             <div className="flex gap-2 pt-2">
                                 <Button variant="outline" size="sm" className="flex-1" onClick={onCancel}>
                                     <X className="h-3 w-3 mr-1" />
@@ -294,6 +386,113 @@ function SceneCard({
                                     </Badge>
                                 )}
                             </div>
+
+                            {(scene.evidenceNote || evidenceTags.length > 0 || scene.sceneReason) && (
+                                <div className="rounded-lg border border-border/60 bg-background/70 p-3 space-y-2">
+                                    <div className="flex items-center justify-between text-[10px] font-medium text-muted-foreground uppercase tracking-wider">
+                                        <span>来源与理由</span>
+                                        <span className="text-[9px] text-muted-foreground/70">Traceability</span>
+                                    </div>
+                                    {evidenceTags.length > 0 && (
+                                        <div className="flex flex-wrap gap-1">
+                                            {evidenceTags.map((tag, idx) => (
+                                                <span key={`${tag}-${idx}`} className="text-[10px] px-1.5 py-0.5 rounded-full border border-border/60 bg-muted/40 text-muted-foreground">
+                                                    {tag}
+                                                </span>
+                                            ))}
+                                        </div>
+                                    )}
+                                    {scene.evidenceNote && (
+                                        <p className="text-xs text-muted-foreground">{scene.evidenceNote}</p>
+                                    )}
+                                    {scene.sceneReason && (
+                                        <p className="text-xs text-foreground/80">理由：{scene.sceneReason}</p>
+                                    )}
+                                </div>
+                            )}
+
+                            {panelCount > 0 && (
+                                <div className="space-y-2">
+                                    <div className="flex items-center justify-between text-[10px] font-medium text-muted-foreground uppercase tracking-wider">
+                                        <span>分镜概览</span>
+                                        <span className="text-[9px] text-muted-foreground/70">{panelCount} 个分镜</span>
+                                    </div>
+                                    <div className="grid gap-2">
+                                        {scene.panels?.map((panel, panelIdx) => {
+                                            const cameraLabel = getCameraLabel(panel.cameraType);
+                                            const panelEvidence = parseStringArray(panel.evidenceRefs);
+                                            return (
+                                                <div
+                                                    key={panel.id}
+                                                    className="rounded-lg border border-border/60 bg-background/70 p-2.5 space-y-2"
+                                                >
+                                                    <div className="flex items-start gap-2">
+                                                        <div className="h-6 w-6 rounded-md bg-primary/10 flex items-center justify-center text-[10px] font-semibold text-primary">
+                                                            {panelIdx + 1}
+                                                        </div>
+                                                        <div className="flex-1 space-y-1">
+                                                            <p className="text-xs text-foreground/90 leading-relaxed">
+                                                                {panel.action || "未填写分镜动作描述"}
+                                                            </p>
+                                                            <div className="flex flex-wrap gap-1">
+                                                                {cameraLabel && (
+                                                                    <span className="text-[10px] px-1.5 py-0.5 rounded-full border border-border/60 bg-muted/40 text-muted-foreground">
+                                                                        {cameraLabel}
+                                                                    </span>
+                                                                )}
+                                                                {panel.emotion && (
+                                                                    <span className="text-[10px] px-1.5 py-0.5 rounded-full border border-border/60 bg-muted/40 text-muted-foreground">
+                                                                        情绪: {panel.emotion}
+                                                                    </span>
+                                                                )}
+                                                                {panel.charactersOnScreen && (
+                                                                    <span className="text-[10px] px-1.5 py-0.5 rounded-full border border-border/60 bg-muted/40 text-muted-foreground">
+                                                                        出镜: {parseStringArray(panel.charactersOnScreen).join("、") || "未填写"}
+                                                                    </span>
+                                                                )}
+                                                            </div>
+                                                        </div>
+                                                        <div className="h-10 w-16 rounded-md border border-border/60 bg-muted/40 overflow-hidden">
+                                                            {panel.imageUrl ? (
+                                                                <Image
+                                                                    src={panel.imageUrl}
+                                                                    alt={`Panel ${panelIdx + 1}`}
+                                                                    width={64}
+                                                                    height={40}
+                                                                    className="h-full w-full object-cover"
+                                                                />
+                                                            ) : (
+                                                                <div className="h-full w-full flex items-center justify-center text-[10px] text-muted-foreground/60">
+                                                                    未生成
+                                                                </div>
+                                                            )}
+                                                        </div>
+                                                    </div>
+                                                    {(panel.dialogue || panel.narration) && (
+                                                        <p className="text-[11px] text-muted-foreground">
+                                                            {panel.dialogue || panel.narration}
+                                                        </p>
+                                                    )}
+                                                    {(panel.shotReason || panelEvidence.length > 0) && (
+                                                        <div className="text-[10px] text-muted-foreground space-y-1">
+                                                            {panelEvidence.length > 0 && (
+                                                                <div className="flex flex-wrap gap-1">
+                                                                    {panelEvidence.map((tag, tagIdx) => (
+                                                                        <span key={`${panel.id}-e-${tagIdx}`} className="px-1.5 py-0.5 rounded-full border border-border/60 bg-muted/40">
+                                                                            {tag}
+                                                                        </span>
+                                                                    ))}
+                                                                </div>
+                                                            )}
+                                                            {panel.shotReason && <div>理由：{panel.shotReason}</div>}
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+                            )}
 
                             {/* Edit Button */}
                             <Button

@@ -4,7 +4,7 @@ import { Sidebar } from "./Sidebar";
 import { EmptyState } from "./EmptyState";
 import { SceneList } from "./SceneList";
 import { ContinueButton } from "./ContinueButton";
-import { Check, ChevronRight, MapPin, Zap } from "lucide-react";
+import { Check, ChevronRight, Loader2, MapPin, Zap } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { useScenes } from "@/hooks/useScenes";
 import type { useCharacters } from "@/hooks/useCharacters";
@@ -15,17 +15,23 @@ interface SceneSidebarProps {
     hasParsed: boolean;
     onContinue: () => void;
     onCollapse?: () => void;
+    onImageClick?: (sceneId: string) => void;
 }
 
-export function SceneSidebar({ scenes, characters, hasParsed, onContinue, onCollapse }: SceneSidebarProps) {
+export function SceneSidebar({ scenes, characters, hasParsed, onContinue, onCollapse, onImageClick }: SceneSidebarProps) {
     const confirmedCount = scenes.scenes.filter((s) => s.referenceImage?.isConfirmed).length;
     const allConfirmed = scenes.scenes.length > 0 && scenes.scenes.every((s) => s.referenceImage?.isConfirmed);
     const hasAnyImage = scenes.scenes.some((s) => s.referenceImage?.imageUrl);
     const allHaveImages = scenes.scenes.every((s) => s.referenceImage?.imageUrl);
 
+    const isBatchGenerating = !allHaveImages && scenes.isBatchSceneGenerating;
+    const actionLabel = !allHaveImages
+        ? (isBatchGenerating ? "生成中..." : "全部生成")
+        : "全部确认";
+
     return (
         <Sidebar
-            width="w-[400px]"
+            width="w-[480px]"
             header={{
                 icon: MapPin,
                 title: "场景大纲",
@@ -54,16 +60,20 @@ export function SceneSidebar({ scenes, characters, hasParsed, onContinue, onColl
                                         ? "bg-green-500/10 text-green-700 hover:bg-green-500/20"
                                         : "bg-background/80 text-muted-foreground hover:text-foreground hover:bg-background"
                             )}
-                            aria-label={!allHaveImages ? "全部生成" : "全部确认"}
-                            title={!allHaveImages ? "全部生成" : "全部确认"}
+                            aria-label={actionLabel}
+                            title={actionLabel}
                         >
                             {!allHaveImages ? (
-                                <Zap className="h-3.5 w-3.5" />
+                                isBatchGenerating ? (
+                                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                ) : (
+                                    <Zap className="h-3.5 w-3.5" />
+                                )
                             ) : (
                                 <Check className="h-3.5 w-3.5" />
                             )}
                             <span className="hidden sm:inline">
-                                {!allHaveImages ? "全部生成" : "全部确认"}
+                                {actionLabel}
                             </span>
                         </button>
                         {onCollapse && (
@@ -106,6 +116,7 @@ export function SceneSidebar({ scenes, characters, hasParsed, onContinue, onColl
                     hasChanges={scenes.hasSceneChanges}
                     onGenerateRef={scenes.handleGenerateSceneRef}
                     onConfirmRef={scenes.handleConfirmSceneRef}
+                    onImageClick={onImageClick}
                 />
             )}
         </Sidebar>

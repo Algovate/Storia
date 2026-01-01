@@ -81,6 +81,9 @@ model Scene {
   description String
   mood        String?
   setting     String?
+  evidenceRefs String? // JSON: evidence references for traceability
+  evidenceNote String? // Human-readable source note
+  sceneReason  String? // Why this scene exists in the narrative
   createdAt   DateTime @default(now())
   updatedAt   DateTime @default(now()) @updatedAt
 
@@ -152,6 +155,12 @@ model Panel {
   cameraType      String?     // 景别: close-up, medium, wide, etc. (PRD 6.2)
   cameraAngle     String?     // 机位角度: eye-level, high-angle, low-angle, dutch, bird-eye, worm-eye (PRD 6.2)
   action          String      // What's happening in this panel
+  evidenceRefs    String?     // JSON: evidence references for traceability
+  evidenceNote    String?     // Human-readable source note
+  shotReason      String?     // Why this shot exists in the narrative
+  charactersOnScreen  String? // JSON: visible characters list
+  characterConstraints String? // JSON: includeOnly/exclude lists
+  promptConstraints   String? // JSON: positive/negative prompt constraints
   emotion         String?     // Character emotional state
   rhythmTag       String?     // 节奏标签: slow | normal | fast | dramatic | pause (PRD 6.2)
   dialogue        String?     // Speech bubble content

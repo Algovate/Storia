@@ -53,6 +53,8 @@ graph TD
 * **性质**：**SSOT (Single Source of Truth)**。所有数据的源头。
 * **内容**：故事脚本、画面描述、角色表演、运镜意图、声音规划。
 * **交互**：用户在此层花费 90% 的时间（改图、改词、调整表演）。
+* **可追溯性**：每个场景/分镜必须绑定来源证据与生成理由，支持回溯“为何出现”。
+* **角色约束**：分镜显式记录出镜角色与排除角色，用于生成提示词的强约束。
 
 #### 第二层：生产层 (ShotSpec)
 
@@ -87,6 +89,13 @@ graph TD
 * **角色一致性 (Anchor System)**：
   * 基于 Reference Image + Vision Embedding。
   * 支持“锁定/解锁”外观特征。
+* **来源追溯 (Evidence Binding)**：
+  * 对场景/分镜标注证据来源（原文片段或结构化脚本引用）。
+  * 标注类型：`direct`（直接描写）、`implied`（间接暗示）、`inferred`（合理推断）。
+  * 记录分镜生成理由（叙事推进/情绪铺垫/视觉化关键动作）。
+* **角色清单与约束 (Character Constraints)**：
+  * `characters_on_screen`：明确出镜角色列表及可见性（正面/侧面/模糊）。
+  * `character_constraints`：允许/禁止的角色，作为提示词硬约束。
 * **画面生成 (Edit-based)**：
   * 修改指令（Instruction-based Editing）而非单纯重绘。
   * 支持图层分离（人物/背景/气泡）。
@@ -211,6 +220,37 @@ graph TD
 
 ## 七、 附录：核心数据示例
 
+### Storyboard/Panel 示例
+```json
+{
+  "scene_id": "scene_01",
+  "scene_heading": "Night, Street, Exterior",
+  "panels": [
+    {
+      "id": "panel_101",
+      "visual_desc": "Wide shot, lone figure walking under neon signs, wet pavement.",
+      "camera_intent": "static wide",
+      "evidence_refs": [
+        { "id": "E12", "type": "direct", "text": "He walked alone on the wet neon street." }
+      ],
+      "evidence_note": "Directly stated location and action in the story.",
+      "shot_reason": "Establish location and mood before conflict.",
+      "characters_on_screen": [
+        { "name": "Protagonist_A", "visibility": "full", "facing": "back" }
+      ],
+      "character_constraints": {
+        "include_only": ["Protagonist_A"],
+        "exclude": ["Antagonist_B"]
+      },
+      "prompt_constraints": {
+        "positive": ["Protagonist_A", "black trench coat", "neon street", "wet ground"],
+        "negative": ["Antagonist_B", "crowd", "child"]
+      }
+    }
+  ]
+}
+```
+
 ### ShotSpec 示例 (Video)
 ```json
 {
@@ -219,8 +259,8 @@ graph TD
   "inputs": {
     "start_image": "https://storia.assets/panel_101_clean.png",
     "end_image": "https://storia.assets/panel_101_next_ref.png",
-    "positive_prompt": "Cyberpunk city street, neon lights reflecting on wet ground, slow camera pan up, cinematic lighting, 4k",
-    "negative_prompt": "distorted, blur, text, watermark"
+    "positive_prompt": "Cyberpunk city street, neon lights reflecting on wet ground, slow camera pan up, cinematic lighting, 4k, Protagonist_A, black trench coat",
+    "negative_prompt": "distorted, blur, text, watermark, Antagonist_B, crowd, child"
   },
   "parameters": {
     "model": "volcengine-seedance-pro",

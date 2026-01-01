@@ -12,6 +12,9 @@ const updateSceneSchema = z.object({
     description: z.string().min(1, "场景描述不能为空").optional(),
     mood: z.string().nullable().optional(),
     setting: z.string().nullable().optional(),
+    evidenceRefs: z.string().nullable().optional(),
+    evidenceNote: z.string().nullable().optional(),
+    sceneReason: z.string().nullable().optional(),
 });
 
 // GET /api/projects/[id]/scenes/[sceneId] - Get scene details

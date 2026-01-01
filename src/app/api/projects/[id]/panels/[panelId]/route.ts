@@ -14,6 +14,12 @@ import { resequencePanelOrders } from "@/lib/panelUtils";
 
 const updatePanelSchema = z.object({
     action: z.string().optional(),
+    evidenceRefs: z.string().optional().nullable(),
+    evidenceNote: z.string().optional().nullable(),
+    shotReason: z.string().optional().nullable(),
+    charactersOnScreen: z.string().optional().nullable(),
+    characterConstraints: z.string().optional().nullable(),
+    promptConstraints: z.string().optional().nullable(),
     emotion: z.preprocess(
         (val) => (val === "" ? null : val),
         z.string().optional().nullable()

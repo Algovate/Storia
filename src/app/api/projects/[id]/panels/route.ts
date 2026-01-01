@@ -61,6 +61,12 @@ export async function POST(
                 order: validated.order,
                 imageUrl: validated.imageUrl,
                 action: validated.action || sourcePanel?.action || "New Panel",
+                evidenceRefs: sourcePanel?.evidenceRefs || null,
+                evidenceNote: sourcePanel?.evidenceNote || null,
+                shotReason: sourcePanel?.shotReason || null,
+                charactersOnScreen: sourcePanel?.charactersOnScreen || null,
+                characterConstraints: sourcePanel?.characterConstraints || null,
+                promptConstraints: sourcePanel?.promptConstraints || null,
                 emotion: sourcePanel?.emotion || null,
                 dialogue: sourcePanel?.dialogue || null,
                 cameraType: sourcePanel?.cameraType || "medium_shot",
@@ -97,4 +103,3 @@ export async function POST(
         return handleApiError(error, "create panel");
     }
 }
-

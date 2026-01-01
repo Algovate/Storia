@@ -47,6 +47,41 @@ export interface ConsistencyCheckResult {
     continuitySimilarityResult: SimilarityResult | null;
 }
 
+type CharacterConstraints = {
+    includeOnly?: string[];
+    exclude?: string[];
+};
+
+type PromptConstraints = {
+    positive?: string[];
+    negative?: string[];
+};
+
+function parseJsonObject<T>(raw: string | null | undefined): T | null {
+    if (!raw) return null;
+    try {
+        return JSON.parse(raw) as T;
+    } catch {
+        return null;
+    }
+}
+
+function parseStringArray(raw: string | null | undefined): string[] {
+    if (!raw) return [];
+    try {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+            return parsed.map((item) => String(item).trim()).filter(Boolean);
+        }
+    } catch {
+        // Fall back to loose parsing below.
+    }
+    return raw
+        .split(/[\n,]/)
+        .map((item) => item.trim())
+        .filter(Boolean);
+}
+
 // Use environment variable configuration for max retries
 const MAX_RETRIES = AI_CONFIG.panelGenerationMaxRetries;
 
@@ -341,6 +376,10 @@ export async function processSinglePanel(
         sceneReferenceImageData = await loadImageAsBase64(panel.scene.referenceImage.imageUrl);
     }
 
+    const characterConstraints = parseJsonObject<CharacterConstraints>(panel.characterConstraints);
+    const promptConstraints = parseJsonObject<PromptConstraints>(panel.promptConstraints);
+    const charactersOnScreen = parseStringArray(panel.charactersOnScreen);
+
     let imageUrl: string | null = null;
     let similarityScore = 0;
     let attempts = 0;
@@ -390,7 +429,10 @@ export async function processSinglePanel(
                 aspectRatio,
                 panel.narration,
                 imageStyle,
-                globalNegativePrompt
+                globalNegativePrompt,
+                promptConstraints,
+                characterConstraints,
+                charactersOnScreen
             );
 
             // Save image

@@ -64,6 +64,7 @@ export function usePanelGeneration({
                 throw new Error(errorMessage);
             }
             toastRef.current.success("开始重新生成该分镜...");
+            setTaskLastUpdate(Date.now());
 
             // Poll for completion (fallback for non-WebSocket)
             singlePanelPollRef.current = setInterval(async () => {

@@ -8,6 +8,7 @@ import { StoryEditor } from "@/components/project/StoryEditor";
 import { CharacterSidebar } from "@/components/project/CharacterSidebar";
 import { SceneSidebar } from "@/components/project/SceneSidebar";
 import { CharacterImageModal } from "@/components/project/CharacterImageModal";
+import { SceneImageModal } from "@/components/project/SceneImageModal";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useStoryEditor } from "@/hooks/useStoryEditor";
 import { useCharacters } from "@/hooks/useCharacters";
@@ -26,6 +27,7 @@ export default function StoryPage({ params }: StoryPageProps) {
     const toast = useToast();
 
     const [expandedImage, setExpandedImage] = useState<string | null>(null);
+    const [expandedSceneId, setExpandedSceneId] = useState<string | null>(null);
     const [isSceneSidebarOpen, setIsSceneSidebarOpen] = useState(true);
     const [isCharacterSidebarOpen, setIsCharacterSidebarOpen] = useState(true);
 
@@ -121,6 +123,7 @@ export default function StoryPage({ params }: StoryPageProps) {
                         hasParsed={hasParsed}
                         onContinue={handleContinue}
                         onCollapse={() => setIsSceneSidebarOpen(false)}
+                        onImageClick={setExpandedSceneId}
                     />
                 ) : (
                     <div className="w-10 border-l bg-muted/10 flex items-center justify-center shrink-0">
@@ -142,6 +145,13 @@ export default function StoryPage({ params }: StoryPageProps) {
                 currentCharacterId={expandedImage}
                 onClose={() => setExpandedImage(null)}
                 onNavigate={setExpandedImage}
+            />
+
+            <SceneImageModal
+                scenes={scenes.scenes}
+                currentSceneId={expandedSceneId}
+                onClose={() => setExpandedSceneId(null)}
+                onNavigate={setExpandedSceneId}
             />
         </div>
     );

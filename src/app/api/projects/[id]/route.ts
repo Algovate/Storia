@@ -55,7 +55,18 @@ export async function GET(
                             include: {
                                 referenceImage: true,
                                 panels: {
-                                    select: { id: true, imageUrl: true },
+                                    select: {
+                                        id: true,
+                                        imageUrl: true,
+                                        action: true,
+                                        emotion: true,
+                                        cameraType: true,
+                                        dialogue: true,
+                                        narration: true,
+                                        shotReason: true,
+                                        evidenceRefs: true,
+                                        charactersOnScreen: true,
+                                    },
                                     orderBy: { order: "asc" },
                                 },
                             },

@@ -52,6 +52,11 @@ export function CharacterSidebar({ characters, hasParsed, onImageClick, ttsModel
         }
     };
 
+    const isBatchGenerating = !allHaveImages && characters.isBatchGenerating;
+    const actionLabel = !allHaveImages
+        ? (isBatchGenerating ? "生成中..." : "全部生成")
+        : "全部确认";
+
     return (
         <Sidebar
             width="w-[360px]"
@@ -92,16 +97,20 @@ export function CharacterSidebar({ characters, hasParsed, onImageClick, ttsModel
                                         ? "bg-green-500/10 text-green-700 hover:bg-green-500/20"
                                         : "bg-background/80 text-muted-foreground hover:text-foreground hover:bg-background"
                             )}
-                            aria-label={!allHaveImages ? "全部生成" : "全部确认"}
-                            title={!allHaveImages ? "全部生成" : "全部确认"}
+                            aria-label={actionLabel}
+                            title={actionLabel}
                         >
                             {!allHaveImages ? (
-                                <Zap className="h-3.5 w-3.5" />
+                                isBatchGenerating ? (
+                                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                ) : (
+                                    <Zap className="h-3.5 w-3.5" />
+                                )
                             ) : (
                                 <Check className="h-3.5 w-3.5" />
                             )}
                             <span className="hidden sm:inline">
-                                {!allHaveImages ? "全部生成" : "全部确认"}
+                                {actionLabel}
                             </span>
                         </button>
                         {onCollapse && (

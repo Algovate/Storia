@@ -110,6 +110,16 @@ Character specification: ${characterDescription}
 The character must look IDENTICAL to the reference in every aspect.`;
 }
 
+export type CharacterConstraints = {
+    includeOnly?: string[];
+    exclude?: string[];
+};
+
+export type PromptConstraints = {
+    positive?: string[];
+    negative?: string[];
+};
+
 export async function generatePanelImage(
     action: string,
     emotion: string | null,
@@ -133,13 +143,28 @@ export async function generatePanelImage(
     aspectRatio?: string,
     narration?: string | null,
     imageStyle?: string | null,
-    globalNegativePrompt?: string | null
+    globalNegativePrompt?: string | null,
+    promptConstraints?: PromptConstraints | null,
+    characterConstraints?: CharacterConstraints | null,
+    charactersOnScreen?: string[] | null
 ): Promise<ImageGenerationResult> {
     const shouldUsePreviousPanel = usePreviousPanel !== false && previousPanelData !== undefined;
 
     let prompt = `Create a manga/comic panel:
 Scene: ${action}
 Character: ${characterDescription}`;
+
+    if (charactersOnScreen && charactersOnScreen.length > 0) {
+        prompt += `\nCharacters on screen: ${charactersOnScreen.join(", ")}`;
+    }
+
+    if (characterConstraints?.includeOnly && characterConstraints.includeOnly.length > 0) {
+        prompt += `\nInclude ONLY these characters: ${characterConstraints.includeOnly.join(", ")}`;
+    }
+
+    if (promptConstraints?.positive && promptConstraints.positive.length > 0) {
+        prompt += `\nMust include: ${promptConstraints.positive.join(", ")}`;
+    }
 
     if (emotion) prompt += `\nEmotion: ${emotion}`;
 
@@ -223,6 +248,15 @@ Character: ${characterDescription}`;
 
     if (globalNegativePrompt) {
         prompt += `\nAVOID: ${globalNegativePrompt}`;
+    }
+
+    const negativeConstraints = [
+        ...(promptConstraints?.negative || []),
+        ...(characterConstraints?.exclude || []),
+    ].filter(Boolean);
+
+    if (negativeConstraints.length > 0) {
+        prompt += `\nAVOID: ${negativeConstraints.join(", ")}`;
     }
 
     if (retryAttempt && retryAttempt > 1) {
