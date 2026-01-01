@@ -139,6 +139,8 @@ export default function PanelsPage({ params }: PanelsPageProps) {
         batchProgress,
         setBatchProgress,
         handleBatchGenerate,
+        skipConsistencyCheck,
+        setSkipConsistencyCheck,
     } = useBatchOperations({
         projectId,
         project,
@@ -454,6 +456,8 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                             }
                         }}
                         onExport={handleExport}
+                        skipConsistencyCheck={skipConsistencyCheck}
+                        onToggleSkipConsistencyCheck={() => setSkipConsistencyCheck(prev => !prev)}
                     />
 
                     {/* Main content area */}

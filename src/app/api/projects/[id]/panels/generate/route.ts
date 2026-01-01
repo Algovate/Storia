@@ -14,6 +14,7 @@ import { emitBatchProgress } from "@/lib/socket";
 const generatePanelSchema = z.object({
     panelId: z.string().optional(),
     generateAll: z.boolean().optional(),
+    skipConsistencyCheck: z.boolean().optional(),
 });
 
 // POST /api/projects/[id]/panels/generate - Generate panel images (Async)
@@ -28,11 +29,13 @@ export async function POST(
         // Validate request body
         let panelId: string | undefined;
         let generateAll: boolean | undefined;
+        let skipConsistencyCheck: boolean | undefined;
 
         try {
             const parsed = generatePanelSchema.parse(body);
             panelId = parsed.panelId;
             generateAll = parsed.generateAll;
+            skipConsistencyCheck = parsed.skipConsistencyCheck;
         } catch (validationError) {
             console.error(`[panels/generate] Validation error for project ${projectId}:`, validationError);
             if (validationError instanceof z.ZodError) {
@@ -125,7 +128,8 @@ export async function POST(
                         progress: 0,
                         metadata: JSON.stringify({
                             action: panel.action,
-                            order: panel.order
+                            order: panel.order,
+                            skipConsistencyCheck: skipConsistencyCheck || false
                         })
                     }
                 });

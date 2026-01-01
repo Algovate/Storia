@@ -32,6 +32,10 @@ interface TopToolbarProps {
     onSmartVideoAdjust: () => void;
     onDeleteSelected: () => void;
     onExport: (format: 'video-full' | 'capcut') => Promise<void>;
+
+    // Skip consistency check
+    skipConsistencyCheck: boolean;
+    onToggleSkipConsistencyCheck: () => void;
 }
 
 export function TopToolbar({
@@ -56,6 +60,8 @@ export function TopToolbar({
     onSmartVideoAdjust,
     onDeleteSelected,
     onExport,
+    skipConsistencyCheck,
+    onToggleSkipConsistencyCheck,
 }: TopToolbarProps) {
     const rejectedPanelsCount = panels.filter(p => p.status === "REJECTED").length;
     const hasRejectedPanels = rejectedPanelsCount > 0;
@@ -108,6 +114,8 @@ export function TopToolbar({
                         onRetryRejected={onRetryRejected}
                         onDeleteSelected={onDeleteSelected}
                         onExport={onExport}
+                        skipConsistencyCheck={skipConsistencyCheck}
+                        onToggleSkipConsistencyCheck={onToggleSkipConsistencyCheck}
                     />
                 </div>
             </div>

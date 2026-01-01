@@ -5,7 +5,7 @@ import {
     Loader2, Wand2, Image as ImageIcon,
     Video, RotateCcw,
     CheckSquare, Square, Trash2 as TrashIcon,
-    Volume2, Mic, Download, Share, ChevronDown
+    Volume2, Mic, Download, Share, ChevronDown, ShieldOff, ShieldCheck
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Project, BatchProgress } from "@/types/project";
@@ -36,6 +36,10 @@ export interface ToolbarActionsProps {
     onRetryRejected: () => void;
     onDeleteSelected: () => void;
     onExport: (format: 'video-full' | 'capcut') => Promise<void>;
+
+    // Skip consistency check
+    skipConsistencyCheck: boolean;
+    onToggleSkipConsistencyCheck: () => void;
 }
 
 export function ToolbarActions({
@@ -58,6 +62,8 @@ export function ToolbarActions({
     onRetryRejected,
     onDeleteSelected,
     onExport,
+    skipConsistencyCheck,
+    onToggleSkipConsistencyCheck,
 }: ToolbarActionsProps) {
     return (
         <div className="flex items-center gap-1">
@@ -123,6 +129,23 @@ export function ToolbarActions({
                                 <span>{isBatchMode ? "重绘选中" : "顺序生成"}</span>
                             </>
                         )}
+                    </Button>
+
+                    {/* Skip Consistency Check Toggle */}
+                    <Button
+                        onClick={onToggleSkipConsistencyCheck}
+                        variant="ghost"
+                        size="sm"
+                        className={cn(
+                            "h-8 w-8 px-0 sm:w-auto sm:px-2.5 gap-1.5",
+                            skipConsistencyCheck
+                                ? "text-orange-600 hover:text-orange-700 hover:bg-orange-50"
+                                : "text-muted-foreground hover:text-foreground"
+                        )}
+                        title={skipConsistencyCheck ? "已跳过一致性检测（点击恢复）" : "跳过一致性检测"}
+                    >
+                        {skipConsistencyCheck ? <ShieldOff className="h-3.5 w-3.5" /> : <ShieldCheck className="h-3.5 w-3.5" />}
+                        <span className="hidden xl:inline text-xs">{skipConsistencyCheck ? "跳过检测" : "质量检测"}</span>
                     </Button>
 
                     {/* AI Director */}

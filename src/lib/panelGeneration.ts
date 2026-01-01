@@ -342,7 +342,8 @@ export async function processSinglePanel(
     previousPanelData: string | undefined,
     allPanels: Panel[],
     imageStyle?: string | null,
-    globalNegativePrompt?: string | null
+    globalNegativePrompt?: string | null,
+    skipConsistencyCheck?: boolean
 ): Promise<{ result: PanelGenerationResult; newPreviousPanelData: string | undefined }> {
     console.log(`[panels/generate] Processing panel ${panel.id} (order: ${panel.order})`);
 
@@ -445,44 +446,66 @@ export async function processSinglePanel(
                 data: { status: "CHECKING" },
             });
 
-            // Consistency check
-            const consistencyResult = await checkConsistency(
-                referenceImageData,
-                result.imageData,
-                previousPanelData,
-                panel.order,
-                consistencyProfile,
-                panel.id,
-                attempts
-            );
+            // Consistency check - skip if skipConsistencyCheck is enabled
+            if (skipConsistencyCheck) {
+                // Skip consistency check, immediately approve
+                console.log(`[panels/generate] Panel ${panel.id}: Skipping consistency check (user opted out)`);
 
-            similarityScore = consistencyResult.similarityResult.combined;
-            needsManualReview = consistencyResult.needsManualReview;
+                // Record in history with a note that check was skipped
+                await prisma.generationHistory.create({
+                    data: {
+                        panelId: panel.id,
+                        attemptNumber: currentGlobalAttempt,
+                        imageUrl,
+                        similarityScore: 1.0, // Placeholder
+                        status: "SUCCESS",
+                        errorMessage: "一致性检测已跳过",
+                    },
+                });
 
-            // Record in history
-            await prisma.generationHistory.create({
-                data: {
-                    panelId: panel.id,
-                    attemptNumber: currentGlobalAttempt,
-                    imageUrl,
-                    similarityScore,
-                    status: consistencyResult.passed ? "SUCCESS" : "RETRY",
-                    errorMessage: consistencyResult.passed ? null : consistencyResult.rejectionReason,
-                },
-            });
-
-            if (consistencyResult.passed) {
                 status = "APPROVED";
                 rejectionReason = null;
-                successInfo = consistencyResult.successInfo;
+                successInfo = "✅ 一致性检测已跳过（用户选择）";
             } else {
-                rejectionReason = consistencyResult.rejectionReason;
-                console.warn(`[panels/generate] Panel ${panel.id}, attempt ${attempts} (Global: ${currentGlobalAttempt}): ${rejectionReason}`);
+                // Normal consistency check
+                const consistencyResult = await checkConsistency(
+                    referenceImageData,
+                    result.imageData,
+                    previousPanelData,
+                    panel.order,
+                    consistencyProfile,
+                    panel.id,
+                    attempts
+                );
 
-                if (consistencyResult.needsManualReview && attempts === MAX_RETRIES) {
+                similarityScore = consistencyResult.similarityResult.combined;
+                needsManualReview = consistencyResult.needsManualReview;
+
+                // Record in history
+                await prisma.generationHistory.create({
+                    data: {
+                        panelId: panel.id,
+                        attemptNumber: currentGlobalAttempt,
+                        imageUrl,
+                        similarityScore,
+                        status: consistencyResult.passed ? "SUCCESS" : "RETRY",
+                        errorMessage: consistencyResult.passed ? null : consistencyResult.rejectionReason,
+                    },
+                });
+
+                if (consistencyResult.passed) {
                     status = "APPROVED";
-                    needsManualReview = true;
-                    rejectionReason = `API 配额超限，已通过降级检查，建议人工审核：${rejectionReason}`;
+                    rejectionReason = null;
+                    successInfo = consistencyResult.successInfo;
+                } else {
+                    rejectionReason = consistencyResult.rejectionReason;
+                    console.warn(`[panels/generate] Panel ${panel.id}, attempt ${attempts} (Global: ${currentGlobalAttempt}): ${rejectionReason}`);
+
+                    if (consistencyResult.needsManualReview && attempts === MAX_RETRIES) {
+                        status = "APPROVED";
+                        needsManualReview = true;
+                        rejectionReason = `API 配额超限，已通过降级检查，建议人工审核：${rejectionReason}`;
+                    }
                 }
             }
         } catch (genError) {

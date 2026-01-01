@@ -64,6 +64,17 @@ export async function handleQueuedPanelTask(task: AsyncTask) {
         const comicMode = project.comicMode || "normal";
         const consistencyProfile = getConsistencyProfile(comicMode);
 
+        // Parse skipConsistencyCheck from task metadata
+        let skipConsistencyCheck = false;
+        if (task.metadata) {
+            try {
+                const metadata = typeof task.metadata === 'string' ? JSON.parse(task.metadata) : task.metadata;
+                skipConsistencyCheck = metadata.skipConsistencyCheck === true;
+            } catch {
+                // Ignore parse error, default to false
+            }
+        }
+
         // Previous panel data (Optional/Best Effort: Try to find immediately preceding panel's image)
         // In a strict queue, we might want to wait, but for parallel processing we often skip strict dependency for speed unless strictly enforced.
         // For now, consistent with current behavior, we might miss immediate previous context if running fully parallel,
@@ -85,7 +96,8 @@ export async function handleQueuedPanelTask(task: AsyncTask) {
             previousPanelData,
             project.panels as any[],
             project.imageStyle,
-            project.globalNegativePrompt
+            project.globalNegativePrompt,
+            skipConsistencyCheck
         );
 
         if (result.status === "APPROVED") {

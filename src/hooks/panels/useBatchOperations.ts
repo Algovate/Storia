@@ -39,6 +39,7 @@ export function useBatchOperations({
     const [isBatchMode, setIsBatchMode] = useState(false);
     const [isBatchOperating, setIsBatchOperating] = useState(false);
     const [batchProgress, setBatchProgress] = useState({ current: 0, total: 0, type: "", currentPanelOrder: 0 });
+    const [skipConsistencyCheck, setSkipConsistencyCheck] = useState(false);
 
     // Refs
     const toastRef = useRef(toast);
@@ -270,7 +271,7 @@ export function useBatchOperations({
                     const res = await fetch(`/api/projects/${projectId}/panels/generate`, {
                         method: "POST",
                         headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({ panelId: panel.id }),
+                        body: JSON.stringify({ panelId: panel.id, skipConsistencyCheck }),
                     });
 
                     if (res && res.ok) {
@@ -360,7 +361,7 @@ export function useBatchOperations({
             setCurrentGeneratingPanelOrder(null);
             toastRef.current.success(`已完成生成 ${targetPanels.length} 个分镜图片`);
         }
-    }, [isBatchMode, selectedPanelIds, panels, project, videoConfigs, projectId, setPanels, setIsGenerating, setCurrentGeneratingPanelOrder, setTaskLastUpdate]);
+    }, [isBatchMode, selectedPanelIds, panels, project, videoConfigs, projectId, setPanels, setIsGenerating, setCurrentGeneratingPanelOrder, setTaskLastUpdate, skipConsistencyCheck]);
 
     return {
         // State
@@ -371,6 +372,8 @@ export function useBatchOperations({
         isBatchOperating,
         batchProgress,
         setBatchProgress,
+        skipConsistencyCheck,
+        setSkipConsistencyCheck,
 
         // Handlers
         toggleBatchMode,
