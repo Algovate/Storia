@@ -3,7 +3,14 @@
  * 
  * Re-exports all configuration modules for convenient import:
  * import { RHYTHM_TAGS, CAMERA_ANGLES, SHOT_TYPES } from "@/lib/config";
+ * 
+ * For server-side YAML configuration, use:
+ * import { getAppConfig, getAIConfig, getServicesConfig } from "@/lib/config/server";
  */
+
+// =============================================================================
+// Runtime Configuration (TypeScript modules - client-safe)
+// =============================================================================
 
 // Rhythm configuration (PRD 6.2 - 节奏标签)
 export {

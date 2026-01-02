@@ -10,11 +10,13 @@ import { v4 as uuidv4 } from "uuid";
 import type { TTSAdapter, TTSRequest, TTSResult, TTSVoice } from "./types";
 import { VOLCENGINE_VOICES, DEFAULT_VOLCENGINE_VOICE, getVolcengineVoice } from "./volcengineVoices";
 import { sanitizeTextForTTS } from "../ttsUtils";
+import { getServicesConfig } from "@/lib/config/server";
 
 /**
- * Volcengine TTS API endpoint (V3 for TTS 2.0 support)
+ * Volcengine TTS API endpoint from config
  */
-const VOLCENGINE_API_URL = "https://openspeech.bytedance.com/api/v1/tts";
+const volcengineTTSConfig = getServicesConfig().volcengine.tts;
+const VOLCENGINE_API_URL = volcengineTTSConfig.api_url;
 
 /**
  * Volcengine TTS API response
@@ -44,7 +46,7 @@ export class VolcengineAdapter implements TTSAdapter {
     constructor() {
         this.appId = process.env.VOLCENGINE_TTS_APPID || "";
         this.token = process.env.VOLCENGINE_TTS_TOKEN || "";
-        this.cluster = process.env.VOLCENGINE_TTS_CLUSTER || "volcano_tts";
+        this.cluster = process.env.VOLCENGINE_TTS_CLUSTER || volcengineTTSConfig.default_cluster;
 
         if (!this.appId || !this.token) {
             console.warn("[Volcengine TTS] Missing credentials. Set VOLCENGINE_TTS_APPID and VOLCENGINE_TTS_TOKEN environment variables.");

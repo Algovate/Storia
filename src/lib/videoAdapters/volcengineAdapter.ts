@@ -9,6 +9,7 @@
 
 import { VideoAdapter, GenerationResult, TaskStatus, AdapterCapabilities, registerAdapter } from './index';
 import { VideoShotSpec, VolcengineParams } from '@/types/shotSpec';
+import { getServicesConfig } from '@/lib/config/server';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
@@ -64,10 +65,12 @@ export class VolcengineAdapter implements VideoAdapter {
     name = 'volcengine-seedance';
 
     private apiKey?: string;
-    private baseUrl = 'https://ark.cn-beijing.volces.com';
+    private baseUrl: string;
+    private config = getServicesConfig().volcengine.video;
 
     constructor() {
         this.apiKey = process.env.VOLCENGINE_API_KEY;
+        this.baseUrl = this.config.api_url;
     }
 
     async generate(spec: VideoShotSpec): Promise<GenerationResult> {
@@ -252,19 +255,19 @@ export class VolcengineAdapter implements VideoAdapter {
 
         } catch (error) {
             const isTimeout = error instanceof Error && error.name === 'AbortError';
-            const errorMessage = isTimeout 
+            const errorMessage = isTimeout
                 ? 'API请求超时 (30秒)'
                 : (error instanceof Error ? error.message : 'Status check failed');
-            
+
             console.error(`[VolcengineAdapter] Error checking status for task ${taskId}:`, errorMessage);
-            
+
             // Don't mark as failed on timeout - just return pending so we can retry
             if (isTimeout) {
                 return {
                     status: 'pending',
                 };
             }
-            
+
             return {
                 status: 'failed',
                 error: errorMessage,
@@ -275,10 +278,10 @@ export class VolcengineAdapter implements VideoAdapter {
     getCapabilities(): AdapterCapabilities {
         return {
             supportsKeyframeConstraint: true, // Volcengine supports start/end frame
-            maxDuration: 12, // 1-5-pro supports 4-12 seconds
-            minDuration: 4,  // 1-5-pro minimum is 4 seconds
+            maxDuration: this.config.capabilities.max_duration,
+            minDuration: this.config.capabilities.min_duration,
             asyncGeneration: true, // Volcengine is async
-            resolutions: ['480p', '720p'], // 1-5-pro supports 480p and 720p
+            resolutions: this.config.capabilities.resolutions,
         };
     }
 
@@ -287,15 +290,15 @@ export class VolcengineAdapter implements VideoAdapter {
     // ===========================================================================
 
     private getModelName(model: string): string {
-        // Map our model names to Volcengine model IDs
+        // Map our model names to Volcengine model IDs from config
         switch (model) {
             case 'volcengine-seedance-1-5-pro':
-                return 'ep-20251231120504-vds7m';  // Doubao-Seedance-1.5-pro via endpoint
+                return this.config.models.seedance_1_5_pro;
             case 'volcengine-seedance-pro-fast':
-                return 'doubao-seedance-1-0-pro-fast-251015';  // Fast, no last_frame
+                return this.config.models.seedance_pro_fast;
             case 'volcengine-seedance':
             default:
-                return 'ep-20251231120504-vds7m';  // Default to Doubao-Seedance-1.5-pro via endpoint
+                return this.config.models.seedance_1_5_pro;
         }
     }
 

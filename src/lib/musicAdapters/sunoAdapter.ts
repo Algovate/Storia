@@ -1,6 +1,7 @@
 import fs from 'fs';
 import { Readable } from 'stream';
 import { pipeline } from 'stream/promises';
+import { getServicesConfig } from '@/lib/config/server';
 
 
 
@@ -45,10 +46,11 @@ interface SunoApiResponse {
 export class SunoAdapter {
     private apiKey: string;
     private baseUrl: string;
+    private config = getServicesConfig().suno;
 
     constructor(apiKey: string) {
         this.apiKey = apiKey;
-        this.baseUrl = process.env.SUNO_API_URL || "https://api.sunoapi.org/api/v1";
+        this.baseUrl = this.config.api_url;
     }
 
     /**
@@ -68,9 +70,9 @@ export class SunoAdapter {
                     prompt,
                     instrumental: isInstrumental,
                     wait_audio: false,
-                    callBackUrl: options.callBackUrl || "https://example.com/callback",
+                    callBackUrl: options.callBackUrl || this.config.callback_url,
                     customMode: options.customMode ?? false,
-                    model: options.model || "V4_5ALL"
+                    model: options.model || this.config.default_model
                 })
             });
 

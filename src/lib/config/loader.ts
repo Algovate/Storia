@@ -1,0 +1,402 @@
+/**
+ * Configuration Loader
+ * 
+ * Loads YAML configuration files from the config/ directory.
+ * Provides typed configuration access with environment variable support.
+ */
+
+import * as fs from "node:fs";
+import * as path from "node:path";
+import yaml from "js-yaml";
+import "dotenv/config";
+
+// =============================================================================
+// Types
+// =============================================================================
+
+// App Config Types
+export interface ServerConfig {
+    hostname: string;
+    port: number;
+    socket_path: string;
+    cors_origin: string;
+    ping_timeout: number;
+    ping_interval: number;
+}
+
+export interface StorageConfig {
+    public_images_path: string;
+    thumbnail: {
+        width: number;
+        height: number;
+    };
+}
+
+export interface AspectRatio {
+    label: string;
+    value: string;
+    width: number;
+    height: number;
+}
+
+export interface StylePreset {
+    label: string;
+    value: string;
+    color: string;
+}
+
+export interface AppConfig {
+    server: ServerConfig;
+    storage: StorageConfig;
+    aspect_ratios: AspectRatio[];
+    style_presets: StylePreset[];
+}
+
+// Services Config Types
+export interface VolcengineTTSConfig {
+    api_url: string;
+    default_cluster: string;
+}
+
+export interface VolcengineVideoConfig {
+    api_url: string;
+    models: {
+        seedance_1_5_pro: string;
+        seedance_pro_fast: string;
+    };
+    capabilities: {
+        max_duration: number;
+        min_duration: number;
+        resolutions: string[];
+    };
+}
+
+export interface VolcengineImageConfig {
+    api_url: string;
+    default_model: string;
+    min_pixels: number;
+}
+
+export interface SunoConfig {
+    api_url: string;
+    default_model: string;
+    callback_url: string;
+}
+
+export interface OpenAISora2Config {
+    api_url: string;
+    default_resolution: string;
+    default_duration: number;
+    default_aspect_ratio: string;
+}
+
+export interface ServicesConfig {
+    volcengine: {
+        tts: VolcengineTTSConfig;
+        video: VolcengineVideoConfig;
+        image: VolcengineImageConfig;
+    };
+    suno: SunoConfig;
+    openai: {
+        sora2: OpenAISora2Config;
+    };
+}
+
+// AI Config Types
+export interface AIModelDefaults {
+    text: string;
+    image: string;
+    high_fidelity_image: string;
+    tts: string;
+}
+
+export interface AIModels {
+    story_parse: string | null;
+    story_generation: string | null;
+    story_improvement: string | null;
+    action_analysis: string | null;
+    image_generation: string | null;
+    high_fidelity_image_generation: string | null;
+    similarity_check: string | null;
+    comic_mode_detection: string | null;
+    video_analysis: string | null;
+    tts: string | null;
+    content_sanitizer: string | null;
+}
+
+export interface RetryConfig {
+    max_retries: number;
+    base_delay_ms: number;
+    max_delay_ms: number;
+    panel_generation_max_retries: number;
+}
+
+export interface SimilarityConfig {
+    default_score: number;
+    character_threshold: number;
+    color_threshold: number;
+    continuity_vision_threshold: number;
+    continuity_color_threshold: number;
+    relaxed_threshold_multiplier: number;
+}
+
+export interface AIConfig {
+    defaults: AIModelDefaults;
+    models: AIModels;
+    retry: RetryConfig;
+    similarity: SimilarityConfig;
+    image_generation: {
+        default_aspect_ratio: string;
+    };
+}
+
+// Audio Config Types
+export interface AudioMixConfig {
+    voice_volume: number;
+    bgm_volume: number;
+    bgm_ducking_volume: number;
+    sfx_volume: number;
+    fade_default_ms: number;
+}
+
+export interface AudioTTSConfig {
+    default_voice: string;
+    volcengine: {
+        default_voice: string;
+        default_narrator_voice: string;
+    };
+}
+
+export interface SoundDesignConfig {
+    default_bgm_mood: string;
+    default_bpm_range: [number, number];
+    default_climax_ratio: number;
+    default_video_duration: number;
+    default_audio_style: string;
+    default_mood_description: string;
+    default_sfx_description: string;
+    default_intensity: string;
+}
+
+export interface SubtitleConfig {
+    in_delay: number;
+    out_buffer: number;
+    min_duration: number;
+}
+
+export interface SoundEffectConfig {
+    type: string;
+    intensity: string;
+    start_offset: number;
+    duration: number;
+}
+
+export interface AudioConfig {
+    mix: AudioMixConfig;
+    tts: AudioTTSConfig;
+    sound_design: SoundDesignConfig;
+    subtitle: SubtitleConfig;
+    sound_effect: SoundEffectConfig;
+    polling: {
+        default_interval: number;
+    };
+}
+
+// =============================================================================
+// Configuration Loading
+// =============================================================================
+
+const CONFIG_DIR = path.join(process.cwd(), "config");
+
+/**
+ * Load a YAML configuration file
+ */
+function loadYaml<T>(filename: string): T {
+    const filepath = path.join(CONFIG_DIR, filename);
+
+    if (!fs.existsSync(filepath)) {
+        throw new Error(`Configuration file not found: ${filepath}`);
+    }
+
+    const content = fs.readFileSync(filepath, "utf-8");
+    return yaml.load(content) as T;
+}
+
+// Lazy-loaded config cache
+let _appConfig: AppConfig | null = null;
+let _servicesConfig: ServicesConfig | null = null;
+let _aiConfig: AIConfig | null = null;
+let _audioConfig: AudioConfig | null = null;
+
+/**
+ * Get application configuration
+ */
+export function getAppConfig(): AppConfig {
+    if (!_appConfig) {
+        _appConfig = loadYaml<AppConfig>("app.yaml");
+    }
+    return _appConfig;
+}
+
+/**
+ * Get services configuration
+ */
+export function getServicesConfig(): ServicesConfig {
+    if (!_servicesConfig) {
+        _servicesConfig = loadYaml<ServicesConfig>("services.yaml");
+    }
+    return _servicesConfig;
+}
+
+/**
+ * Get AI configuration
+ */
+export function getAIConfig(): AIConfig {
+    if (!_aiConfig) {
+        _aiConfig = loadYaml<AIConfig>("ai.yaml");
+    }
+    return _aiConfig;
+}
+
+/**
+ * Get audio configuration
+ */
+export function getAudioConfig(): AudioConfig {
+    if (!_audioConfig) {
+        _audioConfig = loadYaml<AudioConfig>("audio.yaml");
+    }
+    return _audioConfig;
+}
+
+// =============================================================================
+// Environment Variable Helpers
+// =============================================================================
+
+/**
+ * Sensitive environment variables that must remain in .env
+ */
+export const SENSITIVE_ENV_VARS = [
+    { key: "LLM_API_KEY", required: true, description: "Gemini API密钥" },
+    { key: "DATABASE_URL", required: true, description: "数据库连接字符串" },
+    { key: "OPENAI_API_KEY", required: false, description: "OpenAI Sora2 API密钥" },
+    { key: "VOLCENGINE_API_KEY", required: false, description: "火山引擎视频生成密钥" },
+    { key: "VOLCENGINE_ARK_API_KEY", required: false, description: "Doubao图像生成密钥" },
+    { key: "VOLCENGINE_TTS_APPID", required: false, description: "火山TTS应用ID" },
+    { key: "VOLCENGINE_TTS_TOKEN", required: false, description: "火山TTS Token" },
+    { key: "SUNO_API_KEY", required: false, description: "Suno音乐生成密钥" },
+] as const;
+
+/**
+ * Get an environment variable with optional default value.
+ */
+export function getEnv(key: string, defaultValue?: string): string | undefined {
+    return process.env[key] ?? defaultValue;
+}
+
+/**
+ * Get a required environment variable. Throws if not set.
+ */
+export function getRequiredEnv(key: string): string {
+    const value = process.env[key];
+    if (!value) {
+        throw new Error(`Missing required environment variable: ${key}`);
+    }
+    return value;
+}
+
+/**
+ * Parse an integer from environment variable with fallback.
+ */
+export function getEnvInt(key: string, defaultValue: number): number {
+    const value = process.env[key];
+    if (!value) return defaultValue;
+    const parsed = parseInt(value, 10);
+    return isNaN(parsed) ? defaultValue : parsed;
+}
+
+/**
+ * Parse a float from environment variable with fallback.
+ */
+export function getEnvFloat(key: string, defaultValue?: number): number | undefined {
+    const value = process.env[key];
+    if (!value) return defaultValue;
+    const parsed = parseFloat(value);
+    return isNaN(parsed) ? defaultValue : parsed;
+}
+
+/**
+ * Validate that all required environment variables are set.
+ */
+export function validateRequiredEnvVars(): { valid: boolean; missing: string[] } {
+    const missing: string[] = [];
+
+    for (const envVar of SENSITIVE_ENV_VARS) {
+        if (envVar.required && !process.env[envVar.key]) {
+            missing.push(`${envVar.key} (${envVar.description})`);
+        }
+    }
+
+    if (missing.length > 0) {
+        console.warn("⚠️  Missing required environment variables:");
+        missing.forEach(m => console.warn(`   - ${m}`));
+    }
+
+    return { valid: missing.length === 0, missing };
+}
+
+/**
+ * Check if a specific service is configured based on its required env vars.
+ */
+export function isServiceConfigured(service: "gemini" | "openai" | "volcengine" | "volcengine_tts" | "volcengine_image" | "suno"): boolean {
+    switch (service) {
+        case "gemini":
+            return !!process.env.LLM_API_KEY;
+        case "openai":
+            return !!process.env.OPENAI_API_KEY;
+        case "volcengine":
+            return !!process.env.VOLCENGINE_API_KEY;
+        case "volcengine_tts":
+            return !!(process.env.VOLCENGINE_TTS_APPID && process.env.VOLCENGINE_TTS_TOKEN);
+        case "volcengine_image":
+            return !!process.env.VOLCENGINE_ARK_API_KEY;
+        case "suno":
+            return !!process.env.SUNO_API_KEY;
+        default:
+            return false;
+    }
+}
+
+// =============================================================================
+// AI Model Helpers
+// =============================================================================
+
+type ModelFunction = keyof AIModels;
+type ModelType = keyof AIModelDefaults;
+
+/**
+ * Get the effective model for a given function.
+ * Returns the function-specific model if set, otherwise the default.
+ */
+export function getEffectiveModel(
+    functionName: ModelFunction,
+    modelType: ModelType = "text"
+): string {
+    const aiConfig = getAIConfig();
+    const override = aiConfig.models[functionName];
+    if (override) return override;
+    return aiConfig.defaults[modelType];
+}
+
+// =============================================================================
+// Reload Configuration (for development)
+// =============================================================================
+
+/**
+ * Clear cached configurations. Useful in development for hot-reloading.
+ */
+export function reloadConfig(): void {
+    _appConfig = null;
+    _servicesConfig = null;
+    _aiConfig = null;
+    _audioConfig = null;
+}

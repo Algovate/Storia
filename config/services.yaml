@@ -1,0 +1,52 @@
+# ==============================================================================
+# 外部服务配置
+# ==============================================================================
+# API端点和模型配置（非敏感）
+# 敏感信息（API密钥）请使用环境变量
+
+# ------------------------------------------------------------------------------
+# 火山引擎 / Volcengine
+# ------------------------------------------------------------------------------
+volcengine:
+  # TTS 语音合成
+  tts:
+    api_url: https://openspeech.bytedance.com/api/v1/tts
+    default_cluster: volcano_tts
+  
+  # 视频生成 (Seedance)
+  video:
+    api_url: https://ark.cn-beijing.volces.com
+    models:
+      seedance_1_5_pro: ep-20251231120504-vds7m
+      seedance_pro_fast: doubao-seedance-1-0-pro-fast-251015
+    capabilities:
+      max_duration: 12
+      min_duration: 4
+      resolutions:
+        - 480p
+        - 720p
+  
+  # 图像生成 (Doubao/Seedream)
+  image:
+    api_url: https://ark.cn-beijing.volces.com
+    default_model: doubao-seedream-4-5-251128
+    min_pixels: 3686400
+
+# ------------------------------------------------------------------------------
+# Suno 音乐生成
+# ------------------------------------------------------------------------------
+suno:
+  api_url: https://api.sunoapi.org/api/v1
+  default_model: V4_5ALL
+  callback_url: https://example.com/callback
+
+# ------------------------------------------------------------------------------
+# OpenAI
+# ------------------------------------------------------------------------------
+openai:
+  # Sora2 视频生成
+  sora2:
+    api_url: https://api.openai.com/v1/videos
+    default_resolution: 1080p
+    default_duration: 5
+    default_aspect_ratio: "16:9"

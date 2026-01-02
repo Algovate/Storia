@@ -1,0 +1,73 @@
+# ==============================================================================
+# Storia Application Configuration
+# ==============================================================================
+# 主配置文件 - 包含应用级别和服务器设置
+# 敏感信息（API密钥）请使用环境变量，参见 .env.example
+
+# ------------------------------------------------------------------------------
+# 服务器配置
+# ------------------------------------------------------------------------------
+server:
+  hostname: localhost
+  port: 3000
+  socket_path: /api/socket
+  cors_origin: "*"  # 生产环境应限制
+  ping_timeout: 60000
+  ping_interval: 25000
+
+# ------------------------------------------------------------------------------
+# 存储配置
+# ------------------------------------------------------------------------------
+storage:
+  public_images_path: public/images
+  thumbnail:
+    width: 400
+    height: 300
+
+# ------------------------------------------------------------------------------
+# 默认图像宽高比选项
+# ------------------------------------------------------------------------------
+aspect_ratios:
+  - label: "1:1 (正方形)"
+    value: "1:1"
+    width: 1024
+    height: 1024
+  - label: "16:9 (横屏)"
+    value: "16:9"
+    width: 1280
+    height: 720
+  - label: "9:16 (竖屏)"
+    value: "9:16"
+    width: 720
+    height: 1280
+  - label: "4:3 (标准)"
+    value: "4:3"
+    width: 1024
+    height: 768
+  - label: "3:4 (纵向)"
+    value: "3:4"
+    width: 768
+    height: 1024
+
+# ------------------------------------------------------------------------------
+# 风格预设
+# ------------------------------------------------------------------------------
+style_presets:
+  - label: 日式黑白
+    value: "Japanese Manga, Clean Lines, Monochrome"
+    color: "#1a1a1a"
+  - label: 电影质感
+    value: "Cinematic, Dramatic Lighting, Movie Still"
+    color: "#4a3728"
+  - label: 水彩风格
+    value: "Watercolor, Soft Colors, Artistic"
+    color: "#7eb8c9"
+  - label: 美漫风格
+    value: "American Comic, Bold Colors, Superhero Style"
+    color: "#e63946"
+  - label: 赛博朋克
+    value: "Cyberpunk, Neon Glow, Futuristic"
+    color: "#ff00ff"
+  - label: 复古动画
+    value: "80s Anime, Cel Shaded, Retro"
+    color: "#f4a261"

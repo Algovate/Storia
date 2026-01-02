@@ -16,10 +16,13 @@ import type {
 } from "./src/types/socket";
 import { SocketEventType } from "./src/types/socket";
 import { setSocketIO } from "./src/lib/socket";
+import { getAppConfig, getEnvInt } from "./src/lib/config/server";
 
+// Load config from YAML with env var overrides
+const appConfig = getAppConfig();
 const dev = process.env.NODE_ENV !== "production";
-const hostname = process.env.HOSTNAME || "localhost";
-const port = parseInt(process.env.PORT || "3000", 10);
+const hostname = process.env.HOSTNAME || appConfig.server.hostname;
+const port = getEnvInt("PORT", appConfig.server.port);
 
 // Create Next.js app
 const app = next({ dev, hostname, port });
@@ -34,15 +37,15 @@ app.prepare().then(() => {
 
     // Initialize Socket.io with typed events
     const io = new SocketIOServer<ClientToServerEvents, ServerToClientEvents, Record<string, never>, SocketData>(httpServer, {
-        path: "/api/socket",
+        path: appConfig.server.socket_path,
         addTrailingSlash: false,
         cors: {
-            origin: dev ? "*" : undefined,
+            origin: dev ? "*" : appConfig.server.cors_origin,
             methods: ["GET", "POST"],
         },
-        // Connection settings
-        pingTimeout: 60000,
-        pingInterval: 25000,
+        // Connection settings from config
+        pingTimeout: appConfig.server.ping_timeout,
+        pingInterval: appConfig.server.ping_interval,
     });
 
     // Register the Socket.io instance globally for API routes to use
@@ -77,6 +80,6 @@ app.prepare().then(() => {
     // Start the server
     httpServer.listen(port, () => {
         console.log(`> Ready on http://${hostname}:${port}`);
-        console.log(`> Socket.io server running on path: /api/socket`);
+        console.log(`> Socket.io server running on path: ${appConfig.server.socket_path}`);
     });
 });

@@ -1,6 +1,9 @@
 /**
  * Gemini AI configuration and utility functions
  * Shared by all AI-related modules
+ * 
+ * Note: This module is imported by both client and server code.
+ * For full YAML configuration, use server-side modules that import from @/lib/config/server.
  */
 
 import { GoogleGenAI, GenerateContentResponse } from "@google/genai";
@@ -54,14 +57,14 @@ export interface ContentPart {
  * - Text/Image models: Use "models/" prefix (e.g., "models/gemini-3-pro-preview")
  * - TTS models: NO prefix (e.g., "gemini-2.5-pro-preview-tts")
  * 
- * Available models (as of 2024-12):
- * - Text: models/gemini-3-pro-preview, models/gemini-3-flash-preview
- * - Image: models/gemini-3-pro-image-preview
- * - TTS: gemini-2.5-pro-preview-tts, gemini-2.5-flash-preview-tts
+ * Default values are defined here. For customization:
+ * - Use environment variables (see .env.example)
+ * - Or edit config/ai.yaml for server-side modules
  */
 // Default model values (used as fallback when env vars are not set)
 const DEFAULT_TEXT_MODEL = "models/gemini-3-flash-preview";
 const DEFAULT_IMAGE_MODEL = "models/gemini-3-flash-preview";
+const DEFAULT_HIGH_FIDELITY_IMAGE_MODEL = "models/gemini-3-pro-image-preview";
 const DEFAULT_TTS_MODEL = "gemini-2.5-flash-preview-tts";
 
 // Default parameter values
@@ -91,6 +94,7 @@ function parseFloatEnv(envVar: string | undefined, defaultValue?: number): numbe
 
 /**
  * Model configuration - each function can use a different model
+ * Configured via environment variables with hardcoded fallbacks.
  */
 export const MODEL_CONFIG: ModelConfig = {
     storyParse: process.env.STORY_PARSE_MODEL || DEFAULT_TEXT_MODEL,
@@ -98,7 +102,7 @@ export const MODEL_CONFIG: ModelConfig = {
     storyImprovement: process.env.STORY_IMPROVEMENT_MODEL || DEFAULT_TEXT_MODEL,
     actionAnalysis: process.env.ACTION_ANALYSIS_MODEL || DEFAULT_TEXT_MODEL,
     imageGeneration: process.env.IMAGE_GEN_MODEL || DEFAULT_IMAGE_MODEL,
-    highFidelityImageGeneration: process.env.HIGH_FIDELITY_IMAGE_MODEL || "models/gemini-3-pro-image-preview",
+    highFidelityImageGeneration: process.env.HIGH_FIDELITY_IMAGE_MODEL || DEFAULT_HIGH_FIDELITY_IMAGE_MODEL,
     similarityCheck: process.env.SIMILARITY_MODEL || DEFAULT_TEXT_MODEL,
     comicModeDetection: process.env.COMIC_MODE_DETECTION_MODEL || DEFAULT_TEXT_MODEL,
     videoAnalysis: process.env.VIDEO_ANALYSIS_MODEL || DEFAULT_TEXT_MODEL,
@@ -123,8 +127,8 @@ export const AI_CONFIG: AIConfig = {
     })(),
 };
 
-// Validate configuration on startup
-if (process.env.NODE_ENV !== "test" && !process.env.LLM_API_KEY) {
+// Validate configuration on startup (server-side only)
+if (typeof window === "undefined" && process.env.NODE_ENV !== "test" && !process.env.LLM_API_KEY) {
     console.warn("⚠️  Warning: LLM_API_KEY is not set. API calls will fail.");
 }
 

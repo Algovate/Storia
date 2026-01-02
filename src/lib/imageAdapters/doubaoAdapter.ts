@@ -9,12 +9,16 @@
  */
 
 import { ImageAdapter, ImageGenEngine, ImageGenerationInput, ImageGenerationOutput } from "./types";
+import { getServicesConfig } from "@/lib/config/server";
 
-// API endpoint
-const DOUBAO_API_BASE = "https://ark.cn-beijing.volces.com";
+// Get config from YAML
+const volcengineImageConfig = getServicesConfig().volcengine.image;
 
-// Default model - can be overridden with endpoint ID
-const DEFAULT_MODEL = "doubao-seedream-4-5-251128";
+// API endpoint from config
+const DOUBAO_API_BASE = volcengineImageConfig.api_url;
+
+// Default model from config
+const DEFAULT_MODEL = volcengineImageConfig.default_model;
 
 interface DoubaoImageRequest {
     model: string;
