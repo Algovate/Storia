@@ -7,9 +7,10 @@ interface UseScenesOptions {
     projectId: string;
     initialScenes?: Scene[];
     onUpdate?: () => void;
+    setTaskLastUpdate?: React.Dispatch<React.SetStateAction<number>>;
 }
 
-export function useScenes({ projectId, initialScenes = [], onUpdate }: UseScenesOptions) {
+export function useScenes({ projectId, initialScenes = [], onUpdate, setTaskLastUpdate }: UseScenesOptions) {
     const toast = useToast();
     const [scenes, setScenes] = useState<Scene[]>(initialScenes);
     const [originalScenes, setOriginalScenes] = useState<Scene[]>(initialScenes);
@@ -104,6 +105,7 @@ export function useScenes({ projectId, initialScenes = [], onUpdate }: UseScenes
             // If we got a task ID (202 Accepted), wait via WebSocket
             if (data.taskId) {
                 toast.info("正在生成场景母图...");
+                if (setTaskLastUpdate) setTaskLastUpdate(Date.now());
                 await waitForTask(data.taskId);
                 onUpdate?.();
                 toast.success("场景母图生成成功");
@@ -122,7 +124,7 @@ export function useScenes({ projectId, initialScenes = [], onUpdate }: UseScenes
         } finally {
             setGeneratingSceneRef(null);
         }
-    }, [projectId, toast, onUpdate, waitForTask]);
+    }, [projectId, toast, onUpdate, waitForTask, setTaskLastUpdate]);
 
     const handleConfirmSceneRef = useCallback(async (sceneId: string) => {
         try {
@@ -182,6 +184,7 @@ export function useScenes({ projectId, initialScenes = [], onUpdate }: UseScenes
         }
 
         toast.info(`正在生成 ${taskPromises.length} 个场景母图...`);
+        if (setTaskLastUpdate && taskPromises.length > 0) setTaskLastUpdate(Date.now());
 
         // Wait for all tasks to complete
         const results = await Promise.allSettled(taskPromises);
@@ -191,7 +194,7 @@ export function useScenes({ projectId, initialScenes = [], onUpdate }: UseScenes
         setIsBatchSceneGenerating(false);
         onUpdate?.();
         toast.success(`已生成 ${successCount}/${scenesToGenerate.length} 个场景母图`);
-    }, [scenes, projectId, toast, onUpdate, waitForTask]);
+    }, [scenes, projectId, toast, onUpdate, waitForTask, setTaskLastUpdate]);
 
     const handleBatchConfirmSceneRef = useCallback(async () => {
         const scenesToConfirm = scenes.filter(s => s.referenceImage?.imageUrl && !s.referenceImage?.isConfirmed);

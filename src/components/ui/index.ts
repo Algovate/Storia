@@ -15,3 +15,4 @@ export { ScrollArea, ScrollBar } from "./scroll-area";
 export { Switch } from "./switch";
 export { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from "./accordion";
 export { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "./dropdown-menu";
+export { CollapsedSidebarToggle } from "./CollapsedSidebarToggle";

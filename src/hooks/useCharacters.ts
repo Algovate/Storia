@@ -7,9 +7,10 @@ interface UseCharactersOptions {
     projectId: string;
     initialCharacters?: Character[];
     onUpdate?: () => void;
+    setTaskLastUpdate?: React.Dispatch<React.SetStateAction<number>>;
 }
 
-export function useCharacters({ projectId, initialCharacters = [], onUpdate }: UseCharactersOptions) {
+export function useCharacters({ projectId, initialCharacters = [], onUpdate, setTaskLastUpdate }: UseCharactersOptions) {
     const toast = useToast();
     const [characters, setCharacters] = useState<Character[]>(initialCharacters);
     const [generatingRef, setGeneratingRef] = useState<string | null>(null);
@@ -38,6 +39,7 @@ export function useCharacters({ projectId, initialCharacters = [], onUpdate }: U
             // Handle async task response (202)
             if (res.status === 202 && result.taskId) {
                 toast.info("正在生成角色母图...");
+                if (setTaskLastUpdate) setTaskLastUpdate(Date.now());
                 await waitForTask(result.taskId);
                 onUpdate?.();
                 toast.success("角色母图生成成功");
@@ -55,7 +57,7 @@ export function useCharacters({ projectId, initialCharacters = [], onUpdate }: U
         } finally {
             setGeneratingRef(null);
         }
-    }, [projectId, toast, onUpdate, waitForTask]);
+    }, [projectId, toast, onUpdate, waitForTask, setTaskLastUpdate]);
 
     const handleConfirmReference = useCallback(async (characterId: string) => {
         try {
@@ -107,6 +109,7 @@ export function useCharacters({ projectId, initialCharacters = [], onUpdate }: U
         }
 
         toast.info(`正在生成 ${taskPromises.length} 个角色母图...`);
+        if (setTaskLastUpdate && taskPromises.length > 0) setTaskLastUpdate(Date.now());
 
         // Wait for all tasks to complete
         const results = await Promise.allSettled(taskPromises);
@@ -114,7 +117,7 @@ export function useCharacters({ projectId, initialCharacters = [], onUpdate }: U
 
         setIsBatchGenerating(false);
         toast.success(`批量生成完成！成功 ${successCount} 个`);
-    }, [characters, projectId, toast, onUpdate, waitForTask]);
+    }, [characters, projectId, toast, onUpdate, waitForTask, setTaskLastUpdate]);
 
     const handleBatchConfirm = useCallback(async () => {
         const needsConfirm = characters.filter((c) => c.referenceImage?.imageUrl && !c.referenceImage?.isConfirmed);
