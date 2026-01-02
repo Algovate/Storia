@@ -38,7 +38,7 @@ export function useTaskQueue({ projectId, pollInterval = 5000, onTaskComplete, l
                         const current = taskMap.get(fetched.id);
                         // If current local state is terminal (SUCCEEDED/FAILED) and fetched is not, keep local
                         if (current &&
-                            (current.status === "SUCCEEDED" || current.status === "FAILED") &&
+                            (current.status === "SUCCEEDED" || current.status === "FAILED" || current.status === "CANCELLED") &&
                             fetched.status === "RUNNING") {
                             return current;
                         }

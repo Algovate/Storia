@@ -3,11 +3,13 @@ import { AsyncTask, AsyncTaskStatus } from "@prisma/client";
 import { generateThumbnail } from "@/lib/gemini";
 import { loadPublicImageAsBase64 } from "@/lib/imageOperations";
 import { emitTaskUpdate, emitTaskComplete } from "@/lib/socket";
+import { claimAsyncTask } from "@/lib/taskHandlers/taskClaim";
 
 export async function handleThumbnailTask(task: AsyncTask) {
     if (task.status !== AsyncTaskStatus.PENDING && task.status !== AsyncTaskStatus.RUNNING) {
         return null;
     }
+    if (!(await claimAsyncTask(task))) return null;
 
     if (task.status === AsyncTaskStatus.PENDING) {
         await prisma.asyncTask.update({

@@ -194,7 +194,10 @@ async function handleChainProcessing(
                             data: {
                                 externalId: nextGen.taskId, // Point to new job
                                 status: "RUNNING", // Keep running
-                                metadata: JSON.stringify(metadata), // Save updated chain state
+                                metadata: JSON.stringify({
+                                    ...metadata,
+                                    createdAt: Date.now(),
+                                }), // Save updated chain state and reset timeout baseline
                                 error: null, // Clear any previous errors
                             }
                         });
@@ -264,7 +267,17 @@ export async function handleVideoTaskPoll(
             return { taskId: task.id, status: "error", error: "Task not found in database" };
         }
         
-        const taskCreatedAt = taskRecord.createdAt.getTime();
+        let taskCreatedAt = taskRecord.createdAt.getTime();
+        if (taskRecord.metadata) {
+            try {
+                const parsed = JSON.parse(taskRecord.metadata as string) as { createdAt?: number };
+                if (typeof parsed.createdAt === "number") {
+                    taskCreatedAt = parsed.createdAt;
+                }
+            } catch {
+                // Ignore malformed metadata and fall back to createdAt
+            }
+        }
         const actualTaskAge = Date.now() - taskCreatedAt;
         
         if (actualTaskAge > TASK_TIMEOUT_MS) {
@@ -373,6 +386,10 @@ export async function handleVideoTaskPoll(
                     projectId,
                     resultUrl
                 );
+                await (prisma as any).asyncTask.update({
+                    where: { id: task.id },
+                    data: { resultUrl },
+                });
             }
 
             const metadata = parseBatchMetadata(task.metadata);

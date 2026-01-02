@@ -239,6 +239,7 @@ enum AsyncTaskStatus {
   RUNNING    // Task is processing
   SUCCEEDED  // Task completed successfully
   FAILED     // Task failed
+  CANCELLED  // Task cancelled by user
 }
 
 // Async task type

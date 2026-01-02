@@ -3,6 +3,7 @@ import { AsyncTaskStatus, AsyncTask } from "@prisma/client";
 import { emitTaskUpdate, emitTaskComplete } from "@/lib/socket";
 import { type VideoDirectorConfig } from "@/lib/ai/configBuilder";
 import { loadPanelDataForAnalysis, performBatchAnalysis } from "@/app/api/projects/[id]/video/analyze/aiAnalysis";
+import { claimAsyncTask } from "@/lib/taskHandlers/taskClaim";
 
 interface AnalysisTaskMetadata {
     target: string;
@@ -17,6 +18,7 @@ export async function handleAIAnalysisTask(task: AsyncTask) {
     if (task.status !== AsyncTaskStatus.PENDING && task.status !== AsyncTaskStatus.RUNNING) {
         return null; // Task is already terminal
     }
+    if (!(await claimAsyncTask(task))) return null;
 
     // Parse metadata
     let metadata: AnalysisTaskMetadata;

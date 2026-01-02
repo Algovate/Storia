@@ -4,6 +4,7 @@ import { generateStory, improveStory, parseStory } from "@/lib/gemini";
 import { StoryService } from "@/lib/services/storyService";
 import { detectComicMode } from "@/lib/comicModeDetector";
 import { emitTaskComplete, emitTaskUpdate } from "@/lib/socket";
+import { claimAsyncTask } from "@/lib/taskHandlers/taskClaim";
 
 interface StoryGenerationMetadata {
     type: "create" | "improve";
@@ -24,6 +25,7 @@ interface StoryParsingMetadata {
  */
 export async function handleStoryGenerationTask(task: AsyncTask) {
     if (task.status !== "PENDING" && task.status !== "RUNNING") return null;
+    if (!(await claimAsyncTask(task))) return null;
 
     try {
         // 1. Mark Running
@@ -103,6 +105,7 @@ export async function handleStoryGenerationTask(task: AsyncTask) {
  */
 export async function handleStoryParsingTask(task: AsyncTask) {
     if (task.status !== "PENDING" && task.status !== "RUNNING") return null;
+    if (!(await claimAsyncTask(task))) return null;
 
     try {
         // 1. Mark Running

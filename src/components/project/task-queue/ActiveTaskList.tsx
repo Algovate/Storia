@@ -1,12 +1,36 @@
 import { CheckCircle } from "lucide-react";
 import type { AsyncTask } from "@/types/task";
 import { TaskItem } from "./TaskItem";
+import { useToast, ToastContainer } from "@/components/ui/Toast";
 
 interface ActiveTaskListProps {
     tasks: AsyncTask[];
 }
 
 export function ActiveTaskList({ tasks }: ActiveTaskListProps) {
+    const { toasts, removeToast, success, error } = useToast();
+
+    const handleCancel = async (taskId: string) => {
+        const task = tasks.find(t => t.id === taskId);
+        if (!task) return;
+
+        try {
+            const res = await fetch(`/api/projects/${task.projectId}/tasks/${taskId}/cancel`, {
+                method: "POST"
+            });
+
+            if (!res.ok) {
+                const data = await res.json();
+                throw new Error(data.error || "取消失败");
+            }
+
+            success("任务取消中...");
+        } catch (e) {
+            console.error(e);
+            error(e instanceof Error ? e.message : "取消失败");
+        }
+    };
+
     if (tasks.length === 0) {
         return (
             <div className="py-8 text-center text-muted-foreground">
@@ -15,6 +39,7 @@ export function ActiveTaskList({ tasks }: ActiveTaskListProps) {
                 </div>
                 <p className="text-xs font-medium">暂无进行中的任务</p>
                 <p className="text-[10px] text-muted-foreground/60 mt-0.5">新的生成任务将只出现在这里</p>
+                <ToastContainer toasts={toasts} onClose={removeToast} />
             </div>
         );
     }
@@ -22,8 +47,9 @@ export function ActiveTaskList({ tasks }: ActiveTaskListProps) {
     return (
         <div className="max-h-[300px] overflow-y-auto">
             {tasks.map(task => (
-                <TaskItem key={task.id} task={task} />
+                <TaskItem key={task.id} task={task} onCancel={handleCancel} />
             ))}
+            <ToastContainer toasts={toasts} onClose={removeToast} />
         </div>
     );
 }

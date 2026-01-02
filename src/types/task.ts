@@ -1,7 +1,8 @@
 export interface AsyncTask {
     id: string;
+    projectId: string;
     type: string;
-    status: "PENDING" | "RUNNING" | "SUCCEEDED" | "FAILED";
+    status: "PENDING" | "RUNNING" | "SUCCEEDED" | "FAILED" | "CANCELLED";
     model: string | null;
     progress: number | null;
     error: string | null;

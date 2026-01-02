@@ -2,11 +2,13 @@ import prisma from "@/lib/db";
 import { AsyncTask, AsyncTaskStatus } from "@prisma/client";
 import { analyzeActionSemantic } from "@/lib/actionPlanner";
 import { emitTaskComplete } from "@/lib/socket";
+import { claimAsyncTask } from "@/lib/taskHandlers/taskClaim";
 
 export async function handleActionSemanticTask(task: AsyncTask) {
     if (task.status !== AsyncTaskStatus.PENDING && task.status !== AsyncTaskStatus.RUNNING) {
         return null;
     }
+    if (!(await claimAsyncTask(task))) return null;
 
     if (task.status === AsyncTaskStatus.PENDING) {
         await prisma.asyncTask.update({

@@ -50,7 +50,7 @@ export function TaskQueuePanel({ projectId, onTaskComplete, onTaskClick, pollInt
 
     // Derived completed tasks for history
     const historyTasks = useMemo(() =>
-        tasks.filter(t => t.status === "SUCCEEDED" || t.status === "FAILED"),
+        tasks.filter(t => t.status === "SUCCEEDED" || t.status === "FAILED" || t.status === "CANCELLED"),
         [tasks]
     );
 
@@ -90,9 +90,9 @@ export function TaskQueuePanel({ projectId, onTaskComplete, onTaskClick, pollInt
         <Card
             id={id}
             className={cn(
-            "border shadow-sm bg-card/50 backdrop-blur-sm transition-all",
-            !isExpanded && "bg-card/80" // Slightly more visible when collapsed
-        )}
+                "border shadow-sm bg-card/50 backdrop-blur-sm transition-all",
+                !isExpanded && "bg-card/80" // Slightly more visible when collapsed
+            )}
         >
             <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
                 <div

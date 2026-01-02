@@ -1,5 +1,5 @@
 import { Badge } from "@/components/ui";
-import { Clock, Video, Download, ExternalLink, Image as ImageIcon, Music, User, Mic, Sparkles, Layers, ListTodo } from "lucide-react";
+import { Clock, Video, Download, ExternalLink, Image as ImageIcon, Music, User, Mic, Sparkles, Layers, ListTodo, X } from "lucide-react";
 import { cn, formatRelativeTime, formatDuration } from "@/lib/utils";
 import type { AsyncTask } from "@/types/task";
 import { statusConfig, typeConfig } from "@/config/task";
@@ -51,12 +51,13 @@ function getResultAction(task: AsyncTask): { label: string; icon: typeof Downloa
     }
 }
 
-export const TaskItem = ({ task, onClick }: { task: AsyncTask; onClick?: () => void }) => {
+export const TaskItem = ({ task, onClick, onCancel }: { task: AsyncTask; onClick?: () => void; onCancel?: (taskId: string) => void }) => {
     // Safety check for invalid status
     const status = statusConfig[task.status as keyof typeof statusConfig] || statusConfig.PENDING;
     const typeInfo = typeConfig[task.type] || { label: task.type, icon: Video };
     const TypeIcon = typeInfo.icon;
     const resultAction = getResultAction(task);
+    const isCancellable = (task.status === 'PENDING' || task.status === 'RUNNING') && !!onCancel;
 
     // Parse metadata safely
     let metadata: any = {};
@@ -100,10 +101,16 @@ export const TaskItem = ({ task, onClick }: { task: AsyncTask; onClick?: () => v
 
                 {/* Video Generation specific details */}
                 {task.type === "VIDEO_GENERATION" && (
-                    <>
+                    <div className="flex items-center gap-2 max-w-[40%]">
                         {task.model && (
                             <Badge variant="outline" className="h-4 px-1.5 py-0 text-[9px] text-muted-foreground/80 font-normal border-muted shrink-0">
                                 {task.model.replace('volcengine-', '').replace('local-', '')}
+                            </Badge>
+                        )}
+                        {metadata.duration && (
+                            <Badge variant="outline" className="h-4 px-1.5 py-0 text-[9px] text-muted-foreground/80 font-normal border-muted shrink-0 gap-0.5">
+                                <Clock className="h-2 w-2" />
+                                {metadata.duration}s
                             </Badge>
                         )}
                         {metadata.batchId && (
@@ -112,14 +119,58 @@ export const TaskItem = ({ task, onClick }: { task: AsyncTask; onClick?: () => v
                                 批量
                             </Badge>
                         )}
-                    </>
+                        {metadata.prompt && (
+                            <span className="truncate text-[10px] text-muted-foreground/60 italic" title={metadata.prompt}>
+                                &quot;{metadata.prompt}&quot;
+                            </span>
+                        )}
+                    </div>
                 )}
 
-                {/* Image Generation specific details */}
-                {(task.type === "PANEL_GENERATION" || task.type === "IMAGE_GENERATION") && metadata.action && (
-                    <span className="truncate text-[10px] text-muted-foreground/70 max-w-[200px]" title={metadata.action}>
-                        {metadata.action}
-                    </span>
+                {/* Video Stitch Details */}
+                {task.type === "VIDEO_STITCH" && (
+                    <Badge variant="outline" className="h-4 px-1.5 py-0 text-[9px] text-muted-foreground/80 font-normal border-muted shrink-0">
+                        合成视频
+                    </Badge>
+                )}
+
+                {/* Export Details */}
+                {task.type === "EXPORT_GENERATION" && metadata.format && (
+                    <Badge variant="outline" className="h-4 px-1.5 py-0 text-[9px] text-muted-foreground/80 font-normal border-muted shrink-0 capitalize">
+                        {metadata.format === 'webtoon' ? '条漫 HTML' :
+                            metadata.format === 'png' ? '图片 ZIP' :
+                                metadata.format === 'audio-zip' ? '音频 ZIP' :
+                                    metadata.format === 'video-zip' ? '视频 ZIP' :
+                                        metadata.format === 'capcut' ? '剪映草稿' : metadata.format}
+                    </Badge>
+                )}
+
+                {/* Image/Panel Generation specific details */}
+                {(task.type === "PANEL_GENERATION" || task.type === "IMAGE_GENERATION") && (
+                    <div className="flex items-center gap-2 max-w-[50%]">
+                        {metadata.subType && (
+                            <Badge variant="outline" className="h-4 px-1.5 py-0 text-[9px] text-muted-foreground/80 font-normal border-muted shrink-0">
+                                {metadata.subType === 'END_FRAME' ? '结束帧' :
+                                    metadata.subType === 'CHARACTER_REF' ? '角色参考' :
+                                        metadata.subType === 'SCENE_GENERATION' ? '场景生成' : metadata.subType}
+                            </Badge>
+                        )}
+                        {metadata.action && (
+                            <span className="truncate text-[10px] text-muted-foreground/70" title={metadata.action}>
+                                {metadata.action}
+                            </span>
+                        )}
+                        {metadata.prompt && !metadata.action && (
+                            <span className="truncate text-[10px] text-muted-foreground/70" title={metadata.prompt}>
+                                {metadata.prompt}
+                            </span>
+                        )}
+                        {metadata.description && !metadata.action && !metadata.prompt && (
+                            <span className="truncate text-[10px] text-muted-foreground/70" title={metadata.description}>
+                                {metadata.description}
+                            </span>
+                        )}
+                    </div>
                 )}
 
                 {/* SFX/BGM specific details */}
@@ -149,7 +200,7 @@ export const TaskItem = ({ task, onClick }: { task: AsyncTask; onClick?: () => v
                         {metadata.panelCount && (
                             <span className="flex items-center gap-1 text-[10px] text-muted-foreground/80">
                                 <ListTodo className="h-3 w-3 opacity-70" />
-                                Analyzing {metadata.panelCount} panels
+                                分析 {metadata.panelCount} 个分镜
                             </span>
                         )}
                     </div>
@@ -181,7 +232,7 @@ export const TaskItem = ({ task, onClick }: { task: AsyncTask; onClick?: () => v
                 )}
 
                 {/* Error / Result / Fallback */}
-                <span className="min-w-0 text-[10px] text-muted-foreground/80 truncate flex items-center gap-2">
+                <span className="min-w-0 text-[10px] text-muted-foreground/80 truncate flex items-center gap-2 ml-auto">
                     {task.error && (
                         <span className="text-red-500 truncate" title={task.error}>
                             {task.error}
@@ -204,7 +255,7 @@ export const TaskItem = ({ task, onClick }: { task: AsyncTask; onClick?: () => v
                         </a>
                     )}
                     {!task.error && !resultAction && (task.panel?.action ? (
-                        <span title={task.panel.action}>{task.panel.action}</span>
+                        <span title={task.panel.action} className="truncate max-w-[100px]">{task.panel.action}</span>
                     ) : (
                         "-"
                     ))}
@@ -218,31 +269,26 @@ export const TaskItem = ({ task, onClick }: { task: AsyncTask; onClick?: () => v
                                 {task.error}
                             </span>
                         )}
-                        {resultAction && (
-                            <a
-                                href={task.resultUrl!}
-                                download={resultAction.action === 'download' ? true : undefined}
-                                target={resultAction.action === 'open' ? '_blank' : undefined}
-                                rel={resultAction.action === 'open' ? 'noopener noreferrer' : undefined}
-                                className={cn(
-                                    "hover:underline inline-flex items-center gap-1 shrink-0",
-                                    resultAction.isError ? "text-amber-600 dark:text-amber-500" : "text-primary"
-                                )}
-                                onClick={(e) => e.stopPropagation()}
-                            >
-                                <resultAction.icon className="h-3 w-3" />
-                                {resultAction.label}
-                            </a>
-                        )}
                     </span>
                 )}
             </div>
 
-            {/* Right Side: Time/Duration */}
+            {/* Right Side: Actions & Time */}
             <div className="flex items-center gap-2 shrink-0">
-                <span className="text-[10px] text-muted-foreground">
+                {isCancellable && (
+                    <button
+                        className="p-1 rounded-full text-muted-foreground/60 hover:text-red-500 hover:bg-red-500/10 transition-all opacity-0 group-hover:opacity-100"
+                        onClick={(e) => { e.stopPropagation(); onCancel!(task.id); }}
+                        title="取消任务"
+                    >
+                        <X className="h-4 w-4" />
+                    </button>
+                )}
+
+                <span className={cn("text-[10px] text-muted-foreground", isCancellable && "hidden group-hover:block sm:block")}>
                     {formatRelativeTime(task.createdAt)}
                 </span>
+
                 {task.status === "SUCCEEDED" && (
                     <Badge variant="secondary" className="h-4 px-1 text-[9px] bg-green-500/5 text-green-600 hover:bg-green-500/10 gap-0.5">
                         <Clock className="w-2 h-2" />

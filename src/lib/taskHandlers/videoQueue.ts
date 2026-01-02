@@ -9,6 +9,7 @@ import { GenerationResult } from "@/lib/videoAdapters";
 import { parseBatchMetadata, updateBatchProgress } from "./batchUtils";
 import '@/lib/videoAdapters/localAdapter';
 import '@/lib/videoAdapters/volcengineAdapter';
+import { claimAsyncTask } from "@/lib/taskHandlers/taskClaim";
 
 interface TaskResult {
     taskId: string;
@@ -132,10 +133,14 @@ export async function handleQueuedVideoTask(task: {
     projectId: string;
     panelId: string | null;
     metadata: string | null;
-}): Promise<TaskResult> {
+    status: string;
+    updatedAt: Date;
+}): Promise<TaskResult | null> {
     if (!task.panelId) {
         return { taskId: task.id, status: "skipped", error: "Missing panelId" };
     }
+    if (task.status !== "PENDING" && task.status !== "RUNNING") return null;
+    if (!(await claimAsyncTask(task))) return null;
 
     const batchMeta = parseBatchMetadata(task.metadata);
     const metadata: TaskMetadata = {
@@ -158,10 +163,12 @@ export async function handleQueuedVideoTask(task: {
     const selectedModel = metadata.model || "volcengine-seedance";
     const batchTotal = metadata.total || 0;
 
-    await prisma.asyncTask.update({
-        where: { id: task.id },
-        data: { status: AsyncTaskStatus.RUNNING, progress: 0 }
-    }).catch(console.error);
+    if (task.status === "PENDING") {
+        await prisma.asyncTask.update({
+            where: { id: task.id },
+            data: { status: AsyncTaskStatus.RUNNING, progress: 0 }
+        }).catch(console.error);
+    }
 
     emitTaskUpdate({
         projectId: task.projectId,

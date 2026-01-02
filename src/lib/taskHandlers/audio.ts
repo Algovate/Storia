@@ -4,6 +4,7 @@ import { generatePanelSpeech } from "@/lib/audioGeneration";
 import { generateFromSoundDesignSpec } from "@/lib/sunoSoundDesignGenerator";
 import { emitTaskUpdate } from "@/lib/socket";
 import { parseBatchMetadata, updateBatchProgress } from "./batchUtils";
+import { claimAsyncTask } from "@/lib/taskHandlers/taskClaim";
 
 interface TaskResult {
     taskId: string;
@@ -38,10 +39,14 @@ export async function handleAudioTaskExecution(task: {
     panelId: string | null;
     metadata: string | null;
     externalId: string | null;
-}): Promise<TaskResult> {
+    status: string;
+    updatedAt: Date;
+}): Promise<TaskResult | null> {
     if (!task.panelId) {
         return { taskId: task.id, status: "skipped", error: "Missing panelId" };
     }
+    if (task.status !== "PENDING" && task.status !== "RUNNING") return null;
+    if (!(await claimAsyncTask(task))) return null;
 
     const metadata = parseTaskMetadata(task.metadata);
     const batchId = metadata.batchId || null;
@@ -49,10 +54,12 @@ export async function handleAudioTaskExecution(task: {
     // Default to false to separate Speech and SFX generation
     const shouldGenerateSfx = !!(metadata as any).generateSfx;
 
-    await prisma.asyncTask.update({
-        where: { id: task.id },
-        data: { status: AsyncTaskStatus.RUNNING, progress: 0 }
-    }).catch(console.error);
+    if (task.status === "PENDING") {
+        await prisma.asyncTask.update({
+            where: { id: task.id },
+            data: { status: AsyncTaskStatus.RUNNING, progress: 0 }
+        }).catch(console.error);
+    }
 
     emitTaskUpdate({
         projectId: task.projectId,

@@ -13,6 +13,7 @@ import {
 } from "@/lib/exportUtils";
 import { emitTaskUpdate, emitTaskComplete } from "@/lib/socket";
 import type { PanelData } from "@/types/project";
+import { claimAsyncTask } from "@/lib/taskHandlers/taskClaim";
 
 interface ExportTaskMetadata {
     format?: string;
@@ -26,6 +27,7 @@ export async function handleExportTask(task: AsyncTask) {
     if (task.status !== AsyncTaskStatus.PENDING && task.status !== AsyncTaskStatus.RUNNING) {
         return null;
     }
+    if (!(await claimAsyncTask(task))) return null;
 
     if (task.status === AsyncTaskStatus.PENDING) {
         await prisma.asyncTask.update({

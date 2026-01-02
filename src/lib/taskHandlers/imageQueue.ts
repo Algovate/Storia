@@ -3,6 +3,7 @@ import prisma from "@/lib/db";
 import { AsyncTask, AsyncTaskStatus } from "@prisma/client";
 import { generateSceneImage, saveImageToFile, generateThumbnail, generateEndFrameImage } from "@/lib/gemini";
 import { loadImageAsBase64 } from "@/lib/panelGeneration";
+import { claimAsyncTask } from "@/lib/taskHandlers/taskClaim";
 
 /**
  * Handle execution of queued image generation tasks
@@ -12,6 +13,7 @@ import { loadImageAsBase64 } from "@/lib/panelGeneration";
  */
 export async function handleQueuedImageTask(task: AsyncTask) {
     if (task.status !== "PENDING" && task.status !== "RUNNING") return null;
+    if (!(await claimAsyncTask(task))) return null;
 
     // Mark as running if not already
     if (task.status === "PENDING") {
@@ -247,6 +249,10 @@ async function processSceneGenerationTask(task: AsyncTask, metadata: any) {
     }
 
     // 1. Generate Image
+    // Check for CANCELLATION before generation
+    const preGenCheck = await prisma.asyncTask.findUnique({ where: { id: task.id }, select: { status: true } });
+    if ((preGenCheck?.status as string) === "CANCELLED") return { taskId: task.id, status: "CANCELLED", updated: true };
+
     const result = await generateSceneImage(
         description,
         setting,
@@ -301,6 +307,16 @@ async function processSceneGenerationTask(task: AsyncTask, metadata: any) {
             isConfirmed: false
         },
     });
+
+    // Check for CANCELLATION
+    const currentTask = await prisma.asyncTask.findUnique({
+        where: { id: task.id },
+        select: { status: true }
+    });
+
+    if (currentTask?.status === "CANCELLED") {
+        return { taskId: task.id, status: "CANCELLED", updated: true, resultUrl: savedImageUrl };
+    }
 
     // 4. Update Task Status
     await prisma.asyncTask.update({

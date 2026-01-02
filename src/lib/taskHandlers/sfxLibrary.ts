@@ -11,6 +11,7 @@ import { AsyncTask, AsyncTaskStatus, AsyncTaskType } from "@prisma/client";
 import { loadRuntimeSfxLibrary } from "@/lib/audio/sfxLibraryRuntime";
 import { SunoAdapter } from "@/lib/musicAdapters/sunoAdapter";
 import { emitTaskUpdate, emitTaskComplete } from "@/lib/socket";
+import { claimAsyncTask } from "@/lib/taskHandlers/taskClaim";
 
 const execFileAsync = promisify(execFile);
 
@@ -289,6 +290,7 @@ export async function handleSfxSyncTask(task: AsyncTask) {
     if (task.status !== AsyncTaskStatus.PENDING && task.status !== AsyncTaskStatus.RUNNING) {
         return null;
     }
+    if (!(await claimAsyncTask(task))) return null;
 
     if (task.status === AsyncTaskStatus.PENDING) {
         await prisma.asyncTask.update({
@@ -410,6 +412,7 @@ export async function handleSfxCleanTask(task: AsyncTask) {
     if (task.status !== AsyncTaskStatus.PENDING && task.status !== AsyncTaskStatus.RUNNING) {
         return null;
     }
+    if (!(await claimAsyncTask(task))) return null;
 
     if (task.status === AsyncTaskStatus.PENDING) {
         await prisma.asyncTask.update({

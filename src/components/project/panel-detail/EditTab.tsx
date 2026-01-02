@@ -82,8 +82,28 @@ export function EditTab({
     panel,
     onPanelChange,
 }: EditTabProps) {
-    const characterConstraints = parseJsonObject<CharacterConstraints>(panel.characterConstraints) || {};
-    const promptConstraints = parseJsonObject<PromptConstraints>(panel.promptConstraints) || {};
+    const parseConstraints = <T,>(raw?: string | null, defaultVal?: T): T => {
+        if (!raw) return defaultVal || ({} as T);
+        try {
+            const parsed = JSON.parse(raw);
+            if (typeof parsed !== 'object' || parsed === null) return defaultVal || ({} as T);
+            return parsed;
+        } catch {
+            return defaultVal || ({} as T);
+        }
+    };
+
+    const characterConstraintsRaw = parseConstraints<CharacterConstraints>(panel.characterConstraints);
+    const characterConstraints: CharacterConstraints = {
+        includeOnly: Array.isArray(characterConstraintsRaw.includeOnly) ? characterConstraintsRaw.includeOnly : [],
+        exclude: Array.isArray(characterConstraintsRaw.exclude) ? characterConstraintsRaw.exclude : []
+    };
+
+    const promptConstraintsRaw = parseConstraints<PromptConstraints>(panel.promptConstraints);
+    const promptConstraints: PromptConstraints = {
+        positive: Array.isArray(promptConstraintsRaw.positive) ? promptConstraintsRaw.positive : [],
+        negative: Array.isArray(promptConstraintsRaw.negative) ? promptConstraintsRaw.negative : []
+    };
 
     return (
         <div className="space-y-3 pb-12">

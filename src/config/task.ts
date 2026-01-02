@@ -1,4 +1,4 @@
-import { Loader2, CheckCircle, XCircle, Clock, Video, Mic, LayoutDashboard, Image as ImageIcon, Music, Volume2, Film, Download, Sparkles, ListChecks } from "lucide-react";
+import { Loader2, CheckCircle, XCircle, Clock, Video, Mic, LayoutDashboard, Image as ImageIcon, Music, Volume2, Film, Download, Sparkles, ListChecks, Ban } from "lucide-react";
 
 interface StatusConfigItem {
     icon: typeof Clock;
@@ -13,6 +13,7 @@ export const statusConfig: Record<string, StatusConfigItem> = {
     RUNNING: { icon: Loader2, color: "text-blue-500", bg: "bg-blue-500/10", label: "处理中", spinning: true },
     SUCCEEDED: { icon: CheckCircle, color: "text-green-500", bg: "bg-green-500/10", label: "成功" },
     FAILED: { icon: XCircle, color: "text-red-500", bg: "bg-red-500/10", label: "失败" },
+    CANCELLED: { icon: Ban, color: "text-gray-500", bg: "bg-gray-500/10", label: "已取消" },
 };
 
 export const typeConfig: Record<string, { label: string; icon: typeof Video }> = {

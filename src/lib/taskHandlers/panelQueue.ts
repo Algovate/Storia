@@ -10,16 +10,21 @@ import {
 import { type CharacterReferenceInput, type HighFidelityOptions } from "@/lib/gemini";
 import { getConsistencyProfile } from "@/lib/consistencyProfiles";
 import { emitTaskUpdate, emitPanelUpdate } from "@/lib/socket";
+import { claimAsyncTask } from "@/lib/taskHandlers/taskClaim";
 
 export async function handleQueuedPanelTask(task: AsyncTask) {
+    if (task.status !== "PENDING" && task.status !== "RUNNING") return null;
+    if (!(await claimAsyncTask(task))) return null;
     if (!task.projectId || !task.panelId) return null;
 
     try {
-        // Update to RUNNING
-        await prisma.asyncTask.update({
-            where: { id: task.id },
-            data: { status: "RUNNING", progress: 0 }
-        });
+        // Update to RUNNING for newly claimed tasks
+        if (task.status === "PENDING") {
+            await prisma.asyncTask.update({
+                where: { id: task.id },
+                data: { status: "RUNNING", progress: 0 }
+            });
+        }
 
         // Fetch context
         const projectRaw = await prisma.project.findUnique({
@@ -108,9 +113,20 @@ export async function handleQueuedPanelTask(task: AsyncTask) {
         // For now, consistent with current behavior, we might miss immediate previous context if running fully parallel,
         // but let's try to fetch previous panel from DB.
 
-        let previousPanelData: string | undefined;
         // Logic to get previous panel image is complex to do perfectly in async parallel.
         // We'll skip strict previous panel context for now or implementation would be to look up panel.order - 1.
+
+        // Check for CANCELLATION before starting generation (Optimization)
+        const preGenTaskCheck = await prisma.asyncTask.findUnique({
+            where: { id: task.id },
+            select: { status: true }
+        });
+        if ((preGenTaskCheck?.status as string) === "CANCELLED") {
+            console.log(`[panelQueue] Task ${task.id} cancelled before generation.`);
+            return { taskId: task.id, status: "CANCELLED", updated: true };
+        }
+
+        let previousPanelData: string | undefined;
 
         // Execute Generation
         const { result } = await processSinglePanel(
@@ -130,6 +146,24 @@ export async function handleQueuedPanelTask(task: AsyncTask) {
             highFidelityOptions,
             project.imageGenModel
         );
+
+        // Check for CANCELLATION before saving result
+        const currentTask = await prisma.asyncTask.findUnique({
+            where: { id: task.id },
+            select: { status: true }
+        });
+
+        if (currentTask?.status === "CANCELLED") {
+            console.log(`[panelQueue] Task ${task.id} was cancelled by user. Discarding result.`);
+
+            // Reset panel to PENDING so it can be retried
+            await prisma.panel.update({
+                where: { id: panel.id },
+                data: { status: "PENDING", errorMessage: "Task cancelled by user" }
+            });
+
+            return { taskId: task.id, status: "CANCELLED", updated: true };
+        }
 
         if (result.status === "APPROVED") {
             // Success
