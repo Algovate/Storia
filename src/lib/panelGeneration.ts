@@ -383,7 +383,7 @@ export async function processSinglePanel(
     const charactersOnScreen = parseStringArray(panel.charactersOnScreen);
 
     // Parse and normalize CharacterConstraints
-    let characterConstraints = parseJsonObject<CharacterConstraints>(panel.characterConstraints);
+    const characterConstraints = parseJsonObject<CharacterConstraints>(panel.characterConstraints);
     if (characterConstraints) {
         if (characterConstraints.includeOnly && !Array.isArray(characterConstraints.includeOnly)) {
             characterConstraints.includeOnly = typeof characterConstraints.includeOnly === 'string' ? [characterConstraints.includeOnly] : [];
@@ -394,7 +394,7 @@ export async function processSinglePanel(
     }
 
     // Parse and normalize PromptConstraints
-    let promptConstraints = parseJsonObject<PromptConstraints>(panel.promptConstraints);
+    const promptConstraints = parseJsonObject<PromptConstraints>(panel.promptConstraints);
     if (promptConstraints) {
         if (promptConstraints.positive && !Array.isArray(promptConstraints.positive)) {
             promptConstraints.positive = typeof promptConstraints.positive === 'string' ? [promptConstraints.positive] : [];
