@@ -71,10 +71,22 @@ export function useSocket({
         };
     }, [onPanelUpdate, onBatchProgress, onTaskUpdate, onTaskComplete, onProjectUpdate]);
 
+    // Store projectId in ref to access inside callbacks without dependency
+    const projectIdRef = useRef(projectId);
+    useEffect(() => {
+        projectIdRef.current = projectId;
+
+        // Handle room switching within existing connection
+        const socket = socketRef.current;
+        if (socket?.connected && projectId) {
+            socket.emit(SocketEventType.JOIN_PROJECT, projectId);
+        }
+    }, [projectId]);
+
     // Initialize socket connection
     const connect = useCallback(() => {
         if (socketRef.current?.connected) return;
-        if (!enabled || !projectId) return;
+        if (!enabled) return;
 
         setIsConnecting(true);
         setError(null);
@@ -99,8 +111,10 @@ export function useSocket({
             setIsConnecting(false);
             setError(null);
 
-            // Join project room
-            socket.emit(SocketEventType.JOIN_PROJECT, projectId);
+            // Join project room using ref
+            if (projectIdRef.current) {
+                socket.emit(SocketEventType.JOIN_PROJECT, projectIdRef.current);
+            }
         });
 
         socket.on("disconnect", (reason) => {
@@ -142,7 +156,7 @@ export function useSocket({
         socket.on(SocketEventType.PROJECT_UPDATE, (payload) => {
             callbacksRef.current.onProjectUpdate?.(payload);
         });
-    }, [enabled, projectId]);
+    }, [enabled]); // Removed projectId dependency
 
     // Reconnect function
     const reconnect = useCallback(() => {
@@ -161,22 +175,14 @@ export function useSocket({
         return () => {
             if (socketRef.current) {
                 // Leave project room before disconnecting
-                if (projectId) {
-                    socketRef.current.emit(SocketEventType.LEAVE_PROJECT, projectId);
+                if (projectIdRef.current) {
+                    socketRef.current.emit(SocketEventType.LEAVE_PROJECT, projectIdRef.current);
                 }
                 socketRef.current.disconnect();
                 socketRef.current = null;
             }
         };
-    }, [connect, projectId]);
-
-    // Handle project change - leave old room, join new room
-    useEffect(() => {
-        const socket = socketRef.current;
-        if (socket?.connected && projectId) {
-            socket.emit(SocketEventType.JOIN_PROJECT, projectId);
-        }
-    }, [projectId]);
+    }, [connect]); // Removed projectId dependency
 
     return {
         isConnected,

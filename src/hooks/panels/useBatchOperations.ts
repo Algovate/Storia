@@ -82,6 +82,187 @@ export function useBatchOperations({
     }, [selectedPanelIds.size, panels]);
 
 
+    // --- Generation Handlers ---
+
+    // 1. Image Generation
+    const generateImages = useCallback(async (targetPanels: Panel[]) => {
+        let successCount = 0;
+        const promises = targetPanels.map(async (panel) => {
+            try {
+                console.log(`[useBatchOperations] Generating panel ${panel.id}, skipConsistencyCheck = ${skipConsistencyCheck}`);
+                const res = await fetch(`/api/projects/${projectId}/panels/generate`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ panelId: panel.id, skipConsistencyCheck }),
+                });
+
+                if (res && res.ok) {
+                    const data = await res.json().catch(() => null);
+
+                    // Handle Async Response
+                    if (res.status === 202 && data?.results?.[0]?.taskId) {
+                        const taskId = data.results[0].taskId;
+                        // Trigger task queue UI refresh
+                        if (setTaskLastUpdate) setTaskLastUpdate(Date.now());
+                        const task = await waitForTask(taskId);
+
+                        // Handle task result based on status
+                        if (task.status === "SUCCEEDED") {
+                            setPanels((prev) => prev.map((p) => (
+                                p.id === panel.id
+                                    ? {
+                                        ...p,
+                                        status: "APPROVED",
+                                        imageUrl: task.resultUrl ?? p.imageUrl,
+                                    }
+                                    : p
+                            )));
+                            successCount++;
+                        } else {
+                            // FAILED or TIMEOUT
+                            console.log(`Panel ${panel.id} generation result: ${task.status} - ${task.error || 'No details'}`);
+                            setPanels((prev) => prev.map((p) => (
+                                p.id === panel.id
+                                    ? {
+                                        ...p,
+                                        status: task.status === "TIMEOUT" ? "FAILED" : "REJECTED",
+                                        errorMessage: task.error,
+                                        imageUrl: task.resultUrl ?? p.imageUrl, // Keep rejected image
+                                    }
+                                    : p
+                            )));
+                        }
+                    } else {
+                        // Legacy/Fallback (Sync)
+                        const result = data?.results?.[0];
+                        if (result) {
+                            setPanels(prev => prev.map(p => p.id === result.panelId ? { ...p, ...result } : p));
+                            if (result.status === "APPROVED" || result.status === "GENERATED") successCount++;
+                        }
+                    }
+                } else {
+                    console.warn(`API request failed for panel ${panel.id}`);
+                    setPanels((prev) => prev.map((p) => (
+                        p.id === panel.id ? { ...p, status: "FAILED" } : p
+                    )));
+                }
+            } catch (error) {
+                console.warn(`Network error generating panel ${panel.id}:`, error);
+                setPanels((prev) => prev.map((p) => (
+                    p.id === panel.id ? { ...p, status: "FAILED" } : p
+                )));
+            } finally {
+                // Update progress
+                setBatchProgress(prev => ({ ...prev, current: prev.current + 1 }));
+            }
+        });
+
+        await Promise.all(promises);
+        toastRef.current.success(`已完成 ${successCount} 个分镜图片的生成`);
+    }, [projectId, skipConsistencyCheck, setPanels, setTaskLastUpdate, waitForTask]);
+
+    // 2. Video Generation
+    const generateVideos = useCallback(async (targetPanels: Panel[]) => {
+        const videoModel = (project as any)?.videoModel || 'volcengine-seedance';
+        let successCount = 0;
+
+        try {
+            // Batch call: send all panel IDs at once
+            const res = await fetch(`/api/projects/${projectId}/shots/generate`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    panelIds: targetPanels.map(p => p.id),
+                    model: videoModel,
+                    skipInference: videoModel === 'local-ffmpeg'
+                }),
+            });
+
+            if (res.ok) {
+                const data = await res.json();
+                // Trigger task queue update (batchId indicates tasks were created)
+                if (data.batchId && setTaskLastUpdate) {
+                    setTaskLastUpdate(Date.now());
+                }
+                successCount = targetPanels.length; // All panels queued
+                toastRef.current.success(`已提交 ${successCount} 个视频生成任务，请在任务队列中查看进度`);
+            } else {
+                const errorData = await res.json().catch(() => ({ error: "批量生成视频失败" }));
+                toastRef.current.error(errorData.error || "批量生成视频失败");
+            }
+        } catch (error) {
+            console.error("Failed to batch generate videos:", error);
+            toastRef.current.error("批量生成视频时出现错误");
+        }
+    }, [projectId, project, setTaskLastUpdate]);
+
+    // 3. Audio Generation
+    const generateAudio = useCallback(async (targetPanels: Panel[], mode: 'fill' | 'force') => {
+        try {
+            const res = await fetch(`/api/projects/${projectId}/audio/batch`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    panelIds: targetPanels.map(p => p.id),
+                    skipExisting: mode === 'fill', // Skip existing only in 'fill' mode, force regenerate in 'force' mode
+                }),
+            });
+
+            if (res.ok) {
+                const data = await res.json();
+                // Trigger task queue update (batchId indicates tasks were created)
+                if (data.batchId && setTaskLastUpdate) {
+                    setTaskLastUpdate(Date.now());
+                }
+                const successCount = data.queued || 0;
+                const skipped = data.skipped || 0;
+                if (skipped > 0) {
+                    toastRef.current.info(`已跳过 ${skipped} 个分镜（已有音频或无文本）`);
+                }
+                toastRef.current.success(`已提交 ${successCount} 个配音生成任务，请在任务队列中查看进度`);
+            } else {
+                const errorData = await res.json().catch(() => ({ error: "批量生成音频失败" }));
+                toastRef.current.error(errorData.error || "批量生成音频失败");
+            }
+        } catch (error) {
+            console.error("Failed to batch generate audio:", error);
+            toastRef.current.error("批量生成音频时出现错误");
+        }
+    }, [projectId, setTaskLastUpdate]);
+
+    // 4. SFX Generation
+    const generateSfx = useCallback(async (targetPanels: Panel[]) => {
+        try {
+            // Call sound-design/generate endpoint
+            const res = await fetch(`/api/projects/${projectId}/sound-design/generate`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    panelIds: targetPanels.map(p => p.id),
+                    generateBGM: false,
+                    generateSFX: true,
+                }),
+            });
+
+            if (res.ok) {
+                const data = await res.json();
+                if (setTaskLastUpdate) {
+                    setTaskLastUpdate(Date.now());
+                }
+                toastRef.current.success(`已提交 ${data.tasks?.length || 0} 个音效生成任务`);
+            } else {
+                const errorData = await res.json().catch(() => ({ error: "批量生成音效失败" }));
+                toastRef.current.error(errorData.error || "批量生成音效失败");
+            }
+        } catch (error) {
+            console.error("Failed to batch generate sfx:", error);
+            toastRef.current.error("批量生成音效时出现错误");
+        }
+    }, [projectId, setTaskLastUpdate]);
+
+
+    // --- Main Entry Point ---
+
     const handleBatchGenerate = useCallback(async (type: 'image' | 'audio' | 'video' | 'sfx', mode: 'fill' | 'force') => {
         let targetPanels: Panel[] = [];
 
@@ -96,7 +277,6 @@ export function useBatchOperations({
                     // Fill: only generate for panels without image or rejected/failed
                     targetPanels = scope.filter(p => !p.imageUrl || p.status === 'REJECTED' || p.status === 'FAILED');
                 } else {
-                    // Force: generate for all in scope
                     targetPanels = scope;
                 }
                 break;
@@ -118,7 +298,6 @@ export function useBatchOperations({
                 break;
             case 'sfx':
                 const sfxCandidates = scope.filter(p => p.imageUrl);
-                // For SFX, we assume panels with images can generate SFX (based on image prompt/context)
                 targetPanels = sfxCandidates;
                 break;
         }
@@ -130,7 +309,7 @@ export function useBatchOperations({
             return;
         }
 
-        // Set state for batch operation (unified for all types)
+        // Set state for batch operation
         setIsBatchOperating(true);
         let progressType = "";
         if (type === 'image') progressType = "图片";
@@ -143,189 +322,27 @@ export function useBatchOperations({
         const typeNames = { image: "图片", audio: "配音", video: "视频", sfx: "音效" };
         toastRef.current.info(`开始${mode === 'fill' ? "" : "重新"}生成 ${targetPanels.length} 个分镜${typeNames[type]}...`);
 
-        let successCount = 0;
-
-        // For video and audio generation, use batch API to submit all panels at once
-        if (type === 'video') {
-            const videoModel = project?.videoModel || 'volcengine-seedance';
-
-            try {
-                // Batch call: send all panel IDs at once
-                const res = await fetch(`/api/projects/${projectId}/shots/generate`, {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({
-                        panelIds: targetPanels.map(p => p.id),
-                        model: videoModel,
-                        skipInference: videoModel === 'local-ffmpeg'
-                    }),
-                });
-
-                if (res.ok) {
-                    const data = await res.json();
-                    // Trigger task queue update (batchId indicates tasks were created)
-                    if (data.batchId && setTaskLastUpdate) {
-                        setTaskLastUpdate(Date.now());
-                    }
-                    successCount = targetPanels.length; // All panels queued
-                } else {
-                    const errorData = await res.json().catch(() => ({ error: "批量生成视频失败" }));
-                    toastRef.current.error(errorData.error || "批量生成视频失败");
-                }
-            } catch (error) {
-                console.error("Failed to batch generate videos:", error);
-                toastRef.current.error("批量生成视频时出现错误");
-            }
-        } else if (type === 'audio') {
-            // Use batch API for audio generation
-            try {
-                const res = await fetch(`/api/projects/${projectId}/audio/batch`, {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({
-                        panelIds: targetPanels.map(p => p.id),
-                        skipExisting: mode === 'fill', // Skip existing only in 'fill' mode, force regenerate in 'force' mode
-                    }),
-                });
-
-                if (res.ok) {
-                    const data = await res.json();
-                    // Trigger task queue update (batchId indicates tasks were created)
-                    if (data.batchId && setTaskLastUpdate) {
-                        setTaskLastUpdate(Date.now());
-                    }
-                    successCount = data.queued || 0; // Use queued count from API response
-                    const skipped = data.skipped || 0;
-                    if (skipped > 0) {
-                        toastRef.current.info(`已跳过 ${skipped} 个分镜（已有音频或无文本）`);
-                    }
-                } else {
-                    const errorData = await res.json().catch(() => ({ error: "批量生成音频失败" }));
-                    toastRef.current.error(errorData.error || "批量生成音频失败");
-                }
-            } catch (error) {
-                console.error("Failed to batch generate audio:", error);
-                toastRef.current.error("批量生成音频时出现错误");
-            }
-        } else if (type === 'sfx') {
-            try {
-                // Call sound-design/generate endpoint
-                const res = await fetch(`/api/projects/${projectId}/sound-design/generate`, {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({
-                        panelIds: targetPanels.map(p => p.id),
-                        generateBGM: false,
-                        generateSFX: true,
-                    }),
-                });
-
-                if (res.ok) {
-                    const data = await res.json();
-                    if (setTaskLastUpdate) {
-                        setTaskLastUpdate(Date.now());
-                    }
-                    successCount = targetPanels.length; // Approximate, as API returns async tasks
-                    toastRef.current.success(`已提交 ${data.tasks?.length || 0} 个音效生成任务`);
-                } else {
-                    const errorData = await res.json().catch(() => ({ error: "批量生成音效失败" }));
-                    toastRef.current.error(errorData.error || "批量生成音效失败");
-                }
-            } catch (error) {
-                console.error("Failed to batch generate sfx:", error);
-                toastRef.current.error("批量生成音效时出现错误");
-            }
-        } else {
-            // Image Generation: Parallel Submission using Async Tasks
-            // We submit all requests concurrently and wait for them.
-
-            const promises = targetPanels.map(async (panel) => {
-                try {
-                    console.log(`[useBatchOperations] Generating panel ${panel.id}, skipConsistencyCheck = ${skipConsistencyCheck}`);
-                    const res = await fetch(`/api/projects/${projectId}/panels/generate`, {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({ panelId: panel.id, skipConsistencyCheck }),
-                    });
-
-                    if (res && res.ok) {
-                        const data = await res.json().catch(() => null);
-
-                        // Handle Async Response
-                        if (res.status === 202 && data?.results?.[0]?.taskId) {
-                            const taskId = data.results[0].taskId;
-                            // Trigger task queue UI refresh
-                            if (setTaskLastUpdate) setTaskLastUpdate(Date.now());
-                            const task = await waitForTask(taskId);
-
-                            // Handle task result based on status
-                            if (task.status === "SUCCEEDED") {
-                                setPanels((prev) => prev.map((p) => (
-                                    p.id === panel.id
-                                        ? {
-                                            ...p,
-                                            status: "APPROVED",
-                                            imageUrl: task.resultUrl ?? p.imageUrl,
-                                        }
-                                        : p
-                                )));
-                                successCount++;
-                            } else {
-                                // FAILED or TIMEOUT
-                                console.log(`Panel ${panel.id} generation result: ${task.status} - ${task.error || 'No details'}`);
-                                setPanels((prev) => prev.map((p) => (
-                                    p.id === panel.id
-                                        ? {
-                                            ...p,
-                                            status: task.status === "TIMEOUT" ? "FAILED" : "REJECTED",
-                                            errorMessage: task.error,
-                                            imageUrl: task.resultUrl ?? p.imageUrl, // Keep rejected image
-                                        }
-                                        : p
-                                )));
-                            }
-                        } else {
-                            // Legacy/Fallback (Sync)
-                            const result = data?.results?.[0];
-                            if (result) {
-                                setPanels(prev => prev.map(p => p.id === result.panelId ? { ...p, ...result } : p));
-                                if (result.status === "APPROVED" || result.status === "GENERATED") successCount++;
-                            }
-                        }
-                    } else {
-                        console.warn(`API request failed for panel ${panel.id}`);
-                        setPanels((prev) => prev.map((p) => (
-                            p.id === panel.id ? { ...p, status: "FAILED" } : p
-                        )));
-                    }
-                } catch (error) {
-                    console.warn(`Network error generating panel ${panel.id}:`, error);
-                    setPanels((prev) => prev.map((p) => (
-                        p.id === panel.id ? { ...p, status: "FAILED" } : p
-                    )));
-                } finally {
-                    // Update progress
-                    setBatchProgress(prev => ({ ...prev, current: prev.current + 1 }));
-                }
-            });
-
-            await Promise.all(promises);
+        // Execute specific handler
+        switch (type) {
+            case 'image':
+                await generateImages(targetPanels);
+                break;
+            case 'video':
+                await generateVideos(targetPanels);
+                break;
+            case 'audio':
+                await generateAudio(targetPanels, mode);
+                break;
+            case 'sfx':
+                await generateSfx(targetPanels);
+                break;
         }
 
         // Cleanup
         setIsBatchOperating(false);
         setBatchProgress({ current: 0, total: 0, type: "", currentPanelOrder: 0 });
 
-        if (type === 'image') {
-            toastRef.current.success(`已完成 ${successCount} 个分镜图片的生成`);
-        } else if (type === 'sfx') {
-            // Toast already handled in sfx block
-        } else {
-            // Video/Audio triggered batch tasks (no wait loop here)
-            toastRef.current.success(`已提交 ${successCount} 个${typeNames[type]}生成任务，请在任务队列中查看进度`);
-        }
-
-    }, [isBatchMode, selectedPanelIds, panels, project, videoConfigs, projectId, setPanels, setIsGenerating, setCurrentGeneratingPanelOrder, setTaskLastUpdate, skipConsistencyCheck, waitForTask]);
+    }, [isBatchMode, selectedPanelIds, panels, generateImages, generateVideos, generateAudio, generateSfx]);
 
     return {
         // State
