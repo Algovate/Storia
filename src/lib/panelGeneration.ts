@@ -380,9 +380,29 @@ export async function processSinglePanel(
         sceneReferenceImageData = await loadImageAsBase64(panel.scene.referenceImage.imageUrl);
     }
 
-    const characterConstraints = parseJsonObject<CharacterConstraints>(panel.characterConstraints);
-    const promptConstraints = parseJsonObject<PromptConstraints>(panel.promptConstraints);
     const charactersOnScreen = parseStringArray(panel.charactersOnScreen);
+
+    // Parse and normalize CharacterConstraints
+    let characterConstraints = parseJsonObject<CharacterConstraints>(panel.characterConstraints);
+    if (characterConstraints) {
+        if (characterConstraints.includeOnly && !Array.isArray(characterConstraints.includeOnly)) {
+            characterConstraints.includeOnly = typeof characterConstraints.includeOnly === 'string' ? [characterConstraints.includeOnly] : [];
+        }
+        if (characterConstraints.exclude && !Array.isArray(characterConstraints.exclude)) {
+            characterConstraints.exclude = typeof characterConstraints.exclude === 'string' ? [characterConstraints.exclude] : [];
+        }
+    }
+
+    // Parse and normalize PromptConstraints
+    let promptConstraints = parseJsonObject<PromptConstraints>(panel.promptConstraints);
+    if (promptConstraints) {
+        if (promptConstraints.positive && !Array.isArray(promptConstraints.positive)) {
+            promptConstraints.positive = typeof promptConstraints.positive === 'string' ? [promptConstraints.positive] : [];
+        }
+        if (promptConstraints.negative && !Array.isArray(promptConstraints.negative)) {
+            promptConstraints.negative = typeof promptConstraints.negative === 'string' ? [promptConstraints.negative] : [];
+        }
+    }
 
     let imageUrl: string | null = null;
     let similarityScore = 0;
