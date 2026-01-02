@@ -28,6 +28,7 @@ export type VideoModel =
     | 'volcengine-seedance-1-5-pro' // 火山引擎 Seedance 1.5 Pro
     | 'volcengine-seedance-pro-fast' // 火山引擎 Seedance 1.0 Pro Fast
     | 'sora-beta'                 // OpenAI Sora (future)
+    | 'sora2'                     // OpenAI Sora 2
     | 'veo-beta';                 // Google Veo (future)
 
 // =============================================================================

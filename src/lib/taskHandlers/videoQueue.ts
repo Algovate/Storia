@@ -9,6 +9,7 @@ import { GenerationResult } from "@/lib/videoAdapters";
 import { parseBatchMetadata, updateBatchProgress } from "./batchUtils";
 import '@/lib/videoAdapters/localAdapter';
 import '@/lib/videoAdapters/volcengineAdapter';
+import '@/lib/videoAdapters/sora2Adapter';
 import { claimAsyncTask } from "@/lib/taskHandlers/taskClaim";
 
 interface TaskResult {

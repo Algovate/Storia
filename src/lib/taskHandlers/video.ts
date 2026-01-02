@@ -2,6 +2,7 @@ import prisma from "@/lib/db";
 import { getVideoAdapter, type VideoAdapter } from "@/lib/videoAdapters";
 import "@/lib/videoAdapters/localAdapter";
 import "@/lib/videoAdapters/volcengineAdapter";
+import "@/lib/videoAdapters/sora2Adapter";
 import { emitTaskUpdate, emitTaskComplete, emitPanelUpdate } from "@/lib/socket";
 import { downloadProjectVideo } from "@/lib/exportUtils";
 import { mixVideoForPanel } from "@/lib/videoMixing";
@@ -169,7 +170,7 @@ async function handleChainProcessing(
                 if (!task.panelId) {
                     return { status: "FAILED", resultUrl: null, error: "Panel ID missing for chain", updated: true };
                 }
-                
+
                 const panel = await prisma.panel.findUnique({ where: { id: task.panelId } });
 
                 if (panel) {
@@ -255,7 +256,7 @@ export async function handleVideoTaskPoll(
     try {
         // Check for timeout (30 minutes = 1800000 ms)
         const TASK_TIMEOUT_MS = 30 * 60 * 1000;
-        
+
         // Get task createdAt from database
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const taskRecord = await (prisma as any).asyncTask.findUnique({
@@ -266,7 +267,7 @@ export async function handleVideoTaskPoll(
         if (!taskRecord) {
             return { taskId: task.id, status: "error", error: "Task not found in database" };
         }
-        
+
         let taskCreatedAt = taskRecord.createdAt.getTime();
         if (taskRecord.metadata) {
             try {
@@ -279,7 +280,7 @@ export async function handleVideoTaskPoll(
             }
         }
         const actualTaskAge = Date.now() - taskCreatedAt;
-        
+
         if (actualTaskAge > TASK_TIMEOUT_MS) {
             console.warn(`[TaskPoll] Task ${task.id} has timed out (age: ${Math.round(actualTaskAge / 1000 / 60)} minutes)`);
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -291,7 +292,7 @@ export async function handleVideoTaskPoll(
                     progress: 100,
                 },
             });
-            
+
             emitTaskComplete({
                 taskId: task.id,
                 projectId,
@@ -299,7 +300,7 @@ export async function handleVideoTaskPoll(
                 status: "FAILED",
                 error: `任务超时 (运行时间超过 ${TASK_TIMEOUT_MS / 1000 / 60} 分钟)`,
             });
-            
+
             return { taskId: task.id, status: "FAILED", error: "Task timeout", updated: true };
         }
 
@@ -450,12 +451,12 @@ export async function handleVideoTaskPoll(
                 progress,
             });
         }
-        
+
         return { taskId: task.id, status: "unchanged", updated: progress !== undefined };
     } catch (err) {
         const errorMessage = err instanceof Error ? err.message : "Unknown error";
         console.error(`[TaskPoll] Error polling task ${task.id}:`, err);
-        
+
         // Update task with error if we can't check status
         try {
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -469,7 +470,7 @@ export async function handleVideoTaskPoll(
         } catch (updateErr) {
             console.error(`[TaskPoll] Failed to update task error:`, updateErr);
         }
-        
+
         return { taskId: task.id, status: "error", error: errorMessage };
     }
 }

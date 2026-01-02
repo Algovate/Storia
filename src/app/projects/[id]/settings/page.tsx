@@ -36,6 +36,13 @@ const VIDEO_MODELS = [
         description: "快速生成，不支持首尾帧约束",
         icon: Zap,
     },
+    {
+        value: "sora2",
+        label: "OpenAI Sora 2",
+        badge: "新增",
+        description: "OpenAI Sora 2，支持图生视频",
+        icon: Sparkles,
+    },
 ];
 
 const TTS_MODELS = [
