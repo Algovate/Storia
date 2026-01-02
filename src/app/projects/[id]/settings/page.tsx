@@ -55,27 +55,44 @@ const TTS_MODELS = [
     },
 ];
 
+const IMAGE_GEN_MODELS = [
+    {
+        value: "gemini",
+        label: "Gemini 3 Pro Image",
+        badge: "推荐",
+        description: "Google Gemini，多模态理解，高一致性",
+        icon: Sparkles,
+    },
+    {
+        value: "doubao",
+        label: "豆包·即梦",
+        badge: "火山引擎",
+        description: "Doubao Seedream 4.5，风格化能力强",
+        icon: Zap,
+    },
+];
+
 const NARRATION_PREFERENCES: Array<{
     value: "auto" | "low" | "none";
     label: string;
     description: string;
 }> = [
-    {
-        value: "auto",
-        label: "自动",
-        description: "按剧情需要平衡旁白与对话",
-    },
-    {
-        value: "low",
-        label: "少旁白",
-        description: "尽量用对话推进，旁白不超过 20%",
-    },
-    {
-        value: "none",
-        label: "无旁白",
-        description: "不生成旁白，仅输出对话",
-    },
-];
+        {
+            value: "auto",
+            label: "自动",
+            description: "按剧情需要平衡旁白与对话",
+        },
+        {
+            value: "low",
+            label: "少旁白",
+            description: "尽量用对话推进，旁白不超过 20%",
+        },
+        {
+            value: "none",
+            label: "无旁白",
+            description: "不生成旁白，仅输出对话",
+        },
+    ];
 
 
 
@@ -107,6 +124,7 @@ export default function SettingsPage({ params }: SettingsPageProps) {
     const [videoModel, setVideoModel] = useState<string>("volcengine-seedance");
     const [ttsModel, setTtsModel] = useState<string>("volcengine");
     const [imageStyle, setImageStyle] = useState<string>("");
+    const [imageGenModel, setImageGenModel] = useState<string>("gemini");
     const [globalNegativePrompt, setGlobalNegativePrompt] = useState<string>("");
     const [narratorVoiceId, setNarratorVoiceId] = useState<string>(""); // Empty means auto-recommend
     const [isRecommendingNarrator, setIsRecommendingNarrator] = useState(false);
@@ -125,6 +143,7 @@ export default function SettingsPage({ params }: SettingsPageProps) {
         narratorVoiceId: string;
         enableModelAudio: boolean;
         narrationPreference: "auto" | "low" | "none";
+        imageGenModel: string;
     }>({
         aspectRatio: "16:9",
         videoModel: "volcengine-seedance",
@@ -134,6 +153,7 @@ export default function SettingsPage({ params }: SettingsPageProps) {
         narratorVoiceId: "",
         enableModelAudio: true,
         narrationPreference: "auto",
+        imageGenModel: "gemini",
     });
 
     // Fetch project
@@ -148,9 +168,9 @@ export default function SettingsPage({ params }: SettingsPageProps) {
 
                 const enableModelAudioVal = data.videoGenerationConfig?.enableModelAudio ?? true;
 
-                const narrationPreferenceVal = (data.narrationPreference === "auto" || 
-                    data.narrationPreference === "low" || 
-                    data.narrationPreference === "none") 
+                const narrationPreferenceVal = (data.narrationPreference === "auto" ||
+                    data.narrationPreference === "low" ||
+                    data.narrationPreference === "none")
                     ? data.narrationPreference as "auto" | "low" | "none"
                     : "auto";
                 const values = {
@@ -162,6 +182,7 @@ export default function SettingsPage({ params }: SettingsPageProps) {
                     narratorVoiceId: extractedNarratorVoiceId,
                     enableModelAudio: enableModelAudioVal,
                     narrationPreference: narrationPreferenceVal,
+                    imageGenModel: data.imageGenModel || "gemini",
                 };
                 setAspectRatio(values.aspectRatio);
                 setVideoModel(values.videoModel);
@@ -171,6 +192,7 @@ export default function SettingsPage({ params }: SettingsPageProps) {
                 setNarratorVoiceId(values.narratorVoiceId);
                 setEnableModelAudio(values.enableModelAudio);
                 setNarrationPreference(values.narrationPreference);
+                setImageGenModel(values.imageGenModel);
 
                 setOriginalValues(values);
             } catch {
@@ -193,9 +215,10 @@ export default function SettingsPage({ params }: SettingsPageProps) {
             globalNegativePrompt !== originalValues.globalNegativePrompt ||
             narratorVoiceId !== originalValues.narratorVoiceId ||
             enableModelAudio !== originalValues.enableModelAudio ||
-            narrationPreference !== originalValues.narrationPreference;
+            narrationPreference !== originalValues.narrationPreference ||
+            imageGenModel !== originalValues.imageGenModel;
         setHasChanges(changed);
-    }, [aspectRatio, videoModel, ttsModel, imageStyle, globalNegativePrompt, narratorVoiceId, enableModelAudio, narrationPreference, originalValues]);
+    }, [aspectRatio, videoModel, ttsModel, imageStyle, globalNegativePrompt, narratorVoiceId, enableModelAudio, narrationPreference, imageGenModel, originalValues]);
 
     async function handleSave() {
         setIsSaving(true);
@@ -220,6 +243,7 @@ export default function SettingsPage({ params }: SettingsPageProps) {
                     videoModel,
                     ttsModel,
                     imageStyle,
+                    imageGenModel,
                     globalNegativePrompt,
                     narratorVoiceConfig,
                     narrationPreference,
@@ -229,7 +253,7 @@ export default function SettingsPage({ params }: SettingsPageProps) {
             if (!res.ok) throw new Error("Failed to save settings");
             const updated = await res.json();
             setProject(updated);
-            setOriginalValues({ aspectRatio, videoModel, ttsModel, imageStyle, globalNegativePrompt, narratorVoiceId, enableModelAudio, narrationPreference });
+            setOriginalValues({ aspectRatio, videoModel, ttsModel, imageStyle, globalNegativePrompt, narratorVoiceId, enableModelAudio, narrationPreference, imageGenModel });
             setHasChanges(false);
             toast.success("设置已保存");
         } catch {
@@ -271,6 +295,7 @@ export default function SettingsPage({ params }: SettingsPageProps) {
         setNarratorVoiceId(originalValues.narratorVoiceId);
         setEnableModelAudio(originalValues.enableModelAudio);
         setNarrationPreference(originalValues.narrationPreference);
+        setImageGenModel(originalValues.imageGenModel);
     }
 
     function getAspectRatioIcon(ratio: string) {
@@ -379,6 +404,47 @@ export default function SettingsPage({ params }: SettingsPageProps) {
                                         />
                                         <p className="text-xs text-muted-foreground">
                                             这些元素将被强制从生成结果中排除
+                                        </p>
+                                    </div>
+
+                                    {/* Image Generation Model */}
+                                    <div className="space-y-3 pt-4 border-t border-border/50">
+                                        <label className="text-sm font-medium">图像生成模型</label>
+                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                            {IMAGE_GEN_MODELS.map((model) => {
+                                                const Icon = model.icon;
+                                                return (
+                                                    <button
+                                                        key={model.value}
+                                                        onClick={() => setImageGenModel(model.value)}
+                                                        className={`flex items-start gap-4 p-4 rounded-xl border-2 text-left transition-all ${imageGenModel === model.value
+                                                            ? "border-primary bg-primary/5"
+                                                            : "border-transparent bg-muted/30 hover:bg-muted/50"
+                                                            }`}
+                                                    >
+                                                        <div className={`p-2 rounded-lg ${imageGenModel === model.value ? "bg-primary/20" : "bg-muted"}`}>
+                                                            <Icon className={`h-5 w-5 ${imageGenModel === model.value ? "text-primary" : "text-muted-foreground"}`} />
+                                                        </div>
+                                                        <div className="flex-1 min-w-0">
+                                                            <div className="flex items-center gap-2">
+                                                                <span className="font-medium text-sm">{model.label}</span>
+                                                                <span className={`px-1.5 py-0.5 rounded text-[10px] font-medium ${imageGenModel === model.value
+                                                                    ? "bg-primary/20 text-primary"
+                                                                    : "bg-muted text-muted-foreground"
+                                                                    }`}>
+                                                                    {model.badge}
+                                                                </span>
+                                                            </div>
+                                                            <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
+                                                                {model.description}
+                                                            </p>
+                                                        </div>
+                                                    </button>
+                                                );
+                                            })}
+                                        </div>
+                                        <p className="text-xs text-muted-foreground">
+                                            选择用于生成分镜图像的 AI 模型。豆包·即梦需要火山引擎 API Key。
                                         </p>
                                     </div>
                                 </CardContent>

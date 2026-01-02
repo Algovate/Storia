@@ -56,7 +56,9 @@ export async function POST(
                     description: scene.description,
                     setting: scene.setting,
                     mood: scene.mood,
-                    comicMode: project.comicMode
+                    comicMode: project.comicMode,
+                    imageGenModel: project.imageGenModel,
+                    aspectRatio: project.aspectRatio,
                 }),
             },
         });

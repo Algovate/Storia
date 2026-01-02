@@ -31,6 +31,7 @@ const updateProjectSchema = z.object({
     aspectRatio: z.string().optional(), // Aspect ratio for all panels (e.g., "16:9", "1:1", "9:16")
     videoModel: z.string().optional(), // Video generation model (e.g., "local-ffmpeg", "volcengine-v2")
     imageStyle: z.string().optional(), // Custom style prompt
+    imageGenModel: z.enum(["gemini", "doubao"]).optional(), // Image generation model
     globalNegativePrompt: z.string().optional(), // Negative prompt
     narratorVoiceConfig: voiceConfigSchema.optional(), // Project narrator voice config
     narrationPreference: z.enum(["auto", "low", "none"]).optional(),

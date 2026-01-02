@@ -12,7 +12,8 @@ export async function generateReferenceImage(
     appearance: string,
     clothing: string,
     colors: string,
-    styleReferenceImageData?: string
+    styleReferenceImageData?: string,
+    imageGenModel?: string
 ): Promise<ImageGenerationResult> {
     let prompt = `Create a character reference sheet for a manga/anime style character:
 Name: ${characterName}
@@ -40,6 +41,30 @@ Style: Clean manga/anime character design, front-facing portrait, white backgrou
 
     const contents = buildContentArray(prompt, images);
 
+    // Check if we should use Doubao adapter
+    if (imageGenModel === "doubao") {
+        const { getImageAdapter } = await import("@/lib/imageAdapters");
+        const adapter = getImageAdapter("doubao");
+
+        const adapterReferenceImages = images?.map((img, idx) => ({
+            data: img.data,
+            mimeType: img.mimeType,
+            label: `style_ref_${idx}`,
+        }));
+
+        const result = await adapter.generate({
+            prompt,
+            referenceImages: adapterReferenceImages,
+            aspectRatio: IMAGE_GENERATION_CONFIG.aspectRatio,
+        });
+
+        return {
+            imageData: result.imageData,
+            mimeType: result.mimeType,
+        };
+    }
+
+    // Default: Use Gemini
     const response = await genAI.models.generateContent({
         model: MODEL_CONFIG.imageGeneration,
         contents,
@@ -61,7 +86,9 @@ export async function generateSceneImage(
     description: string,
     setting?: string,
     mood?: string,
-    comicMode?: string
+    comicMode?: string,
+    imageGenModel?: string,
+    aspectRatio?: string
 ): Promise<ImageGenerationResult> {
     let prompt = `Create a background/environment illustration for a manga/comic scene.
 
@@ -79,13 +106,31 @@ Requirements:
 - Professional quality background art suitable for comic panels`;
 
     const contents = buildContentArray(prompt);
+    const targetAspectRatio = aspectRatio || IMAGE_GENERATION_CONFIG.aspectRatio;
 
+    // Check if we should use Doubao adapter
+    if (imageGenModel === "doubao") {
+        const { getImageAdapter } = await import("@/lib/imageAdapters");
+        const adapter = getImageAdapter("doubao");
+
+        const result = await adapter.generate({
+            prompt,
+            aspectRatio: targetAspectRatio,
+        });
+
+        return {
+            imageData: result.imageData,
+            mimeType: result.mimeType,
+        };
+    }
+
+    // Default: Use Gemini
     const response = await genAI.models.generateContent({
         model: MODEL_CONFIG.imageGeneration,
         contents,
         config: {
             responseModalities: ["Text", "Image"],
-            imageConfig: { aspectRatio: IMAGE_GENERATION_CONFIG.aspectRatio },
+            imageConfig: { aspectRatio: targetAspectRatio },
         },
     });
 
@@ -166,7 +211,8 @@ export async function generatePanelImage(
     characterConstraints?: CharacterConstraints | null,
     charactersOnScreen?: string[] | null,
     allCharacterRefs?: CharacterReferenceInput[] | null,
-    highFidelityOptions?: HighFidelityOptions | null
+    highFidelityOptions?: HighFidelityOptions | null,
+    imageGenModel?: string
 ): Promise<ImageGenerationResult> {
     const shouldUsePreviousPanel = usePreviousPanel !== false && previousPanelData !== undefined;
 
@@ -322,6 +368,33 @@ Character: ${characterDescription}`;
     // Use provided aspect ratio or fall back to config default
     const targetAspectRatio = aspectRatio || IMAGE_GENERATION_CONFIG.aspectRatio;
 
+    // Check if we should use Doubao adapter
+    if (imageGenModel === "doubao") {
+        // Use Doubao adapter for image generation
+        const { getImageAdapter } = await import("@/lib/imageAdapters");
+        const adapter = getImageAdapter("doubao");
+
+        // Prepare reference images for adapter
+        const adapterReferenceImages = images.map((img, idx) => ({
+            data: img.data,
+            mimeType: img.mimeType,
+            label: `ref_${idx}`,
+        }));
+
+        const result = await adapter.generate({
+            prompt,
+            referenceImages: adapterReferenceImages.length > 0 ? adapterReferenceImages : undefined,
+            aspectRatio: targetAspectRatio,
+            resolution: highFidelityOptions?.resolution,
+        });
+
+        return {
+            imageData: result.imageData,
+            mimeType: result.mimeType,
+        };
+    }
+
+    // Default: Use Gemini for image generation
     // Select model and resolution based on high-fidelity mode
     const useHighFidelity = highFidelityOptions?.enabled ?? false;
     const modelToUse = useHighFidelity
@@ -358,7 +431,8 @@ export async function generateEndFrameImage(
     characterDescription: string,
     comicMode?: string,
     imageStyle?: string | null,
-    aspectRatio?: string
+    aspectRatio?: string,
+    imageGenModel?: string
 ): Promise<ImageGenerationResult> {
     const motionPromptMap: Record<string, string> = {
         "zoom_in": "The camera calculates a zoom in. The subject should appear slightly closer/larger.",
@@ -400,6 +474,30 @@ Requirements:
 
     const aspect = aspectRatio || IMAGE_GENERATION_CONFIG.aspectRatio;
 
+    // Check if we should use Doubao adapter
+    if (imageGenModel === "doubao") {
+        const { getImageAdapter } = await import("@/lib/imageAdapters");
+        const adapter = getImageAdapter("doubao");
+
+        const adapterReferenceImages = images.map((img, idx) => ({
+            data: img.data,
+            mimeType: img.mimeType,
+            label: `start_frame_${idx}`,
+        }));
+
+        const result = await adapter.generate({
+            prompt,
+            referenceImages: adapterReferenceImages,
+            aspectRatio: aspect,
+        });
+
+        return {
+            imageData: result.imageData,
+            mimeType: result.mimeType,
+        };
+    }
+
+    // Default: Use Gemini
     const response = await genAI.models.generateContent({
         model: MODEL_CONFIG.imageGeneration,
         contents,

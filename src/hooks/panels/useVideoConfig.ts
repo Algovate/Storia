@@ -2,6 +2,7 @@ import { useState, useCallback, useRef, useEffect } from "react";
 import type { Panel, SoundDesignSpec, ProjectVideoGenerationConfig, Project } from "@/types/project";
 import { parseSoundDesignSpec, serializeSoundDesignSpec, getBgmMoodFromPanel, getBPMRangeForMood } from "@/lib/soundDesign";
 import type { VideoDirectorConfig } from "@/components/project/SmartVideoConfigDialog";
+import { useAsyncTaskWaiter } from "@/hooks/useAsyncTaskWaiter";
 
 export interface VideoConfig {
     duration: number;
@@ -48,6 +49,13 @@ export function useVideoConfig({
     useEffect(() => {
         toastRef.current = toast;
     }, [toast]);
+
+    // Use shared async task waiter hook
+    const { waitForTask } = useAsyncTaskWaiter<string>({
+        projectId,
+        resolveResult: (payload) => payload.resultUrl || ""
+    });
+
 
     // Initialize video configs from panels
     const initializeConfigs = useCallback((fetchedPanels: Panel[], projectConfig?: ProjectVideoGenerationConfig | null) => {
@@ -386,12 +394,20 @@ export function useVideoConfig({
 
             const data = await res.json();
 
-            // Handle Async Response
+            // Handle Async Response with WebSocket waiting
             if (data.taskId) {
-                toastRef.current.info("关键帧生成任务已提交，请稍候...");
+                toastRef.current.info("正在生成关键帧...");
                 setTaskLastUpdate(Date.now());
-                // We don't set endImageUrl yet, waiting for task completion.
-                // The global task poller should handle updating the UI status or we rely on re-fetch.
+
+                // Wait for task completion via WebSocket
+                const endImageUrl = await waitForTask(data.taskId);
+
+                setPanels(prev => prev.map(p =>
+                    p.id === selectedPanel.id
+                        ? { ...p, endImageUrl }
+                        : p
+                ));
+                toastRef.current.success("关键帧生成成功");
             } else if (data.imageUrl) {
                 // Fallback if sync
                 setPanels(prev => prev.map(p =>
@@ -408,7 +424,7 @@ export function useVideoConfig({
         } finally {
             setIsGeneratingEndFrame(false);
         }
-    }, [selectedPanel, projectId, setPanels, setTaskLastUpdate]);
+    }, [selectedPanel, projectId, setPanels, setTaskLastUpdate, waitForTask]);
 
     const handleStartFrameChange = useCallback(async (url: string | null) => {
         if (!selectedPanel) return;

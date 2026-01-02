@@ -1,6 +1,8 @@
 import { useState, useCallback, useEffect } from "react";
 import { useToast } from "@/components/ui";
 import type { Character, Scene } from "@/types/project";
+import { useAsyncTaskWaiter } from "@/hooks/useAsyncTaskWaiter";
+import type { TaskUpdatePayload } from "@/types/socket";
 
 interface ParseSuccessData {
     characters?: Character[];
@@ -25,12 +27,20 @@ export function useStoryEditor({ projectId, initialText = "", onParseSuccess }: 
             setStoryText(initialText);
         }
     }, [initialText, storyText]);
+
+    // ... states ...
     const [isParsing, setIsParsing] = useState(false);
     const [isPreviewMode, setIsPreviewMode] = useState(false);
     const [isFullscreen, setIsFullscreen] = useState(false);
     const [isSmartAssistantOpen, setIsSmartAssistantOpen] = useState(false);
     const [smartPrompt, setSmartPrompt] = useState("");
     const [isGeneratingStory, setIsGeneratingStory] = useState(false);
+
+    // Initialize async task waiter
+    const { waitForTask } = useAsyncTaskWaiter<TaskUpdatePayload>({
+        projectId,
+        resolveResult: (payload) => payload,
+    });
 
     const handleParse = useCallback(async () => {
         if (!storyText.trim() || storyText.length < 10) {
@@ -52,7 +62,38 @@ export function useStoryEditor({ projectId, initialText = "", onParseSuccess }: 
                 throw new Error(data.error || "解析失败");
             }
 
-            onParseSuccess?.(data);
+            let resultData = data;
+
+            // Handle Async Task
+            if (res.status === 202 && data.taskId) {
+                const payload = await waitForTask(data.taskId);
+                if (payload.metadata && payload.metadata.result) {
+                    // Extract result (which matches the old sync response structure)
+                    // Note: handleStoryParsingTask puts the result object in metadata
+                    // but wait! handleStoryParsingTask put result in metadata but we emitted it as metadata too.
+                    // Let's check handleStoryParsingTask:
+                    // emitTaskComplete({ ..., metadata: completionResult })
+                    // So payload.metadata IS cancellationResult.
+                    resultData = payload.metadata;
+                } else if (payload.metadata && payload.metadata.story) {
+                    // Maybe we emitted it directly?
+                    resultData = payload.metadata;
+                } else {
+                    // Fallback or error?
+                    // If polling returns DB record, metadata is string.
+                    // useAsyncTaskWaiter polling parses res.json().
+                    // But tasks/route.ts (GET) returns tasks with metadata string.
+                    // So we might need to JSON.parse metadata if it came from polling fallback.
+                    if (typeof payload.metadata === 'string') {
+                        try {
+                            const parsedMeta = JSON.parse(payload.metadata);
+                            resultData = parsedMeta.result || parsedMeta;
+                        } catch (e) { }
+                    }
+                }
+            }
+
+            onParseSuccess?.(resultData);
             toast.success("故事解析成功！");
         } catch (err) {
             let message = err instanceof Error ? err.message : "解析故事失败";
@@ -63,7 +104,7 @@ export function useStoryEditor({ projectId, initialText = "", onParseSuccess }: 
         } finally {
             setIsParsing(false);
         }
-    }, [storyText, projectId, toast, onParseSuccess]);
+    }, [storyText, projectId, toast, onParseSuccess, waitForTask]);
 
     const handleSmartGenerate = useCallback(async (type: "create" | "improve") => {
         if (!smartPrompt.trim()) return;
@@ -86,8 +127,32 @@ export function useStoryEditor({ projectId, initialText = "", onParseSuccess }: 
                 throw new Error(data.error || "生成失败");
             }
 
-            if (data.result) {
-                setStoryText(data.result);
+            let resultText = data.result;
+
+            // Handle Async Task
+            if (res.status === 202 && data.taskId) {
+                const payload = await waitForTask(data.taskId);
+
+                // Handle metadata from socket (obj) or polling (string?)
+                // Socket payload.metadata is object.
+                // Polling payload (TaskWithPanel from tasks GET) has metadata string.
+                // But useAsyncTaskWaiter handles the task object but doesn't auto-parse metadata string if generic T is void.
+                // But here T is TaskUpdatePayload.
+
+                // Let's safe extract
+                let meta = payload.metadata;
+                if (typeof meta === 'string') {
+                    try { meta = JSON.parse(meta); } catch { }
+                }
+
+                // meta should contain 'result' field (text)
+                if (meta && meta.result) {
+                    resultText = meta.result;
+                }
+            }
+
+            if (resultText) {
+                setStoryText(resultText);
                 toast.success(type === "create" ? "故事生成成功！" : "故事优化成功！");
                 setIsSmartAssistantOpen(false);
                 setSmartPrompt("");
@@ -97,7 +162,7 @@ export function useStoryEditor({ projectId, initialText = "", onParseSuccess }: 
         } finally {
             setIsGeneratingStory(false);
         }
-    }, [smartPrompt, storyText, projectId, toast]);
+    }, [smartPrompt, storyText, projectId, toast, waitForTask]);
 
     // Derived state
     const wordCount = storyText.length;

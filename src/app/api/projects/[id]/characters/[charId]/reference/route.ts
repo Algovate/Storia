@@ -1,9 +1,9 @@
 import { NextRequest } from "next/server";
 import prisma from "@/lib/db";
-import { generateReferenceImage, saveImageToFile, generateThumbnail } from "@/lib/gemini";
 import { loadPublicImageAsBase64 } from "@/lib/imageOperations";
 import { z } from "zod";
 import type { Character, ReferenceImage } from "@prisma/client";
+import { AsyncTaskType } from "@prisma/client";
 import {
     getRouteParams,
     handleApiError,
@@ -17,7 +17,7 @@ const confirmReferenceSchema = z.object({
 
 type CharacterWithRef = Character & { referenceImage: ReferenceImage | null };
 
-// POST /api/projects/[id]/characters/[charId]/reference - Generate reference image
+// POST /api/projects/[id]/characters/[charId]/reference - Generate reference image (async)
 export async function POST(
     request: NextRequest,
     { params }: { params: Promise<{ id: string; charId: string }> }
@@ -34,8 +34,13 @@ export async function POST(
             return notFoundResponse("Character");
         }
 
+        // Fetch project to get imageGenModel setting
+        const project = await prisma.project.findUnique({
+            where: { id: projectId },
+        });
+
         // Find style reference from confirmed characters
-        let styleReferenceImageData: string | undefined;
+        let styleReferenceImageUrl: string | undefined;
         const allCharacters = await prisma.character.findMany({
             where: { projectId },
             include: { referenceImage: true },
@@ -48,77 +53,35 @@ export async function POST(
         );
 
         if (styleRefChar?.referenceImage?.imageUrl) {
-            styleReferenceImageData = await loadPublicImageAsBase64(styleRefChar.referenceImage.imageUrl);
+            styleReferenceImageUrl = styleRefChar.referenceImage.imageUrl;
         }
 
-        // Generate reference image
-        let imageUrl: string;
-        let thumbnailUrl: string | null = null;
-
-        try {
-            const result = await generateReferenceImage(
-                character.name,
-                character.appearance,
-                character.clothing,
-                character.colors,
-                styleReferenceImageData
-            );
-
-            const filename = `ref_${charId}_${Date.now()}.png`;
-            imageUrl = await saveImageToFile(result.imageData, filename);
-
-            try {
-                thumbnailUrl = await generateThumbnail(result.imageData, filename);
-            } catch (e) {
-                console.error("Thumbnail generation failed:", e);
-            }
-        } catch (e) {
-            console.error("Image generation failed:", e);
-            imageUrl = `https://picsum.photos/seed/${charId}/512/512`;
-        }
-
-        const isRegeneration = !!character.referenceImage;
-
-        // Create or update reference image
-        const referenceImage = character.referenceImage
-            ? await prisma.referenceImage.update({
-                where: { id: character.referenceImage.id },
-                data: { imageUrl, ...(thumbnailUrl && { thumbnailUrl }), isConfirmed: false },
-            })
-            : await prisma.referenceImage.create({
-                data: { characterId: charId, imageUrl, ...(thumbnailUrl && { thumbnailUrl }), isConfirmed: false },
-            });
-
-        // Clear panels if regenerating main character
-        let panelsCleared = 0;
-        if (isRegeneration && character.isMain) {
-            const result = await prisma.panel.updateMany({
-                where: { projectId, imageUrl: { not: null } },
-                data: { imageUrl: null, imageData: null, status: "PENDING" },
-            });
-            panelsCleared = result.count;
-
-            if (panelsCleared > 0) {
-                await prisma.project.updateMany({
-                    where: { id: projectId, status: { in: ["GENERATING", "VERIFYING"] } },
-                    data: { status: "REF_READY" },
-                });
-            }
-        }
+        // Create async task for character reference generation
+        const task = await prisma.asyncTask.create({
+            data: {
+                projectId,
+                type: AsyncTaskType.IMAGE_GENERATION,
+                status: "PENDING",
+                metadata: JSON.stringify({
+                    subType: "CHARACTER_REF",
+                    characterId: charId,
+                    characterName: character.name,
+                    appearance: character.appearance,
+                    clothing: character.clothing,
+                    colors: character.colors,
+                    styleReferenceImageUrl,
+                    isMain: character.isMain,
+                    hasExistingRef: !!character.referenceImage,
+                    existingRefId: character.referenceImage?.id,
+                    imageGenModel: (project as { imageGenModel?: string } | null)?.imageGenModel,
+                }),
+            },
+        });
 
         return successResponse({
-            referenceImage: {
-                id: referenceImage.id,
-                imageUrl: referenceImage.imageUrl,
-                thumbnailUrl: referenceImage.thumbnailUrl,
-                isConfirmed: referenceImage.isConfirmed,
-            },
-            message: "Reference image generated successfully",
-            panelsCleared,
-            warning: panelsCleared > 0
-                ? `角色母图已更新，已清除 ${panelsCleared} 个已生成的分镜图像，需要重新生成。`
-                : undefined,
-        });
+            taskId: task.id,
+            message: "Character reference generation started",
+        }, 202);
     } catch (error) {
         return handleApiError(error, "generate reference image");
     }

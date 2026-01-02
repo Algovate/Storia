@@ -22,7 +22,7 @@ export async function handleQueuedPanelTask(task: AsyncTask) {
         });
 
         // Fetch context
-        const project = await prisma.project.findUnique({
+        const projectRaw = await prisma.project.findUnique({
             where: { id: task.projectId },
             include: {
                 characters: { include: { referenceImage: true } },
@@ -30,8 +30,11 @@ export async function handleQueuedPanelTask(task: AsyncTask) {
                     orderBy: { order: "asc" },
                     include: { scene: { include: { referenceImage: true } } }
                 }
-            }
+            },
         });
+
+        // Type assertion to include imageGenModel (added to schema)
+        const project = projectRaw as (typeof projectRaw & { imageGenModel?: string });
 
         const panel = await prisma.panel.findUnique({
             where: { id: task.panelId },
@@ -124,7 +127,8 @@ export async function handleQueuedPanelTask(task: AsyncTask) {
             project.globalNegativePrompt,
             skipConsistencyCheck,
             allCharacterRefs.length > 0 ? allCharacterRefs : null,
-            highFidelityOptions
+            highFidelityOptions,
+            project.imageGenModel
         );
 
         if (result.status === "APPROVED") {

@@ -82,6 +82,29 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
         let updatedCount = 0;
         const results: Array<{ taskId: string; status: string; error?: string }> = [];
+        const now = Date.now();
+        const staleCutoffs = {
+            audio: new Date(now - 5 * 60 * 1000),
+            story: new Date(now - 10 * 60 * 1000),
+            image: new Date(now - 5 * 60 * 1000),
+            panel: new Date(now - 10 * 60 * 1000),
+        };
+
+        const recordResult = (result?: { taskId: string; status: string; error?: string; updated?: boolean } | null) => {
+            if (!result) return;
+            updatedCount += result.updated ? 1 : 0;
+            results.push(result);
+        };
+
+        const processTasks = async <T>(
+            tasks: T[],
+            handler: (task: T) => Promise<{ taskId: string; status: string; error?: string; updated?: boolean } | null>
+        ) => {
+            for (const task of tasks) {
+                const result = await handler(task);
+                recordResult(result);
+            }
+        };
 
         // Find AI analysis tasks (internal async processing)
         const analysisTasks = await prisma.asyncTask.findMany({
@@ -92,14 +115,38 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
             },
         });
 
-        for (const task of analysisTasks) {
-            const { handleAIAnalysisTask } = await import("@/lib/taskHandlers/aiAnalysis");
-            const result = await handleAIAnalysisTask(task);
-            if (result) {
-                updatedCount += result.updated ? 1 : 0;
-                results.push(result);
-            }
-        }
+        const { handleAIAnalysisTask } = await import("@/lib/taskHandlers/aiAnalysis");
+        await processTasks(analysisTasks, handleAIAnalysisTask);
+
+        // Handle Story Generation Tasks (internal async processing)
+        const storyGenTasks = await prisma.asyncTask.findMany({
+            where: {
+                projectId,
+                type: "STORY_GENERATION",
+                OR: [
+                    { status: "PENDING" },
+                    { status: "RUNNING", updatedAt: { lt: staleCutoffs.story } },
+                ],
+            },
+        });
+
+        const { handleStoryGenerationTask } = await import("@/lib/taskHandlers/story");
+        await processTasks(storyGenTasks, handleStoryGenerationTask);
+
+        // Handle Story Parsing Tasks (internal async processing)
+        const storyParseTasks = await prisma.asyncTask.findMany({
+            where: {
+                projectId,
+                type: "STORY_PARSING",
+                OR: [
+                    { status: "PENDING" },
+                    { status: "RUNNING", updatedAt: { lt: staleCutoffs.story } },
+                ],
+            },
+        });
+
+        const { handleStoryParsingTask } = await import("@/lib/taskHandlers/story");
+        await processTasks(storyParseTasks, handleStoryParsingTask);
 
         // Find all running tasks that have external IDs (external API polling)
         const runningTasks = await prisma.asyncTask.findMany({
@@ -113,21 +160,13 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         for (const task of runningTasks) {
             // Handle Suno API tasks (BGM and SFX generation)
             if ((task.type === AsyncTaskType.BGM_GENERATION || task.type === AsyncTaskType.SFX_GENERATION) && task.externalId && task.model === "suno") {
-                const result = await handleSunoTaskPoll(task, projectId);
-                if (result) {
-                    updatedCount += result.updated ? 1 : 0;
-                    results.push(result);
-                }
+                recordResult(await handleSunoTaskPoll(task, projectId));
                 continue;
             }
 
             // Handle video generation tasks
             if (task.type === AsyncTaskType.VIDEO_GENERATION && task.externalId && task.model) {
-                const result = await handleVideoTaskPoll(task, projectId);
-                if (result) {
-                    updatedCount += result.updated ? 1 : 0;
-                    results.push(result);
-                }
+                recordResult(await handleVideoTaskPoll(task, projectId));
                 continue;
             }
         }
@@ -164,71 +203,56 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
             }
         }
 
-        for (const task of processableTasks) {
-            const result = await handleQueuedVideoTask(task);
-            if (result) {
-                updatedCount += result.updated ? 1 : 0;
-                results.push(result);
-            }
-        }
+        await processTasks(processableTasks, handleQueuedVideoTask);
 
         // Handle queued audio generation tasks (internal queue)
         const audioTasks = await prisma.asyncTask.findMany({
             where: {
                 projectId,
                 type: AsyncTaskType.AUDIO_GENERATION,
-                status: "PENDING",
                 panelId: { not: null },
+                OR: [
+                    { status: "PENDING" },
+                    { status: "RUNNING", updatedAt: { lt: staleCutoffs.audio } },
+                ],
             },
             orderBy: { createdAt: "asc" },
             take: 3,
         });
 
-        for (const task of audioTasks) {
-            const result = await handleAudioTaskExecution(task);
-            if (result) {
-                updatedCount += result.updated ? 1 : 0;
-                results.push(result);
-            }
-        }
+        await processTasks(audioTasks, handleAudioTaskExecution);
 
         // Handle queued image generation tasks (e.g. scene references)
         const imageTasks = await prisma.asyncTask.findMany({
             where: {
                 projectId,
                 type: AsyncTaskType.IMAGE_GENERATION,
-                status: { in: ["PENDING", "RUNNING"] },
+                OR: [
+                    { status: "PENDING" },
+                    { status: "RUNNING", updatedAt: { lt: staleCutoffs.image } },
+                ],
             },
             take: 1, // Process only 1 image task per tick to avoid timeouts
         });
 
-        for (const task of imageTasks) {
-            const { handleQueuedImageTask } = await import("@/lib/taskHandlers/imageQueue");
-            const result = await handleQueuedImageTask(task);
-            if (result) {
-                updatedCount += result.updated ? 1 : 0;
-                results.push(result);
-            }
-        }
+        const { handleQueuedImageTask } = await import("@/lib/taskHandlers/imageQueue");
+        await processTasks(imageTasks, handleQueuedImageTask);
 
         // Handle queued panel generation tasks
         const panelTasks = await prisma.asyncTask.findMany({
             where: {
                 projectId,
                 type: AsyncTaskType.PANEL_GENERATION,
-                status: { in: ["PENDING", "RUNNING"] },
+                OR: [
+                    { status: "PENDING" },
+                    { status: "RUNNING", updatedAt: { lt: staleCutoffs.panel } },
+                ],
             },
             take: 1, // Process 1 panel at a time per tick
         });
 
-        for (const task of panelTasks) {
-            const { handleQueuedPanelTask } = await import("@/lib/taskHandlers/panelQueue");
-            const result = await handleQueuedPanelTask(task);
-            if (result) {
-                updatedCount += result.updated ? 1 : 0;
-                results.push(result);
-            }
-        }
+        const { handleQueuedPanelTask } = await import("@/lib/taskHandlers/panelQueue");
+        await processTasks(panelTasks, handleQueuedPanelTask);
 
         // Handle stuck VIDEO_STITCH tasks (internal processing, no external API)
         // Check for tasks that have been running too long

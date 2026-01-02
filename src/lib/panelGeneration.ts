@@ -345,7 +345,8 @@ export async function processSinglePanel(
     globalNegativePrompt?: string | null,
     skipConsistencyCheck?: boolean,
     allCharacterRefs?: CharacterReferenceInput[] | null,
-    highFidelityOptions?: HighFidelityOptions | null
+    highFidelityOptions?: HighFidelityOptions | null,
+    imageGenModel?: string
 ): Promise<{ result: PanelGenerationResult; newPreviousPanelData: string | undefined }> {
     console.log(`[panels/generate] Processing panel ${panel.id} (order: ${panel.order})`);
 
@@ -437,7 +438,8 @@ export async function processSinglePanel(
                 characterConstraints,
                 charactersOnScreen,
                 allCharacterRefs,
-                highFidelityOptions
+                highFidelityOptions,
+                imageGenModel
             );
 
             // Save image

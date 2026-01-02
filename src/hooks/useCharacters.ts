@@ -1,5 +1,6 @@
 import { useState, useCallback } from "react";
 import { useToast } from "@/components/ui";
+import { useAsyncTaskWaiter } from "@/hooks/useAsyncTaskWaiter";
 import type { Character } from "@/types/project";
 
 interface UseCharactersOptions {
@@ -13,6 +14,10 @@ export function useCharacters({ projectId, initialCharacters = [], onUpdate }: U
     const [characters, setCharacters] = useState<Character[]>(initialCharacters);
     const [generatingRef, setGeneratingRef] = useState<string | null>(null);
     const [isBatchGenerating, setIsBatchGenerating] = useState(false);
+
+    // Use shared async task waiter hook
+    const { waitForTask } = useAsyncTaskWaiter({ projectId });
+
 
     const handleGenerateReference = useCallback(async (characterId: string) => {
         setGeneratingRef(characterId);
@@ -29,19 +34,28 @@ export function useCharacters({ projectId, initialCharacters = [], onUpdate }: U
             }
 
             const result = await res.json();
-            onUpdate?.();
 
-            if (result.panelsCleared > 0) {
-                toast.warning(result.warning || `已清除 ${result.panelsCleared} 个已生成的分镜图像`);
-            } else {
+            // Handle async task response (202)
+            if (res.status === 202 && result.taskId) {
+                toast.info("正在生成角色母图...");
+                await waitForTask(result.taskId);
+                onUpdate?.();
                 toast.success("角色母图生成成功");
+            } else {
+                // Legacy sync response handling
+                onUpdate?.();
+                if (result.panelsCleared > 0) {
+                    toast.warning(result.warning || `已清除 ${result.panelsCleared} 个已生成的分镜图像`);
+                } else {
+                    toast.success("角色母图生成成功");
+                }
             }
         } catch (err) {
             toast.error(err instanceof Error ? err.message : "生成失败");
         } finally {
             setGeneratingRef(null);
         }
-    }, [projectId, toast, onUpdate]);
+    }, [projectId, toast, onUpdate, waitForTask]);
 
     const handleConfirmReference = useCallback(async (characterId: string) => {
         try {
@@ -66,8 +80,9 @@ export function useCharacters({ projectId, initialCharacters = [], onUpdate }: U
         }
 
         setIsBatchGenerating(true);
-        let successCount = 0;
+        const taskPromises: Promise<void>[] = [];
 
+        // Create tasks for all characters
         for (const character of needsGeneration) {
             try {
                 const res = await fetch(`/api/projects/${projectId}/characters/${character.id}/reference`, {
@@ -76,18 +91,30 @@ export function useCharacters({ projectId, initialCharacters = [], onUpdate }: U
                     body: JSON.stringify({ regenerate: false }),
                 });
 
-                if (res.ok) {
-                    successCount++;
+                if (res.ok || res.status === 202) {
+                    const result = await res.json();
+                    if (result.taskId) {
+                        taskPromises.push(
+                            waitForTask(result.taskId)
+                                .then(() => { onUpdate?.(); })
+                                .catch(() => { /* Continue */ })
+                        );
+                    }
                 }
             } catch {
                 // Continue with next
             }
-            onUpdate?.();
         }
+
+        toast.info(`正在生成 ${taskPromises.length} 个角色母图...`);
+
+        // Wait for all tasks to complete
+        const results = await Promise.allSettled(taskPromises);
+        const successCount = results.filter(r => r.status === "fulfilled").length;
 
         setIsBatchGenerating(false);
         toast.success(`批量生成完成！成功 ${successCount} 个`);
-    }, [characters, projectId, toast, onUpdate]);
+    }, [characters, projectId, toast, onUpdate, waitForTask]);
 
     const handleBatchConfirm = useCallback(async () => {
         const needsConfirm = characters.filter((c) => c.referenceImage?.imageUrl && !c.referenceImage?.isConfirmed);

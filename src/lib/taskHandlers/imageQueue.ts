@@ -21,7 +21,7 @@ export async function handleQueuedImageTask(task: AsyncTask) {
     try {
         // Parse metadata to get params
         const metadata = task.metadata ? JSON.parse(task.metadata as string) : {};
-        const { sceneId, description, setting, mood, comicMode, subType, panelId, startFrameUrl, action, cameraMotion, characterDescription, imageStyle, aspectRatio } = metadata;
+        const { sceneId, description, setting, mood, comicMode, subType, panelId, startFrameUrl, action, cameraMotion, characterDescription, imageStyle, aspectRatio, imageGenModel } = metadata;
 
         console.time(`image-task-${task.id}`);
 
@@ -43,7 +43,8 @@ export async function handleQueuedImageTask(task: AsyncTask) {
                 characterDescription || "",
                 comicMode,
                 imageStyle,
-                aspectRatio
+                aspectRatio,
+                imageGenModel
             );
 
             // Save
@@ -82,6 +83,95 @@ export async function handleQueuedImageTask(task: AsyncTask) {
             return { taskId: task.id, status: "SUCCEEDED", updated: true, resultUrl: imageUrl };
         }
 
+        // --- BRANCH: CHARACTER REFERENCE GENERATION ---
+        if (subType === "CHARACTER_REF") {
+            const { characterId, characterName, appearance, clothing, colors, styleReferenceImageUrl, isMain, hasExistingRef, existingRefId } = metadata;
+
+            if (!characterId) {
+                throw new Error("Missing characterId for Character Reference generation");
+            }
+
+            // Load style reference if available
+            let styleReferenceImageData: string | undefined;
+            if (styleReferenceImageUrl) {
+                const { loadPublicImageAsBase64 } = await import("@/lib/imageOperations");
+                styleReferenceImageData = await loadPublicImageAsBase64(styleReferenceImageUrl);
+            }
+
+            // Generate reference image
+            const { generateReferenceImage } = await import("@/lib/gemini");
+            const result = await generateReferenceImage(
+                characterName,
+                appearance,
+                clothing,
+                colors,
+                styleReferenceImageData,
+                imageGenModel
+            );
+
+            // Save image
+            const filename = `ref_${characterId}_${Date.now()}.png`;
+            const savedImageUrl = await saveImageToFile(result.imageData, filename);
+
+            // Generate thumbnail
+            let thumbnailUrl: string | null = null;
+            try {
+                thumbnailUrl = await generateThumbnail(result.imageData, filename);
+            } catch (e) {
+                console.error("Thumbnail generation failed:", e);
+            }
+
+            // Create or update reference image
+            await prisma.referenceImage.upsert({
+                where: { characterId },
+                update: {
+                    imageUrl: savedImageUrl,
+                    ...(thumbnailUrl && { thumbnailUrl }),
+                    isConfirmed: false
+                },
+                create: {
+                    characterId,
+                    imageUrl: savedImageUrl,
+                    ...(thumbnailUrl && { thumbnailUrl }),
+                    isConfirmed: false
+                },
+            });
+
+            // Clear panels if regenerating main character
+            if (hasExistingRef && isMain) {
+                await prisma.panel.updateMany({
+                    where: { projectId: task.projectId, imageUrl: { not: null } },
+                    data: { imageUrl: null, imageData: null, status: "PENDING" },
+                });
+            }
+
+            console.timeEnd(`image-task-${task.id}`);
+
+            // Update Task
+            await prisma.asyncTask.update({
+                where: { id: task.id },
+                data: {
+                    status: "SUCCEEDED",
+                    progress: 100,
+                    resultUrl: savedImageUrl,
+                },
+            });
+
+            // Emit Socket Event
+            try {
+                const { emitTaskComplete } = await import("@/lib/socket");
+                emitTaskComplete({
+                    taskId: task.id,
+                    projectId: task.projectId,
+                    panelId: null,
+                    status: "SUCCEEDED",
+                    resultUrl: savedImageUrl,
+                });
+            } catch (e) { /* ignore */ }
+
+            return { taskId: task.id, status: "SUCCEEDED", updated: true, resultUrl: savedImageUrl };
+        }
+
         // --- DEFAULT: SCENE GENERATION ---
         if (!sceneId) {
             throw new Error("Missing sceneId in task metadata");
@@ -92,7 +182,9 @@ export async function handleQueuedImageTask(task: AsyncTask) {
             description,
             setting,
             mood,
-            comicMode
+            comicMode,
+            imageGenModel,
+            aspectRatio
         );
 
         // 2. Save File
@@ -120,25 +212,20 @@ export async function handleQueuedImageTask(task: AsyncTask) {
         });
 
         if (scene) {
-            if (scene.referenceImage) {
-                await prisma.sceneReferenceImage.update({
-                    where: { id: scene.referenceImage.id },
-                    data: {
-                        imageUrl: savedImageUrl,
-                        ...(generatedThumbnailUrl && { thumbnailUrl: generatedThumbnailUrl }),
-                        isConfirmed: false
-                    },
-                });
-            } else {
-                await prisma.sceneReferenceImage.create({
-                    data: {
-                        sceneId,
-                        imageUrl: savedImageUrl,
-                        ...(generatedThumbnailUrl && { thumbnailUrl: generatedThumbnailUrl }),
-                        isConfirmed: false
-                    },
-                });
-            }
+            await prisma.sceneReferenceImage.upsert({
+                where: { sceneId },
+                update: {
+                    imageUrl: savedImageUrl,
+                    ...(generatedThumbnailUrl && { thumbnailUrl: generatedThumbnailUrl }),
+                    isConfirmed: false
+                },
+                create: {
+                    sceneId,
+                    imageUrl: savedImageUrl,
+                    ...(generatedThumbnailUrl && { thumbnailUrl: generatedThumbnailUrl }),
+                    isConfirmed: false
+                },
+            });
         }
 
         // 4. Update Task Status
@@ -179,6 +266,19 @@ export async function handleQueuedImageTask(task: AsyncTask) {
                 error: errorMessage,
             },
         });
+
+        try {
+            const { emitTaskComplete } = await import("@/lib/socket");
+            emitTaskComplete({
+                taskId: task.id,
+                projectId: task.projectId,
+                panelId: task.panelId,
+                status: "FAILED",
+                error: errorMessage,
+            });
+        } catch (e) {
+            // Ignore socket errors
+        }
 
         return { taskId: task.id, status: "FAILED", error: errorMessage, updated: true };
     }

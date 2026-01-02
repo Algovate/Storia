@@ -50,6 +50,7 @@ export interface TaskUpdatePayload {
     progress?: number;
     resultUrl?: string | null;
     error?: string | null;
+    metadata?: any;
 }
 
 // Project update payload

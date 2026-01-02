@@ -14,6 +14,7 @@ export interface Project {
     narratorVoiceConfig?: VoiceConfig | null; // Project-level narrator voice configuration
     narrationPreference?: "auto" | "low" | "none";
     imageStyle?: string | null; // Custom style prompt (e.g., "Noir", "Watercolor", "Cinematic")
+    imageGenModel?: string; // Image generation model: "gemini" | "doubao"
     consistencyProfile?: string | null; // JSON string
     fullMovieUrl?: string | null; // Pre-generated full movie
     bgmConfig?: ProjectBGMConfig | null; // Project-level BGM configuration

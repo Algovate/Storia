@@ -10,7 +10,8 @@
         "lint": "next lint",
         "db:generate": "prisma generate",
         "db:push": "prisma db push",
-        "db:studio": "prisma studio"
+        "db:studio": "prisma studio",
+        "smoke:tasks": "npx tsx scripts/smoke-task-timeout.ts"
     },
     "dependencies": {
         "@ffmpeg-installer/ffmpeg": "^1.1.0",

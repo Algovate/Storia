@@ -1,11 +1,10 @@
 import { NextRequest } from "next/server";
 import prisma from "@/lib/db";
 import { getProjectId, handleApiError, successResponse, notFoundResponse } from "@/lib/apiUtils";
-import { loadImageAsBase64 } from "@/lib/panelGeneration";
-import { generateEndFrameImage, saveImageToFile } from "@/lib/gemini";
+import { AsyncTaskType } from "@prisma/client";
 
 // POST /api/projects/[id]/panels/batch-end-frames
-// Generate end frames for all panels that need them (useEndFrame=true and endImageUrl=null)
+// Create async tasks to generate end frames for all panels that need them
 export async function POST(
     request: NextRequest,
     { params }: { params: Promise<{ id: string }> }
@@ -38,7 +37,7 @@ export async function POST(
         if (panelsToProcess.length === 0) {
             return successResponse({
                 message: "No panels need end frame generation",
-                generated: 0,
+                taskIds: [],
                 total: 0
             });
         }
@@ -49,56 +48,38 @@ export async function POST(
             ? `${mainCharacter.name}: ${mainCharacter.appearance}, ${mainCharacter.clothing}`
             : "Character matching reference";
 
-        // Process each panel
-        const results: { panelId: string; success: boolean; imageUrl?: string; error?: string }[] = [];
+        // Create async tasks for each panel
+        const taskIds: string[] = [];
 
         for (const panel of panelsToProcess) {
-            try {
-                // Load start frame
-                const startFrameData = await loadImageAsBase64(panel.imageUrl!);
-                if (!startFrameData) {
-                    results.push({ panelId: panel.id, success: false, error: "Failed to load start frame" });
-                    continue;
-                }
-
-                // Generate end frame
-                const result = await generateEndFrameImage(
-                    startFrameData,
-                    panel.action,
-                    panel.cameraMotion,
-                    characterDescription,
-                    project.comicMode,
-                    project.imageStyle,
-                    project.aspectRatio || "16:9"
-                );
-
-                // Save image
-                const filename = `end_frame_${panel.id}_${Date.now()}.png`;
-                const imageUrl = await saveImageToFile(result.imageData, filename);
-
-                // Update panel
-                await prisma.panel.update({
-                    where: { id: panel.id },
-                    data: { endImageUrl: imageUrl }
-                });
-
-                results.push({ panelId: panel.id, success: true, imageUrl });
-            } catch (error) {
-                const errorMsg = error instanceof Error ? error.message : "Unknown error";
-                results.push({ panelId: panel.id, success: false, error: errorMsg });
-            }
+            const task = await prisma.asyncTask.create({
+                data: {
+                    projectId,
+                    panelId: panel.id,
+                    type: AsyncTaskType.IMAGE_GENERATION,
+                    status: "PENDING",
+                    metadata: JSON.stringify({
+                        subType: "END_FRAME",
+                        panelId: panel.id,
+                        startFrameUrl: panel.imageUrl,
+                        action: panel.action,
+                        cameraMotion: panel.cameraMotion,
+                        characterDescription,
+                        comicMode: project.comicMode,
+                        imageStyle: project.imageStyle,
+                        aspectRatio: project.aspectRatio || "16:9",
+                        imageGenModel: (project as { imageGenModel?: string }).imageGenModel,
+                    }),
+                },
+            });
+            taskIds.push(task.id);
         }
 
-        const succeeded = results.filter(r => r.success).length;
-        const failed = results.filter(r => !r.success).length;
-
         return successResponse({
-            message: `Generated ${succeeded} end frames, ${failed} failed`,
-            generated: succeeded,
-            failed,
-            total: panelsToProcess.length,
-            results
-        });
+            message: `Created ${taskIds.length} end frame generation tasks`,
+            taskIds,
+            total: panelsToProcess.length
+        }, 202);
 
     } catch (error) {
         return handleApiError(error, "batch generate end frames");

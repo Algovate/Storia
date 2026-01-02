@@ -2,6 +2,7 @@ import { useState, useCallback, useRef, useEffect } from "react";
 import type { Panel, Project } from "@/types/project";
 import type { TaskUpdatePayload } from "@/types/socket";
 import { isSpeakableText } from "@/lib/ttsUtils";
+import { useAsyncTaskWaiter } from "@/hooks/useAsyncTaskWaiter";
 
 interface VideoConfig {
     duration: number;
@@ -48,16 +49,17 @@ export function useBatchOperations({
         toastRef.current = toast;
     }, [toast]);
 
-    // Pending tasks registry for WebSocket-based completion
-    const pendingTasksRef = useRef<Map<string, (payload: TaskUpdatePayload) => void>>(new Map());
+    // Use shared async task waiter hook
+    // Disable internal socket because this hook receives updates via handleTaskUpdate prop from parent
+    const { waitForTask, handleTaskComplete } = useAsyncTaskWaiter<TaskUpdatePayload>({
+        projectId,
+        resolveResult: (payload) => payload,
+        timeoutMs: 240000,
+        enabled: false
+    });
 
-    // Callback to handle task updates from WebSocket
-    const handleTaskUpdate = useCallback((payload: TaskUpdatePayload) => {
-        const resolver = pendingTasksRef.current.get(payload.taskId);
-        if (resolver) {
-            resolver(payload);
-        }
-    }, []);
+
+    const handleTaskUpdate = handleTaskComplete;
 
     // Toggle batch mode
     const toggleBatchMode = useCallback(() => {
@@ -79,29 +81,6 @@ export function useBatchOperations({
         }
     }, [selectedPanelIds.size, panels]);
 
-    // Unified batch generation handler
-    // Helper: Wait for task completion via WebSocket events
-    const waitForTask = useCallback((taskId: string): Promise<TaskUpdatePayload> => {
-        return new Promise((resolve) => {
-            // Timeout fallback (4 minutes)
-            const timeout = setTimeout(() => {
-                pendingTasksRef.current.delete(taskId);
-                resolve({ taskId, projectId, status: "TIMEOUT", error: "Task timeout" });
-            }, 240000);
-
-            // Register resolver
-            pendingTasksRef.current.set(taskId, (payload) => {
-                if (payload.status === "SUCCEEDED" || payload.status === "FAILED") {
-                    clearTimeout(timeout);
-                    pendingTasksRef.current.delete(taskId);
-                    resolve(payload);
-                }
-            });
-
-            // Also trigger initial processing (fire and forget)
-            fetch(`/api/projects/${projectId}/tasks`, { method: "POST" }).catch(() => { });
-        });
-    }, [projectId]);
 
     const handleBatchGenerate = useCallback(async (type: 'image' | 'audio' | 'video' | 'sfx', mode: 'fill' | 'force') => {
         let targetPanels: Panel[] = [];
@@ -114,8 +93,10 @@ export function useBatchOperations({
         switch (type) {
             case 'image':
                 if (mode === 'fill') {
+                    // Fill: only generate for panels without image or rejected/failed
                     targetPanels = scope.filter(p => !p.imageUrl || p.status === 'REJECTED' || p.status === 'FAILED');
                 } else {
+                    // Force: generate for all in scope
                     targetPanels = scope;
                 }
                 break;
@@ -149,17 +130,15 @@ export function useBatchOperations({
             return;
         }
 
-        // Set state
-        if (type === 'image') {
-            setIsGenerating(true);
-        } else {
-            setIsBatchOperating(true);
-            let progressType = "";
-            if (type === 'audio') progressType = "配音";
-            if (type === 'video') progressType = "视频";
-            if (type === 'sfx') progressType = "音效";
-            setBatchProgress({ current: 0, total: targetPanels.length, type: progressType, currentPanelOrder: 0 });
-        }
+        // Set state for batch operation (unified for all types)
+        setIsBatchOperating(true);
+        let progressType = "";
+        if (type === 'image') progressType = "图片";
+        if (type === 'audio') progressType = "配音";
+        if (type === 'video') progressType = "视频";
+        if (type === 'sfx') progressType = "音效";
+
+        setBatchProgress({ current: 0, total: targetPanels.length, type: progressType, currentPanelOrder: 0 });
 
         const typeNames = { image: "图片", audio: "配音", video: "视频", sfx: "音效" };
         toastRef.current.info(`开始${mode === 'fill' ? "" : "重新"}生成 ${targetPanels.length} 个分镜${typeNames[type]}...`);
@@ -257,12 +236,10 @@ export function useBatchOperations({
                 toastRef.current.error("批量生成音效时出现错误");
             }
         } else {
-            // For image, process sequentially (as before)
-            for (let i = 0; i < targetPanels.length; i++) {
-                const panel = targetPanels[i];
+            // Image Generation: Parallel Submission using Async Tasks
+            // We submit all requests concurrently and wait for them.
 
-                setCurrentGeneratingPanelOrder(panel.order + 1);
-
+            const promises = targetPanels.map(async (panel) => {
                 try {
                     console.log(`[useBatchOperations] Generating panel ${panel.id}, skipConsistencyCheck = ${skipConsistencyCheck}`);
                     const res = await fetch(`/api/projects/${projectId}/panels/generate`, {
@@ -294,7 +271,7 @@ export function useBatchOperations({
                                 )));
                                 successCount++;
                             } else {
-                                // FAILED or TIMEOUT - quality check rejection is expected, not an error
+                                // FAILED or TIMEOUT
                                 console.log(`Panel ${panel.id} generation result: ${task.status} - ${task.error || 'No details'}`);
                                 setPanels((prev) => prev.map((p) => (
                                     p.id === panel.id
@@ -308,58 +285,47 @@ export function useBatchOperations({
                                 )));
                             }
                         } else {
-                            // Synchronous fallback (if any, though we removed it)
+                            // Legacy/Fallback (Sync)
                             const result = data?.results?.[0];
-                            if (result?.panelId === panel.id) {
-                                setPanels((prev) => prev.map((p) => (
-                                    p.id === panel.id
-                                        ? {
-                                            ...p,
-                                            status: result.status ?? p.status,
-                                            imageUrl: result.imageUrl ?? p.imageUrl,
-                                            errorMessage: result.errorMessage ?? p.errorMessage,
-                                        }
-                                        : p
-                                )));
+                            if (result) {
+                                setPanels(prev => prev.map(p => p.id === result.panelId ? { ...p, ...result } : p));
+                                if (result.status === "APPROVED" || result.status === "GENERATED") successCount++;
                             }
-                            successCount++;
                         }
                     } else {
                         console.warn(`API request failed for panel ${panel.id}`);
-                        // Mark as failed in UI
                         setPanels((prev) => prev.map((p) => (
                             p.id === panel.id ? { ...p, status: "FAILED" } : p
                         )));
                     }
                 } catch (error) {
-                    // Only catches network errors, not quality check failures
                     console.warn(`Network error generating panel ${panel.id}:`, error);
                     setPanels((prev) => prev.map((p) => (
                         p.id === panel.id ? { ...p, status: "FAILED" } : p
                     )));
+                } finally {
+                    // Update progress
+                    setBatchProgress(prev => ({ ...prev, current: prev.current + 1 }));
                 }
-            }
+            });
+
+            await Promise.all(promises);
         }
 
         // Cleanup
-        if (type === 'video') {
-            setIsBatchOperating(false);
-            setBatchProgress({ current: 0, total: 0, type: "", currentPanelOrder: 0 });
-            toastRef.current.success(`已提交 ${successCount} 个视频生成任务，请在任务队列中查看进度`);
-        } else if (type === 'audio') {
-            setIsBatchOperating(false);
-            setBatchProgress({ current: 0, total: 0, type: "", currentPanelOrder: 0 });
-            toastRef.current.success(`已提交 ${successCount} 个音频生成任务，请在任务队列中查看进度`);
+        setIsBatchOperating(false);
+        setBatchProgress({ current: 0, total: 0, type: "", currentPanelOrder: 0 });
+
+        if (type === 'image') {
+            toastRef.current.success(`已完成 ${successCount} 个分镜图片的生成`);
         } else if (type === 'sfx') {
-            setIsBatchOperating(false);
-            setBatchProgress({ current: 0, total: 0, type: "", currentPanelOrder: 0 });
-            // Message already shown in main block
+            // Toast already handled in sfx block
         } else {
-            setIsGenerating(false);
-            setCurrentGeneratingPanelOrder(null);
-            toastRef.current.success(`已完成生成 ${targetPanels.length} 个分镜图片`);
+            // Video/Audio triggered batch tasks (no wait loop here)
+            toastRef.current.success(`已提交 ${successCount} 个${typeNames[type]}生成任务，请在任务队列中查看进度`);
         }
-    }, [isBatchMode, selectedPanelIds, panels, project, videoConfigs, projectId, setPanels, setIsGenerating, setCurrentGeneratingPanelOrder, setTaskLastUpdate, skipConsistencyCheck]);
+
+    }, [isBatchMode, selectedPanelIds, panels, project, videoConfigs, projectId, setPanels, setIsGenerating, setCurrentGeneratingPanelOrder, setTaskLastUpdate, skipConsistencyCheck, waitForTask]);
 
     return {
         // State

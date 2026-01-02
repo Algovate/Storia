@@ -151,7 +151,10 @@ async function handleSunoSuccess(
 
                 // Copy from the downloaded location (relativePath is typically /music/...)
                 // relativePath is like "/music/sfx_xxx.mp3", mapped to public/music/...
-                const sourcePath = path.join(process.cwd(), 'public', relativePath);
+                const relativePathNormalized = relativePath.startsWith("/")
+                    ? relativePath.slice(1)
+                    : relativePath;
+                const sourcePath = path.join(process.cwd(), 'public', relativePathNormalized);
 
                 try {
                     fs.copyFileSync(sourcePath, libraryPath);
