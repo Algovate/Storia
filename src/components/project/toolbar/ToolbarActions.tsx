@@ -5,7 +5,7 @@ import {
     Loader2, Wand2, Image as ImageIcon,
     Video, RotateCcw,
     CheckSquare, Square, Trash2 as TrashIcon,
-    Volume2, Mic, Download, Share, ChevronDown, ShieldOff, ShieldCheck
+    Volume2, Mic, Download, Share, ChevronDown
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Project, BatchProgress } from "@/types/project";
@@ -37,9 +37,6 @@ export interface ToolbarActionsProps {
     onDeleteSelected: () => void;
     onExport: (format: 'video-full' | 'capcut') => Promise<void>;
 
-    // Skip consistency check
-    skipConsistencyCheck: boolean;
-    onToggleSkipConsistencyCheck: () => void;
 }
 
 export function ToolbarActions({
@@ -62,8 +59,6 @@ export function ToolbarActions({
     onRetryRejected,
     onDeleteSelected,
     onExport,
-    skipConsistencyCheck,
-    onToggleSkipConsistencyCheck,
 }: ToolbarActionsProps) {
     return (
         <div className="flex items-center gap-1">

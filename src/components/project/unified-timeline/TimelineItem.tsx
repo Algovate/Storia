@@ -107,7 +107,7 @@ export function TimelineItem({
                                 isSelected ? "scale-110" : "group-hover:scale-105"
                             )}
                             sizes="80px"
-                            priority={index < 5}
+                            priority={isSelected || index < 5}
                         />
                         {/* Gradient Overlay for Text Visibility */}
                         <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-60" />

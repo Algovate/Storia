@@ -109,6 +109,7 @@ export function KeyframeSection({
                                 fill
                                 className="object-cover"
                                 sizes="(max-width: 1024px) 100vw, 240px"
+                                priority
                             />
                             <input
                                 type="file"
@@ -197,6 +198,7 @@ export function KeyframeSection({
                                 fill
                                 className="object-cover"
                                 sizes="(max-width: 1024px) 100vw, 240px"
+                                priority
                             />
                             <button
                                 onClick={(e) => {
