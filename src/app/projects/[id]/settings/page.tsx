@@ -4,7 +4,7 @@ import { useState, useEffect, use } from "react";
 import { useRouter } from "next/navigation";
 import { Button, useToast, Card, CardHeader, CardTitle, CardDescription, CardContent, ConfirmDialog } from "@/components/ui";
 import { ProjectHeader } from "@/components/project";
-import { Loader2, Save, Settings, Palette, Video, Info, Monitor, Smartphone, Square, RotateCcw, Sparkles, Zap, Volume2, Mic, Play } from "lucide-react";
+import { Loader2, Save, Settings, Palette, Video, Info, Monitor, Smartphone, Square, RotateCcw, Sparkles, Zap, Volume2, Mic, Play, ShieldCheck, ShieldOff } from "lucide-react";
 import { ASPECT_RATIOS, STYLE_PRESETS } from "@/lib/constants";
 import { ProjectStatus } from "@prisma/client";
 import type { Project, VoiceConfig } from "@/types/project";
@@ -132,6 +132,7 @@ export default function SettingsPage({ params }: SettingsPageProps) {
     const [previewingVoiceId, setPreviewingVoiceId] = useState<string | null>(null);
     const [enableModelAudio, setEnableModelAudio] = useState(true);
     const [narrationPreference, setNarrationPreference] = useState<"auto" | "low" | "none">("auto");
+    const [skipConsistencyCheck, setSkipConsistencyCheck] = useState(true);
 
     // Track original values for change detection
     const [originalValues, setOriginalValues] = useState<{
@@ -144,6 +145,7 @@ export default function SettingsPage({ params }: SettingsPageProps) {
         enableModelAudio: boolean;
         narrationPreference: "auto" | "low" | "none";
         imageGenModel: string;
+        skipConsistencyCheck: boolean;
     }>({
         aspectRatio: "16:9",
         videoModel: "volcengine-seedance",
@@ -154,6 +156,7 @@ export default function SettingsPage({ params }: SettingsPageProps) {
         enableModelAudio: true,
         narrationPreference: "auto",
         imageGenModel: "gemini",
+        skipConsistencyCheck: true,
     });
 
     // Fetch project
@@ -183,6 +186,7 @@ export default function SettingsPage({ params }: SettingsPageProps) {
                     enableModelAudio: enableModelAudioVal,
                     narrationPreference: narrationPreferenceVal,
                     imageGenModel: data.imageGenModel || "gemini",
+                    skipConsistencyCheck: data.skipConsistencyCheck ?? true,
                 };
                 setAspectRatio(values.aspectRatio);
                 setVideoModel(values.videoModel);
@@ -193,6 +197,7 @@ export default function SettingsPage({ params }: SettingsPageProps) {
                 setEnableModelAudio(values.enableModelAudio);
                 setNarrationPreference(values.narrationPreference);
                 setImageGenModel(values.imageGenModel);
+                setSkipConsistencyCheck(values.skipConsistencyCheck);
 
                 setOriginalValues(values);
             } catch {
@@ -216,9 +221,10 @@ export default function SettingsPage({ params }: SettingsPageProps) {
             narratorVoiceId !== originalValues.narratorVoiceId ||
             enableModelAudio !== originalValues.enableModelAudio ||
             narrationPreference !== originalValues.narrationPreference ||
-            imageGenModel !== originalValues.imageGenModel;
+            imageGenModel !== originalValues.imageGenModel ||
+            skipConsistencyCheck !== originalValues.skipConsistencyCheck;
         setHasChanges(changed);
-    }, [aspectRatio, videoModel, ttsModel, imageStyle, globalNegativePrompt, narratorVoiceId, enableModelAudio, narrationPreference, imageGenModel, originalValues]);
+    }, [aspectRatio, videoModel, ttsModel, imageStyle, globalNegativePrompt, narratorVoiceId, enableModelAudio, narrationPreference, imageGenModel, skipConsistencyCheck, originalValues]);
 
     async function handleSave() {
         setIsSaving(true);
@@ -248,12 +254,24 @@ export default function SettingsPage({ params }: SettingsPageProps) {
                     narratorVoiceConfig,
                     narrationPreference,
                     videoGenerationConfig: { enableModelAudio },
+                    skipConsistencyCheck,
                 }),
             });
             if (!res.ok) throw new Error("Failed to save settings");
             const updated = await res.json();
             setProject(updated);
-            setOriginalValues({ aspectRatio, videoModel, ttsModel, imageStyle, globalNegativePrompt, narratorVoiceId, enableModelAudio, narrationPreference, imageGenModel });
+            setOriginalValues({
+                aspectRatio,
+                videoModel,
+                ttsModel,
+                imageStyle,
+                globalNegativePrompt,
+                narratorVoiceId,
+                enableModelAudio,
+                narrationPreference,
+                imageGenModel,
+                skipConsistencyCheck,
+            });
             setHasChanges(false);
             toast.success("设置已保存");
         } catch {
@@ -296,6 +314,7 @@ export default function SettingsPage({ params }: SettingsPageProps) {
         setEnableModelAudio(originalValues.enableModelAudio);
         setNarrationPreference(originalValues.narrationPreference);
         setImageGenModel(originalValues.imageGenModel);
+        setSkipConsistencyCheck(originalValues.skipConsistencyCheck);
     }
 
     function getAspectRatioIcon(ratio: string) {
@@ -445,6 +464,32 @@ export default function SettingsPage({ params }: SettingsPageProps) {
                                         </div>
                                         <p className="text-xs text-muted-foreground">
                                             选择用于生成分镜图像的 AI 模型。豆包·即梦需要火山引擎 API Key。
+                                        </p>
+                                    </div>
+
+                                    {/* Consistency Check */}
+                                    <div className="space-y-3 pt-4 border-t border-border/50">
+                                        <div className="flex items-center justify-between">
+                                            <div className="flex items-center gap-2">
+                                                {skipConsistencyCheck ? (
+                                                    <ShieldOff className="h-4 w-4 text-muted-foreground" />
+                                                ) : (
+                                                    <ShieldCheck className="h-4 w-4 text-primary" />
+                                                )}
+                                                <label className="text-sm font-medium">一致性检测</label>
+                                            </div>
+                                            <button
+                                                onClick={() => setSkipConsistencyCheck(!skipConsistencyCheck)}
+                                                className={`w-11 h-6 rounded-full transition-colors relative ${skipConsistencyCheck ? "bg-muted" : "bg-primary"}`}
+                                                aria-pressed={!skipConsistencyCheck}
+                                            >
+                                                <span
+                                                    className={`absolute top-1 left-1 bg-white w-4 h-4 rounded-full transition-transform ${skipConsistencyCheck ? "translate-x-0" : "translate-x-5"}`}
+                                                />
+                                            </button>
+                                        </div>
+                                        <p className="text-xs text-muted-foreground">
+                                            关闭后将跳过一致性检测，生成更快但可能出现角色风格不一致的问题。
                                         </p>
                                     </div>
                                 </CardContent>
