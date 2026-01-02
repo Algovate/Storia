@@ -3,6 +3,7 @@
 
 import { ToolbarStats, ToolbarActions } from "@/components/project/toolbar";
 import type { Project, Panel, BatchProgress } from "@/types/project";
+import type { ExportFormat } from "@/lib/constants";
 
 interface TopToolbarProps {
     project: Project | null;
@@ -31,7 +32,7 @@ interface TopToolbarProps {
     handleBatchGenerate: (type: 'image' | 'audio' | 'video' | 'sfx', mode: 'fill' | 'force') => void;
     onSmartVideoAdjust: () => void;
     onDeleteSelected: () => void;
-    onExport: (format: 'video-full' | 'capcut') => Promise<void>;
+    onExport: (format: ExportFormat) => Promise<void>;
 
 }
 
@@ -92,6 +93,7 @@ export function TopToolbar({
                     <ToolbarActions
                         project={project}
                         panelsCount={panels.length}
+                        panels={panels}
                         isGenerating={isGenerating}
                         currentGeneratingPanelOrder={currentGeneratingPanelOrder}
                         isAnalyzingVideo={isAnalyzingVideo}

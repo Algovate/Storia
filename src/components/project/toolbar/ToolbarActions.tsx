@@ -5,14 +5,17 @@ import {
     Loader2, Wand2, Image as ImageIcon,
     Video, RotateCcw,
     CheckSquare, Square, Trash2 as TrashIcon,
-    Volume2, Mic, Download, Share, ChevronDown
+    Volume2, Mic, Download, ChevronDown,
+    FileArchive, FileVideo, FileAudio, Globe
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import type { Project, BatchProgress } from "@/types/project";
+import type { Project, BatchProgress, Panel } from "@/types/project";
+import { EXPORT_FORMATS, type ExportFormat } from "@/lib/constants";
 
 export interface ToolbarActionsProps {
     project: Project | null;
     panelsCount: number;
+    panels?: Panel[]; // Add panels for availability checks
 
     // Status
     isGenerating: boolean;
@@ -35,13 +38,14 @@ export interface ToolbarActionsProps {
     onSmartVideoAdjust: () => void;
     onRetryRejected: () => void;
     onDeleteSelected: () => void;
-    onExport: (format: 'video-full' | 'capcut') => Promise<void>;
+    onExport: (format: ExportFormat) => Promise<void>;
 
 }
 
 export function ToolbarActions({
     project,
     panelsCount,
+    panels = [],
     isGenerating,
     currentGeneratingPanelOrder,
     isAnalyzingVideo,
@@ -80,6 +84,42 @@ export function ToolbarActions({
 
     const isActionDisabled = (action: 'generate' | 'director' | 'batch' | 'retry' | 'delete' | 'export') => {
         return Boolean(getDisabledReason(action));
+    };
+
+    // Check format availability based on panel data
+    const isFormatAvailable = (format: typeof EXPORT_FORMATS[number]) => {
+        if (panels.length === 0) return false;
+        
+        if (format.requiresAudio) {
+            return panels.some(p => p.audioUrl);
+        }
+        if (format.requiresVideo) {
+            return panels.some(p => p.videoUrl);
+        }
+        if (format.requiresImages) {
+            return panels.some(p => p.imageUrl);
+        }
+        return true;
+    };
+
+    // Get icon for export format
+    const getFormatIcon = (format: typeof EXPORT_FORMATS[number]) => {
+        switch (format.value) {
+            case 'video-full':
+                return Video;
+            case 'capcut':
+                return FileArchive;
+            case 'webtoon':
+                return Globe;
+            case 'png':
+                return ImageIcon;
+            case 'audio-zip':
+                return FileAudio;
+            case 'video-zip':
+                return FileVideo;
+            default:
+                return Download;
+        }
     };
 
     return (
@@ -268,36 +308,42 @@ export function ToolbarActions({
                                 <ChevronDown className="h-3 w-3 opacity-50" />
                             </Button>
                         </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="w-48">
-                            <DropdownMenuItem
-                                onClick={(e) => {
-                                    e.preventDefault();
-                                    e.stopPropagation();
-                                    // Use setTimeout to allow the menu to close properly before starting the heavy operation/navigation
-                                    // and to avoid any race conditions with unmounting
-                                    setTimeout(() => {
-                                        onExport('video-full');
-                                    }, 10);
-                                }}
-                                disabled={isActionDisabled('export')}
-                                className={cn(isExporting && "opacity-70 cursor-wait")}
-                            >
-                                <Video className="h-4 w-4 mr-2" />
-                                <span>{isExporting ? "正在导出..." : "合成视频 (MP4)"}</span>
-                            </DropdownMenuItem>
-                            <DropdownMenuItem
-                                onClick={(e) => {
-                                    e.preventDefault();
-                                    e.stopPropagation();
-                                    setTimeout(() => {
-                                        onExport('capcut');
-                                    }, 10);
-                                }}
-                                disabled={isActionDisabled('export')}
-                            >
-                                <ImageIcon className="h-4 w-4 mr-2" />
-                                <span>CapCut 草稿</span>
-                            </DropdownMenuItem>
+                        <DropdownMenuContent align="end" className="w-56">
+                            {EXPORT_FORMATS.map((format, index) => {
+                                const Icon = getFormatIcon(format);
+                                const isAvailable = isFormatAvailable(format);
+                                
+                                return (
+                                    <div key={format.value}>
+                                        {index === 2 && (
+                                            <div className="h-px bg-border my-1 mx-2" />
+                                        )}
+                                        <DropdownMenuItem
+                                            onClick={(e) => {
+                                                e.preventDefault();
+                                                e.stopPropagation();
+                                                setTimeout(() => {
+                                                    onExport(format.value);
+                                                }, 10);
+                                            }}
+                                            className="flex flex-col items-start gap-0.5 py-2.5"
+                                        >
+                                            <div className="flex items-center w-full">
+                                                <Icon className="h-4 w-4 mr-2 flex-shrink-0" />
+                                                <span className="font-medium">{format.label}</span>
+                                            </div>
+                                            <span className="text-xs text-muted-foreground ml-6">
+                                                {!isAvailable 
+                                                    ? (format.requiresAudio ? "需要音频文件" 
+                                                        : format.requiresVideo ? "需要视频文件"
+                                                        : format.requiresImages ? "需要图片文件"
+                                                        : "不可用")
+                                                    : format.description}
+                                            </span>
+                                        </DropdownMenuItem>
+                                    </div>
+                                );
+                            })}
                         </DropdownMenuContent>
                     </DropdownMenu>
                 )}

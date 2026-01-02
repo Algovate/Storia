@@ -1,5 +1,6 @@
 import { useState, useCallback, useRef, useEffect } from "react";
 import type { Panel } from "@/types/project";
+import type { ExportFormat } from "@/lib/constants";
 
 interface UsePanelExportProps {
     projectId: string;
@@ -27,7 +28,7 @@ export function usePanelExport({
     }, [toast]);
 
     const handleExport = useCallback(async (
-        format: string,
+        format: ExportFormat,
         options?: { version?: string; width?: number; height?: number }
     ) => {
         if (panels.length === 0) {
