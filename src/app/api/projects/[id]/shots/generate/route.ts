@@ -66,27 +66,32 @@ export async function POST(
         const { generateBatchId } = await import("@/lib/taskHandlers/batchUtils");
         const batchId = panels.length > 0 ? generateBatchId() : null;
 
+        let tasks: any[] = [];
         if (panels.length > 0) {
-            await prisma.asyncTask.createMany({
-                data: panels.map(panel => ({
-                    projectId,
-                    panelId: panel.id,
-                    type: AsyncTaskType.VIDEO_GENERATION,
-                    status: AsyncTaskStatus.PENDING,
-                    model: selectedModel,
-                    metadata: JSON.stringify({
-                        batchId,
+            const createdTasks = await prisma.$transaction(
+                panels.map(panel => prisma.asyncTask.create({
+                    data: {
+                        projectId,
+                        panelId: panel.id,
+                        type: AsyncTaskType.VIDEO_GENERATION,
+                        status: AsyncTaskStatus.PENDING,
                         model: selectedModel,
-                        skipInference,
-                        total: panels.length
-                    })
+                        metadata: JSON.stringify({
+                            batchId,
+                            model: selectedModel,
+                            skipInference,
+                            total: panels.length
+                        })
+                    }
                 }))
-            });
+            );
+            tasks = createdTasks;
         }
 
         return successResponse({
             batchId,
             queued: panels.length,
+            tasks: tasks,
             message: `Queued ${panels.length} videos using ${selectedModel}`,
         });
 

@@ -1,0 +1,117 @@
+import prisma from "@/lib/db";
+import { AsyncTask, AsyncTaskStatus } from "@prisma/client";
+import { generateThumbnail } from "@/lib/gemini";
+import { loadPublicImageAsBase64 } from "@/lib/imageOperations";
+import { emitTaskUpdate, emitTaskComplete } from "@/lib/socket";
+
+export async function handleThumbnailTask(task: AsyncTask) {
+    if (task.status !== AsyncTaskStatus.PENDING && task.status !== AsyncTaskStatus.RUNNING) {
+        return null;
+    }
+
+    if (task.status === AsyncTaskStatus.PENDING) {
+        await prisma.asyncTask.update({
+            where: { id: task.id },
+            data: { status: AsyncTaskStatus.RUNNING, progress: 0 },
+        });
+    }
+
+    try {
+        emitTaskUpdate({
+            taskId: task.id,
+            projectId: task.projectId,
+            panelId: null,
+            status: AsyncTaskStatus.RUNNING,
+            progress: 10,
+        });
+
+        const project = await prisma.project.findUnique({
+            where: { id: task.projectId },
+        });
+
+        if (!project) {
+            throw new Error("Project not found");
+        }
+
+        const firstPanel = await prisma.panel.findFirst({
+            where: {
+                projectId: task.projectId,
+                imageUrl: { not: null },
+                status: "APPROVED",
+            },
+            orderBy: { order: "asc" },
+        });
+
+        if (!firstPanel?.imageUrl) {
+            throw new Error("No approved panels with images");
+        }
+
+        const panelImageData = await loadPublicImageAsBase64(firstPanel.imageUrl);
+        if (!panelImageData) {
+            throw new Error("Failed to load panel image");
+        }
+
+        emitTaskUpdate({
+            taskId: task.id,
+            projectId: task.projectId,
+            panelId: null,
+            status: AsyncTaskStatus.RUNNING,
+            progress: 60,
+        });
+
+        const thumbnailUrl = await generateThumbnail(
+            panelImageData,
+            `project_${task.projectId}.png`,
+            "public/images",
+            400,
+            300
+        );
+
+        await prisma.project.update({
+            where: { id: task.projectId },
+            data: { thumbnailUrl },
+        });
+
+        await prisma.asyncTask.update({
+            where: { id: task.id },
+            data: {
+                status: AsyncTaskStatus.SUCCEEDED,
+                progress: 100,
+                resultUrl: thumbnailUrl,
+            },
+        });
+
+        emitTaskComplete({
+            taskId: task.id,
+            projectId: task.projectId,
+            panelId: null,
+            status: AsyncTaskStatus.SUCCEEDED,
+            progress: 100,
+            resultUrl: thumbnailUrl,
+        });
+
+        return { taskId: task.id, status: AsyncTaskStatus.SUCCEEDED, updated: true };
+    } catch (error) {
+        const errorMsg = error instanceof Error ? error.message : "Unknown error";
+
+        await prisma.asyncTask.update({
+            where: { id: task.id },
+            data: {
+                status: AsyncTaskStatus.FAILED,
+                error: errorMsg,
+                progress: 100,
+            },
+        });
+
+        emitTaskComplete({
+            taskId: task.id,
+            projectId: task.projectId,
+            panelId: null,
+            status: AsyncTaskStatus.FAILED,
+            error: errorMsg,
+            progress: 100,
+        });
+
+        return { taskId: task.id, status: AsyncTaskStatus.FAILED, updated: true, error: errorMsg };
+    }
+}

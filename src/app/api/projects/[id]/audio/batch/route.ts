@@ -120,35 +120,38 @@ export async function POST(
         const { generateBatchId } = await import("@/lib/taskHandlers/batchUtils");
         const batchId = queuedPanels.length > 0 ? generateBatchId() : null;
 
+        let tasks: any[] = [];
         if (queuedPanels.length > 0) {
             const ttsEngine = (project.ttsModel as string) || "volcengine";
             const model = ttsEngine === "volcengine" ? "volcengine-tts" : "gemini-tts";
 
             const panelsMap = new Map(panelsToProcess.map(p => [p.id, p]));
 
-            await prisma.asyncTask.createMany({
-                data: queuedPanels.map(item => {
-                    // Pre-calculate metadata for better UI feedback
+            const createdTasks = await prisma.$transaction(
+                queuedPanels.map(item => {
                     const panel = panelsMap.get(item.panelId);
                     const text = (panel?.dialogue || panel?.narration || "").substring(0, 100);
                     const isNarration = !panel?.dialogue && !!panel?.narration;
 
-                    return {
-                        projectId,
-                        panelId: item.panelId,
-                        type: AsyncTaskType.AUDIO_GENERATION,
-                        model,
-                        status: AsyncTaskStatus.PENDING,
-                        metadata: JSON.stringify({
-                            batchId,
-                            skipExisting,
-                            total: queuedPanels.length,
-                            text: text || undefined,
-                            isNarration
-                        })
-                    };
+                    return prisma.asyncTask.create({
+                        data: {
+                            projectId,
+                            panelId: item.panelId,
+                            type: AsyncTaskType.AUDIO_GENERATION,
+                            model,
+                            status: AsyncTaskStatus.PENDING,
+                            metadata: JSON.stringify({
+                                batchId,
+                                skipExisting,
+                                total: queuedPanels.length,
+                                text: text || undefined,
+                                isNarration
+                            })
+                        }
+                    });
                 })
-            });
+            );
+            tasks = createdTasks;
         }
 
         const queuedCount = queuedPanels.length;
@@ -158,6 +161,7 @@ export async function POST(
             batchId,
             queued: queuedCount,
             skipped: skippedCount,
+            tasks: tasks, // Return the created tasks
             results: queueResults,
             message: queuedCount > 0
                 ? `Queued ${queuedCount} audio tasks`

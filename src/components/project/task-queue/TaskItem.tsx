@@ -8,6 +8,17 @@ import { statusConfig, typeConfig } from "@/config/task";
 function getResultAction(task: AsyncTask): { label: string; icon: typeof Download | typeof ImageIcon; action: 'download' | 'open' | 'none'; isError?: boolean } | null {
     if (!task.resultUrl) return null;
 
+    let metadata: any = {};
+    try {
+        if (typeof task.metadata === 'string') {
+            metadata = JSON.parse(task.metadata);
+        } else if (typeof task.metadata === 'object' && task.metadata !== null) {
+            metadata = task.metadata;
+        }
+    } catch {
+        metadata = {};
+    }
+
     // Allow viewing result if URL exists, even if failed (e.g. rejected panels)
     // checking status !== SUCCEEDED to mark it differently if needed
     const isError = task.status !== "SUCCEEDED";
@@ -17,6 +28,16 @@ function getResultAction(task: AsyncTask): { label: string; icon: typeof Downloa
             return { label: "下载视频", icon: Download, action: 'download' };
         case "VIDEO_GENERATION":
             return { label: "查看视频", icon: Video, action: 'open' };
+        case "EXPORT_GENERATION": {
+            const format = metadata?.format;
+            const isHtml = format === "webtoon";
+            return {
+                label: isHtml ? "打开预览" : "下载文件",
+                icon: isHtml ? ExternalLink : Download,
+                action: isHtml ? "open" : "download",
+            };
+        }
+        case "THUMBNAIL_GENERATION":
         case "PANEL_GENERATION":
         case "IMAGE_GENERATION":
             return { label: isError ? "查看生成结果" : "查看图片", icon: ImageIcon, action: 'open', isError };

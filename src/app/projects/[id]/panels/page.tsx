@@ -26,12 +26,10 @@ import {
 import { useVideoConfig } from "@/hooks/panels/useVideoConfig";
 import { PanelPreviewCard } from "@/components/project/panels";
 
+
 interface PanelsPageProps {
     params: Promise<{ id: string }>;
 }
-
-
-
 
 export default function PanelsPage({ params }: PanelsPageProps) {
     const { id: projectId } = use(params);

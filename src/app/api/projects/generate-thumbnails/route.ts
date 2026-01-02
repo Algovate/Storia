@@ -1,78 +1,70 @@
 import prisma from "@/lib/db";
-import { generateThumbnail } from "@/lib/gemini";
-import { loadPublicImageAsBase64 } from "@/lib/imageOperations";
+import { AsyncTaskType } from "@prisma/client";
 import { handleApiError, successResponse } from "@/lib/apiUtils";
 
 // POST /api/projects/generate-thumbnails - Generate thumbnails for projects without one
-export async function POST() {
+export async function POST(req: Request) {
     try {
         const projectsWithoutThumbnails = await prisma.project.findMany({
             where: { thumbnailUrl: null },
         });
 
-        const results = [];
-        let successCount = 0;
-        let failCount = 0;
+        const projectIds = projectsWithoutThumbnails.map((p) => p.id);
+        const existingTasks = await prisma.asyncTask.findMany({
+            where: {
+                projectId: { in: projectIds },
+                type: AsyncTaskType.THUMBNAIL_GENERATION,
+                status: { in: ["PENDING", "RUNNING"] },
+            },
+            select: { projectId: true },
+        });
+
+        const existingProjectIds = new Set(existingTasks.map((t) => t.projectId));
+        const createdTasks = [];
+        const skippedProjects = [];
 
         for (const project of projectsWithoutThumbnails) {
-            const firstPanel = await prisma.panel.findFirst({
-                where: {
-                    projectId: project.id,
-                    imageUrl: { not: null },
-                    status: "APPROVED",
-                },
-                orderBy: { order: "asc" },
-            });
-
-            if (!firstPanel?.imageUrl) {
-                results.push({
+            if (existingProjectIds.has(project.id)) {
+                skippedProjects.push({
                     projectId: project.id,
                     projectName: project.name,
-                    status: "skipped",
-                    reason: "No approved panels with images",
+                    reason: "Task already pending",
                 });
                 continue;
             }
 
-            try {
-                const panelImageData = await loadPublicImageAsBase64(firstPanel.imageUrl);
-                if (!panelImageData) {
-                    results.push({ projectId: project.id, projectName: project.name, status: "failed", reason: "Failed to load panel image" });
-                    failCount++;
-                    continue;
-                }
-
-                const thumbnailUrl = await generateThumbnail(panelImageData, `project_${project.id}.png`, "public/images", 400, 300);
-
-                await prisma.project.update({
-                    where: { id: project.id },
-                    data: { thumbnailUrl },
-                });
-
-                results.push({ projectId: project.id, projectName: project.name, status: "success", thumbnailUrl });
-                successCount++;
-            } catch (error) {
-                console.error(`Failed to generate thumbnail for project ${project.id}: `, error);
-                results.push({
+            const task = await prisma.asyncTask.create({
+                data: {
                     projectId: project.id,
-                    projectName: project.name,
-                    status: "failed",
-                    reason: error instanceof Error ? error.message : "Unknown error",
-                });
-                failCount++;
+                    type: AsyncTaskType.THUMBNAIL_GENERATION,
+                    status: "PENDING",
+                    metadata: JSON.stringify({ source: "batch" }),
+                },
+            });
+
+            createdTasks.push({
+                projectId: project.id,
+                projectName: project.name,
+                taskId: task.id,
+            });
+        }
+
+        const protocol = req.headers.get("x-forwarded-proto") || "http";
+        const host = req.headers.get("host");
+        if (host) {
+            for (const task of createdTasks) {
+                fetch(`${protocol}://${host}/api/projects/${task.projectId}/tasks`, { method: "POST" }).catch(() => { });
             }
         }
 
         return successResponse({
-            message: `Processed ${projectsWithoutThumbnails.length} projects`,
-            summary: {
-                total: projectsWithoutThumbnails.length,
-                success: successCount,
-                failed: failCount,
-                skipped: projectsWithoutThumbnails.length - successCount - failCount,
-            },
-            results,
-        });
+            message: `Queued ${createdTasks.length} thumbnail tasks`,
+            totalProjects: projectsWithoutThumbnails.length,
+            queued: createdTasks.length,
+            skipped: skippedProjects.length,
+            tasks: createdTasks,
+            skippedProjects,
+        }, 202);
     } catch (error) {
         return handleApiError(error, "generate thumbnails");
     }

@@ -2,13 +2,9 @@ import { NextRequest } from "next/server";
 import prisma from "@/lib/db";
 import * as fs from "node:fs";
 import * as path from "node:path";
+import { AsyncTaskType } from "@prisma/client";
 import {
-  createPanelsZip,
-  createAudioZip,
-  createVideoZip,
-  createCapCutZip,
   stitchVideo,
-  generateWebtoonHtml,
   cleanupOldExports,
   sanitizeProjectName,
 } from "@/lib/exportUtils";
@@ -65,7 +61,33 @@ export async function POST(
       return badRequestResponse("No panels to export");
     }
 
-    // Setup export directory
+    if (!["webtoon", "png", "audio-zip", "video-zip", "capcut", "video-full"].includes(format)) {
+      return badRequestResponse("Unknown export format");
+    }
+
+    if (format !== "video-full") {
+      const task = await prisma.asyncTask.create({
+        data: {
+          projectId,
+          type: AsyncTaskType.EXPORT_GENERATION,
+          status: "PENDING",
+          metadata: JSON.stringify({
+            format,
+            width: Number(width),
+            height: Number(height),
+          }),
+        },
+      });
+
+      return successResponse({
+        taskId: task.id,
+        async: true,
+        message: "Export task queued",
+        format,
+      }, 202);
+    }
+
+    // Setup export directory (video-full)
     const exportsBaseDir = path.join(process.cwd(), "public", "exports");
     const exportDir = path.join(exportsBaseDir, projectId);
     if (!fs.existsSync(exportDir)) {
@@ -74,87 +96,7 @@ export async function POST(
 
     cleanupOldExports(exportsBaseDir);
 
-    // Collect panel URLs
-    const panelUrls = project.panels
-      .map((p: { imageUrl?: string | null }) => p.imageUrl || null)
-      .filter(Boolean) as string[];
-
-    const safeProjectName = sanitizeProjectName(project.name);
-    let exportUrl: string;
-    let filename: string;
-
     switch (format) {
-      case "webtoon":
-        filename = `${safeProjectName}_webtoon.html`;
-        const htmlContent = generateWebtoonHtml(
-          project.name,
-          panelUrls,
-          project.panels as PanelData[]
-        );
-        fs.writeFileSync(path.join(exportDir, filename), htmlContent);
-        exportUrl = `/exports/${projectId}/${filename}`;
-        break;
-
-      case "png":
-        filename = `${safeProjectName}_panels.zip`;
-        const zipPath = path.join(exportDir, filename);
-        await createPanelsZip(
-          panelUrls,
-          zipPath,
-          safeProjectName,
-          project.panels as PanelData[],
-          Number(width),
-          Number(height),
-          projectId,
-          { description: project.description || project.story?.rawText || "", thumbnailUrl: project.thumbnailUrl }
-        );
-        exportUrl = `/exports/${projectId}/${filename}`;
-        break;
-
-      case "audio-zip":
-        filename = `${safeProjectName}_audio.zip`;
-        const audioZipPath = path.join(exportDir, filename);
-        // Extract audio URLs with panel order for proper numbering
-        const audioPanels = project.panels
-          .filter((p) => p.audioUrl)
-          .map((p) => ({ order: p.order, url: p.audioUrl as string }));
-
-        if (audioPanels.length === 0) {
-          return badRequestResponse("没有可导出的音频文件");
-        }
-
-        await createAudioZip(audioPanels, audioZipPath, safeProjectName);
-        exportUrl = `/exports/${projectId}/${filename}`;
-        break;
-
-      case "video-zip":
-        filename = `${safeProjectName}_videos.zip`;
-        const videoZipPath = path.join(exportDir, filename);
-        // Extract video URLs with panel order for proper numbering
-        const videoPanels = project.panels
-          .filter((p) => p.videoUrl)
-          .map((p) => ({ order: p.order, url: p.videoUrl as string }));
-
-        if (videoPanels.length === 0) {
-          return badRequestResponse("没有可导出的视频文件");
-        }
-
-        await createVideoZip(videoPanels, videoZipPath, safeProjectName);
-        exportUrl = `/exports/${projectId}/${filename}`;
-        break;
-
-      case "capcut":
-        filename = `${safeProjectName}_capcut_draft.zip`;
-        const capcutZipPath = path.join(exportDir, filename);
-        await createCapCutZip(
-          capcutZipPath,
-          safeProjectName,
-          project.panels as PanelData[],
-          { width: Number(width), height: Number(height), fps: 30 }
-        );
-        exportUrl = `/exports/${projectId}/${filename}`;
-        break;
-
       case "video-full": {
         // Extract video URLs in order with panel info
         const panelsWithVideo = project.panels.filter((p) => p.videoUrl);
@@ -309,14 +251,6 @@ export async function POST(
       default:
         return badRequestResponse("Unknown export format");
     }
-
-    return successResponse({
-      exportUrl,
-      format,
-      panelCount: project.panels.length,
-      filename,
-      message: "Export created successfully",
-    });
   } catch (error) {
     return handleApiError(error, "export");
   }

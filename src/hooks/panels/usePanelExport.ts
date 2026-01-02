@@ -56,14 +56,14 @@ export function usePanelExport({
 
             const result = await res.json();
 
-            // Handle async tasks (video-full)
-            if (result.async) {
-                toastRef.current.success(result.message || "任务已开始");
+            // Handle async tasks
+            if (result.async || res.status === 202 || result.taskId) {
+                toastRef.current.success(result.message || "任务已提交");
                 if (setTaskLastUpdate) setTaskLastUpdate(Date.now());
                 return;
             }
 
-            // Handle sync tasks
+            // Handle sync tasks (fallback)
             if (result.exportUrl) {
                 if (format === "webtoon") {
                     window.open(result.exportUrl, "_blank");

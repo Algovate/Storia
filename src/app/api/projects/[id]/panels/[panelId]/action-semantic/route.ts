@@ -1,6 +1,5 @@
 import { NextRequest } from "next/server";
 import prisma from "@/lib/db";
-import { analyzeActionSemantic } from "@/lib/actionPlanner";
 import { z } from "zod";
 import {
     getRouteParams,
@@ -9,6 +8,7 @@ import {
     notFoundResponse,
     badRequestResponse,
 } from "@/lib/apiUtils";
+import { AsyncTaskType } from "@prisma/client";
 
 const updateActionSemanticSchema = z.object({
     action: z.string().optional(),
@@ -64,18 +64,24 @@ export async function POST(
             return badRequestResponse("Action semantic is only available for Action Comic Mode");
         }
 
-        const actionSemantic = await analyzeActionSemantic(action || panel.action, comicMode);
-
-        if (!actionSemantic) {
-            return badRequestResponse("Failed to analyze action semantic");
-        }
-
-        await prisma.panel.update({
-            where: { id: panelId },
-            data: { actionSemantic: JSON.stringify(actionSemantic) },
+        const task = await prisma.asyncTask.create({
+            data: {
+                projectId,
+                panelId,
+                type: AsyncTaskType.ACTION_SEMANTIC,
+                status: "PENDING",
+                metadata: JSON.stringify({
+                    panelId,
+                    action: action || panel.action,
+                }),
+            },
         });
 
-        return successResponse({ actionSemantic });
+        return successResponse({
+            taskId: task.id,
+            message: "Action semantic task queued",
+            async: true,
+        }, 202);
     } catch (error) {
         return handleApiError(error, "analyze action semantic");
     }

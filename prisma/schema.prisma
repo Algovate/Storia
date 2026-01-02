@@ -253,6 +253,11 @@ enum AsyncTaskType {
   VIDEO_STITCH      // Full movie stitching from panel videos
   STORY_GENERATION  // LLM Story generation
   STORY_PARSING     // Custom parsing of story text
+  THUMBNAIL_GENERATION // Project thumbnail generation
+  EXPORT_GENERATION    // Export packaging (zip/html/capcut)
+  ACTION_SEMANTIC      // Action semantic analysis
+  SFX_SYNC             // Sync SFX library assets
+  SFX_CLEAN            // Clean invalid SFX assets
 }
 
 // Async task - tracks all background async jobs

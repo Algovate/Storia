@@ -3,31 +3,28 @@
 /**
  * React hook for managing Socket.io client connection
  * Provides real-time updates for panel generation and async tasks
+ * 
+ * REFACTORED: Now uses SocketContext for shared singleton connection
  */
 
-import { useEffect, useRef, useState, useCallback } from "react";
-import { io, Socket } from "socket.io-client";
+import { useEffect, useRef } from "react";
 import type {
-    ServerToClientEvents,
-    ClientToServerEvents,
     PanelUpdatePayload,
     TaskUpdatePayload,
     BatchProgressPayload,
     ProjectUpdatePayload,
 } from "@/types/socket";
 import { SocketEventType } from "@/types/socket";
-
-// Typed Socket client
-type TypedSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
+import { useSocketContext } from "@/contexts/SocketContext";
 
 export interface UseSocketOptions {
-    projectId: string;
+    projectId: string; // Kept for API compatibility, but connection relies on Provider
     onPanelUpdate?: (payload: PanelUpdatePayload) => void;
     onBatchProgress?: (payload: BatchProgressPayload) => void;
     onTaskUpdate?: (payload: TaskUpdatePayload) => void;
     onTaskComplete?: (payload: TaskUpdatePayload) => void;
     onProjectUpdate?: (payload: ProjectUpdatePayload) => void;
-    enabled?: boolean; // Default true
+    enabled?: boolean; // Controls whether we register listeners
 }
 
 export interface UseSocketReturn {
@@ -46,12 +43,10 @@ export function useSocket({
     onProjectUpdate,
     enabled = true,
 }: UseSocketOptions): UseSocketReturn {
-    const socketRef = useRef<TypedSocket | null>(null);
-    const [isConnected, setIsConnected] = useState(false);
-    const [isConnecting, setIsConnecting] = useState(false);
-    const [error, setError] = useState<string | null>(null);
+    const { socket, isConnected, isConnecting, error, reconnect } = useSocketContext();
 
     // Store callbacks in refs to avoid reconnection on callback changes
+    // (In this refactored version, it avoids re-registering listeners)
     const callbacksRef = useRef({
         onPanelUpdate,
         onBatchProgress,
@@ -71,118 +66,48 @@ export function useSocket({
         };
     }, [onPanelUpdate, onBatchProgress, onTaskUpdate, onTaskComplete, onProjectUpdate]);
 
-    // Store projectId in ref to access inside callbacks without dependency
-    const projectIdRef = useRef(projectId);
+    // Register listeners on the shared socket
     useEffect(() => {
-        projectIdRef.current = projectId;
+        if (!socket || !enabled) return;
 
-        // Handle room switching within existing connection
-        const socket = socketRef.current;
-        if (socket?.connected && projectId) {
-            socket.emit(SocketEventType.JOIN_PROJECT, projectId);
-        }
-    }, [projectId]);
-
-    // Initialize socket connection
-    const connect = useCallback(() => {
-        if (socketRef.current?.connected) return;
-        if (!enabled) return;
-
-        setIsConnecting(true);
-        setError(null);
-
-        // Create socket connection
-        const socket: TypedSocket = io({
-            path: "/api/socket",
-            addTrailingSlash: false,
-            transports: ["websocket", "polling"],
-            reconnection: true,
-            reconnectionAttempts: 5,
-            reconnectionDelay: 1000,
-            reconnectionDelayMax: 5000,
-        });
-
-        socketRef.current = socket;
-
-        // Connection handlers
-        socket.on("connect", () => {
-            console.debug("[useSocket] Connected to server");
-            setIsConnected(true);
-            setIsConnecting(false);
-            setError(null);
-
-            // Join project room using ref
-            if (projectIdRef.current) {
-                socket.emit(SocketEventType.JOIN_PROJECT, projectIdRef.current);
-            }
-        });
-
-        socket.on("disconnect", (reason) => {
-            console.debug("[useSocket] Disconnected:", reason);
-            setIsConnected(false);
-
-            if (reason === "io server disconnect") {
-                // Server initiated disconnect, need manual reconnect
-                socket.connect();
-            }
-        });
-
-        socket.on("connect_error", (err) => {
-            console.debug("[useSocket] Connection error:", err.message);
-            setIsConnecting(false);
-            setError(err.message);
-        });
-
-        // Event handlers - use refs to always have latest callbacks
-        socket.on(SocketEventType.PANEL_UPDATE, (payload) => {
+        const handlePanelUpdate = (payload: PanelUpdatePayload) => {
             console.debug("[useSocket] Panel update received:", payload);
             callbacksRef.current.onPanelUpdate?.(payload);
-        });
+        };
 
-        socket.on(SocketEventType.PANEL_BATCH_PROGRESS, (payload) => {
+        const handleBatchProgress = (payload: BatchProgressPayload) => {
             callbacksRef.current.onBatchProgress?.(payload);
-        });
+        };
 
-        socket.on(SocketEventType.TASK_UPDATE, (payload) => {
+        const handleTaskUpdate = (payload: TaskUpdatePayload) => {
             console.debug("[useSocket] Task update received:", payload);
             callbacksRef.current.onTaskUpdate?.(payload);
-        });
+        };
 
-        socket.on(SocketEventType.TASK_COMPLETE, (payload) => {
+        const handleTaskComplete = (payload: TaskUpdatePayload) => {
             console.debug("[useSocket] Task complete received:", payload);
             callbacksRef.current.onTaskComplete?.(payload);
-        });
-
-        socket.on(SocketEventType.PROJECT_UPDATE, (payload) => {
-            callbacksRef.current.onProjectUpdate?.(payload);
-        });
-    }, [enabled]); // Removed projectId dependency
-
-    // Reconnect function
-    const reconnect = useCallback(() => {
-        if (socketRef.current) {
-            socketRef.current.disconnect();
-            socketRef.current = null;
-        }
-        setIsConnected(false);
-        connect();
-    }, [connect]);
-
-    // Connect on mount, disconnect on unmount
-    useEffect(() => {
-        connect();
-
-        return () => {
-            if (socketRef.current) {
-                // Leave project room before disconnecting
-                if (projectIdRef.current) {
-                    socketRef.current.emit(SocketEventType.LEAVE_PROJECT, projectIdRef.current);
-                }
-                socketRef.current.disconnect();
-                socketRef.current = null;
-            }
         };
-    }, [connect]); // Removed projectId dependency
+
+        const handleProjectUpdate = (payload: ProjectUpdatePayload) => {
+            callbacksRef.current.onProjectUpdate?.(payload);
+        };
+
+        socket.on(SocketEventType.PANEL_UPDATE, handlePanelUpdate);
+        socket.on(SocketEventType.PANEL_BATCH_PROGRESS, handleBatchProgress);
+        socket.on(SocketEventType.TASK_UPDATE, handleTaskUpdate);
+        socket.on(SocketEventType.TASK_COMPLETE, handleTaskComplete);
+        socket.on(SocketEventType.PROJECT_UPDATE, handleProjectUpdate);
+
+        // Cleanup listeners on unmount or when socket changes
+        return () => {
+            socket.off(SocketEventType.PANEL_UPDATE, handlePanelUpdate);
+            socket.off(SocketEventType.PANEL_BATCH_PROGRESS, handleBatchProgress);
+            socket.off(SocketEventType.TASK_UPDATE, handleTaskUpdate);
+            socket.off(SocketEventType.TASK_COMPLETE, handleTaskComplete);
+            socket.off(SocketEventType.PROJECT_UPDATE, handleProjectUpdate);
+        };
+    }, [socket, enabled]);
 
     return {
         isConnected,

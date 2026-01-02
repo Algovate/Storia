@@ -180,12 +180,35 @@ export function useBatchOperations({
 
             if (res.ok) {
                 const data = await res.json();
-                // Trigger task queue update (batchId indicates tasks were created)
-                if (data.batchId && setTaskLastUpdate) {
-                    setTaskLastUpdate(Date.now());
+
+                // Track individual tasks if returned
+                if (data.tasks && Array.isArray(data.tasks)) {
+                    // Start waiting for all tasks in parallel
+                    const promises = data.tasks.map(async (task: any) => {
+                        try {
+                            const taskId = task.id;
+                            const result = await waitForTask(taskId);
+
+                            if (result.status === "SUCCEEDED") {
+                                setPanels(prev => prev.map(p => p.id === task.panelId ? { ...p, videoUrl: result.resultUrl ?? p.videoUrl } : p));
+                                successCount++;
+                            } else {
+                                console.warn(`Video generation failed for panel ${task.panelId}: ${result.error}`);
+                            }
+                        } finally {
+                            setBatchProgress(prev => ({ ...prev, current: prev.current + 1 }));
+                        }
+                    });
+
+                    await Promise.all(promises);
+                    toastRef.current.success(`已完成 ${successCount} 个视频生成任务`);
+
+                } else {
+                    // Fallback for legacy behavior
+                    if (data.batchId && setTaskLastUpdate) setTaskLastUpdate(Date.now());
+                    toastRef.current.success(`已提交 ${targetPanels.length} 个视频生成任务，请在任务队列中查看进度`);
                 }
-                successCount = targetPanels.length; // All panels queued
-                toastRef.current.success(`已提交 ${successCount} 个视频生成任务，请在任务队列中查看进度`);
+
             } else {
                 const errorData = await res.json().catch(() => ({ error: "批量生成视频失败" }));
                 toastRef.current.error(errorData.error || "批量生成视频失败");
@@ -194,10 +217,11 @@ export function useBatchOperations({
             console.error("Failed to batch generate videos:", error);
             toastRef.current.error("批量生成视频时出现错误");
         }
-    }, [projectId, project, setTaskLastUpdate]);
+    }, [projectId, project, setTaskLastUpdate, waitForTask, setPanels]);
 
     // 3. Audio Generation
     const generateAudio = useCallback(async (targetPanels: Panel[], mode: 'fill' | 'force') => {
+        let successCount = 0;
         try {
             const res = await fetch(`/api/projects/${projectId}/audio/batch`, {
                 method: "POST",
@@ -210,16 +234,35 @@ export function useBatchOperations({
 
             if (res.ok) {
                 const data = await res.json();
-                // Trigger task queue update (batchId indicates tasks were created)
-                if (data.batchId && setTaskLastUpdate) {
-                    setTaskLastUpdate(Date.now());
-                }
-                const successCount = data.queued || 0;
+
                 const skipped = data.skipped || 0;
                 if (skipped > 0) {
                     toastRef.current.info(`已跳过 ${skipped} 个分镜（已有音频或无文本）`);
+                    // Mark skipped as "done" in progress
+                    setBatchProgress(prev => ({ ...prev, current: prev.current + skipped }));
                 }
-                toastRef.current.success(`已提交 ${successCount} 个配音生成任务，请在任务队列中查看进度`);
+
+                if (data.tasks && Array.isArray(data.tasks)) {
+                    const promises = data.tasks.map(async (task: any) => {
+                        try {
+                            const result = await waitForTask(task.id);
+                            if (result.status === "SUCCEEDED") {
+                                setPanels(prev => prev.map(p => p.id === task.panelId ? { ...p, audioUrl: result.resultUrl ?? p.audioUrl } : p));
+                                successCount++;
+                            }
+                        } finally {
+                            setBatchProgress(prev => ({ ...prev, current: prev.current + 1 }));
+                        }
+                    });
+                    await Promise.all(promises);
+                    if (successCount > 0) toastRef.current.success(`已完成 ${successCount} 个配音生成任务`);
+
+                } else {
+                    // Fallback
+                    if (data.batchId && setTaskLastUpdate) setTaskLastUpdate(Date.now());
+                    toastRef.current.success(`已提交 ${data.queued || 0} 个配音生成任务，请在任务队列中查看进度`);
+                }
+
             } else {
                 const errorData = await res.json().catch(() => ({ error: "批量生成音频失败" }));
                 toastRef.current.error(errorData.error || "批量生成音频失败");
@@ -228,10 +271,11 @@ export function useBatchOperations({
             console.error("Failed to batch generate audio:", error);
             toastRef.current.error("批量生成音频时出现错误");
         }
-    }, [projectId, setTaskLastUpdate]);
+    }, [projectId, setTaskLastUpdate, waitForTask, setPanels]);
 
     // 4. SFX Generation
     const generateSfx = useCallback(async (targetPanels: Panel[]) => {
+        let successCount = 0;
         try {
             // Call sound-design/generate endpoint
             const res = await fetch(`/api/projects/${projectId}/sound-design/generate`, {
@@ -246,10 +290,29 @@ export function useBatchOperations({
 
             if (res.ok) {
                 const data = await res.json();
-                if (setTaskLastUpdate) {
-                    setTaskLastUpdate(Date.now());
+
+                if (data.tasks && Array.isArray(data.tasks)) {
+                    const promises = data.tasks.map(async (task: any) => {
+                        try {
+                            const result = await waitForTask(task.id);
+                            // SFX/BGM update might be complex (SoundDesignSpec), 
+                            // we might usually rely on socket update, but here we can at least wait for completion.
+                            // Since SFX/BGM might not update a single URL field on Panel, re-fetching or sync might be needed?
+                            // Actually, the SoundDesignSpec is stored on Panel. 
+                            // Let's assume for now we just wait for success.
+                            if (result.status === "SUCCEEDED") successCount++;
+                        } finally {
+                            setBatchProgress(prev => ({ ...prev, current: prev.current + 1 }));
+                        }
+                    });
+                    await Promise.all(promises);
+                    toastRef.current.success(`已完成 ${successCount} 个音效生成任务`);
+
+                } else {
+                    if (setTaskLastUpdate) setTaskLastUpdate(Date.now());
+                    toastRef.current.success(`已提交 ${data.tasks?.length || 0} 个音效生成任务`);
                 }
-                toastRef.current.success(`已提交 ${data.tasks?.length || 0} 个音效生成任务`);
+
             } else {
                 const errorData = await res.json().catch(() => ({ error: "批量生成音效失败" }));
                 toastRef.current.error(errorData.error || "批量生成音效失败");
@@ -258,7 +321,7 @@ export function useBatchOperations({
             console.error("Failed to batch generate sfx:", error);
             toastRef.current.error("批量生成音效时出现错误");
         }
-    }, [projectId, setTaskLastUpdate]);
+    }, [projectId, setTaskLastUpdate, waitForTask]);
 
 
     // --- Main Entry Point ---

@@ -88,6 +88,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
             story: new Date(now - 10 * 60 * 1000),
             image: new Date(now - 5 * 60 * 1000),
             panel: new Date(now - 10 * 60 * 1000),
+            thumbnail: new Date(now - 5 * 60 * 1000),
+            export: new Date(now - 15 * 60 * 1000),
+            action: new Date(now - 5 * 60 * 1000),
+            sfx: new Date(now - 20 * 60 * 1000),
         };
 
         const recordResult = (result?: { taskId: string; status: string; error?: string; updated?: boolean } | null) => {
@@ -147,6 +151,76 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
         const { handleStoryParsingTask } = await import("@/lib/taskHandlers/story");
         await processTasks(storyParseTasks, handleStoryParsingTask);
+
+        // Handle thumbnail generation tasks (internal async processing)
+        const thumbnailTasks = await prisma.asyncTask.findMany({
+            where: {
+                projectId,
+                type: AsyncTaskType.THUMBNAIL_GENERATION,
+                OR: [
+                    { status: "PENDING" },
+                    { status: "RUNNING", updatedAt: { lt: staleCutoffs.thumbnail } },
+                ],
+            },
+            take: 2,
+        });
+
+        const { handleThumbnailTask } = await import("@/lib/taskHandlers/thumbnail");
+        await processTasks(thumbnailTasks, handleThumbnailTask);
+
+        // Handle export tasks (internal async processing)
+        const exportTasks = await prisma.asyncTask.findMany({
+            where: {
+                projectId,
+                type: AsyncTaskType.EXPORT_GENERATION,
+                OR: [
+                    { status: "PENDING" },
+                    { status: "RUNNING", updatedAt: { lt: staleCutoffs.export } },
+                ],
+            },
+            take: 1,
+        });
+
+        const { handleExportTask } = await import("@/lib/taskHandlers/export");
+        await processTasks(exportTasks, handleExportTask);
+
+        // Handle action semantic tasks (internal async processing)
+        const actionTasks = await prisma.asyncTask.findMany({
+            where: {
+                projectId,
+                type: AsyncTaskType.ACTION_SEMANTIC,
+                OR: [
+                    { status: "PENDING" },
+                    { status: "RUNNING", updatedAt: { lt: staleCutoffs.action } },
+                ],
+            },
+            take: 3,
+        });
+
+        const { handleActionSemanticTask } = await import("@/lib/taskHandlers/actionSemantic");
+        await processTasks(actionTasks, handleActionSemanticTask);
+
+        // Handle SFX library sync/clean tasks (internal async processing)
+        const sfxLibraryTasks = await prisma.asyncTask.findMany({
+            where: {
+                projectId,
+                type: { in: [AsyncTaskType.SFX_SYNC, AsyncTaskType.SFX_CLEAN] },
+                OR: [
+                    { status: "PENDING" },
+                    { status: "RUNNING", updatedAt: { lt: staleCutoffs.sfx } },
+                ],
+            },
+            take: 1,
+        });
+
+        const { handleSfxSyncTask, handleSfxCleanTask } = await import("@/lib/taskHandlers/sfxLibrary");
+        for (const task of sfxLibraryTasks) {
+            if (task.type === AsyncTaskType.SFX_SYNC) {
+                await processTasks([task], handleSfxSyncTask);
+            } else {
+                await processTasks([task], handleSfxCleanTask);
+            }
+        }
 
         // Find all running tasks that have external IDs (external API polling)
         const runningTasks = await prisma.asyncTask.findMany({
