@@ -16,6 +16,7 @@ export interface Project {
     imageStyle?: string | null; // Custom style prompt (e.g., "Noir", "Watercolor", "Cinematic")
     imageGenModel?: string; // Image generation model: "gemini" | "doubao"
     consistencyProfile?: string | null; // JSON string
+    skipConsistencyCheck?: boolean; // Project-level quality check toggle (true = skip)
     fullMovieUrl?: string | null; // Pre-generated full movie
     bgmConfig?: ProjectBGMConfig | null; // Project-level BGM configuration
     videoGenerationConfig?: ProjectVideoGenerationConfig | null; // Project-level video settings

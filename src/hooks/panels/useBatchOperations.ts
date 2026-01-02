@@ -14,6 +14,7 @@ interface VideoConfig {
 interface UseBatchOperationsProps {
     projectId: string;
     project: Project | null;
+    skipConsistencyCheck: boolean;
     panels: Panel[];
     setPanels: React.Dispatch<React.SetStateAction<Panel[]>>;
     setProject: React.Dispatch<React.SetStateAction<unknown>>;
@@ -27,6 +28,7 @@ interface UseBatchOperationsProps {
 export function useBatchOperations({
     projectId,
     project,
+    skipConsistencyCheck,
     panels,
     setPanels,
     // setProject,
@@ -41,7 +43,6 @@ export function useBatchOperations({
     const [isBatchMode, setIsBatchMode] = useState(false);
     const [isBatchOperating, setIsBatchOperating] = useState(false);
     const [batchProgress, setBatchProgress] = useState({ current: 0, total: 0, type: "", currentPanelOrder: 0 });
-    const [skipConsistencyCheck, setSkipConsistencyCheck] = useState(false);
 
     // Refs
     const toastRef = useRef(toast);
@@ -417,7 +418,6 @@ export function useBatchOperations({
         batchProgress,
         setBatchProgress,
         skipConsistencyCheck,
-        setSkipConsistencyCheck,
 
         // Handlers
         toggleBatchMode,

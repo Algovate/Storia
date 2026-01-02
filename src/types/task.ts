@@ -7,7 +7,7 @@ export interface AsyncTask {
     progress: number | null;
     error: string | null;
     resultUrl: string | null;
-    metadata?: any;
+    metadata?: Record<string, unknown> | string | null;
     createdAt: string;
     updatedAt: string;
     panel?: {

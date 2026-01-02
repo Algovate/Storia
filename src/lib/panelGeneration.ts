@@ -569,7 +569,7 @@ export async function processSinglePanel(
     } else if (finalStatus === "REJECTED") {
         uiErrorMessage = rejectionReason || "未通过一致性检测";
     } else {
-        uiErrorMessage = panel.errorMessage; // Keep the one set in catch block
+        uiErrorMessage = uiErrorMessage || panel.errorMessage || "生成出现未知错误";
     }
 
     // Update panel with final result

@@ -38,8 +38,8 @@ export async function handleQueuedPanelTask(task: AsyncTask) {
             },
         });
 
-        // Type assertion to include imageGenModel (added to schema)
-        const project = projectRaw as (typeof projectRaw & { imageGenModel?: string });
+        // Type assertion to include imageGenModel and skipConsistencyCheck (added to schema)
+        const project = projectRaw as (typeof projectRaw & { imageGenModel?: string; skipConsistencyCheck?: boolean });
 
         const panel = await prisma.panel.findUnique({
             where: { id: task.panelId },
@@ -73,15 +73,16 @@ export async function handleQueuedPanelTask(task: AsyncTask) {
         const comicMode = project.comicMode || "normal";
         const consistencyProfile = getConsistencyProfile(comicMode);
 
-        // Parse skipConsistencyCheck from task metadata
-        let skipConsistencyCheck = false;
+        // Parse skipConsistencyCheck from task metadata, defaulting to project-level setting
+        let skipConsistencyCheck = project.skipConsistencyCheck ?? true;
         if (task.metadata) {
             try {
                 const metadata = typeof task.metadata === 'string' ? JSON.parse(task.metadata) : task.metadata;
-                skipConsistencyCheck = metadata.skipConsistencyCheck === true;
-                console.log(`[panelQueue] Task ${task.id}: skipConsistencyCheck = ${skipConsistencyCheck}, metadata =`, metadata);
+                if (metadata.skipConsistencyCheck !== undefined) {
+                    skipConsistencyCheck = metadata.skipConsistencyCheck === true;
+                }
             } catch {
-                // Ignore parse error, default to false
+                // Ignore parse error
             }
         }
 
@@ -153,7 +154,7 @@ export async function handleQueuedPanelTask(task: AsyncTask) {
             select: { status: true }
         });
 
-        if (currentTask?.status === "CANCELLED") {
+        if ((currentTask?.status as string) === "CANCELLED") {
             console.log(`[panelQueue] Task ${task.id} was cancelled by user. Discarding result.`);
 
             // Reset panel to PENDING so it can be retried
@@ -204,10 +205,11 @@ export async function handleQueuedPanelTask(task: AsyncTask) {
             }
 
             return { taskId: task.id, status: "SUCCEEDED", updated: true };
-
         } else {
             // FAILED or REJECTED
             // For both cases, if we have an image URL, we should save it to the task so the user can see what was generated
+            // console.log(`[panelQueue] Task ${task.id} finished with status ${result.status}. Result Error: ${result.errorMessage}`);
+
             const isRejected = result.status === "REJECTED";
             const errorMessage = result.errorMessage || (isRejected ? "一致性检测未通过 (已拒绝)" : "生成失败");
 
@@ -233,13 +235,15 @@ export async function handleQueuedPanelTask(task: AsyncTask) {
 
             // Also update Panel status so UI reflects it if looking at panel directly
             // (processSinglePanel already updates the panel, but we emit event here)
-            emitPanelUpdate({
-                panelId: panel.id,
-                projectId: project.id,
-                status: result.status as PanelStatus, // Use actual status (REJECTED/FAILED)
-                errorMessage,
-                imageUrl: result.imageUrl // Emit image URL too
-            });
+            if (panel) {
+                emitPanelUpdate({
+                    panelId: panel.id,
+                    projectId: project.id,
+                    status: result.status as PanelStatus, // Use actual status (REJECTED/FAILED)
+                    errorMessage,
+                    imageUrl: result.imageUrl // Emit image URL too
+                });
+            }
 
             // Return as failed but processed
             return { taskId: task.id, status: "FAILED", error: errorMessage, updated: true };

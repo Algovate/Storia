@@ -128,6 +128,8 @@ export default function PanelsPage({ params }: PanelsPageProps) {
         setTaskLastUpdate,
     });
 
+    const skipConsistencyCheck = project?.skipConsistencyCheck ?? true;
+
     const {
         selectedPanelIds,
         setSelectedPanelIds,
@@ -137,12 +139,11 @@ export default function PanelsPage({ params }: PanelsPageProps) {
         batchProgress,
         setBatchProgress,
         handleBatchGenerate,
-        skipConsistencyCheck,
-        setSkipConsistencyCheck,
         handleTaskUpdate: onBatchTaskUpdate, // For WebSocket-based task completion
     } = useBatchOperations({
         projectId,
         project,
+        skipConsistencyCheck,
         panels,
         setPanels,
         setProject: setProject as unknown as React.Dispatch<unknown>,
@@ -162,6 +163,26 @@ export default function PanelsPage({ params }: PanelsPageProps) {
         toast,
         setTaskLastUpdate,
     });
+
+    const handleToggleSkipConsistencyCheck = useCallback(async () => {
+        if (!project) return;
+        const nextValue = !skipConsistencyCheck;
+
+        setProject(prev => prev ? { ...prev, skipConsistencyCheck: nextValue } : prev);
+
+        try {
+            const res = await fetch(`/api/projects/${projectId}`, {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ skipConsistencyCheck: nextValue }),
+            });
+            if (!res.ok) throw new Error("Failed to update project setting");
+        } catch (error) {
+            console.error("Failed to update skipConsistencyCheck:", error);
+            setProject(prev => prev ? { ...prev, skipConsistencyCheck } : prev);
+            toastRef.current.error("更新质量检测设置失败");
+        }
+    }, [project, projectId, skipConsistencyCheck]);
 
     // Derived state for UI
     const selectedVideoConfig = selectedPanel ? videoConfigs.get(selectedPanel.id) : undefined;
@@ -459,7 +480,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                         }}
                         onExport={handleExport}
                         skipConsistencyCheck={skipConsistencyCheck}
-                        onToggleSkipConsistencyCheck={() => setSkipConsistencyCheck(prev => !prev)}
+                        onToggleSkipConsistencyCheck={handleToggleSkipConsistencyCheck}
                     />
 
                     {/* Main content area */}

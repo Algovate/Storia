@@ -231,10 +231,10 @@ export const TaskItem = ({ task, onClick, onCancel }: { task: AsyncTask; onClick
                     </div>
                 )}
 
-                {/* Error / Result / Fallback */}
-                <span className="min-w-0 text-[10px] text-muted-foreground/80 truncate flex items-center gap-2 ml-auto">
+                {/* Error / Result */}
+                <span className="min-w-0 text-[10px] truncate flex items-center gap-2 ml-auto">
                     {task.error && (
-                        <span className="text-red-500 truncate" title={task.error}>
+                        <span className="text-red-500 truncate font-medium" title={task.error}>
                             {task.error}
                         </span>
                     )}
@@ -251,26 +251,15 @@ export const TaskItem = ({ task, onClick, onCancel }: { task: AsyncTask; onClick
                             onClick={(e) => e.stopPropagation()}
                         >
                             <resultAction.icon className="h-3 w-3" />
-                            {resultAction.label}
+                            {resultAction.isError && !task.error ? "查看已生成内容" : resultAction.label}
                         </a>
                     )}
-                    {!task.error && !resultAction && (task.panel?.action ? (
-                        <span title={task.panel.action} className="truncate max-w-[100px]">{task.panel.action}</span>
+                    {!task.error && !resultAction && !["PANEL_GENERATION", "IMAGE_GENERATION"].includes(task.type) && (task.panel?.action ? (
+                        <span title={task.panel.action} className="text-muted-foreground/80 truncate max-w-[100px]">{task.panel.action}</span>
                     ) : (
-                        "-"
+                        <span className="text-muted-foreground/40">-</span>
                     ))}
                 </span>
-
-                {/* Fallback for handled types that might have errors or results but we want to show them alongside the custom UI */}
-                {(task.type === "SFX_GENERATION" || task.type === "BGM_GENERATION" || task.type === "PANEL_GENERATION" || task.type === "IMAGE_GENERATION" || task.type === "AI_ANALYSIS") && (
-                    <span className="min-w-0 text-[10px] text-muted-foreground/80 truncate ml-auto mr-auto flex items-center gap-2">
-                        {task.error && !resultAction && (
-                            <span className="text-red-500 truncate" title={task.error}>
-                                {task.error}
-                            </span>
-                        )}
-                    </span>
-                )}
             </div>
 
             {/* Right Side: Actions & Time */}

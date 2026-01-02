@@ -131,23 +131,6 @@ export function ToolbarActions({
                         )}
                     </Button>
 
-                    {/* Skip Consistency Check Toggle */}
-                    <Button
-                        onClick={onToggleSkipConsistencyCheck}
-                        variant="ghost"
-                        size="sm"
-                        className={cn(
-                            "h-8 w-8 px-0 sm:w-auto sm:px-2.5 gap-1.5",
-                            skipConsistencyCheck
-                                ? "text-orange-600 hover:text-orange-700 hover:bg-orange-50"
-                                : "text-muted-foreground hover:text-foreground"
-                        )}
-                        title={skipConsistencyCheck ? "已跳过一致性检测（点击恢复）" : "跳过一致性检测"}
-                    >
-                        {skipConsistencyCheck ? <ShieldOff className="h-3.5 w-3.5" /> : <ShieldCheck className="h-3.5 w-3.5" />}
-                        <span className="hidden xl:inline text-xs">{skipConsistencyCheck ? "跳过检测" : "质量检测"}</span>
-                    </Button>
-
                     {/* AI Director */}
                     <Button
                         onClick={() => onSmartVideoAdjust()}

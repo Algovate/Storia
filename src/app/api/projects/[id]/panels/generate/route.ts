@@ -99,6 +99,9 @@ export async function POST(
             data: { status: "GENERATING" },
         });
 
+        const projectSkipConsistencyCheck = (project as typeof project & { skipConsistencyCheck?: boolean }).skipConsistencyCheck;
+        const resolvedSkipConsistencyCheck = skipConsistencyCheck ?? projectSkipConsistencyCheck ?? true;
+
         // Create tasks for each panel
         const taskResults = [];
         let createdCount = 0;
@@ -129,7 +132,7 @@ export async function POST(
                         metadata: JSON.stringify({
                             action: panel.action,
                             order: panel.order,
-                            skipConsistencyCheck: skipConsistencyCheck || false
+                            skipConsistencyCheck: resolvedSkipConsistencyCheck
                         })
                     }
                 });
