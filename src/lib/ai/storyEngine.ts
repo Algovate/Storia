@@ -69,7 +69,16 @@ export async function parseStory(
             "evidenceRefs": ["E3: 原文片段..."],
             "shotReason": "该分镜的叙事/视觉理由",
             "dialogue": "角色台词（可选，如果是角色对话）",
-            "narration": "旁白文本（可选，如果是旁白场景）"
+            "narration": "旁白文本（可选，如果是旁白场景）",
+            "charactersOnScreen": ["角色名1", "角色名2"],
+            "characterConstraints": {
+              "allowed": ["角色名1"],
+              "excluded": ["角色名3"]
+            },
+            "promptConstraints": {
+              "positive": "关键词1, 关键词2",
+              "negative": "关键词3, 关键词4"
+            }
           }
         ]
       }
@@ -88,15 +97,11 @@ export async function parseStory(
   6. **重要**：生成 dialogue 时，必须包含说话角色的名字，格式为 "角色名：台词內容"
   7. ${narrationInstruction}
   8. **来源追溯**：为每个场景/分镜提供 evidenceRefs（原文片段引用，可用 E1/E2 编号）与对应说明/理由
-  
-  **内容不足时的智能补充**：
-  如果故事内容较简短，可以适当补充：
-  - 环境描写镜头（空镜）
-  - 角色内心独白
-  - 过渡场景
-  - 角色反应镜头
-  
-  9. 只输出 JSON，不要其他解释`;
+  9. **角色与画面控制**：
+      - \`charactersOnScreen\`: 必须准确列出当前分镜实际出现的角色名字。
+      - \`characterConstraints\`: 可选。\`allowed\` 为白名单（仅允许这些角色），\`excluded\` 为黑名单（禁止这些角色）。
+      - \`promptConstraints\`: 可选。\`positive\` 为强制包含的画面关键词（如：特写, 逆光），\`negative\` 为强制排除的元素。
+  10. 只输出 JSON，不要其他解释`;
 
 
   const contents = buildContentArray(prompt);
