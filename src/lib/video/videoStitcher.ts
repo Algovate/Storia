@@ -156,7 +156,7 @@ function configureAudioOutput(
     // Case 1: Mix original video audio with additional audio (BGM/SFX)
     if (hasInputAudio && mixedAudioExists) {
         const mixedAudioIndex = validInputCount;
-        const finalFilter = `${filterComplexStr};[a_out][${mixedAudioIndex}:a]amix=inputs=2:duration=longest:dropout_transition=0[a_final]`;
+        const finalFilter = `${filterComplexStr};[a_out][${mixedAudioIndex}:a]amix=inputs=2:duration=first:dropout_transition=0[a_final]`;
 
         return {
             filterComplexStr: finalFilter,

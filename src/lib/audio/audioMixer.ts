@@ -172,7 +172,7 @@ function buildMixGraph(state: FilterState): string[] {
     // A. Voice Master
     if (state.voiceStreams.length > 0) {
         state.filterComplex.push(
-            `${state.voiceStreams.join('')}amix=inputs=${state.voiceStreams.length}:duration=longest:dropout_transition=0[voice_master_raw]`
+            `${state.voiceStreams.join('')}amix=inputs=${state.voiceStreams.length}:duration=first:dropout_transition=0[voice_master_raw]`
         );
 
         // Prepare sidechain source for ducking
@@ -188,7 +188,7 @@ function buildMixGraph(state: FilterState): string[] {
     // B. BGM Master & Ducking
     if (state.bgmStreams.length > 0) {
         state.filterComplex.push(
-            `${state.bgmStreams.join('')}amix=inputs=${state.bgmStreams.length}:duration=longest:dropout_transition=0[bgm_master]`
+            `${state.bgmStreams.join('')}amix=inputs=${state.bgmStreams.length}:duration=first:dropout_transition=0[bgm_master]`
         );
 
         if (state.voiceStreams.length > 0) {
@@ -204,7 +204,7 @@ function buildMixGraph(state: FilterState): string[] {
     // C. SFX Master
     if (state.sfxStreams.length > 0) {
         state.filterComplex.push(
-            `${state.sfxStreams.join('')}amix=inputs=${state.sfxStreams.length}:duration=longest:dropout_transition=0[sfx_master]`
+            `${state.sfxStreams.join('')}amix=inputs=${state.sfxStreams.length}:duration=first:dropout_transition=0[sfx_master]`
         );
         finalMixInputs.push(`[sfx_master]`);
     }
@@ -214,7 +214,7 @@ function buildMixGraph(state: FilterState): string[] {
         state.filterComplex.push(`${finalMixInputs[0]}anull[out]`);
     } else if (finalMixInputs.length > 1) {
         state.filterComplex.push(
-            `${finalMixInputs.join('')}amix=inputs=${finalMixInputs.length}:duration=longest:dropout_transition=0[out]`
+            `${finalMixInputs.join('')}amix=inputs=${finalMixInputs.length}:duration=first:dropout_transition=0[out]`
         );
     }
 

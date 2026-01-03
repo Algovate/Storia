@@ -123,9 +123,24 @@ export function buildDurationBudget(
         return { byPanelId, total: fixedTotal, fixedTotal };
     }
 
-    const minTotal = adjustable.reduce((sum, item) => sum + item.min, 0);
-    const maxTotal = adjustable.reduce((sum, item) => sum + item.max, 0);
+    let minTotal = adjustable.reduce((sum, item) => sum + item.min, 0);
+    let maxTotal = adjustable.reduce((sum, item) => sum + item.max, 0);
     const budget = targetDuration - fixedTotal;
+
+    // Relax bounds when the target falls outside constraints to avoid large drift.
+    if (budget < minTotal) {
+        adjustable.forEach(item => {
+            item.min = DEFAULT_MIN_DURATION;
+        });
+        minTotal = adjustable.reduce((sum, item) => sum + item.min, 0);
+        maxTotal = adjustable.reduce((sum, item) => sum + item.max, 0);
+    } else if (budget > maxTotal) {
+        adjustable.forEach(item => {
+            item.max = DEFAULT_MAX_DURATION;
+        });
+        minTotal = adjustable.reduce((sum, item) => sum + item.min, 0);
+        maxTotal = adjustable.reduce((sum, item) => sum + item.max, 0);
+    }
 
     if (budget <= minTotal) {
         adjustable.forEach(item => { item.duration = item.min; });
