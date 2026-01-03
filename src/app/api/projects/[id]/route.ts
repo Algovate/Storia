@@ -168,14 +168,61 @@ export async function PATCH(
                 : null;
         }
 
-        const project = await prisma.project.update({
+        await prisma.project.update({
             where: { id },
             data: dataToUpdate,
         });
 
+        const project = await prisma.project.findUnique({
+            where: { id },
+            include: {
+                story: {
+                    include: {
+                        scenes: {
+                            orderBy: { order: "asc" },
+                            include: {
+                                referenceImage: true,
+                                panels: {
+                                    select: {
+                                        id: true,
+                                        imageUrl: true,
+                                        action: true,
+                                        emotion: true,
+                                        cameraType: true,
+                                        dialogue: true,
+                                        narration: true,
+                                        shotReason: true,
+                                        evidenceRefs: true,
+                                        charactersOnScreen: true,
+                                    },
+                                    orderBy: { order: "asc" },
+                                },
+                            },
+                        },
+                    },
+                },
+                characters: {
+                    include: { referenceImage: true },
+                },
+                panels: {
+                    orderBy: { order: "asc" },
+                    include: {
+                        generations: {
+                            orderBy: { attemptNumber: "desc" },
+                        },
+                    },
+                },
+            },
+        });
+
+        if (!project) {
+            return notFoundResponse("Project");
+        }
+
         const { narratorVoiceConfig, videoGenerationConfig } = parseProjectConfigFields(project);
         return successResponse({
             ...project,
+            characters: transformCharacters(project.characters),
             narratorVoiceConfig,
             videoGenerationConfig,
         });
