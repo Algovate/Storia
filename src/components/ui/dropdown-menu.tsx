@@ -84,7 +84,9 @@ const DropdownMenuContent = React.forwardRef<
         <div
             ref={ref}
             className={cn(
-                "absolute z-50 mt-2 w-56 rounded-md border bg-popover p-1 text-popover-foreground shadow-md transition-all animate-in fade-in-80 bg-white dark:bg-zinc-950",
+                "absolute z-50 mt-1 w-56 rounded-md border bg-popover p-1 text-popover-foreground shadow-md bg-white dark:bg-zinc-950",
+                "transform-gpu transition-opacity duration-150 ease-out",
+                "opacity-100",
                 align === "end" && "right-0 origin-top-right",
                 align === "start" && "left-0 origin-top-left",
                 align === "center" && "left-1/2 -translate-x-1/2 origin-top",

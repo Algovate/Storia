@@ -325,9 +325,49 @@ export function useBatchOperations({
     }, [projectId, setTaskLastUpdate, waitForTask]);
 
 
+    // --- Generate End Frames ---
+    const generateEndFrames = useCallback(async (targetPanels: Panel[]) => {
+        let successCount = 0;
+        try {
+            // Call batch-end-frames endpoint
+            const res = await fetch(`/api/projects/${projectId}/panels/batch-end-frames`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+            });
+
+            if (res.ok) {
+                const data = await res.json();
+
+                if (data.taskIds && Array.isArray(data.taskIds)) {
+                    const promises = data.taskIds.map(async (taskId: string) => {
+                        try {
+                            const result = await waitForTask(taskId);
+                            if (result.status === "SUCCEEDED") successCount++;
+                        } finally {
+                            setBatchProgress(prev => ({ ...prev, current: prev.current + 1 }));
+                        }
+                    });
+                    await Promise.all(promises);
+                    toastRef.current.success(`已完成 ${successCount} 个结束帧生成任务`);
+                } else {
+                    if (setTaskLastUpdate) setTaskLastUpdate(Date.now());
+                    toastRef.current.success(`已提交 ${data.total || 0} 个结束帧生成任务`);
+                }
+
+            } else {
+                const errorData = await res.json().catch(() => ({ error: "批量生成结束帧失败" }));
+                toastRef.current.error(errorData.error || "批量生成结束帧失败");
+            }
+        } catch (error) {
+            console.error("Failed to batch generate end frames:", error);
+            toastRef.current.error("批量生成结束帧时出现错误");
+        }
+    }, [projectId, setTaskLastUpdate, waitForTask]);
+
+
     // --- Main Entry Point ---
 
-    const handleBatchGenerate = useCallback(async (type: 'image' | 'audio' | 'video' | 'sfx', mode: 'fill' | 'force') => {
+    const handleBatchGenerate = useCallback(async (type: 'image' | 'audio' | 'video' | 'sfx' | 'endframe', mode: 'fill' | 'force') => {
         let targetPanels: Panel[] = [];
 
         // Base scope
@@ -364,10 +404,26 @@ export function useBatchOperations({
                 const sfxCandidates = scope.filter(p => p.imageUrl);
                 targetPanels = sfxCandidates;
                 break;
+            case 'endframe':
+                // End frames: must have useEndFrame=true and imageUrl (start frame)
+                const endframeCandidates = scope.filter(p => p.useEndFrame && p.imageUrl);
+                if (mode === 'fill') {
+                    targetPanels = endframeCandidates.filter(p => !p.endImageUrl);
+                } else {
+                    targetPanels = endframeCandidates;
+                }
+                break;
         }
 
+        const typeNames: Record<string, string> = {
+            image: "图片",
+            audio: "配音",
+            video: "视频",
+            sfx: "音效",
+            endframe: "结束帧"
+        };
+
         if (targetPanels.length === 0) {
-            const typeNames = { image: "图片", audio: "配音", video: "视频", sfx: "音效" };
             const actionName = mode === 'fill' ? "生成" : "重新生成";
             toastRef.current.warning(`没有可${actionName}${typeNames[type]}的分镜`);
             return;
@@ -375,15 +431,10 @@ export function useBatchOperations({
 
         // Set state for batch operation
         setIsBatchOperating(true);
-        let progressType = "";
-        if (type === 'image') progressType = "图片";
-        if (type === 'audio') progressType = "配音";
-        if (type === 'video') progressType = "视频";
-        if (type === 'sfx') progressType = "音效";
+        const progressType = typeNames[type] || "";
 
         setBatchProgress({ current: 0, total: targetPanels.length, type: progressType, currentPanelOrder: 0 });
 
-        const typeNames = { image: "图片", audio: "配音", video: "视频", sfx: "音效" };
         toastRef.current.info(`开始${mode === 'fill' ? "" : "重新"}生成 ${targetPanels.length} 个分镜${typeNames[type]}...`);
 
         // Execute specific handler
@@ -400,13 +451,16 @@ export function useBatchOperations({
             case 'sfx':
                 await generateSfx(targetPanels);
                 break;
+            case 'endframe':
+                await generateEndFrames(targetPanels);
+                break;
         }
 
         // Cleanup
         setIsBatchOperating(false);
         setBatchProgress({ current: 0, total: 0, type: "", currentPanelOrder: 0 });
 
-    }, [isBatchMode, selectedPanelIds, panels, generateImages, generateVideos, generateAudio, generateSfx]);
+    }, [isBatchMode, selectedPanelIds, panels, generateImages, generateVideos, generateAudio, generateSfx, generateEndFrames]);
 
     return {
         // State

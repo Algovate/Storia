@@ -30,7 +30,7 @@ interface TopToolbarProps {
 
     // Actions
     onRetryRejected: () => void;
-    handleBatchGenerate: (type: 'image' | 'audio' | 'video' | 'sfx', mode: 'fill' | 'force') => void;
+    handleBatchGenerate: (type: 'image' | 'audio' | 'video' | 'sfx' | 'endframe', mode: 'fill' | 'force') => void;
     onSmartVideoAdjust: () => void;
     onDeleteSelected: () => void;
     onExport: (format: ExportFormat) => Promise<void>;

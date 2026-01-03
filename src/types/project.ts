@@ -242,6 +242,7 @@ export interface Panel {
     soundDesignSpec?: SoundDesignSpec | null; // JSON: SoundDesignSpec
 
     // ShotSpec Layer (PRD 0.8 - 生产指令)
+    useEndFrame?: boolean;                // AI recommendation: whether to use end frame
     endImageUrl?: string | null;      // End frame image URL (for keyframe constraint)
     motionPrompt?: string | null;     // AI-derived motion/action description
     negativePrompt?: string | null;   // Negative prompt for video generation

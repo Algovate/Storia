@@ -21,7 +21,10 @@ export default function RootLayout({
 }>) {
     return (
         <html lang="en" className={inter.variable} suppressHydrationWarning>
-            <body className="min-h-screen bg-background font-sans antialiased" suppressHydrationWarning>
+            <body
+                className={`${inter.className} min-h-screen bg-background font-sans antialiased`}
+                suppressHydrationWarning
+            >
                 <div className="relative flex min-h-screen flex-col">
                     {children}
                 </div>
