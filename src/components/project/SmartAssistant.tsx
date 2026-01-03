@@ -2,6 +2,8 @@
 
 import { Button, Textarea, Tabs, TabsContent, TabsList, TabsTrigger, Label } from "@/components/ui";
 import { Sparkles, Wand2, Loader2, X } from "lucide-react";
+import { STORY_GENRES, STORY_LENGTHS } from "@/lib/storyTemplates";
+import { cn } from "@/lib/utils";
 
 interface SmartAssistantProps {
     isOpen: boolean;
@@ -11,6 +13,10 @@ interface SmartAssistantProps {
     isGenerating: boolean;
     onGenerate: (type: "create" | "improve") => void;
     hasStoryText: boolean;
+    selectedGenre: string | null;
+    onGenreChange: (genre: string | null) => void;
+    selectedLength: string;
+    onLengthChange: (length: string) => void;
 }
 
 export function SmartAssistant({
@@ -21,6 +27,10 @@ export function SmartAssistant({
     isGenerating,
     onGenerate,
     hasStoryText,
+    selectedGenre,
+    onGenreChange,
+    selectedLength,
+    onLengthChange,
 }: SmartAssistantProps) {
     if (!isOpen) return null;
 
@@ -43,15 +53,64 @@ export function SmartAssistant({
                 </TabsList>
 
                 <TabsContent value="create" className="space-y-3 mt-3">
+                    {/* Genre Selector */}
                     <div className="space-y-2">
-                        <Label className="text-xs text-muted-foreground">简述你的想法</Label>
+                        <Label className="text-xs text-muted-foreground">故事类型</Label>
+                        <div className="grid grid-cols-3 gap-1.5">
+                            {STORY_GENRES.map((genre) => (
+                                <button
+                                    key={genre.id}
+                                    type="button"
+                                    onClick={() => onGenreChange(selectedGenre === genre.id ? null : genre.id)}
+                                    className={cn(
+                                        "flex flex-col items-center gap-0.5 p-2 rounded-lg text-center transition-all",
+                                        selectedGenre === genre.id
+                                            ? "bg-purple-500/20 border border-purple-500/50 text-purple-700 dark:text-purple-300"
+                                            : "bg-muted/50 hover:bg-muted border border-transparent"
+                                    )}
+                                >
+                                    <span className="text-base">{genre.emoji}</span>
+                                    <span className="text-[10px] font-medium">{genre.label}</span>
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+
+                    {/* Length Selector */}
+                    <div className="space-y-2">
+                        <Label className="text-xs text-muted-foreground">视频长度</Label>
+                        <div className="flex gap-1.5">
+                            {STORY_LENGTHS.map((len) => (
+                                <button
+                                    key={len.id}
+                                    type="button"
+                                    onClick={() => onLengthChange(len.id)}
+                                    className={cn(
+                                        "flex-1 px-2 py-1.5 rounded-md text-xs font-medium transition-all",
+                                        selectedLength === len.id
+                                            ? "bg-primary text-primary-foreground shadow-sm"
+                                            : "bg-muted/50 hover:bg-muted text-foreground"
+                                    )}
+                                >
+                                    {len.label}
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+
+                    {/* Prompt Input */}
+                    <div className="space-y-2">
+                        <Label className="text-xs text-muted-foreground">你的想法</Label>
                         <Textarea
-                            placeholder="例：赛博朋克风格的侦探故事，雨夜，霓虹灯..."
-                            className="h-24 text-sm resize-none bg-background/50 focus:bg-background transition-colors"
+                            placeholder={selectedGenre
+                                ? `描述你的${STORY_GENRES.find(g => g.id === selectedGenre)?.label || ""}故事...`
+                                : "例：赛博朋克风格的侦探故事，雨夜，霓虹灯..."}
+                            className="h-20 text-sm resize-none bg-background/50 focus:bg-background transition-colors"
                             value={prompt}
                             onChange={(e) => onPromptChange(e.target.value)}
                         />
                     </div>
+
                     <Button
                         className="w-full bg-purple-600 hover:bg-purple-700 text-white shadow-md shadow-purple-500/20"
                         size="sm"
@@ -93,4 +152,3 @@ export function SmartAssistant({
         </div>
     );
 }
-

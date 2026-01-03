@@ -9,6 +9,9 @@ interface StoryGenerationMetadata {
     type: "create" | "improve";
     prompt: string;
     currentText?: string;
+    genre?: string;
+    length?: string;
+    representationType?: string;
     result?: string;
 }
 
@@ -47,13 +50,14 @@ export async function handleStoryGenerationTask(task: AsyncTask) {
         });
 
         const metadata = JSON.parse(task.metadata || "{}") as StoryGenerationMetadata;
-        const { type, prompt, currentText } = metadata;
+        const { type, prompt, currentText, genre, length, representationType } = metadata;
 
         let result = "";
 
         if (type === "create") {
-            result = await generateStory(prompt);
+            result = await generateStory(prompt, { genre, length, representationType });
         } else if (type === "improve") {
+
             if (!currentText) throw new Error("Current text is required for improvement");
             result = await improveStory(currentText, prompt);
         } else {

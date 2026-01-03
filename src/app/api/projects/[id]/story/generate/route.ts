@@ -11,7 +11,7 @@ export async function POST(
         const projectId = await getProjectId(params);
 
         const body = await request.json();
-        const { type, prompt, currentText } = body;
+        const { type, prompt, currentText, genre, length } = body;
 
         if (!type || !["create", "improve"].includes(type)) {
             throw new Error("Invalid generation type. Must be 'create' or 'improve'.");
@@ -23,15 +23,29 @@ export async function POST(
             if (!prompt) throw new Error("Improvement instruction is required.");
         }
 
+        // Get project for representationType
+        const project = await prisma.project.findUnique({
+            where: { id: projectId },
+        });
+
         // Create Async Task
         const task = await prisma.asyncTask.create({
             data: {
                 projectId,
                 type: AsyncTaskType.STORY_GENERATION,
                 status: "PENDING",
-                metadata: JSON.stringify({ type, prompt, currentText }),
+                metadata: JSON.stringify({
+                    type,
+                    prompt,
+                    currentText,
+                    genre,
+                    length,
+                    representationType: (project as any)?.representationType
+                }),
+
             }
         });
+
 
         // Trigger worker (Fire and Forget)
         // We fetch the tasks endpoint to trigger processing immediately

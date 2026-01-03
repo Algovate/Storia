@@ -36,11 +36,16 @@ export function useStoryEditor({ projectId, initialText = "", onParseSuccess }: 
     const [smartPrompt, setSmartPrompt] = useState("");
     const [isGeneratingStory, setIsGeneratingStory] = useState(false);
 
+    // Genre and length state
+    const [selectedGenre, setSelectedGenre] = useState<string | null>(null);
+    const [selectedLength, setSelectedLength] = useState("standard");
+
     // Initialize async task waiter
     const { waitForTask } = useAsyncTaskWaiter<TaskUpdatePayload>({
         projectId,
         resolveResult: (payload) => payload,
     });
+
 
     const handleParse = useCallback(async () => {
         if (!storyText.trim() || storyText.length < 10) {
@@ -107,19 +112,30 @@ export function useStoryEditor({ projectId, initialText = "", onParseSuccess }: 
     }, [storyText, projectId, toast, onParseSuccess, waitForTask]);
 
     const handleSmartGenerate = useCallback(async (type: "create" | "improve") => {
-        if (!smartPrompt.trim()) return;
+        console.log("[handleSmartGenerate] called with:", { type, smartPrompt, selectedGenre, selectedLength });
+        if (!smartPrompt.trim()) {
+            console.log("[handleSmartGenerate] Empty prompt, returning early");
+            return;
+        }
 
         setIsGeneratingStory(true);
+        console.log("[handleSmartGenerate] setIsGeneratingStory(true)");
         try {
+            console.log("[handleSmartGenerate] Fetching /api/projects/${projectId}/story/generate");
             const res = await fetch(`/api/projects/${projectId}/story/generate`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
                     type,
                     prompt: smartPrompt,
-                    currentText: type === "improve" ? storyText : undefined
+                    currentText: type === "improve" ? storyText : undefined,
+                    genre: type === "create" ? selectedGenre : undefined,
+                    length: type === "create" ? selectedLength : undefined
                 }),
             });
+            console.log("[handleSmartGenerate] Response status:", res.status);
+
+
 
             const data = await res.json();
 
@@ -162,7 +178,7 @@ export function useStoryEditor({ projectId, initialText = "", onParseSuccess }: 
         } finally {
             setIsGeneratingStory(false);
         }
-    }, [smartPrompt, storyText, projectId, toast, waitForTask]);
+    }, [smartPrompt, storyText, projectId, toast, waitForTask, selectedGenre, selectedLength]);
 
     // Derived state
     const wordCount = storyText.length;
@@ -186,6 +202,10 @@ export function useStoryEditor({ projectId, initialText = "", onParseSuccess }: 
         smartPrompt,
         setSmartPrompt,
         isGeneratingStory,
+        selectedGenre,
+        setSelectedGenre,
+        selectedLength,
+        setSelectedLength,
         wordCount,
         recommendedMin,
         recommendedMax,

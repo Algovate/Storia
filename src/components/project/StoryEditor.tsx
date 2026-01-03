@@ -53,7 +53,12 @@ export function StoryEditor({ storyEditor, hasParsed }: StoryEditorProps) {
                 isGenerating={storyEditor.isGeneratingStory}
                 onGenerate={storyEditor.handleSmartGenerate}
                 hasStoryText={!!storyEditor.storyText.trim()}
+                selectedGenre={storyEditor.selectedGenre}
+                onGenreChange={storyEditor.setSelectedGenre}
+                selectedLength={storyEditor.selectedLength}
+                onLengthChange={storyEditor.setSelectedLength}
             />
+
         </div>
     );
 }

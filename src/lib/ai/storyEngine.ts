@@ -213,17 +213,19 @@ function buildPanelCountGuidance(targetDuration: number): string {
 
 
 
-export async function generateStory(prompt: string): Promise<string> {
-  const systemPrompt = `你是一个专业的创意写作助手。请根据用户的简单想法，创作一个引人入胜的短篇故事。
-    
-  用户想法：${prompt}
-  
-  要求：
-  1. 故事结构完整（起承转合）。
-  2. 描写生动，富有画面感（适合改编漫画）。
-  3. 篇幅适中（500-1000字）。
-  4. 包含生动的对话和具体的动作描写。
-  5. 直接输出故事内容，不要标题，不要其他解释。`;
+import { buildEnhancedPrompt } from "@/lib/storyTemplates";
+
+export interface StoryGenerationOptions {
+  genre?: string;
+  length?: string;
+  representationType?: string;
+}
+
+export async function generateStory(
+  prompt: string,
+  options?: StoryGenerationOptions
+): Promise<string> {
+  const { systemPrompt } = buildEnhancedPrompt(prompt, options);
 
   const contents = buildContentArray(systemPrompt);
 
@@ -248,6 +250,7 @@ export async function generateStory(prompt: string): Promise<string> {
 
   return text.trim();
 }
+
 
 export async function improveStory(
   currentText: string,
