@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback, use } from "react";
 import Link from "next/link";
-import { Button, useToast } from "@/components/ui";
+import { Button, useToast, ToastContainer } from "@/components/ui";
 
 import {
     UnifiedTimeline,
@@ -683,6 +683,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                     />
                 </main >
             </div >
+            <ToastContainer toasts={toast.toasts} onClose={toast.removeToast} />
         </div >
     );
 }
