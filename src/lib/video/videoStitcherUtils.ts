@@ -153,15 +153,16 @@ export async function prepareVideoInputs(
  * Check which video files have audio streams
  * Returns an array of booleans - one for each input indicating if it has audio
  */
-export async function checkVideoAudioPerInput(inputs: string[]): Promise<boolean[]> {
-    const results: boolean[] = [];
+export async function checkVideoAudioPerInput(
+    inputs: string[],
+    fallbackDurations: Array<number | null> = []
+): Promise<Array<{ hasAudio: boolean; duration: number | null }>> {
+    const results: Array<{ hasAudio: boolean; duration: number | null }> = [];
 
-    for (const inputPath of inputs) {
-        // Skip remote URLs for probing - assume they have audio
-        if (inputPath.startsWith('http://') || inputPath.startsWith('https://')) {
-            results.push(true); // Optimistic assumption for remote URLs
-            continue;
-        }
+    for (let index = 0; index < inputs.length; index += 1) {
+        const inputPath = inputs[index];
+        let hasAudio = false;
+        let duration: number | null = fallbackDurations[index] ?? null;
 
         try {
             const probeData = await new Promise<ffmpeg.FfprobeData>((resolve, reject) => {
@@ -171,11 +172,15 @@ export async function checkVideoAudioPerInput(inputs: string[]): Promise<boolean
                 });
             });
             const audioStream = probeData.streams.find(s => s.codec_type === 'audio');
-            results.push(!!audioStream);
+            hasAudio = !!audioStream;
+            if (probeData.format?.duration && Number.isFinite(probeData.format.duration)) {
+                duration = probeData.format.duration;
+            }
         } catch (e) {
             console.warn(`[Stitch] Failed to probe audio for ${inputPath}:`, e);
-            results.push(false); // Assume no audio if probe fails
         }
+
+        results.push({ hasAudio, duration });
     }
     return results;
 }
@@ -185,7 +190,7 @@ export async function checkVideoAudioPerInput(inputs: string[]): Promise<boolean
  */
 export async function checkVideoAudio(inputs: string[]): Promise<boolean> {
     const perInputAudio = await checkVideoAudioPerInput(inputs);
-    return perInputAudio.some(hasAudio => hasAudio);
+    return perInputAudio.some(item => item.hasAudio);
 }
 
 /**
@@ -202,4 +207,3 @@ export function cleanupTempFiles(files: string[]): void {
         }
     });
 }
-

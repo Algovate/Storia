@@ -37,6 +37,7 @@ const updateProjectSchema = z.object({
     globalNegativePrompt: z.string().optional(), // Negative prompt
     skipConsistencyCheck: z.boolean().optional(), // Project-level quality check toggle
     targetDuration: z.number().min(30).max(600).optional(), // Target video duration in seconds
+    audioDirectorAutoGenerateBgm: z.boolean().optional(), // Auto-generate BGM after audio director analysis
     narratorVoiceConfig: voiceConfigSchema.optional(), // Project narrator voice config
     narrationPreference: z.enum(["auto", "low", "none"]).optional(),
     videoGenerationConfig: videoGenerationConfigSchema.optional(), // Project video config
@@ -45,6 +46,7 @@ const updateProjectSchema = z.object({
 function parseProjectConfigFields(project: unknown) {
     let narratorVoiceConfig = null;
     let videoGenerationConfig = null;
+    let audioDirectorPlan = null;
 
     const projectWithNarrator = project as { narratorVoiceConfig?: string | null };
     if (projectWithNarrator.narratorVoiceConfig) {
@@ -72,7 +74,20 @@ function parseProjectConfigFields(project: unknown) {
         }
     }
 
-    return { narratorVoiceConfig, videoGenerationConfig };
+    const projectWithAudioDirector = project as { audioDirectorPlan?: string | null };
+    if (projectWithAudioDirector.audioDirectorPlan) {
+        if (typeof projectWithAudioDirector.audioDirectorPlan === "string") {
+            try {
+                audioDirectorPlan = JSON.parse(projectWithAudioDirector.audioDirectorPlan);
+            } catch {
+                console.warn("Failed to parse audioDirectorPlan");
+            }
+        } else {
+            audioDirectorPlan = projectWithAudioDirector.audioDirectorPlan;
+        }
+    }
+
+    return { narratorVoiceConfig, videoGenerationConfig, audioDirectorPlan };
 }
 
 // GET /api/projects/[id] - Get project details
@@ -129,13 +144,14 @@ export async function GET(
             return notFoundResponse("Project");
         }
 
-        const { narratorVoiceConfig, videoGenerationConfig } = parseProjectConfigFields(project);
+        const { narratorVoiceConfig, videoGenerationConfig, audioDirectorPlan } = parseProjectConfigFields(project);
 
         const transformedProject = {
             ...project,
             characters: transformCharacters(project.characters),
             narratorVoiceConfig,
             videoGenerationConfig,
+            audioDirectorPlan,
         };
 
         return successResponse(transformedProject);
@@ -220,12 +236,13 @@ export async function PATCH(
             return notFoundResponse("Project");
         }
 
-        const { narratorVoiceConfig, videoGenerationConfig } = parseProjectConfigFields(project);
+        const { narratorVoiceConfig, videoGenerationConfig, audioDirectorPlan } = parseProjectConfigFields(project);
         return successResponse({
             ...project,
             characters: transformCharacters(project.characters),
             narratorVoiceConfig,
             videoGenerationConfig,
+            audioDirectorPlan,
         });
     } catch (error) {
         return handleApiError(error, "update project");

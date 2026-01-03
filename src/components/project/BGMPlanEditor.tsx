@@ -119,7 +119,7 @@ export function BGMPlanEditor({
                 <div className="text-xs text-muted-foreground text-center py-4 bg-muted/20 rounded-lg flex flex-col items-center gap-2">
                     <Music className="h-5 w-5 text-primary" />
                     <span>使用项目级背景音乐</span>
-                    <span className="text-[10px]">在工具栏 BGM 按钮配置</span>
+                    <span className="text-[10px]">在智能导演（仅音频）生成分段计划</span>
                 </div>
             ) : action === 'silence' ? (
                 <div className="text-xs text-muted-foreground text-center py-4 bg-muted/20 rounded-lg">

@@ -1,59 +1,18 @@
 "use client";
 
-import { useState, useMemo } from "react";
 import { Button, Card, CardContent } from "@/components/ui";
 import { CheckCircle2, XCircle, Loader2, Wand2, Filter, Target } from "lucide-react";
-import type { Panel, SoundDesignSpec } from "@/types/project";
+import type { Panel } from "@/types/project";
+import type { AudioDirectorPlan } from "@/types/audioDirectorPlan";
 import { getBgmMoodFromPanel } from "@/lib/soundDesign";
 
 import { ConfigSummaryBar } from "./smart-config/ConfigSummaryBar";
 import { ConfigPanelCard } from "./smart-config/ConfigPanelCard";
+import { AudioPlanSection } from "./smart-config/AudioPlanSection";
+import { useSmartVideoConfig, type VideoDirectorConfig } from "@/hooks/useSmartVideoConfig";
 
-export interface VideoDirectorConfig {
-    panelId: string;
-    duration: number;
-    cameraMotion: string;
-    cameraAngle?: string | null;
-    transitionType: string;
-    rhythmTag?: string | null;
-    timelineConfig?: {
-        timelineStart?: number;
-        subtitleInTime?: number;
-        subtitleOutTime?: number;
-    };
-    voiceConfig?: {
-        voiceId: string;
-        timbre?: 'light' | 'thick';
-        speed?: 'slow' | 'normal' | 'fast';
-        emotionVariation?: boolean;
-        speechHabits?: string;
-    };
-    narration?: {
-        voiceConfig?: {
-            voiceId: string;
-            timbre?: 'light' | 'thick';
-            speed?: 'slow' | 'normal' | 'fast';
-            emotionVariation?: boolean;
-            speechHabits?: string;
-        };
-        emotionOverride?: string;
-        volume?: number;
-    };
-    volumeBalance?: {
-        voiceVolume: number;
-        bgmVolume: number;
-        sfxVolume: number;
-    };
-    bgmMood: string;
-    soundDesign?: SoundDesignSpec;
-    bgmNarrationAdjustment?: {
-        volumeReduction?: number;
-        fadeOutBeforeNarration?: boolean;
-        fadeInAfterNarration?: boolean;
-    };
-    useEndFrame?: boolean;
-    reasoning: string;
-}
+// Re-export the type for backward compatibility
+export type { VideoDirectorConfig } from "@/hooks/useSmartVideoConfig";
 
 interface SmartVideoConfigDialogProps {
     isOpen: boolean;
@@ -63,6 +22,8 @@ interface SmartVideoConfigDialogProps {
     onApply: (selectedPanelIds: Set<string>) => Promise<void>;
     isApplying?: boolean;
     targetDuration?: number | null;
+    projectId?: string;
+    audioDirectorPlan?: AudioDirectorPlan | string | null;
 }
 
 export function SmartVideoConfigDialog({
@@ -73,87 +34,34 @@ export function SmartVideoConfigDialog({
     onApply,
     isApplying = false,
     targetDuration = null,
+    projectId,
+    audioDirectorPlan,
 }: SmartVideoConfigDialogProps) {
-    const [selectedPanelIds, setSelectedPanelIds] = useState<Set<string>>(
-        new Set(configs.map(c => c.panelId))
-    );
-    const [filterMode, setFilterMode] = useState<"all" | "changes" | "endFrame">("all");
+    const {
+        selectedPanelIds,
+        filterMode,
+        setFilterMode,
+        isApplyingAudioPlan,
+        isGeneratingAudioBgm,
+        panelMap,
+        audioSegments,
+        stats,
+        filteredConfigs,
+        handleTogglePanel,
+        handleSelectAll,
+        handleSelectChanges,
+        handleSelectEndFrame,
+        handleDeselectAll,
+        handleApplyAudioPlan,
+        handleGenerateAudioBgm,
+    } = useSmartVideoConfig({
+        panels,
+        configs,
+        audioDirectorPlan,
+        projectId,
+    });
 
-    const panelMap = useMemo(() => new Map(panels.map(p => [p.id, p])), [panels]);
-
-    // Calculate statistics
-    const stats = useMemo(() => {
-        let changedCount = 0;
-        let endFrameCount = 0;
-        const changedIds = new Set<string>();
-        const endFrameIds = new Set<string>();
-        let currentTotalDuration = 0;
-        let recommendedTotalDuration = 0;
-
-
-        configs.forEach(config => {
-            const panel = panelMap.get(config.panelId);
-            if (!panel) return;
-
-            const currentBgmMood = getBgmMoodFromPanel(panel);
-            const configBgmMood = config.soundDesign?.bgm?.mood || config.bgmMood;
-            const currentConfig = {
-                duration: panel.videoDuration || 5,
-                cameraMotion: panel.cameraMotion || "static",
-                transitionType: panel.transitionType || "cut",
-            };
-            currentTotalDuration += currentConfig.duration;
-            recommendedTotalDuration += config.duration;
-
-            const hasChanges = Math.abs(currentConfig.duration - config.duration) > 0.5 ||
-                currentConfig.cameraMotion !== config.cameraMotion ||
-                currentConfig.transitionType !== config.transitionType ||
-                currentBgmMood !== configBgmMood;
-
-            if (hasChanges) {
-                changedCount++;
-                changedIds.add(config.panelId);
-            }
-
-            if (config.useEndFrame) {
-                endFrameCount++;
-                endFrameIds.add(config.panelId);
-            }
-        });
-
-        return { changedCount, endFrameCount, changedIds, endFrameIds, currentTotalDuration, recommendedTotalDuration };
-    }, [configs, panelMap]);
-
-    // Filter configs based on mode
-    const filteredConfigs = useMemo(() => {
-        if (filterMode === "changes") {
-            return configs.filter(c => stats.changedIds.has(c.panelId));
-        }
-        if (filterMode === "endFrame") {
-            return configs.filter(c => stats.endFrameIds.has(c.panelId));
-        }
-        return configs;
-    }, [configs, filterMode, stats]);
-
-    // Early return must be after all hooks
     if (!isOpen) return null;
-
-    const handleTogglePanel = (panelId: string) => {
-        setSelectedPanelIds(prev => {
-            const next = new Set(prev);
-            if (next.has(panelId)) {
-                next.delete(panelId);
-            } else {
-                next.add(panelId);
-            }
-            return next;
-        });
-    };
-
-    const handleSelectAll = () => setSelectedPanelIds(new Set(configs.map(c => c.panelId)));
-    const handleSelectChanges = () => setSelectedPanelIds(new Set(stats.changedIds));
-    const handleSelectEndFrame = () => setSelectedPanelIds(new Set(stats.endFrameIds));
-    const handleDeselectAll = () => setSelectedPanelIds(new Set());
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
@@ -178,6 +86,16 @@ export function SmartVideoConfigDialog({
                         currentTotalDuration={stats.currentTotalDuration}
                         recommendedTotalDuration={stats.recommendedTotalDuration}
                         targetDuration={targetDuration}
+                    />
+
+                    {/* Audio Plan Summary */}
+                    <AudioPlanSection
+                        audioSegments={audioSegments}
+                        panelMap={panelMap}
+                        isApplyingAudioPlan={isApplyingAudioPlan}
+                        isGeneratingAudioBgm={isGeneratingAudioBgm}
+                        onApplyAudioPlan={handleApplyAudioPlan}
+                        onGenerateAudioBgm={handleGenerateAudioBgm}
                     />
 
                     {/* Filter & Selection Controls */}

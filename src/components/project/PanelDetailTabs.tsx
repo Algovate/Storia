@@ -40,7 +40,7 @@ interface PanelDetailTabsProps {
     };
     onVideoConfigChange?: (field: string, value: string | number | boolean) => void;
     // Smart video adjust
-    onSmartVideoAdjust?: (scope?: "audio" | "video" | "all") => Promise<void>;
+    onSmartVideoAdjust?: (scope?: "all" | "video" | "audio") => Promise<void>;
     onGenerateEndFrame?: () => void;
     onStartFrameChange?: (url: string | null) => void;
     isAnalyzingVideo?: boolean;

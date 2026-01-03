@@ -18,6 +18,7 @@ export interface SettingsFormState {
     narrationPreference: "auto" | "low" | "none";
     imageGenModel: string;
     skipConsistencyCheck: boolean;
+    audioDirectorAutoGenerateBgm: boolean;
 }
 
 const defaultFormState: SettingsFormState = {
@@ -33,6 +34,7 @@ const defaultFormState: SettingsFormState = {
     narrationPreference: "auto",
     imageGenModel: "gemini",
     skipConsistencyCheck: true,
+    audioDirectorAutoGenerateBgm: true,
 };
 
 export function useProjectSettings(projectId: string) {
@@ -68,6 +70,7 @@ export function useProjectSettings(projectId: string) {
                         ? data.narrationPreference : "auto",
                     imageGenModel: data.imageGenModel || "gemini",
                     skipConsistencyCheck: data.skipConsistencyCheck ?? true,
+                    audioDirectorAutoGenerateBgm: data.audioDirectorAutoGenerateBgm ?? true,
                 };
 
                 setFormState(values);
@@ -113,6 +116,7 @@ export function useProjectSettings(projectId: string) {
                     narrationPreference: formState.narrationPreference,
                     videoGenerationConfig: { enableModelAudio: formState.enableModelAudio },
                     skipConsistencyCheck: formState.skipConsistencyCheck,
+                    audioDirectorAutoGenerateBgm: formState.audioDirectorAutoGenerateBgm,
                 }),
             });
 

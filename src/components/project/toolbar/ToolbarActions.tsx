@@ -1,21 +1,19 @@
 
 import { Button, Separator, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui";
-import { ProjectBGMButton } from "@/components/project/bgm";
 import { BatchGenerateDropdown } from "./BatchGenerateDropdown";
 import {
     Loader2, Wand2, Image as ImageIcon, ImagePlus,
     Video, RotateCcw,
     CheckSquare, Square, Trash2 as TrashIcon,
-    Volume2, Mic, Download, ChevronDown,
+    Volume2, Mic, Download, ChevronDown, ClipboardList,
     FileArchive, FileVideo, FileAudio, Globe
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import type { Project, BatchProgress, Panel } from "@/types/project";
+import type { BatchProgress, Panel } from "@/types/project";
 import { EXPORT_FORMATS, type ExportFormat } from "@/lib/constants";
 import { useButtonStates } from "@/hooks/panels";
 
 export interface ToolbarActionsProps {
-    project: Project | null;
     panelsCount: number;
     panels?: Panel[]; // Add panels for availability checks
 
@@ -37,7 +35,8 @@ export interface ToolbarActionsProps {
     onToggleBatchMode: () => void;
     onSelectAll: () => void;
     handleBatchGenerate: (type: 'image' | 'audio' | 'video' | 'sfx' | 'endframe', mode: 'fill' | 'force') => void;
-    onSmartVideoAdjust: () => void;
+    onSmartVideoAdjust: (scope?: "all" | "video" | "audio") => void;
+    onOpenPlan: () => void;
     onRetryRejected: () => void;
     onDeleteSelected: () => void;
     onExport: (format: ExportFormat) => Promise<void>;
@@ -45,7 +44,6 @@ export interface ToolbarActionsProps {
 }
 
 export function ToolbarActions({
-    project,
     panelsCount,
     panels = [],
     isGenerating,
@@ -62,6 +60,7 @@ export function ToolbarActions({
     onSelectAll,
     handleBatchGenerate,
     onSmartVideoAdjust,
+    onOpenPlan,
     onRetryRejected,
     onDeleteSelected,
     onExport,
@@ -158,10 +157,6 @@ export function ToolbarActions({
             {/* Group 2: Generation Tools */}
             {panelsCount > 0 && (
                 <div className="flex items-center gap-1">
-                    {project && (
-                        <ProjectBGMButton projectId={project.id} />
-                    )}
-
                     <div className="flex items-center bg-muted/30 rounded-md p-0.5 gap-0.5 border border-transparent hover:border-border/40 transition-colors">
                         {/* Image */}
                         <BatchGenerateDropdown
@@ -226,16 +221,43 @@ export function ToolbarActions({
                     </div>
 
                     {/* AI Director */}
+                    <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                            <Button
+                                disabled={buttonStates.director.disabled}
+                                variant="ghost"
+                                size="sm"
+                                className="h-8 w-8 px-0 sm:w-auto sm:px-2.5 gap-1.5 text-muted-foreground hover:text-primary hover:bg-primary/5"
+                                title={buttonStates.director.reason || "智能导演：视频与音频的统一规划"}
+                            >
+                                {isAnalyzingVideo ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Wand2 className="h-3.5 w-3.5" />}
+                                <span className="hidden lg:inline text-xs">智能导演</span>
+                                <ChevronDown className="h-3 w-3 text-muted-foreground/70 hidden lg:inline" />
+                            </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="min-w-[160px]">
+                            <DropdownMenuItem onClick={() => onSmartVideoAdjust("all")}>
+                                全部（画面 + 音频）
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => onSmartVideoAdjust("video")}>
+                                仅画面（镜头/时长/转场）
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => onSmartVideoAdjust("audio")}>
+                                仅音频（配音/配乐/音效）
+                            </DropdownMenuItem>
+                        </DropdownMenuContent>
+                    </DropdownMenu>
+
                     <Button
-                        onClick={() => onSmartVideoAdjust()}
+                        onClick={onOpenPlan}
                         disabled={buttonStates.director.disabled}
                         variant="ghost"
                         size="sm"
                         className="h-8 w-8 px-0 sm:w-auto sm:px-2.5 gap-1.5 text-muted-foreground hover:text-primary hover:bg-primary/5"
-                        title={buttonStates.director.reason || "智能导演：自动调整视频参数"}
+                        title={buttonStates.director.reason || "查看导演计划"}
                     >
-                        {isAnalyzingVideo ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Wand2 className="h-3.5 w-3.5" />}
-                        <span className="hidden lg:inline text-xs">智能导演</span>
+                        <ClipboardList className="h-3.5 w-3.5" />
+                        <span className="hidden lg:inline text-xs">计划</span>
                     </Button>
                 </div>
             )}

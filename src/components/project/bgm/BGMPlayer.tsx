@@ -1,8 +1,9 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
-import { Button } from "@/components/ui";
-import { Play, Pause, Volume2 } from "lucide-react";
+import { Play, Pause, Volume2, VolumeX } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { Slider } from "@/components/ui/slider";
 
 interface BGMPlayerProps {
     audioUrl: string;
@@ -46,7 +47,8 @@ export function BGMPlayer({
         }
     };
 
-    const handleVolumeChange = (newVolume: number) => {
+    const handleVolumeChange = (values: number[]) => {
+        const newVolume = values[0];
         if (onVolumeChange) {
             onVolumeChange(newVolume);
         }
@@ -65,30 +67,62 @@ export function BGMPlayer({
         return () => audio.removeEventListener('ended', handleEnded);
     }, [audioUrl]);
 
+    const isMuted = volume === 0;
+
     return (
-        <div className="p-4 bg-muted/50 rounded-lg space-y-3">
+        <div className="relative overflow-hidden rounded-xl bg-gradient-to-br from-muted/80 to-muted/40 p-4 backdrop-blur-sm border border-border/50">
             <audio ref={audioRef} src={audioUrl} preload="metadata" />
 
-            <div className="flex items-center gap-3">
-                <Button
-                    variant="outline"
-                    size="icon"
-                    onClick={togglePlay}
-                    className="h-10 w-10 shrink-0"
-                >
-                    {isPlaying ? (
-                        <Pause className="h-5 w-5" />
-                    ) : (
-                        <Play className="h-5 w-5" />
-                    )}
-                </Button>
+            {/* Decorative waveform background */}
+            <div className="absolute inset-0 opacity-[0.03] pointer-events-none overflow-hidden">
+                <div className="absolute bottom-0 left-0 right-0 h-16 flex items-end justify-around gap-0.5 px-4">
+                    {[...Array(32)].map((_, i) => (
+                        <div
+                            key={i}
+                            className={cn(
+                                "w-1 bg-foreground rounded-t-full transition-all duration-300",
+                                isPlaying && "animate-pulse"
+                            )}
+                            style={{
+                                height: `${20 + Math.sin(i * 0.5) * 15 + Math.random() * 20}%`,
+                                animationDelay: `${i * 50}ms`
+                            }}
+                        />
+                    ))}
+                </div>
+            </div>
 
+            <div className="relative flex items-center gap-4">
+                {/* Play Button */}
+                <button
+                    onClick={togglePlay}
+                    className={cn(
+                        "relative flex-shrink-0 w-12 h-12 rounded-full flex items-center justify-center",
+                        "bg-gradient-to-br from-primary to-primary/80 text-primary-foreground",
+                        "shadow-lg shadow-primary/25 hover:shadow-xl hover:shadow-primary/30",
+                        "hover:scale-105 active:scale-95",
+                        "transition-all duration-200 ease-out",
+                        "focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                    )}
+                >
+                    {/* Pulse ring when playing */}
+                    {isPlaying && (
+                        <span className="absolute inset-0 rounded-full bg-primary/20 animate-ping" />
+                    )}
+                    {isPlaying ? (
+                        <Pause className="h-5 w-5 relative z-10" />
+                    ) : (
+                        <Play className="h-5 w-5 relative z-10 ml-0.5" />
+                    )}
+                </button>
+
+                {/* Title and Subtitle */}
                 <div className="flex-1 min-w-0">
-                    <div className="text-sm font-medium truncate">
+                    <div className="text-sm font-semibold truncate">
                         {title}
                     </div>
                     {subtitle && (
-                        <div className="text-xs text-muted-foreground truncate">
+                        <div className="text-xs text-muted-foreground truncate mt-0.5">
                             {subtitle}
                         </div>
                     )}
@@ -97,18 +131,27 @@ export function BGMPlayer({
 
             {/* Volume Control */}
             {onVolumeChange && (
-                <div className="flex items-center gap-2">
-                    <Volume2 className="h-4 w-4 text-muted-foreground" />
-                    <input
-                        type="range"
-                        min="0"
-                        max="1"
-                        step="0.05"
-                        value={volume}
-                        onChange={(e) => handleVolumeChange(parseFloat(e.target.value))}
-                        className="flex-1 h-2 bg-muted rounded-full appearance-none cursor-pointer"
+                <div className="relative flex items-center gap-3 mt-4 pt-3 border-t border-border/50">
+                    <button
+                        onClick={() => handleVolumeChange([isMuted ? 0.3 : 0])}
+                        className="text-muted-foreground hover:text-foreground transition-colors"
+                        title={isMuted ? "取消静音" : "静音"}
+                    >
+                        {isMuted ? (
+                            <VolumeX className="h-4 w-4" />
+                        ) : (
+                            <Volume2 className="h-4 w-4" />
+                        )}
+                    </button>
+                    <Slider
+                        min={0}
+                        max={1}
+                        step={0.05}
+                        value={[volume]}
+                        onValueChange={handleVolumeChange}
+                        className="flex-1"
                     />
-                    <span className="text-xs text-muted-foreground w-8 text-right">
+                    <span className="text-xs text-muted-foreground font-medium tabular-nums w-9 text-right">
                         {Math.round(volume * 100)}%
                     </span>
                 </div>

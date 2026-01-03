@@ -11,6 +11,7 @@ import {
     SmartVideoConfigDialog,
     TopToolbar,
 } from "@/components/project";
+import { PlanDrawer } from "@/components/project/PlanDrawer";
 import { TaskQueuePanel } from "@/components/project/TaskQueuePanel";
 import { ChevronLeft, Loader2, LayoutGrid } from "lucide-react";
 
@@ -44,6 +45,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
     const [previewImageUrl, setPreviewImageUrl] = useState<string | null>(null);
     const [taskLastUpdate, setTaskLastUpdate] = useState<number>(0);
     const [isDetailPanelOpen, setIsDetailPanelOpen] = useState(true);
+    const [isPlanDrawerOpen, setIsPlanDrawerOpen] = useState(false);
 
     // Refs
     const toast = useToast();
@@ -464,6 +466,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                         onRetryRejected={handleRetryRejectedPanels}
                         handleBatchGenerate={handleBatchGenerate}
                         onSmartVideoAdjust={handleSmartVideoAdjust}
+                        onOpenPlan={() => setIsPlanDrawerOpen(true)}
                         onDeleteSelected={async () => {
                             if (!confirm(`确定要删除 ${selectedPanelIds.size} 个分镜吗？此操作无法撤销。`)) return;
                             try {
@@ -573,6 +576,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                         onReorder={handleReorderPanels}
                                         isBatchMode={isBatchMode}
                                         selectedPanelIds={selectedPanelIds}
+                                        audioDirectorPlan={project?.audioDirectorPlan}
                                         onToggleSelect={(panelId) => {
                                             setSelectedPanelIds((prev) => {
                                                 const newSet = new Set(prev);
@@ -680,6 +684,25 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                         targetDuration={project?.targetDuration ?? null}
                         onApply={handleApplyVideoConfigs}
                         isApplying={isApplyingVideoConfigs}
+                        projectId={projectId}
+                        audioDirectorPlan={project?.audioDirectorPlan}
+                    />
+                    <PlanDrawer
+                        isOpen={isPlanDrawerOpen}
+                        onClose={() => setIsPlanDrawerOpen(false)}
+                        projectId={projectId}
+                        project={project}
+                        panels={panels}
+                        currentTotalDuration={currentTotalDuration}
+                        targetDuration={targetDuration}
+                        onJumpToPanel={(panelId) => {
+                            const index = panels.findIndex(panel => panel.id === panelId);
+                            if (index >= 0) {
+                                setSelectedPanelIndex(index);
+                                setIsDetailPanelOpen(true);
+                                setIsPlanDrawerOpen(false);
+                            }
+                        }}
                     />
                 </main >
             </div >

@@ -98,7 +98,7 @@ export function useButtonStates({
         const director: ButtonState = (() => {
             if (globalReason) return { disabled: true, reason: globalReason };
             if (batchSelectionRequired) return { disabled: true, reason: "批量模式：请先选择分镜" };
-            if (isAnalyzingVideo) return { disabled: true, reason: "正在智能分析视频...", loading: true };
+            if (isAnalyzingVideo) return { disabled: true, reason: "正在智能分析...", loading: true };
             return { disabled: false };
         })();
 

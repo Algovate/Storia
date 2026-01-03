@@ -31,7 +31,8 @@ interface TopToolbarProps {
     // Actions
     onRetryRejected: () => void;
     handleBatchGenerate: (type: 'image' | 'audio' | 'video' | 'sfx' | 'endframe', mode: 'fill' | 'force') => void;
-    onSmartVideoAdjust: () => void;
+    onSmartVideoAdjust: (scope?: "all" | "video" | "audio") => void;
+    onOpenPlan: () => void;
     onDeleteSelected: () => void;
     onExport: (format: ExportFormat) => Promise<void>;
 
@@ -58,6 +59,7 @@ export function TopToolbar({
     onRetryRejected,
     handleBatchGenerate,
     onSmartVideoAdjust,
+    onOpenPlan,
     onDeleteSelected,
     onExport,
 }: TopToolbarProps) {
@@ -94,7 +96,6 @@ export function TopToolbar({
                 {/* RIGHT: Actions Toolbar */}
                 <div className="flex items-center gap-3">
                     <ToolbarActions
-                        project={project}
                         panelsCount={panels.length}
                         panels={panels}
                         isGenerating={isGenerating}
@@ -111,6 +112,7 @@ export function TopToolbar({
                         onSelectAll={onSelectAll}
                         handleBatchGenerate={handleBatchGenerate}
                         onSmartVideoAdjust={onSmartVideoAdjust}
+                        onOpenPlan={onOpenPlan}
                         onRetryRejected={onRetryRejected}
                         onDeleteSelected={onDeleteSelected}
                         onExport={onExport}

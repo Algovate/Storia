@@ -28,13 +28,23 @@ export async function POST(
     const body = await request.json();
     const { format = "webtoon", width = 1024, height = 1024 } = body;
 
+    const panelWhere = format === "video-full"
+      ? {
+          OR: [
+            { imageUrl: { not: null } },
+            { videoUrl: { not: null } },
+            { aiVideoUrl: { not: null } },
+          ],
+        }
+      : { imageUrl: { not: null } };
+
     // Get project with panels (include sound design spec)
     const project = await prisma.project.findUnique({
       where: { id: projectId },
       include: {
         story: true,
         panels: {
-          where: { imageUrl: { not: null } },
+          where: panelWhere,
           orderBy: { order: "asc" },
           select: {
             id: true,
@@ -99,8 +109,8 @@ export async function POST(
     switch (format) {
       case "video-full": {
         // Extract video URLs in order with panel info
-        const panelsWithVideo = project.panels.filter((p) => p.videoUrl);
-        const movieUrls = panelsWithVideo.map((p) => p.videoUrl as string);
+        const panelsWithVideo = project.panels.filter((p) => p.videoUrl || p.aiVideoUrl);
+        const movieUrls = panelsWithVideo.map((p) => (p.videoUrl ?? p.aiVideoUrl) as string);
 
         if (movieUrls.length === 0) {
           return badRequestResponse("没有可拼接的视频文件");

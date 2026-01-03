@@ -1,5 +1,6 @@
 import { ProjectStatus, PanelStatus } from "@prisma/client";
 import type { RepresentationType } from "@/lib/styleProfiles";
+import type { AudioDirectorPlan } from "@/types/audioDirectorPlan";
 
 export interface Project {
     id: string;
@@ -21,6 +22,8 @@ export interface Project {
     skipConsistencyCheck?: boolean; // Project-level quality check toggle (true = skip)
     fullMovieUrl?: string | null; // Pre-generated full movie
     bgmConfig?: ProjectBGMConfig | null; // Project-level BGM configuration
+    audioDirectorPlan?: AudioDirectorPlan | null; // Project-level audio director plan
+    audioDirectorAutoGenerateBgm?: boolean; // Auto-generate BGM after audio director analysis
     videoGenerationConfig?: ProjectVideoGenerationConfig | null; // Project-level video settings
     targetDuration?: number | null; // Target video duration in seconds
 

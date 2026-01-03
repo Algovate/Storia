@@ -55,7 +55,7 @@ export function ProjectBGMButton({ projectId }: ProjectBGMButtonProps) {
                     />
 
                     {/* Panel */}
-                    <div className="absolute top-full right-0 mt-2 w-80 bg-popover rounded-lg shadow-lg border z-50">
+                    <div className="absolute top-full right-0 mt-2 w-[340px] bg-popover/95 backdrop-blur-xl rounded-xl shadow-xl shadow-black/10 border border-border/50 z-50 animate-in fade-in-0 zoom-in-95 duration-200">
                         <ProjectBGMConfig
                             projectId={projectId}
                             onClose={() => setIsOpen(false)}

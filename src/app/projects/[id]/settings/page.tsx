@@ -6,7 +6,7 @@ import { Button, useToast, ConfirmDialog, Tabs, TabsList, TabsTrigger, TabsConte
 import { ProjectHeader } from "@/components/project";
 import {
     Loader2, Save, Palette, Video, Cog, Monitor, Smartphone, Square,
-    Sparkles, Zap, Volume2, Mic, Play, ShieldCheck, ShieldOff, AlertTriangle
+    Sparkles, Volume2, Mic, Play, ShieldCheck, ShieldOff, AlertTriangle
 } from "lucide-react";
 import { ASPECT_RATIOS } from "@/lib/constants";
 import { REPRESENTATION_TYPES, STYLE_PRESET_CATALOG, getRepresentationTypeLabel, getStylePreset, type RepresentationType } from "@/lib/styleProfiles";
@@ -138,7 +138,6 @@ export default function SettingsPage({ params }: SettingsPageProps) {
     }
 
     const displayedVoices = showAllVoices ? NARRATOR_VOICES : NARRATOR_VOICES.slice(0, 4);
-
     if (isLoading) {
         return (
             <div className="min-h-screen flex items-center justify-center bg-background">
@@ -324,6 +323,16 @@ export default function SettingsPage({ params }: SettingsPageProps) {
                                         )}
                                     </div>
                                 </div>
+                            </div>
+
+                            <div className="p-4 rounded-xl bg-card/50 border">
+                                <SwitchRow
+                                    icon={Sparkles}
+                                    label="智能导演自动生成 BGM"
+                                    description="分析完成后自动生成分段 BGM"
+                                    checked={formState.audioDirectorAutoGenerateBgm}
+                                    onCheckedChange={(v) => updateField("audioDirectorAutoGenerateBgm", v)}
+                                />
                             </div>
                         </TabsContent>
 

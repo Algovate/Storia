@@ -24,6 +24,7 @@ export const typeConfig: Record<string, { label: string; icon: typeof Video }> =
     AI_ANALYSIS: { label: "智能导演", icon: LayoutDashboard },
     BGM_GENERATION: { label: "BGM", icon: Music },
     SFX_GENERATION: { label: "音效", icon: Volume2 },
+    AUDIO_DIRECTOR_APPLY: { label: "音频计划", icon: ListChecks },
     VIDEO_STITCH: { label: "合成视频", icon: Film },
     THUMBNAIL_GENERATION: { label: "缩略图", icon: ImageIcon },
     EXPORT_GENERATION: { label: "导出", icon: Download },

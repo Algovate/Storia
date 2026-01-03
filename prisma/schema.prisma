@@ -60,6 +60,8 @@ model Project {
   skipConsistencyCheck Boolean    @default(true) // Project-level quality check toggle (true = skip)
   fullMovieUrl      String?       // Pre-generated full movie URL
   bgmConfig         String?       // JSON: ProjectBGMConfig - project-level BGM settings
+  audioDirectorPlan String?       // JSON: AudioDirectorPlan - project-level audio director plan
+  audioDirectorAutoGenerateBgm Boolean @default(true) // Auto-generate BGM after audio director analysis
   videoGenerationConfig String?   // JSON: ProjectVideoGenerationConfig - project-level video settings (e.g. enableModelAudio)
   highFidelityMode  Boolean       @default(false) // Enable Nano Banana Pro for high-fidelity multi-character consistency
   imageResolution   String        @default("1K")  // Image resolution: "1K" | "2K" | "4K" (only used with highFidelityMode)
@@ -263,6 +265,7 @@ enum AsyncTaskType {
   AI_ANALYSIS       // AI analysis (smart video config, sound design, etc.)
   BGM_GENERATION    // BGM generation using Suno API
   SFX_GENERATION    // Sound effect generation using Suno API
+  AUDIO_DIRECTOR_APPLY // Apply audio director plan to panels
   VIDEO_STITCH      // Full movie stitching from panel videos
   STORY_GENERATION  // LLM Story generation
   STORY_PARSING     // Custom parsing of story text

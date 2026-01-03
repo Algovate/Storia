@@ -21,7 +21,7 @@ interface VideoTabProps {
     videoConfig?: VideoConfig;
     videoModel?: string | null;
     onVideoConfigChange?: (field: string, value: string | number | boolean) => void;
-    onSmartVideoAdjust?: (scope?: "audio" | "video" | "all") => Promise<void>;
+    onSmartVideoAdjust?: (scope?: "all" | "video" | "audio") => Promise<void>;
     isAnalyzingVideo?: boolean;
     onStartFrameChange?: (url: string | null) => void;
     onEndFrameChange?: (url: string | null) => void;

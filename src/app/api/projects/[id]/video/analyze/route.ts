@@ -21,6 +21,7 @@ export async function POST(
             scope?: "audio" | "video" | "all";
             panelIds?: string[];
             sceneIds?: string[];
+            target?: "video_director" | "audio_director";
         } = {};
 
         try {
@@ -29,7 +30,10 @@ export async function POST(
             // Request body is optional
         }
 
-        const scope = requestBody.scope || "all";
+        const target = requestBody.target || "video_director";
+        const scope = target === "audio_director"
+            ? "audio"
+            : (requestBody.scope || "all");
         const filterPanelIds = requestBody.panelIds;
         const filterSceneIds = requestBody.sceneIds;
 
@@ -65,7 +69,7 @@ export async function POST(
         // Store the *intent* in metadata. The background worker will fetch data and process.
         // For faithful reproduction of filtering, we should store the target panel IDs if filtered.
         const metadata = {
-            target: 'video_director',
+            target,
             panelCount: panelsToAnalyze.length,
             scope,
             lastProcessedIndex: 0,

@@ -1,9 +1,9 @@
 "use client";
 
-import { Button } from "@/components/ui";
+import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui";
 import {
     Loader2, Wand2, Image as ImageIcon,
-    Music, Video, RotateCcw, CheckSquare, Square, Trash2 as TrashIcon
+    Music, Video, RotateCcw, CheckSquare, Square, Trash2 as TrashIcon, ChevronDown
 } from "lucide-react";
 import type { Panel } from "@/types/project";
 
@@ -22,7 +22,7 @@ interface GenerationToolbarProps {
 
     // Handlers
     onBatchGenerate: (type: 'image' | 'audio' | 'video', mode: 'fill' | 'force') => void;
-    onSmartVideoAdjust: () => void;
+    onSmartVideoAdjust: (scope?: "all" | "video" | "audio") => void;
     onRetryRejectedPanels: () => void;
     onToggleBatchMode: () => void;
     onToggleSelectAll: () => void;
@@ -122,19 +122,34 @@ export function GenerationToolbar({
             </Button>
 
             {/* AI Director */}
-            <Button
-                onClick={() => onSmartVideoAdjust()}
-                disabled={isAnalyzingVideo || (isBatchMode && selectedPanelIds.size === 0)}
-                variant="outline"
-                size="sm"
-                className="gap-1.5 h-8"
-                title="AI智能规划镜头参数（时长、运镜、转场、音效等）"
-            >
-                <span className="flex items-center">
-                    {isAnalyzingVideo ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Wand2 className="h-3.5 w-3.5" />}
-                </span>
-                AI导演
-            </Button>
+            <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                    <Button
+                        disabled={isAnalyzingVideo || (isBatchMode && selectedPanelIds.size === 0)}
+                        variant="outline"
+                        size="sm"
+                        className="gap-1.5 h-8"
+                        title="AI智能规划镜头参数与音频"
+                    >
+                        <span className="flex items-center">
+                            {isAnalyzingVideo ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Wand2 className="h-3.5 w-3.5" />}
+                        </span>
+                        AI导演
+                        <ChevronDown className="h-3 w-3 text-muted-foreground/70" />
+                    </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                    <DropdownMenuItem onClick={() => onSmartVideoAdjust("all")}>
+                        全部（画面 + 音频）
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => onSmartVideoAdjust("video")}>
+                        仅画面（镜头/时长/转场）
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => onSmartVideoAdjust("audio")}>
+                        仅音频（配音/配乐/音效）
+                    </DropdownMenuItem>
+                </DropdownMenuContent>
+            </DropdownMenu>
 
             {/* Generate Audio (Fill) */}
             <Button

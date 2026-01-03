@@ -269,7 +269,7 @@ export function useVideoConfig({
     }, [selectedPanel, projectId, setPanels, updateSoundDesign]);
 
     // Smart video adjust
-    const handleSmartVideoAdjust = useCallback(async () => {
+    const handleSmartVideoAdjust = useCallback(async (scope: "all" | "video" | "audio" = "all") => {
         if (panels.length === 0) {
             toastRef.current.warning("没有可分析的分镜");
             return;
@@ -277,9 +277,14 @@ export function useVideoConfig({
 
         setIsAnalyzingVideo(true);
         try {
+            const target = scope === "audio" ? "audio_director" : "video_director";
             const res = await fetch(`/api/projects/${projectId}/video/analyze`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    target,
+                    scope: target === "video_director" ? scope : "audio",
+                }),
             });
 
             if (!res.ok) {
@@ -291,7 +296,7 @@ export function useVideoConfig({
 
             // If we got a taskId, it means the task is running asynchronously
             if (data.taskId) {
-                toastRef.current.info("AI分析任务已提交，请稍候...");
+                toastRef.current.info(target === "audio_director" ? "AI配乐任务已提交，请稍候..." : "AI分析任务已提交，请稍候...");
                 setTaskLastUpdate(Date.now());
                 // We keep isAnalyzingVideo true until the task completes
             } else if (data.configs) {
@@ -310,11 +315,23 @@ export function useVideoConfig({
 
     // Handle analysis completion (called by external task queue listener)
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const handleAnalysisComplete = useCallback((task: any) => {
+    const handleAnalysisComplete = useCallback(async (task: any) => {
         if (task.type === 'AI_ANALYSIS' && task.status === 'SUCCEEDED') {
             setIsAnalyzingVideo(false);
             try {
                 const metadata = typeof task.metadata === 'string' ? JSON.parse(task.metadata) : task.metadata;
+                if (metadata?.target === "audio_director") {
+                    toastRef.current.success("AI配乐分析完成");
+                    const projectRes = await fetch(`/api/projects/${projectId}`);
+                    if (projectRes.ok) {
+                        const projectData = await projectRes.json();
+                        setProject(projectData);
+                        setPanels(projectData.panels || []);
+                        setOriginalPanels(JSON.parse(JSON.stringify(projectData.panels || [])));
+                        initializeConfigs(projectData.panels);
+                    }
+                    return;
+                }
                 if (metadata && metadata.configs) {
                     setVideoConfigsResult(metadata.configs);
                     setShowVideoConfigDialog(true);

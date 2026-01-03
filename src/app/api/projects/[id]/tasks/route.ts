@@ -92,6 +92,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
             export: new Date(now - 15 * 60 * 1000),
             action: new Date(now - 5 * 60 * 1000),
             sfx: new Date(now - 20 * 60 * 1000),
+            audioPlan: new Date(now - 5 * 60 * 1000),
         };
 
         const recordResult = (result?: { taskId: string; status: string; error?: string; updated?: boolean } | null) => {
@@ -221,6 +222,22 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
                 await processTasks([task], handleSfxCleanTask);
             }
         }
+
+        // Handle audio director apply tasks (internal async processing)
+        const audioPlanTasks = await prisma.asyncTask.findMany({
+            where: {
+                projectId,
+                type: AsyncTaskType.AUDIO_DIRECTOR_APPLY,
+                OR: [
+                    { status: "PENDING" },
+                    { status: "RUNNING", updatedAt: { lt: staleCutoffs.audioPlan } },
+                ],
+            },
+            take: 2,
+        });
+
+        const { handleAudioDirectorApplyTask } = await import("@/lib/taskHandlers/audioDirectorApply");
+        await processTasks(audioPlanTasks, handleAudioDirectorApplyTask);
 
         // Find all running tasks that have external IDs (external API polling)
         const runningTasks = await prisma.asyncTask.findMany({

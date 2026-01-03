@@ -98,6 +98,13 @@ function getResultSummary(task: AsyncTask, metadata: any): string | null {
             }
             return "智能分析完成";
         }
+        case "AUDIO_DIRECTOR_APPLY": {
+            const updatedCount = metadata?.updatedCount;
+            if (typeof updatedCount === "number") {
+                return `已应用: ${updatedCount} 分镜`;
+            }
+            return "音频计划已应用";
+        }
         case "ACTION_SEMANTIC": {
             if (metadata?.actionSemantic) return "动作语义已生成";
             if (metadata?.action) return `动作语义: ${truncateText(String(metadata.action), 20)}`;

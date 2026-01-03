@@ -97,6 +97,7 @@ function buildVideoFilters(inputCount: number): { filterParts: string[]; videoNo
  */
 function buildAudioFilters(
     audioPerInput: boolean[],
+    inputDurations: Array<number | null>,
     filterParts: string[],
     videoNodes: string[]
 ): FilterBuildResult {
@@ -117,7 +118,9 @@ function buildAudioFilters(
         if (hasAudio) {
             filterParts.push(`[${index}:a]anull[a${index}]`);
         } else {
-            filterParts.push(`anullsrc=r=44100:cl=stereo[a${index}]`);
+            const duration = inputDurations[index];
+            const safeDuration = duration && duration > 0 ? duration : 5;
+            filterParts.push(`anullsrc=r=44100:cl=stereo:d=${safeDuration}[a${index}]`);
         }
         audioNodes.push(`[a${index}]`);
     });
@@ -354,8 +357,11 @@ export async function stitchVideo(
     const { filterParts, videoNodes } = buildVideoFilters(validInputs.length);
 
     // 5. Check audio availability and build audio filters
-    const audioPerInput = await checkVideoAudioPerInput(validInputs);
-    const { filterComplexStr, hasAudio } = buildAudioFilters(audioPerInput, filterParts, videoNodes);
+    const fallbackDurations = panels?.map((panel) => panel.videoDuration ?? null) ?? [];
+    const audioInfo = await checkVideoAudioPerInput(validInputs, fallbackDurations);
+    const audioPerInput = audioInfo.map((info) => info.hasAudio);
+    const inputDurations = audioInfo.map((info) => info.duration);
+    const { filterComplexStr, hasAudio } = buildAudioFilters(audioPerInput, inputDurations, filterParts, videoNodes);
 
     // 6. Configure audio output options
     const audioConfig = configureAudioOutput(hasAudio, mixedAudioPath, filterComplexStr, validInputs.length);

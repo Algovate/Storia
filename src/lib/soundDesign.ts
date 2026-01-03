@@ -50,11 +50,11 @@ export const BGM_BPM_RANGES: Record<BGMMood, [number, number]> = {
 } as const;
 
 export const BGM_MOODS = [
-    { value: "tense", label: "紧张", color: "bg-red-500" },
-    { value: "epic", label: "史诗", color: "bg-orange-500" },
-    { value: "calm", label: "平静", color: "bg-blue-500" },
-    { value: "sad", label: "悲伤", color: "bg-purple-500" },
-    { value: "mysterious", label: "神秘", color: "bg-slate-500" },
+    { value: "tense", label: "紧张", color: "bg-gradient-to-br from-rose-400 to-red-600" },
+    { value: "epic", label: "史诗", color: "bg-gradient-to-br from-amber-400 to-orange-500" },
+    { value: "calm", label: "平静", color: "bg-gradient-to-br from-blue-400 to-indigo-500" },
+    { value: "sad", label: "悲伤", color: "bg-gradient-to-br from-purple-400 to-violet-600" },
+    { value: "mysterious", label: "神秘", color: "bg-gradient-to-br from-slate-400 to-gray-600" },
 ] as const;
 
 export type BGMMood = typeof BGM_MOODS[number]["value"];
