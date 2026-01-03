@@ -1,12 +1,37 @@
 import {
-    genAI,
     MODEL_CONFIG,
     IMAGE_GENERATION_CONFIG,
     ImageGenerationResult,
-    extractImageFromResponse,
     buildContentArray,
 } from "../geminiConfig";
 import { composeStylePrompt, type StyleContext } from "@/lib/styleComposer";
+import { getImageAdapter, type ImageAdapter, type ImageGenEngine } from "@/lib/imageAdapters";
+
+
+/**
+ * Helper to determine adapter and model override from input string
+ */
+function getAdapterAndModel(imageGenModel?: string): { adapter: ImageAdapter, modelOverride?: string } {
+    // Default to Gemini if not specified
+    if (!imageGenModel) return { adapter: getImageAdapter("gemini") };
+
+    // Check for Doubao (engine name or model name containing doubao)
+    if (imageGenModel === "doubao" || imageGenModel.includes("doubao")) {
+        return { adapter: getImageAdapter("doubao") };
+    }
+
+    // Otherwise assume Gemini engine
+    const adapter = getImageAdapter("gemini");
+
+    // If it is exactly "gemini", no override
+    if (imageGenModel === "gemini") {
+        return { adapter };
+    }
+
+    // Otherwise treating it as a specific model name override
+    return { adapter, modelOverride: imageGenModel };
+}
+
 
 export async function generateReferenceImage(
     characterName: string,
@@ -42,52 +67,28 @@ Avoid: ${style.negative}.
 Front-facing portrait, white background, professional character sheet.`;
     }
 
-    const images = styleReferenceImageData
-        ? [{ data: styleReferenceImageData, mimeType: "image/png" }]
+    const referenceImages = styleReferenceImageData
+        ? [{ data: styleReferenceImageData, mimeType: "image/png", label: "style_ref" }]
         : undefined;
 
-    const contents = buildContentArray(prompt, images);
+    // Use unified adapter pattern
+    const { adapter, modelOverride } = getAdapterAndModel(imageGenModel);
 
-    // Check if we should use Doubao adapter
-    if (imageGenModel === "doubao") {
-        const { getImageAdapter } = await import("@/lib/imageAdapters");
-        const adapter = getImageAdapter("doubao");
-
-        const adapterReferenceImages = images?.map((img, idx) => ({
-            data: img.data,
-            mimeType: img.mimeType,
-            label: `style_ref_${idx}`,
-        }));
-
-        const result = await adapter.generate({
-            prompt,
-            referenceImages: adapterReferenceImages,
-            aspectRatio: IMAGE_GENERATION_CONFIG.aspectRatio,
-        });
-
-        return {
-            imageData: result.imageData,
-            mimeType: result.mimeType,
-        };
-    }
-
-    // Default: Use Gemini
-    const response = await genAI.models.generateContent({
-        model: MODEL_CONFIG.imageGeneration,
-        contents,
-        config: {
-            responseModalities: ["Text", "Image"],
-            imageConfig: { aspectRatio: IMAGE_GENERATION_CONFIG.aspectRatio },
-        },
+    const result = await adapter.generate({
+        prompt,
+        referenceImages,
+        usageContext: "character_reference",
+        modelOverride
+        // Note: aspectRatio not specified - adapter will use model defaults
+        // Character references are typically square by default
     });
 
-    const imageResult = extractImageFromResponse(response);
-    if (!imageResult) {
-        throw new Error("No image generated in response");
-    }
-
-    return imageResult;
+    return {
+        imageData: result.imageData,
+        mimeType: result.mimeType,
+    };
 }
+
 
 export async function generateSceneImage(
     description: string,
@@ -117,41 +118,22 @@ Requirements:
 - Establish the visual tone and lighting for this scene
 - Professional quality background art suitable for story panels`;
 
-    const contents = buildContentArray(prompt);
     const targetAspectRatio = aspectRatio || IMAGE_GENERATION_CONFIG.aspectRatio;
 
-    // Check if we should use Doubao adapter
-    if (imageGenModel === "doubao") {
-        const { getImageAdapter } = await import("@/lib/imageAdapters");
-        const adapter = getImageAdapter("doubao");
+    // Use unified adapter pattern
+    const { adapter, modelOverride } = getAdapterAndModel(imageGenModel);
 
-        const result = await adapter.generate({
-            prompt,
-            aspectRatio: targetAspectRatio,
-        });
-
-        return {
-            imageData: result.imageData,
-            mimeType: result.mimeType,
-        };
-    }
-
-    // Default: Use Gemini
-    const response = await genAI.models.generateContent({
-        model: MODEL_CONFIG.imageGeneration,
-        contents,
-        config: {
-            responseModalities: ["Text", "Image"],
-            imageConfig: { aspectRatio: targetAspectRatio },
-        },
+    const result = await adapter.generate({
+        prompt,
+        usageContext: "scene_reference",
+        modelOverride,
+        aspectRatio: targetAspectRatio
     });
 
-    const imageResult = extractImageFromResponse(response);
-    if (!imageResult) {
-        throw new Error("No image generated in response");
-    }
-
-    return imageResult;
+    return {
+        imageData: result.imageData,
+        mimeType: result.mimeType,
+    };
 }
 
 function strengthenPrompt(basePrompt: string, characterDescription: string, attempt: number): string {
@@ -285,8 +267,6 @@ Character: ${characterDescription}`;
     }
 
     // Enhance prompt based on character attributes in description
-    // The characterDescription already includes profession, storyRole, personality, and description
-    // Add contextual guidance based on these attributes
     if (characterDescription.includes('Profession:')) {
         prompt += `\n\nCharacter Context: Consider the character's profession when depicting their appearance, posture, and any relevant props or accessories.`;
     }
@@ -326,99 +306,75 @@ Avoid: ${style.negative}.`;
         prompt = strengthenPrompt(prompt, characterDescription, retryAttempt);
     }
 
-    const images: Array<{ data: string; mimeType?: string }> = [];
+    const images: Array<{ data: string; mimeType?: string; label?: string }> = [];
 
     // Multi-character reference support: inject all visible characters' reference images
-    // Nano Banana Pro supports up to 5 human reference images for character consistency
     if (allCharacterRefs && allCharacterRefs.length > 0 && charactersOnScreen && charactersOnScreen.length > 0) {
         const visibleCharRefs = allCharacterRefs
             .filter(c => charactersOnScreen.includes(c.name))
             .slice(0, 5); // Nano Banana Pro limit: 5 human refs
 
-        for (const charRef of visibleCharRefs) {
-            images.push({ data: charRef.referenceImageData, mimeType: "image/png" });
-        }
+        visibleCharRefs.forEach((charRef, idx) => {
+            images.push({
+                data: charRef.referenceImageData,
+                mimeType: "image/png",
+                label: `ref_char_${idx}`
+            });
+        });
 
-        // Add reference image labeling to prompt for better consistency
+        // Add reference image labeling to prompt
         if (visibleCharRefs.length > 0) {
-            prompt += `\n\n[CHARACTER REFERENCE IMAGES]:`;
+            prompt += `\n\n[CHARACTER REFERENCE IMAGES]: `;
             visibleCharRefs.forEach((charRef, idx) => {
-                prompt += `\n- Reference Image ${idx + 1}: "${charRef.name}" - Use this as the definitive visual reference for ${charRef.name}'s appearance, outfit, and features.`;
+                prompt += `\n - Reference Image ${idx + 1}: "${charRef.name}" - Use this as the definitive visual reference for ${charRef.name}'s appearance, outfit, and features.`;
             });
             prompt += `\n\nIMPORTANT: Each character MUST look identical to their respective reference image. Maintain strict visual consistency.`;
         }
     } else {
         // Fallback to single reference image (legacy behavior)
-        if (referenceImageData) images.push({ data: referenceImageData, mimeType: "image/png" });
+        if (referenceImageData) {
+            images.push({ data: referenceImageData, mimeType: "image/png", label: "ref_main" });
+        }
     }
 
-    // Scene reference image (object reference - counts towards 6 object refs in Nano Banana Pro)
-    if (sceneReferenceImageData) images.push({ data: sceneReferenceImageData, mimeType: "image/png" });
+    // Scene reference image
+    if (sceneReferenceImageData) {
+        images.push({ data: sceneReferenceImageData, mimeType: "image/png", label: "ref_scene" });
+    }
 
     // Previous panel for continuity
     if (shouldUsePreviousPanel && previousPanelData) {
-        images.push({ data: previousPanelData, mimeType: "image/png" });
+        images.push({ data: previousPanelData, mimeType: "image/png", label: "ref_prev_panel" });
     }
 
-    const contents = buildContentArray(prompt, images.length > 0 ? images : undefined);
-
-    // Use provided aspect ratio or fall back to config default
     const targetAspectRatio = aspectRatio || IMAGE_GENERATION_CONFIG.aspectRatio;
 
-    // Check if we should use Doubao adapter
-    if (imageGenModel === "doubao") {
-        // Use Doubao adapter for image generation
-        const { getImageAdapter } = await import("@/lib/imageAdapters");
-        const adapter = getImageAdapter("doubao");
+    // Resolve unified adapter
+    const { adapter, modelOverride: specifiedModel } = getAdapterAndModel(imageGenModel);
 
-        // Prepare reference images for adapter
-        const adapterReferenceImages = images.map((img, idx) => ({
-            data: img.data,
-            mimeType: img.mimeType,
-            label: `ref_${idx}`,
-        }));
+    // Determine final model override including High Fidelity logic
+    // High Fidelity option takes precedence if enabled, unless a specific model override is already provided?
+    // In legacy code, HiFi replaced the default. Here we treat it as an override if 'imageGenModel' wasn't specific.
+    let finalModelOverride = specifiedModel;
 
-        const result = await adapter.generate({
-            prompt,
-            referenceImages: adapterReferenceImages.length > 0 ? adapterReferenceImages : undefined,
-            aspectRatio: targetAspectRatio,
-            resolution: highFidelityOptions?.resolution,
-        });
-
-        return {
-            imageData: result.imageData,
-            mimeType: result.mimeType,
-        };
+    if (highFidelityOptions?.enabled && !finalModelOverride) {
+        finalModelOverride = MODEL_CONFIG.highFidelityImageGeneration;
     }
 
-    // Default: Use Gemini for image generation
-    // Select model and resolution based on high-fidelity mode
-    const useHighFidelity = highFidelityOptions?.enabled ?? false;
-    const modelToUse = useHighFidelity
-        ? MODEL_CONFIG.highFidelityImageGeneration
-        : MODEL_CONFIG.imageGeneration;
-
-    // Build image config with optional resolution for high-fidelity mode
-    const imageConfig: { aspectRatio: string; imageSize?: string } = { aspectRatio: targetAspectRatio };
-    if (useHighFidelity && highFidelityOptions?.resolution) {
-        imageConfig.imageSize = highFidelityOptions.resolution;
-    }
-
-    const response = await genAI.models.generateContent({
-        model: modelToUse,
-        contents,
-        config: {
-            responseModalities: ["Text", "Image"],
-            imageConfig,
-        },
+    const result = await adapter.generate({
+        prompt,
+        referenceImages: images.length > 0 ? images : undefined,
+        usageContext: "panel",
+        // If HiFi is enabled, we pass the specific resolution requested; adapter uses it to check capabilities
+        resolution: highFidelityOptions?.enabled ? highFidelityOptions.resolution : undefined,
+        aspectRatio: targetAspectRatio,
+        modelOverride: finalModelOverride
     });
 
-    const imageResult = extractImageFromResponse(response);
-    if (!imageResult) {
-        throw new Error("No image generated in response");
-    }
-
-    return imageResult;
+    return {
+        imageData: result.imageData,
+        mimeType: result.mimeType,
+    };
 }
 
 export async function generateEndFrameImage(
@@ -463,48 +419,25 @@ Requirements:
         prompt += `\nStyle: ${style.positive}. Avoid: ${style.negative}.`;
     }
 
-    const images = [{ data: startFrameData, mimeType: "image/png" }];
-    const contents = buildContentArray(prompt, images);
+    // Label the start frame
+    const images = [{ data: startFrameData, mimeType: "image/png", label: "start_frame" }];
 
     const aspect = aspectRatio || IMAGE_GENERATION_CONFIG.aspectRatio;
 
-    // Check if we should use Doubao adapter
-    if (imageGenModel === "doubao") {
-        const { getImageAdapter } = await import("@/lib/imageAdapters");
-        const adapter = getImageAdapter("doubao");
+    // Use unified adapter pattern
+    const { adapter, modelOverride } = getAdapterAndModel(imageGenModel);
 
-        const adapterReferenceImages = images.map((img, idx) => ({
-            data: img.data,
-            mimeType: img.mimeType,
-            label: `start_frame_${idx}`,
-        }));
-
-        const result = await adapter.generate({
-            prompt,
-            referenceImages: adapterReferenceImages,
-            aspectRatio: aspect,
-        });
-
-        return {
-            imageData: result.imageData,
-            mimeType: result.mimeType,
-        };
-    }
-
-    // Default: Use Gemini
-    const response = await genAI.models.generateContent({
-        model: MODEL_CONFIG.imageGeneration,
-        contents,
-        config: {
-            responseModalities: ["Text", "Image"],
-            imageConfig: { aspectRatio: aspect },
-        },
+    const result = await adapter.generate({
+        prompt,
+        referenceImages: images,
+        usageContext: "end_frame",
+        modelOverride,
+        aspectRatio: aspect
     });
 
-    const imageResult = extractImageFromResponse(response);
-    if (!imageResult) {
-        throw new Error("No image generated for end frame");
-    }
-
-    return imageResult;
+    return {
+        imageData: result.imageData,
+        mimeType: result.mimeType,
+    };
 }
+

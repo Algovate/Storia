@@ -1,0 +1,112 @@
+/**
+ * Model Capabilities Module
+ *
+ * Unified module for managing AI model capabilities.
+ * Provides type-safe access to model parameters and constraints.
+ *
+ * Usage:
+ * ```typescript
+ * import { getImageModelCapabilities, getVideoModelCapabilities, snapDuration } from '@/lib/modelCapabilities';
+ *
+ * // Image model
+ * const imageCaps = getImageModelCapabilities('gemini-3-pro-image-preview');
+ * if (imageCaps.supportsAspectRatio) {
+ *   // pass aspectRatio parameter
+ * }
+ *
+ * // Video model
+ * const videoCaps = getVideoModelCapabilities('sora-2');
+ * const duration = snapDuration('sora-2', 5); // returns 4 (closest supported)
+ * ```
+ */
+
+// Re-export types
+export type {
+    ModelType,
+    BaseCapabilities,
+    ImageModelCapabilities,
+    VideoModelCapabilities,
+    ModelCapabilities,
+} from './types';
+
+export {
+    isImageModelCapabilities,
+    isVideoModelCapabilities,
+    DEFAULT_IMAGE_CAPABILITIES,
+    DEFAULT_VIDEO_CAPABILITIES,
+} from './types';
+
+// Re-export loader functions
+export {
+    getImageModelCapabilities,
+    getVideoModelCapabilities,
+    clearCapabilitiesCache,
+} from './loader';
+
+// =============================================================================
+// Utility Functions
+// =============================================================================
+
+import { getImageModelCapabilities, getVideoModelCapabilities } from './loader';
+
+/**
+ * Check if an image model supports aspect ratio configuration
+ */
+export function supportsAspectRatio(modelName: string): boolean {
+    return getImageModelCapabilities(modelName).supportsAspectRatio;
+}
+
+/**
+ * Check if an image model supports resolution configuration
+ */
+export function supportsResolution(modelName: string): boolean {
+    return getImageModelCapabilities(modelName).supportsResolution;
+}
+
+/**
+ * Get maximum reference images for an image model
+ */
+export function getMaxReferenceImages(modelName: string): number {
+    return getImageModelCapabilities(modelName).maxReferenceImages;
+}
+
+/**
+ * Check if a video model supports end frame constraint
+ */
+export function supportsEndFrame(modelName: string): boolean {
+    return getVideoModelCapabilities(modelName).supportsEndFrame;
+}
+
+/**
+ * Check if a video model supports audio generation
+ */
+export function supportsAudio(modelName: string): boolean {
+    return getVideoModelCapabilities(modelName).supportsAudio;
+}
+
+/**
+ * Get supported durations for a video model (or undefined if continuous)
+ */
+export function getSupportedDurations(modelName: string): number[] | undefined {
+    return getVideoModelCapabilities(modelName).supportedDurations;
+}
+
+/**
+ * Clamp and snap duration to a video model's supported values
+ */
+export function snapDuration(modelName: string, requestedDuration: number): number {
+    const caps = getVideoModelCapabilities(modelName);
+
+    // Clamp to min/max
+    let duration = Math.max(caps.minDuration, Math.min(caps.maxDuration, requestedDuration));
+
+    // Snap to discrete values if required
+    if (caps.supportedDurations && caps.supportedDurations.length > 0) {
+        // Find closest supported duration
+        duration = caps.supportedDurations.reduce((prev, curr) =>
+            Math.abs(curr - requestedDuration) < Math.abs(prev - requestedDuration) ? curr : prev
+        );
+    }
+
+    return Math.round(duration);
+}

@@ -1,0 +1,128 @@
+# ==============================================================================
+# 模型能力配置
+# ==============================================================================
+# 定义各 AI 模型的能力参数支持情况
+# 适配器使用这些信息来动态过滤不支持的参数
+
+# ------------------------------------------------------------------------------
+# 图像生成模型
+# ------------------------------------------------------------------------------
+image_models:
+  # Gemini 3 Flash - 通用模型，支持完整参数
+  gemini-3-flash-preview:
+    supports_aspect_ratio: true
+    supports_resolution: true
+    supports_reference_images: true
+    max_reference_images: 5
+    default_aspect_ratio: "1:1"
+
+  # Gemini 3 Pro Image - 专业图像模型，不支持 aspectRatio/resolution 参数
+  gemini-3-pro-image-preview:
+    supports_aspect_ratio: false
+    supports_resolution: false
+    supports_reference_images: true
+    max_reference_images: 5
+    default_aspect_ratio: "1:1"
+
+  # Gemini 2.0 Flash Image Generation (legacy)
+  gemini-2.0-flash-preview-image-generation:
+    supports_aspect_ratio: true
+    supports_resolution: false
+    supports_reference_images: true
+    max_reference_images: 3
+    default_aspect_ratio: "1:1"
+
+# ------------------------------------------------------------------------------
+# 视频生成模型
+# ------------------------------------------------------------------------------
+video_models:
+  # Volcengine Seedance 1.5 Pro - 完整功能
+  seedance-1-5-pro:
+    supports_start_frame: true
+    supports_end_frame: true
+    min_duration: 4
+    max_duration: 12
+    supported_durations: null  # null 表示连续值
+    async_generation: true
+    resolutions:
+      - "720p"
+      - "1080p"
+    supports_audio: true
+    supported_aspect_ratios: null
+
+  # Volcengine Seedance 1.0 Pro
+  seedance-1-0-pro:
+    supports_start_frame: true
+    supports_end_frame: true
+    min_duration: 4
+    max_duration: 10
+    supported_durations: null
+    async_generation: true
+    resolutions:
+      - "720p"
+      - "1080p"
+    supports_audio: false
+    supported_aspect_ratios: null
+
+  # Volcengine Seedance Pro Fast - 不支持结束帧
+  seedance-pro-fast:
+    supports_start_frame: true
+    supports_end_frame: false
+    min_duration: 4
+    max_duration: 6
+    supported_durations: null
+    async_generation: true
+    resolutions:
+      - "720p"
+    supports_audio: false
+    supported_aspect_ratios: null
+
+  # OpenAI Sora 2 - 只支持离散时长
+  sora-2:
+    supports_start_frame: true
+    supports_end_frame: false
+    min_duration: 4
+    max_duration: 12
+    supported_durations:
+      - 4
+      - 8
+      - 12
+    async_generation: true
+    resolutions:
+      - "720p"
+      - "1080p"
+    supports_audio: false
+    supported_aspect_ratios:
+      - "16:9"
+      - "9:16"
+      - "1:1"
+
+  # Local FFmpeg (fallback)
+  local-ffmpeg:
+    supports_start_frame: true
+    supports_end_frame: true
+    min_duration: 1
+    max_duration: 60
+    supported_durations: null
+    async_generation: false
+    resolutions:
+      - "720p"
+      - "1080p"
+      - "4k"
+    supports_audio: true
+    supported_aspect_ratios: null
+
+# ------------------------------------------------------------------------------
+# 模型别名映射
+# ------------------------------------------------------------------------------
+aliases:
+  # Image model aliases
+  "models/gemini-3-flash-preview": gemini-3-flash-preview
+  "models/gemini-3-pro-image-preview": gemini-3-pro-image-preview
+  "models/gemini-2.0-flash-preview-image-generation": gemini-2.0-flash-preview-image-generation
+  
+  # Video model aliases
+  volcengine-seedance: seedance-1-5-pro
+  volcengine-seedance-1-5-pro: seedance-1-5-pro
+  volcengine-seedance-pro-fast: seedance-pro-fast
+  sora2: sora-2

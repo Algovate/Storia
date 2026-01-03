@@ -10,6 +10,7 @@
 import { VideoAdapter, GenerationResult, TaskStatus, AdapterCapabilities, registerAdapter } from './index';
 import { VideoShotSpec, VolcengineParams } from '@/types/shotSpec';
 import { getServicesConfig } from '@/lib/config/server';
+import { getVideoModelCapabilities, snapDuration } from '@/lib/modelCapabilities';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
@@ -88,15 +89,13 @@ export class VolcengineAdapter implements VideoAdapter {
             // Build content array (multimodal format)
             const content: VolcengineContent[] = [];
 
-            // Get model name first to check capabilities
-            const modelName = this.getModelName(parameters.model);
-            const capabilities = this.getCapabilities();
+            // Resolve capabilities using canonical/alias model key, not endpoint ID
+            const modelKey = parameters.model;
+            const modelName = this.getModelName(modelKey);
+            const modelCaps = getVideoModelCapabilities(modelKey);
 
-            // Clamp duration to supported range (4-12 seconds for 1-5-pro)
-            // Ensure duration is an integer as API expects whole seconds
-            let duration = parameters.duration || 5;
-            duration = Math.max(capabilities.minDuration, Math.min(capabilities.maxDuration, duration));
-            duration = Math.round(duration); // Ensure integer value
+            // Use snapDuration to handle min/max and discrete values
+            const duration = snapDuration(modelKey, parameters.duration || 5);
 
             // Build prompt text with --dur parameter
             // According to API docs, duration is specified via --dur N in the text prompt
@@ -124,11 +123,8 @@ export class VolcengineAdapter implements VideoAdapter {
             });
 
             // Add end frame image if provided AND model supports it
-            // Note: Only pro-fast model does NOT support last_frame constraint
-            // Supported: 1-5-pro, 1-0-pro, 1-0-lite-i2v
-            const supportsLastFrame = !modelName.includes('pro-fast');
-
-            if (inputs.endImage && supportsLastFrame) {
+            // Using capabilities registry instead of hardcoded check
+            if (inputs.endImage && modelCaps.supportsEndFrame) {
                 const endImageUrl = await this.prepareImageUrl(inputs.endImage);
                 if (endImageUrl) {
                     content.push({
@@ -146,8 +142,8 @@ export class VolcengineAdapter implements VideoAdapter {
                 // Note: duration is now embedded in the prompt text as --dur N
             };
 
-            // Only add generate_audio for 1.5-pro model
-            if (modelName.includes('1-5-pro') && volcParams?.style_preset === 'with_audio') {
+            // Only add generate_audio if model supports it
+            if (modelCaps.supportsAudio && volcParams?.style_preset === 'with_audio') {
                 requestBody.generate_audio = true;
             }
 
@@ -276,12 +272,16 @@ export class VolcengineAdapter implements VideoAdapter {
     }
 
     getCapabilities(): AdapterCapabilities {
+        // Get capabilities for the default model (1-5-pro)
+        const modelCaps = getVideoModelCapabilities('seedance-1-5-pro');
         return {
-            supportsKeyframeConstraint: true, // Volcengine supports start/end frame
-            maxDuration: this.config.capabilities.max_duration,
-            minDuration: this.config.capabilities.min_duration,
-            asyncGeneration: true, // Volcengine is async
-            resolutions: this.config.capabilities.resolutions,
+            supportsKeyframeConstraint: modelCaps.supportsStartFrame,
+            supportsEndFrame: modelCaps.supportsEndFrame,
+            maxDuration: modelCaps.maxDuration,
+            minDuration: modelCaps.minDuration,
+            asyncGeneration: modelCaps.asyncGeneration,
+            resolutions: modelCaps.resolutions,
+            supportsAudio: modelCaps.supportsAudio,
         };
     }
 
@@ -341,4 +341,3 @@ export class VolcengineAdapter implements VideoAdapter {
 registerAdapter('volcengine-seedance', () => new VolcengineAdapter());
 registerAdapter('volcengine-seedance-1-5-pro', () => new VolcengineAdapter());
 registerAdapter('volcengine-seedance-pro-fast', () => new VolcengineAdapter());
-

@@ -14,6 +14,7 @@
 import { VideoAdapter, GenerationResult, TaskStatus, AdapterCapabilities, registerAdapter } from './index';
 import { VideoShotSpec } from '@/types/shotSpec';
 import { getServicesConfig } from '@/lib/config/server';
+import { getVideoModelCapabilities, snapDuration } from '@/lib/modelCapabilities';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
@@ -69,16 +70,9 @@ export class Sora2Adapter implements VideoAdapter {
         try {
             const { inputs, parameters } = spec;
 
-            // Map duration to Sora 2 supported values: 4, 8, or 12 seconds
-            const duration = parameters.duration || 5;
-            let seconds: string;
-            if (duration <= 4) {
-                seconds = "4";
-            } else if (duration <= 8) {
-                seconds = "8";
-            } else {
-                seconds = "12";
-            }
+            // Use snapDuration to handle discrete duration values (4, 8, 12 for Sora 2)
+            const durationValue = snapDuration('sora-2', parameters.duration || 5);
+            const seconds = String(durationValue);
 
             // Use default size (16:9 landscape HD)
             const size = '1280x720';
@@ -262,12 +256,17 @@ export class Sora2Adapter implements VideoAdapter {
     }
 
     getCapabilities(): AdapterCapabilities {
+        // Use capabilities registry
+        const modelCaps = getVideoModelCapabilities('sora-2');
         return {
-            supportsKeyframeConstraint: true, // Sora 2 supports image input as first frame
-            maxDuration: 12, // Sora 2 supports 4, 8, or 12 seconds
-            minDuration: 4,  // Sora 2 minimum is 4 seconds
-            asyncGeneration: true, // Sora 2 is async
-            resolutions: ['720p', '1080p'], // Sora 2 supports HD and Full HD
+            supportsKeyframeConstraint: modelCaps.supportsStartFrame,
+            supportsEndFrame: modelCaps.supportsEndFrame,
+            maxDuration: modelCaps.maxDuration,
+            minDuration: modelCaps.minDuration,
+            supportedDurations: modelCaps.supportedDurations,
+            asyncGeneration: modelCaps.asyncGeneration,
+            resolutions: modelCaps.resolutions,
+            supportedAspectRatios: modelCaps.supportedAspectRatios,
         };
     }
 

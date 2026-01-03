@@ -14,23 +14,19 @@ volcengine:
     default_cluster: volcano_tts
   
   # 视频生成 (Seedance)
+  # 注意：模型能力定义在 models.yaml
   video:
     api_url: https://ark.cn-beijing.volces.com
     models:
       seedance_1_5_pro: ep-20251231120504-vds7m
       seedance_pro_fast: doubao-seedance-1-0-pro-fast-251015
-    capabilities:
-      max_duration: 12
-      min_duration: 4
-      resolutions:
-        - 480p
-        - 720p
   
   # 图像生成 (Doubao/Seedream)
   image:
     api_url: https://ark.cn-beijing.volces.com
     default_model: doubao-seedream-4-5-251128
     min_pixels: 3686400
+
 
 # ------------------------------------------------------------------------------
 # Suno 音乐生成

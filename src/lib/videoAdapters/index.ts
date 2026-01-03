@@ -38,15 +38,24 @@ export interface TaskStatus {
 export interface AdapterCapabilities {
     /** Supports start/end frame constraint */
     supportsKeyframeConstraint: boolean;
+    /** Whether the model supports end frame constraint specifically */
+    supportsEndFrame?: boolean;
     /** Maximum video duration in seconds */
     maxDuration: number;
     /** Minimum video duration in seconds */
     minDuration: number;
+    /** Discrete supported durations (if model only supports specific values like 4, 8, 12) */
+    supportedDurations?: number[];
     /** Whether generation is synchronous or async */
     asyncGeneration: boolean;
     /** Supported output resolutions */
     resolutions: string[];
+    /** Whether the model supports audio generation */
+    supportsAudio?: boolean;
+    /** Supported aspect ratios */
+    supportedAspectRatios?: string[];
 }
+
 
 /**
  * Video Adapter Interface

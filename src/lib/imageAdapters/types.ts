@@ -7,11 +7,25 @@
 
 export type ImageGenEngine = "gemini" | "doubao";
 
+/**
+ * Usage context for image generation
+ * Different contexts may have different default parameters
+ */
+export type ImageUsageContext =
+    | "character_reference"  // Character reference sheet (square, consistency-focused)
+    | "scene_reference"      // Scene/environment reference
+    | "panel"               // Story panel (supports various aspect ratios)
+    | "end_frame";          // End frame for video interpolation
+
 export interface ImageGenerationInput {
     prompt: string;
     referenceImages?: Array<{ data: string; mimeType?: string; label?: string }>;
     aspectRatio?: string;
     resolution?: "1K" | "2K" | "4K";
+    /** Usage context for context-aware parameter handling */
+    usageContext?: ImageUsageContext;
+    /** Override the default model selection */
+    modelOverride?: string;
 }
 
 export interface ImageGenerationOutput {
@@ -39,3 +53,4 @@ export interface ImageAdapter {
 export function isValidImageGenEngine(engine: string): engine is ImageGenEngine {
     return engine === "gemini" || engine === "doubao";
 }
+

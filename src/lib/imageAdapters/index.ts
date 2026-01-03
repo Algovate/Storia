@@ -71,7 +71,11 @@ export function getBestAvailableEngine(): ImageGenEngine {
 }
 
 // Re-export types
-export type { ImageAdapter, ImageGenEngine, ImageGenerationInput, ImageGenerationOutput } from "./types";
+export type { ImageAdapter, ImageGenEngine, ImageGenerationInput, ImageGenerationOutput, ImageUsageContext } from "./types";
 export { isValidImageGenEngine } from "./types";
 export { GeminiImageAdapter, isGeminiConfigured } from "./geminiAdapter";
 export { DoubaoImageAdapter, isDoubaoConfigured } from "./doubaoAdapter";
+// Re-export from unified model capabilities
+export { getImageModelCapabilities, supportsAspectRatio, supportsResolution } from "@/lib/modelCapabilities";
+
+
