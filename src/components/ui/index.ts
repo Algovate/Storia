@@ -16,3 +16,6 @@ export { Switch } from "./switch";
 export { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from "./accordion";
 export { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "./dropdown-menu";
 export { CollapsedSidebarToggle } from "./CollapsedSidebarToggle";
+export { CompactSelect } from "./CompactSelect";
+export { SwitchRow } from "./SwitchRow";
+export { ChipSelector } from "./ChipSelector";
