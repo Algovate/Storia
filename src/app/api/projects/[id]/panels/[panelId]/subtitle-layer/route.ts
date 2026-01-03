@@ -74,9 +74,14 @@ export async function GET(
             ? { text: panel.dialogue, position: "bottom_center", style: "speech_bubble" }
             : undefined;
 
-        const sfxConfig: SFXConfig | undefined = panel.sfxConfig
-            ? JSON.parse(panel.sfxConfig)
-            : undefined;
+        let sfxConfig: SFXConfig | undefined;
+        if (panel.sfxConfig) {
+            try {
+                sfxConfig = JSON.parse(panel.sfxConfig) as SFXConfig;
+            } catch {
+                sfxConfig = undefined;
+            }
+        }
 
         switch (format) {
             case "png": {

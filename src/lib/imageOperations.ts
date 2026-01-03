@@ -7,8 +7,16 @@ import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import sharp from "sharp";
 
-function resolvePublicPath(publicUrl: string): string {
-    return path.join(process.cwd(), "public", publicUrl.replace(/^\/+/, ""));
+function resolvePublicPath(publicUrl: string): string | null {
+    const publicRoot = path.resolve(process.cwd(), "public");
+    const resolvedPath = path.resolve(publicRoot, publicUrl.replace(/^\/+/, ""));
+    const relative = path.relative(publicRoot, resolvedPath);
+
+    if (relative.startsWith("..") || path.isAbsolute(relative)) {
+        return null;
+    }
+
+    return resolvedPath;
 }
 
 /**
@@ -18,6 +26,7 @@ export async function loadPublicImageAsBase64(imageUrl: string): Promise<string 
     if (!imageUrl?.startsWith("/")) return undefined;
     try {
         const filePath = resolvePublicPath(imageUrl);
+        if (!filePath) return undefined;
         const data = await fs.readFile(filePath);
         return data.toString("base64");
     } catch {
@@ -31,6 +40,7 @@ export async function loadPublicImageAsBase64(imageUrl: string): Promise<string 
 export async function deletePublicFile(publicUrl: string | null): Promise<void> {
     if (!publicUrl?.startsWith("/")) return;
     const filePath = resolvePublicPath(publicUrl);
+    if (!filePath) return;
     try {
         await fs.unlink(filePath);
     } catch (error) {

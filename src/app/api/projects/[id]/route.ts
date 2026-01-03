@@ -41,6 +41,39 @@ const updateProjectSchema = z.object({
     videoGenerationConfig: videoGenerationConfigSchema.optional(), // Project video config
 });
 
+function parseProjectConfigFields(project: unknown) {
+    let narratorVoiceConfig = null;
+    let videoGenerationConfig = null;
+
+    const projectWithNarrator = project as { narratorVoiceConfig?: string | null };
+    if (projectWithNarrator.narratorVoiceConfig) {
+        if (typeof projectWithNarrator.narratorVoiceConfig === "string") {
+            try {
+                narratorVoiceConfig = JSON.parse(projectWithNarrator.narratorVoiceConfig);
+            } catch {
+                console.warn("Failed to parse narratorVoiceConfig");
+            }
+        } else {
+            narratorVoiceConfig = projectWithNarrator.narratorVoiceConfig;
+        }
+    }
+
+    const projectWithVideoConfig = project as { videoGenerationConfig?: string | null };
+    if (projectWithVideoConfig.videoGenerationConfig) {
+        if (typeof projectWithVideoConfig.videoGenerationConfig === "string") {
+            try {
+                videoGenerationConfig = JSON.parse(projectWithVideoConfig.videoGenerationConfig);
+            } catch {
+                console.warn("Failed to parse videoGenerationConfig");
+            }
+        } else {
+            videoGenerationConfig = projectWithVideoConfig.videoGenerationConfig;
+        }
+    }
+
+    return { narratorVoiceConfig, videoGenerationConfig };
+}
+
 // GET /api/projects/[id] - Get project details
 export async function GET(
     request: NextRequest,
@@ -95,28 +128,7 @@ export async function GET(
             return notFoundResponse("Project");
         }
 
-        // Transform characters to parse voiceConfig and parse narratorVoiceConfig
-        let narratorVoiceConfig = null;
-        // Access narratorVoiceConfig using type assertion (field added after schema update)
-        const projectWithNarrator = project as typeof project & { narratorVoiceConfig?: string | null };
-        if (projectWithNarrator.narratorVoiceConfig) {
-            try {
-                narratorVoiceConfig = JSON.parse(projectWithNarrator.narratorVoiceConfig);
-            } catch {
-                console.warn("Failed to parse narratorVoiceConfig");
-            }
-        }
-
-        let videoGenerationConfig = null;
-        // Access videoGenerationConfig using type assertion
-        const projectWithVideoConfig = project as typeof project & { videoGenerationConfig?: string | null };
-        if (projectWithVideoConfig.videoGenerationConfig) {
-            try {
-                videoGenerationConfig = JSON.parse(projectWithVideoConfig.videoGenerationConfig);
-            } catch {
-                console.warn("Failed to parse videoGenerationConfig");
-            }
-        }
+        const { narratorVoiceConfig, videoGenerationConfig } = parseProjectConfigFields(project);
 
         const transformedProject = {
             ...project,
@@ -161,7 +173,12 @@ export async function PATCH(
             data: dataToUpdate,
         });
 
-        return successResponse(project);
+        const { narratorVoiceConfig, videoGenerationConfig } = parseProjectConfigFields(project);
+        return successResponse({
+            ...project,
+            narratorVoiceConfig,
+            videoGenerationConfig,
+        });
     } catch (error) {
         return handleApiError(error, "update project");
     }
