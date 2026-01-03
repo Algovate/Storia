@@ -135,6 +135,7 @@ export default function StoryPage({ params }: StoryPageProps) {
             <TaskQueuePanel
                 projectId={projectId}
                 lastUpdate={taskLastUpdate}
+                placement="floating"
                 id="story-task-queue"
                 onTaskComplete={(task) => {
                     // Refresh project data when a task completes (e.g., character reference image)

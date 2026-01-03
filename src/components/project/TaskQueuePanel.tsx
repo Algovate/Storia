@@ -15,9 +15,10 @@ interface TaskQueuePanelProps {
     pollInterval?: number; // in ms, default 5000
     lastUpdate?: number; // External trigger to refresh tasks
     id?: string;
+    placement?: "inline" | "floating";
 }
 
-export function TaskQueuePanel({ projectId, onTaskComplete, onTaskClick, pollInterval = 5000, lastUpdate, id }: TaskQueuePanelProps) {
+export function TaskQueuePanel({ projectId, onTaskComplete, onTaskClick, pollInterval = 5000, lastUpdate, id, placement = "inline" }: TaskQueuePanelProps) {
     const {
         tasks,
         stats,
@@ -86,7 +87,7 @@ export function TaskQueuePanel({ projectId, onTaskComplete, onTaskClick, pollInt
         return null;
     }
 
-    return (
+    const card = (
         <Card
             id={id}
             className={cn(
@@ -247,4 +248,14 @@ export function TaskQueuePanel({ projectId, onTaskComplete, onTaskClick, pollInt
             />
         </Card>
     );
+
+    if (placement === "floating") {
+        return (
+            <div className="fixed bottom-4 right-4 z-40 w-[360px] max-w-[calc(100vw-2rem)]">
+                {card}
+            </div>
+        );
+    }
+
+    return card;
 }

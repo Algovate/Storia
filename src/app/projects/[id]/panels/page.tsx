@@ -644,6 +644,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                     <TaskQueuePanel
                         projectId={projectId}
                         lastUpdate={taskLastUpdate}
+                        placement="floating"
                         id="task-queue"
                         onTaskComplete={(task) => {
                             // Handle AI Analysis completion
