@@ -22,6 +22,7 @@ interface RawPanelData {
     sceneId: string | null;
     imageUrl: string | null;
     videoDuration: number | null;
+    durationLocked: boolean;
     cameraMotion: string | null;
     transitionType: string | null;
     soundDesignSpec: string | null;
@@ -85,6 +86,7 @@ export async function fetchProjectWithPanels(projectId: string): Promise<Project
                     sceneId: true,
                     imageUrl: true,
                     videoDuration: true,
+                    durationLocked: true,
                     cameraMotion: true,
                     transitionType: true,
                     soundDesignSpec: true,
@@ -224,6 +226,7 @@ export async function buildPanelAnalysisInputs(
                 transitionType: p.transitionType,
                 rhythmTag: p.rhythmTag,
             },
+            durationLocked: p.durationLocked,
             soundDesignSpec: p.soundDesignSpec,
             // Extension and scene relationship fields
             previousPanelId: p.previousPanelId,

@@ -8,6 +8,7 @@ interface ParamChange {
     newValue: string | number;
     hasChange: boolean;
     colorClass?: string;
+    delta?: string | null;
 }
 
 interface ParamComparisonGridProps {
@@ -40,6 +41,10 @@ export function ParamComparisonGrid({
     bgmMood,
     compact = false,
 }: ParamComparisonGridProps) {
+    const durationDelta = duration.new - duration.old;
+    const durationDeltaLabel = Math.abs(durationDelta) > 0.5
+        ? `${durationDelta > 0 ? "+" : "-"}${Math.abs(durationDelta).toFixed(1)}s`
+        : null;
     const params: ParamChange[] = [
         {
             label: "时长",
@@ -48,6 +53,7 @@ export function ParamComparisonGrid({
             newValue: `${duration.new}s`,
             hasChange: Math.abs(duration.old - duration.new) > 0.5,
             colorClass: "text-orange-600 dark:text-orange-400 bg-orange-500/10",
+            delta: durationDeltaLabel,
         },
         {
             label: "镜头",
@@ -116,6 +122,11 @@ export function ParamComparisonGrid({
                         )}
                         <span>{param.newValue}</span>
                     </div>
+                    {param.delta && (
+                        <div className="mt-0.5 text-[10px] text-muted-foreground">
+                            净变化 {param.delta}
+                        </div>
+                    )}
                 </div>
             ))}
         </div>

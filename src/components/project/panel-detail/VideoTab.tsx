@@ -13,6 +13,7 @@ interface VideoConfig {
     transitionType: string;
     bgmMood: string;
     enableModelAudio?: boolean;
+    durationLocked?: boolean;
 }
 
 interface VideoTabProps {
@@ -53,8 +54,22 @@ export function VideoTab({
                 duration={videoConfig?.duration || 5}
                 useEndFrame={useEndFrame}
                 hasEndFrame={!!endFrameUrl}
+                disabled={!!panel.durationLocked}
                 onDurationChange={(value) => onVideoConfigChange?.("duration", value)}
             />
+
+            <div className="flex items-center justify-between space-x-2">
+                <div className="flex flex-col space-y-1">
+                    <span className="text-sm font-medium leading-none">锁定时长</span>
+                    <span className="text-[10px] text-muted-foreground">
+                        开启后，AI 会遵循当前时长预算
+                    </span>
+                </div>
+                <Switch
+                    checked={!!panel.durationLocked}
+                    onCheckedChange={(checked) => onVideoConfigChange?.("durationLocked", checked)}
+                />
+            </div>
 
             <Separator />
 

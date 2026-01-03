@@ -40,6 +40,10 @@ export function ConfigPanelCard({
         cameraMotion: panel.cameraMotion || "static",
         transitionType: panel.transitionType || "cut",
     };
+    const durationDelta = config.duration - currentConfig.duration;
+    const durationDeltaLabel = Math.abs(durationDelta) > 0.5
+        ? `${durationDelta > 0 ? "+" : "-"}${Math.abs(durationDelta).toFixed(1)}s`
+        : null;
 
     return (
         <Card
@@ -89,6 +93,11 @@ export function ConfigPanelCard({
                                     无变更
                                 </Badge>
                             )}
+                            {panel.durationLocked && (
+                                <Badge variant="outline" className="text-[10px] text-muted-foreground border-border/60">
+                                    锁定时长
+                                </Badge>
+                            )}
                         </div>
 
                         <p className="text-xs text-muted-foreground mb-2 line-clamp-1">
@@ -103,6 +112,11 @@ export function ConfigPanelCard({
                             bgmMood={{ old: currentBgmMood, new: config.bgmMood }}
                             compact={!hasChanges}
                         />
+                        {durationDeltaLabel && (
+                            <div className="mt-2 text-[10px] text-muted-foreground">
+                                时长变化 {durationDeltaLabel}
+                            </div>
+                        )}
 
                         {/* End Frame Recommendation */}
                         <EndFrameRecommendation

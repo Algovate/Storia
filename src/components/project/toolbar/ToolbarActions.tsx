@@ -11,6 +11,7 @@ import {
 import { cn } from "@/lib/utils";
 import type { Project, BatchProgress, Panel } from "@/types/project";
 import { EXPORT_FORMATS, type ExportFormat } from "@/lib/constants";
+import { useButtonStates } from "@/hooks/panels";
 
 export interface ToolbarActionsProps {
     project: Project | null;
@@ -65,31 +66,25 @@ export function ToolbarActions({
     onExport,
 }: ToolbarActionsProps) {
 
-    // Helper to get disabled reason
-    const getDisabledReason = (action: 'generate' | 'director' | 'batch' | 'retry' | 'delete' | 'export') => {
-        if (isGenerating) return "任务进行中...";
-        if (isExporting) return "正在导出中...";
-        if (isBatchOperating) return "批量任务进行中...";
-
-        if (isBatchMode && selectedPanelIds.size === 0) {
-            if (action === 'generate' || action === 'director' || action === 'batch' || action === 'delete') {
-                return "批量模式：请先选择分镜";
-            }
-        }
-
-        if (action === 'director' && isAnalyzingVideo) return "正在智能分析视频...";
-
-        return undefined;
-    };
-
-    const isActionDisabled = (action: 'generate' | 'director' | 'batch' | 'retry' | 'delete' | 'export') => {
-        return Boolean(getDisabledReason(action));
-    };
+    // Use optimized button states hook
+    const buttonStates = useButtonStates({
+        isGenerating,
+        currentGeneratingPanelOrder,
+        isAnalyzingVideo,
+        isExporting,
+        isBatchOperating,
+        batchProgress,
+        isBatchMode,
+        selectedPanelIds,
+        panels,
+        panelsCount,
+        hasRejectedPanels,
+    });
 
     // Check format availability based on panel data
     const isFormatAvailable = (format: typeof EXPORT_FORMATS[number]) => {
         if (panels.length === 0) return false;
-        
+
         if (format.requiresAudio) {
             return panels.some(p => p.audioUrl);
         }
@@ -123,10 +118,10 @@ export function ToolbarActions({
     };
 
     return (
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-2">
             {/* Group 1: Batch Selection */}
             {panelsCount > 0 && (
-                <div className="flex items-center gap-1 mr-1">
+                <div className="flex items-center gap-1">
                     <Button
                         onClick={onToggleBatchMode}
                         variant={isBatchMode ? "secondary" : "ghost"}
@@ -159,20 +154,20 @@ export function ToolbarActions({
 
             <Separator orientation="vertical" className="h-5 mx-1 hidden sm:block" />
 
-            {/* Group 2: Generation Tools */}
+            {/* Group 2: Core Creation */}
             {panelsCount > 0 && (
-                <div className="flex items-center gap-1">
+                <div className="flex items-center gap-1.5">
                     {/* Primary Action: Sequential Generate */}
                     <Button
                         onClick={() => handleBatchGenerate('image', 'fill')}
-                        disabled={isGenerating || (isBatchMode && selectedPanelIds.size === 0)}
+                        disabled={buttonStates.generate.disabled}
                         size="sm"
                         variant={isBatchMode ? "secondary" : "default"}
                         className={cn(
                             "gap-1.5 h-8 text-xs font-medium shadow-sm transition-all",
                             isGenerating && "opacity-80"
                         )}
-                        title={getDisabledReason('generate') || (isBatchMode ? "重绘选中分镜" : "顺序生成后续分镜")}
+                        title={buttonStates.generate.reason || (isBatchMode ? "重绘选中分镜" : "顺序生成后续分镜")}
                     >
                         {isGenerating ? (
                             <>
@@ -192,75 +187,79 @@ export function ToolbarActions({
                     {/* AI Director */}
                     <Button
                         onClick={() => onSmartVideoAdjust()}
-                        disabled={isActionDisabled('director')}
+                        disabled={buttonStates.director.disabled}
                         variant="ghost"
                         size="sm"
                         className="h-8 w-8 px-0 sm:w-auto sm:px-2.5 gap-1.5 text-muted-foreground hover:text-primary hover:bg-primary/5"
-                        title={getDisabledReason('director') || "智能导演：自动调整视频参数"}
+                        title={buttonStates.director.reason || "智能导演：自动调整视频参数"}
                     >
                         {isAnalyzingVideo ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Wand2 className="h-3.5 w-3.5" />}
                         <span className="hidden lg:inline text-xs">智能导演</span>
                     </Button>
-
-                    {/* Audio/Video Tools Group */}
-                    {!isBatchMode && project && (
-                        <>
-                            <Separator orientation="vertical" className="h-4 mx-1" />
-                            <ProjectBGMButton projectId={project.id} />
-                        </>
-                    )}
-
-                    <div className="flex items-center bg-muted/30 rounded-md p-0.5 gap-0.5 border border-transparent hover:border-border/40 transition-colors">
-                        <Button
-                            onClick={() => handleBatchGenerate('audio', 'fill')}
-                            disabled={isActionDisabled('batch')}
-                            variant="ghost"
-                            size="icon"
-                            className="h-7 w-7 text-muted-foreground hover:text-purple-600 hover:bg-purple-50"
-                            title={getDisabledReason('batch') || "批量生成配音"}
-                            aria-label="批量生成配音"
-                        >
-                            {isBatchOperating && batchProgress.type === "配音" ? (
-                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                            ) : (
-                                <Mic className="h-3.5 w-3.5" />
-                            )}
-                        </Button>
-                        <Button
-                            onClick={() => handleBatchGenerate('sfx', 'fill')}
-                            disabled={isActionDisabled('batch')}
-                            variant="ghost"
-                            size="icon"
-                            className="h-7 w-7 text-muted-foreground hover:text-amber-600 hover:bg-amber-50"
-                            title={getDisabledReason('batch') || "批量生成音效"}
-                            aria-label="批量生成音效"
-                        >
-                            {isBatchOperating && batchProgress.type === "音效" ? (
-                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                            ) : (
-                                <Volume2 className="h-3.5 w-3.5" />
-                            )}
-                        </Button>
-                        <Button
-                            onClick={() => handleBatchGenerate('video', 'fill')}
-                            disabled={isActionDisabled('batch')}
-                            variant="ghost"
-                            size="icon"
-                            className="h-7 w-7 text-muted-foreground hover:text-blue-600 hover:bg-blue-50"
-                            title={getDisabledReason('batch') || "批量生成视频"}
-                            aria-label="批量生成视频"
-                        >
-                            {isBatchOperating && batchProgress.type === "视频" ? (
-                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                            ) : (
-                                <Video className="h-3.5 w-3.5" />
-                            )}
-                        </Button>
-                    </div>
                 </div>
             )}
 
-            {/* Group 3: Contextual & Export */}
+            {/* Group 3: Audio/Video Tools */}
+            {panelsCount > 0 && (
+                <>
+                    <Separator orientation="vertical" className="h-5 mx-1 hidden sm:block" />
+                    <div className="flex items-center gap-1">
+                        {project && (
+                            <ProjectBGMButton projectId={project.id} />
+                        )}
+
+                        <div className="flex items-center bg-muted/30 rounded-md p-0.5 gap-0.5 border border-transparent hover:border-border/40 transition-colors">
+                            <Button
+                                onClick={() => handleBatchGenerate('audio', 'fill')}
+                                disabled={buttonStates.batch.disabled}
+                                variant="ghost"
+                                size="icon"
+                                className="h-7 w-7 text-muted-foreground hover:text-purple-600 hover:bg-purple-50"
+                                title={buttonStates.batch.reason || "批量生成配音"}
+                                aria-label="批量生成配音"
+                            >
+                                {isBatchOperating && batchProgress.type === "配音" ? (
+                                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                ) : (
+                                    <Mic className="h-3.5 w-3.5" />
+                                )}
+                            </Button>
+                            <Button
+                                onClick={() => handleBatchGenerate('sfx', 'fill')}
+                                disabled={buttonStates.batch.disabled}
+                                variant="ghost"
+                                size="icon"
+                                className="h-7 w-7 text-muted-foreground hover:text-amber-600 hover:bg-amber-50"
+                                title={buttonStates.batch.reason || "批量生成音效"}
+                                aria-label="批量生成音效"
+                            >
+                                {isBatchOperating && batchProgress.type === "音效" ? (
+                                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                ) : (
+                                    <Volume2 className="h-3.5 w-3.5" />
+                                )}
+                            </Button>
+                            <Button
+                                onClick={() => handleBatchGenerate('video', 'fill')}
+                                disabled={buttonStates.batch.disabled}
+                                variant="ghost"
+                                size="icon"
+                                className="h-7 w-7 text-muted-foreground hover:text-blue-600 hover:bg-blue-50"
+                                title={buttonStates.batch.reason || "批量生成视频"}
+                                aria-label="批量生成视频"
+                            >
+                                {isBatchOperating && batchProgress.type === "视频" ? (
+                                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                ) : (
+                                    <Video className="h-3.5 w-3.5" />
+                                )}
+                            </Button>
+                        </div>
+                    </div>
+                </>
+            )}
+
+            {/* Group 4: Contextual & Export */}
             <Separator orientation="vertical" className="h-5 mx-1 hidden sm:block" />
 
             <div className="flex items-center gap-1">
@@ -269,11 +268,11 @@ export function ToolbarActions({
                         {hasRejectedPanels && !isBatchMode && (
                             <Button
                                 onClick={onRetryRejected}
-                                disabled={isActionDisabled('retry')}
+                                disabled={buttonStates.retry.disabled}
                                 size="sm"
                                 variant="ghost"
                                 className="h-8 gap-1.5 text-xs text-orange-600 hover:text-orange-700 hover:bg-orange-50"
-                                title={getDisabledReason('retry') || `重试 ${rejectedPanelsCount} 个失败分镜`}
+                                title={buttonStates.retry.reason || `重试 ${rejectedPanelsCount} 个失败分镜`}
                             >
                                 <RotateCcw className="h-3.5 w-3.5" />
                                 <span className="hidden xl:inline">重试({rejectedPanelsCount})</span>
@@ -283,11 +282,11 @@ export function ToolbarActions({
                         {isBatchMode && selectedPanelIds.size > 0 && (
                             <Button
                                 onClick={onDeleteSelected}
-                                disabled={isActionDisabled('delete')}
+                                disabled={buttonStates.delete.disabled}
                                 variant="ghost"
                                 size="sm"
                                 className="h-8 w-8 p-0 text-red-600 hover:text-red-700 hover:bg-red-50"
-                                title={getDisabledReason('delete') || "删除选中分镜"}
+                                title={buttonStates.delete.reason || "删除选中分镜"}
                                 aria-label="删除选中分镜"
                             >
                                 <TrashIcon className="h-3.5 w-3.5" />
@@ -301,7 +300,8 @@ export function ToolbarActions({
                                 variant="ghost"
                                 size="sm"
                                 className="h-8 gap-1.5 text-xs px-2.5"
-                                title={getDisabledReason('export') || "导出项目"}
+                                disabled={buttonStates.export.disabled}
+                                title={buttonStates.export.reason || "导出项目"}
                             >
                                 {isExporting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
                                 <span className="hidden sm:inline">导出</span>
@@ -312,7 +312,7 @@ export function ToolbarActions({
                             {EXPORT_FORMATS.map((format, index) => {
                                 const Icon = getFormatIcon(format);
                                 const isAvailable = isFormatAvailable(format);
-                                
+
                                 return (
                                     <div key={format.value}>
                                         {index === 2 && (
@@ -333,11 +333,11 @@ export function ToolbarActions({
                                                 <span className="font-medium">{format.label}</span>
                                             </div>
                                             <span className="text-xs text-muted-foreground ml-6">
-                                                {!isAvailable 
-                                                    ? (format.requiresAudio ? "需要音频文件" 
+                                                {!isAvailable
+                                                    ? (format.requiresAudio ? "需要音频文件"
                                                         : format.requiresVideo ? "需要视频文件"
-                                                        : format.requiresImages ? "需要图片文件"
-                                                        : "不可用")
+                                                            : format.requiresImages ? "需要图片文件"
+                                                                : "不可用")
                                                     : format.description}
                                             </span>
                                         </DropdownMenuItem>

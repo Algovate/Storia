@@ -2,9 +2,10 @@
 
 import { useState } from "react";
 import { cn } from "@/lib/utils";
-import { ChevronRight, Edit2, Video, Info, Volume2, Zap, Loader2 } from "lucide-react";
+import { ChevronRight, Edit2, Video, Info, Volume2, Zap, Loader2, AlertTriangle } from "lucide-react";
 import type { Panel, Character, SoundDesignSpec } from "@/types/project";
 import { parseSoundDesignSpec, serializeSoundDesignSpec } from "@/lib/soundDesign";
+import { formatTime } from "@/lib/timelineConfig";
 
 // Sub-components
 import { EditTab } from "./panel-detail/EditTab";
@@ -35,6 +36,7 @@ interface PanelDetailTabsProps {
         cameraMotion: string;
         transitionType: string;
         bgmMood: string;
+        durationLocked?: boolean;
     };
     onVideoConfigChange?: (field: string, value: string | number | boolean) => void;
     // Smart video adjust
@@ -46,6 +48,11 @@ interface PanelDetailTabsProps {
     onInsertPanel?: (imageUrl: string) => void;
     onPreviewImageChange?: (url: string | null) => void;
     onCollapse?: () => void;
+    currentTotalDuration?: number;
+    recommendedTotalDuration?: number | null;
+    targetDuration?: number | null;
+    recommendedCount?: number;
+    panelCount?: number;
 }
 
 type TabType = "edit" | "video" | "sound" | "info";
@@ -91,6 +98,11 @@ export function PanelDetailTabs({
     onInsertPanel,
     onPreviewImageChange,
     onCollapse,
+    currentTotalDuration,
+    recommendedTotalDuration,
+    targetDuration,
+    recommendedCount,
+    panelCount,
 }: PanelDetailTabsProps) {
     const [activeTab, setActiveTab] = useState<TabType>("edit");
     const [isBatchGenerating, setIsBatchGenerating] = useState(false);
@@ -153,6 +165,42 @@ export function PanelDetailTabs({
         { id: "info", label: "信息", icon: Info },
     ];
 
+    const formatDeltaLabel = (value: number | null | undefined) => {
+        if (value === null || value === undefined) return "-";
+        if (Math.abs(value) < 0.5) return "对齐";
+        return `${value > 0 ? "+" : "-"}${formatTime(Math.abs(value))}`;
+    };
+
+    const getDeltaClass = (value: number | null | undefined) => {
+        if (value === null || value === undefined) return "text-muted-foreground";
+        if (Math.abs(value) < 2) return "text-emerald-600";
+        return value > 0 ? "text-red-600" : "text-amber-600";
+    };
+
+    const getDeltaBadgeClass = (value: number | null | undefined) => {
+        if (value === null || value === undefined) return "text-muted-foreground bg-muted/30 border-border/60";
+        if (Math.abs(value) < 2) return "text-emerald-700 bg-emerald-50 border-emerald-200";
+        return value > 0
+            ? "text-red-700 bg-red-50 border-red-200"
+            : "text-amber-700 bg-amber-50 border-amber-200";
+    };
+
+    const getDeltaBarClass = (value: number | null | undefined) => {
+        if (value === null || value === undefined) return "bg-muted-foreground/40";
+        if (Math.abs(value) < 2) return "bg-emerald-500";
+        return value > 0 ? "bg-red-500" : "bg-amber-500";
+    };
+
+    const currentDelta = targetDuration !== null && targetDuration !== undefined && currentTotalDuration !== undefined
+        ? currentTotalDuration - targetDuration
+        : null;
+    const recommendedDelta = targetDuration !== null && targetDuration !== undefined && recommendedTotalDuration !== null && recommendedTotalDuration !== undefined
+        ? recommendedTotalDuration - targetDuration
+        : null;
+    const coverageLabel = recommendedCount !== undefined && panelCount !== undefined && panelCount > 0
+        ? `${recommendedCount}/${panelCount}`
+        : null;
+
     return (
         <div className="flex flex-col h-full bg-background relative">
             {/* Header + Tabs */}
@@ -191,6 +239,24 @@ export function PanelDetailTabs({
                         </div>
                     </div>
                 </div>
+                {(recommendedTotalDuration !== null || recommendedDelta !== null || coverageLabel !== null) && (
+                    <div className="px-2 pb-1">
+                        <div className="flex flex-wrap items-center gap-1 text-[10px]">
+                            {coverageLabel && (
+                                <span className="px-1.5 py-0.5 rounded-full border bg-muted/20 text-muted-foreground">
+                                    覆盖 {coverageLabel}
+                                </span>
+                            )}
+                            {recommendedDelta !== null && (
+                                <span className={cn("px-2 py-0.5 rounded-full border flex items-center gap-1", getDeltaBadgeClass(recommendedDelta))}>
+                                    <span className={cn("h-3 w-0.5 rounded-full", getDeltaBarClass(recommendedDelta))} />
+                                    <AlertTriangle className="h-3 w-3" />
+                                    应用后偏差 {formatDeltaLabel(recommendedDelta)}
+                                </span>
+                            )}
+                        </div>
+                    </div>
+                )}
                 <div className="grid grid-cols-4 gap-0.5 px-2 pb-1">
                     {tabs.map((tab) => (
                         <button

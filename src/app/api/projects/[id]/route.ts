@@ -36,6 +36,7 @@ const updateProjectSchema = z.object({
     imageGenModel: z.enum(["gemini", "doubao"]).optional(), // Image generation model
     globalNegativePrompt: z.string().optional(), // Negative prompt
     skipConsistencyCheck: z.boolean().optional(), // Project-level quality check toggle
+    targetDuration: z.number().min(30).max(600).optional(), // Target video duration in seconds
     narratorVoiceConfig: voiceConfigSchema.optional(), // Project narrator voice config
     narrationPreference: z.enum(["auto", "low", "none"]).optional(),
     videoGenerationConfig: videoGenerationConfigSchema.optional(), // Project video config

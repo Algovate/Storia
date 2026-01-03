@@ -49,12 +49,13 @@ export async function performBatchAnalysis(
     panelsData: PanelAnalysisInput[],
     scope: "audio" | "video" | "all",
     projectId: string,
-    targetDuration: number = 180
+    targetDuration: number = 180,
+    durationBudgetByPanelId?: Record<string, number>
 ): Promise<VideoDirectorConfig[]> {
     const analysisResults = await analyzePanelBatch(panelsData, scope, projectId);
 
     // Generate prompt with project target duration context
-    const prompt = buildAnalysisPrompt(analysisResults, targetDuration);
+    const prompt = buildAnalysisPrompt(analysisResults, targetDuration, durationBudgetByPanelId);
 
     // Call AI
     try {
@@ -80,12 +81,26 @@ export async function performBatchAnalysis(
                     dialogueAnalysisResult
                 );
 
+                if ((scope === "all" || scope === "video") && durationBudgetByPanelId) {
+                    const budgetDuration = durationBudgetByPanelId[panel.id];
+                    if (budgetDuration !== undefined) {
+                        finalConfig.duration = budgetDuration;
+                    }
+                }
+
                 configs.push(finalConfig);
             }
         } else {
             // Fill with defaults if AI provided no structured output
             for (const { panel } of analysisResults) {
-                configs.push(createDefaultConfig(panel, scope, "默认配置（AI分析失败）"));
+                const defaultConfig = createDefaultConfig(panel, scope, "默认配置（AI分析失败）");
+                if ((scope === "all" || scope === "video") && durationBudgetByPanelId) {
+                    const budgetDuration = durationBudgetByPanelId[panel.id];
+                    if (budgetDuration !== undefined) {
+                        defaultConfig.duration = budgetDuration;
+                    }
+                }
+                configs.push(defaultConfig);
             }
         }
 

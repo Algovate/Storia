@@ -40,6 +40,10 @@ export {
 export {
     getImageModelCapabilities,
     getVideoModelCapabilities,
+    isKnownImageModel,
+    isKnownVideoModel,
+    getRegisteredImageModels,
+    getRegisteredVideoModels,
     clearCapabilitiesCache,
 } from './loader';
 

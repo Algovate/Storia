@@ -106,6 +106,7 @@ function parseImageCapabilities(yamlConfig: ImageModelYaml): ImageModelCapabilit
 
 /**
  * Get image model capabilities by model name
+ * Returns DEFAULT_IMAGE_CAPABILITIES if model is not found (with a warning)
  */
 export function getImageModelCapabilities(modelName: string): ImageModelCapabilities {
     // Check cache first
@@ -133,8 +134,29 @@ export function getImageModelCapabilities(modelName: string): ImageModelCapabili
         }
     }
 
-    // Return defaults
+    // Warn about unknown model and return defaults
+    console.warn(`[modelCapabilities] Unknown image model: "${modelName}", using defaults`);
     return DEFAULT_IMAGE_CAPABILITIES;
+}
+
+/**
+ * Check if an image model is registered in the configuration
+ */
+export function isKnownImageModel(modelName: string): boolean {
+    const config = loadModelsConfig();
+    const resolvedName = resolveAlias(modelName);
+
+    // Direct match
+    if (config.image_models[resolvedName]) return true;
+
+    // Fuzzy match
+    for (const key of Object.keys(config.image_models)) {
+        if (modelName.includes(key) || key.includes(modelName)) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 // =============================================================================
@@ -161,6 +183,7 @@ function parseVideoCapabilities(yamlConfig: VideoModelYaml): VideoModelCapabilit
 
 /**
  * Get video model capabilities by model name
+ * Returns DEFAULT_VIDEO_CAPABILITIES if model is not found (with a warning)
  */
 export function getVideoModelCapabilities(modelName: string): VideoModelCapabilities {
     // Check cache first
@@ -188,8 +211,45 @@ export function getVideoModelCapabilities(modelName: string): VideoModelCapabili
         }
     }
 
-    // Return defaults
+    // Warn about unknown model and return defaults
+    console.warn(`[modelCapabilities] Unknown video model: "${modelName}", using defaults`);
     return DEFAULT_VIDEO_CAPABILITIES;
+}
+
+/**
+ * Check if a video model is registered in the configuration
+ */
+export function isKnownVideoModel(modelName: string): boolean {
+    const config = loadModelsConfig();
+    const resolvedName = resolveAlias(modelName);
+
+    // Direct match
+    if (config.video_models[resolvedName]) return true;
+
+    // Fuzzy match
+    for (const key of Object.keys(config.video_models)) {
+        if (modelName.includes(key) || key.includes(modelName)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * Get all registered image model names
+ */
+export function getRegisteredImageModels(): string[] {
+    const config = loadModelsConfig();
+    return Object.keys(config.image_models);
+}
+
+/**
+ * Get all registered video model names
+ */
+export function getRegisteredVideoModels(): string[] {
+    const config = loadModelsConfig();
+    return Object.keys(config.video_models);
 }
 
 // =============================================================================

@@ -87,6 +87,7 @@ export async function loadPanelDataForAnalysis(
                 transitionType: p.transitionType || null,
                 rhythmTag: p.rhythmTag || null,
             },
+            durationLocked: p.durationLocked ?? false,
             soundDesignSpec: typeof p.soundDesignSpec === 'string'
                 ? p.soundDesignSpec
                 : (p.soundDesignSpec ? JSON.stringify(p.soundDesignSpec) : null),

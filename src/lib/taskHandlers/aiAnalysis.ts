@@ -4,6 +4,7 @@ import { emitTaskUpdate, emitTaskComplete } from "@/lib/socket";
 import { type VideoDirectorConfig } from "@/lib/ai/configBuilder";
 import { loadPanelDataForAnalysis, performBatchAnalysis } from "@/app/api/projects/[id]/video/analyze/aiAnalysis";
 import { claimAsyncTask } from "@/lib/taskHandlers/taskClaim";
+import { buildDurationBudget } from "@/lib/videoDurationBudget";
 
 interface AnalysisTaskMetadata {
     target: string;
@@ -12,6 +13,7 @@ interface AnalysisTaskMetadata {
     lastProcessedIndex: number;
     configs: VideoDirectorConfig[];
     error?: string;
+    durationBudgetByPanelId?: Record<string, number>;
 }
 
 export async function handleAIAnalysisTask(task: AsyncTask) {
@@ -127,9 +129,35 @@ export async function handleAIAnalysisTask(task: AsyncTask) {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const panelsData = await loadPanelDataForAnalysis(project as any, currentBatchPanels as any[]);
 
-        // Run Analysis with project's target duration context
         const targetDuration = project.targetDuration || 180;
-        const newConfigs = await performBatchAnalysis(panelsData, scope, projectId, targetDuration);
+        const panelIndexById = new Map(project.panels.map((panel, index) => [panel.id, index]));
+        const durationBudgetByPanelId = metadata.durationBudgetByPanelId
+            || buildDurationBudget(
+                panelsToProcess.map(panel => {
+                    const panelIndex = panelIndexById.get(panel.id) ?? -1;
+                    const prevPanel = panelIndex > 0 ? project.panels[panelIndex - 1] : null;
+                    const nextPanel = panelIndex >= 0 && panelIndex < project.panels.length - 1
+                        ? project.panels[panelIndex + 1]
+                        : null;
+                    return {
+                        id: panel.id,
+                        order: panel.order,
+                        rhythmTag: panel.rhythmTag,
+                        isExtension: !!panel.previousPanelId,
+                        isSceneStart: !prevPanel || prevPanel.sceneId !== panel.sceneId,
+                        isSceneEnd: !nextPanel || nextPanel.sceneId !== panel.sceneId,
+                        currentConfig: {
+                            duration: panel.videoDuration ?? null,
+                        },
+                        durationLocked: panel.durationLocked,
+                    };
+                }),
+                targetDuration,
+                2
+            ).byPanelId;
+
+        // Run Analysis with project's target duration context
+        const newConfigs = await performBatchAnalysis(panelsData, scope, projectId, targetDuration, durationBudgetByPanelId);
 
         // Update Metadata
         const nextIndex = lastProcessedIndex + currentBatchPanels.length;
@@ -138,7 +166,8 @@ export async function handleAIAnalysisTask(task: AsyncTask) {
         const updatedMetadata = {
             ...metadata,
             lastProcessedIndex: nextIndex,
-            configs: [...metadata.configs, ...newConfigs]
+            configs: [...metadata.configs, ...newConfigs],
+            durationBudgetByPanelId
         };
 
         // Determine if this was the last batch

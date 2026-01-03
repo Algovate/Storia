@@ -7,9 +7,13 @@ import type { PanelAnalysisResult } from "./types";
 /**
  * Build a panel prompt section for AI
  */
-export function buildPanelPromptSection(result: PanelAnalysisResult): string {
+export function buildPanelPromptSection(
+    result: PanelAnalysisResult,
+    durationBudgetByPanelId?: Record<string, number>
+): string {
     const { panel, visualVideoResult, visualAudioResult, dialogueAnalysisResult } = result;
     const p = panel;
+    const budgetDuration = durationBudgetByPanelId?.[p.id];
 
     const actionSemantic = p.actionSemantic ? (() => {
         try {
@@ -27,6 +31,8 @@ export function buildPanelPromptSection(result: PanelAnalysisResult): string {
 - **镜头类型**: ${p.cameraType || "未指定"}
 - **机位角度**: ${p.cameraAngle || "未指定"}
 - **节奏标签**: ${p.rhythmTag || "未指定"}
+- **时长预算**: ${budgetDuration !== undefined ? `${budgetDuration}s` : "无"}
+- **时长锁定**: ${p.durationLocked ? "是" : "否"}
 - **场景氛围**: ${p.sceneMood || "未指定"}
 - **场景地点**: ${p.sceneSetting || "未指定"}
 - **动作语义**: ${actionSemantic ? `强度=${actionSemantic.intensity}, 类别=${actionSemantic.category}, 阶段=${actionSemantic.phase}` : "未分析"}
@@ -83,7 +89,12 @@ export function buildPanelPromptSection(result: PanelAnalysisResult): string {
 /**
  * Build duration context section for AI prompt based on project target duration
  */
-export function buildDurationContext(targetDuration: number, panelCount: number): string {
+export function buildDurationContext(
+    targetDuration: number,
+    panelCount: number,
+    bufferSeconds: number = 2,
+    hasBudget: boolean = false
+): string {
     const minutes = Math.round(targetDuration / 60);
     const avgDuration = Math.round(targetDuration / panelCount);
 
@@ -108,10 +119,15 @@ export function buildDurationContext(targetDuration: number, panelCount: number)
 - 仅在核心场景使用 12-15 秒`;
     }
 
+    const budgetNotice = hasBudget
+        ? `\n- **时长预算**: 已预分配，允许总误差 ±${bufferSeconds} 秒`
+        : "";
+
     return `- **目标总时长**: ${targetDuration} 秒（约 ${minutes} 分钟）
 - **当前分镜数**: ${panelCount} 格
 - **建议平均时长**: ${avgDuration} 秒/镜
 ${longShotGuidance}
+${budgetNotice}
 
 **重要**：分配时长时，确保所有分镜时长之和接近目标总时长 ${targetDuration} 秒。`;
 }
@@ -119,12 +135,24 @@ ${longShotGuidance}
 /**
  * Build the complete analysis prompt for AI
  */
-export function buildAnalysisPrompt(analysisResults: PanelAnalysisResult[], targetDuration: number = 180): string {
-    const panelSections = analysisResults.map(buildPanelPromptSection).join("\n");
+export function buildAnalysisPrompt(
+    analysisResults: PanelAnalysisResult[],
+    targetDuration: number = 180,
+    durationBudgetByPanelId?: Record<string, number>,
+    bufferSeconds: number = 2
+): string {
+    const panelSections = analysisResults
+        .map(result => buildPanelPromptSection(result, durationBudgetByPanelId))
+        .join("\n");
     const panelCount = analysisResults.length;
 
     // Build duration guidance based on target
-    const durationContext = buildDurationContext(targetDuration, panelCount);
+    const durationContext = buildDurationContext(
+        targetDuration,
+        panelCount,
+        bufferSeconds,
+        !!durationBudgetByPanelId
+    );
 
     return `你是一位专业的动态漫画视频导演。分析以下分镜序列，为每个分镜提供智能视频配置建议。
 
@@ -134,6 +162,7 @@ ${durationContext}
 ## 分析原则
 
 1. **时长 (duration)** - 充分利用 2-120 秒范围:
+   ${durationBudgetByPanelId ? "若已提供时长预算，请严格遵循预算值，不要自行调整。" : ""}
    
    **短时长（2-8秒）**:
    - 高强度动作（战斗、奔跑、爆炸）: 2-4秒

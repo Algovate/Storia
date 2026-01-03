@@ -17,6 +17,7 @@ import { ChevronLeft, Loader2, LayoutGrid } from "lucide-react";
 import type { Project, Panel } from "@/types/project";
 import { useSocket } from "@/hooks/useSocket";
 import type { PanelUpdatePayload, BatchProgressPayload, TaskUpdatePayload } from "@/types/socket";
+import { calculateProjectTimeline, getTotalDuration } from "@/lib/timelineConfig";
 import {
     usePanelEditor,
     usePanelGeneration,
@@ -166,6 +167,19 @@ export default function PanelsPage({ params }: PanelsPageProps) {
 
     // Derived state for UI
     const selectedVideoConfig = selectedPanel ? videoConfigs.get(selectedPanel.id) : undefined;
+    const currentTotalDuration = getTotalDuration(
+        calculateProjectTimeline(
+            panels.map((panel) => ({
+                order: panel.order,
+                rhythmTag: panel.rhythmTag,
+                videoDuration: panel.videoDuration ?? null,
+            }))
+        )
+    );
+    const recommendedTotalDuration = videoConfigsResult.length > 0
+        ? videoConfigsResult.reduce((sum, config) => sum + config.duration, 0)
+        : null;
+    const targetDuration = project?.targetDuration ?? null;
 
     // State for media playback
     const [isVideoPlaying, setIsVideoPlaying] = useState(false);
@@ -220,6 +234,24 @@ export default function PanelsPage({ params }: PanelsPageProps) {
     useEffect(() => {
         panelsRef.current = panels;
     }, [panels]);
+
+    const handleTargetDurationChange = useCallback(async (value: number) => {
+        try {
+            const res = await fetch(`/api/projects/${projectId}`, {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ targetDuration: value }),
+            });
+            if (!res.ok) throw new Error("Failed to update target duration");
+            const updated = await res.json();
+            setProject(updated);
+            toastRef.current.success("目标时长已更新");
+        } catch (error) {
+            console.error("Failed to update target duration:", error);
+            toastRef.current.error("目标时长更新失败");
+            throw error;
+        }
+    }, [projectId]);
 
     // Track task progress for long-running tasks (like video chains)
     const [taskProgressMap, setTaskProgressMap] = useState<Record<string, number>>({});
@@ -404,6 +436,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                         panelsWithAudio={panelsWithAudio}
                         panelsWithSfx={panelsWithSfx}
                         panelsWithVideo={panelsWithVideo}
+                        onTargetDurationChange={handleTargetDurationChange}
                         isGenerating={isGenerating}
                         currentGeneratingPanelOrder={currentGeneratingPanelOrder}
                         isBatchOperating={isBatchOperating}
@@ -582,6 +615,11 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                                 handleInsertPanelFromImage(imageUrl, selectedPanel.order + 1, selectedPanel.id);
                                             }}
                                             onCollapse={() => setIsDetailPanelOpen(false)}
+                                            currentTotalDuration={currentTotalDuration}
+                                            recommendedTotalDuration={recommendedTotalDuration}
+                                            targetDuration={targetDuration}
+                                            recommendedCount={videoConfigsResult.length}
+                                            panelCount={panels.length}
                                         />
                                     )}
                                 </div>
@@ -638,6 +676,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                         onClose={() => setShowVideoConfigDialog(false)}
                         panels={panels}
                         configs={videoConfigsResult}
+                        targetDuration={project?.targetDuration ?? null}
                         onApply={handleApplyVideoConfigs}
                         isApplying={isApplyingVideoConfigs}
                     />

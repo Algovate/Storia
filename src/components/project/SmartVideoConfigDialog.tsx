@@ -62,6 +62,7 @@ interface SmartVideoConfigDialogProps {
     configs: VideoDirectorConfig[];
     onApply: (selectedPanelIds: Set<string>) => Promise<void>;
     isApplying?: boolean;
+    targetDuration?: number | null;
 }
 
 export function SmartVideoConfigDialog({
@@ -71,6 +72,7 @@ export function SmartVideoConfigDialog({
     configs,
     onApply,
     isApplying = false,
+    targetDuration = null,
 }: SmartVideoConfigDialogProps) {
     const [selectedPanelIds, setSelectedPanelIds] = useState<Set<string>>(
         new Set(configs.map(c => c.panelId))
@@ -85,6 +87,8 @@ export function SmartVideoConfigDialog({
         let endFrameCount = 0;
         const changedIds = new Set<string>();
         const endFrameIds = new Set<string>();
+        let currentTotalDuration = 0;
+        let recommendedTotalDuration = 0;
 
 
         configs.forEach(config => {
@@ -98,6 +102,8 @@ export function SmartVideoConfigDialog({
                 cameraMotion: panel.cameraMotion || "static",
                 transitionType: panel.transitionType || "cut",
             };
+            currentTotalDuration += currentConfig.duration;
+            recommendedTotalDuration += config.duration;
 
             const hasChanges = Math.abs(currentConfig.duration - config.duration) > 0.5 ||
                 currentConfig.cameraMotion !== config.cameraMotion ||
@@ -115,7 +121,7 @@ export function SmartVideoConfigDialog({
             }
         });
 
-        return { changedCount, endFrameCount, changedIds, endFrameIds };
+        return { changedCount, endFrameCount, changedIds, endFrameIds, currentTotalDuration, recommendedTotalDuration };
     }, [configs, panelMap]);
 
     // Filter configs based on mode
@@ -169,6 +175,9 @@ export function SmartVideoConfigDialog({
                         totalCount={configs.length}
                         changedCount={stats.changedCount}
                         endFrameRecommendedCount={stats.endFrameCount}
+                        currentTotalDuration={stats.currentTotalDuration}
+                        recommendedTotalDuration={stats.recommendedTotalDuration}
+                        targetDuration={targetDuration}
                     />
 
                     {/* Filter & Selection Controls */}

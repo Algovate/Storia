@@ -92,6 +92,7 @@ export interface PanelAnalysisInput {
         transitionType: string | null;
         rhythmTag: string | null;
     } | null;
+    durationLocked?: boolean | null;
     soundDesignSpec?: string | null; // Current sound design spec
     // Extension and scene relationship fields
     previousPanelId: string | null;  // Extension relationship

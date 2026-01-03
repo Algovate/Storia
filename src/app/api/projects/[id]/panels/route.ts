@@ -73,6 +73,7 @@ export async function POST(
                 cameraMotion: sourcePanel?.cameraMotion || "static",
                 transitionType: sourcePanel?.transitionType || "cut",
                 videoDuration: sourcePanel?.videoDuration || 4,
+                durationLocked: sourcePanel?.durationLocked || false,
                 status: validated.imageUrl ? "APPROVED" : "PENDING",
                 // Copy sound design
                 soundDesignSpec: sourcePanel?.soundDesignSpec || null,

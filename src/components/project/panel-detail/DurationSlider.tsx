@@ -5,6 +5,7 @@ interface DurationSliderProps {
     duration: number;
     useEndFrame?: boolean;
     hasEndFrame?: boolean;
+    disabled?: boolean;
     onDurationChange?: (value: number) => void;
 }
 
@@ -12,13 +13,14 @@ export function DurationSlider({
     duration,
     useEndFrame,
     hasEndFrame,
+    disabled,
     onDurationChange,
 }: DurationSliderProps) {
     const showHint = duration >= 30 || useEndFrame;
     const isAiRecommended = useEndFrame;
 
     return (
-        <div className="space-y-2.5">
+        <div className={`space-y-2.5 ${disabled ? "opacity-60" : ""}`}>
             <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                     <div className="p-1 bg-primary/10 rounded-md">
@@ -36,6 +38,7 @@ export function DurationSlider({
                 step={0.5}
                 value={[duration]}
                 onValueChange={(vals: number[]) => onDurationChange?.(vals[0])}
+                disabled={disabled}
                 className="py-1.5"
             />
             <div className="flex justify-between text-[10px] text-muted-foreground px-1">

@@ -11,6 +11,7 @@ export interface VideoConfig {
     bgmMood: string;
     endImage?: string | null;
     enableModelAudio?: boolean;
+    durationLocked?: boolean;
 }
 
 interface UseVideoConfigProps {
@@ -76,6 +77,7 @@ export function useVideoConfig({
                 bgmMood,
                 endImage: p.endImageUrl,
                 enableModelAudio,
+                durationLocked: p.durationLocked ?? false,
             });
         });
         setVideoConfigs(configs);

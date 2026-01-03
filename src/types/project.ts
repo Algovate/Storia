@@ -22,6 +22,7 @@ export interface Project {
     fullMovieUrl?: string | null; // Pre-generated full movie
     bgmConfig?: ProjectBGMConfig | null; // Project-level BGM configuration
     videoGenerationConfig?: ProjectVideoGenerationConfig | null; // Project-level video settings
+    targetDuration?: number | null; // Target video duration in seconds
 
     story?: Story | null;
     characters?: Character[];
@@ -231,6 +232,7 @@ export interface Panel {
 
     // Video Director Config (AI-assisted)
     videoDuration?: number | null;    // Duration in seconds
+    durationLocked?: boolean | null;  // Lock duration to prevent AI overrides
     cameraMotion?: string | null;     // zoom_in | zoom_out | pan_left | pan_right | shake | static
     transitionType?: string | null;   // cut | fade | dissolve | wipe
     sfxType?: string | null;          // Sound effect type identifier (deprecated: use soundDesignSpec)
@@ -267,6 +269,7 @@ export interface PanelData {
     dialogue?: string | null;
     narration?: string | null;
     videoDuration?: number | null;
+    durationLocked?: boolean | null;
     cameraMotion?: string | null;
     transitionType?: string | null;
     soundDesignSpec?: string | null;
