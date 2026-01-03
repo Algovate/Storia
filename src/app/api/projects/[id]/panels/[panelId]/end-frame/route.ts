@@ -63,8 +63,6 @@ export async function POST(
                     action: panel.action,
                     cameraMotion: panel.cameraMotion,
                     characterDescription: characterDescription,
-                    comicMode: project.comicMode,
-                    imageStyle: project.imageStyle,
                     aspectRatio: project.aspectRatio || "16:9"
                 })
             }

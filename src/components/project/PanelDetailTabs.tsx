@@ -19,7 +19,6 @@ import { useSunoGeneration } from "@/hooks/useSunoGeneration";
 
 interface PanelDetailTabsProps {
     panel: Panel;
-    comicMode?: string;
     videoModel?: string | null;
     characters?: Character[]; // For sound design
     // Edit
@@ -74,7 +73,6 @@ const PANEL_STATUS_STYLES: Record<string, string> = {
 export function PanelDetailTabs({
     panel,
     // characters prop kept for API compatibility but not used in this component
-    comicMode,
     videoModel,
 
     onPanelChange,

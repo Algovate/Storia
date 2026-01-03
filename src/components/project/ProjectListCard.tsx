@@ -4,10 +4,10 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { Project } from "@prisma/client";
+import type { Project } from "@/types/project";
 import { Card } from "@/components/ui";
 import { ProjectStatusBadge } from "./ProjectStatusBadge";
-import { ComicModeBadge } from "./ComicModeBadge";
+import { RepresentationTypeBadge } from "./ComicModeBadge";
 import { DeleteProjectButton } from "./DeleteProjectButton";
 import { formatRelativeTime } from "@/lib/utils";
 import { BookOpen, Clock, FileText, Users, ImageIcon } from "lucide-react";
@@ -69,7 +69,7 @@ export function ProjectListCard({ project, panelCount, characterCount, sceneCoun
                                             {project.name}
                                         </h3>
                                         <ProjectStatusBadge status={project.status} size="sm" showLabel={true} />
-                                        <ComicModeBadge mode={project.comicMode} size="sm" />
+                                        <RepresentationTypeBadge representationType={project.representationType} size="sm" />
                                     </div>
                                     {project.description && (
                                         <p className="text-sm text-muted-foreground line-clamp-1">
@@ -126,4 +126,3 @@ export function ProjectListCard({ project, panelCount, characterCount, sceneCoun
         </div>
     );
 }
-

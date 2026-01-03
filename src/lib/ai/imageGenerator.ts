@@ -6,25 +6,30 @@ import {
     extractImageFromResponse,
     buildContentArray,
 } from "../geminiConfig";
+import { composeStylePrompt, type StyleContext } from "@/lib/styleComposer";
 
 export async function generateReferenceImage(
     characterName: string,
     appearance: string,
     clothing: string,
     colors: string,
+    styleContext: StyleContext,
     styleReferenceImageData?: string,
     imageGenModel?: string
 ): Promise<ImageGenerationResult> {
-    let prompt = `Create a character reference sheet for a manga/anime style character:
+    const style = composeStylePrompt(styleContext);
+    let prompt = `Create a character reference sheet.
 Name: ${characterName}
 Appearance: ${appearance}
 Clothing: ${clothing}
 Colors: ${colors}
 
-Style: Clean manga/anime character design, front-facing portrait, white background, professional character sheet for animation production. Make it cute and expressive.`;
+Style: ${style.positive}.
+Avoid: ${style.negative}.
+Front-facing portrait, white background, professional character sheet.`;
 
     if (styleReferenceImageData) {
-        prompt = `Create a character reference sheet for a manga/anime style character:
+        prompt = `Create a character reference sheet.
 Name: ${characterName}
 Appearance: ${appearance}
 Clothing: ${clothing}
@@ -32,7 +37,9 @@ Colors: ${colors}
 
 IMPORTANT: Match the exact art style, line quality, coloring technique, and visual treatment of the reference character image provided.
 
-Style: Clean manga/anime character design, front-facing portrait, white background, professional character sheet for animation production. Make it cute and expressive.`;
+Style: ${style.positive}.
+Avoid: ${style.negative}.
+Front-facing portrait, white background, professional character sheet.`;
     }
 
     const images = styleReferenceImageData
@@ -86,24 +93,29 @@ export async function generateSceneImage(
     description: string,
     setting?: string,
     mood?: string,
-    comicMode?: string,
+    styleContext?: StyleContext,
     imageGenModel?: string,
     aspectRatio?: string
 ): Promise<ImageGenerationResult> {
-    let prompt = `Create a background/environment illustration for a manga/comic scene.
+    const style = styleContext ? composeStylePrompt(styleContext) : null;
+    let prompt = `Create a background/environment illustration for a scene.
 
 Scene description: ${description}`;
 
     if (setting) prompt += `\nLocation: ${setting}`;
     if (mood) prompt += `\nMood/Atmosphere: ${mood}`;
 
-    prompt += `\n\nStyle: ${comicMode === "action" ? "Dynamic, high-contrast manga background with dramatic lighting" : "Clean, atmospheric manga/anime background illustration"}.
+    if (style) {
+        prompt += `\n\nStyle: ${style.positive}.
+Avoid: ${style.negative}.`;
+    }
+    prompt += `
   
 Requirements:
 - NO characters or people in the image
 - Focus on environment, architecture, and atmosphere
 - Establish the visual tone and lighting for this scene
-- Professional quality background art suitable for comic panels`;
+- Professional quality background art suitable for story panels`;
 
     const contents = buildContentArray(prompt);
     const targetAspectRatio = aspectRatio || IMAGE_GENERATION_CONFIG.aspectRatio;
@@ -200,12 +212,11 @@ export async function generatePanelImage(
         camera: string;
         fx_profile: string;
     } | null,
-    comicMode?: string,
+    styleContext?: StyleContext,
     retryAttempt?: number,
     usePreviousPanel?: boolean,
     aspectRatio?: string,
     narration?: string | null,
-    imageStyle?: string | null,
     globalNegativePrompt?: string | null,
     promptConstraints?: PromptConstraints | null,
     characterConstraints?: CharacterConstraints | null,
@@ -215,8 +226,9 @@ export async function generatePanelImage(
     imageGenModel?: string
 ): Promise<ImageGenerationResult> {
     const shouldUsePreviousPanel = usePreviousPanel !== false && previousPanelData !== undefined;
+    const style = styleContext ? composeStylePrompt(styleContext) : null;
 
-    let prompt = `Create a manga/comic panel:
+    let prompt = `Create a storyboard panel image:
 Scene: ${action}
 Character: ${characterDescription}`;
 
@@ -264,21 +276,12 @@ Character: ${characterDescription}`;
         prompt += `\nCharacter Acting Context: The character is saying lines implying "${dialogue}"\n(Instruction: Depict the appropriate facial expression and body language matching this line. DO NOT generate speech bubbles or text.)`;
     }
 
-    // Mode-specific styling
-    if (comicMode === "action" && actionSemantic) {
-        prompt += `\n\nAction Comic Mode:
+    // Action emphasis when provided
+    if (actionSemantic) {
+        prompt += `\n\nAction Emphasis:
 - Action category: ${actionSemantic.category}
 - Intensity: ${actionSemantic.intensity}
 - Dynamic composition: Emphasize movement and impact`;
-    } else if (comicMode === "industrial") {
-        // Industrial mode: PRD 6.2 - 工业化/可读性优先，不追求插画精度
-        prompt += `\n\nIndustrial Comic Style (PRD 6.2 compliant):
-- Clean, simplified linework - prioritize readability over detail
-- Manga-style B&W or light color palette, avoid complex shading
-- Clear silhouettes and high contrast for quick scanning
-- Minimal background detail - focus on character action
-- Production-ready, storyboard-grade quality
-- Consistent visual language suitable for rapid iteration`;
     }
 
     // Enhance prompt based on character attributes in description
@@ -294,13 +297,9 @@ Character: ${characterDescription}`;
         prompt += `\n\nPersonality Expression: Reflect the character's personality in their facial expression, body language, and overall demeanor.`;
     }
 
-    // Style guidance based on mode or custom style
-    if (imageStyle) {
-        prompt += `\n\nCustom Style: ${imageStyle}. Ensure the visual style strictly adheres to this description.`;
-    } else if (comicMode === "industrial") {
-        prompt += `\n\nStyle: Clean manga panel, simplified linework, high readability. B&W or light color only. Focus on clarity over artistic detail.`;
-    } else {
-        prompt += `\n\nStyle: Professional manga panel, clean lines, expressive. Maintain consistency with the reference character design.`;
+    if (style) {
+        prompt += `\n\nStyle: ${style.positive}.
+Avoid: ${style.negative}.`;
     }
 
     if (sceneReferenceImageData) {
@@ -312,11 +311,9 @@ Character: ${characterDescription}`;
 - NO sound effects text, NO subtitles
 - The image must be completely text-free`;
 
-    if (globalNegativePrompt) {
-        prompt += `\nAVOID: ${globalNegativePrompt}`;
-    }
-
     const negativeConstraints = [
+        globalNegativePrompt,
+        style?.negative,
         ...(promptConstraints?.negative || []),
         ...(characterConstraints?.exclude || []),
     ].filter(Boolean);
@@ -429,8 +426,7 @@ export async function generateEndFrameImage(
     action: string,
     cameraMotion: string | null,
     characterDescription: string,
-    comicMode?: string,
-    imageStyle?: string | null,
+    styleContext?: StyleContext,
     aspectRatio?: string,
     imageGenModel?: string
 ): Promise<ImageGenerationResult> {
@@ -448,6 +444,7 @@ export async function generateEndFrameImage(
         ? "Keep the same composition but introduce a subtle, noticeable change in pose, expression, lighting, or small object placement."
         : "Introduce a visible change that reflects the camera movement or action; avoid returning the exact same frame.";
 
+    const style = styleContext ? composeStylePrompt(styleContext) : null;
     let prompt = `Generate the END FRAME for a motion interpolation.
 Reference Image: Start Frame (Provided)
 Action Context: ${action}
@@ -462,11 +459,8 @@ Requirements:
 - This image will be used as the last keyframe for video generation.
 - High consistency is critical.`;
 
-    if (imageStyle) {
-        prompt += `\nStyle: ${imageStyle}`;
-    }
-    if (comicMode) {
-        prompt += `\nMode: ${comicMode}`;
+    if (style) {
+        prompt += `\nStyle: ${style.positive}. Avoid: ${style.negative}.`;
     }
 
     const images = [{ data: startFrameData, mimeType: "image/png" }];

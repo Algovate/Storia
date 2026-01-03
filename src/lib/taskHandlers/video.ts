@@ -62,7 +62,7 @@ async function prepareNextChainedSegment(
 
     // Calculate correct duration for this segment
     // For last segment: use remaining duration to avoid overshooting
-    const nextSegmentNumber = chain.currentSegment + 1;
+    // const nextSegmentNumber = chain.currentSegment + 1; // Unused
     let segmentDuration = chain.segmentDuration;
 
     if (isNextLast && chain.targetDuration) {
@@ -190,7 +190,7 @@ async function handleChainProcessing(
                         chain.currentSegment += 1;
 
                         // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                        await (prisma as any).asyncTask.update({
+                        await prisma.asyncTask.update({
                             where: { id: task.id },
                             data: {
                                 externalId: nextGen.taskId, // Point to new job
@@ -259,7 +259,7 @@ export async function handleVideoTaskPoll(
 
         // Get task createdAt from database
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const taskRecord = await (prisma as any).asyncTask.findUnique({
+        const taskRecord = await prisma.asyncTask.findUnique({
             where: { id: task.id },
             select: { createdAt: true, metadata: true }
         });
@@ -284,7 +284,7 @@ export async function handleVideoTaskPoll(
         if (actualTaskAge > TASK_TIMEOUT_MS) {
             console.warn(`[TaskPoll] Task ${task.id} has timed out (age: ${Math.round(actualTaskAge / 1000 / 60)} minutes)`);
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            await (prisma as any).asyncTask.update({
+            await prisma.asyncTask.update({
                 where: { id: task.id },
                 data: {
                     status: "FAILED",
@@ -369,7 +369,7 @@ export async function handleVideoTaskPoll(
         const shouldUpdate = newStatus !== task.status || resultUrl || progress !== undefined;
         if (shouldUpdate) {
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            await (prisma as any).asyncTask.update({
+            await prisma.asyncTask.update({
                 where: { id: task.id },
                 data: {
                     status: newStatus as "PENDING" | "RUNNING" | "SUCCEEDED" | "FAILED",
@@ -387,7 +387,7 @@ export async function handleVideoTaskPoll(
                     projectId,
                     resultUrl
                 );
-                await (prisma as any).asyncTask.update({
+                await prisma.asyncTask.update({
                     where: { id: task.id },
                     data: { resultUrl },
                 });
@@ -460,7 +460,7 @@ export async function handleVideoTaskPoll(
         // Update task with error if we can't check status
         try {
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            await (prisma as any).asyncTask.update({
+            await prisma.asyncTask.update({
                 where: { id: task.id },
                 data: {
                     error: `轮询状态失败: ${errorMessage}`,

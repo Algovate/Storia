@@ -13,7 +13,7 @@ import { genAI, MODEL_CONFIG, buildContentArray } from "../geminiConfig";
  * Parse a story into scenes and panels with character, camera, rhythm information
  */
 export async function parseStory(storyText: string) {
-    const prompt = `你是一个专业的漫画编剧。请将以下故事解析为场景和分镜。
+    const prompt = `你是一个专业的视觉分镜编剧。请将以下故事解析为场景和分镜。
 
 故事内容：
 ${storyText}
@@ -92,7 +92,7 @@ export async function generateStory(prompt: string): Promise<string> {
 
 要求：
 1. 故事结构完整（起承转合）。
-2. 描写生动，富有画面感（适合改编漫画）。
+2. 描写生动，富有画面感（适合改编为分镜）。
 3. 篇幅适中（500-1000字）。
 4. 包含生动的对话和具体的动作描写。
 5. 直接输出故事内容，不要标题，不要其他解释。`;

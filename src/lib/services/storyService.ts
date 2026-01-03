@@ -1,4 +1,5 @@
 import prisma from "@/lib/db";
+import { Prisma, Character } from "@prisma/client";
 import { transformCharacters, voiceIdToVoiceConfig } from "@/lib/characterUtils";
 import { recommendVoicesBatch, VoiceRecommendParams } from "@/lib/voiceRecommender";
 import { ParsedStoryData, ParsedCharacter, ParsedScene } from "@/lib/types/story";
@@ -11,7 +12,6 @@ export class StoryService {
         projectId: string,
         rawText: string,
         parsedData: ParsedStoryData,
-        comicMode: string,
         narrationPreference: "auto" | "low" | "none" = "auto"
     ) {
         // Use a transaction to ensure all-or-nothing data persistance
@@ -42,7 +42,7 @@ export class StoryService {
             // 5. Update project status
             await tx.project.update({
                 where: { id: projectId },
-                data: { status: "STORY_READY", comicMode },
+                data: { status: "STORY_READY" },
             });
 
             return { story, characters: savedCharacters, sceneCount, panelCount };
@@ -79,7 +79,7 @@ export class StoryService {
     }
 
     private static async createCharacters(
-        tx: any,
+        tx: Prisma.TransactionClient,
         projectId: string,
         characters: ParsedCharacter[]
     ) {
@@ -106,7 +106,7 @@ export class StoryService {
     }
 
     private static async createScenesAndPanels(
-        tx: any,
+        tx: Prisma.TransactionClient,
         storyId: string,
         projectId: string,
         scenes: ParsedScene[],
@@ -187,7 +187,7 @@ export class StoryService {
      */
     private static async autoConfigureVoices(
         projectId: string,
-        dbCharacters: any[],
+        dbCharacters: Character[],
         parsedCharacters: ParsedCharacter[]
     ) {
         console.log(`[Story Service] Auto-configuring voices for ${dbCharacters.length} characters...`);

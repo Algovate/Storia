@@ -1,39 +1,62 @@
 "use client";
 
-import { Sparkles, Zap } from "lucide-react";
+import { Sparkles, Video, Palette, Box } from "lucide-react";
 import { cn } from "@/lib/utils";
+import type { RepresentationType } from "@/lib/styleProfiles";
 
-interface ComicModeBadgeProps {
-    mode: string | null | undefined; // "normal" | "action" | null | undefined
+interface RepresentationTypeBadgeProps {
+    representationType: RepresentationType | null | undefined;
     size?: "sm" | "md";
     showLabel?: boolean;
 }
 
-export function ComicModeBadge({
-    mode,
+export function RepresentationTypeBadge({
+    representationType,
     size = "md",
     showLabel = true,
-}: ComicModeBadgeProps) {
-    // Default to "normal" if mode is not set
-    const comicMode = mode || "normal";
-    
-    const isAction = comicMode === "action";
-    const Icon = isAction ? Zap : Sparkles;
-    
-    const config = {
-        normal: {
-            label: "普通模式",
+}: RepresentationTypeBadgeProps) {
+    const type = representationType || "comic";
+
+    const config: Record<RepresentationType, {
+        label: string;
+        className: string;
+        iconClassName: string;
+        Icon: typeof Sparkles;
+    }> = {
+        comic: {
+            label: "漫画",
             className: "bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-200 dark:border-blue-800",
             iconClassName: "text-blue-600 dark:text-blue-400",
+            Icon: Sparkles,
         },
-        action: {
-            label: "动作模式",
-            className: "bg-orange-500/10 text-orange-600 dark:text-orange-400 border-orange-200 dark:border-orange-800",
-            iconClassName: "text-orange-600 dark:text-orange-400",
+        live_action: {
+            label: "真人",
+            className: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800",
+            iconClassName: "text-emerald-600 dark:text-emerald-400",
+            Icon: Video,
+        },
+        anime: {
+            label: "动画",
+            className: "bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-200 dark:border-purple-800",
+            iconClassName: "text-purple-600 dark:text-purple-400",
+            Icon: Sparkles,
+        },
+        illustration: {
+            label: "插画",
+            className: "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-200 dark:border-amber-800",
+            iconClassName: "text-amber-600 dark:text-amber-400",
+            Icon: Palette,
+        },
+        three_d: {
+            label: "3D",
+            className: "bg-slate-500/10 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-800",
+            iconClassName: "text-slate-600 dark:text-slate-400",
+            Icon: Box,
         },
     };
-    
-    const modeConfig = config[isAction ? "action" : "normal"];
+
+    const modeConfig = config[type];
+    const Icon = modeConfig.Icon;
 
     return (
         <div
@@ -54,4 +77,3 @@ export function ComicModeBadge({
         </div>
     );
 }
-

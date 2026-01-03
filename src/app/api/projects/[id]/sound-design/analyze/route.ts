@@ -59,14 +59,14 @@ export async function POST(
         // Helper: Extract character from dialogue
         const extractCharacterFromDialogue = (dialogue: string | null): Character | null => {
             if (!dialogue) return null;
-            
+
             const match = dialogue.match(/^([^:：]+)[:：]/);
             if (!match) return null;
-            
+
             const speakerName = match[1].trim();
             const prismaCharacter = project.characters.find((c) => c.name === speakerName);
             if (!prismaCharacter) return null;
-            
+
             // Transform Prisma character to Character type (parse voiceConfig)
             return {
                 ...prismaCharacter,
@@ -106,7 +106,7 @@ export async function POST(
             targetPanels.map(async (panel) => {
                 const character = extractCharacterFromDialogue(panel.dialogue);
                 const existingSpec = parseSoundDesignSpec(panel.soundDesignSpec);
-                
+
                 const newSpec = createDefaultSoundDesignSpec(
                     {
                         action: panel.action,
@@ -119,8 +119,8 @@ export async function POST(
                     },
                     character || undefined,
                     panel.scene?.mood || undefined,
-                    project.comicMode || null,
-                    project.comicMode || null
+                    (project as any).styleDetail || null,
+                    (project as any).stylePreset || null
                 );
 
                 const mergedSpec = mergeSoundDesignSpecs(existingSpec, newSpec);
@@ -148,4 +148,3 @@ export async function POST(
         return handleApiError(error, "analyze sound design");
     }
 }
-

@@ -1,13 +1,19 @@
 
 import prisma from "@/lib/db";
-import { AsyncTask, AsyncTaskStatus } from "@prisma/client";
+import { AsyncTask } from "@prisma/client";
 import { generateSceneImage, saveImageToFile, generateThumbnail, generateEndFrameImage } from "@/lib/gemini";
 import { loadImageAsBase64 } from "@/lib/panelGeneration";
 import { claimAsyncTask } from "@/lib/taskHandlers/taskClaim";
+import { getStyleContext } from "@/lib/styleComposer";
 
 /**
  * Handle execution of queued image generation tasks
  */
+interface ImageTaskMetadata {
+    subType?: 'END_FRAME' | 'CHARACTER_REF' | 'SCENE_GENERATION';
+    [key: string]: unknown;
+}
+
 /**
  * Handle execution of queued image generation tasks
  */
@@ -25,7 +31,7 @@ export async function handleQueuedImageTask(task: AsyncTask) {
 
     try {
         // Parse metadata to get params
-        const metadata = task.metadata ? JSON.parse(task.metadata as string) : {};
+        const metadata = (task.metadata ? JSON.parse(task.metadata as string) : {}) as ImageTaskMetadata;
         const { subType } = metadata;
 
         console.time(`image-task-${task.id}`);
@@ -68,7 +74,7 @@ export async function handleQueuedImageTask(task: AsyncTask) {
                 status: "FAILED",
                 error: errorMessage,
             });
-        } catch (e) {
+        } catch {
             // Ignore socket errors
         }
 
@@ -76,11 +82,26 @@ export async function handleQueuedImageTask(task: AsyncTask) {
     }
 }
 
-async function processEndFrameTask(task: AsyncTask, metadata: any) {
-    const { panelId, startFrameUrl, action, cameraMotion, characterDescription, comicMode, imageStyle, aspectRatio, imageGenModel } = metadata;
+async function processEndFrameTask(task: AsyncTask, metadata: ImageTaskMetadata) {
+    const { panelId, startFrameUrl, action, cameraMotion, characterDescription, aspectRatio, imageGenModel } = metadata as unknown as {
+        panelId: string;
+        startFrameUrl: string;
+        action?: string;
+        cameraMotion?: string;
+        characterDescription?: string;
+        aspectRatio?: string;
+        imageGenModel?: string;
+    };
 
     if (!panelId || !startFrameUrl) {
         throw new Error("Missing params for End Frame generation");
+    }
+
+    const project = await prisma.project.findUnique({
+        where: { id: task.projectId || "" },
+    });
+    if (!project) {
+        throw new Error("Project not found for End Frame generation");
     }
 
     // Verify panel exists
@@ -95,17 +116,20 @@ async function processEndFrameTask(task: AsyncTask, metadata: any) {
     }
 
     // Load Start Frame
-    const startFrameData = await loadImageAsBase64(startFrameUrl);
+    const startFrameData = await loadImageAsBase64(startFrameUrl as string);
     if (!startFrameData) throw new Error("Failed to load start frame");
 
     // Generate
     const result = await generateEndFrameImage(
         startFrameData,
         action || "",
-        cameraMotion,
+        cameraMotion || null, // Handle undefined -> null/string types
         characterDescription || "",
-        comicMode,
-        imageStyle,
+        getStyleContext({
+            representationType: (project as any).representationType,
+            stylePreset: (project as any).stylePreset,
+            styleDetail: (project as any).styleDetail
+        }),
         aspectRatio,
         imageGenModel
     );
@@ -138,21 +162,38 @@ async function processEndFrameTask(task: AsyncTask, metadata: any) {
             panelId: panelId,
             status: "APPROVED", // Or just update data
             endImageUrl: imageUrl
-        } as any);
-    } catch (e) { /* ignore */ }
+        });
+    } catch { /* ignore */ }
 
     return { taskId: task.id, status: "SUCCEEDED", updated: true, resultUrl: imageUrl };
 }
 
-async function processCharacterRefTask(task: AsyncTask, metadata: any) {
-    const { characterId, characterName, appearance, clothing, colors, styleReferenceImageUrl, isMain, hasExistingRef, imageGenModel } = metadata;
+async function processCharacterRefTask(task: AsyncTask, metadata: ImageTaskMetadata) {
+    const { characterId, characterName, appearance, clothing, colors, styleReferenceImageUrl, isMain, hasExistingRef, imageGenModel } = metadata as unknown as {
+        characterId: string;
+        characterName: string;
+        appearance: string;
+        clothing: string;
+        colors: string;
+        styleReferenceImageUrl?: string;
+        isMain?: boolean;
+        hasExistingRef?: boolean;
+        imageGenModel?: string;
+    };
 
     if (!characterId) {
         throw new Error("Missing characterId for Character Reference generation");
     }
 
+    const project = await prisma.project.findUnique({
+        where: { id: task.projectId || "" },
+    });
+    if (!project) {
+        throw new Error("Project not found for Character Reference generation");
+    }
+
     // Verify character exists
-    const character = await prisma.character.findUnique({ where: { id: characterId } });
+    const character = await prisma.character.findUnique({ where: { id: characterId as string } });
     if (!character) {
         console.warn(`Character ${characterId} not found, aborting Ref Image task`);
         await prisma.asyncTask.update({
@@ -166,7 +207,7 @@ async function processCharacterRefTask(task: AsyncTask, metadata: any) {
     let styleReferenceImageData: string | undefined;
     if (styleReferenceImageUrl) {
         const { loadPublicImageAsBase64 } = await import("@/lib/imageOperations");
-        styleReferenceImageData = await loadPublicImageAsBase64(styleReferenceImageUrl);
+        styleReferenceImageData = await loadPublicImageAsBase64(styleReferenceImageUrl as string);
     }
 
     // Generate reference image
@@ -176,6 +217,11 @@ async function processCharacterRefTask(task: AsyncTask, metadata: any) {
         appearance,
         clothing,
         colors,
+        getStyleContext({
+            representationType: (project as any).representationType,
+            stylePreset: (project as any).stylePreset,
+            styleDetail: (project as any).styleDetail
+        }),
         styleReferenceImageData,
         imageGenModel
     );
@@ -201,7 +247,7 @@ async function processCharacterRefTask(task: AsyncTask, metadata: any) {
             isConfirmed: false
         },
         create: {
-            characterId,
+            characterId: characterId as string,
             imageUrl: savedImageUrl,
             ...(thumbnailUrl && { thumbnailUrl }),
             isConfirmed: false
@@ -236,16 +282,30 @@ async function processCharacterRefTask(task: AsyncTask, metadata: any) {
             status: "SUCCEEDED",
             resultUrl: savedImageUrl,
         });
-    } catch (e) { /* ignore */ }
+    } catch { /* ignore */ }
 
     return { taskId: task.id, status: "SUCCEEDED", updated: true, resultUrl: savedImageUrl };
 }
 
-async function processSceneGenerationTask(task: AsyncTask, metadata: any) {
-    const { sceneId, description, setting, mood, comicMode, imageGenModel, aspectRatio } = metadata;
+async function processSceneGenerationTask(task: AsyncTask, metadata: ImageTaskMetadata) {
+    const { sceneId, description, setting, mood, imageGenModel, aspectRatio } = metadata as unknown as {
+        sceneId: string;
+        description: string;
+        setting?: string;
+        mood?: string;
+        imageGenModel?: string;
+        aspectRatio?: string;
+    };
 
     if (!sceneId) {
         throw new Error("Missing sceneId in task metadata");
+    }
+
+    const project = await prisma.project.findUnique({
+        where: { id: task.projectId || "" },
+    });
+    if (!project) {
+        throw new Error("Project not found for Scene generation");
     }
 
     // 1. Generate Image
@@ -257,7 +317,11 @@ async function processSceneGenerationTask(task: AsyncTask, metadata: any) {
         description,
         setting,
         mood,
-        comicMode,
+        getStyleContext({
+            representationType: (project as any).representationType,
+            stylePreset: (project as any).stylePreset,
+            styleDetail: (project as any).styleDetail
+        }),
         imageGenModel,
         aspectRatio
     );
@@ -266,7 +330,7 @@ async function processSceneGenerationTask(task: AsyncTask, metadata: any) {
     const filename = `scene_ref_${sceneId}_${Date.now()}.png`;
     const saveFilePromise = saveImageToFile(result.imageData, filename);
     const thumbnailPromise = generateThumbnail(result.imageData, filename)
-        .catch(e => {
+        .catch((e: unknown) => {
             console.error("Thumbnail generation failed:", e);
             return null;
         });
@@ -294,14 +358,14 @@ async function processSceneGenerationTask(task: AsyncTask, metadata: any) {
 
     // Upsert reference image
     await prisma.sceneReferenceImage.upsert({
-        where: { sceneId },
+        where: { sceneId: sceneId as string },
         update: {
             imageUrl: savedImageUrl,
             ...(generatedThumbnailUrl && { thumbnailUrl: generatedThumbnailUrl }),
             isConfirmed: false
         },
         create: {
-            sceneId,
+            sceneId: sceneId as string,
             imageUrl: savedImageUrl,
             ...(generatedThumbnailUrl && { thumbnailUrl: generatedThumbnailUrl }),
             isConfirmed: false
@@ -338,7 +402,7 @@ async function processSceneGenerationTask(task: AsyncTask, metadata: any) {
             status: "SUCCEEDED",
             resultUrl: savedImageUrl,
         });
-    } catch (e) {
+    } catch {
         // Ignore socket errors
     }
 

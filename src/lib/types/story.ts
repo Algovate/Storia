@@ -22,8 +22,8 @@ export interface ParsedPanel {
     dialogue?: string;
     narration?: string;
     charactersOnScreen?: string[];
-    characterConstraints?: any;
-    promptConstraints?: any;
+    characterConstraints?: Record<string, unknown>;
+    promptConstraints?: Record<string, unknown>;
 }
 
 export interface ParsedScene {

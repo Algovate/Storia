@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { Button, useToast, Card, CardHeader, CardTitle, CardDescription, CardContent, ConfirmDialog } from "@/components/ui";
 import { ProjectHeader } from "@/components/project";
 import { Loader2, Save, Settings, Palette, Video, Info, Monitor, Smartphone, Square, RotateCcw, Sparkles, Zap, Volume2, Mic, Play, ShieldCheck, ShieldOff } from "lucide-react";
-import { ASPECT_RATIOS, STYLE_PRESETS } from "@/lib/constants";
+import { ASPECT_RATIOS } from "@/lib/constants";
+import { REPRESENTATION_TYPES, STYLE_PRESET_CATALOG, getRepresentationTypeLabel, getStylePreset, type RepresentationType } from "@/lib/styleProfiles";
 import { ProjectStatus } from "@prisma/client";
 import type { Project, VoiceConfig } from "@/types/project";
 import { VOLCENGINE_VOICES } from "@/lib/ttsAdapters/volcengineVoices";
@@ -130,7 +131,9 @@ export default function SettingsPage({ params }: SettingsPageProps) {
     const [aspectRatio, setAspectRatio] = useState<string>("16:9");
     const [videoModel, setVideoModel] = useState<string>("volcengine-seedance");
     const [ttsModel, setTtsModel] = useState<string>("volcengine");
-    const [imageStyle, setImageStyle] = useState<string>("");
+    const [representationType, setRepresentationType] = useState<RepresentationType>("comic");
+    const [stylePreset, setStylePreset] = useState<string | null>(null);
+    const [styleDetail, setStyleDetail] = useState<string>("");
     const [imageGenModel, setImageGenModel] = useState<string>("gemini");
     const [globalNegativePrompt, setGlobalNegativePrompt] = useState<string>("");
     const [narratorVoiceId, setNarratorVoiceId] = useState<string>(""); // Empty means auto-recommend
@@ -146,7 +149,9 @@ export default function SettingsPage({ params }: SettingsPageProps) {
         aspectRatio: string;
         videoModel: string;
         ttsModel: string;
-        imageStyle: string;
+        representationType: RepresentationType;
+        stylePreset: string | null;
+        styleDetail: string;
         globalNegativePrompt: string;
         narratorVoiceId: string;
         enableModelAudio: boolean;
@@ -157,7 +162,9 @@ export default function SettingsPage({ params }: SettingsPageProps) {
         aspectRatio: "16:9",
         videoModel: "volcengine-seedance",
         ttsModel: "volcengine",
-        imageStyle: "",
+        representationType: "comic",
+        stylePreset: null,
+        styleDetail: "",
         globalNegativePrompt: "",
         narratorVoiceId: "",
         enableModelAudio: true,
@@ -187,7 +194,9 @@ export default function SettingsPage({ params }: SettingsPageProps) {
                     aspectRatio: data.aspectRatio || "16:9",
                     videoModel: data.videoModel || "volcengine-seedance",
                     ttsModel: data.ttsModel || "volcengine",
-                    imageStyle: data.imageStyle || "",
+                    representationType: data.representationType || "comic",
+                    stylePreset: data.stylePreset || null,
+                    styleDetail: data.styleDetail || "",
                     globalNegativePrompt: data.globalNegativePrompt || "",
                     narratorVoiceId: extractedNarratorVoiceId,
                     enableModelAudio: enableModelAudioVal,
@@ -198,7 +207,9 @@ export default function SettingsPage({ params }: SettingsPageProps) {
                 setAspectRatio(values.aspectRatio);
                 setVideoModel(values.videoModel);
                 setTtsModel(values.ttsModel);
-                setImageStyle(values.imageStyle);
+                setRepresentationType(values.representationType);
+                setStylePreset(values.stylePreset);
+                setStyleDetail(values.styleDetail);
                 setGlobalNegativePrompt(values.globalNegativePrompt);
                 setNarratorVoiceId(values.narratorVoiceId);
                 setEnableModelAudio(values.enableModelAudio);
@@ -223,7 +234,9 @@ export default function SettingsPage({ params }: SettingsPageProps) {
             aspectRatio !== originalValues.aspectRatio ||
             videoModel !== originalValues.videoModel ||
             ttsModel !== originalValues.ttsModel ||
-            imageStyle !== originalValues.imageStyle ||
+            representationType !== originalValues.representationType ||
+            stylePreset !== originalValues.stylePreset ||
+            styleDetail !== originalValues.styleDetail ||
             globalNegativePrompt !== originalValues.globalNegativePrompt ||
             narratorVoiceId !== originalValues.narratorVoiceId ||
             enableModelAudio !== originalValues.enableModelAudio ||
@@ -231,7 +244,7 @@ export default function SettingsPage({ params }: SettingsPageProps) {
             imageGenModel !== originalValues.imageGenModel ||
             skipConsistencyCheck !== originalValues.skipConsistencyCheck;
         setHasChanges(changed);
-    }, [aspectRatio, videoModel, ttsModel, imageStyle, globalNegativePrompt, narratorVoiceId, enableModelAudio, narrationPreference, imageGenModel, skipConsistencyCheck, originalValues]);
+    }, [aspectRatio, videoModel, ttsModel, representationType, stylePreset, styleDetail, globalNegativePrompt, narratorVoiceId, enableModelAudio, narrationPreference, imageGenModel, skipConsistencyCheck, originalValues]);
 
     async function handleSave() {
         setIsSaving(true);
@@ -255,7 +268,9 @@ export default function SettingsPage({ params }: SettingsPageProps) {
                     aspectRatio,
                     videoModel,
                     ttsModel,
-                    imageStyle,
+                    representationType,
+                    stylePreset,
+                    styleDetail,
                     imageGenModel,
                     globalNegativePrompt,
                     narratorVoiceConfig,
@@ -271,7 +286,9 @@ export default function SettingsPage({ params }: SettingsPageProps) {
                 aspectRatio,
                 videoModel,
                 ttsModel,
-                imageStyle,
+                representationType,
+                stylePreset,
+                styleDetail,
                 globalNegativePrompt,
                 narratorVoiceId,
                 enableModelAudio,
@@ -315,7 +332,9 @@ export default function SettingsPage({ params }: SettingsPageProps) {
         setAspectRatio(originalValues.aspectRatio);
         setVideoModel(originalValues.videoModel);
         setTtsModel(originalValues.ttsModel);
-        setImageStyle(originalValues.imageStyle);
+        setRepresentationType(originalValues.representationType);
+        setStylePreset(originalValues.stylePreset);
+        setStyleDetail(originalValues.styleDetail);
         setGlobalNegativePrompt(originalValues.globalNegativePrompt);
         setNarratorVoiceId(originalValues.narratorVoiceId);
         setEnableModelAudio(originalValues.enableModelAudio);
@@ -370,42 +389,80 @@ export default function SettingsPage({ params }: SettingsPageProps) {
                                         <Palette className="h-5 w-5 text-primary" />
                                         <CardTitle className="text-lg">画面设置</CardTitle>
                                     </div>
-                                    <CardDescription>配置漫画生成的美术风格</CardDescription>
+                                    <CardDescription>配置画面风格与生成参数</CardDescription>
                                 </CardHeader>
                                 <CardContent className="space-y-6">
-                                    {/* Image Style */}
                                     <div className="space-y-3">
                                         <label className="text-sm font-medium flex items-center gap-2">
-                                            美术风格
-                                            <span className="text-xs text-muted-foreground font-normal">(Prompt Styling)</span>
+                                            表现类型
+                                            <span className="text-xs text-muted-foreground font-normal">(必选)</span>
                                         </label>
-                                        <input
-                                            type="text"
-                                            placeholder="输入自定义风格描述..."
-                                            value={imageStyle}
-                                            onChange={(e) => setImageStyle(e.target.value)}
-                                            className="w-full h-11 px-4 rounded-lg border border-input bg-background text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
-                                        />
                                         <div className="flex flex-wrap gap-2">
-                                            {STYLE_PRESETS.map((preset) => (
+                                            {REPRESENTATION_TYPES.map((type) => (
                                                 <button
-                                                    key={preset.value}
-                                                    onClick={() => setImageStyle(preset.value)}
-                                                    className={`flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium transition-all ${imageStyle === preset.value
+                                                    key={type.value}
+                                                    onClick={() => {
+                                                        setRepresentationType(type.value);
+                                                        setStylePreset(null);
+                                                    }}
+                                                    className={`flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium transition-all ${representationType === type.value
                                                         ? "bg-primary text-primary-foreground shadow-sm"
                                                         : "bg-muted/50 hover:bg-muted text-foreground"
                                                         }`}
                                                 >
-                                                    <span
-                                                        className="w-2.5 h-2.5 rounded-full"
-                                                        style={{ backgroundColor: preset.color }}
-                                                    />
-                                                    {preset.label}
+                                                    {type.label}
                                                 </button>
                                             ))}
                                         </div>
                                         <p className="text-xs text-muted-foreground">
-                                            此描述将作为 Style Prompt 附加到所有分镜生成指引中
+                                            表现类型决定画面范式（真人/漫画/动画等），为所有分镜提供基底风格。
+                                        </p>
+                                    </div>
+
+                                    <div className="space-y-3">
+                                        <label className="text-sm font-medium flex items-center gap-2">
+                                            类型内风格
+                                            <span className="text-xs text-muted-foreground font-normal">(可选)</span>
+                                        </label>
+                                        <div className="flex flex-wrap gap-2">
+                                            {STYLE_PRESET_CATALOG[representationType].map((preset) => (
+                                                <button
+                                                    key={preset.id}
+                                                    onClick={() => setStylePreset(preset.id)}
+                                                    className={`flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium transition-all ${stylePreset === preset.id
+                                                        ? "bg-primary text-primary-foreground shadow-sm"
+                                                        : "bg-muted/50 hover:bg-muted text-foreground"
+                                                        }`}
+                                                >
+                                                    {preset.label}
+                                                </button>
+                                            ))}
+                                            <button
+                                                onClick={() => setStylePreset(null)}
+                                                className={`flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium transition-all ${stylePreset === null
+                                                    ? "bg-primary text-primary-foreground shadow-sm"
+                                                    : "bg-muted/50 hover:bg-muted text-foreground"
+                                                    }`}
+                                            >
+                                                默认
+                                            </button>
+                                        </div>
+                                    </div>
+
+                                    <div className="space-y-3">
+                                        <label className="text-sm font-medium flex items-center gap-2">
+                                            细化描述
+                                            <span className="text-xs text-muted-foreground font-normal">(可选)</span>
+                                        </label>
+                                        <input
+                                            type="text"
+                                            placeholder="输入更细致的风格描述，例如：noir lighting, gritty texture..."
+                                            value={styleDetail}
+                                            onChange={(e) => setStyleDetail(e.target.value)}
+                                            className="w-full h-11 px-4 rounded-lg border border-input bg-background text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
+                                        />
+                                        <p className="text-xs text-muted-foreground">
+                                            细化描述会叠加到表现类型与类型内风格之上。
                                         </p>
                                     </div>
 
@@ -697,8 +754,9 @@ export default function SettingsPage({ params }: SettingsPageProps) {
                                                             method: "POST",
                                                             headers: { "Content-Type": "application/json" },
                                                             body: JSON.stringify({
-                                                                projectStyle: imageStyle,
-                                                                comicMode: project?.comicMode || "normal",
+                                                                representationType,
+                                                                stylePreset,
+                                                                styleDetail,
                                                                 description: project?.description || "",
                                                             }),
                                                         });
@@ -885,9 +943,17 @@ export default function SettingsPage({ params }: SettingsPageProps) {
                                             <span className="text-sm font-medium">{project?.name || "-"}</span>
                                         </div>
                                         <div className="flex justify-between items-center py-2 border-b border-border/50">
-                                            <span className="text-sm text-muted-foreground">漫画模式</span>
+                                            <span className="text-sm text-muted-foreground">表现类型</span>
                                             <span className="text-sm font-medium">
-                                                {project?.comicMode === "action" ? "动作模式" : project?.comicMode === "industrial" ? "工业模式" : "普通模式"}
+                                                {project?.representationType ? getRepresentationTypeLabel(project.representationType) : "-"}
+                                            </span>
+                                        </div>
+                                        <div className="flex justify-between items-center py-2 border-b border-border/50">
+                                            <span className="text-sm text-muted-foreground">类型内风格</span>
+                                            <span className="text-sm font-medium">
+                                                {project?.representationType
+                                                    ? (getStylePreset(project.representationType, project.stylePreset)?.label || "默认")
+                                                    : "-"}
                                             </span>
                                         </div>
                                         <div className="flex justify-between items-center py-2">

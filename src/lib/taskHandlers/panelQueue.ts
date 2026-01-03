@@ -1,5 +1,5 @@
 import prisma from "@/lib/db";
-import { AsyncTask, AsyncTaskStatus, PanelStatus } from "@prisma/client";
+import { AsyncTask, PanelStatus, Project } from "@prisma/client";
 import {
     processSinglePanel,
     loadImageAsBase64,
@@ -9,6 +9,7 @@ import {
 } from "@/lib/panelGeneration";
 import { type CharacterReferenceInput, type HighFidelityOptions } from "@/lib/gemini";
 import { getConsistencyProfile } from "@/lib/consistencyProfiles";
+import { getStyleContext } from "@/lib/styleComposer";
 import { emitTaskUpdate, emitPanelUpdate } from "@/lib/socket";
 import { claimAsyncTask } from "@/lib/taskHandlers/taskClaim";
 
@@ -39,7 +40,7 @@ export async function handleQueuedPanelTask(task: AsyncTask) {
         });
 
         // Type assertion to include imageGenModel and skipConsistencyCheck (added to schema)
-        const project = projectRaw as (typeof projectRaw & { imageGenModel?: string; skipConsistencyCheck?: boolean });
+        const project = projectRaw as (Project & typeof projectRaw & { imageGenModel?: string; skipConsistencyCheck?: boolean });
 
         const panel = await prisma.panel.findUnique({
             where: { id: task.panelId },
@@ -70,8 +71,8 @@ export async function handleQueuedPanelTask(task: AsyncTask) {
 
         // Config
         const aspectRatio = project.aspectRatio || "16:9";
-        const comicMode = project.comicMode || "normal";
-        const consistencyProfile = getConsistencyProfile(comicMode);
+        const styleContext = getStyleContext(project);
+        const consistencyProfile = getConsistencyProfile(project.stylePreset);
 
         // Parse skipConsistencyCheck from task metadata, defaulting to project-level setting
         let skipConsistencyCheck = project.skipConsistencyCheck ?? true;
@@ -133,14 +134,13 @@ export async function handleQueuedPanelTask(task: AsyncTask) {
         const { result } = await processSinglePanel(
             panel as unknown as PanelWithScene, // Type assertion if needed or fix usage
             project.id,
-            comicMode,
+            styleContext,
             consistencyProfile,
             referenceImageData,
             characterDescription,
             aspectRatio,
             previousPanelData,
-            project.panels as any[],
-            project.imageStyle,
+            project.panels as unknown as PanelWithScene[],
             project.globalNegativePrompt,
             skipConsistencyCheck,
             allCharacterRefs.length > 0 ? allCharacterRefs : null,

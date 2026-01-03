@@ -67,7 +67,7 @@ export function useStoryEditor({ projectId, initialText = "", onParseSuccess }: 
             // Handle Async Task
             if (res.status === 202 && data.taskId) {
                 const payload = await waitForTask(data.taskId);
-                if (payload.metadata && payload.metadata.result) {
+                if (payload.metadata && (payload.metadata as any).result) {
                     // Extract result (which matches the old sync response structure)
                     // Note: handleStoryParsingTask puts the result object in metadata
                     // but wait! handleStoryParsingTask put result in metadata but we emitted it as metadata too.
@@ -75,7 +75,7 @@ export function useStoryEditor({ projectId, initialText = "", onParseSuccess }: 
                     // emitTaskComplete({ ..., metadata: completionResult })
                     // So payload.metadata IS cancellationResult.
                     resultData = payload.metadata;
-                } else if (payload.metadata && payload.metadata.story) {
+                } else if (payload.metadata && (payload.metadata as any).story) {
                     // Maybe we emitted it directly?
                     resultData = payload.metadata;
                 } else {
@@ -146,8 +146,8 @@ export function useStoryEditor({ projectId, initialText = "", onParseSuccess }: 
                 }
 
                 // meta should contain 'result' field (text)
-                if (meta && meta.result) {
-                    resultText = meta.result;
+                if (meta && (meta as any).result) {
+                    resultText = (meta as any).result;
                 }
             }
 

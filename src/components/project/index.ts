@@ -1,6 +1,6 @@
 export { ProjectCard } from "./ProjectCard";
 export { ProjectStatusBadge } from "./ProjectStatusBadge";
-export { ComicModeBadge } from "./ComicModeBadge";
+export { RepresentationTypeBadge } from "./ComicModeBadge";
 export { SubtitleTypeToggle } from "./SubtitleTypeToggle";
 export type { SubtitleType } from "./SubtitleTypeToggle";
 export { WorkflowStepper } from "./WorkflowStepper";
@@ -30,4 +30,3 @@ export { ContinueButton } from "./ContinueButton";
 export { StoryPreview } from "./StoryPreview";
 export { CharacterImageModal } from "./CharacterImageModal";
 export { TopToolbar } from "./TopToolbar";
-

@@ -22,12 +22,7 @@ async function fetchPanelForSoundDesign(panelId: string) {
                     mood: true,
                 },
             },
-            project: {
-                select: {
-                    imageStyle: true,
-                    comicMode: true,
-                },
-            },
+            project: true,
         },
     });
 }
@@ -92,4 +87,3 @@ export async function POST(
         return handleApiError(error, "generate sound design");
     }
 }
-

@@ -4,10 +4,10 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { Project } from "@prisma/client";
+import type { Project } from "@/types/project";
 import { Card, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui";
 import { ProjectStatusBadge } from "./ProjectStatusBadge";
-import { ComicModeBadge } from "./ComicModeBadge";
+import { RepresentationTypeBadge } from "./ComicModeBadge";
 import { DeleteProjectButton } from "./DeleteProjectButton";
 import { formatRelativeTime } from "@/lib/utils";
 import { BookOpen, Clock, ImageIcon, Users, Film } from "lucide-react";
@@ -111,7 +111,7 @@ export function ProjectCard({
                                 {project.description || "暂无描述"}
                             </CardDescription>
                             <div className="flex items-center gap-2 mt-2">
-                                <ComicModeBadge mode={project.comicMode} size="sm" />
+                                <RepresentationTypeBadge representationType={project.representationType} size="sm" />
                             </div>
 
                             {/* Stats */}

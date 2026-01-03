@@ -30,6 +30,15 @@ enum PanelStatus {
   FAILED     // Generation failed (different from REJECTED which is consistency check failure)
 }
 
+// Visual representation type (media/visual paradigm)
+enum RepresentationType {
+  comic
+  live_action
+  anime
+  illustration
+  three_d
+}
+
 // Main project model - represents a comic project
 model Project {
   id                String        @id @default(cuid())
@@ -38,13 +47,14 @@ model Project {
   status            ProjectStatus @default(INIT)
   thumbnailUrl      String?       // Project thumbnail image URL
   thumbnailData     Bytes?        // Optional: store thumbnail data directly
-  comicMode         String        @default("normal") // "normal" | "action" | "industrial" (PRD 6.2)
+  representationType RepresentationType // Visual paradigm (comic/live_action/anime/etc.)
+  stylePreset       String?       // Type-specific style preset identifier
+  styleDetail       String?       // Custom style detail prompt
   aspectRatio       String        @default("16:9") // Aspect ratio for all panels in this project
   videoModel        String        @default("local-ffmpeg") // Video generation model: "local-ffmpeg" | "volcengine-v2"
   ttsModel          String        @default("volcengine") // TTS engine: "volcengine" | "gemini"
   narratorVoiceConfig String?     // JSON: VoiceConfig for project-level narrator voice
   narrationPreference String      @default("auto") // Narration density: "auto" | "low" | "none"
-  imageStyle        String?       // Custom style prompt (e.g., "Noir", "Watercolor", "Cinematic")
   globalNegativePrompt String?    // Negative prompt applied to all panels
   consistencyProfile String?      // JSON: consistency profile configuration
   skipConsistencyCheck Boolean    @default(true) // Project-level quality check toggle (true = skip)

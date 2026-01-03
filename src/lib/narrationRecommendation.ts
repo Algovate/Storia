@@ -35,20 +35,20 @@ const NARRATION_STYLE_PROMPTS: Record<NarrationStyle, string> = {
  * Default: neutral voice (Puck)
  */
 export function recommendNarrationVoiceName(
-    projectStyle?: string | null,
-    comicMode?: string | null
+    styleDetail?: string | null,
+    stylePreset?: string | null
 ): VoiceId {
     // Epic or action style → male voice (more authoritative)
-    if (projectStyle?.toLowerCase().includes('epic') || 
-        projectStyle?.toLowerCase().includes('史诗') ||
-        comicMode === 'action') {
+    if (styleDetail?.toLowerCase().includes('epic') || 
+        styleDetail?.toLowerCase().includes('史诗') ||
+        stylePreset === 'action') {
         return 'Puck';
     }
     
     // Warm or gentle style → female voice (more gentle)
-    if (projectStyle?.toLowerCase().includes('warm') || 
-        projectStyle?.toLowerCase().includes('温馨') ||
-        projectStyle?.toLowerCase().includes('gentle')) {
+    if (styleDetail?.toLowerCase().includes('warm') || 
+        styleDetail?.toLowerCase().includes('温馨') ||
+        styleDetail?.toLowerCase().includes('gentle')) {
         return 'Kore';
     }
     
@@ -93,24 +93,23 @@ export function recommendNarrationSpeechHabits(style?: NarrationStyle): string {
 /**
  * Recommend complete voice config for narration
  * 
- * @param projectStyle - Optional project style (epic, warm, etc.)
- * @param comicMode - Optional comic mode (action, normal)
+ * @param styleDetail - Optional style detail (epic, warm, etc.)
+ * @param stylePreset - Optional style preset (action, etc.)
  * @param narrationStyle - Optional narration style (objective, dramatic, warm, epic)
  * @returns Recommended voice config for narration
  */
 export function recommendNarrationVoiceConfig(
-    projectStyle?: string | null,
-    comicMode?: string | null,
+    styleDetail?: string | null,
+    stylePreset?: string | null,
     narrationStyle?: NarrationStyle
 ): VoiceConfig {
     const style = narrationStyle || 'objective';
     
     return {
-        voiceId: recommendNarrationVoiceName(projectStyle, comicMode),
+        voiceId: recommendNarrationVoiceName(styleDetail, stylePreset),
         timbre: recommendNarrationTimbre(),
         speed: recommendNarrationSpeed(style),
         emotionVariation: false, // Narration should be stable and objective
         speechHabits: recommendNarrationSpeechHabits(style),
     };
 }
-

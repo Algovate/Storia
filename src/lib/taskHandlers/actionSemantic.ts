@@ -1,6 +1,7 @@
 import prisma from "@/lib/db";
 import { AsyncTask, AsyncTaskStatus } from "@prisma/client";
 import { analyzeActionSemantic } from "@/lib/actionPlanner";
+import { isActionComicStyle } from "@/lib/styleProfiles";
 import { emitTaskComplete } from "@/lib/socket";
 import { claimAsyncTask } from "@/lib/taskHandlers/taskClaim";
 
@@ -53,12 +54,15 @@ export async function handleActionSemanticTask(task: AsyncTask) {
             throw new Error("Panel not found");
         }
 
-        const comicMode = (panel.project.comicMode as string) || "normal";
-        if (comicMode !== "action") {
-            throw new Error("Action semantic is only available for Action Comic Mode");
+        const isActionStyle = isActionComicStyle(
+            (panel.project as any).representationType,
+            (panel.project as any).stylePreset
+        );
+        if (!isActionStyle) {
+            throw new Error("Action semantic is only available for Action Comic preset");
         }
 
-        const actionSemantic = await analyzeActionSemantic(metadata.action || panel.action, comicMode);
+        const actionSemantic = await analyzeActionSemantic(metadata.action || panel.action, (panel.project as any).stylePreset);
         if (!actionSemantic) {
             throw new Error("Failed to analyze action semantic");
         }

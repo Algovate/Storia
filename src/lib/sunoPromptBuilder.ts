@@ -4,6 +4,7 @@
  */
 
 import { BGMPlan, SoundEffectTrigger } from "@/types/project";
+import type { RepresentationType } from "@/lib/styleProfiles";
 
 // ============================================================================
 // Style Mapping Constants
@@ -11,20 +12,36 @@ import { BGMPlan, SoundEffectTrigger } from "@/types/project";
 
 const DEFAULT_AUDIO_STYLE = "cinematic, orchestral";
 
-const IMAGE_STYLE_MAP: Record<string, string> = {
-    "Noir": "noir, dark, mysterious, cinematic",
-    "Watercolor": "soft, gentle, atmospheric, dreamy",
-    "Cinematic": "cinematic, orchestral, epic",
-    "Anime": "anime, japanese, energetic, colorful",
-    "Manga": "manga, japanese, dynamic, expressive",
-    "Realistic": "realistic, natural, authentic",
-    "Cartoon": "cartoon, playful, lighthearted, fun",
+const REPRESENTATION_AUDIO_MAP: Record<RepresentationType, string> = {
+    comic: "illustrated, dynamic, stylized",
+    live_action: "cinematic, realistic, natural",
+    anime: "anime, energetic, expressive",
+    illustration: "artistic, textured, atmospheric",
+    three_d: "cinematic, polished, immersive",
 };
 
-const COMIC_MODE_MAP: Record<string, string> = {
-    "action": "dynamic, intense, powerful",
-    "industrial": "minimal, clean, mechanical",
-    "normal": "balanced, natural",
+const STYLE_PRESET_AUDIO_MAP: Record<string, string> = {
+    action: "dynamic, intense, powerful",
+    black_white: "minimal, tense, noir",
+    light_color: "gentle, warm, light",
+    american_comic: "bold, heroic, punchy",
+    ink_wash: "soft, organic, calm",
+    cinematic: "cinematic, epic, orchestral",
+    documentary: "natural, understated",
+    commercial: "clean, upbeat",
+    vintage_film: "nostalgic, warm",
+    shounen: "energetic, heroic",
+    seinen: "mature, subdued",
+    retro_90s: "retro, bright",
+    ghibli_like: "warm, whimsical",
+    watercolor: "soft, dreamy",
+    oil_paint: "rich, dramatic",
+    gouache: "bold, matte",
+    flat_vector: "clean, simple",
+    realistic_cgi: "cinematic, immersive",
+    pixar_like: "playful, uplifting",
+    low_poly: "simple, minimal",
+    toy_plastic: "playful, bouncy",
 };
 
 // ============================================================================
@@ -34,30 +51,30 @@ const COMIC_MODE_MAP: Record<string, string> = {
 /**
  * Maps project image style to audio style description
  */
-function mapImageStyleToAudioStyle(imageStyle: string | null | undefined): string {
-    if (!imageStyle) return DEFAULT_AUDIO_STYLE;
-    return IMAGE_STYLE_MAP[imageStyle] || DEFAULT_AUDIO_STYLE;
+function mapRepresentationTypeToAudioStyle(representationType?: RepresentationType): string {
+    if (!representationType) return DEFAULT_AUDIO_STYLE;
+    return REPRESENTATION_AUDIO_MAP[representationType] || DEFAULT_AUDIO_STYLE;
 }
 
-/**
- * Maps comic mode to audio style enhancement
- */
-function mapComicModeToAudioStyle(comicMode: string | null | undefined): string {
-    if (!comicMode) return "";
-    return COMIC_MODE_MAP[comicMode] || "";
+function mapStylePresetToAudioStyle(stylePreset: string | null | undefined): string {
+    if (!stylePreset) return "";
+    return STYLE_PRESET_AUDIO_MAP[stylePreset] || "";
 }
 
 /**
  * Extract project audio style from project settings
  */
-export function extractProjectAudioStyle(project: { imageStyle?: string | null; comicMode?: string | null }): string {
-    const imageStyle = mapImageStyleToAudioStyle(project.imageStyle);
-    const comicMode = mapComicModeToAudioStyle(project.comicMode);
+export function extractProjectAudioStyle(project: {
+    representationType: RepresentationType;
+    stylePreset?: string | null;
+    styleDetail?: string | null;
+}): string {
+    const baseStyle = mapRepresentationTypeToAudioStyle(project.representationType);
+    const presetStyle = mapStylePresetToAudioStyle(project.stylePreset);
 
-    const parts = [imageStyle];
-    if (comicMode) {
-        parts.push(comicMode);
-    }
+    const parts = [baseStyle];
+    if (presetStyle) parts.push(presetStyle);
+    if (project.styleDetail) parts.push(project.styleDetail);
 
     return parts.join(", ");
 }

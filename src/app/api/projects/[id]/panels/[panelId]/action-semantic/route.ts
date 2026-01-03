@@ -9,6 +9,7 @@ import {
     badRequestResponse,
 } from "@/lib/apiUtils";
 import { AsyncTaskType } from "@prisma/client";
+import { isActionComicStyle } from "@/lib/styleProfiles";
 
 const updateActionSemanticSchema = z.object({
     action: z.string().optional(),
@@ -58,10 +59,12 @@ export async function POST(
             return notFoundResponse("Panel");
         }
 
-        const comicMode = (panel.project.comicMode as string) || "normal";
-
-        if (comicMode !== "action") {
-            return badRequestResponse("Action semantic is only available for Action Comic Mode");
+        const isActionStyle = isActionComicStyle(
+            (panel.project as any).representationType,
+            (panel.project as any).stylePreset
+        );
+        if (!isActionStyle) {
+            return badRequestResponse("Action semantic is only available for Action Comic preset");
         }
 
         const task = await prisma.asyncTask.create({

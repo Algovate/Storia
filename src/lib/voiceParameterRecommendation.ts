@@ -372,7 +372,7 @@ export async function analyzeDialogueForVoiceParams(
     character: Character,
     emotion: string | null
 ): Promise<Partial<VoiceConfig> & { confidence: number; reasoning: string }> {
-    const { getGeminiClient, MODEL_CONFIG } = await import("@/lib/geminiConfig");
+
 
     const prompt = `你是一位专业的语音参数分析师。分析这段对话，推荐语音参数。
 

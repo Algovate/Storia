@@ -1,4 +1,5 @@
 import { ProjectStatus, PanelStatus } from "@prisma/client";
+import type { RepresentationType } from "@/lib/styleProfiles";
 
 export interface Project {
     id: string;
@@ -7,13 +8,14 @@ export interface Project {
     status: ProjectStatus;
     thumbnailUrl?: string | null;
     thumbnailData?: Uint8Array | null;
-    comicMode?: string; // "normal" | "action"
+    representationType: RepresentationType;
+    stylePreset?: string | null;
+    styleDetail?: string | null;
     aspectRatio?: string; // Aspect ratio for all panels (default "16:9")
     videoModel?: string; // Video generation model (default "volcengine-seedance")
     ttsModel?: string; // TTS engine: "volcengine" | "gemini" (default "volcengine")
     narratorVoiceConfig?: VoiceConfig | null; // Project-level narrator voice configuration
     narrationPreference?: "auto" | "low" | "none";
-    imageStyle?: string | null; // Custom style prompt (e.g., "Noir", "Watercolor", "Cinematic")
     imageGenModel?: string; // Image generation model: "gemini" | "doubao"
     consistencyProfile?: string | null; // JSON string
     skipConsistencyCheck?: boolean; // Project-level quality check toggle (true = skip)
@@ -24,6 +26,8 @@ export interface Project {
     story?: Story | null;
     characters?: Character[];
     panels?: Panel[];
+    createdAt: Date;
+    updatedAt: Date;
 }
 
 export interface Story {
@@ -267,7 +271,9 @@ export interface PanelData {
     transitionType?: string | null;
     soundDesignSpec?: string | null;
     project?: {
-        comicMode?: string;
+        representationType?: RepresentationType;
+        stylePreset?: string | null;
+        styleDetail?: string | null;
     };
     scene?: {
         mood?: string;

@@ -26,6 +26,7 @@ export interface PanelUpdatePayload {
     projectId: string;
     status: string;
     imageUrl?: string | null;
+    endImageUrl?: string | null;
     audioUrl?: string | null;
     videoUrl?: string | null;
     errorMessage?: string | null;
@@ -50,7 +51,7 @@ export interface TaskUpdatePayload {
     progress?: number;
     resultUrl?: string | null;
     error?: string | null;
-    metadata?: any;
+    metadata?: unknown;
 }
 
 // Project update payload

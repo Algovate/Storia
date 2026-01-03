@@ -28,9 +28,11 @@ const updateProjectSchema = z.object({
     name: z.string().min(1).max(100).optional(),
     description: z.string().max(500).optional(),
     status: z.enum(["INIT", "STORY_READY", "REF_READY", "GENERATING", "VERIFYING", "DONE"]).optional(),
+    representationType: z.enum(["comic", "live_action", "anime", "illustration", "three_d"]).optional(),
+    stylePreset: z.string().optional().nullable(),
+    styleDetail: z.string().optional().nullable(),
     aspectRatio: z.string().optional(), // Aspect ratio for all panels (e.g., "16:9", "1:1", "9:16")
     videoModel: z.string().optional(), // Video generation model (e.g., "local-ffmpeg", "volcengine-v2")
-    imageStyle: z.string().optional(), // Custom style prompt
     imageGenModel: z.enum(["gemini", "doubao"]).optional(), // Image generation model
     globalNegativePrompt: z.string().optional(), // Negative prompt
     skipConsistencyCheck: z.boolean().optional(), // Project-level quality check toggle

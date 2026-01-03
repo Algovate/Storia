@@ -65,8 +65,6 @@ export async function POST(
                         action: panel.action,
                         cameraMotion: panel.cameraMotion,
                         characterDescription,
-                        comicMode: project.comicMode,
-                        imageStyle: project.imageStyle,
                         aspectRatio: project.aspectRatio || "16:9",
                         imageGenModel: (project as { imageGenModel?: string }).imageGenModel,
                     }),

@@ -3,19 +3,21 @@
  * Provides functions for searching, filtering, and sorting projects
  */
 
-import type { Project, ProjectStatus } from "@prisma/client";
+import type { Project } from "@/types/project";
+import type { ProjectStatus } from "@prisma/client";
+import type { RepresentationType } from "@/lib/styleProfiles";
 import { PROJECT_STATUS_CONFIG } from "./constants";
 
-export type SortOption = 
-    | "updated-desc" 
-    | "updated-asc" 
-    | "created-desc" 
-    | "created-asc" 
-    | "name-asc" 
+export type SortOption =
+    | "updated-desc"
+    | "updated-asc"
+    | "created-desc"
+    | "created-asc"
+    | "name-asc"
     | "name-desc";
 
 export type FilterStatus = ProjectStatus | "all";
-export type FilterMode = "normal" | "action" | "industrial" | "all";
+export type FilterMode = RepresentationType | "all";
 
 export interface ProjectFilters {
     search: string;
@@ -38,10 +40,12 @@ export const STATUS_FILTER_OPTIONS: Array<{ value: FilterStatus; label: string }
 ];
 
 export const MODE_FILTER_OPTIONS: Array<{ value: FilterMode; label: string }> = [
-    { value: "all", label: "全部模式" },
-    { value: "normal", label: "普通模式" },
-    { value: "action", label: "动作模式" },
-    { value: "industrial", label: "工业模式" },
+    { value: "all", label: "全部类型" },
+    { value: "comic", label: "漫画" },
+    { value: "live_action", label: "真人" },
+    { value: "anime", label: "动画" },
+    { value: "illustration", label: "插画" },
+    { value: "three_d", label: "3D" },
 ];
 
 export const SORT_OPTIONS: Array<{ value: SortOption; label: string }> = [
@@ -58,7 +62,7 @@ export const SORT_OPTIONS: Array<{ value: SortOption; label: string }> = [
  */
 export function searchProjects(projects: Project[], query: string): Project[] {
     if (!query.trim()) return projects;
-    
+
     const lowerQuery = query.toLowerCase().trim();
     return projects.filter(project => {
         const nameMatch = project.name.toLowerCase().includes(lowerQuery);
@@ -80,7 +84,7 @@ export function filterByStatus(projects: Project[], status: FilterStatus): Proje
  */
 export function filterByMode(projects: Project[], mode: FilterMode): Project[] {
     if (mode === "all") return projects;
-    return projects.filter(project => project.comicMode === mode);
+    return projects.filter(project => project.representationType === mode);
 }
 
 /**
@@ -88,22 +92,22 @@ export function filterByMode(projects: Project[], mode: FilterMode): Project[] {
  */
 export function sortProjects(projects: Project[], sort: SortOption): Project[] {
     const sorted = [...projects];
-    
+
     switch (sort) {
         case "updated-desc":
-            return sorted.sort((a, b) => 
+            return sorted.sort((a, b) =>
                 new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
             );
         case "updated-asc":
-            return sorted.sort((a, b) => 
+            return sorted.sort((a, b) =>
                 new Date(a.updatedAt).getTime() - new Date(b.updatedAt).getTime()
             );
         case "created-desc":
-            return sorted.sort((a, b) => 
+            return sorted.sort((a, b) =>
                 new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
             );
         case "created-asc":
-            return sorted.sort((a, b) => 
+            return sorted.sort((a, b) =>
                 new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
             );
         case "name-asc":
@@ -123,19 +127,19 @@ export function applyFilters(
     filters: ProjectFilters
 ): Project[] {
     let result = [...projects];
-    
+
     // Apply search
     result = searchProjects(result, filters.search);
-    
+
     // Apply status filter
     result = filterByStatus(result, filters.status);
-    
+
     // Apply mode filter
     result = filterByMode(result, filters.mode);
-    
+
     // Apply sorting
     result = sortProjects(result, filters.sort);
-    
+
     return result;
 }
 
@@ -150,4 +154,3 @@ export function getDefaultFilters(): ProjectFilters {
         sort: "updated-desc",
     };
 }
-

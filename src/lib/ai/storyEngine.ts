@@ -4,6 +4,7 @@ import {
   buildContentArray,
 } from "../geminiConfig";
 import { sanitizeContent } from "./contentSanitizer";
+import { getRepresentationTypeLabel, type RepresentationType } from "@/lib/styleProfiles";
 
 type NarrationPreference = "auto" | "low" | "none";
 
@@ -22,19 +23,25 @@ export async function parseStory(
   options?: {
     narrationPreference?: NarrationPreference;
     targetDuration?: number; // Target video duration in seconds
+    representationType?: RepresentationType;
   }
 ) {
   const narrationPreference = options?.narrationPreference || "auto";
   const narrationInstruction = buildNarrationInstruction(narrationPreference);
   const targetDuration = options?.targetDuration || 180; // Default 3 minutes
+  const representationLabel = options?.representationType
+    ? getRepresentationTypeLabel(options.representationType)
+    : "通用";
 
   // Build panel count guidance based on target duration
   const panelGuidance = buildPanelCountGuidance(targetDuration);
 
-  const prompt = `你是一个专业的漫画编剧。请将以下故事解析为场景和分镜。
+  const prompt = `你是一个专业的视觉分镜编剧。请将以下故事解析为场景和分镜。
   
   故事内容：
   ${storyText}
+
+  表现类型：${representationLabel}
   
   请以 JSON 格式输出，格式如下：
   {

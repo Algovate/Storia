@@ -15,7 +15,7 @@ async function benchmark() {
             "A futuristic city skyline at sunset",
             "Futuristic City",
             "Epic",
-            "action"
+            { representationType: "comic", stylePreset: "action" }
         );
         const duration = Date.now() - start;
         console.log(`Generation took ${duration}ms`);

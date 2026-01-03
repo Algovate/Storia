@@ -45,12 +45,6 @@ export async function GET(
 
         const project = await prisma.project.findUnique({
             where: { id: projectId },
-            select: {
-                id: true,
-                bgmConfig: true,
-                imageStyle: true,
-                comicMode: true,
-            },
         });
 
         if (!project) {
@@ -101,8 +95,9 @@ export async function GET(
             generationStatus,
             audioUrl,
             projectStyle: extractProjectAudioStyle({
-                imageStyle: project.imageStyle,
-                comicMode: project.comicMode,
+                representationType: (project as any).representationType,
+                stylePreset: (project as any).stylePreset,
+                styleDetail: (project as any).styleDetail,
             }),
         });
     } catch (error) {
@@ -167,12 +162,6 @@ export async function POST(
 
         const project = await prisma.project.findUnique({
             where: { id: projectId },
-            select: {
-                id: true,
-                bgmConfig: true,
-                imageStyle: true,
-                comicMode: true,
-            },
         });
 
         if (!project) {
@@ -191,8 +180,9 @@ export async function POST(
 
         // Build prompt
         const projectStyle = extractProjectAudioStyle({
-            imageStyle: project.imageStyle,
-            comicMode: project.comicMode,
+            representationType: (project as any).representationType,
+            stylePreset: (project as any).stylePreset,
+            styleDetail: (project as any).styleDetail,
         });
 
         const bgmPlan = {

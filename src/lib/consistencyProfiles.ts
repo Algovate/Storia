@@ -1,5 +1,5 @@
 /**
- * Consistency Profiles for different comic modes
+ * Consistency Profiles for different style presets
  * Defines similarity thresholds and weights for consistency checking
  */
 
@@ -11,7 +11,7 @@ export interface ConsistencyProfile {
 }
 
 /**
- * Normal Comic Mode Profile
+ * Default profile
  * Stricter thresholds for consistent character appearance
  */
 export const NORMAL_PROFILE: ConsistencyProfile = {
@@ -22,7 +22,7 @@ export const NORMAL_PROFILE: ConsistencyProfile = {
 };
 
 /**
- * Action Comic Mode Profile
+ * Action Comic Profile
  * Relaxed thresholds to allow for dynamic poses and action sequences
  */
 export const ACTION_COMIC_PROFILE: ConsistencyProfile = {
@@ -36,17 +36,16 @@ export const ACTION_COMIC_PROFILE: ConsistencyProfile = {
  * Profile registry
  */
 export const PROFILES: Record<string, ConsistencyProfile> = {
-  normal: NORMAL_PROFILE,
+  default: NORMAL_PROFILE,
   action_comic: ACTION_COMIC_PROFILE,
 };
 
 /**
- * Get consistency profile for a comic mode
+ * Get consistency profile for a style preset
  */
-export function getConsistencyProfile(comicMode: string | null | undefined): ConsistencyProfile {
-  if (comicMode === "action") {
+export function getConsistencyProfile(stylePreset?: string | null): ConsistencyProfile {
+  if (stylePreset === "action") {
     return ACTION_COMIC_PROFILE;
   }
   return NORMAL_PROFILE;
 }
-

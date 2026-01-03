@@ -8,8 +8,9 @@ import { genAI, MODEL_CONFIG, buildContentArray } from "@/lib/gemini";
 import { VOLCENGINE_VOICES, VOICE_CATEGORY_LABELS } from "@/lib/ttsAdapters/volcengineVoices";
 
 export interface NarratorRecommendRequest {
-    projectStyle?: string;      // 项目美术风格 (e.g., "Noir", "Watercolor")
-    comicMode?: string;         // 漫画模式 (normal, action, industrial)
+    representationType?: string; // 表现类型 (comic, live_action, anime, etc.)
+    stylePreset?: string;        // 类型内风格
+    styleDetail?: string;        // 细化描述
     description?: string;       // 项目描述
     storyMood?: string;         // 故事情绪基调
 }
@@ -46,36 +47,45 @@ export async function POST(request: NextRequest) {
 
         // Determine style keywords for recommendation
         const styleHints: string[] = [];
-        if (body.comicMode === "action") {
+        if (body.stylePreset === "action") {
             styleHints.push("动作场面多", "需要气势", "节奏紧张");
-        } else if (body.comicMode === "industrial") {
-            styleHints.push("工业风格", "专业解说", "清晰准确");
+        }
+        if (body.representationType === "live_action") {
+            styleHints.push("写实表达", "真实叙述");
+        } else if (body.representationType === "anime") {
+            styleHints.push("动画质感", "情绪化表达");
+        } else if (body.representationType === "illustration") {
+            styleHints.push("艺术化叙述", "柔和语气");
+        } else if (body.representationType === "three_d") {
+            styleHints.push("科技感", "空间感");
         }
 
-        if (body.projectStyle) {
-            if (body.projectStyle.toLowerCase().includes("noir") ||
-                body.projectStyle.toLowerCase().includes("黑白")) {
+        if (body.styleDetail) {
+            const styleDetail = body.styleDetail.toLowerCase();
+            if (styleDetail.includes("noir") ||
+                styleDetail.includes("黑白")) {
                 styleHints.push("悬疑氛围", "深沉磁性");
             }
-            if (body.projectStyle.toLowerCase().includes("epic") ||
-                body.projectStyle.toLowerCase().includes("史诗")) {
+            if (styleDetail.includes("epic") ||
+                styleDetail.includes("史诗")) {
                 styleHints.push("史诗感", "宏大叙事", "权威感");
             }
-            if (body.projectStyle.toLowerCase().includes("warm") ||
-                body.projectStyle.toLowerCase().includes("温馨")) {
+            if (styleDetail.includes("warm") ||
+                styleDetail.includes("温馨")) {
                 styleHints.push("温暖亲切", "舒适放松");
             }
-            if (body.projectStyle.toLowerCase().includes("children") ||
-                body.projectStyle.toLowerCase().includes("儿童")) {
+            if (styleDetail.includes("children") ||
+                styleDetail.includes("儿童")) {
                 styleHints.push("儿童向", "亲切友好", "故事感");
             }
         }
 
-        const prompt = `你是一个专业的配音导演，需要为漫画/动画项目选择最合适的旁白音色。
+        const prompt = `你是一个专业的配音导演，需要为项目选择最合适的旁白音色。
 
 ## 项目信息：
-- 美术风格：${body.projectStyle || "未指定"}
-- 漫画模式：${body.comicMode || "normal"}
+- 表现类型：${body.representationType || "未指定"}
+- 类型内风格：${body.stylePreset || "默认"}
+- 细化描述：${body.styleDetail || "未指定"}
 - 项目描述：${body.description || "未提供"}
 - 故事情绪：${body.storyMood || "未指定"}
 - 风格特点：${styleHints.length > 0 ? styleHints.join("、") : "通用"}

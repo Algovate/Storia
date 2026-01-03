@@ -5,6 +5,7 @@ import { analyzeActionSemantic } from "@/lib/actionPlanner";
 import { FXConfig, FXType } from "@/lib/comicFxEngine";
 import { type ConsistencyProfile } from "@/lib/consistencyProfiles";
 import { AI_CONFIG } from "@/lib/geminiConfig";
+import { type StyleContext, shouldAnalyzeAction } from "@/lib/styleComposer";
 import type { Character, ReferenceImage, Panel, Scene } from "@prisma/client";
 import { updateProjectStatusFromPanels } from "@/lib/panelUtils";
 
@@ -334,14 +335,13 @@ async function fetchGlobalAttemptOffset(panelId: string): Promise<number> {
 export async function processSinglePanel(
     panel: PanelWithScene,
     projectId: string,
-    comicMode: string,
+    styleContext: StyleContext,
     consistencyProfile: ConsistencyProfile,
     referenceImageData: string,
     characterDescription: string,
     aspectRatio: string,
     previousPanelData: string | undefined,
     allPanels: Panel[],
-    imageStyle?: string | null,
     globalNegativePrompt?: string | null,
     skipConsistencyCheck?: boolean,
     allCharacterRefs?: CharacterReferenceInput[] | null,
@@ -364,8 +364,8 @@ export async function processSinglePanel(
 
     // Analyze action semantic for Action Mode
     let actionSemantic = null;
-    if (comicMode === "action") {
-        actionSemantic = await analyzeActionSemantic(panel.action, comicMode);
+    if (shouldAnalyzeAction(styleContext)) {
+        actionSemantic = await analyzeActionSemantic(panel.action, styleContext.stylePreset);
         if (actionSemantic) {
             await prisma.panel.update({
                 where: { id: panel.id },
@@ -447,12 +447,11 @@ export async function processSinglePanel(
                 sceneReferenceImageData,
                 previousPanelData,
                 actionSemantic,
-                comicMode,
+                styleContext,
                 attempts,
                 usePreviousPanel,
                 aspectRatio,
                 panel.narration,
-                imageStyle,
                 globalNegativePrompt,
                 promptConstraints,
                 characterConstraints,

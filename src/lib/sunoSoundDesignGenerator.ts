@@ -7,7 +7,7 @@ import { SunoAdapter } from "@/lib/musicAdapters/sunoAdapter";
 import { buildBGMPrompt, buildSFXPrompt, extractProjectAudioStyle } from "@/lib/sunoPromptBuilder";
 import { parseSoundDesignSpec } from "@/lib/soundDesign";
 import { SoundEffectTrigger, SoundDesignSpec } from "@/types/project";
-import { Project, Panel, Scene, AsyncTaskType } from "@prisma/client";
+import { Project, Panel, Scene, AsyncTaskType, Prisma } from "@prisma/client";
 import prisma from "@/lib/db";
 
 export interface GenerationTask {
@@ -117,7 +117,7 @@ export async function generateFromSoundDesignSpec(
     }
 
     const suno = new SunoAdapter(apiKey);
-    const projectStyle = extractProjectAudioStyle(panel.project);
+    const projectStyle = extractProjectAudioStyle(panel.project as any);
     const sceneMood = panel.scene?.mood || null;
     const tasks: GenerationTask[] = [];
     let hasUpdates = false;
@@ -233,7 +233,7 @@ export async function generateBatchFromProject(
     const opts = { generateBGM: true, generateSFX: true, ...options };
 
     // Build query
-    const whereClause: any = { projectId };
+    const whereClause: Prisma.PanelWhereInput = { projectId };
     if (opts.panelIds && opts.panelIds.length > 0) {
         whereClause.id = { in: opts.panelIds };
     }
@@ -247,12 +247,7 @@ export async function generateBatchFromProject(
                     mood: true,
                 },
             },
-            project: {
-                select: {
-                    imageStyle: true,
-                    comicMode: true,
-                },
-            },
+            project: true,
         },
         orderBy: { order: 'asc' },
     });

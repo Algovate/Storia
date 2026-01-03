@@ -17,11 +17,12 @@ function parseTaskMetadata(metadata?: string | null): {
     skipExisting?: boolean;
     batchId?: string;
     total?: number;
+    generateSfx?: boolean;
 } {
     const batchMeta = parseBatchMetadata(metadata);
     const parsed = metadata ? (() => {
         try {
-            return JSON.parse(metadata) as { skipExisting?: boolean };
+            return JSON.parse(metadata) as { skipExisting?: boolean; generateSfx?: boolean };
         } catch {
             return {};
         }
@@ -30,6 +31,7 @@ function parseTaskMetadata(metadata?: string | null): {
     return {
         ...batchMeta,
         skipExisting: parsed.skipExisting,
+        generateSfx: parsed.generateSfx,
     };
 }
 
@@ -52,7 +54,7 @@ export async function handleAudioTaskExecution(task: {
     const batchId = metadata.batchId || null;
     const batchTotal = metadata.total || 0;
     // Default to false to separate Speech and SFX generation
-    const shouldGenerateSfx = !!(metadata as any).generateSfx;
+    const shouldGenerateSfx = !!metadata.generateSfx;
 
     if (task.status === "PENDING") {
         await prisma.asyncTask.update({

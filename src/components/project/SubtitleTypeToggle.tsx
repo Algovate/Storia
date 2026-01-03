@@ -12,7 +12,7 @@ interface SubtitleTypeToggleProps {
     value: SubtitleType;
     onChange: (value: SubtitleType) => void;
     size?: "sm" | "lg";
-    comicMode?: string; // "normal" | "action" - to determine available options
+    stylePreset?: string | null; // Use to determine available options
 }
 
 const optionTooltips: Record<SubtitleType, string> = {
@@ -26,9 +26,9 @@ export function SubtitleTypeToggle({
     value,
     onChange,
     size = "sm",
-    comicMode = "normal",
+    stylePreset = null,
 }: SubtitleTypeToggleProps) {
-    const isActionMode = comicMode === "action";
+    const isActionStyle = stylePreset === "action";
     
     // In Normal Mode, only show "all" and "none" (no SFX available)
     const allOptions: Array<{ value: SubtitleType; label: string; icon: typeof Eye; tooltip: string }> = [
@@ -38,7 +38,7 @@ export function SubtitleTypeToggle({
         { value: "none", label: "无", icon: EyeOff, tooltip: optionTooltips.none },
     ];
     
-    const options = isActionMode 
+    const options = isActionStyle 
         ? allOptions 
         : allOptions.filter(opt => opt.value === "all" || opt.value === "none");
 
@@ -76,7 +76,7 @@ export function SubtitleTypeToggle({
                         <ul className="space-y-0.5 text-muted-foreground">
                             <li>• 全部：显示对话和音效</li>
                             <li>• 对话：仅显示对话气泡</li>
-                            {isActionMode && <li>• SFX：仅显示音效文字</li>}
+                            {isActionStyle && <li>• SFX：仅显示音效文字</li>}
                             <li>• 无：隐藏所有字幕</li>
                         </ul>
                     </div>
@@ -85,4 +85,3 @@ export function SubtitleTypeToggle({
         </div>
     );
 }
-

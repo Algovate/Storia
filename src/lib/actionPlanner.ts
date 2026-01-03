@@ -12,15 +12,15 @@ export interface ActionSemantic {
 }
 
 /**
- * Analyze action text to extract semantic information for Action Comic Mode
- * This enhances the action description with comic-specific metadata
+ * Analyze action text to extract semantic information for Action Comic preset
+ * This enhances the action description with action-focused metadata
  */
 export async function analyzeActionSemantic(
   action: string,
-  comicMode: string
+  stylePreset: string | null | undefined
 ): Promise<ActionSemantic | null> {
   // Only analyze for action mode
-  if (comicMode !== "action") {
+  if (stylePreset !== "action") {
     return null;
   }
 
@@ -80,4 +80,3 @@ export async function analyzeActionSemantic(
     return null;
   }
 }
-

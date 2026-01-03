@@ -1,7 +1,7 @@
 "use client";
 
 import { ProjectCard } from "./ProjectCard";
-import { Project } from "@prisma/client";
+import { Project } from "@/types/project";
 
 interface ProjectCardWrapperProps {
     project: Project;

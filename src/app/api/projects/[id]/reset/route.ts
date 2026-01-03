@@ -44,7 +44,7 @@ export async function POST(
             });
 
             // 5. Reset Project status and clear generated fields
-            // We keep user inputs like name, description, imageStyle, globalNegativePrompt, aspectRatios
+            // We keep user inputs like name, description, representationType/stylePreset/styleDetail, globalNegativePrompt, aspectRatios
             await tx.project.update({
                 where: { id },
                 data: {

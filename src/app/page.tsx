@@ -42,23 +42,13 @@ export default async function DashboardPage() {
 
     // Transform projects to include counts
     const projectsWithCounts: ProjectWithCounts[] = projects.map(p => {
-        const project = p as Project & {
-            _count?: {
-                panels?: number;
-                characters?: number;
-            };
-            story?: {
-                _count?: {
-                    scenes?: number;
-                };
-            } | null;
-        };
+        const pCount = p as any;
         return {
-            ...project,
-            panelCount: project._count?.panels || 0,
-            characterCount: project._count?.characters || 0,
-            sceneCount: project.story?._count?.scenes || 0,
-        };
+            ...pCount,
+            panelCount: p._count?.panels || 0,
+            characterCount: p._count?.characters || 0,
+            sceneCount: p.story?._count?.scenes || 0,
+        } as ProjectWithCounts;
     });
 
     return (
@@ -159,7 +149,7 @@ export default async function DashboardPage() {
                                     </div>
                                     <h2 className="text-2xl font-semibold mb-3">开始您的创作之旅</h2>
                                     <p className="text-muted-foreground mb-8 max-w-md mx-auto text-base leading-relaxed">
-                                        Storia 帮助您通过 AI 保持角色一致性，轻松创作连贯的漫画故事。
+                                        Storia 帮助您通过 AI 保持角色一致性，轻松创作连贯的分镜故事。
                                         <br />
                                         <span className="text-sm">现在就开始创建您的第一个项目吧。</span>
                                     </p>

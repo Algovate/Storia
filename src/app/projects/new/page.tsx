@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Button, Input, Textarea, Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui";
 import { Header, PageContainer, PageHeader, Breadcrumb } from "@/components/layout";
-import { STYLE_PRESETS } from "@/lib/constants";
+import { REPRESENTATION_TYPES, STYLE_PRESET_CATALOG, type RepresentationType } from "@/lib/styleProfiles";
 import { Sparkles, Loader2, AlertCircle, CheckCircle2, Zap, Volume2, Palette, Clock } from "lucide-react";
 
 // Duration presets
@@ -22,7 +22,9 @@ export default function NewProjectPage() {
     const [name, setName] = useState("");
     const [description, setDescription] = useState("");
     const [ttsModel, setTtsModel] = useState("volcengine");
-    const [imageStyle, setImageStyle] = useState("");
+    const [representationType, setRepresentationType] = useState<RepresentationType>("comic");
+    const [stylePreset, setStylePreset] = useState<string | null>(null);
+    const [styleDetail, setStyleDetail] = useState("");
     const [targetDuration, setTargetDuration] = useState(180); // Default 3 minutes
     const [customDuration, setCustomDuration] = useState("");
     const [useCustomDuration, setUseCustomDuration] = useState(false);
@@ -38,7 +40,15 @@ export default function NewProjectPage() {
             const response = await fetch("/api/projects", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ name, description, ttsModel, imageStyle, targetDuration: finalDuration }),
+                body: JSON.stringify({
+                    name,
+                    description,
+                    ttsModel,
+                    representationType,
+                    stylePreset,
+                    styleDetail,
+                    targetDuration: finalDuration,
+                }),
             });
 
             if (!response.ok) {
@@ -65,7 +75,7 @@ export default function NewProjectPage() {
 
                     <PageHeader
                         title="创建新项目"
-                        description="为你的漫画项目起一个名字，开始创作一致性漫画故事"
+                        description="为你的项目起一个名字，开始创作一致性分镜故事"
                         icon={Sparkles}
                     />
 
@@ -119,7 +129,7 @@ export default function NewProjectPage() {
                                             name="description"
                                             value={description}
                                             onChange={(e) => setDescription(e.target.value)}
-                                            placeholder="简单描述你的漫画故事，帮助 AI 更好地理解你的创作意图..."
+                                            placeholder="简单描述你的故事，帮助 AI 更好地理解你的创作意图..."
                                             maxLength={500}
                                             disabled={isLoading}
                                             className="min-h-[120px]"
@@ -134,36 +144,61 @@ export default function NewProjectPage() {
                                     <div className="space-y-3">
                                         <label className="text-sm font-medium flex items-center gap-2">
                                             <Palette className="h-4 w-4" />
-                                            美术风格 <span className="text-muted-foreground font-normal">(可选)</span>
+                                            表现类型 <span className="text-red-500">*</span>
                                         </label>
-                                        <div className="space-y-3">
-                                            <Input
-                                                value={imageStyle}
-                                                onChange={(e) => setImageStyle(e.target.value)}
-                                                placeholder="输入自定义风格描述，例如：Cinematic, Watercolor..."
-                                                disabled={isLoading}
-                                                className="h-11"
-                                            />
-                                            <div className="flex flex-wrap gap-2">
-                                                {STYLE_PRESETS.map((preset) => (
-                                                    <button
-                                                        key={preset.value}
-                                                        type="button"
-                                                        onClick={() => setImageStyle(preset.value)}
-                                                        className={`flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium transition-all ${imageStyle === preset.value
-                                                            ? "bg-primary text-primary-foreground shadow-sm"
-                                                            : "bg-muted/50 hover:bg-muted text-foreground"
-                                                            }`}
-                                                    >
-                                                        <span
-                                                            className="w-2.5 h-2.5 rounded-full"
-                                                            style={{ backgroundColor: preset.color }}
-                                                        />
-                                                        {preset.label}
-                                                    </button>
-                                                ))}
-                                            </div>
+                                        <div className="flex flex-wrap gap-2">
+                                            {REPRESENTATION_TYPES.map((type) => (
+                                                <button
+                                                    key={type.value}
+                                                    type="button"
+                                                    onClick={() => {
+                                                        setRepresentationType(type.value);
+                                                        setStylePreset(null);
+                                                    }}
+                                                    className={`flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium transition-all ${representationType === type.value
+                                                        ? "bg-primary text-primary-foreground shadow-sm"
+                                                        : "bg-muted/50 hover:bg-muted text-foreground"
+                                                        }`}
+                                                >
+                                                    {type.label}
+                                                </button>
+                                            ))}
                                         </div>
+                                    </div>
+
+                                    <div className="space-y-3">
+                                        <label className="text-sm font-medium flex items-center gap-2">
+                                            <Palette className="h-4 w-4" />
+                                            类型内风格 <span className="text-muted-foreground font-normal">(可选)</span>
+                                        </label>
+                                        <div className="flex flex-wrap gap-2">
+                                            {STYLE_PRESET_CATALOG[representationType].map((preset) => (
+                                                <button
+                                                    key={preset.id}
+                                                    type="button"
+                                                    onClick={() => setStylePreset(preset.id)}
+                                                    className={`flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium transition-all ${stylePreset === preset.id
+                                                        ? "bg-primary text-primary-foreground shadow-sm"
+                                                        : "bg-muted/50 hover:bg-muted text-foreground"
+                                                        }`}
+                                                >
+                                                    {preset.label}
+                                                </button>
+                                            ))}
+                                        </div>
+                                    </div>
+
+                                    <div className="space-y-3">
+                                        <label className="text-sm font-medium">
+                                            细化描述 <span className="text-muted-foreground font-normal">(可选)</span>
+                                        </label>
+                                        <Input
+                                            value={styleDetail}
+                                            onChange={(e) => setStyleDetail(e.target.value)}
+                                            placeholder="输入更细致的风格描述，例如：noir lighting, gritty texture..."
+                                            disabled={isLoading}
+                                            className="h-11"
+                                        />
                                     </div>
 
                                     {/* Target Duration Selector */}
@@ -327,4 +362,3 @@ export default function NewProjectPage() {
         </div>
     );
 }
-

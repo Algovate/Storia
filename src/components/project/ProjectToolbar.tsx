@@ -102,7 +102,7 @@ export function ProjectToolbar({
                         onChange={onModeChange as (value: string) => void}
                         isOpen={showModeMenu}
                         onToggle={() => setShowModeMenu(!showModeMenu)}
-                        buttonLabel="模式"
+                        buttonLabel="类型"
                         showActiveIndicator
                         menuWidth="w-40"
                     />
@@ -165,4 +165,3 @@ export function ProjectToolbar({
         </div>
     );
 }
-

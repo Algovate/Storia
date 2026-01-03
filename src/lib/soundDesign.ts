@@ -673,8 +673,8 @@ export function createDefaultSoundDesignSpec(
     },
     character?: Character | null,
     sceneMood?: string | null,
-    projectStyle?: string | null,
-    comicMode?: string | null
+    styleDetail?: string | null,
+    stylePreset?: string | null
 ): SoundDesignSpec {
     const duration = panel.videoDuration || DEFAULT_VIDEO_DURATION;
 
@@ -691,7 +691,7 @@ export function createDefaultSoundDesignSpec(
     // Narration configuration (if narration exists)
     if (hasNarration) {
         spec.narration = {
-            voiceConfig: recommendNarrationVoiceConfig(projectStyle, comicMode),
+            voiceConfig: recommendNarrationVoiceConfig(styleDetail, stylePreset),
             emotionOverride: undefined, // Narration typically has no emotion
             volume: 1.0, // Default full volume
         };
@@ -708,4 +708,3 @@ export function createDefaultSoundDesignSpec(
 
     return spec;
 }
-

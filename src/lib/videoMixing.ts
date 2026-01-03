@@ -48,7 +48,7 @@ export async function mixVideoForPanel(
                 },
                 select: { externalId: true, resultUrl: true }
             });
-            
+
             if (audioTasks.length > 0 && audioTasks[0].resultUrl) {
                 const hasSpeech = !!panel.audioUrl;
                 audioLayers.push({
@@ -61,10 +61,10 @@ export async function mixVideoForPanel(
 
         // Add SFX - using new resolver (completely library-based)
         if (soundDesignSpec?.soundEffects) {
-            soundDesignSpec.soundEffects.forEach((sfx: SoundEffectTrigger | any) => {
+            soundDesignSpec.soundEffects.forEach((sfx: SoundEffectTrigger) => {
                 const triggerTime = getTriggerTime(sfx);
                 const sfxPath = resolveSFXPath(sfx.trackId, sfx.type || 'impact');
-                
+
                 if (!sfxPath) {
                     console.warn(`[VideoMixing] SFX not found: type=${sfx.type || 'unknown'}, trackId=${sfx.trackId || 'none'}`);
                     return;

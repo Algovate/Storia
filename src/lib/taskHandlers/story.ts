@@ -1,8 +1,7 @@
 import prisma from "@/lib/db";
-import { AsyncTask, AsyncTaskStatus } from "@prisma/client";
+import { AsyncTask } from "@prisma/client";
 import { generateStory, improveStory, parseStory } from "@/lib/gemini";
 import { StoryService } from "@/lib/services/storyService";
-import { detectComicMode } from "@/lib/comicModeDetector";
 import { emitTaskComplete, emitTaskUpdate } from "@/lib/socket";
 import { claimAsyncTask } from "@/lib/taskHandlers/taskClaim";
 
@@ -17,7 +16,13 @@ interface StoryParsingMetadata {
     rawText: string;
     narrationPreference?: "auto" | "low" | "none";
     targetDuration?: number;
-    result?: any;
+    result?: {
+        story: unknown;
+        characters: unknown[];
+        sceneCount: number;
+        panelCount: number;
+        message: string;
+    };
 }
 
 /**
@@ -124,21 +129,22 @@ export async function handleStoryParsingTask(task: AsyncTask) {
         const metadata = JSON.parse(task.metadata || "{}") as StoryParsingMetadata;
         const { rawText, narrationPreference, targetDuration } = metadata;
 
-        // Detect comic mode (Parallel)
-        const comicModePromise = detectComicMode(rawText)
-            .then(res => res.mode)
-            .catch(() => "normal"); // Fallback
-
-        // Parse Story (Parallel)
-        const parseStoryPromise = parseStory(rawText, {
-            narrationPreference,
-            targetDuration
+        const project = await prisma.project.findUnique({
+            where: { id: task.projectId },
         });
 
-        const [detectedComicMode, parsedData] = await Promise.all([
-            comicModePromise,
-            parseStoryPromise
-        ]);
+        if (!project) {
+            throw new Error("Project not found");
+        }
+
+        // Parse Story
+        const parseStoryPromise = parseStory(rawText, {
+            narrationPreference,
+            targetDuration,
+            representationType: (project as any).representationType,
+        });
+
+        const [parsedData] = await Promise.all([parseStoryPromise]);
 
         if (!parsedData) {
             throw new Error("Failed to parse story data");
@@ -161,7 +167,6 @@ export async function handleStoryParsingTask(task: AsyncTask) {
             task.projectId,
             rawText,
             parsedData,
-            detectedComicMode,
             narrationPreference
         );
 

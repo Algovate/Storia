@@ -1,8 +1,8 @@
 import { Badge, Separator, DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, Button } from "@/components/ui";
-import { ComicModeBadge } from "@/components/project";
+import { RepresentationTypeBadge } from "@/components/project";
 import { Clock, Image as ImageIcon, Mic, Volume2, Video, BarChart2 } from "lucide-react";
 import type { Project, Panel } from "@/types/project";
-import { STYLE_PRESETS } from "@/lib/constants";
+import { getStylePreset } from "@/lib/styleProfiles";
 import { calculateProjectTimeline, formatTime, getTotalDuration } from "@/lib/timelineConfig";
 
 export interface ToolbarStatsProps {
@@ -22,23 +22,9 @@ export function ToolbarStats({
     panelsWithSfx,
     panelsWithVideo,
 }: ToolbarStatsProps) {
-    // Find matching style preset
-    const getStyleLabel = () => {
-        if (!project?.imageStyle) return null;
-        const normalizedStyle = project.imageStyle.trim();
-
-        // Try strict match on value or label
-        const strictMatch = STYLE_PRESETS.find(p => p.value === normalizedStyle || p.label === normalizedStyle);
-        if (strictMatch) return strictMatch.label;
-
-        // Try fuzzy match
-        const fuzzyMatch = STYLE_PRESETS.find(p => normalizedStyle.includes(p.value) || p.value.includes(normalizedStyle));
-        if (fuzzyMatch) return fuzzyMatch.label;
-
-        return "自定义风格";
-    };
-
-    const styleLabel = getStyleLabel();
+    const styleLabel = project?.representationType
+        ? (getStylePreset(project.representationType, project.stylePreset)?.label || (project.styleDetail ? "自定义风格" : null))
+        : null;
     const totalDuration = getTotalDuration(
         calculateProjectTimeline(
             panels.map((panel) => ({
@@ -63,12 +49,12 @@ export function ToolbarStats({
             {project && (
                 <>
                     <Separator orientation="vertical" className="h-4 mx-1" />
-                    <ComicModeBadge mode={project.comicMode} size="sm" />
+                    <RepresentationTypeBadge representationType={project.representationType} size="sm" />
                     {styleLabel && (
                         <Badge
                             variant="outline"
                             className="h-6 font-normal text-xs px-2 truncate max-w-[100px]"
-                            title={project.imageStyle || undefined}
+                            title={project.styleDetail || undefined}
                         >
                             {styleLabel}
                         </Badge>
