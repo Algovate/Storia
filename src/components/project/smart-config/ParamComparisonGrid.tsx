@@ -52,7 +52,7 @@ export function ParamComparisonGrid({
             oldValue: Math.abs(duration.old - duration.new) > 0.5 ? `${duration.old}s` : null,
             newValue: `${duration.new}s`,
             hasChange: Math.abs(duration.old - duration.new) > 0.5,
-            colorClass: "text-orange-600 dark:text-orange-400 bg-orange-500/10",
+            colorClass: "text-orange-700 dark:text-orange-300 bg-orange-100 dark:bg-orange-900/80",
             delta: durationDeltaLabel,
         },
         {
@@ -61,7 +61,7 @@ export function ParamComparisonGrid({
             oldValue: cameraMotion.old !== cameraMotion.new ? (CAMERA_MOTION_LABELS[cameraMotion.old] || cameraMotion.old) : null,
             newValue: CAMERA_MOTION_LABELS[cameraMotion.new] || cameraMotion.new,
             hasChange: cameraMotion.old !== cameraMotion.new,
-            colorClass: "text-blue-600 dark:text-blue-400 bg-blue-500/10",
+            colorClass: "text-blue-700 dark:text-blue-300 bg-blue-100 dark:bg-blue-900/80",
         },
         {
             label: "转场",
@@ -69,7 +69,7 @@ export function ParamComparisonGrid({
             oldValue: transitionType.old !== transitionType.new ? (TRANSITION_LABELS[transitionType.old] || transitionType.old) : null,
             newValue: TRANSITION_LABELS[transitionType.new] || transitionType.new,
             hasChange: transitionType.old !== transitionType.new,
-            colorClass: "text-green-600 dark:text-green-400 bg-green-500/10",
+            colorClass: "text-green-700 dark:text-green-300 bg-green-100 dark:bg-green-900/80",
         },
         {
             label: "BGM",
@@ -77,7 +77,7 @@ export function ParamComparisonGrid({
             oldValue: bgmMood.old && bgmMood.old !== bgmMood.new ? (BGM_MOOD_LABELS[bgmMood.old] || bgmMood.old) : null,
             newValue: BGM_MOOD_LABELS[bgmMood.new] || bgmMood.new || "平静",
             hasChange: bgmMood.old !== null && bgmMood.old !== bgmMood.new,
-            colorClass: "text-pink-600 dark:text-pink-400 bg-pink-500/10",
+            colorClass: "text-pink-700 dark:text-pink-300 bg-pink-100 dark:bg-pink-900/80",
         },
     ];
 
@@ -103,30 +103,25 @@ export function ParamComparisonGrid({
                     className={cn(
                         "px-2 py-1.5 rounded-md border transition-all",
                         param.hasChange
-                            ? `${param.colorClass} border-current/20`
-                            : "bg-muted/30 border-transparent text-muted-foreground"
+                            ? `${param.colorClass} border-current/30`
+                            : "bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-foreground/70"
                     )}
                 >
                     <div className="flex items-center gap-1 mb-0.5">
                         {param.icon}
-                        <span className="text-[10px] font-medium opacity-70">{param.label}</span>
+                        <span className="text-[10px] font-medium">{param.label}</span>
                     </div>
                     <div className="flex items-center gap-1 text-xs font-semibold">
                         {param.hasChange && param.oldValue && (
                             <>
-                                <span className="text-muted-foreground line-through text-[10px]">
+                                <span className="text-foreground/50 line-through text-[10px]">
                                     {param.oldValue}
                                 </span>
-                                <ArrowRight className="h-2.5 w-2.5 text-muted-foreground" />
+                                <ArrowRight className="h-2.5 w-2.5 text-foreground/50" />
                             </>
                         )}
                         <span>{param.newValue}</span>
                     </div>
-                    {param.delta && (
-                        <div className="mt-0.5 text-[10px] text-muted-foreground">
-                            净变化 {param.delta}
-                        </div>
-                    )}
                 </div>
             ))}
         </div>

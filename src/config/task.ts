@@ -1,4 +1,4 @@
-import { Loader2, CheckCircle, XCircle, Clock, Video, Mic, LayoutDashboard, Image as ImageIcon, Music, Volume2, Film, Download, Sparkles, ListChecks, Ban } from "lucide-react";
+import { Loader2, CheckCircle, XCircle, Clock, Video, Mic, LayoutDashboard, Image as ImageIcon, Music, Volume2, Film, Download, Sparkles, ListChecks, Ban, BookOpen, FileText } from "lucide-react";
 
 interface StatusConfigItem {
     icon: typeof Clock;
@@ -30,4 +30,6 @@ export const typeConfig: Record<string, { label: string; icon: typeof Video }> =
     ACTION_SEMANTIC: { label: "动作语义", icon: Sparkles },
     SFX_SYNC: { label: "音效同步", icon: ListChecks },
     SFX_CLEAN: { label: "音效清理", icon: ListChecks },
+    STORY_GENERATION: { label: "故事生成", icon: BookOpen },
+    STORY_PARSING: { label: "故事解析", icon: FileText },
 };

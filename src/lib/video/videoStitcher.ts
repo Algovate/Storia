@@ -265,7 +265,9 @@ function executeFfmpegCommand(
                 // progress.percent may be available for some ffmpeg operations
                 if (progress.percent !== undefined && typeof progress.percent === 'number') {
                     // Map ffmpeg progress (0-100) to our range (15-75)
-                    const mappedProgress = 15 + Math.floor(progress.percent * 0.6);
+                    // Cap percent at 100 to prevent overflow (ffmpeg can report > 100%)
+                    const clampedPercent = Math.min(100, Math.max(0, progress.percent));
+                    const mappedProgress = 15 + Math.floor(clampedPercent * 0.6);
                     if (mappedProgress > lastProgressUpdate) {
                         lastProgressUpdate = mappedProgress;
                         if (onProgress) {

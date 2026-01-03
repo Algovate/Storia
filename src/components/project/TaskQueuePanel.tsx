@@ -197,8 +197,8 @@ export function TaskQueuePanel({ projectId, onTaskComplete, onTaskClick, pollInt
                             <RefreshCw className={cn("h-3 w-3 text-muted-foreground", isPolling && "animate-spin")} />
                         </Button>
                         {isExpanded ?
-                            <ChevronUp className="h-3.5 w-3.5 text-muted-foreground" /> :
-                            <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
+                            <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" /> :
+                            <ChevronUp className="h-3.5 w-3.5 text-muted-foreground" />
                         }
                     </div>
                 </div>

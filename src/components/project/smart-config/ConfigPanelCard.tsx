@@ -40,19 +40,15 @@ export function ConfigPanelCard({
         cameraMotion: panel.cameraMotion || "static",
         transitionType: panel.transitionType || "cut",
     };
-    const durationDelta = config.duration - currentConfig.duration;
-    const durationDeltaLabel = Math.abs(durationDelta) > 0.5
-        ? `${durationDelta > 0 ? "+" : "-"}${Math.abs(durationDelta).toFixed(1)}s`
-        : null;
 
     return (
         <Card
             className={cn(
-                "border transition-all cursor-pointer",
+                "border transition-all cursor-pointer bg-background",
                 isSelected
-                    ? "border-primary bg-primary/5 shadow-sm"
-                    : "border-border hover:border-muted-foreground/30",
-                hasChanges && !isSelected && "border-orange-500/30"
+                    ? "border-primary bg-blue-50 dark:bg-blue-950 shadow-sm"
+                    : "border-border hover:border-foreground/30",
+                hasChanges && !isSelected && "border-orange-400 dark:border-orange-600"
             )}
             onClick={onToggle}
         >
@@ -63,7 +59,7 @@ export function ConfigPanelCard({
                         {isSelected ? (
                             <CheckCircle2 className="h-5 w-5 text-primary" />
                         ) : (
-                            <div className="h-5 w-5 rounded-full border-2 border-muted-foreground/40" />
+                            <div className="h-5 w-5 rounded-full border-2 border-slate-400 dark:border-slate-500" />
                         )}
                     </div>
 
@@ -84,23 +80,19 @@ export function ConfigPanelCard({
                     <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2 mb-1">
                             <span className="font-medium text-sm">#{panel.order + 1}</span>
-                            {hasChanges ? (
-                                <Badge variant="default" className="text-[10px] bg-orange-500/20 text-orange-600 dark:text-orange-400 border-orange-500/30">
+                            {hasChanges && (
+                                <Badge variant="default" className="text-[10px] bg-orange-100 dark:bg-orange-900 text-orange-700 dark:text-orange-300 border border-orange-300 dark:border-orange-700">
                                     有变更
-                                </Badge>
-                            ) : (
-                                <Badge variant="secondary" className="text-[10px]">
-                                    无变更
                                 </Badge>
                             )}
                             {panel.durationLocked && (
-                                <Badge variant="outline" className="text-[10px] text-muted-foreground border-border/60">
+                                <Badge variant="outline" className="text-[10px] text-foreground/70 border-border bg-background">
                                     锁定时长
                                 </Badge>
                             )}
                         </div>
 
-                        <p className="text-xs text-muted-foreground mb-2 line-clamp-1">
+                        <p className="text-xs text-foreground/70 mb-2 line-clamp-1">
                             {panel.action}
                         </p>
 
@@ -112,11 +104,6 @@ export function ConfigPanelCard({
                             bgmMood={{ old: currentBgmMood, new: config.bgmMood }}
                             compact={!hasChanges}
                         />
-                        {durationDeltaLabel && (
-                            <div className="mt-2 text-[10px] text-muted-foreground">
-                                时长变化 {durationDeltaLabel}
-                            </div>
-                        )}
 
                         {/* End Frame Recommendation */}
                         <EndFrameRecommendation

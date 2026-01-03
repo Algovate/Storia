@@ -42,68 +42,58 @@ export function ConfigSummaryBar({
     };
 
     return (
-        <div className="flex flex-col gap-2 p-3 bg-muted/50 rounded-lg">
-            <div className="flex items-center gap-4">
-            <div className="flex items-center gap-2">
-                <BarChart3 className="h-4 w-4 text-muted-foreground" />
-                <span className="text-sm font-medium">{totalCount} 个分镜</span>
-            </div>
-            <div className="h-4 w-px bg-border" />
-            <div className="flex items-center gap-2">
-                <Badge variant="default" className="bg-orange-500/20 text-orange-600 dark:text-orange-400 border-orange-500/30">
-                    <RefreshCw className="h-3 w-3 mr-1" />
-                    {changedCount} 有变更
-                </Badge>
-            </div>
-            {hasDurationStats && (
-                <>
-                    <div className="h-4 w-px bg-border" />
-                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                        <Clock className="h-3.5 w-3.5" />
-                        <span className="font-medium">
-                            {formatTime(currentTotalDuration)} → {formatTime(recommendedTotalDuration)}
-                        </span>
-                        <span className="text-[11px] text-muted-foreground/80">({durationDeltaLabel})</span>
-                    </div>
-                </>
-            )}
-            {targetDuration !== null && targetDuration !== undefined && (
-                <>
-                    <div className="h-4 w-px bg-border" />
-                    <div className="flex items-center gap-2">
-                        <Badge variant="secondary" className="text-[10px] border border-border/60">
+        <div className="flex flex-col gap-2 p-3 bg-slate-100 dark:bg-slate-800 rounded-lg border border-border">
+            <div className="flex items-center gap-4 flex-wrap">
+                <div className="flex items-center gap-2">
+                    <BarChart3 className="h-4 w-4 text-muted-foreground" />
+                    <span className="text-sm font-medium">{totalCount} 个分镜</span>
+                </div>
+                {changedCount > 0 && (
+                    <>
+                        <div className="h-4 w-px bg-border" />
+                        <Badge variant="default" className="bg-orange-100 dark:bg-orange-900 text-orange-700 dark:text-orange-300 border border-orange-300 dark:border-orange-700">
+                            <RefreshCw className="h-3 w-3 mr-1" />
+                            {changedCount} 有变更
+                        </Badge>
+                    </>
+                )}
+                {hasDurationStats && (
+                    <>
+                        <div className="h-4 w-px bg-border" />
+                        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                            <Clock className="h-3.5 w-3.5" />
+                            <span className="font-medium">
+                                {formatTime(currentTotalDuration)} → {formatTime(recommendedTotalDuration)}
+                            </span>
+                            {Math.abs(durationDelta) > 0.5 && (
+                                <span className="text-[11px] text-foreground/70">({durationDeltaLabel})</span>
+                            )}
+                        </div>
+                    </>
+                )}
+                {targetDuration !== null && targetDuration !== undefined && (
+                    <>
+                        <div className="h-4 w-px bg-border" />
+                        <Badge variant="secondary" className="text-[10px] border border-border bg-background">
                             目标 {formatTime(targetDuration)}
                         </Badge>
-                        {formatDelta(currentTargetDelta) && (
-                            <span className={`text-xs font-medium ${formatDeltaClass(currentTargetDelta)}`}>
-                                当前偏差 {formatDelta(currentTargetDelta)}
-                            </span>
-                        )}
-                        {formatDelta(recommendedTargetDelta) && (
-                            <span className={`text-xs font-medium ${formatDeltaClass(recommendedTargetDelta)}`}>
-                                建议偏差 {formatDelta(recommendedTargetDelta)}
-                            </span>
-                        )}
-                    </div>
-                </>
-            )}
-            {endFrameRecommendedCount > 0 && (
-                <>
-                    <div className="h-4 w-px bg-border" />
-                    <div className="flex items-center gap-2">
-                        <Badge variant="default" className="bg-purple-500/20 text-purple-600 dark:text-purple-400 border-purple-500/30">
+                    </>
+                )}
+                {endFrameRecommendedCount > 0 && (
+                    <>
+                        <div className="h-4 w-px bg-border" />
+                        <Badge variant="default" className="bg-purple-100 dark:bg-purple-900 text-purple-700 dark:text-purple-300 border border-purple-300 dark:border-purple-700">
                             <Target className="h-3 w-3 mr-1" />
-                            {endFrameRecommendedCount} 建议结束帧
+                            {endFrameRecommendedCount} 结束帧
                         </Badge>
-                    </div>
-                </>
-            )}
+                    </>
+                )}
             </div>
             {targetDuration !== null && targetDuration !== undefined && (
-                <div className="grid grid-cols-2 gap-3 text-[10px] text-muted-foreground">
-                    <div className="flex items-center gap-2">
-                        <span className="whitespace-nowrap">当前偏差</span>
-                        <div className="flex-1 h-1.5 bg-muted/40 rounded-full overflow-hidden">
+                <div className="flex items-center gap-3 text-[10px] text-muted-foreground">
+                    <div className="flex items-center gap-2 flex-1">
+                        <span className="whitespace-nowrap w-14 text-foreground/80">当前偏差</span>
+                        <div className="flex-1 h-1.5 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
                             <div
                                 className={formatDeltaClass(currentTargetDelta)}
                                 style={{
@@ -113,10 +103,13 @@ export function ConfigSummaryBar({
                                 }}
                             />
                         </div>
+                        <span className={`font-medium ${formatDeltaClass(currentTargetDelta)} w-12 text-right`}>
+                            {formatDelta(currentTargetDelta)}
+                        </span>
                     </div>
-                    <div className="flex items-center gap-2">
-                        <span className="whitespace-nowrap">应用后偏差</span>
-                        <div className="flex-1 h-1.5 bg-muted/40 rounded-full overflow-hidden">
+                    <div className="flex items-center gap-2 flex-1">
+                        <span className="whitespace-nowrap w-14 text-foreground/80">应用后</span>
+                        <div className="flex-1 h-1.5 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
                             <div
                                 className={formatDeltaClass(recommendedTargetDelta)}
                                 style={{
@@ -126,6 +119,9 @@ export function ConfigSummaryBar({
                                 }}
                             />
                         </div>
+                        <span className={`font-medium ${formatDeltaClass(recommendedTargetDelta)} w-12 text-right`}>
+                            {formatDelta(recommendedTargetDelta)}
+                        </span>
                     </div>
                 </div>
             )}

@@ -63,7 +63,14 @@ function updateSFXTrackId(
     metadata: string | null,
     trackId: string
 ): void {
-    const parsedMetadata = metadata ? JSON.parse(metadata) : {};
+    let parsedMetadata: { type?: string; triggerTime?: number } = {};
+    if (metadata) {
+        try {
+            parsedMetadata = JSON.parse(metadata) as { type?: string; triggerTime?: number };
+        } catch {
+            parsedMetadata = {};
+        }
+    }
     const sfxType = parsedMetadata.type;
     const triggerTime = parsedMetadata.triggerTime;
 

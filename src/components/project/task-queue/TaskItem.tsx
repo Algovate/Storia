@@ -4,6 +4,11 @@ import { cn, formatRelativeTime, formatDuration } from "@/lib/utils";
 import type { AsyncTask } from "@/types/task";
 import { statusConfig, typeConfig } from "@/config/task";
 
+function truncateText(text: string, maxLength: number): string {
+    if (text.length <= maxLength) return text;
+    return `${text.slice(0, Math.max(0, maxLength - 1))}…`;
+}
+
 // Get result action based on task type
 function getResultAction(task: AsyncTask): { label: string; icon: typeof Download | typeof ImageIcon; action: 'download' | 'open' | 'none'; isError?: boolean } | null {
     if (!task.resultUrl) return null;
@@ -51,6 +56,101 @@ function getResultAction(task: AsyncTask): { label: string; icon: typeof Downloa
     }
 }
 
+function getResultSummary(task: AsyncTask, metadata: any): string | null {
+    if (task.status === "CANCELLED") return "已取消";
+    if (task.status === "FAILED" && !task.error) return "失败";
+
+    switch (task.type) {
+        case "STORY_GENERATION": {
+            const resultText = typeof metadata?.result === "string" ? metadata.result : null;
+            if (resultText && resultText.trim()) {
+                return `故事: ${truncateText(resultText.trim(), 32)}`;
+            }
+            if (metadata?.prompt) {
+                return `指令: ${truncateText(String(metadata.prompt), 24)}`;
+            }
+            return "故事生成完成";
+        }
+        case "STORY_PARSING": {
+            const message = metadata?.result?.message;
+            if (message) return String(message);
+            const sceneCount = metadata?.result?.sceneCount ?? metadata?.sceneCount;
+            const panelCount = metadata?.result?.panelCount ?? metadata?.panelCount;
+            if (typeof sceneCount === "number" || typeof panelCount === "number") {
+                const sceneText = typeof sceneCount === "number" ? `${sceneCount} 场景` : "未知场景";
+                const panelText = typeof panelCount === "number" ? `${panelCount} 分镜` : "未知分镜";
+                return `解析完成: ${sceneText}, ${panelText}`;
+            }
+            return "故事解析完成";
+        }
+        case "AI_ANALYSIS": {
+            const configsCount = Array.isArray(metadata?.configs)
+                ? metadata.configs.length
+                : typeof metadata?.configsCount === "number"
+                    ? metadata.configsCount
+                    : null;
+            const panelCount = typeof metadata?.panelCount === "number" ? metadata.panelCount : null;
+            if (configsCount !== null && panelCount !== null) {
+                return `分析完成: ${configsCount}/${panelCount}`;
+            }
+            if (configsCount !== null) {
+                return `分析完成: ${configsCount} 项配置`;
+            }
+            return "智能分析完成";
+        }
+        case "ACTION_SEMANTIC": {
+            if (metadata?.actionSemantic) return "动作语义已生成";
+            if (metadata?.action) return `动作语义: ${truncateText(String(metadata.action), 20)}`;
+            return "动作语义完成";
+        }
+        case "SFX_SYNC": {
+            const mappedCount = metadata?.mappedCount;
+            const generatedCount = metadata?.generatedCount;
+            if (typeof mappedCount === "number" || typeof generatedCount === "number") {
+                const mappedText = typeof mappedCount === "number" ? `映射 ${mappedCount}` : null;
+                const generatedText = typeof generatedCount === "number" ? `生成 ${generatedCount}` : null;
+                return [mappedText, generatedText].filter(Boolean).join(", ");
+            }
+            return "音效同步完成";
+        }
+        case "SFX_CLEAN": {
+            const deletedCount = metadata?.deletedCount;
+            const prunedCount = metadata?.prunedCount;
+            if (typeof deletedCount === "number" || typeof prunedCount === "number") {
+                const deletedText = typeof deletedCount === "number" ? `删除 ${deletedCount}` : null;
+                const prunedText = typeof prunedCount === "number" ? `修剪 ${prunedCount}` : null;
+                return [deletedText, prunedText].filter(Boolean).join(", ");
+            }
+            return "音效清理完成";
+        }
+        case "THUMBNAIL_GENERATION":
+            return "缩略图生成完成";
+        case "PANEL_GENERATION":
+        case "IMAGE_GENERATION":
+            if (metadata?.action) return `画面: ${truncateText(String(metadata.action), 20)}`;
+            if (metadata?.prompt) return `提示: ${truncateText(String(metadata.prompt), 20)}`;
+            return "图片生成完成";
+        case "AUDIO_GENERATION":
+            if (metadata?.text) return `台词: ${truncateText(String(metadata.text), 20)}`;
+            return "配音生成完成";
+        case "BGM_GENERATION":
+            if (metadata?.mood) return `BGM: ${metadata.mood}`;
+            return "BGM 生成完成";
+        case "SFX_GENERATION":
+            if (metadata?.type) return `音效: ${metadata.type}`;
+            return "音效生成完成";
+        case "VIDEO_GENERATION":
+            return "视频生成完成";
+        case "VIDEO_STITCH":
+            return "合成完成";
+        case "EXPORT_GENERATION":
+            return "导出完成";
+        default:
+            if (task.panel?.action) return `内容: ${truncateText(task.panel.action, 20)}`;
+            return "任务完成";
+    }
+}
+
 export const TaskItem = ({ task, onClick, onCancel }: { task: AsyncTask; onClick?: () => void; onCancel?: (taskId: string) => void }) => {
     // Safety check for invalid status
     const status = statusConfig[task.status as keyof typeof statusConfig] || statusConfig.PENDING;
@@ -70,6 +170,9 @@ export const TaskItem = ({ task, onClick, onCancel }: { task: AsyncTask; onClick
     } catch (e) {
         // ignore parsing error
     }
+
+    const isTerminal = task.status === "SUCCEEDED" || task.status === "FAILED" || task.status === "CANCELLED";
+    const resultSummary = !resultAction && isTerminal ? getResultSummary(task, metadata) : null;
 
     return (
         <div
@@ -254,11 +357,15 @@ export const TaskItem = ({ task, onClick, onCancel }: { task: AsyncTask; onClick
                             {resultAction.isError && !task.error ? "查看已生成内容" : resultAction.label}
                         </a>
                     )}
-                    {!task.error && !resultAction && !["PANEL_GENERATION", "IMAGE_GENERATION"].includes(task.type) && (task.panel?.action ? (
-                        <span title={task.panel.action} className="text-muted-foreground/80 truncate max-w-[100px]">{task.panel.action}</span>
-                    ) : (
-                        <span className="text-muted-foreground/40">-</span>
-                    ))}
+                    {!task.error && !resultAction && (
+                        resultSummary ? (
+                            <span className="text-muted-foreground/80 truncate max-w-[160px]" title={resultSummary}>
+                                {resultSummary}
+                            </span>
+                        ) : (
+                            <span className="text-muted-foreground/40">-</span>
+                        )
+                    )}
                 </span>
             </div>
 
