@@ -29,6 +29,7 @@ interface TimelineItemProps {
     onDragOver?: (e: React.DragEvent) => void;
     onDragEnd?: () => void;
     dragRef?: React.RefObject<HTMLDivElement | null>;
+    width?: number;
 }
 
 export function TimelineItem({
@@ -46,6 +47,7 @@ export function TimelineItem({
     onDragOver,
     onDragEnd,
     dragRef,
+    width,
 }: TimelineItemProps) {
     const hasImage = !!panel.imageUrl;
     const hasAudio = !!panel.audioUrl;
@@ -73,15 +75,16 @@ export function TimelineItem({
                 }
             }}
             className={cn(
-                "relative flex-shrink-0 group cursor-pointer transition-all duration-300 ease-out",
+                "relative flex-shrink-0 group cursor-pointer transition-all duration-300 ease-out rounded-xl",
                 draggable && "cursor-grab active:cursor-grabbing",
-                isSelected ? "scale-105 z-10" : "hover:scale-102 hover:-translate-y-0.5"
+                isSelected ? "scale-105 z-10" : "hover:scale-103 hover:-translate-y-1"
             )}
+            style={width ? { width } : undefined}
         >
             {/* Main Card Container */}
             <div
                 className={cn(
-                    "relative w-16 aspect-[3/4] rounded-lg overflow-hidden transition-all duration-300",
+                    "relative w-full h-28 rounded-xl overflow-hidden transition-all duration-300",
                     "border shadow-sm",
                     // Selection State
                     isSelected
@@ -105,12 +108,15 @@ export function TimelineItem({
                             className={cn(
                                 "object-cover transition-transform duration-500",
                                 isSelected ? "scale-110" : "group-hover:scale-105"
+                                ,
+                                "group-hover:saturate-125 group-hover:brightness-110"
                             )}
-                            sizes="80px"
+                            sizes={width ? `${Math.ceil(width)}px` : "80px"}
                             priority={isSelected || index < 5}
                         />
                         {/* Gradient Overlay for Text Visibility */}
-                        <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-60" />
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-60 group-hover:opacity-75 transition-opacity rounded-xl" />
+                        <div className="pointer-events-none absolute inset-0 rounded-xl border border-transparent transition-all group-hover:border-white/60 group-hover:shadow-[0_0_0_4px_rgba(255,255,255,0.35)]" />
                     </div>
                 ) : (
                     <div className="absolute inset-0 flex items-center justify-center bg-muted/20">
@@ -140,6 +146,13 @@ export function TimelineItem({
                                 <Square className="h-3 w-3" />
                             )}
                         </div>
+                    </div>
+                )}
+
+                {/* Hover Hint for dragging */}
+                {draggable && !isSelected && (
+                    <div className="pointer-events-none absolute left-1 top-1 px-1.5 py-0.5 rounded-full bg-black/50 text-white text-[10px] font-medium opacity-0 group-hover:opacity-100 transition-opacity">
+                        拖动调整
                     </div>
                 )}
 
