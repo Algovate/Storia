@@ -113,6 +113,16 @@ export function useVideoConfig({
             }
             const data = await res.json();
 
+            // New API shape: tasks array indicates async processing
+            const queuedTasks = Array.isArray(data.tasks) ? data.tasks : [];
+            if (queuedTasks.length > 0) {
+                const firstTaskId = queuedTasks[0]?.id || queuedTasks[0]?.taskId;
+                const shortId = firstTaskId ? `(${String(firstTaskId).substring(0, 12)}...)` : "";
+                toastRef.current.info(`AI视频生成任务已提交${shortId}`);
+                setTaskLastUpdate(Date.now());
+                return;
+            }
+
             if (data.summary?.async) {
                 const result = data.results?.[0];
                 if (result?.taskId) {

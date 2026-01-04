@@ -90,6 +90,12 @@ export interface OpenAISora2Config {
     default_aspect_ratio: string;
 }
 
+export interface GptprotoSora2Config {
+    api_url: string;
+    default_resolution: string;
+    default_duration: number;
+}
+
 export interface ServicesConfig {
     volcengine: {
         tts: VolcengineTTSConfig;
@@ -99,6 +105,9 @@ export interface ServicesConfig {
     suno: SunoConfig;
     openai: {
         sora2: OpenAISora2Config;
+    };
+    gptproto?: {
+        sora2: GptprotoSora2Config;
     };
 }
 
@@ -279,6 +288,7 @@ export const SENSITIVE_ENV_VARS = [
     { key: "LLM_API_KEY", required: true, description: "Gemini API密钥" },
     { key: "DATABASE_URL", required: true, description: "数据库连接字符串" },
     { key: "OPENAI_API_KEY", required: false, description: "OpenAI Sora2 API密钥" },
+    { key: "GPTPROTO_API_KEY", required: false, description: "GPTProto Sora2 API密钥" },
     { key: "VOLCENGINE_API_KEY", required: false, description: "火山引擎视频生成密钥" },
     { key: "VOLCENGINE_ARK_API_KEY", required: false, description: "Doubao图像生成密钥" },
     { key: "VOLCENGINE_TTS_APPID", required: false, description: "火山TTS应用ID" },

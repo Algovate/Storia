@@ -46,3 +46,13 @@ openai:
     default_resolution: 1080p
     default_duration: 5
     default_aspect_ratio: "16:9"
+
+# ------------------------------------------------------------------------------
+# GPTProto (Sora 2 Proxy)
+# ------------------------------------------------------------------------------
+gptproto:
+  # Sora2 视频生成 via GPTProto
+  sora2:
+    api_url: https://gptproto.com/v1/videos
+    default_resolution: 1280x720
+    default_duration: 4

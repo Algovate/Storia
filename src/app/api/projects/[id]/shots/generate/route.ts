@@ -16,7 +16,10 @@ const generateShotSchema = z.object({
         'local-ffmpeg',
         'volcengine-seedance',
         'volcengine-seedance-1-5-pro',
-        'volcengine-seedance-pro-fast'
+        'volcengine-seedance-pro-fast',
+        'sora2',
+        'gptproto-sora2',
+        'gptproto-sora2-pro',
     ]).optional(),
     skipInference: z.boolean().optional(),
 }).refine(data => data.panelId || (data.panelIds && data.panelIds.length > 0), {

@@ -97,6 +97,44 @@ video_models:
       - "9:16"
       - "1:1"
 
+  # GPTProto Sora 2 - 同 sora-2 能力
+  gptproto-sora-2:
+    supports_start_frame: true
+    supports_end_frame: false
+    min_duration: 4
+    max_duration: 12
+    supported_durations:
+      - 4
+      - 8
+      - 12
+    async_generation: true
+    resolutions:
+      - "720p"
+      - "1080p"
+    supports_audio: false
+    supported_aspect_ratios:
+      - "16:9"
+      - "9:16"
+
+  # GPTProto Sora 2 Pro - 高质量版本
+  gptproto-sora-2-pro:
+    supports_start_frame: true
+    supports_end_frame: false
+    min_duration: 4
+    max_duration: 12
+    supported_durations:
+      - 4
+      - 8
+      - 12
+    async_generation: true
+    resolutions:
+      - "720p"
+      - "1080p"
+    supports_audio: false
+    supported_aspect_ratios:
+      - "16:9"
+      - "9:16"
+
   # Local FFmpeg (fallback)
   local-ffmpeg:
     supports_start_frame: true
@@ -126,3 +164,5 @@ aliases:
   volcengine-seedance-1-5-pro: seedance-1-5-pro
   volcengine-seedance-pro-fast: seedance-pro-fast
   sora2: sora-2
+  gptproto-sora2: gptproto-sora-2
+  gptproto-sora2-pro: gptproto-sora-2-pro

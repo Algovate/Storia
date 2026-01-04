@@ -1,22 +1,19 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { cn } from "@/lib/utils";
-import { ChevronRight, Edit2, Video, Info, Volume2, Zap, Loader2, AlertTriangle } from "lucide-react";
-import type { Panel, Character, SoundDesignSpec } from "@/types/project";
-import { parseSoundDesignSpec, serializeSoundDesignSpec } from "@/lib/soundDesign";
+import { ChevronRight, Edit2, Video, Info, Volume2, Loader2, AlertTriangle } from "lucide-react";
+import type { Panel, Character } from "@/types/project";
+import { parseSoundDesignSpec } from "@/lib/soundDesign";
 import { formatTime } from "@/lib/timelineConfig";
 
 // Sub-components
 import { EditTab } from "./panel-detail/EditTab";
 import { InfoTab } from "./panel-detail/InfoTab";
 import { VideoTab } from "./panel-detail/VideoTab";
+import { SoundTab } from "./panel-detail/SoundTab";
 
-// Existing components
-import { SoundEffectEditor } from "./SoundEffectEditor";
-import { BGMPlanEditor } from "./BGMPlanEditor";
-import { Button, Card, CardContent, Separator } from "@/components/ui";
-import { useSunoGeneration } from "@/hooks/useSunoGeneration";
+import { Button } from "@/components/ui";
 
 interface PanelDetailTabsProps {
     panel: Panel;
@@ -105,7 +102,6 @@ export function PanelDetailTabs({
     panelCount,
 }: PanelDetailTabsProps) {
     const [activeTab, setActiveTab] = useState<TabType>("edit");
-    const [isBatchGenerating, setIsBatchGenerating] = useState(false);
 
     const hasImage = !!panel.imageUrl;
     const hasAudio = !!panel.audioUrl;
@@ -113,50 +109,21 @@ export function PanelDetailTabs({
     const statusLabel = PANEL_STATUS_LABELS[panel.status] ?? panel.status;
     const statusStyle = PANEL_STATUS_STYLES[panel.status] ?? "bg-muted text-muted-foreground border-muted";
 
-    // Local state for end frame (synced via onVideoConfigChange eventually, assuming backend supports 'endImage')
-    // We need to store this in panel or videoConfig. For now, let's assume we pass it to onVideoConfigChange as a special field or handle it here.
-    // Actually, looking at PanelDetailTabsProps, we have onVideoConfigChange(field, value).
-    // Let's assume field 'endImage' is valid or we add it.
-
     const handleEndFrameChange = (url: string | null) => {
         if (onVideoConfigChange) {
-            onVideoConfigChange("endImage", url || ""); // Pass empty string to clear
-        }
-    };
-
-    const { generateForProject, generateForPanel, isGenerating: isSunoGenerating } = useSunoGeneration({
-        projectId: panel.projectId,
-        onSuccess: () => {
-            setIsBatchGenerating(false);
-        },
-        onError: () => {
-            setIsBatchGenerating(false);
-        },
-    });
-
-    const handleAutoGenerate = async () => {
-        setIsBatchGenerating(true);
-        try {
-            // Only generate for the current panel
-            await generateForPanel(panel.id, { generateBGM: true, generateSFX: true });
-        } catch (err) {
-            console.error("Failed to generate audio for panel:", err);
+            onVideoConfigChange("endImage", url || "");
         }
     };
 
     // Helper: Check if panel can be manually approved
     const canManuallyApprove = (panel.status === "REJECTED" || panel.status === "FAILED") && hasImage && !!onApprove;
 
-    // Parse sound design spec
-    const soundDesignSpec = parseSoundDesignSpec(
-        typeof panel.soundDesignSpec === 'string' ? panel.soundDesignSpec : null
-    ) || {};
-
-    // Handle sound design changes
-    const handleSoundDesignChange = (spec: SoundDesignSpec) => {
-        const serialized = serializeSoundDesignSpec(spec);
-        onPanelChange("soundDesignSpec", serialized || "");
-    };
+    // Parse sound design spec for status indicator
+    const soundDesignSpec = useMemo(() => {
+        return parseSoundDesignSpec(
+            typeof panel.soundDesignSpec === 'string' ? panel.soundDesignSpec : null
+        ) || {};
+    }, [panel.soundDesignSpec]);
 
     const tabs: { id: TabType; label: string; icon: React.ElementType }[] = [
         { id: "edit", label: "编辑", icon: Edit2 },
@@ -308,93 +275,13 @@ export function PanelDetailTabs({
                 )}
 
                 {activeTab === "sound" && (
-                    <div className="animate-in fade-in slide-in-from-bottom-2 duration-300 space-y-3">
-                        {!hasImage ? (
-                            <div className="flex flex-col items-center justify-center py-8 text-muted-foreground gap-2">
-                                <div className="bg-muted p-2.5 rounded-full">
-                                    <Volume2 className="h-5 w-5 opacity-50" />
-                                </div>
-                                <p className="text-xs">请先生成漫画图片</p>
-                            </div>
-                        ) : (
-                            <>
-
-
-                                <div className="space-y-2.5">
-                                    <div className="flex items-center justify-between">
-                                        <div>
-                                            <h4 className="text-sm font-medium flex items-center gap-2">
-                                                <div className="h-1 w-1 rounded-full bg-primary/50" />
-                                                音效设计
-                                            </h4>
-                                            <p className="text-xs text-muted-foreground mt-0.5">
-                                                为分镜添加音效和背景音乐
-                                            </p>
-                                        </div>
-                                        <Button
-                                            onClick={handleAutoGenerate}
-                                            disabled={isBatchGenerating || isSunoGenerating}
-                                            size="sm"
-                                            variant="outline"
-                                            className="h-6.5 px-2 text-[11px] gap-1.5"
-                                            title="自动分析画面内容并生成音效"
-                                        >
-                                            {isBatchGenerating || isSunoGenerating ? (
-                                                <>
-                                                    <Loader2 className="h-2.5 w-2.5 animate-spin" />
-                                                    生成中...
-                                                </>
-                                            ) : (
-                                                <>
-                                                    <Zap className="h-2.5 w-2.5" />
-                                                    自动生成
-                                                </>
-                                            )}
-                                        </Button>
-                                    </div>
-                                    <SoundEffectEditor
-                                        soundEffects={soundDesignSpec.soundEffects || []}
-                                        videoDuration={videoConfig?.duration || 5}
-                                        onChange={(effects) => {
-                                            handleSoundDesignChange({
-                                                ...soundDesignSpec,
-                                                soundEffects: effects,
-                                            });
-                                        }}
-                                        panelId={panel.id}
-                                        projectId={panel.projectId}
-                                    />
-                                </div>
-
-                                <Separator />
-
-                                <div className="space-y-2.5">
-                                    <div className="flex items-center justify-between">
-                                        <div>
-                                            <h4 className="text-sm font-medium flex items-center gap-2">
-                                                <div className="h-1 w-1 rounded-full bg-primary/50" />
-                                                背景音乐
-                                            </h4>
-                                            <p className="text-xs text-muted-foreground mt-0.5">
-                                                配置背景音乐的情绪、BPM 和淡入淡出效果
-                                            </p>
-                                        </div>
-                                    </div>
-                                    <BGMPlanEditor
-                                        bgm={soundDesignSpec.bgm || null}
-                                        videoDuration={videoConfig?.duration || 5}
-                                        onChange={(bgm) => {
-                                            handleSoundDesignChange({
-                                                ...soundDesignSpec,
-                                                bgm: bgm ?? undefined,
-                                            });
-                                        }}
-                                        panelId={panel.id}
-                                        projectId={panel.projectId}
-                                    />
-                                </div>
-                            </>
-                        )}
+                    <div className="animate-in fade-in slide-in-from-bottom-2 duration-300">
+                        <SoundTab
+                            panel={panel}
+                            hasImage={hasImage}
+                            videoDuration={videoConfig?.duration || 5}
+                            onPanelChange={onPanelChange}
+                        />
                     </div>
                 )}
 

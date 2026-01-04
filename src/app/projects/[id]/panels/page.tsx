@@ -670,6 +670,9 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                             if (task.type === 'AI_ANALYSIS') {
                                 handleAnalysisComplete(task);
                             }
+                            if (task.type === 'AUDIO_DIRECTOR_APPLY') {
+                                setIsPlanDrawerOpen(true);
+                            }
                         }}
                     />
 
