@@ -47,10 +47,10 @@ interface OfficialCreateResponse {
 
 interface OfficialStatusResponse {
     id: string;
-    status: 'queued' | 'pending' | 'running' | 'completed' | 'failed';
+    status: 'queued' | 'pending' | 'running' | 'in_progress' | 'completed' | 'failed';
     progress: number;
     soraVideoUrl?: string;
-    error?: { message: string };
+    error?: { message: string; code?: string };
 }
 
 // V3/Reverse format response
@@ -312,12 +312,17 @@ async function checkStatusOfficial(
         case 'pending':
             return { status: 'pending', progress: result.progress };
         case 'running':
+        case 'in_progress':
             return { status: 'processing', progress: result.progress };
         case 'completed':
-            if (!result.soraVideoUrl) {
-                return { status: 'failed', error: 'No video URL returned' };
+            // Try soraVideoUrl first, fallback to /content endpoint
+            let videoUrl = result.soraVideoUrl;
+            if (!videoUrl) {
+                // Use /content endpoint as video URL
+                videoUrl = `https://gptproto.com/v1/videos/${taskId}/content`;
+                console.log(`[${config.logPrefix}] Using /content endpoint for video: ${videoUrl}`);
             }
-            return { status: 'completed', assetUrl: result.soraVideoUrl };
+            return { status: 'completed', assetUrl: videoUrl };
         case 'failed':
             return { status: 'failed', error: result.error?.message || 'Generation failed' };
         default:
@@ -540,24 +545,237 @@ async function prepareImageBlob(imagePath: string, logPrefix: string): Promise<B
 }
 
 // =============================================================================
+// Smart Format Selection
+// =============================================================================
+
+interface SmartSelectionContext {
+    duration: number;
+    imageUrl?: string | null;
+    hasCharacterReference?: boolean;
+}
+
+type SmartFormatResult = {
+    format: ApiFormat;
+    reason: string;
+};
+
+/**
+ * Select optimal API format based on scene requirements
+ */
+function selectOptimalFormat(
+    modelVariant: ModelVariant,
+    context: SmartSelectionContext
+): SmartFormatResult {
+    const { duration, imageUrl, hasCharacterReference } = context;
+
+    // Get max duration for each format
+    const officialMaxDuration = Math.max(...DURATION_CONFIG.official[modelVariant]);
+    const reverseMinDuration = Math.min(...DURATION_CONFIG.reverse[modelVariant]);
+
+    // Rule 1: Long duration or character consistency → Reverse format
+    if (duration > officialMaxDuration || hasCharacterReference) {
+        return {
+            format: 'reverse',
+            reason: duration > officialMaxDuration
+                ? `Duration ${duration}s exceeds official max ${officialMaxDuration}s`
+                : 'Character consistency required'
+        };
+    }
+
+    // Rule 2: Public URL → V3 format (simpler JSON API)
+    if (imageUrl && (imageUrl.startsWith('http://') || imageUrl.startsWith('https://'))) {
+        return {
+            format: 'v3',
+            reason: 'Public image URL detected, using V3 JSON API'
+        };
+    }
+
+    // Rule 3: Local path or no image → Official format (supports FormData upload)
+    return {
+        format: 'official',
+        reason: imageUrl ? 'Local image path, using Official FormData API' : 'No image, using Official API'
+    };
+}
+
+/**
+ * Create a smart adapter that auto-selects the optimal API format
+ */
+function createSmartGptprotoAdapter(modelVariant: ModelVariant): VideoAdapter {
+    const apiKey = process.env.GPTPROTO_API_KEY;
+    const adapterName = modelVariant === 'sora-2' ? 'gptproto-sora2' : 'gptproto-sora2-pro';
+    const logPrefix = modelVariant === 'sora-2' ? 'SmartSora2' : 'SmartSora2Pro';
+
+    return {
+        name: adapterName,
+
+        async generate(spec: VideoShotSpec): Promise<GenerationResult> {
+            if (!apiKey) {
+                return {
+                    success: false,
+                    error: 'GPTProto API key not configured. Set GPTPROTO_API_KEY environment variable.',
+                };
+            }
+
+            try {
+                const { inputs, parameters } = spec;
+                const prompt = inputs.positivePrompt;
+                const requestedDuration = parameters.duration || 5;
+
+                // Smart format selection
+                const selection = selectOptimalFormat(modelVariant, {
+                    duration: requestedDuration,
+                    imageUrl: inputs.startImage,
+                    hasCharacterReference: !!(spec as any).characterReferenceUrl,
+                });
+
+                console.log(`[${logPrefix}] Smart selection:`, {
+                    selectedFormat: selection.format,
+                    reason: selection.reason,
+                    requestedDuration,
+                    hasImage: !!inputs.startImage,
+                });
+
+                // Snap duration to supported values for selected format
+                const supportedDurations = DURATION_CONFIG[selection.format][modelVariant];
+                const duration = snapToNearest(requestedDuration, supportedDurations);
+
+                // Create config for the selected format
+                const config: GptprotoAdapterConfig = {
+                    adapterName,
+                    apiFormat: selection.format,
+                    modelVariant,
+                    capabilitiesModel: selection.format === 'reverse'
+                        ? `gptproto-sora-2${modelVariant === 'sora-2-pro' ? '-pro' : ''}-reverse`
+                        : `gptproto-sora-2${modelVariant === 'sora-2-pro' ? '-pro' : ''}`,
+                    logPrefix,
+                };
+
+                console.log(`[${logPrefix}] Generating video:`, {
+                    format: selection.format,
+                    model: modelVariant,
+                    duration,
+                    promptLength: prompt.length,
+                    hasImage: !!inputs.startImage,
+                });
+
+                let result: GenerationResult;
+
+                switch (selection.format) {
+                    case 'official':
+                        result = await generateOfficial(config, apiKey, prompt, duration, inputs.startImage);
+                        break;
+                    case 'v3':
+                        result = await generateV3(config, apiKey, prompt, duration, inputs.startImage);
+                        break;
+                    case 'reverse':
+                        result = await generateReverse(config, apiKey, prompt, duration, inputs.startImage, spec);
+                        break;
+                    default:
+                        return { success: false, error: `Unknown API format: ${selection.format}` };
+                }
+
+                // Add format info to metadata
+                if (result.success && result.metadata) {
+                    result.metadata.smartSelection = selection;
+                }
+
+                return result;
+
+            } catch (error) {
+                console.error(`[${logPrefix}] Error:`, error);
+                return {
+                    success: false,
+                    error: error instanceof Error ? error.message : 'Unknown error',
+                };
+            }
+        },
+
+        async checkStatus(taskId: string): Promise<TaskStatus> {
+            if (!apiKey) {
+                return { status: 'failed', error: 'API key not configured' };
+            }
+
+            try {
+                // Task ID format determines which status endpoint to use
+                // Official format: video_xxx
+                // V3/Reverse format: also video_xxx but different endpoint
+                // We try official first, then v3 if it fails
+                const isOfficialFormat = taskId.startsWith('video_');
+
+                // For smart adapter, we need to detect which format was used
+                // Currently tasksIDs don't distinguish, so we try official first
+                const config: GptprotoAdapterConfig = {
+                    adapterName,
+                    apiFormat: 'official',
+                    modelVariant,
+                    capabilitiesModel: `gptproto-sora-2${modelVariant === 'sora-2-pro' ? '-pro' : ''}`,
+                    logPrefix,
+                };
+
+                // Try official status first
+                const officialResult = await checkStatusOfficial(config, apiKey, taskId);
+                if (officialResult.status !== 'failed' || !officialResult.error?.includes('404')) {
+                    return officialResult;
+                }
+
+                // Fallback to V3 status endpoint
+                const v3Config = { ...config, apiFormat: 'v3' as ApiFormat };
+                return await checkStatusV3(v3Config, apiKey, taskId);
+
+            } catch (error) {
+                const errorMessage = error instanceof Error ? error.message : 'Status check failed';
+                console.error(`[${logPrefix}] Status check error:`, errorMessage);
+                return { status: 'failed', error: errorMessage };
+            }
+        },
+
+        getCapabilities(): AdapterCapabilities {
+            // Return combined capabilities (union of all formats)
+            const officialCaps = getVideoModelCapabilities(`gptproto-sora-2${modelVariant === 'sora-2-pro' ? '-pro' : ''}`);
+            const reverseCaps = getVideoModelCapabilities(`gptproto-sora-2${modelVariant === 'sora-2-pro' ? '-pro' : ''}-reverse`);
+
+            return {
+                supportsKeyframeConstraint: officialCaps.supportsStartFrame,
+                supportsEndFrame: reverseCaps.supportsEndFrame || officialCaps.supportsEndFrame,
+                // Use the wider range from reverse format
+                maxDuration: Math.max(officialCaps.maxDuration, reverseCaps.maxDuration),
+                minDuration: Math.min(officialCaps.minDuration, reverseCaps.minDuration),
+                // Combine supported durations
+                supportedDurations: [...new Set([
+                    ...(officialCaps.supportedDurations || []),
+                    ...(reverseCaps.supportedDurations || [])
+                ])].sort((a, b) => a - b),
+                asyncGeneration: officialCaps.asyncGeneration,
+                resolutions: officialCaps.resolutions,
+                supportedAspectRatios: officialCaps.supportedAspectRatios,
+            };
+        },
+    };
+}
+
+// =============================================================================
 // Register Adapters
 // =============================================================================
 
-// Official format (4-12s)
-registerAdapter('gptproto-sora2', () => createGptprotoAdapter({
-    adapterName: 'gptproto-sora2',
+// Smart adapters - auto-select optimal API format based on scene requirements
+registerAdapter('gptproto-sora2', () => createSmartGptprotoAdapter('sora-2'));
+registerAdapter('gptproto-sora2-pro', () => createSmartGptprotoAdapter('sora-2-pro'));
+
+// Explicit format adapters (for manual override)
+registerAdapter('gptproto-sora2-official', () => createGptprotoAdapter({
+    adapterName: 'gptproto-sora2-official',
     apiFormat: 'official',
     modelVariant: 'sora-2',
     capabilitiesModel: 'gptproto-sora-2',
-    logPrefix: 'GptprotoSora2',
+    logPrefix: 'GptprotoSora2Official',
 }));
 
-registerAdapter('gptproto-sora2-pro', () => createGptprotoAdapter({
-    adapterName: 'gptproto-sora2-pro',
+registerAdapter('gptproto-sora2-pro-official', () => createGptprotoAdapter({
+    adapterName: 'gptproto-sora2-pro-official',
     apiFormat: 'official',
     modelVariant: 'sora-2-pro',
     capabilitiesModel: 'gptproto-sora-2-pro',
-    logPrefix: 'GptprotoSora2Pro',
+    logPrefix: 'GptprotoSora2ProOfficial',
 }));
 
 // V3 JSON format (4-12s, simpler API)
@@ -567,6 +785,14 @@ registerAdapter('gptproto-sora2-v3', () => createGptprotoAdapter({
     modelVariant: 'sora-2',
     capabilitiesModel: 'gptproto-sora-2',
     logPrefix: 'GptprotoSora2V3',
+}));
+
+registerAdapter('gptproto-sora2-pro-v3', () => createGptprotoAdapter({
+    adapterName: 'gptproto-sora2-pro-v3',
+    apiFormat: 'v3',
+    modelVariant: 'sora-2-pro',
+    capabilitiesModel: 'gptproto-sora-2-pro',
+    logPrefix: 'GptprotoSora2ProV3',
 }));
 
 // Reverse format (10-15s for sora-2, 10-25s for sora-2-pro)
