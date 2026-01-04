@@ -27,6 +27,7 @@ interface DoubaoImageRequest {
     size?: string;
     response_format?: "url" | "b64_json";
     image?: string[];  // Reference images as URLs or base64
+    watermark?: boolean;  // Whether to add AI watermark (default: true)
 }
 
 interface DoubaoImageResponse {
@@ -104,6 +105,7 @@ export class DoubaoImageAdapter implements ImageAdapter {
             n: 1,
             size: mapAspectRatioToSize(aspectRatio),
             response_format: "b64_json",  // Get base64 directly
+            watermark: false,  // Disable AI watermark
         };
 
         // Add reference images if provided
