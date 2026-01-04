@@ -1,18 +1,20 @@
 /**
- * GPTProto Base Adapter
+ * GPTProto Sora 2 Adapters
  *
- * Shared implementation for GPTProto Sora 2 video generation adapters.
- * Both sora-2 and sora-2-pro use identical API, differing only in model parameter.
+ * Supports multiple API formats for GPTProto's Sora 2 video generation:
+ * - Official: Standard OpenAI-compatible format (4-12s)
+ * - V3: GPTProto JSON format (4-12s, simpler)
+ * - Reverse: Extended format with longer durations (10-25s) and character consistency
  *
- * API Reference: https://docs.gptproto.com/docs/allapi/OpenAI/sora-2/
- * 
- * Requirements:
- * - GPTPROTO_API_KEY environment variable
+ * API References:
+ * - https://docs.gptproto.com/docs/allapi/OpenAI/sora-2/official-format/
+ * - https://docs.gptproto.com/docs/allapi/OpenAI/sora-2/gptproto-format/
+ * - https://docs.gptproto.com/docs/allapi/OpenAI/sora-2/reverse-format/
  */
 
 import { VideoAdapter, GenerationResult, TaskStatus, AdapterCapabilities, registerAdapter } from './index';
 import { VideoShotSpec } from '@/types/shotSpec';
-import { getVideoModelCapabilities, snapDuration } from '@/lib/modelCapabilities';
+import { getVideoModelCapabilities } from '@/lib/modelCapabilities';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
@@ -20,7 +22,19 @@ import * as path from 'node:path';
 // Types
 // =============================================================================
 
-interface GptprotoCreateResponse {
+type ApiFormat = 'official' | 'v3' | 'reverse';
+type ModelVariant = 'sora-2' | 'sora-2-pro';
+
+interface GptprotoAdapterConfig {
+    adapterName: string;
+    apiFormat: ApiFormat;
+    modelVariant: ModelVariant;
+    capabilitiesModel: string;
+    logPrefix: string;
+}
+
+// Official format response
+interface OfficialCreateResponse {
     id: string;
     object: string;
     model: string;
@@ -29,49 +43,96 @@ interface GptprotoCreateResponse {
     created_at: number;
     size: string;
     seconds: string;
-    quality: string;
 }
 
-interface GptprotoStatusResponse {
+interface OfficialStatusResponse {
     id: string;
-    object: string;
     status: 'queued' | 'pending' | 'running' | 'completed' | 'failed';
-    model: string;
     progress: number;
-    seconds: string;
-    size: string;
     soraVideoUrl?: string;
-    created_at: string;
-    completed_at?: string;
-    expires_at?: string;
-    error?: {
-        message: string;
-        code?: string;
+    error?: { message: string };
+}
+
+// V3/Reverse format response
+interface V3CreateResponse {
+    code: number;
+    message: string;
+    data: {
+        id: string;
+        model: string;
+        status: string;
+        urls: { get: string };
+        createdAt: string;
+    };
+}
+
+interface V3StatusResponse {
+    code: number;
+    message: string;
+    data: {
+        id: string;
+        status: 'queued' | 'processing' | 'succeeded' | 'failed';
+        outputs?: string[];
+        error?: string;
     };
 }
 
 // =============================================================================
-// Configuration
+// API Endpoints
 // =============================================================================
 
-interface GptprotoAdapterConfig {
-    /** Adapter name for registration */
-    adapterName: string;
-    /** API model parameter (e.g., 'sora-2' or 'sora-2-pro') */
-    apiModel: string;
-    /** Capabilities model name for lookup */
-    capabilitiesModel: string;
-    /** Log prefix for debugging */
-    logPrefix: string;
-}
+const API_ENDPOINTS = {
+    official: {
+        create: 'https://gptproto.com/v1/videos',
+        status: (id: string) => `https://gptproto.com/v1/videos/${id}`,
+    },
+    v3: {
+        'sora-2': {
+            create: 'https://gptproto.com/api/v3/openai/sora-2/image-to-video',
+            status: (id: string) => `https://gptproto.com/api/v3/predictions/${id}/result`,
+        },
+        'sora-2-pro': {
+            create: 'https://gptproto.com/api/v3/openai/sora-2-pro/image-to-video',
+            status: (id: string) => `https://gptproto.com/api/v3/predictions/${id}/result`,
+        },
+    },
+    reverse: {
+        'sora-2': {
+            create: 'https://gptproto.com/api/v3/openai/reverse/sora-2/image-to-video',
+            status: (id: string) => `https://gptproto.com/api/v3/predictions/${id}/result`,
+        },
+        'sora-2-pro': {
+            create: 'https://gptproto.com/api/v3/openai/reverse/sora-2-pro/image-to-video',
+            status: (id: string) => `https://gptproto.com/api/v3/predictions/${id}/result`,
+        },
+    },
+};
 
 // =============================================================================
-// Base Adapter Implementation
+// Duration configurations per format
+// =============================================================================
+
+const DURATION_CONFIG = {
+    official: {
+        'sora-2': [4, 8, 12],
+        'sora-2-pro': [4, 8, 12],
+    },
+    v3: {
+        'sora-2': [4, 8, 12],
+        'sora-2-pro': [4, 8, 12],
+    },
+    reverse: {
+        'sora-2': [10, 15],
+        'sora-2-pro': [10, 15, 25],
+    },
+};
+
+// =============================================================================
+// Adapter Factory
 // =============================================================================
 
 function createGptprotoAdapter(config: GptprotoAdapterConfig): VideoAdapter {
     const apiKey = process.env.GPTPROTO_API_KEY;
-    const baseUrl = 'https://gptproto.com/v1/videos';
 
     return {
         name: config.adapterName,
@@ -87,70 +148,39 @@ function createGptprotoAdapter(config: GptprotoAdapterConfig): VideoAdapter {
             try {
                 const { inputs, parameters } = spec;
 
-                // Use snapDuration to handle discrete duration values (4, 8, 12)
-                const durationValue = snapDuration(config.capabilitiesModel, parameters.duration || 5);
-                const seconds = String(durationValue);
-                const size = '1280x720';
+                // Use the positivePrompt which should already contain rich description
+                // The prompt building can happen at the task handler level before calling adapter
+                const prompt = inputs.positivePrompt;
 
-                // Build FormData for multipart upload
-                const formData = new FormData();
-                formData.append('model', config.apiModel);
-                formData.append('prompt', inputs.positivePrompt);
-                formData.append('seconds', seconds);
-                formData.append('size', size);
+                // Snap duration to supported values for this format
+                const supportedDurations = DURATION_CONFIG[config.apiFormat][config.modelVariant];
+                const duration = snapToNearest(parameters.duration || 5, supportedDurations);
 
-                // Add image reference if available
-                if (inputs.startImage) {
-                    const imageBlob = await prepareImageBlob(inputs.startImage, config.logPrefix);
-                    if (imageBlob) {
-                        formData.append('input_reference', imageBlob, 'input_reference.png');
-                    }
-                }
-
-                console.log(`[${config.logPrefix}] Generating video with params:`, {
-                    model: config.apiModel,
-                    seconds,
-                    size,
-                    hasInputReference: !!inputs.startImage,
-                    promptLength: inputs.positivePrompt.length,
+                console.log(`[${config.logPrefix}] Generating video:`, {
+                    format: config.apiFormat,
+                    model: config.modelVariant,
+                    duration,
+                    promptLength: prompt.length,
+                    hasImage: !!inputs.startImage,
                 });
 
-                const response = await fetch(baseUrl, {
-                    method: 'POST',
-                    headers: { 'Authorization': apiKey },
-                    body: formData,
-                });
+                let result: GenerationResult;
 
-                if (!response.ok) {
-                    const errorText = await response.text();
-                    console.error(`[${config.logPrefix}] API error:`, response.status, errorText);
-                    return {
-                        success: false,
-                        error: `GPTProto API error: ${response.status} - ${errorText}`,
-                    };
+                switch (config.apiFormat) {
+                    case 'official':
+                        result = await generateOfficial(config, apiKey, prompt, duration, inputs.startImage);
+                        break;
+                    case 'v3':
+                        result = await generateV3(config, apiKey, prompt, duration, inputs.startImage);
+                        break;
+                    case 'reverse':
+                        result = await generateReverse(config, apiKey, prompt, duration, inputs.startImage, spec);
+                        break;
+                    default:
+                        return { success: false, error: `Unknown API format: ${config.apiFormat}` };
                 }
 
-                const result = await response.json() as GptprotoCreateResponse;
-
-                if (!result.id) {
-                    return {
-                        success: false,
-                        error: 'No video ID returned from GPTProto API',
-                    };
-                }
-
-                console.log(`[${config.logPrefix}] Video generation started, task ID:`, result.id);
-
-                return {
-                    success: true,
-                    taskId: result.id,
-                    metadata: {
-                        model: config.capabilitiesModel,
-                        seconds,
-                        size,
-                        status: result.status,
-                    },
-                };
+                return result;
 
             } catch (error) {
                 console.error(`[${config.logPrefix}] Error:`, error);
@@ -167,60 +197,14 @@ function createGptprotoAdapter(config: GptprotoAdapterConfig): VideoAdapter {
             }
 
             try {
-                const controller = new AbortController();
-                const timeoutId = setTimeout(() => controller.abort(), 30000);
-
-                const url = `${baseUrl}/${taskId}`;
-
-                const response = await fetch(url, {
-                    method: 'GET',
-                    headers: { 'Authorization': apiKey },
-                    signal: controller.signal,
-                }).finally(() => clearTimeout(timeoutId));
-
-                if (!response.ok) {
-                    const errorText = await response.text().catch(() => 'Unknown error');
-                    console.error(`[${config.logPrefix}] Status check failed for task ${taskId}:`, response.status, errorText);
-                    return {
-                        status: 'failed',
-                        error: `Status check failed: ${response.status} - ${errorText}`,
-                    };
+                if (config.apiFormat === 'official') {
+                    return await checkStatusOfficial(config, apiKey, taskId);
+                } else {
+                    return await checkStatusV3(config, apiKey, taskId);
                 }
-
-                const result = await response.json() as GptprotoStatusResponse;
-
-                console.log(`[${config.logPrefix}] Task ${taskId} status:`, result.status, `progress: ${result.progress}%`);
-
-                switch (result.status) {
-                    case 'queued':
-                    case 'pending':
-                        return { status: 'pending', progress: result.progress };
-                    case 'running':
-                        return { status: 'processing', progress: result.progress };
-                    case 'completed':
-                        if (!result.soraVideoUrl) {
-                            return { status: 'failed', error: 'Video completed but no URL returned' };
-                        }
-                        console.log(`[${config.logPrefix}] Task ${taskId} completed, URL:`, result.soraVideoUrl);
-                        return { status: 'completed', assetUrl: result.soraVideoUrl };
-                    case 'failed':
-                        return { status: 'failed', error: result.error?.message || 'Generation failed' };
-                    default:
-                        return { status: 'pending' };
-                }
-
             } catch (error) {
-                const isTimeout = error instanceof Error && error.name === 'AbortError';
-                const errorMessage = isTimeout
-                    ? 'API请求超时 (30秒)'
-                    : (error instanceof Error ? error.message : 'Status check failed');
-
-                console.error(`[${config.logPrefix}] Error checking status for task ${taskId}:`, errorMessage);
-
-                if (isTimeout) {
-                    return { status: 'pending' };
-                }
-
+                const errorMessage = error instanceof Error ? error.message : 'Status check failed';
+                console.error(`[${config.logPrefix}] Status check error:`, errorMessage);
                 return { status: 'failed', error: errorMessage };
             }
         },
@@ -242,15 +226,292 @@ function createGptprotoAdapter(config: GptprotoAdapterConfig): VideoAdapter {
 }
 
 // =============================================================================
+// Official Format Implementation
+// =============================================================================
+
+async function generateOfficial(
+    config: GptprotoAdapterConfig,
+    apiKey: string,
+    prompt: string,
+    duration: number,
+    startImage?: string | null
+): Promise<GenerationResult> {
+    const formData = new FormData();
+    formData.append('model', config.modelVariant);
+    formData.append('prompt', prompt);
+    formData.append('seconds', String(duration));
+    formData.append('size', '1280x720');
+
+    // Log the prompt being sent
+    console.log(`[${config.logPrefix}] Sending prompt:`, prompt.substring(0, 200));
+
+    if (startImage) {
+        const imageBlob = await prepareImageBlob(startImage, config.logPrefix);
+        if (imageBlob) {
+            formData.append('input_reference', imageBlob, 'input_reference.png');
+            console.log(`[${config.logPrefix}] Image attached: ${imageBlob.size} bytes, type: ${imageBlob.type}`);
+        } else {
+            console.warn(`[${config.logPrefix}] Failed to attach image, generating text-to-video instead`);
+        }
+    } else {
+        console.log(`[${config.logPrefix}] No start image provided, using text-to-video`);
+    }
+
+    const response = await fetch(API_ENDPOINTS.official.create, {
+        method: 'POST',
+        headers: { 'Authorization': apiKey },
+        body: formData,
+    });
+
+    if (!response.ok) {
+        const errorText = await response.text();
+        console.error(`[${config.logPrefix}] API error response:`, errorText);
+        return { success: false, error: `API error: ${response.status} - ${errorText}` };
+    }
+
+    const result = await response.json() as OfficialCreateResponse;
+    console.log(`[${config.logPrefix}] API response:`, JSON.stringify(result));
+
+    if (!result.id) {
+        return { success: false, error: 'No video ID returned' };
+    }
+
+    console.log(`[${config.logPrefix}] Task created: ${result.id}, status: ${result.status}`);
+
+    return {
+        success: true,
+        taskId: result.id,
+        metadata: { format: 'official', model: config.modelVariant, duration, prompt: prompt.substring(0, 100) },
+    };
+}
+
+async function checkStatusOfficial(
+    config: GptprotoAdapterConfig,
+    apiKey: string,
+    taskId: string
+): Promise<TaskStatus> {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 30000);
+
+    const response = await fetch(API_ENDPOINTS.official.status(taskId), {
+        method: 'GET',
+        headers: { 'Authorization': apiKey },
+        signal: controller.signal,
+    }).finally(() => clearTimeout(timeoutId));
+
+    if (!response.ok) {
+        return { status: 'failed', error: `Status check failed: ${response.status}` };
+    }
+
+    const result = await response.json() as OfficialStatusResponse;
+
+    console.log(`[${config.logPrefix}] Task ${taskId}:`, result.status, `${result.progress}%`);
+
+    switch (result.status) {
+        case 'queued':
+        case 'pending':
+            return { status: 'pending', progress: result.progress };
+        case 'running':
+            return { status: 'processing', progress: result.progress };
+        case 'completed':
+            if (!result.soraVideoUrl) {
+                return { status: 'failed', error: 'No video URL returned' };
+            }
+            return { status: 'completed', assetUrl: result.soraVideoUrl };
+        case 'failed':
+            return { status: 'failed', error: result.error?.message || 'Generation failed' };
+        default:
+            return { status: 'pending' };
+    }
+}
+
+// =============================================================================
+// V3 Format Implementation
+// =============================================================================
+
+async function generateV3(
+    config: GptprotoAdapterConfig,
+    apiKey: string,
+    prompt: string,
+    duration: number,
+    startImage?: string | null
+): Promise<GenerationResult> {
+    const endpoints = API_ENDPOINTS.v3[config.modelVariant];
+
+    const payload: Record<string, unknown> = {
+        prompt,
+        duration,
+    };
+
+    // V3 format accepts image URL directly
+    if (startImage) {
+        if (startImage.startsWith('http')) {
+            payload.image = startImage;
+        } else {
+            // For local files, we still need to handle this - for now skip
+            console.warn(`[${config.logPrefix}] V3 format requires image URL, local file not supported`);
+        }
+    }
+
+    const response = await fetch(endpoints.create, {
+        method: 'POST',
+        headers: {
+            'Authorization': apiKey,
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(payload),
+    });
+
+    if (!response.ok) {
+        const errorText = await response.text();
+        return { success: false, error: `API error: ${response.status} - ${errorText}` };
+    }
+
+    const result = await response.json() as V3CreateResponse;
+
+    if (result.code !== 200 || !result.data?.id) {
+        return { success: false, error: result.message || 'Failed to create task' };
+    }
+
+    console.log(`[${config.logPrefix}] Task created:`, result.data.id);
+
+    return {
+        success: true,
+        taskId: result.data.id,
+        metadata: { format: 'v3', model: config.modelVariant, duration },
+    };
+}
+
+async function checkStatusV3(
+    config: GptprotoAdapterConfig,
+    apiKey: string,
+    taskId: string
+): Promise<TaskStatus> {
+    const endpoints = config.apiFormat === 'v3'
+        ? API_ENDPOINTS.v3[config.modelVariant]
+        : API_ENDPOINTS.reverse[config.modelVariant];
+
+    const response = await fetch(endpoints.status(taskId), {
+        method: 'GET',
+        headers: { 'Authorization': apiKey },
+    });
+
+    if (!response.ok) {
+        return { status: 'failed', error: `Status check failed: ${response.status}` };
+    }
+
+    const result = await response.json() as V3StatusResponse;
+
+    if (result.code !== 200) {
+        return { status: 'failed', error: result.message };
+    }
+
+    console.log(`[${config.logPrefix}] Task ${taskId}:`, result.data.status);
+
+    switch (result.data.status) {
+        case 'queued':
+            return { status: 'pending' };
+        case 'processing':
+            return { status: 'processing' };
+        case 'succeeded':
+            const videoUrl = result.data.outputs?.[0];
+            if (!videoUrl) {
+                return { status: 'failed', error: 'No video URL in output' };
+            }
+            return { status: 'completed', assetUrl: videoUrl };
+        case 'failed':
+            return { status: 'failed', error: result.data.error || 'Generation failed' };
+        default:
+            return { status: 'pending' };
+    }
+}
+
+// =============================================================================
+// Reverse Format Implementation (Long videos + Character consistency)
+// =============================================================================
+
+async function generateReverse(
+    config: GptprotoAdapterConfig,
+    apiKey: string,
+    prompt: string,
+    duration: number,
+    startImage?: string | null,
+    spec?: VideoShotSpec
+): Promise<GenerationResult> {
+    const endpoints = API_ENDPOINTS.reverse[config.modelVariant];
+
+    // Reverse format uses different size notation
+    const size = config.modelVariant === 'sora-2-pro' ? 'large' : 'small';
+    const orientation = 'landscape'; // Default to landscape, could be made configurable
+
+    const payload: Record<string, unknown> = {
+        model: config.modelVariant,
+        prompt,
+        duration,
+        size,
+        orientation,
+        images: [] as string[],
+    };
+
+    // Add start image
+    if (startImage && startImage.startsWith('http')) {
+        (payload.images as string[]).push(startImage);
+    }
+
+    // Character consistency: If we have a character reference video/image
+    // This could come from project settings or panel metadata
+    const characterUrl = (spec as any)?.characterReferenceUrl;
+    if (characterUrl) {
+        payload.character_url = characterUrl;
+        console.log(`[${config.logPrefix}] Using character reference:`, characterUrl);
+    }
+
+    const response = await fetch(endpoints.create, {
+        method: 'POST',
+        headers: {
+            'Authorization': apiKey,
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(payload),
+    });
+
+    if (!response.ok) {
+        const errorText = await response.text();
+        return { success: false, error: `API error: ${response.status} - ${errorText}` };
+    }
+
+    const result = await response.json() as V3CreateResponse;
+
+    if (result.code !== 200 || !result.data?.id) {
+        return { success: false, error: result.message || 'Failed to create task' };
+    }
+
+    console.log(`[${config.logPrefix}] Reverse task created:`, result.data.id, `duration: ${duration}s`);
+
+    return {
+        success: true,
+        taskId: result.data.id,
+        metadata: { format: 'reverse', model: config.modelVariant, duration, size, orientation },
+    };
+}
+
+// =============================================================================
 // Helper Functions
 // =============================================================================
+
+function snapToNearest(value: number, allowed: number[]): number {
+    if (allowed.length === 0) return value;
+    return allowed.reduce((prev, curr) =>
+        Math.abs(curr - value) < Math.abs(prev - value) ? curr : prev
+    );
+}
 
 async function prepareImageBlob(imagePath: string, logPrefix: string): Promise<Blob | null> {
     try {
         if (imagePath.startsWith('http://') || imagePath.startsWith('https://')) {
             const response = await fetch(imagePath);
             if (!response.ok) {
-                console.error(`[${logPrefix}] Failed to fetch image URL:`, imagePath);
+                console.error(`[${logPrefix}] Failed to fetch image:`, imagePath);
                 return null;
             }
             return await response.blob();
@@ -282,18 +543,45 @@ async function prepareImageBlob(imagePath: string, logPrefix: string): Promise<B
 // Register Adapters
 // =============================================================================
 
-// GPTProto Sora 2
+// Official format (4-12s)
 registerAdapter('gptproto-sora2', () => createGptprotoAdapter({
     adapterName: 'gptproto-sora2',
-    apiModel: 'sora-2',
+    apiFormat: 'official',
+    modelVariant: 'sora-2',
     capabilitiesModel: 'gptproto-sora-2',
     logPrefix: 'GptprotoSora2',
 }));
 
-// GPTProto Sora 2 Pro
 registerAdapter('gptproto-sora2-pro', () => createGptprotoAdapter({
     adapterName: 'gptproto-sora2-pro',
-    apiModel: 'sora-2-pro',
+    apiFormat: 'official',
+    modelVariant: 'sora-2-pro',
     capabilitiesModel: 'gptproto-sora-2-pro',
     logPrefix: 'GptprotoSora2Pro',
+}));
+
+// V3 JSON format (4-12s, simpler API)
+registerAdapter('gptproto-sora2-v3', () => createGptprotoAdapter({
+    adapterName: 'gptproto-sora2-v3',
+    apiFormat: 'v3',
+    modelVariant: 'sora-2',
+    capabilitiesModel: 'gptproto-sora-2',
+    logPrefix: 'GptprotoSora2V3',
+}));
+
+// Reverse format (10-15s for sora-2, 10-25s for sora-2-pro)
+registerAdapter('gptproto-sora2-reverse', () => createGptprotoAdapter({
+    adapterName: 'gptproto-sora2-reverse',
+    apiFormat: 'reverse',
+    modelVariant: 'sora-2',
+    capabilitiesModel: 'gptproto-sora-2-reverse',
+    logPrefix: 'GptprotoSora2Reverse',
+}));
+
+registerAdapter('gptproto-sora2-pro-reverse', () => createGptprotoAdapter({
+    adapterName: 'gptproto-sora2-pro-reverse',
+    apiFormat: 'reverse',
+    modelVariant: 'sora-2-pro',
+    capabilitiesModel: 'gptproto-sora-2-pro-reverse',
+    logPrefix: 'GptprotoSora2ProReverse',
 }));

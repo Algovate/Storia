@@ -135,6 +135,44 @@ video_models:
       - "16:9"
       - "9:16"
 
+  # GPTProto Sora 2 Reverse - 长视频格式
+  gptproto-sora-2-reverse:
+    supports_start_frame: true
+    supports_end_frame: false
+    supports_character_ref: true
+    min_duration: 10
+    max_duration: 15
+    supported_durations:
+      - 10
+      - 15
+    async_generation: true
+    resolutions:
+      - "720p"
+    supports_audio: false
+    supported_aspect_ratios:
+      - "16:9"
+      - "9:16"
+
+  # GPTProto Sora 2 Pro Reverse - 最长 25 秒
+  gptproto-sora-2-pro-reverse:
+    supports_start_frame: true
+    supports_end_frame: false
+    supports_character_ref: true
+    min_duration: 10
+    max_duration: 25
+    supported_durations:
+      - 10
+      - 15
+      - 25
+    async_generation: true
+    resolutions:
+      - "720p"
+      - "1080p"
+    supports_audio: false
+    supported_aspect_ratios:
+      - "16:9"
+      - "9:16"
+
   # Local FFmpeg (fallback)
   local-ffmpeg:
     supports_start_frame: true
@@ -166,3 +204,6 @@ aliases:
   sora2: sora-2
   gptproto-sora2: gptproto-sora-2
   gptproto-sora2-pro: gptproto-sora-2-pro
+  gptproto-sora2-v3: gptproto-sora-2
+  gptproto-sora2-reverse: gptproto-sora-2-reverse
+  gptproto-sora2-pro-reverse: gptproto-sora-2-pro-reverse

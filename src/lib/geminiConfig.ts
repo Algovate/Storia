@@ -22,6 +22,7 @@ export interface ModelConfig {
     similarityCheck: string;
     comicModeDetection: string;
     videoAnalysis: string;
+    videoPromptGeneration: string;  // AI prompt optimization for video generation (Sora)
     tts: string;
     contentSanitizer: string;
 }
@@ -106,6 +107,7 @@ export const MODEL_CONFIG: ModelConfig = {
     similarityCheck: process.env.SIMILARITY_MODEL || DEFAULT_TEXT_MODEL,
     comicModeDetection: process.env.COMIC_MODE_DETECTION_MODEL || DEFAULT_TEXT_MODEL,
     videoAnalysis: process.env.VIDEO_ANALYSIS_MODEL || DEFAULT_TEXT_MODEL,
+    videoPromptGeneration: process.env.VIDEO_PROMPT_MODEL || DEFAULT_TEXT_MODEL,
     tts: process.env.TTS_MODEL || DEFAULT_TTS_MODEL,
     contentSanitizer: process.env.CONTENT_SANITIZER_MODEL || DEFAULT_TEXT_MODEL,
 };

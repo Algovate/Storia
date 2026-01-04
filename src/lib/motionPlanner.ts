@@ -11,6 +11,8 @@ import {
     createDefaultVideoShotSpec,
     VideoModelParameters,
 } from '@/types/shotSpec';
+import { buildVideoPrompt } from '@/lib/video/videoPromptBuilder';
+import { generateSoraPromptWithAI } from '@/lib/video/aiSoraPrompt';
 
 // =============================================================================
 // Types
@@ -276,16 +278,54 @@ export async function generateShotSpecFromPanel(
         || motionInference.cameraMotion;
 
     // Build parameters
+    const modelName = (options.model || panel.videoModel || 'volcengine-seedance') as VideoModelParameters['model'];
     const parameters: VideoModelParameters = {
-        model: (options.model || panel.videoModel || 'volcengine-seedance') as VideoModelParameters['model'],
+        model: modelName,
         duration: baseDuration,
         fps: 24,
         motionLevel: motionInference.motionLevel,
         cameraMotion,
     };
 
+    // Build enhanced prompt for Sora/GPTProto models
+    // These models benefit from more explicit motion and camera descriptions
+    const isSoraModel = modelName.includes('sora') || modelName.includes('gptproto');
+
+    let finalPrompt = motionInference.motionPrompt;
+    let finalNegativePrompt = panel.negativePrompt || motionInference.negativePrompt;
+
+    if (isSoraModel && !options.skipInference) {
+        // Use AI to generate optimized Sora prompt
+        try {
+            const aiResult = await generateSoraPromptWithAI({
+                action: panel.action,
+                cameraMotion: panel.cameraMotion,
+                cameraType: panel.cameraType,
+                emotion: panel.emotion,
+                rhythmTag: panel.rhythmTag,
+                duration: baseDuration,
+            });
+
+            finalPrompt = aiResult.prompt;
+            finalNegativePrompt = aiResult.negativePrompt;
+
+            console.log('[MotionPlanner] Sora AI prompt:', finalPrompt.substring(0, 100));
+        } catch (error) {
+            console.error('[MotionPlanner] AI prompt failed, using fallback:', error);
+            // Fallback to static builder
+            finalPrompt = buildVideoPrompt({
+                action: panel.action,
+                cameraMotion: panel.cameraMotion,
+                cameraAngle: panel.cameraType,
+                emotion: panel.emotion,
+                rhythmTag: panel.rhythmTag,
+                duration: baseDuration,
+            });
+        }
+    }
+
     // Create ShotSpec
-    const spec = createDefaultVideoShotSpec(panel.id, startImage, motionInference.motionPrompt, parameters);
+    const spec = createDefaultVideoShotSpec(panel.id, startImage, finalPrompt, parameters);
 
     // Pass audio generation flag to vendor params
     if (panel.enableModelAudio) {
@@ -301,7 +341,7 @@ export async function generateShotSpecFromPanel(
     }
 
     // Set negative prompt
-    spec.inputs.negativePrompt = panel.negativePrompt || motionInference.negativePrompt;
+    spec.inputs.negativePrompt = finalNegativePrompt;
 
     return spec;
 }

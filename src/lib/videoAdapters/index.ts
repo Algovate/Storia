@@ -101,13 +101,8 @@ export function registerAdapter(model: string, factory: () => VideoAdapter): voi
 export function getVideoAdapter(model: string): VideoAdapter {
     const factory = adapterRegistry.get(model);
     if (!factory) {
-        // Fallback to local-ffmpeg
-        const fallbackFactory = adapterRegistry.get('local-ffmpeg');
-        if (!fallbackFactory) {
-            throw new Error(`No adapter found for model: ${model}`);
-        }
-        console.warn(`Adapter not found for model "${model}", falling back to local-ffmpeg`);
-        return fallbackFactory();
+        const available = Array.from(adapterRegistry.keys()).join(', ');
+        throw new Error(`No adapter found for model: "${model}". Available adapters: ${available}`);
     }
     return factory();
 }

@@ -24,8 +24,10 @@ const VIDEO_MODELS = [
     { value: "volcengine-seedance", label: "AI视频 1.5 Pro", badge: "推荐", description: "最高品质，首尾帧约束" },
     { value: "volcengine-seedance-pro-fast", label: "AI视频 1.0 Fast", badge: "快速", description: "快速生成，无首尾帧" },
     { value: "sora2", label: "OpenAI Sora 2", badge: "官方", description: "OpenAI 官方 API" },
-    { value: "gptproto-sora2", label: "Sora 2 (GPTProto)", badge: "代理", description: "GPTProto 代理 API" },
-    { value: "gptproto-sora2-pro", label: "Sora 2 Pro (GPTProto)", badge: "新增", description: "更高质量，GPTProto 代理" },
+    { value: "gptproto-sora2", label: "Sora 2", badge: "4-12s", description: "GPTProto 标准格式" },
+    { value: "gptproto-sora2-pro", label: "Sora 2 Pro", badge: "高质量", description: "更高质量 4-12s" },
+    { value: "gptproto-sora2-reverse", label: "Sora 2 长视频", badge: "10-15s", description: "支持更长视频" },
+    { value: "gptproto-sora2-pro-reverse", label: "Sora 2 Pro 长视频", badge: "10-25s", description: "最长 25 秒，支持角色一致性" },
 ];
 
 const TTS_MODELS = [

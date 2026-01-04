@@ -3,6 +3,7 @@ import { getVideoAdapter, type VideoAdapter } from "@/lib/videoAdapters";
 import "@/lib/videoAdapters/localAdapter";
 import "@/lib/videoAdapters/volcengineAdapter";
 import "@/lib/videoAdapters/sora2Adapter";
+import "@/lib/videoAdapters/gptprotoAdapter";
 import { emitTaskUpdate, emitTaskComplete, emitPanelUpdate } from "@/lib/socket";
 import { downloadProjectVideo } from "@/lib/exportUtils";
 import { mixVideoForPanel } from "@/lib/videoMixing";

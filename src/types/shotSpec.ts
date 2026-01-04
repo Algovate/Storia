@@ -29,8 +29,11 @@ export type VideoModel =
     | 'volcengine-seedance-pro-fast' // 火山引擎 Seedance 1.0 Pro Fast
     | 'sora-beta'                 // OpenAI Sora (future)
     | 'sora2'                     // OpenAI Sora 2
-    | 'gptproto-sora2'            // GPTProto Sora 2 Proxy
-    | 'gptproto-sora2-pro'        // GPTProto Sora 2 Pro
+    | 'gptproto-sora2'            // GPTProto Sora 2 Official
+    | 'gptproto-sora2-v3'         // GPTProto Sora 2 V3 JSON
+    | 'gptproto-sora2-reverse'    // GPTProto Sora 2 Reverse (10-15s)
+    | 'gptproto-sora2-pro'        // GPTProto Sora 2 Pro Official
+    | 'gptproto-sora2-pro-reverse'// GPTProto Sora 2 Pro Reverse (10-25s)
     | 'veo-beta';                 // Google Veo (future)
 
 // =============================================================================

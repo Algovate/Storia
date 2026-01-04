@@ -56,6 +56,11 @@ models:
   # 推荐：models/gemini-3-pro-preview（更好的分析和推理能力）
   video_analysis: models/gemini-3-pro-preview
   
+  # 视频 Prompt 生成 - 为 Sora 等视频模型优化动态描述
+  # 将中文场景描述转换为英文动态 prompt
+  # 推荐：models/gemini-3-pro-preview（更准确的运动描述）
+  video_prompt_generation: models/gemini-3-pro-preview
+  
   # TTS 语音合成
   # 注意：TTS 模型不使用 "models/" 前缀
   # 推荐：gemini-2.5-pro-preview-tts（更高质量）

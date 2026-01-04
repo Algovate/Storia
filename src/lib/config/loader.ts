@@ -129,6 +129,7 @@ export interface AIModels {
     similarity_check: string | null;
     comic_mode_detection: string | null;
     video_analysis: string | null;
+    video_prompt_generation: string | null;
     tts: string | null;
     content_sanitizer: string | null;
 }

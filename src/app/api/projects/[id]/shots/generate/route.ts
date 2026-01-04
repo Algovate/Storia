@@ -19,7 +19,10 @@ const generateShotSchema = z.object({
         'volcengine-seedance-pro-fast',
         'sora2',
         'gptproto-sora2',
+        'gptproto-sora2-v3',
+        'gptproto-sora2-reverse',
         'gptproto-sora2-pro',
+        'gptproto-sora2-pro-reverse',
     ]).optional(),
     skipInference: z.boolean().optional(),
 }).refine(data => data.panelId || (data.panelIds && data.panelIds.length > 0), {
@@ -63,7 +66,12 @@ export async function POST(
             );
         }
 
-        const selectedModel = model || 'volcengine-seedance';
+        // Get project's configured video model as default
+        const project = await prisma.project.findUnique({
+            where: { id: projectId },
+            select: { videoModel: true }
+        });
+        const selectedModel = model || project?.videoModel || 'local-ffmpeg';
 
         // Create batch identifier for grouping child tasks
         const { generateBatchId } = await import("@/lib/taskHandlers/batchUtils");
