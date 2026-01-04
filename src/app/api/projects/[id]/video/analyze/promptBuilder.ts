@@ -11,7 +11,7 @@ export function buildPanelPromptSection(
     result: PanelAnalysisResult,
     durationBudgetByPanelId?: Record<string, number>
 ): string {
-    const { panel, visualVideoResult, visualAudioResult, dialogueAnalysisResult } = result;
+    const { panel, visualVideoResult, visualAudioResult, dialogueAnalysisResult, visualEnrichment } = result;
     const p = panel;
     const budgetDuration = durationBudgetByPanelId?.[p.id];
 
@@ -43,6 +43,26 @@ export function buildPanelPromptSection(
 - **场景开头**: ${p.isSceneStart ? "是" : "否"}
 - **场景结尾**: ${p.isSceneEnd ? "是" : "否"}
 - **延续分镜**: ${p.isExtension ? `是 (延续自 ID: ${p.previousPanelId})` : "否"}`;
+
+    // Panel enrichment (text-based expansion)
+    if (visualEnrichment) {
+        const sfxList = visualEnrichment.audio?.sfx
+            ?.map(sfx => `${sfx.type}${typeof sfx.triggerTime === "number" ? `@${sfx.triggerTime}s` : ""}${sfx.intensity ? `(${sfx.intensity})` : ""}`)
+            .join(", ");
+        const durationHint = visualEnrichment.durationHint;
+        const durationText = durationHint
+            ? `${durationHint.min ? `${durationHint.min}s` : ""}${durationHint.max ? `-${durationHint.max}s` : ""}${durationHint.reason ? ` (${durationHint.reason})` : ""}`
+            : "无";
+        promptSection += `
+- **分镜扩写**: ${visualEnrichment.reasoning || "无"}
+  - 景别/机位: ${visualEnrichment.shot?.size || visualEnrichment.shot?.type || "未指定"}, 角度=${visualEnrichment.shot?.angle || "未指定"}
+  - 镜头运动: ${visualEnrichment.camera?.motion || "未指定"}, 节奏提示=${visualEnrichment.camera?.rhythmTagHint ?? "无"}
+  - 场景层次: 前景=${visualEnrichment.staging?.foreground || "无"}, 中景=${visualEnrichment.staging?.midground || "无"}, 背景=${visualEnrichment.staging?.background || "无"}
+  - 光效: ${visualEnrichment.lighting?.tone || visualEnrichment.lighting?.time || "未指定"}
+  - 音频提示: BGM=${visualEnrichment.audio?.bgmMoodHint || "无"}, SFX=${sfxList || "无"}, 氛围=${visualEnrichment.audio?.ambience || "无"}
+  - 时长提示: ${durationText}
+  - 转场/风格: ${visualEnrichment.transition?.type || "未指定"} | ${visualEnrichment.style?.tags || "无"}`;
+    }
 
     // Add visual analysis results if available
     if (visualVideoResult && visualVideoResult.confidence > 0.5) {

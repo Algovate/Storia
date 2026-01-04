@@ -11,6 +11,7 @@ import { getGeminiClient, MODEL_CONFIG, buildContentArray } from "@/lib/geminiCo
 import type { PanelAnalysisInput, VideoDirectorConfig } from "./types";
 import { buildVideoDirectorConfig } from "@/lib/ai/configBuilder";
 import { parseAIBatchConfigs } from "@/lib/ai/videoConfigBuilder";
+import { getAnalysisConfig } from "@/lib/config/server";
 
 // Import from split modules
 import { analyzePanel, analyzePanelBatch } from "./panelAnalyzer";
@@ -53,9 +54,16 @@ export async function performBatchAnalysis(
     durationBudgetByPanelId?: Record<string, number>
 ): Promise<VideoDirectorConfig[]> {
     const analysisResults = await analyzePanelBatch(panelsData, scope, projectId);
+    const analysisConfig = getAnalysisConfig().ai_analysis;
+    const bufferSeconds = analysisConfig.duration_budget?.buffer_seconds ?? 2;
 
     // Generate prompt with project target duration context
-    const prompt = buildAnalysisPrompt(analysisResults, targetDuration, durationBudgetByPanelId);
+    const prompt = buildAnalysisPrompt(
+        analysisResults,
+        targetDuration,
+        durationBudgetByPanelId,
+        bufferSeconds
+    );
 
     // Call AI
     try {
@@ -69,7 +77,7 @@ export async function performBatchAnalysis(
                 const analysisResult = analysisResults.find(r => r.panel.order === config.order);
                 if (!analysisResult) continue;
 
-                const { panel, visualVideoResult, visualAudioResult, dialogueAnalysisResult } = analysisResult;
+                const { panel, visualVideoResult, visualAudioResult, dialogueAnalysisResult, visualEnrichment } = analysisResult;
 
                 // Build final config using config builder
                 const finalConfig = buildVideoDirectorConfig(
@@ -78,7 +86,8 @@ export async function performBatchAnalysis(
                     scope,
                     visualVideoResult,
                     visualAudioResult,
-                    dialogueAnalysisResult
+                    dialogueAnalysisResult,
+                    visualEnrichment || null
                 );
 
                 if ((scope === "all" || scope === "video") && durationBudgetByPanelId) {

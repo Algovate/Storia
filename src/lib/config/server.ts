@@ -32,8 +32,10 @@ export {
     type ServicesConfig,
     type AIConfig,
     type AudioConfig,
+    type AnalysisConfig,
     type ServerConfig,
     type StorageConfig,
     type AspectRatio,
     type StylePreset,
+    getAnalysisConfig,
 } from "./loader";

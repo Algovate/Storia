@@ -3,6 +3,7 @@
  */
 
 import type { SoundDesignSpec, VoiceConfig } from "@/types/project";
+import type { PanelEnrichment } from "@/lib/ai/panelEnricher";
 
 /**
  * Video director configuration for a panel
@@ -112,4 +113,5 @@ export interface PanelAnalysisResult {
     visualAudioResult: any | null; // Using any to match the complex return type from analyzeImageForAudioParams
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     dialogueAnalysisResult: any | null; // Using any to match the complex return type from analyzeDialogueForVoiceParams
+    visualEnrichment?: PanelEnrichment | null;
 }

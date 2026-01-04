@@ -6,6 +6,7 @@
 import type { SoundDesignSpec, SoundEffectTrigger, BGMPlan, VoiceConfig } from "@/types/project";
 import { isValidBGMMood, getBPMRangeForMood, type BGMMood } from "@/lib/soundDesign";
 import type { VisualVideoParams, VisualAudioParams } from "./visualParameterAnalysis";
+import type { PanelEnrichment } from "./panelEnricher";
 import {
     validateCameraMotion,
     validateCameraAngle,
@@ -142,7 +143,8 @@ export function buildVideoDirectorConfig(
     scope: "audio" | "video" | "all",
     visualVideoResult: VisualVideoParams | null = null,
     visualAudioResult: VisualAudioParams | null = null,
-    dialogueAnalysisResult: (Partial<VoiceConfig> & { confidence: number; reasoning: string }) | null = null
+    dialogueAnalysisResult: (Partial<VoiceConfig> & { confidence: number; reasoning: string }) | null = null,
+    visualEnrichment: PanelEnrichment | null = null
 ): VideoDirectorConfig {
     // Build final config based on scope
     const finalConfig: VideoDirectorConfig = {
@@ -158,31 +160,34 @@ export function buildVideoDirectorConfig(
 
     // Process video parameters (if scope includes video)
     if (scope === "all" || scope === "video") {
+        const enrichmentDuration = visualEnrichment?.durationHint;
+        const durationHintValue = enrichmentDuration?.max ?? enrichmentDuration?.min;
+
         // Use AI recommendation or visual analysis result or current config
         const aiDuration = config.duration;
         const visualDuration = visualVideoResult?.duration;
         finalConfig.duration = validateDuration(
-            aiDuration || visualDuration || panel.currentConfig?.duration,
+            aiDuration || visualDuration || durationHintValue || panel.currentConfig?.duration,
             5
         );
 
         const aiCameraMotion = config.cameraMotion;
         const visualCameraMotion = visualVideoResult?.cameraMotion;
         finalConfig.cameraMotion = validateCameraMotion(
-            aiCameraMotion || visualCameraMotion || panel.currentConfig?.cameraMotion,
+            aiCameraMotion || visualCameraMotion || visualEnrichment?.camera?.motion || panel.currentConfig?.cameraMotion,
             "static"
         );
 
         const aiCameraAngle = config.cameraAngle;
         const visualCameraAngle = visualVideoResult?.cameraAngle;
         finalConfig.cameraAngle = validateCameraAngle(
-            aiCameraAngle !== undefined ? aiCameraAngle : (visualCameraAngle || panel.currentConfig?.cameraAngle),
+            aiCameraAngle !== undefined ? aiCameraAngle : (visualCameraAngle || visualEnrichment?.shot?.angle || panel.currentConfig?.cameraAngle),
             null
         );
 
         const aiTransition = config.transitionType;
         let transition = validateTransitionType(
-            aiTransition || panel.currentConfig?.transitionType,
+            aiTransition || visualEnrichment?.transition?.type || panel.currentConfig?.transitionType,
             "cut"
         );
 
@@ -195,7 +200,7 @@ export function buildVideoDirectorConfig(
         const aiRhythmTag = config.rhythmTag;
         const visualRhythmTag = visualVideoResult?.rhythmTag;
         finalConfig.rhythmTag = validateRhythmTag(
-            aiRhythmTag !== undefined ? aiRhythmTag : (visualRhythmTag || panel.currentConfig?.rhythmTag),
+            aiRhythmTag !== undefined ? aiRhythmTag : (visualRhythmTag || visualEnrichment?.camera?.rhythmTagHint || panel.currentConfig?.rhythmTag),
             null
         );
 
@@ -222,7 +227,7 @@ export function buildVideoDirectorConfig(
         const aiBgmMood = config.bgmMood;
         const visualBgmMood = visualAudioResult?.bgmMood;
         finalConfig.bgmMood = validateBGMMood(
-            aiBgmMood || visualBgmMood,
+            aiBgmMood || visualBgmMood || visualEnrichment?.audio?.bgmMoodHint,
             "calm"
         );
 
@@ -265,7 +270,8 @@ export function buildVideoDirectorConfig(
         // Sound Effects (from AI or visual analysis)
         const aiSoundEffects = config.soundDesign?.soundEffects;
         const visualSoundEffects = visualAudioResult?.soundEffects;
-        const soundEffectsToUse = aiSoundEffects || visualSoundEffects;
+        const enrichmentSoundEffects = visualEnrichment?.audio?.sfx;
+        const soundEffectsToUse = aiSoundEffects || visualSoundEffects || enrichmentSoundEffects;
 
         if (soundEffectsToUse && Array.isArray(soundEffectsToUse)) {
             const validSoundEffects: SoundEffectTrigger[] = soundEffectsToUse
@@ -342,4 +348,3 @@ export function buildVideoDirectorConfig(
 
     return finalConfig;
 }
-

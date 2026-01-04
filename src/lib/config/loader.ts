@@ -212,6 +212,33 @@ export interface AudioConfig {
     };
 }
 
+// Analysis Config Types
+export interface EnrichPanelConfig {
+    enabled: boolean;
+    min_action_len: number;
+    model: string | null;
+    temperature: number;
+    response_mime_type: string;
+}
+
+export interface DurationBudgetConfig {
+    buffer_seconds: number;
+    default_target_seconds: number;
+}
+
+export interface AIAnalysisConfig {
+    batch_size: number;
+    concurrency: number;
+    skip_dialogue: boolean;
+    min_dialogue_len: number;
+    enrich_panel: EnrichPanelConfig;
+    duration_budget: DurationBudgetConfig;
+}
+
+export interface AnalysisConfig {
+    ai_analysis: AIAnalysisConfig;
+}
+
 // =============================================================================
 // Configuration Loading
 // =============================================================================
@@ -237,6 +264,7 @@ let _appConfig: AppConfig | null = null;
 let _servicesConfig: ServicesConfig | null = null;
 let _aiConfig: AIConfig | null = null;
 let _audioConfig: AudioConfig | null = null;
+let _analysisConfig: AnalysisConfig | null = null;
 
 /**
  * Get application configuration
@@ -276,6 +304,36 @@ export function getAudioConfig(): AudioConfig {
         _audioConfig = loadYaml<AudioConfig>("audio.yaml");
     }
     return _audioConfig;
+}
+
+/**
+ * Get analysis configuration
+ */
+export function getAnalysisConfig(): AnalysisConfig {
+    if (!_analysisConfig) {
+        _analysisConfig = loadYaml<AnalysisConfig>("analysis.yaml");
+
+        // Backward-compatible env overrides (non敏感开关)
+        const cfg = _analysisConfig.ai_analysis;
+        const envBatch = process.env.AI_ANALYSIS_BATCH_SIZE;
+        const envConcurrency = process.env.AI_ANALYSIS_CONCURRENCY;
+        const envSkipDialogue = process.env.AI_ANALYSIS_SKIP_DIALOGUE;
+        const envMinDialogue = process.env.AI_ANALYSIS_MIN_DIALOGUE_LEN;
+
+        if (envBatch && !isNaN(Number(envBatch))) {
+            cfg.batch_size = Math.max(1, Math.floor(Number(envBatch)));
+        }
+        if (envConcurrency && !isNaN(Number(envConcurrency))) {
+            cfg.concurrency = Math.max(1, Math.floor(Number(envConcurrency)));
+        }
+        if (envSkipDialogue === "1" || envSkipDialogue === "true") {
+            cfg.skip_dialogue = true;
+        }
+        if (envMinDialogue && !isNaN(Number(envMinDialogue))) {
+            cfg.min_dialogue_len = Math.max(1, Math.floor(Number(envMinDialogue)));
+        }
+    }
+    return _analysisConfig;
 }
 
 // =============================================================================
@@ -410,4 +468,5 @@ export function reloadConfig(): void {
     _servicesConfig = null;
     _aiConfig = null;
     _audioConfig = null;
+    _analysisConfig = null;
 }

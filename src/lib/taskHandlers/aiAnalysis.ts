@@ -5,6 +5,7 @@ import { type VideoDirectorConfig } from "@/lib/ai/configBuilder";
 import { loadPanelDataForAnalysis, performBatchAnalysis } from "@/app/api/projects/[id]/video/analyze/aiAnalysis";
 import { claimAsyncTask } from "@/lib/taskHandlers/taskClaim";
 import { buildDurationBudget } from "@/lib/videoDurationBudget";
+import { getAnalysisConfig } from "@/lib/config/server";
 import {
     applyAudioDirectorPlanToPanels,
     generateAudioDirectorPlan,
@@ -54,6 +55,7 @@ export async function handleAIAnalysisTask(task: AsyncTask) {
 
     const { projectId } = task;
     const { scope, lastProcessedIndex, panelCount } = metadata;
+    const analysisConfig = getAnalysisConfig().ai_analysis;
 
     // Check if task is already complete (shouldn't happen if logic is correct, but safe guard)
     if (lastProcessedIndex >= panelCount) {
@@ -75,10 +77,7 @@ export async function handleAIAnalysisTask(task: AsyncTask) {
     }
 
     // Process a batch (e.g., 5 panels)
-    const envBatchSize = Number(process.env.AI_ANALYSIS_BATCH_SIZE);
-    const BATCH_SIZE = Number.isFinite(envBatchSize) && envBatchSize > 0
-        ? Math.floor(envBatchSize)
-        : 5;
+    const BATCH_SIZE = Math.max(1, Math.floor(analysisConfig.batch_size || 5));
 
     try {
         // Fetch project and panels - we need to fetch afresh to get latest state
@@ -140,7 +139,7 @@ export async function handleAIAnalysisTask(task: AsyncTask) {
             return { taskId: task.id, status: AsyncTaskStatus.SUCCEEDED, updated: true };
         }
 
-        const targetDuration = project.targetDuration || 180;
+        const targetDuration = project.targetDuration || analysisConfig.duration_budget?.default_target_seconds || 180;
         const panelIndexById = new Map(project.panels.map((panel, index) => [panel.id, index]));
         const durationBudgetByPanelId = metadata.durationBudgetByPanelId
             || buildDurationBudget(
@@ -164,7 +163,7 @@ export async function handleAIAnalysisTask(task: AsyncTask) {
                     };
                 }),
                 targetDuration,
-                2
+                analysisConfig.duration_budget?.buffer_seconds ?? 2
             ).byPanelId;
 
         if (metadata.target === "audio_director") {

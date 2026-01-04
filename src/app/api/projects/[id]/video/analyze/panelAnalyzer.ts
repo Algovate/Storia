@@ -6,6 +6,8 @@ import { analyzeImageForVideoAndAudioParams } from "@/lib/ai/visualParameterAnal
 import { analyzeDialogueForVoiceParams } from "@/lib/voiceParameterRecommendation";
 import type { Character } from "@/types/project";
 import type { PanelAnalysisInput, PanelAnalysisResult } from "./types";
+import { getAnalysisConfig } from "@/lib/config/server";
+import { enrichPanel } from "@/lib/ai/panelEnricher";
 
 function hasCompleteVoiceConfig(rawVoiceConfig: string | null | undefined): boolean {
     if (!rawVoiceConfig) return false;
@@ -46,8 +48,10 @@ export async function analyzePanel(
     scope: "audio" | "video" | "all",
     projectId: string
 ): Promise<PanelAnalysisResult> {
+    const analysisConfig = getAnalysisConfig().ai_analysis;
     let visualVideoResult = null;
     let visualAudioResult = null;
+    let visualEnrichment = null;
 
     // Combined visual analysis (single model call)
     if (panel.imageData && (scope === "all" || scope === "video" || scope === "audio")) {
@@ -68,13 +72,32 @@ export async function analyzePanel(
         }
     }
 
+    // Text-based enrichment for panels (adds shot/camera/staging/audio hints)
+    const enrichCfg = analysisConfig.enrich_panel;
+    const shouldEnrich = Boolean(
+        enrichCfg?.enabled &&
+        (panel.action?.trim().length || 0) >= Math.max(1, enrichCfg.min_action_len || 0)
+    );
+    if (shouldEnrich) {
+        visualEnrichment = await enrichPanel({
+            action: panel.action,
+            emotion: panel.emotion,
+            dialogue: panel.dialogue,
+            sceneMood: panel.sceneMood,
+            sceneSetting: panel.sceneSetting,
+            cameraType: panel.cameraType,
+            cameraAngle: panel.cameraAngle,
+            rhythmTag: panel.rhythmTag,
+        }).catch(err => {
+            console.error(`Panel enrichment failed for panel ${panel.id}:`, err);
+            return null;
+        });
+    }
+
     // Dialogue analysis for voice parameters
     let dialogueAnalysisResult = null;
-    const skipDialogueEnv = process.env.AI_ANALYSIS_SKIP_DIALOGUE === "1" || process.env.AI_ANALYSIS_SKIP_DIALOGUE === "true";
-    const minDialogueLength = (() => {
-        const val = Number(process.env.AI_ANALYSIS_MIN_DIALOGUE_LEN);
-        return Number.isFinite(val) && val > 0 ? Math.floor(val) : 4;
-    })();
+    const skipDialogueEnv = analysisConfig.skip_dialogue;
+    const minDialogueLength = Math.max(1, Math.floor(analysisConfig.min_dialogue_len || 4));
     const shouldAnalyzeDialogue = Boolean(
         !skipDialogueEnv &&
         panel.dialogue &&
@@ -124,6 +147,7 @@ export async function analyzePanel(
         visualVideoResult,
         visualAudioResult,
         dialogueAnalysisResult,
+        visualEnrichment,
     };
 }
 
@@ -135,9 +159,7 @@ export async function analyzePanelBatch(
     scope: "audio" | "video" | "all",
     projectId: string
 ): Promise<PanelAnalysisResult[]> {
-    const envConcurrency = Number(process.env.AI_ANALYSIS_CONCURRENCY);
-    const concurrency = Number.isFinite(envConcurrency) && envConcurrency > 0
-        ? Math.floor(envConcurrency)
-        : 4;
+    const analysisConfig = getAnalysisConfig().ai_analysis;
+    const concurrency = Math.max(1, Math.floor(analysisConfig.concurrency || 4));
     return mapWithConcurrency(panels, concurrency, (panel) => analyzePanel(panel, scope, projectId));
 }

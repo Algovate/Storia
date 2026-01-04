@@ -5,6 +5,7 @@
 
 import { getGeminiClient, MODEL_CONFIG, buildContentArray } from "../geminiConfig";
 import { parseAIResponse, clamp, isValidEnum } from "./aiResponseParser";
+import { getEffectiveModel } from "@/lib/config/server";
 
 export interface VisualVideoParams {
     cameraMotion?: string;
@@ -79,6 +80,14 @@ function normalizeVisualAudioParams(parsed: Partial<VisualAudioParams>): VisualA
     };
 }
 
+function getVideoAnalysisModel(): string {
+    try {
+        return getEffectiveModel("video_analysis", "text") || MODEL_CONFIG.videoAnalysis;
+    } catch {
+        return MODEL_CONFIG.videoAnalysis;
+    }
+}
+
 /**
  * Analyze image for video parameters
  */
@@ -87,6 +96,7 @@ export async function analyzeImageForVideoParams(
     panelContext: PanelContext
 ): Promise<VisualVideoParams> {
     const client = getGeminiClient();
+    const modelName = getVideoAnalysisModel();
 
     const prompt = `你是一位专业的动态漫画视频导演。分析这张分镜画面，推荐视频参数。
 
@@ -140,7 +150,7 @@ export async function analyzeImageForVideoParams(
         ]);
 
         const response = await client.models.generateContent({
-            model: MODEL_CONFIG.videoAnalysis,
+            model: modelName,
             contents,
             config: {
                 temperature: 0.3,
@@ -174,6 +184,7 @@ export async function analyzeImageForAudioParams(
     panelContext: PanelContext
 ): Promise<VisualAudioParams> {
     const client = getGeminiClient();
+    const modelName = getVideoAnalysisModel();
 
     const prompt = `你是一位专业的动态漫画音频设计师。分析这张分镜画面，推荐音频参数。
 
@@ -223,7 +234,7 @@ export async function analyzeImageForAudioParams(
         ]);
 
         const response = await client.models.generateContent({
-            model: MODEL_CONFIG.videoAnalysis,
+            model: modelName,
             contents,
             config: {
                 temperature: 0.3,
@@ -257,6 +268,7 @@ export async function analyzeImageForVideoAndAudioParams(
     panelContext: PanelContext
 ): Promise<CombinedVisualParams> {
     const client = getGeminiClient();
+    const modelName = getVideoAnalysisModel();
 
     const prompt = `你是一位专业的动态漫画视频导演兼音频设计师。分析这张分镜画面，分别给出视频与音频参数。
 
@@ -296,7 +308,7 @@ export async function analyzeImageForVideoAndAudioParams(
         ]);
 
         const response = await client.models.generateContent({
-            model: MODEL_CONFIG.videoAnalysis,
+            model: modelName,
             contents,
             config: {
                 temperature: 0.3,
