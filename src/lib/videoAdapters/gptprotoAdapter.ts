@@ -513,30 +513,47 @@ function snapToNearest(value: number, allowed: number[]): number {
 
 async function prepareImageBlob(imagePath: string, logPrefix: string): Promise<Blob | null> {
     try {
+        let imageBuffer: Buffer;
+
         if (imagePath.startsWith('http://') || imagePath.startsWith('https://')) {
             const response = await fetch(imagePath);
             if (!response.ok) {
                 console.error(`[${logPrefix}] Failed to fetch image:`, imagePath);
                 return null;
             }
-            return await response.blob();
+            imageBuffer = Buffer.from(await response.arrayBuffer());
+        } else {
+            let absolutePath = imagePath;
+            if (imagePath.startsWith('/') && !fs.existsSync(imagePath)) {
+                absolutePath = path.join(process.cwd(), 'public', imagePath);
+            }
+
+            if (!fs.existsSync(absolutePath)) {
+                console.error(`[${logPrefix}] Image not found:`, absolutePath);
+                return null;
+            }
+
+            imageBuffer = fs.readFileSync(absolutePath);
         }
 
-        let absolutePath = imagePath;
-        if (imagePath.startsWith('/') && !fs.existsSync(imagePath)) {
-            absolutePath = path.join(process.cwd(), 'public', imagePath);
+        // Convert to JPEG and resize for better API compatibility
+        // GPTProto API handles JPEG better than PNG
+        try {
+            const sharp = (await import('sharp')).default;
+            const processedBuffer = await sharp(imageBuffer)
+                .resize(1280, 720, { fit: 'inside', withoutEnlargement: true })
+                .jpeg({ quality: 85 })
+                .toBuffer();
+
+            console.log(`[${logPrefix}] Image processed: ${imageBuffer.length} -> ${processedBuffer.length} bytes`);
+            return new Blob([new Uint8Array(processedBuffer)], { type: 'image/jpeg' });
+        } catch (sharpError) {
+            // Fallback if sharp is not available
+            console.warn(`[${logPrefix}] Sharp not available, using original image format`);
+            const ext = path.extname(imagePath).toLowerCase();
+            const mimeType = ext === '.png' ? 'image/png' : 'image/jpeg';
+            return new Blob([new Uint8Array(imageBuffer)], { type: mimeType });
         }
-
-        if (!fs.existsSync(absolutePath)) {
-            console.error(`[${logPrefix}] Image not found:`, absolutePath);
-            return null;
-        }
-
-        const buffer = fs.readFileSync(absolutePath);
-        const ext = path.extname(absolutePath).toLowerCase();
-        const mimeType = ext === '.png' ? 'image/png' : 'image/jpeg';
-
-        return new Blob([buffer], { type: mimeType });
 
     } catch (error) {
         console.error(`[${logPrefix}] Failed to prepare image:`, error);
@@ -696,31 +713,28 @@ function createSmartGptprotoAdapter(modelVariant: ModelVariant): VideoAdapter {
             }
 
             try {
-                // Task ID format determines which status endpoint to use
-                // Official format: video_xxx
-                // V3/Reverse format: also video_xxx but different endpoint
-                // We try official first, then v3 if it fails
-                const isOfficialFormat = taskId.startsWith('video_');
+                // Detect format by task ID pattern
+                // Official format: video_[hex64] (e.g., video_6959ff891e7081919f838ff06278b9c805f87a2dd595f387)
+                // V3/Reverse format: video_[uuid] (e.g., video_49c7d9fe-9252-44d8-aa67-f63ba214ceae)
+                const isUuidFormat = /video_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i.test(taskId);
 
-                // For smart adapter, we need to detect which format was used
-                // Currently tasksIDs don't distinguish, so we try official first
                 const config: GptprotoAdapterConfig = {
                     adapterName,
-                    apiFormat: 'official',
+                    apiFormat: isUuidFormat ? 'reverse' : 'official',
                     modelVariant,
                     capabilitiesModel: `gptproto-sora-2${modelVariant === 'sora-2-pro' ? '-pro' : ''}`,
                     logPrefix,
                 };
 
-                // Try official status first
-                const officialResult = await checkStatusOfficial(config, apiKey, taskId);
-                if (officialResult.status !== 'failed' || !officialResult.error?.includes('404')) {
-                    return officialResult;
+                if (isUuidFormat) {
+                    // V3/Reverse format - use V3 status endpoint
+                    console.log(`[${logPrefix}] Using V3/Reverse status endpoint for UUID format task`);
+                    return await checkStatusV3(config, apiKey, taskId);
+                } else {
+                    // Official format - use official status endpoint
+                    console.log(`[${logPrefix}] Using Official status endpoint`);
+                    return await checkStatusOfficial(config, apiKey, taskId);
                 }
-
-                // Fallback to V3 status endpoint
-                const v3Config = { ...config, apiFormat: 'v3' as ApiFormat };
-                return await checkStatusV3(v3Config, apiKey, taskId);
 
             } catch (error) {
                 const errorMessage = error instanceof Error ? error.message : 'Status check failed';

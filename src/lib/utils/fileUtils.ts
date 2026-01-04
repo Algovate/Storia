@@ -8,8 +8,8 @@ import * as path from "node:path";
 /**
  * Download a file from a URL to a local path
  */
-export async function downloadFile(url: string, destPath: string): Promise<void> {
-    const response = await fetch(url);
+export async function downloadFile(url: string, destPath: string, headers?: Record<string, string>): Promise<void> {
+    const response = await fetch(url, { headers });
     if (!response.ok) {
         throw new Error(`Failed to download: ${response.status} ${response.statusText}`);
     }
@@ -35,11 +35,29 @@ export async function downloadProjectVideo(
         const localPath = path.join(videoDir, filename);
 
         console.log(`[Download] Downloading video from ${remoteUrl.substring(0, 50)}...`);
-        await downloadFile(remoteUrl, localPath);
 
+        // Check if this is a GPTProto /content endpoint that requires auth
+        let headers: Record<string, string> | undefined;
+        if (remoteUrl.includes('gptproto.com') && remoteUrl.includes('/content')) {
+            const apiKey = process.env.GPTPROTO_API_KEY;
+            if (apiKey) {
+                headers = { 'Authorization': apiKey };
+                console.log(`[Download] Using GPTProto authorization for /content endpoint`);
+            }
+        }
+
+        await downloadFile(remoteUrl, localPath, headers);
+
+        // Check if file was downloaded and has content
         if (fs.existsSync(localPath)) {
+            const stats = fs.statSync(localPath);
+            if (stats.size === 0) {
+                console.error(`[Download] Downloaded file is empty (0 bytes)`);
+                fs.unlinkSync(localPath);
+                return null;
+            }
+            console.log(`[Download] Saved to ${localPath} (${stats.size} bytes)`);
             const relativePath = `/video/generated/${projectId}/${filename}`;
-            console.log(`[Download] Saved to ${relativePath}`);
             return relativePath;
         }
         return null;

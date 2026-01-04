@@ -132,6 +132,15 @@ export async function handleAudioTaskExecution(task: {
             }
         }
 
+        // Update panel with generated audioUrl
+        if (audioUrl && shouldGenerateSpeech) {
+            await prisma.panel.update({
+                where: { id: task.panelId },
+                data: { audioUrl }
+            });
+            console.log(`[AudioTask] Updated panel ${task.panelId} audioUrl: ${audioUrl}`);
+        }
+
         await prisma.asyncTask.update({
             where: { id: task.id },
             data: {
