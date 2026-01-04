@@ -353,6 +353,7 @@ export const SENSITIVE_ENV_VARS = [
     { key: "VOLCENGINE_TTS_APPID", required: false, description: "火山TTS应用ID" },
     { key: "VOLCENGINE_TTS_TOKEN", required: false, description: "火山TTS Token" },
     { key: "SUNO_API_KEY", required: false, description: "Suno音乐生成密钥" },
+    { key: "PUBLIC_BASE_URL", required: false, description: "应用公网URL（用于回调和Reverse API）" },
 ] as const;
 
 /**

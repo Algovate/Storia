@@ -17,7 +17,7 @@ import { VideoShotSpec } from '@/types/shotSpec';
 import { getVideoModelCapabilities } from '@/lib/modelCapabilities';
 import { GptprotoAdapterConfig } from './types';
 import { DURATION_CONFIG } from './config';
-import { snapToNearest } from './utils';
+import { snapToNearest, toPublicUrl } from './utils';
 import { generateOfficial, checkStatusOfficial } from './official';
 import { generateV3, checkStatusV3 } from './v3';
 import { generateReverse } from './reverse';
@@ -56,25 +56,32 @@ function createGptprotoAdapter(config: GptprotoAdapterConfig): VideoAdapter {
                 const supportedDurations = DURATION_CONFIG[config.apiFormat][config.modelVariant];
                 const duration = snapToNearest(parameters.duration || 5, supportedDurations);
 
+                // Convert local path to public URL for V3/Reverse formats
+                const publicImageUrl = toPublicUrl(inputs.startImage);
+
                 console.log(`[${config.logPrefix}] Generating video:`, {
                     format: config.apiFormat,
                     model: config.modelVariant,
                     duration,
                     promptLength: prompt.length,
                     hasImage: !!inputs.startImage,
+                    publicImageUrl: publicImageUrl?.substring(0, 80),
                 });
 
                 let result: GenerationResult;
 
                 switch (config.apiFormat) {
                     case 'official':
+                        // Official format can use local path (FormData upload)
                         result = await generateOfficial(config, apiKey, prompt, duration, inputs.startImage, parameters.aspectRatio);
                         break;
                     case 'v3':
-                        result = await generateV3(config, apiKey, prompt, duration, inputs.startImage);
+                        // V3 requires public URL
+                        result = await generateV3(config, apiKey, prompt, duration, publicImageUrl);
                         break;
                     case 'reverse':
-                        result = await generateReverse(config, apiKey, prompt, duration, inputs.startImage, spec);
+                        // Reverse requires public URL
+                        result = await generateReverse(config, apiKey, prompt, duration, publicImageUrl, spec);
                         break;
                     default:
                         return { success: false, error: `Unknown API format: ${config.apiFormat}` };

@@ -14,7 +14,7 @@ import {
     ApiFormat
 } from './types';
 import { DURATION_CONFIG } from './config';
-import { snapToNearest } from './utils';
+import { snapToNearest, toPublicUrl, isPublicUrl } from './utils';
 import { generateOfficial, checkStatusOfficial } from './official';
 import { generateV3, checkStatusV3 } from './v3';
 import { generateReverse } from './reverse';
@@ -30,27 +30,43 @@ export function selectOptimalFormat(
 
     // Get max duration for each format
     const officialMaxDuration = Math.max(...DURATION_CONFIG.official[modelVariant]);
-    const reverseMinDuration = Math.min(...DURATION_CONFIG.reverse[modelVariant]);
 
-    // Rule 1: Long duration or character consistency → Reverse format
-    if (duration > officialMaxDuration || hasCharacterReference) {
+    // Check if image is a public URL (required for V3/Reverse formats)
+    const isPublicUrl = imageUrl && (imageUrl.startsWith('http://') || imageUrl.startsWith('https://'));
+    const isLocalPath = imageUrl && !isPublicUrl;
+
+    // Check duration constraints
+    const useReverseForDuration = duration > officialMaxDuration;
+
+    // Rule 1: Long duration (typically >12s) or character consistency → Reverse format (ONLY if public URL available)
+    if ((useReverseForDuration || hasCharacterReference) && isPublicUrl) {
         return {
             format: 'reverse',
-            reason: duration > officialMaxDuration
-                ? `Duration ${duration}s exceeds official max ${officialMaxDuration}s`
+            reason: useReverseForDuration
+                ? `Duration ${duration}s exceeds official max ${officialMaxDuration}s, using Reverse with public URL`
                 : 'Character consistency required'
         };
     }
 
-    // Rule 2: Public URL → V3 format (simpler JSON API)
-    if (imageUrl && (imageUrl.startsWith('http://') || imageUrl.startsWith('https://'))) {
+    // Rule 2: Long duration (over 25s) but only local path available → Official format with warning
+    // This is a limitation: Reverse API doesn't support local file upload
+    if ((duration > officialMaxDuration || hasCharacterReference) && isLocalPath) {
+        console.warn(`[SmartFormat] Duration ${duration}s requires Reverse format, but only local image path available. Falling back to Official format (max ${officialMaxDuration}s).`);
+        return {
+            format: 'official',
+            reason: `Local image path detected, cannot use Reverse for ${duration}s videos. Duration will be capped at ${officialMaxDuration}s.`
+        };
+    }
+
+    // Rule 3: Public URL within official duration → V3 format (simpler JSON API)
+    if (isPublicUrl) {
         return {
             format: 'v3',
             reason: 'Public image URL detected, using V3 JSON API'
         };
     }
 
-    // Rule 3: Local path or no image → Official format (supports FormData upload)
+    // Rule 4: Local path or no image → Official format (supports FormData upload)
     return {
         format: 'official',
         reason: imageUrl ? 'Local image path, using Official FormData API' : 'No image, using Official API'
@@ -81,10 +97,14 @@ export function createSmartGptprotoAdapter(modelVariant: ModelVariant): VideoAda
                 const prompt = inputs.positivePrompt;
                 const requestedDuration = parameters.duration || 5;
 
-                // Smart format selection
+                // Try to convert local path to public URL for V3/Reverse formats
+                const publicImageUrl = toPublicUrl(inputs.startImage);
+                const hasPublicUrl = isPublicUrl(publicImageUrl);
+
+                // Smart format selection (uses converted URL for decision making)
                 const selection = selectOptimalFormat(modelVariant, {
                     duration: requestedDuration,
-                    imageUrl: inputs.startImage,
+                    imageUrl: publicImageUrl, // Use potentially converted URL
                     hasCharacterReference: !!(spec as unknown as Record<string, unknown>).characterReferenceUrl,
                 });
 
@@ -93,6 +113,8 @@ export function createSmartGptprotoAdapter(modelVariant: ModelVariant): VideoAda
                     reason: selection.reason,
                     requestedDuration,
                     hasImage: !!inputs.startImage,
+                    hasPublicUrl,
+                    publicImageUrl: publicImageUrl?.substring(0, 80),
                 });
 
                 // Snap duration to supported values for selected format
@@ -122,13 +144,16 @@ export function createSmartGptprotoAdapter(modelVariant: ModelVariant): VideoAda
 
                 switch (selection.format) {
                     case 'official':
+                        // Official format can use local path (FormData upload)
                         result = await generateOfficial(config, apiKey, prompt, duration, inputs.startImage, parameters.aspectRatio);
                         break;
                     case 'v3':
-                        result = await generateV3(config, apiKey, prompt, duration, inputs.startImage);
+                        // V3 requires public URL
+                        result = await generateV3(config, apiKey, prompt, duration, publicImageUrl);
                         break;
                     case 'reverse':
-                        result = await generateReverse(config, apiKey, prompt, duration, inputs.startImage, spec);
+                        // Reverse requires public URL
+                        result = await generateReverse(config, apiKey, prompt, duration, publicImageUrl, spec);
                         break;
                     default:
                         return { success: false, error: `Unknown API format: ${selection.format}` };

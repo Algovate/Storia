@@ -11,6 +11,10 @@ import { extractFrame, stitchVideos } from "@/lib/video";
 import { generateShotSpecFromPanel } from "@/lib/motionPlanner";
 import { parseBatchMetadata, updateBatchProgress as updateBatchProgressUtil } from "./batchUtils";
 
+// Time to wait for file system/server to sync new files before next chain segment
+const CHAIN_FILE_SYNC_DELAY_MS = 3000;
+
+
 /**
  * Interface for video tasks
  */
@@ -166,6 +170,9 @@ async function handleChainProcessing(
                 // 1. Extract Last Frame from current segment to use as start for next
                 const frameName = `frame_${task.id}_${chain.currentSegment}.png`;
                 const startImageUrl = await extractFrame(currentResultUrl, 'last', frameName, 'temp_frames');
+
+                // Wait for file system / server to propagation (avoid 404)
+                await new Promise(resolve => setTimeout(resolve, CHAIN_FILE_SYNC_DELAY_MS));
 
                 // 2. Fetch Panel Data to build next spec
                 if (!task.panelId) {

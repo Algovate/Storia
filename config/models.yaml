@@ -97,16 +97,17 @@ video_models:
       - "9:16"
       - "1:1"
 
-  # GPTProto Sora 2 - 同 sora-2 能力
+  # GPTProto Sora 2 - 同 sora-2 能力 (Updated for Reverse capability)
   gptproto-sora-2:
     supports_start_frame: true
     supports_end_frame: false
     min_duration: 4
-    max_duration: 12
+    max_duration: 15
     supported_durations:
       - 4
       - 8
       - 12
+      - 15
     async_generation: true
     resolutions:
       - "720p"
@@ -121,11 +122,14 @@ video_models:
     supports_start_frame: true
     supports_end_frame: false
     min_duration: 4
-    max_duration: 12
+    max_duration: 25
     supported_durations:
       - 4
       - 8
       - 12
+      - 15
+      - 20
+      - 25
     async_generation: true
     resolutions:
       - "720p"

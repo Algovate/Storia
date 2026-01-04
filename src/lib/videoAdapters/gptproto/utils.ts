@@ -7,6 +7,43 @@ import * as path from 'node:path';
 import { SIZE_MAP, DEFAULT_SIZE } from './config';
 
 /**
+ * Convert local path to public URL if PUBLIC_BASE_URL is configured
+ * This is required for Reverse/V3 APIs which only accept URLs
+ */
+export function toPublicUrl(imagePath: string | null | undefined): string | null {
+    if (!imagePath) return null;
+
+    // Already a public URL
+    if (imagePath.startsWith('http://') || imagePath.startsWith('https://')) {
+        return imagePath;
+    }
+
+    // Convert local path to public URL using PUBLIC_BASE_URL
+    const baseUrl = process.env.PUBLIC_BASE_URL;
+
+    if (baseUrl) {
+        // Remove trailing slash from base URL
+        const cleanBase = baseUrl.replace(/\/$/, '');
+        // Ensure path starts with /
+        const cleanPath = imagePath.startsWith('/') ? imagePath : `/${imagePath}`;
+        const publicUrl = `${cleanBase}${cleanPath}`;
+        console.log(`[toPublicUrl] Converted local path to public URL: ${imagePath} -> ${publicUrl}`);
+        return publicUrl;
+    }
+
+    // No base URL configured, return original path
+    return imagePath;
+}
+
+/**
+ * Check if a path is a public URL
+ */
+export function isPublicUrl(imagePath: string | null | undefined): boolean {
+    if (!imagePath) return false;
+    return imagePath.startsWith('http://') || imagePath.startsWith('https://');
+}
+
+/**
  * Snap a value to the nearest allowed value
  */
 export function snapToNearest(value: number, allowed: number[]): number {
