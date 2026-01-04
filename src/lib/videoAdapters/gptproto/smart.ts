@@ -58,18 +58,13 @@ export function selectOptimalFormat(
         };
     }
 
-    // Rule 3: Public URL within official duration → V3 format (simpler JSON API)
-    if (isPublicUrl) {
-        return {
-            format: 'v3',
-            reason: 'Public image URL detected, using V3 JSON API'
-        };
-    }
+    // Rule 3: Public URL within official duration -> Prefer Official (more robust with local files)
+    // We intentionally skip V3 here to default to Official, unless specific V3 requirement exists.
 
-    // Rule 4: Local path or no image → Official format (supports FormData upload)
+    // Rule 4: Default to Official format (supports FormData upload)
     return {
         format: 'official',
-        reason: imageUrl ? 'Local image path, using Official FormData API' : 'No image, using Official API'
+        reason: imageUrl ? 'Using Official FormData API' : 'No image, using Official API'
     };
 }
 
@@ -114,7 +109,7 @@ export function createSmartGptprotoAdapter(modelVariant: ModelVariant): VideoAda
                     requestedDuration,
                     hasImage: !!inputs.startImage,
                     hasPublicUrl,
-                    publicImageUrl: publicImageUrl?.substring(0, 80),
+                    publicImageUrl: publicImageUrl,
                 });
 
                 // Snap duration to supported values for selected format
