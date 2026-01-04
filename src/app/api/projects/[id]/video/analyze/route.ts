@@ -7,6 +7,20 @@ import type { VideoDirectorConfig } from "@/lib/ai/configBuilder";
 import { serializeSoundDesignSpec, type BGMMood } from "@/lib/soundDesign";
 import type { SoundDesignSpec, VoiceConfig, Character } from "@/types/project";
 
+type SegmentStrategy = "auto" | "single" | { mode: "fixed"; count: number };
+
+function normalizeSegmentStrategy(value: unknown): SegmentStrategy {
+    if (value === "auto" || value === "single") return value;
+    if (value && typeof value === "object" && (value as { mode?: string }).mode === "fixed") {
+        const raw = (value as { count?: number }).count;
+        const count = Number.isFinite(raw) ? Math.max(1, Math.floor(raw as number)) : 0;
+        if (count > 0) {
+            return { mode: "fixed", count };
+        }
+    }
+    return "auto";
+}
+
 // POST /api/projects/[id]/video/analyze
 // Initiate AI Analysis as an asynchronous task
 export async function POST(
@@ -22,6 +36,7 @@ export async function POST(
             panelIds?: string[];
             sceneIds?: string[];
             target?: "video_director" | "audio_director";
+            segmentStrategy?: SegmentStrategy;
         } = {};
 
         try {
@@ -36,6 +51,9 @@ export async function POST(
             : (requestBody.scope || "all");
         const filterPanelIds = requestBody.panelIds;
         const filterSceneIds = requestBody.sceneIds;
+        const segmentStrategy = target === "audio_director"
+            ? normalizeSegmentStrategy(requestBody.segmentStrategy)
+            : undefined;
 
         // Fetch project to validate and count panels
         const project = await prisma.project.findUnique({
@@ -74,7 +92,8 @@ export async function POST(
             scope,
             lastProcessedIndex: 0,
             configs: [],
-            panelIds: (filterPanelIds || filterSceneIds) ? panelsToAnalyze.map(p => p.id) : undefined
+            panelIds: (filterPanelIds || filterSceneIds) ? panelsToAnalyze.map(p => p.id) : undefined,
+            segmentStrategy,
         };
 
         const task = await prisma.asyncTask.create({

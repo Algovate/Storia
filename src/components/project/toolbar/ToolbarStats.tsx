@@ -1,8 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { KeyboardEvent } from "react";
-import { Badge, Separator, DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, Button, useToast } from "@/components/ui";
+import { Badge, Separator, DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, Button } from "@/components/ui";
 import { RepresentationTypeBadge } from "@/components/project";
 import { Clock, Image as ImageIcon, Mic, Volume2, Video, BarChart2 } from "lucide-react";
 import type { Project, Panel } from "@/types/project";
@@ -16,7 +15,6 @@ export interface ToolbarStatsProps {
     panelsWithAudio: number;
     panelsWithSfx: number;
     panelsWithVideo: number;
-    onTargetDurationChange?: (value: number) => Promise<void>;
 }
 
 export function ToolbarStats({
@@ -26,9 +24,7 @@ export function ToolbarStats({
     panelsWithAudio,
     panelsWithSfx,
     panelsWithVideo,
-    onTargetDurationChange,
 }: ToolbarStatsProps) {
-    const toast = useToast();
     const styleLabel = project?.representationType
         ? (getStylePreset(project.representationType, project.stylePreset)?.label || (project.styleDetail ? "自定义风格" : null))
         : null;
@@ -50,55 +46,6 @@ export function ToolbarStats({
         : deltaSeconds > 0
             ? "text-red-600"
             : "text-amber-600";
-    const [targetInput, setTargetInput] = useState<string>(String(targetDuration));
-    const [isSavingTarget, setIsSavingTarget] = useState(false);
-
-    useEffect(() => {
-        setTargetInput(String(targetDuration));
-    }, [targetDuration]);
-
-    const commitTargetDuration = async (value: number) => {
-        if (!onTargetDurationChange || Number.isNaN(value)) return;
-        setIsSavingTarget(true);
-        try {
-            await onTargetDurationChange(value);
-        } catch (error) {
-            console.error("Failed to update target duration:", error);
-            toast.error("目标时长更新失败");
-            setTargetInput(String(targetDuration));
-        } finally {
-            setIsSavingTarget(false);
-        }
-    };
-
-    const handleTargetCommit = () => {
-        const nextValue = Number(targetInput);
-        if (!Number.isFinite(nextValue)) {
-            toast.error("请输入有效数字");
-            setTargetInput(String(targetDuration));
-            return;
-        }
-        const clamped = Math.min(600, Math.max(30, Math.round(nextValue)));
-        if (clamped !== nextValue) {
-            setTargetInput(String(clamped));
-        }
-        if (clamped === targetDuration) return;
-        void commitTargetDuration(clamped);
-    };
-
-    const handleTargetKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-        if (event.key === "Enter") {
-            event.currentTarget.blur();
-        }
-    };
-
-    const applyPreset = (value: number) => {
-        setTargetInput(String(value));
-        if (value !== targetDuration) {
-            void commitTargetDuration(value);
-        }
-    };
-
     return (
         <div className="flex items-center gap-2 min-w-0">
             <div className="flex items-center gap-2">
@@ -133,39 +80,6 @@ export function ToolbarStats({
                         <div className="flex items-center gap-1" title="预计总时长">
                             <Clock className="h-3.5 w-3.5" />
                             <span className="font-medium">{formatTime(totalDuration)}</span>
-                        </div>
-                        <div className="flex items-center gap-2">
-                            <span className="text-[10px] uppercase tracking-wide text-muted-foreground">目标</span>
-                            <div className="flex items-center gap-1">
-                                <input
-                                    type="number"
-                                    min={30}
-                                    max={600}
-                                    step={1}
-                                    value={targetInput}
-                                    onChange={(event) => setTargetInput(event.target.value)}
-                                    onBlur={handleTargetCommit}
-                                    onKeyDown={handleTargetKeyDown}
-                                    disabled={!project || !onTargetDurationChange || isSavingTarget}
-                                    className="w-16 h-6 px-1.5 rounded border border-input bg-background text-[11px] text-foreground"
-                                />
-                                <span className="text-[10px] text-muted-foreground">s</span>
-                            </div>
-                            <div className="flex items-center gap-1">
-                                {[60, 180, 300].map((value) => (
-                                    <button
-                                        key={value}
-                                        type="button"
-                                        onClick={() => applyPreset(value)}
-                                        className={`h-5 px-1.5 rounded border text-[10px] ${targetDuration === value
-                                            ? "border-primary text-primary bg-primary/10"
-                                            : "border-border text-muted-foreground hover:text-foreground"
-                                            }`}
-                                    >
-                                        {value}
-                                    </button>
-                                ))}
-                            </div>
                         </div>
                         <div className={`flex items-center gap-1 ${deltaClass}`} title="目标偏差">
                             <span className="text-[10px] uppercase tracking-wide">偏差</span>

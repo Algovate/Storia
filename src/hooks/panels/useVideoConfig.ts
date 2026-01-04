@@ -4,6 +4,14 @@ import { parseSoundDesignSpec, serializeSoundDesignSpec, getBgmMoodFromPanel, ge
 import type { VideoDirectorConfig } from "@/components/project/SmartVideoConfigDialog";
 import { useAsyncTaskWaiter } from "@/hooks/useAsyncTaskWaiter";
 
+export type AudioSegmentStrategy =
+    | "auto"
+    | "single"
+    | {
+        mode: "fixed";
+        count: number;
+    };
+
 export interface VideoConfig {
     duration: number;
     cameraMotion: string;
@@ -43,6 +51,7 @@ export function useVideoConfig({
     const [isAnalyzingVideo, setIsAnalyzingVideo] = useState(false);
     const [showVideoConfigDialog, setShowVideoConfigDialog] = useState(false);
     const [videoConfigsResult, setVideoConfigsResult] = useState<VideoDirectorConfig[]>([]);
+    const [audioSegmentStrategy, setAudioSegmentStrategy] = useState<AudioSegmentStrategy>("auto");
     const [isApplyingVideoConfigs, setIsApplyingVideoConfigs] = useState(false);
 
     // Refs
@@ -288,12 +297,17 @@ export function useVideoConfig({
         setIsAnalyzingVideo(true);
         try {
             const target = scope === "audio" ? "audio_director" : "video_director";
+            const segmentStrategy =
+                target === "audio_director"
+                    ? audioSegmentStrategy
+                    : undefined;
             const res = await fetch(`/api/projects/${projectId}/video/analyze`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
                     target,
                     scope: target === "video_director" ? scope : "audio",
+                    segmentStrategy,
                 }),
             });
 
@@ -321,7 +335,7 @@ export function useVideoConfig({
             toastRef.current.error(`智能调整失败: ${errorMessage} `);
             setIsAnalyzingVideo(false);
         }
-    }, [panels.length, projectId, setTaskLastUpdate]);
+    }, [audioSegmentStrategy, panels.length, projectId, setTaskLastUpdate]);
 
     // Handle analysis completion (called by external task queue listener)
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -490,6 +504,8 @@ export function useVideoConfig({
         videoConfigsResult,
         isApplyingVideoConfigs,
         isGeneratingEndFrame,
+        audioSegmentStrategy,
+        setAudioSegmentStrategy,
 
         // Methods
         initializeConfigs,

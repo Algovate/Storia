@@ -12,7 +12,6 @@ interface TopToolbarProps {
     panelsWithAudio: number;
     panelsWithSfx: number;
     panelsWithVideo: number;
-    onTargetDurationChange?: (value: number) => Promise<void>;
 
     // Status
     isGenerating: boolean;
@@ -45,7 +44,6 @@ export function TopToolbar({
     panelsWithAudio,
     panelsWithSfx,
     panelsWithVideo,
-    onTargetDurationChange,
     isGenerating,
     currentGeneratingPanelOrder,
     isBatchOperating,
@@ -90,7 +88,6 @@ export function TopToolbar({
                     panelsWithAudio={panelsWithAudio}
                     panelsWithSfx={panelsWithSfx}
                     panelsWithVideo={panelsWithVideo}
-                    onTargetDurationChange={onTargetDurationChange}
                 />
 
                 {/* RIGHT: Actions Toolbar */}

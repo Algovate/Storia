@@ -6,6 +6,8 @@ import { XCircle, Wand2, Music2, Loader2 } from "lucide-react";
 import type { Panel, Project } from "@/types/project";
 import type { AudioDirectorPlan } from "@/types/audioDirectorPlan";
 import type { AsyncTask } from "@/types/task";
+import type { AudioSegmentStrategy } from "@/hooks/panels/useVideoConfig";
+import { formatTime } from "@/lib/timelineConfig";
 
 interface PlanDrawerProps {
     isOpen: boolean;
@@ -16,6 +18,9 @@ interface PlanDrawerProps {
     currentTotalDuration?: number | null;
     targetDuration?: number | null;
     onJumpToPanel?: (panelId: string) => void;
+    audioSegmentStrategy: AudioSegmentStrategy;
+    onAudioSegmentStrategyChange: (value: AudioSegmentStrategy) => void;
+    onTargetDurationChange?: (value: number) => Promise<void>;
 }
 
 export function PlanDrawer({
@@ -27,12 +32,17 @@ export function PlanDrawer({
     currentTotalDuration,
     targetDuration,
     onJumpToPanel,
+    audioSegmentStrategy,
+    onAudioSegmentStrategyChange,
+    onTargetDurationChange,
 }: PlanDrawerProps) {
     const toast = useToast();
     const [isApplyingAudioPlan, setIsApplyingAudioPlan] = useState(false);
     const [isGeneratingAudioBgm, setIsGeneratingAudioBgm] = useState(false);
     const [applyTask, setApplyTask] = useState<AsyncTask | null>(null);
     const lastStatusRef = useRef<string | null>(null);
+    const [targetInput, setTargetInput] = useState<string>(String(targetDuration ?? ""));
+    const [isSavingTarget, setIsSavingTarget] = useState(false);
 
     const panelOrderById = useMemo(
         () => new Map(panels.map(panel => [panel.id, panel.order])),
@@ -57,6 +67,37 @@ export function PlanDrawer({
         () => Array.from(new Set(audioSegments.map(segment => segment.startPanelId))),
         [audioSegments]
     );
+
+    useEffect(() => {
+        setTargetInput(targetDuration ? String(targetDuration) : "");
+    }, [targetDuration]);
+
+    const fixedSegmentCount = (typeof audioSegmentStrategy === "object" && audioSegmentStrategy.mode === "fixed")
+        ? audioSegmentStrategy.count
+        : 3;
+
+    const handleSegmentStrategyChange = (mode: "auto" | "single" | "fixed") => {
+        if (mode === "auto" || mode === "single") {
+            onAudioSegmentStrategyChange(mode);
+        } else {
+            onAudioSegmentStrategyChange({ mode: "fixed", count: Math.max(1, fixedSegmentCount || 3) });
+        }
+    };
+
+    const commitTargetDuration = async (value: number) => {
+        if (!onTargetDurationChange || Number.isNaN(value)) return;
+        setIsSavingTarget(true);
+        try {
+            await onTargetDurationChange(value);
+            toast.success("目标时长已更新");
+        } catch (error) {
+            const message = error instanceof Error ? error.message : "更新失败";
+            toast.error(`目标时长更新失败: ${message}`);
+            setTargetInput(targetDuration ? String(targetDuration) : "");
+        } finally {
+            setIsSavingTarget(false);
+        }
+    };
 
     useEffect(() => {
         if (!isOpen) return;
@@ -198,13 +239,61 @@ export function PlanDrawer({
                         </div>
 
                         <div className="mt-4 space-y-4 overflow-y-auto pr-1">
-                            <div className="rounded-lg border bg-muted/10 p-3">
+                            <div className="rounded-lg border bg-muted/10 p-3 space-y-2">
                                 <div className="flex items-center justify-between">
-                                    <span className="text-xs text-muted-foreground">时长概览</span>
-                                    <span className="text-xs text-muted-foreground">
-                                        {currentTotalDuration ? `${currentTotalDuration.toFixed(1)}s` : "-"}
-                                        {targetDuration ? ` / ${targetDuration}s` : ""}
-                                    </span>
+                                    <div>
+                                        <div className="text-sm font-medium">时长概览</div>
+                                        <div className="text-xs text-muted-foreground">分镜与目标时长</div>
+                                    </div>
+                                    <div className="text-[11px] text-muted-foreground">
+                                        偏差 {targetDuration ? ((currentTotalDuration ?? 0) - targetDuration).toFixed(1) : "-"}s
+                                    </div>
+                                </div>
+                                <div className="flex items-center justify-between text-xs text-muted-foreground">
+                                    <span>当前总时长</span>
+                                    <span className="font-mono text-foreground">{formatTime(currentTotalDuration || 0)}</span>
+                                </div>
+                                <div className="flex items-center justify-between text-xs text-muted-foreground">
+                                    <span>目标总时长</span>
+                                    <div className="flex items-center gap-2">
+                                        <input
+                                            type="number"
+                                            min={30}
+                                            max={600}
+                                            step={1}
+                                            className="h-8 w-20 rounded-md border bg-background px-2 text-xs text-foreground"
+                                            value={targetInput}
+                                            onChange={(e) => setTargetInput(e.target.value)}
+                                            onBlur={() => {
+                                                const next = Number(targetInput);
+                                                if (!Number.isFinite(next)) {
+                                                    setTargetInput(targetDuration ? String(targetDuration) : "");
+                                                    return;
+                                                }
+                                                const clamped = Math.min(600, Math.max(30, Math.round(next)));
+                                                if (clamped !== next) setTargetInput(String(clamped));
+                                                if (clamped !== targetDuration) void commitTargetDuration(clamped);
+                                            }}
+                                            disabled={!onTargetDurationChange || isSavingTarget}
+                                        />
+                                        <span>s</span>
+                                    </div>
+                                </div>
+                                <div className="flex flex-wrap gap-2">
+                                    {[60, 180, 300].map((value) => (
+                                        <Button
+                                            key={value}
+                                            size="sm"
+                                            variant={targetDuration === value ? "default" : "outline"}
+                                            onClick={() => {
+                                                setTargetInput(String(value));
+                                                if (value !== targetDuration) void commitTargetDuration(value);
+                                            }}
+                                            disabled={!onTargetDurationChange || isSavingTarget}
+                                        >
+                                            {value}s
+                                        </Button>
+                                    ))}
                                 </div>
                                 <div className="mt-2 text-sm">
                                     {panels.length} 分镜
@@ -229,6 +318,47 @@ export function PlanDrawer({
                                         能量
                                     </div>
                                     <div>BPM: 60-140</div>
+                                </div>
+                                <div className="mt-3 space-y-1.5">
+                                    <div className="text-xs font-semibold text-muted-foreground">配乐分段策略</div>
+                                    <div className="flex flex-wrap items-center gap-2">
+                                        <Button
+                                            size="sm"
+                                            variant={audioSegmentStrategy === "auto" ? "default" : "outline"}
+                                            onClick={() => handleSegmentStrategyChange("auto")}
+                                        >
+                                            自动分段
+                                        </Button>
+                                        <Button
+                                            size="sm"
+                                            variant={audioSegmentStrategy === "single" ? "default" : "outline"}
+                                            onClick={() => handleSegmentStrategyChange("single")}
+                                        >
+                                            整片一首
+                                        </Button>
+                                        <Button
+                                            size="sm"
+                                            variant={typeof audioSegmentStrategy === "object" && audioSegmentStrategy.mode === "fixed" ? "default" : "outline"}
+                                            onClick={() => handleSegmentStrategyChange("fixed")}
+                                        >
+                                            固定段数
+                                        </Button>
+                                        {typeof audioSegmentStrategy === "object" && audioSegmentStrategy.mode === "fixed" && (
+                                            <input
+                                                type="number"
+                                                min={1}
+                                                className="h-9 w-20 rounded-md border bg-background px-2 text-xs"
+                                                value={fixedSegmentCount}
+                                                onChange={(e) => {
+                                                    const next = Math.max(1, Math.round(Number(e.target.value) || 1));
+                                                    onAudioSegmentStrategyChange({ mode: "fixed", count: next });
+                                                }}
+                                            />
+                                        )}
+                                    </div>
+                                    <p className="text-[11px] text-muted-foreground">
+                                        仅“智能导演 · 仅音频”分析时生效；固定段数会按场景优先切段，不足时均分。
+                                    </p>
                                 </div>
                                 {applyTask && (
                                     <div className="mt-2 flex items-center justify-between rounded-md border bg-background/70 px-2 py-1 text-[11px]">

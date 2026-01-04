@@ -111,6 +111,8 @@ export default function PanelsPage({ params }: PanelsPageProps) {
         setShowVideoConfigDialog,
         videoConfigsResult,
         isApplyingVideoConfigs,
+        audioSegmentStrategy,
+        setAudioSegmentStrategy,
         initializeConfigs,
         handleGenerateVideo,
         handleGenerateEndFrame,
@@ -435,13 +437,12 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                         project={project}
                         panels={panels}
                         generatedCount={generatedCount}
-                        panelsWithAudio={panelsWithAudio}
-                        panelsWithSfx={panelsWithSfx}
-                        panelsWithVideo={panelsWithVideo}
-                        onTargetDurationChange={handleTargetDurationChange}
-                        isGenerating={isGenerating}
-                        currentGeneratingPanelOrder={currentGeneratingPanelOrder}
-                        isBatchOperating={isBatchOperating}
+                    panelsWithAudio={panelsWithAudio}
+                    panelsWithSfx={panelsWithSfx}
+                    panelsWithVideo={panelsWithVideo}
+                    isGenerating={isGenerating}
+                    currentGeneratingPanelOrder={currentGeneratingPanelOrder}
+                    isBatchOperating={isBatchOperating}
                         batchProgress={batchProgress}
                         isAnalyzingVideo={isAnalyzingVideo}
                         isExporting={isExporting}
@@ -698,6 +699,9 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                         panels={panels}
                         currentTotalDuration={currentTotalDuration}
                         targetDuration={targetDuration}
+                        audioSegmentStrategy={audioSegmentStrategy}
+                        onAudioSegmentStrategyChange={setAudioSegmentStrategy}
+                        onTargetDurationChange={handleTargetDurationChange}
                         onJumpToPanel={(panelId) => {
                             const index = panels.findIndex(panel => panel.id === panelId);
                             if (index >= 0) {
