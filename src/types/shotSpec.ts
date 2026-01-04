@@ -106,6 +106,8 @@ export interface VideoModelParameters extends BaseModelParameters {
     cfgScale?: number;
     /** Camera motion type */
     cameraMotion?: 'zoom_in' | 'zoom_out' | 'pan_left' | 'pan_right' | 'static' | 'shake';
+    /** Aspect ratio for video output */
+    aspectRatio?: '16:9' | '9:16' | '1:1' | '4:3' | '3:4';
 }
 
 /**

@@ -52,7 +52,12 @@ export async function POST(
 
         const validation = validateSpeakableText(textToSpeak);
         if (!validation.isValid) {
-            return badRequestResponse(validation.reason || "无法生成语音");
+            // Return skipped response instead of error for better UX
+            return successResponse({
+                skipped: true,
+                reason: validation.reason || "无法生成语音",
+                message: validation.reason || "该分镜没有可生成语音的内容"
+            });
         }
 
         // Create Task Record (PENDING)

@@ -27,6 +27,11 @@ export interface VisualAudioParams {
     reasoning: string;
 }
 
+export interface CombinedVisualParams {
+    video: VisualVideoParams;
+    audio: VisualAudioParams;
+}
+
 interface PanelContext {
     action: string;
     emotion: string | null;
@@ -34,6 +39,44 @@ interface PanelContext {
     cameraType: string | null;
     sceneMood: string | null;
     sceneSetting: string | null;
+}
+
+function normalizeVisualVideoParams(parsed: Partial<VisualVideoParams>): VisualVideoParams {
+    const validCameraMotions = ["zoom_in", "zoom_out", "pan_left", "pan_right", "shake", "static"] as const;
+    const validCameraAngles = ["eye-level", "high-angle", "low-angle", "dutch", "bird-eye", "worm-eye"] as const;
+    const validRhythmTags = ["slow", "normal", "fast", "dramatic", "pause"] as const;
+    const validTransitionTypes = ["cut", "fade", "dissolve", "wipe"] as const;
+
+    return {
+        cameraMotion: isValidEnum(parsed.cameraMotion, validCameraMotions)
+            ? parsed.cameraMotion
+            : "static",
+        cameraAngle: parsed.cameraAngle === null || isValidEnum(parsed.cameraAngle, validCameraAngles)
+            ? parsed.cameraAngle || null
+            : null,
+        duration: parsed.duration ? clamp(parsed.duration, 2, 30) : undefined,
+        rhythmTag: parsed.rhythmTag === null || isValidEnum(parsed.rhythmTag, validRhythmTags)
+            ? parsed.rhythmTag || null
+            : null,
+        transitionType: isValidEnum(parsed.transitionType, validTransitionTypes)
+            ? parsed.transitionType
+            : "cut",
+        confidence: clamp(parsed.confidence ?? 0.7, 0.0, 1.0),
+        reasoning: typeof parsed.reasoning === 'string' ? parsed.reasoning : "视觉分析解析失败，使用默认值"
+    };
+}
+
+function normalizeVisualAudioParams(parsed: Partial<VisualAudioParams>): VisualAudioParams {
+    const validBGMMoods = ["tense", "sad", "epic", "calm", "mysterious"] as const;
+
+    return {
+        bgmMood: isValidEnum(parsed.bgmMood, validBGMMoods)
+            ? parsed.bgmMood
+            : "calm",
+        soundEffects: Array.isArray(parsed.soundEffects) ? parsed.soundEffects : undefined,
+        confidence: clamp(parsed.confidence ?? 0.7, 0.0, 1.0),
+        reasoning: typeof parsed.reasoning === 'string' ? parsed.reasoning : "视觉分析解析失败，使用默认值"
+    };
 }
 
 /**
@@ -107,36 +150,13 @@ export async function analyzeImageForVideoParams(
 
         const text = response.text || "";
 
-        const validCameraMotions = ["zoom_in", "zoom_out", "pan_left", "pan_right", "shake", "static"] as const;
-        const validCameraAngles = ["eye-level", "high-angle", "low-angle", "dutch", "bird-eye", "worm-eye"] as const;
-        const validRhythmTags = ["slow", "normal", "fast", "dramatic", "pause"] as const;
-        const validTransitionTypes = ["cut", "fade", "dissolve", "wipe"] as const;
-
         const parsed = parseAIResponse<Partial<VisualVideoParams>>(
             text,
             {},
             (val): val is Partial<VisualVideoParams> => typeof val === 'object' && val !== null
         );
 
-        const result: VisualVideoParams = {
-            cameraMotion: isValidEnum(parsed.cameraMotion, validCameraMotions)
-                ? parsed.cameraMotion
-                : "static",
-            cameraAngle: parsed.cameraAngle === null || isValidEnum(parsed.cameraAngle, validCameraAngles)
-                ? parsed.cameraAngle || null
-                : null,
-            duration: parsed.duration ? clamp(parsed.duration, 2, 30) : undefined,
-            rhythmTag: parsed.rhythmTag === null || isValidEnum(parsed.rhythmTag, validRhythmTags)
-                ? parsed.rhythmTag || null
-                : null,
-            transitionType: isValidEnum(parsed.transitionType, validTransitionTypes)
-                ? parsed.transitionType
-                : "cut",
-            confidence: clamp(parsed.confidence ?? 0.7, 0.0, 1.0),
-            reasoning: typeof parsed.reasoning === 'string' ? parsed.reasoning : "视觉分析解析失败，使用默认值"
-        };
-
-        return result;
+        return normalizeVisualVideoParams(parsed);
     } catch (error) {
         console.error("Visual video parameter analysis failed:", error);
         return {
@@ -213,24 +233,13 @@ export async function analyzeImageForAudioParams(
 
         const text = response.text || "";
 
-        const validBGMMoods = ["tense", "sad", "epic", "calm", "mysterious"] as const;
-
         const parsed = parseAIResponse<Partial<VisualAudioParams>>(
             text,
             {},
             (val): val is Partial<VisualAudioParams> => typeof val === 'object' && val !== null
         );
 
-        const result: VisualAudioParams = {
-            bgmMood: isValidEnum(parsed.bgmMood, validBGMMoods)
-                ? parsed.bgmMood
-                : "calm",
-            soundEffects: Array.isArray(parsed.soundEffects) ? parsed.soundEffects : undefined,
-            confidence: clamp(parsed.confidence ?? 0.7, 0.0, 1.0),
-            reasoning: typeof parsed.reasoning === 'string' ? parsed.reasoning : "视觉分析解析失败，使用默认值"
-        };
-
-        return result;
+        return normalizeVisualAudioParams(parsed);
     } catch (error) {
         console.error("Visual audio parameter analysis failed:", error);
         return {
@@ -240,3 +249,76 @@ export async function analyzeImageForAudioParams(
     }
 }
 
+/**
+ * Analyze image once for both video and audio parameters
+ */
+export async function analyzeImageForVideoAndAudioParams(
+    imageData: string,
+    panelContext: PanelContext
+): Promise<CombinedVisualParams> {
+    const client = getGeminiClient();
+
+    const prompt = `你是一位专业的动态漫画视频导演兼音频设计师。分析这张分镜画面，分别给出视频与音频参数。
+
+## 画面信息
+- 动作描述: ${panelContext.action}
+- 情绪: ${panelContext.emotion || "未指定"}
+- 对话: ${panelContext.dialogue || "无"}
+- 镜头类型: ${panelContext.cameraType || "未指定"}
+- 场景氛围: ${panelContext.sceneMood || "未指定"}
+- 场景地点: ${panelContext.sceneSetting || "未指定"}
+
+## 输出要求
+返回 JSON：
+{
+  "video": {
+    "cameraMotion": "zoom_in|zoom_out|pan_left|pan_right|shake|static",
+    "cameraAngle": "eye-level|high-angle|low-angle|dutch|bird-eye|worm-eye|null",
+    "duration": 数字 (2-8秒),
+    "rhythmTag": "slow|normal|fast|dramatic|pause|null",
+    "transitionType": "cut|fade|dissolve|wipe",
+    "confidence": 0.0-1.0,
+    "reasoning": "..."
+  },
+  "audio": {
+    "bgmMood": "tense|sad|epic|calm|mysterious",
+    "soundEffects": [{ "type": "impact|explosion|whoosh|footstep|door|...", "triggerTime": 数字, "intensity": "low|medium|high" }],
+    "confidence": 0.0-1.0,
+    "reasoning": "..."
+  }
+}
+
+只返回 JSON，不要其他文字。`;
+
+    try {
+        const contents = buildContentArray(prompt, [
+            { data: imageData, mimeType: "image/png" }
+        ]);
+
+        const response = await client.models.generateContent({
+            model: MODEL_CONFIG.videoAnalysis,
+            contents,
+            config: {
+                temperature: 0.3,
+                responseMimeType: "application/json"
+            }
+        });
+
+        const text = response.text || "";
+        const parsed = parseAIResponse<Partial<CombinedVisualParams>>(
+            text,
+            {},
+            (val): val is Partial<CombinedVisualParams> => typeof val === 'object' && val !== null
+        );
+
+        const video = normalizeVisualVideoParams((parsed as CombinedVisualParams | { video?: Partial<VisualVideoParams> }).video || (parsed as Partial<VisualVideoParams>));
+        const audio = normalizeVisualAudioParams((parsed as CombinedVisualParams | { audio?: Partial<VisualAudioParams> }).audio || (parsed as Partial<VisualAudioParams>));
+
+        return { video, audio };
+    } catch (error) {
+        console.error("Combined visual parameter analysis failed:", error);
+        const fallbackVideo = normalizeVisualVideoParams({});
+        const fallbackAudio = normalizeVisualAudioParams({});
+        return { video: fallbackVideo, audio: fallbackAudio };
+    }
+}

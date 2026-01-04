@@ -122,6 +122,12 @@ export function usePanelGeneration({
 
             const data = await res.json();
 
+            // Handle skipped response (no speech content)
+            if (data.skipped) {
+                toastRef.current.info(data.message || "该分镜没有可生成语音的内容");
+                return;
+            }
+
             // Handle async task response
             if (data.taskId) {
                 toastRef.current.info("配音生成任务已提交");

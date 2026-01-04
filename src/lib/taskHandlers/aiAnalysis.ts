@@ -75,7 +75,10 @@ export async function handleAIAnalysisTask(task: AsyncTask) {
     }
 
     // Process a batch (e.g., 5 panels)
-    const BATCH_SIZE = 5;
+    const envBatchSize = Number(process.env.AI_ANALYSIS_BATCH_SIZE);
+    const BATCH_SIZE = Number.isFinite(envBatchSize) && envBatchSize > 0
+        ? Math.floor(envBatchSize)
+        : 5;
 
     try {
         // Fetch project and panels - we need to fetch afresh to get latest state

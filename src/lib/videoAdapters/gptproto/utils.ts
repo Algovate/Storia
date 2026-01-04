@@ -1,0 +1,77 @@
+/**
+ * GPTProto Utility Functions
+ */
+
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import { SIZE_MAP, DEFAULT_SIZE } from './config';
+
+/**
+ * Snap a value to the nearest allowed value
+ */
+export function snapToNearest(value: number, allowed: number[]): number {
+    if (allowed.length === 0) return value;
+    return allowed.reduce((prev, curr) =>
+        Math.abs(curr - value) < Math.abs(prev - value) ? curr : prev
+    );
+}
+
+/**
+ * Map aspect ratio to API-supported size
+ */
+export function mapAspectRatioToSize(aspectRatio?: string): string {
+    if (!aspectRatio) return DEFAULT_SIZE;
+    return SIZE_MAP[aspectRatio] || DEFAULT_SIZE;
+}
+
+/**
+ * Prepare image blob for upload
+ */
+export async function prepareImageBlob(imagePath: string, logPrefix: string): Promise<Blob | null> {
+    try {
+        let imageBuffer: Buffer;
+
+        if (imagePath.startsWith('http://') || imagePath.startsWith('https://')) {
+            const response = await fetch(imagePath);
+            if (!response.ok) {
+                console.error(`[${logPrefix}] Failed to fetch image:`, imagePath);
+                return null;
+            }
+            imageBuffer = Buffer.from(await response.arrayBuffer());
+        } else {
+            let absolutePath = imagePath;
+            if (imagePath.startsWith('/') && !fs.existsSync(imagePath)) {
+                absolutePath = path.join(process.cwd(), 'public', imagePath);
+            }
+
+            if (!fs.existsSync(absolutePath)) {
+                console.error(`[${logPrefix}] Image not found:`, absolutePath);
+                return null;
+            }
+
+            imageBuffer = fs.readFileSync(absolutePath);
+        }
+
+        // Convert to JPEG and resize for better API compatibility
+        try {
+            const sharp = (await import('sharp')).default;
+            const processedBuffer = await sharp(imageBuffer)
+                .resize(1280, 720, { fit: 'inside', withoutEnlargement: true })
+                .jpeg({ quality: 85 })
+                .toBuffer();
+
+            console.log(`[${logPrefix}] Image processed: ${imageBuffer.length} -> ${processedBuffer.length} bytes`);
+            return new Blob([new Uint8Array(processedBuffer)], { type: 'image/jpeg' });
+        } catch (sharpError) {
+            // Fallback if sharp is not available
+            console.warn(`[${logPrefix}] Sharp not available, using original image format`);
+            const ext = path.extname(imagePath).toLowerCase();
+            const mimeType = ext === '.png' ? 'image/png' : 'image/jpeg';
+            return new Blob([new Uint8Array(imageBuffer)], { type: mimeType });
+        }
+
+    } catch (error) {
+        console.error(`[${logPrefix}] Failed to prepare image:`, error);
+        return null;
+    }
+}
