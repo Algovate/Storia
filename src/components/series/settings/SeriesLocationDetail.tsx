@@ -1,5 +1,5 @@
 import { Button, Card, CardContent, Badge } from "@/components/ui";
-import { MapPin, Edit, ArrowRight, X } from "lucide-react";
+import { MapPin, Edit, ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 import type { SeriesLocation } from "@/types/project";

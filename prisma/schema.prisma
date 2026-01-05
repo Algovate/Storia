@@ -69,6 +69,8 @@ model Project {
   imageResolution   String        @default("1K")  // Image resolution: "1K" | "2K" | "4K" (only used with highFidelityMode)
   imageGenModel     String        @default("gemini") // Image generation model: "gemini" | "doubao"
   targetDuration    Int?      @default(180) // Target video duration in seconds (default 3 min)
+  seasonNumber      Int?      // Optional season number for virtual grouping
+  arcName           String?   // Optional story arc name (e.g., "复仇篇")
   createdAt         DateTime      @default(now())
   updatedAt         DateTime      @updatedAt
 
@@ -114,6 +116,11 @@ model Series {
   characters      SeriesCharacter[]
   locations       SeriesLocation[]
   storyTemplates  SeriesStoryTemplate[]
+  plotThreads     PlotThread[]
+  bible           SeriesBible?
+  outline         SeriesOutline?
+  usedElements    UsedElement[]
+  timelineEvents  TimelineEvent[]
 }
 
 // Series story template - reusable story structure/constraints for episodes
@@ -134,6 +141,175 @@ model SeriesStoryTemplate {
   updatedAt          DateTime @updatedAt
 
   @@index([seriesId])
+}
+
+// PlotThread - tracks main/sub storylines across episodes
+model PlotThread {
+  id           String   @id @default(cuid())
+  seriesId     String
+  series       Series   @relation(fields: [seriesId], references: [id], onDelete: Cascade)
+  
+  name         String   // Thread name (e.g., "失踪少女之谜")
+  description  String?  // Detailed description
+  threadType   String   @default("main") // "main" | "sub" | "character" | "mystery"
+  status       String   @default("setup") // "setup" | "developing" | "climax" | "resolved" | "abandoned"
+  priority     Int      @default(0) // Importance ranking
+  notes        String?  // Writer notes
+  
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  
+  episodes     PlotThreadEpisode[]
+  
+  @@index([seriesId])
+  @@index([status])
+}
+
+// PlotThreadEpisode - many-to-many relation between threads and episodes
+model PlotThreadEpisode {
+  id           String     @id @default(cuid())
+  plotThreadId String
+  plotThread   PlotThread @relation(fields: [plotThreadId], references: [id], onDelete: Cascade)
+  projectId    String     // Links to Project (episode)
+  
+  touchType    String     // "setup" | "advance" | "payoff" | "reference"
+  significance String?    // "minor" | "moderate" | "major"
+  notes        String?
+  
+  createdAt    DateTime   @default(now())
+  
+  @@unique([plotThreadId, projectId])
+  @@index([projectId])
+}
+
+// CharacterStateSnapshot - tracks character state per episode
+model CharacterStateSnapshot {
+  id             String   @id @default(cuid())
+  characterId    String   // Links to Character
+  projectId      String   // Links to Project (episode)
+  episodeOrder   Int      // Episode order for sorting
+  
+  knowledgeState String?  // JSON: { knows: [], doesntKnow: [], suspects: [] }
+  relationships  String?  // JSON: [{ targetId, relation, sentiment, intensity }]
+  emotionalState String?  // Current emotional baseline
+  physicalState  String?  // Injuries, transformations, etc.
+  
+  createdAt      DateTime @default(now())
+  
+  @@unique([characterId, projectId])
+  @@index([projectId])
+}
+
+// 系列圣经 - 世界观与核心规则
+model SeriesBible {
+  id              String   @id @default(cuid())
+  seriesId        String   @unique
+  series          Series   @relation(fields: [seriesId], references: [id], onDelete: Cascade)
+  
+  worldSetting    String?  // 世界观描述
+  timePeriod      String?  // 时代背景
+  geography       String?  // 地理设定
+  socialRules     String?  // 社会规则
+  magicSystem     String?  // 魔法/科技体系
+  
+  centralTheme    String?  // 核心主题
+  thematicMotifs  String?  // JSON: 主题母题列表
+  
+  narrativeRules  String?  // JSON: { pov, tense, allowedDevices[], forbiddenDevices[] }
+  toneSpectrum    String?  // JSON: { min, max, default }
+  
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+// 系列大纲 - 顶层规划
+model SeriesOutline {
+  id           String   @id @default(cuid())
+  seriesId     String   @unique
+  series       Series   @relation(fields: [seriesId], references: [id], onDelete: Cascade)
+  
+  logline      String   // 一句话概念
+  genre        String?  // 类型
+  targetLength Int?     // 目标集数
+  rawOutline   String?  // 大纲原文
+  parsedArcs   String?  // JSON: 解析后的故事弧线
+  
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  
+  episodeBriefs EpisodeBrief[]
+}
+
+// 剧集规划 - AI 从大纲生成
+model EpisodeBrief {
+  id            String  @id @default(cuid())
+  seriesId      String
+  outlineId     String
+  projectId     String? // 关联的实际项目
+  
+  episodeNumber Int
+  title         String?
+  synopsis      String  // 本集剧情概要
+  goal          String? // 本集叙事目标
+  hook          String? // 开场钩子
+  cliffhanger   String? // 结尾悬念
+  
+  plotThreadActions String? // JSON: [{ threadId, action }]
+  focusCharacters   String? // JSON: 本集主要角色
+  
+  status        String  @default("draft") // draft | approved | generated
+  
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  
+  outline       SeriesOutline @relation(fields: [outlineId], references: [id], onDelete: Cascade)
+  
+  @@index([seriesId, episodeNumber])
+  @@index([outlineId])
+}
+
+// 已使用元素 - 防重复
+model UsedElement {
+  id           String   @id @default(cuid())
+  seriesId     String
+  series       Series   @relation(fields: [seriesId], references: [id], onDelete: Cascade)
+  
+  elementType  String   // "plot_device" | "revelation" | "location_event" | "dialogue_pattern"
+  description  String   // 元素描述
+  firstUsedIn  String   // 首次使用的剧集ID
+  usageCount   Int      @default(1)
+  variations   String?  // JSON: [{ episodeId, howVaried }]
+  
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  
+  @@index([seriesId, elementType])
+}
+
+// 时间线事件
+model TimelineEvent {
+  id           String   @id @default(cuid())
+  seriesId     String
+  series       Series   @relation(fields: [seriesId], references: [id], onDelete: Cascade)
+  
+  projectId    String?  // 关联剧集（可选，系列级事件可为空）
+  sceneId      String?  // 关联场景（可选）
+  
+  eventTime    String   // 事件时间（故事内时间，如 "Day 1 - Morning"）
+  sortOrder    Int      // 用于排序的数值
+  title        String
+  description  String?
+  characterIds String?  // JSON: 参与角色ID
+  locationId   String?  // 发生地点
+  
+  isFlashback  Boolean  @default(false) // 是否回忆
+  isFlashforward Boolean @default(false) // 是否预叙
+  
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  
+  @@index([seriesId, sortOrder])
+  @@index([projectId])
 }
 
 // Story content with raw text input

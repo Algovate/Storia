@@ -1,11 +1,8 @@
 
 import { NextRequest } from "next/server";
 import prisma from "@/lib/db";
-import { getProjectId, handleApiError, successResponse, notFoundResponse, badRequestResponse } from "@/lib/apiUtils";
-import { loadImageAsBase64 } from "@/lib/panelGeneration";
+import { handleApiError, successResponse, notFoundResponse, badRequestResponse } from "@/lib/apiUtils";
 import { AsyncTaskType } from "@prisma/client";
-import { generateEndFrameImage, saveImageToFile } from "@/lib/gemini"; // Keep imports if needed for types or validation, but mostly not needed now
-// Actually we don't need generateEndFrameImage here anymore, but keeping it won't hurt if we remove usage.
 
 // POST /api/projects/[id]/panels/[panelId]/end-frame
 export async function POST(
@@ -14,7 +11,6 @@ export async function POST(
 ) {
     try {
         const { id: projectId, panelId } = await params;
-        const body = await request.json(); // May contain override params in future
 
         // 1. Get Panel & Project
         const project = await prisma.project.findUnique({

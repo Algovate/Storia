@@ -136,9 +136,9 @@ async function processEndFrameTask(task: AsyncTask, metadata: ImageTaskMetadata)
         cameraMotion || null, // Handle undefined -> null/string types
         characterDescription || "",
         getStyleContext({
-            representationType: (project as any).representationType,
-            stylePreset: (project as any).stylePreset,
-            styleDetail: (project as any).styleDetail
+            representationType: project.representationType,
+            stylePreset: project.stylePreset,
+            styleDetail: project.styleDetail
         }),
         aspectRatio,
         imageGenModel
@@ -238,9 +238,9 @@ async function processCharacterRefTask(task: AsyncTask, metadata: ImageTaskMetad
         clothing,
         colors,
         getStyleContext({
-            representationType: (project as any).representationType,
-            stylePreset: (project as any).stylePreset,
-            styleDetail: (project as any).styleDetail
+            representationType: project.representationType,
+            stylePreset: project.stylePreset,
+            styleDetail: project.styleDetail
         }),
         styleReferenceImageData,
         imageGenModel
@@ -348,9 +348,9 @@ async function processSceneGenerationTask(task: AsyncTask, metadata: ImageTaskMe
         setting,
         mood,
         getStyleContext({
-            representationType: (project as any).representationType,
-            stylePreset: (project as any).stylePreset,
-            styleDetail: (project as any).styleDetail
+            representationType: project.representationType,
+            stylePreset: project.stylePreset,
+            styleDetail: project.styleDetail
         }),
         imageGenModel,
         aspectRatio

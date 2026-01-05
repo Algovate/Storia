@@ -49,6 +49,13 @@ async function prepareNextChainedSegment(
     startImageUrl: string,
     model: string
 ) {
+    // Local interface for extended panel properties not yet in types
+    interface ExtendedPanel {
+        visualEnrichment?: string;
+    }
+
+    // ... 
+
     // Construct input manually
     const panelInput = {
         id: panel.id,
@@ -59,7 +66,7 @@ async function prepareNextChainedSegment(
         imageUrl: startImageUrl, // USE EXTRACTED FRAME
         videoDuration: chain.segmentDuration, // Will be overridden below for last segment
         videoModel: model,
-        visualEnrichment: (panel as any).visualEnrichment ? JSON.parse((panel as any).visualEnrichment) : null,
+        visualEnrichment: (panel as unknown as ExtendedPanel).visualEnrichment ? JSON.parse((panel as unknown as ExtendedPanel).visualEnrichment!) : null,
     };
 
     // Determine End Frame (only for very last segment)

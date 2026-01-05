@@ -97,7 +97,7 @@ export function useSmartVideoConfig({
         return audioDirectorPlan;
     }, [audioDirectorPlan]);
 
-    const audioSegments = parsedAudioPlan?.segments || [];
+    const audioSegments = useMemo(() => parsedAudioPlan?.segments || [], [parsedAudioPlan]);
 
     const stats = useMemo((): SmartVideoConfigStats => {
         let changedCount = 0;

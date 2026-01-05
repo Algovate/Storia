@@ -4,8 +4,7 @@ import { useState, use, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
-    Button, useToast, ConfirmDialog,
-    CompactSelect, SwitchRow, ChipSelector, Card, CardContent, Separator
+    Button, useToast, ConfirmDialog
 } from "@/components/ui";
 import { SeriesOverview } from "@/components/series/settings/SeriesOverview";
 import { SeriesStyleSettings } from "@/components/series/settings/SeriesStyleSettings";
@@ -14,45 +13,30 @@ import { SeriesCharacterLibrary } from "@/components/series/settings/SeriesChara
 import { SeriesLocationLibrary } from "@/components/series/settings/SeriesLocationLibrary";
 import { SeriesTemplates } from "@/components/series/settings/SeriesTemplates";
 import { SeriesDangerZone } from "@/components/series/settings/SeriesDangerZone";
-import { ASPECT_RATIOS } from "@/lib/constants";
+import { PlotThreadPanel, type PlotThread, type CreateThreadData } from "@/components/series/settings/PlotThreadPanel";
+import { SeriesBiblePanel } from "@/components/series/settings/SeriesBiblePanel";
+import { SeriesOutlinePanel } from "@/components/series/settings/SeriesOutlinePanel";
+import { TimelinePanel } from "@/components/series/settings/TimelinePanel";
+import { UsedElementsPanel } from "@/components/series/settings/UsedElementsPanel";
+import { ConsistencyPanel } from "@/components/series/settings/ConsistencyPanel";
 import { SeriesHeader } from "@/components/series/SeriesHeader";
 import {
-    Loader2, Save, Palette, Video, Cog, Settings, Users, MapPin,
-    ArrowLeft, Trash2, Plus, AlertTriangle, Lock, FileText,
-    LayoutDashboard, Wand2, Monitor, Square, Smartphone,
-    ChevronRight, BookOpen
+    Loader2, Save, Palette, Users, MapPin,
+    ArrowLeft, AlertTriangle, Lock, FileText,
+    LayoutDashboard, BookOpen, GitBranch, Clock, Copy, ShieldCheck
 } from "lucide-react";
-import { REPRESENTATION_TYPES, STYLE_PRESET_CATALOG, type RepresentationType } from "@/lib/styleProfiles";
+import { STYLE_PRESET_CATALOG, type RepresentationType } from "@/lib/styleProfiles";
 import type { Series, SeriesCharacter, SeriesLocation } from "@/types/project";
 
 interface SeriesPageProps {
     params: Promise<{ id: string }>;
 }
 
-// Model options
-const VIDEO_MODELS = [
-    { value: "local-ffmpeg", label: "镜头动效", badge: "快速", description: "基于镜头运动参数生成" },
-    { value: "volcengine-seedance", label: "豆包 Seedance 1.5", badge: "推荐", description: "最高品质，首尾帧约束" },
-    { value: "gptproto-sora2", label: "Sora 2 智能", badge: "4-25s", description: "自动选择最优 API 格式" },
-];
+interface SeriesPageProps {
+    params: Promise<{ id: string }>;
+}
 
-const TTS_MODELS = [
-    { value: "volcengine", label: "火山引擎", badge: "推荐", description: "豆包语音大模型" },
-    { value: "gemini", label: "Gemini", badge: "备选", description: "Google Gemini TTS" },
-];
-
-const IMAGE_GEN_MODELS = [
-    { value: "gemini", label: "Gemini 3 Pro Image", badge: "推荐", description: "多模态理解，高一致性" },
-    { value: "doubao", label: "豆包·即梦", badge: "火山引擎", description: "风格化能力强" },
-];
-
-const IMAGE_RESOLUTIONS = [
-    { value: "1K", label: "1K", badge: "标准" },
-    { value: "2K", label: "2K", badge: "高清" },
-    { value: "4K", label: "4K", badge: "超高清" },
-];
-
-type SettingsTab = "overview" | "style" | "production" | "characters" | "locations" | "templates" | "danger";
+type SettingsTab = "overview" | "style" | "production" | "characters" | "locations" | "plotthreads" | "bible" | "outline" | "timeline" | "used-elements" | "consistency" | "templates" | "danger";
 
 const NAV_ITEMS = [
     { id: "overview", label: "系列概览", icon: LayoutDashboard, description: "基本信息与统计" },
@@ -60,6 +44,12 @@ const NAV_ITEMS = [
     { id: "production", label: "生产规范", icon: Lock, description: "模型锁定与技术参数" },
     { id: "characters", label: "角色库", icon: Users, description: "管理系列常驻角色" },
     { id: "locations", label: "场景库", icon: MapPin, description: "管理系列常用场景" },
+    { id: "plotthreads", label: "剧情线", icon: GitBranch, description: "跟踪主线、支线和角色弧" },
+    { id: "bible", label: "系列圣经", icon: BookOpen, description: "世界观、主题与叙事规则" },
+    { id: "outline", label: "大纲规划", icon: FileText, description: "系列大纲与剧集规划" },
+    { id: "timeline", label: "时间线", icon: Clock, description: "故事内事件时间线" },
+    { id: "used-elements", label: "已用元素", icon: Copy, description: "追踪重复元素与变奏" },
+    { id: "consistency", label: "一致性检查", icon: ShieldCheck, description: "自动检测漏洞与冲突" },
     { id: "templates", label: "故事模板", icon: FileText, description: "剧本结构与基调模板" },
     { id: "danger", label: "危险区域", icon: AlertTriangle, description: "删除系列" },
 ];
@@ -97,6 +87,12 @@ export default function SeriesPage({ params }: SeriesPageProps) {
     const [newTemplateGenre, setNewTemplateGenre] = useState("");
     const [newTemplateTone, setNewTemplateTone] = useState("");
     const [isDeletingTemplateId, setIsDeletingTemplateId] = useState<string | null>(null);
+
+    // Plot thread state
+    const [plotThreads, setPlotThreads] = useState<PlotThread[]>([]);
+    const [isCreatingThread, setIsCreatingThread] = useState(false);
+    const [isUpdatingThreadId, setIsUpdatingThreadId] = useState<string | null>(null);
+    const [isDeletingThreadId, setIsDeletingThreadId] = useState<string | null>(null);
 
 
     // Form state
@@ -137,6 +133,22 @@ export default function SeriesPage({ params }: SeriesPageProps) {
             }
         }
         fetchTemplates();
+    }, [seriesId]);
+
+    // Fetch plot threads
+    useEffect(() => {
+        async function fetchPlotThreads() {
+            try {
+                const res = await fetch(`/api/series/${seriesId}/plot-threads`);
+                if (res.ok) {
+                    const data = await res.json();
+                    setPlotThreads(data);
+                }
+            } catch (error) {
+                console.error("Failed to fetch plot threads:", error);
+            }
+        }
+        fetchPlotThreads();
     }, [seriesId]);
 
     useEffect(() => {
@@ -370,6 +382,59 @@ export default function SeriesPage({ params }: SeriesPageProps) {
         }
     }
 
+    async function handleCreateThread(data: CreateThreadData) {
+        setIsCreatingThread(true);
+        try {
+            const res = await fetch(`/api/series/${seriesId}/plot-threads`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(data),
+            });
+            if (!res.ok) throw new Error("Failed to create plot thread");
+            const newThread = await res.json();
+            setPlotThreads(prev => [newThread, ...prev]);
+            toast.success(`剧情线 "${data.name}" 已创建`);
+        } catch {
+            toast.error("创建剧情线失败");
+        } finally {
+            setIsCreatingThread(false);
+        }
+    }
+
+    async function handleUpdateThread(threadId: string, data: Partial<PlotThread>) {
+        setIsUpdatingThreadId(threadId);
+        try {
+            const res = await fetch(`/api/series/${seriesId}/plot-threads/${threadId}`, {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(data),
+            });
+            if (!res.ok) throw new Error("Failed to update plot thread");
+            const updated = await res.json();
+            setPlotThreads(prev => prev.map(t => t.id === threadId ? updated : t));
+        } catch {
+            toast.error("更新剧情线失败");
+        } finally {
+            setIsUpdatingThreadId(null);
+        }
+    }
+
+    async function handleDeleteThread(threadId: string) {
+        setIsDeletingThreadId(threadId);
+        try {
+            const res = await fetch(`/api/series/${seriesId}/plot-threads/${threadId}`, {
+                method: "DELETE",
+            });
+            if (!res.ok) throw new Error("Failed to delete plot thread");
+            setPlotThreads(prev => prev.filter(t => t.id !== threadId));
+            toast.success("剧情线已删除");
+        } catch {
+            toast.error("删除剧情线失败");
+        } finally {
+            setIsDeletingThreadId(null);
+        }
+    }
+
     if (isLoading) {
         return (
             <div className="min-h-screen flex items-center justify-center bg-background">
@@ -480,6 +545,44 @@ export default function SeriesPage({ params }: SeriesPageProps) {
                                     onAddLocation={handleAddLocation}
                                     isAdding={isAddingLocation}
                                 />
+                            )}
+
+                            {/* Plot Threads Tab */}
+                            {activeTab === "plotthreads" && (
+                                <PlotThreadPanel
+                                    threads={plotThreads}
+                                    onCreateThread={handleCreateThread}
+                                    onUpdateThread={handleUpdateThread}
+                                    onDeleteThread={handleDeleteThread}
+                                    isCreating={isCreatingThread}
+                                    isUpdating={isUpdatingThreadId}
+                                    isDeleting={isDeletingThreadId}
+                                />
+                            )}
+
+                            {/* Series Bible Tab */}
+                            {activeTab === "bible" && (
+                                <SeriesBiblePanel seriesId={seriesId} />
+                            )}
+
+                            {/* Outline Tab */}
+                            {activeTab === "outline" && (
+                                <SeriesOutlinePanel seriesId={seriesId} />
+                            )}
+
+                            {/* Timeline Tab */}
+                            {activeTab === "timeline" && (
+                                <TimelinePanel seriesId={seriesId} />
+                            )}
+
+                            {/* Used Elements Tab */}
+                            {activeTab === "used-elements" && (
+                                <UsedElementsPanel seriesId={seriesId} />
+                            )}
+
+                            {/* Consistency Tab */}
+                            {activeTab === "consistency" && (
+                                <ConsistencyPanel seriesId={seriesId} />
                             )}
 
                             {/* Templates Tab */}

@@ -69,6 +69,10 @@ export async function canProcessVideoTask(panelId: string): Promise<boolean> {
     return !!nextPanel.imageUrl;
 }
 
+interface ExtendedPanel extends Panel {
+    visualEnrichment?: string;
+}
+
 function toPanelInput(panel: Panel, model: string, projectConfig?: { enableModelAudio?: boolean }) {
     const soundSpec = panel.soundDesignSpec ? JSON.parse(panel.soundDesignSpec as string) : {};
     const enableModelAudio = soundSpec.enableModelAudio !== undefined
@@ -86,7 +90,7 @@ function toPanelInput(panel: Panel, model: string, projectConfig?: { enableModel
         videoModel: model,
         endImageUrl: panel.endImageUrl || null,
         enableModelAudio,
-        visualEnrichment: (panel as any).visualEnrichment ? JSON.parse((panel as any).visualEnrichment) : null,
+        visualEnrichment: (panel as ExtendedPanel).visualEnrichment ? JSON.parse((panel as ExtendedPanel).visualEnrichment!) : null,
     };
 }
 

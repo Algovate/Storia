@@ -1,5 +1,5 @@
 import { useState, useMemo } from "react";
-import { Users, Loader2, Plus, Search, Filter, SortAsc, MoreVertical, Edit, Trash2 } from "lucide-react";
+import { Users, Loader2, Plus, Search, Filter, SortAsc, Edit } from "lucide-react";
 import { Button, Card, CardContent, CompactSelect, Badge } from "@/components/ui";
 import { Input } from "@/components/ui/Input";
 import {

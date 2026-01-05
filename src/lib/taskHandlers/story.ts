@@ -167,7 +167,7 @@ export async function handleStoryParsingTask(task: AsyncTask) {
         const parseStoryPromise = parseStory(rawText, {
             narrationPreference,
             targetDuration,
-            representationType: (project as any).representationType,
+            representationType: project.representationType,
             seriesContext,
         });
 

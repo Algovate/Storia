@@ -1,0 +1,159 @@
+import { NextRequest } from "next/server";
+import prisma from "@/lib/db";
+import { handleApiError, notFoundResponse, successResponse, noContentResponse, errorResponse } from "@/lib/apiUtils";
+import { z } from "zod";
+
+const linkEpisodeSchema = z.object({
+    projectId: z.string().min(1),
+    touchType: z.enum(["setup", "advance", "payoff", "reference"]),
+    significance: z.enum(["minor", "moderate", "major"]).optional(),
+    notes: z.string().max(500).optional().nullable(),
+});
+
+// GET /api/series/[id]/plot-threads/[threadId]/episodes - Get all linked episodes
+export async function GET(
+    _request: NextRequest,
+    { params }: { params: Promise<{ id: string; threadId: string }> }
+) {
+    const { id: seriesId, threadId } = await params;
+    try {
+        const plotThread = await prisma.plotThread.findFirst({
+            where: { id: threadId, seriesId },
+        });
+        if (!plotThread) {
+            return notFoundResponse("PlotThread");
+        }
+
+        const links = await prisma.plotThreadEpisode.findMany({
+            where: { plotThreadId: threadId },
+            orderBy: { createdAt: "asc" },
+        });
+
+        // Enrich with project info
+        const projectIds = links.map(l => l.projectId);
+        const projects = await prisma.project.findMany({
+            where: { id: { in: projectIds } },
+            select: { id: true, name: true, episodeNumber: true, seasonNumber: true },
+        });
+        const projectMap = new Map(projects.map(p => [p.id, p]));
+
+        const enrichedLinks = links.map(link => ({
+            ...link,
+            project: projectMap.get(link.projectId) || null,
+        }));
+
+        return successResponse(enrichedLinks);
+    } catch (error) {
+        return handleApiError(error, "fetch plot thread episodes");
+    }
+}
+
+// POST /api/series/[id]/plot-threads/[threadId]/episodes - Link episode to plot thread
+export async function POST(
+    request: NextRequest,
+    { params }: { params: Promise<{ id: string; threadId: string }> }
+) {
+    const { id: seriesId, threadId } = await params;
+    try {
+        const plotThread = await prisma.plotThread.findFirst({
+            where: { id: threadId, seriesId },
+        });
+        if (!plotThread) {
+            return notFoundResponse("PlotThread");
+        }
+
+        const body = await request.json();
+        const data = linkEpisodeSchema.parse(body);
+
+        // Verify project exists and belongs to this series
+        const project = await prisma.project.findUnique({
+            where: { id: data.projectId },
+        });
+        if (!project) {
+            return errorResponse("Project not found", 404);
+        }
+        if (project.seriesId !== seriesId) {
+            return errorResponse("Project does not belong to this series", 400);
+        }
+
+        // Check if link already exists
+        const existing = await prisma.plotThreadEpisode.findUnique({
+            where: {
+                plotThreadId_projectId: {
+                    plotThreadId: threadId,
+                    projectId: data.projectId,
+                },
+            },
+        });
+
+        if (existing) {
+            // Update existing link
+            const updated = await prisma.plotThreadEpisode.update({
+                where: { id: existing.id },
+                data: {
+                    touchType: data.touchType,
+                    significance: data.significance,
+                    notes: data.notes,
+                },
+            });
+            return successResponse(updated);
+        }
+
+        // Create new link
+        const link = await prisma.plotThreadEpisode.create({
+            data: {
+                plotThreadId: threadId,
+                projectId: data.projectId,
+                touchType: data.touchType,
+                significance: data.significance,
+                notes: data.notes,
+            },
+        });
+
+        return successResponse(link, 201);
+    } catch (error) {
+        return handleApiError(error, "link episode to plot thread");
+    }
+}
+
+// DELETE /api/series/[id]/plot-threads/[threadId]/episodes - Unlink all or specific episode
+export async function DELETE(
+    request: NextRequest,
+    { params }: { params: Promise<{ id: string; threadId: string }> }
+) {
+    const { id: seriesId, threadId } = await params;
+    try {
+        const plotThread = await prisma.plotThread.findFirst({
+            where: { id: threadId, seriesId },
+        });
+        if (!plotThread) {
+            return notFoundResponse("PlotThread");
+        }
+
+        // Get projectId from query params
+        const url = new URL(request.url);
+        const projectId = url.searchParams.get("projectId");
+
+        if (!projectId) {
+            return errorResponse("projectId query parameter is required", 400);
+        }
+
+        const existing = await prisma.plotThreadEpisode.findUnique({
+            where: {
+                plotThreadId_projectId: {
+                    plotThreadId: threadId,
+                    projectId,
+                },
+            },
+        });
+
+        if (!existing) {
+            return notFoundResponse("PlotThreadEpisode link");
+        }
+
+        await prisma.plotThreadEpisode.delete({ where: { id: existing.id } });
+        return noContentResponse();
+    } catch (error) {
+        return handleApiError(error, "unlink episode from plot thread");
+    }
+}

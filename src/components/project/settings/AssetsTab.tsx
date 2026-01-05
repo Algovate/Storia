@@ -3,6 +3,7 @@
 import { Project, Series } from "@/types/project";
 import { LinkedAssetsSection } from "./LinkedAssetsSection";
 import { UnboundAssetsSection } from "./UnboundAssetsSection";
+import { PlotThreadLinker } from "./PlotThreadLinker";
 
 interface AssetsTabProps {
     project: Project;
@@ -27,6 +28,11 @@ export function AssetsTab({ project, seriesList, refreshProject }: AssetsTabProp
             <div className="pt-4">
                 <UnboundAssetsSection projectId={project.id} seriesId={project.seriesId} />
             </div>
+
+            <div className="pt-4 border-t">
+                <PlotThreadLinker projectId={project.id} seriesId={project.seriesId} />
+            </div>
         </div>
     );
 }
+

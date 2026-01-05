@@ -1,5 +1,5 @@
 import { Button, Card, CardContent, Badge } from "@/components/ui";
-import { Users, MapPin, Edit, ArrowRight, X } from "lucide-react";
+import { Users, Edit, ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 import type { SeriesCharacter } from "@/types/project";
