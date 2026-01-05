@@ -60,7 +60,7 @@ export function SeriesStyleSettings({ formState, updateField }: SeriesStyleSetti
 
                 <Separator />
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                     <div className="space-y-2">
                         <label className="text-sm font-medium text-muted-foreground">调色板 (Color Palette)</label>
                         <input

@@ -15,7 +15,7 @@ export { Separator } from "./separator";
 export { ScrollArea, ScrollBar } from "./scroll-area";
 export { Switch } from "./switch";
 export { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from "./accordion";
-export { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "./dropdown-menu";
+export { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from "./dropdown-menu";
 export { CollapsedSidebarToggle } from "./CollapsedSidebarToggle";
 export { CompactSelect } from "./CompactSelect";
 export { SwitchRow } from "./SwitchRow";

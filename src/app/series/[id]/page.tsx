@@ -24,7 +24,6 @@ import {
 } from "lucide-react";
 import { REPRESENTATION_TYPES, STYLE_PRESET_CATALOG, type RepresentationType } from "@/lib/styleProfiles";
 import type { Series, SeriesCharacter, SeriesLocation } from "@/types/project";
-import { SeriesAssetDetailModal } from "@/components/series/SeriesAssetDetailModal";
 
 interface SeriesPageProps {
     params: Promise<{ id: string }>;
@@ -99,9 +98,6 @@ export default function SeriesPage({ params }: SeriesPageProps) {
     const [newTemplateTone, setNewTemplateTone] = useState("");
     const [isDeletingTemplateId, setIsDeletingTemplateId] = useState<string | null>(null);
 
-    // Asset detail modal state
-    const [selectedAssetType, setSelectedAssetType] = useState<"character" | "location">("character");
-    const [selectedAssetId, setSelectedAssetId] = useState<string | null>(null);
 
     // Form state
     const [formState, setFormState] = useState({
@@ -293,14 +289,13 @@ export default function SeriesPage({ params }: SeriesPageProps) {
                 }),
             });
             if (!res.ok) throw new Error("Failed to add character");
-            toast.success(`角色 "${newCharacterName}" 已添加`);
+            const newChar = await res.json();
+
+            toast.success(`角色 "${newChar.name}" 已添加`);
             setNewCharacterName("");
-            // Refresh series data
-            const seriesRes = await fetch(`/api/series/${seriesId}`);
-            if (seriesRes.ok) {
-                const data = await seriesRes.json();
-                setSeries(data);
-            }
+
+            // Navigate to the new character's detail page
+            router.push(`/series/${seriesId}/characters/${newChar.id}`);
         } catch {
             toast.error("添加角色失败");
         } finally {
@@ -363,14 +358,11 @@ export default function SeriesPage({ params }: SeriesPageProps) {
                 }),
             });
             if (!res.ok) throw new Error("Failed to add location");
+            const newLoc = await res.json();
             toast.success(`场景 "${newLocationName}" 已添加`);
             setNewLocationName("");
-            // Refresh series data
-            const seriesRes = await fetch(`/api/series/${seriesId}`);
-            if (seriesRes.ok) {
-                const data = await seriesRes.json();
-                setSeries(data);
-            }
+            // Navigate to the new location's detail page
+            router.push(`/series/${seriesId}/locations/${newLoc.id}`);
         } catch {
             toast.error("添加场景失败");
         } finally {
@@ -441,7 +433,7 @@ export default function SeriesPage({ params }: SeriesPageProps) {
 
                 {/* Main Content Area */}
                 <main className="flex-1 overflow-y-auto min-w-0 bg-background">
-                    <div className="max-w-3xl mx-auto p-8 space-y-8 pb-32">
+                    <div className="w-full max-w-[1920px] mx-auto p-6 lg:p-10 space-y-8 pb-32">
                         <div className="animate-in fade-in slide-in-from-bottom-4 duration-300">
                             {/* Overview Tab */}
                             {activeTab === "overview" && (
@@ -474,9 +466,9 @@ export default function SeriesPage({ params }: SeriesPageProps) {
                             {activeTab === "characters" && (
                                 <SeriesCharacterLibrary
                                     characters={characters}
+                                    seriesId={seriesId}
                                     onAddCharacter={handleAddCharacter}
                                     isAdding={isAddingCharacter}
-                                    onSelect={(id) => { setSelectedAssetType("character"); setSelectedAssetId(id); }}
                                 />
                             )}
 
@@ -484,9 +476,9 @@ export default function SeriesPage({ params }: SeriesPageProps) {
                             {activeTab === "locations" && (
                                 <SeriesLocationLibrary
                                     locations={locations}
+                                    seriesId={seriesId}
                                     onAddLocation={handleAddLocation}
                                     isAdding={isAddingLocation}
-                                    onSelect={(id) => { setSelectedAssetType("location"); setSelectedAssetId(id); }}
                                 />
                             )}
 
@@ -538,13 +530,6 @@ export default function SeriesPage({ params }: SeriesPageProps) {
                 cancelText="取消"
                 variant="destructive"
                 isLoading={isDeleting}
-            />
-
-            <SeriesAssetDetailModal
-                seriesId={seriesId}
-                assetType={selectedAssetType}
-                assetId={selectedAssetId}
-                onClose={() => setSelectedAssetId(null)}
             />
         </div>
     );

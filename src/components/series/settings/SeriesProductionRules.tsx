@@ -59,7 +59,7 @@ export function SeriesProductionRules({ formState, updateField }: SeriesProducti
                 </div>
             </div>
 
-            <div className="p-6 rounded-xl border bg-card shadow-sm space-y-8">
+            <div className="p-6 rounded-xl border bg-card shadow-sm grid grid-cols-1 lg:grid-cols-2 gap-8">
                 {/* Image Model Lock */}
                 <div className="space-y-4">
                     <CompactSelect
@@ -76,8 +76,6 @@ export function SeriesProductionRules({ formState, updateField }: SeriesProducti
                         onCheckedChange={(v) => updateField("lockImageGenModel", v)}
                     />
                 </div>
-
-                <Separator />
 
                 {/* Video Model Lock */}
                 <div className="space-y-4">
@@ -96,8 +94,6 @@ export function SeriesProductionRules({ formState, updateField }: SeriesProducti
                     />
                 </div>
 
-                <Separator />
-
                 {/* Resolution Lock */}
                 <div className="space-y-4">
                     <CompactSelect
@@ -114,8 +110,6 @@ export function SeriesProductionRules({ formState, updateField }: SeriesProducti
                         onCheckedChange={(v) => updateField("lockImageResolution", v)}
                     />
                 </div>
-
-                <Separator />
 
                 {/* High Fidelity Lock */}
                 <div className="space-y-4">

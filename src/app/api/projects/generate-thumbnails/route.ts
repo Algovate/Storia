@@ -1,6 +1,7 @@
 import prisma from "@/lib/db";
 import { AsyncTaskType } from "@prisma/client";
 import { handleApiError, successResponse } from "@/lib/apiUtils";
+import { getAppConfig } from "@/lib/config/server";
 
 // POST /api/projects/generate-thumbnails - Generate thumbnails for projects without one
 export async function POST(req: Request) {
@@ -50,11 +51,21 @@ export async function POST(req: Request) {
         }
 
         const protocol = req.headers.get("x-forwarded-proto") || "http";
-        const host = req.headers.get("host");
+        const host = req.headers.get("host") || (() => {
+            const appConfig = getAppConfig();
+            if (!appConfig?.server?.hostname) return null;
+            return `${appConfig.server.hostname}:${appConfig.server.port}`;
+        })();
+
         if (host) {
             for (const task of createdTasks) {
-                fetch(`${protocol}://${host}/api/projects/${task.projectId}/tasks`, { method: "POST" }).catch(() => { });
+                const url = `${protocol}://${host}/api/projects/${task.projectId}/tasks`;
+                fetch(url, { method: "POST" }).catch((error) => {
+                    console.error(`[Thumbnail Task] Failed to trigger worker for project ${task.projectId}:`, error);
+                });
             }
+        } else {
+            console.warn("[Thumbnail Task] Missing host header and no config fallback; tasks remain queued without trigger");
         }
 
         return successResponse({
@@ -64,6 +75,7 @@ export async function POST(req: Request) {
             skipped: skippedProjects.length,
             tasks: createdTasks,
             skippedProjects,
+            triggerHost: host || null,
         }, 202);
     } catch (error) {
         return handleApiError(error, "generate thumbnails");

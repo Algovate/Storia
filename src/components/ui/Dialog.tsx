@@ -9,9 +9,10 @@ interface DialogProps {
     open: boolean;
     onOpenChange: (open: boolean) => void;
     children: ReactNode;
+    className?: string;
 }
 
-export function Dialog({ open, onOpenChange, children }: DialogProps) {
+export function Dialog({ open, onOpenChange, children, className }: DialogProps) {
     useEffect(() => {
         if (open) {
             const handleEscape = (e: KeyboardEvent) => {
@@ -33,7 +34,7 @@ export function Dialog({ open, onOpenChange, children }: DialogProps) {
 
     return createPortal(
         <div
-            className="fixed inset-0 z-50 flex items-center justify-center"
+            className="fixed inset-0 z-50 flex items-center justify-center p-4"
             onClick={(e) => {
                 if (e.target === e.currentTarget) {
                     onOpenChange(false);
@@ -44,7 +45,10 @@ export function Dialog({ open, onOpenChange, children }: DialogProps) {
             <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" />
 
             {/* Dialog Container */}
-            <div className="relative bg-background rounded-lg shadow-xl border border-border max-w-md w-full mx-4 animate-in fade-in zoom-in-95 duration-200">
+            <div className={cn(
+                "relative bg-background rounded-lg shadow-xl border border-border w-full mx-auto animate-in fade-in zoom-in-95 duration-200",
+                className || "max-w-md"
+            )}>
                 {children}
             </div>
         </div>,

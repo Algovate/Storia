@@ -11,7 +11,15 @@ export async function GET(req: NextRequest) {
             return NextResponse.json({ error: "Missing trackId" }, { status: 400 });
         }
 
-        const suno = new SunoAdapter(process.env.SUNO_API_KEY || "");
+        const apiKey = process.env.SUNO_API_KEY;
+        if (!apiKey) {
+            return NextResponse.json(
+                { error: "Suno API key not configured (SUNO_API_KEY)" },
+                { status: 500 }
+            );
+        }
+
+        const suno = new SunoAdapter(apiKey);
         const results = await suno.getStatus([trackId]);
 
         if (results.length === 0) {
