@@ -1,4 +1,5 @@
 import { useState } from "react";
+import Image from "next/image";
 import { Badge, Button, Card, CardContent, Input, ScrollArea, Textarea } from "@/components/ui";
 import { Save, User, Image as ImageIcon, Loader2, Star, Swords, Users, Briefcase, UserCircle2, BrainCircuit, History } from "lucide-react";
 import type { SeriesCharacter } from "@/types/project";
@@ -280,12 +281,14 @@ export function SeriesCharacterEditForm({
                                     <div className="aspect-[3/4] w-full rounded-xl border-2 border-dashed border-muted-foreground/20 bg-muted/10 overflow-hidden relative group">
                                         {formData.imageUrl ? (
                                             <>
-                                                <img
+                                                <Image
                                                     src={formData.imageUrl}
                                                     alt="Preview"
-                                                    className="w-full h-full object-cover transition-opacity duration-300"
+                                                    fill
+                                                    className="object-cover transition-opacity duration-300"
                                                     onLoad={() => setIsValidImage(true)}
                                                     onError={() => setIsValidImage(false)}
+                                                    unoptimized
                                                 />
                                                 <div className="absolute inset-x-0 bottom-0 p-3 bg-gradient-to-t from-black/60 to-transparent">
                                                     <p className="text-white text-xs truncate opacity-80">{formData.name}</p>

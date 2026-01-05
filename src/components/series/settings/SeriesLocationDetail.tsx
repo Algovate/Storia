@@ -1,18 +1,9 @@
 import { Button, Card, CardContent, Badge } from "@/components/ui";
 import { MapPin, Edit, ArrowRight } from "lucide-react";
 import Link from "next/link";
-import { cn } from "@/lib/utils";
-import type { SeriesLocation } from "@/types/project";
-
-interface AssetUsage {
-    characterId?: string;
-    characterName?: string;
-    sceneId?: string;
-    sceneName?: string;
-    projectId: string;
-    projectName: string;
-    episodeNumber: number | null;
-}
+import Image from "next/image";
+import type { SeriesLocation, AssetUsage } from "@/types/project";
+import { InfoTile } from "@/components/series/SharedComponents";
 
 interface SeriesLocationDetailData extends SeriesLocation {
     usages: AssetUsage[];
@@ -142,10 +133,12 @@ export function SeriesLocationDetail({ location, onEdit, onBack }: SeriesLocatio
                             <CardContent className="p-0">
                                 <div className="relative aspect-[3/4] w-full bg-muted">
                                     {location.imageUrl ? (
-                                        <img
+                                        <Image
                                             src={location.imageUrl}
                                             alt={location.name}
-                                            className="w-full h-full object-cover"
+                                            fill
+                                            className="object-cover"
+                                            unoptimized
                                         />
                                     ) : (
                                         <div className="w-full h-full flex flex-col items-center justify-center text-muted-foreground bg-muted/50">
@@ -220,17 +213,6 @@ export function SeriesLocationDetail({ location, onEdit, onBack }: SeriesLocatio
                         </Card>
                     </div>
                 </div>
-            </div>
-        </div>
-    );
-}
-
-function InfoTile({ title, content }: { title: string; content?: string | null }) {
-    return (
-        <div className="rounded-lg border border-border/60 bg-gradient-to-br from-muted/70 to-muted/40 p-3 min-h-[70px]">
-            <div className="text-[11px] uppercase tracking-[0.08em] text-muted-foreground mb-1.5">{title}</div>
-            <div className="text-sm text-foreground/85 leading-relaxed">
-                {content || <span className="text-muted-foreground">未填写</span>}
             </div>
         </div>
     );

@@ -55,14 +55,14 @@ export async function handleActionSemanticTask(task: AsyncTask) {
         }
 
         const isActionStyle = isActionComicStyle(
-            (panel.project as any).representationType,
-            (panel.project as any).stylePreset
+            (panel.project as { representationType: string }).representationType as any,
+            (panel.project as { stylePreset?: string | null }).stylePreset
         );
         if (!isActionStyle) {
             throw new Error("Action semantic is only available for Action Comic preset");
         }
 
-        const actionSemantic = await analyzeActionSemantic(metadata.action || panel.action, (panel.project as any).stylePreset);
+        const actionSemantic = await analyzeActionSemantic(metadata.action || panel.action, (panel.project as { stylePreset?: string | null }).stylePreset);
         if (!actionSemantic) {
             throw new Error("Failed to analyze action semantic");
         }

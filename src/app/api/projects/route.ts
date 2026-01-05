@@ -83,12 +83,25 @@ export async function POST(request: NextRequest) {
             };
         }
 
+        const episodeNumber = data.episodeNumber ?? 1;
+        if (data.seriesId) {
+            const existingEpisode = await prisma.project.findFirst({
+                where: {
+                    seriesId: data.seriesId,
+                    episodeNumber,
+                },
+            });
+            if (existingEpisode) {
+                return errorResponse("该剧集编号已存在", 409);
+            }
+        }
+
         const project = await prisma.project.create({
             data: {
                 name: data.name,
                 description: data.description,
                 seriesId: data.seriesId ?? undefined,
-                episodeNumber: data.episodeNumber ?? 1,
+                episodeNumber,
                 representationType: data.representationType,
                 stylePreset: data.stylePreset ?? seriesDefaults.stylePreset,
                 styleDetail: data.styleDetail ?? seriesDefaults.styleDetail,

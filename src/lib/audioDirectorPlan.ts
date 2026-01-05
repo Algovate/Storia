@@ -255,7 +255,6 @@ export function applyAudioDirectorPlanToPanels(
     durationByPanelId?: Record<string, number>
 ): { panelId: string; soundDesignSpec: string | null }[] {
     const updates: { panelId: string; soundDesignSpec: string | null }[] = [];
-    const panelById = new Map(panels.map(panel => [panel.id, panel]));
 
     for (const segment of plan.segments) {
         const startIndex = getOrderById(panels, segment.startPanelId);

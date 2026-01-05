@@ -51,8 +51,10 @@ export function usePanelsPageData({
     // Cleanup intervals on unmount
     useEffect(() => {
         return () => {
-            if (pollingIntervalRef.current) clearInterval(pollingIntervalRef.current);
-            if (singlePanelPollRef.current) clearInterval(singlePanelPollRef.current);
+            const polling = pollingIntervalRef.current;
+            const single = singlePanelPollRef.current;
+            if (polling) clearInterval(polling);
+            if (single) clearInterval(single);
         };
     }, []);
 
@@ -77,8 +79,7 @@ export function usePanelsPageData({
             }
         }
         fetchProject();
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [projectId]);
+    }, [projectId, initializeConfigs]);
 
     // WebSocket handlers
     const handlePanelUpdate = useCallback((payload: PanelUpdatePayload) => {
@@ -187,7 +188,7 @@ export function usePanelsPageData({
                 spec = p.soundDesignSpec;
             }
             const hasBgm = spec.bgm?.trackId && spec.bgm.action === 'start';
-            const hasSfx = spec.soundEffects?.some((s: any) => s.trackId);
+            const hasSfx = spec.soundEffects?.some((s: { trackId?: string }) => s.trackId);
             return hasBgm || hasSfx;
         } catch {
             return false;

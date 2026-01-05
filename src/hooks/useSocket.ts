@@ -35,7 +35,7 @@ export interface UseSocketReturn {
 }
 
 export function useSocket({
-    projectId,
+    projectId: _projectId,
     onPanelUpdate,
     onBatchProgress,
     onTaskUpdate,

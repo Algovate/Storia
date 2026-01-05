@@ -29,7 +29,6 @@ export function TimelinePanel({ seriesId }: TimelinePanelProps) {
     const [showForm, setShowForm] = useState(false);
     const [isCreating, setIsCreating] = useState(false);
     const [isDeletingId, setIsDeletingId] = useState<string | null>(null);
-    const [editingId, setEditingId] = useState<string | null>(null);
 
     const [formData, setFormData] = useState({
         eventTime: "",
@@ -40,22 +39,21 @@ export function TimelinePanel({ seriesId }: TimelinePanelProps) {
     });
 
     useEffect(() => {
+        async function fetchEvents() {
+            try {
+                const res = await fetch(`/api/series/${seriesId}/timeline`);
+                if (res.ok) {
+                    const data = await res.json();
+                    setEvents(data || []);
+                }
+            } catch (error) {
+                console.error("Failed to fetch timeline events:", error);
+            } finally {
+                setIsLoading(false);
+            }
+        }
         fetchEvents();
     }, [seriesId]);
-
-    async function fetchEvents() {
-        try {
-            const res = await fetch(`/api/series/${seriesId}/timeline`);
-            if (res.ok) {
-                const data = await res.json();
-                setEvents(data || []);
-            }
-        } catch (error) {
-            console.error("Failed to fetch timeline events:", error);
-        } finally {
-            setIsLoading(false);
-        }
-    }
 
     async function handleCreate() {
         if (!formData.title.trim() || !formData.eventTime.trim()) return;
@@ -198,7 +196,7 @@ export function TimelinePanel({ seriesId }: TimelinePanelProps) {
                     <div className="absolute left-4 top-0 bottom-0 w-px bg-border" />
 
                     <div className="space-y-3">
-                        {events.map((event, idx) => (
+                        {events.map((event) => (
                             <div key={event.id} className="relative pl-10 group">
                                 {/* Timeline dot */}
                                 <div className={`absolute left-2.5 top-3 w-3 h-3 rounded-full border-2 transition-colors ${event.isFlashback

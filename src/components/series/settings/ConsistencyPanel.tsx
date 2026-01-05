@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { Loader2, AlertTriangle, CheckCircle, RefreshCcw, AlertCircle } from "lucide-react";
 import { Button, useToast } from "@/components/ui";
 
@@ -29,11 +29,7 @@ export function ConsistencyPanel({ seriesId }: ConsistencyPanelProps) {
     const [isLoading, setIsLoading] = useState(true);
     const [issues, setIssues] = useState<ConsistencyIssue[]>([]);
 
-    useEffect(() => {
-        fetchIssues();
-    }, [seriesId]);
-
-    async function fetchIssues() {
+    const fetchIssues = useCallback(async () => {
         setIsLoading(true);
         try {
             const res = await fetch(`/api/series/${seriesId}/consistency`);
@@ -47,7 +43,11 @@ export function ConsistencyPanel({ seriesId }: ConsistencyPanelProps) {
         } finally {
             setIsLoading(false);
         }
-    }
+    }, [seriesId, toast]);
+
+    useEffect(() => {
+        fetchIssues();
+    }, [fetchIssues]);
 
     const getIcon = (type: string) => {
         return type === "error" ? (

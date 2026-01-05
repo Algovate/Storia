@@ -1,7 +1,7 @@
 import path from "path";
 import fs from "fs";
 import ffmpeg from "fluent-ffmpeg";
-import { PanelData, ProjectBGMConfig, SoundDesignSpec } from "@/types/project";
+import { PanelData, ProjectBGMConfig, SoundDesignSpec, SoundEffectTrigger } from "@/types/project";
 import { resolveSFXPath } from "./sfxResolver";
 import { calculateSFXVolume, getTriggerTime, parseSoundDesignSpec } from "./sfxUtils";
 
@@ -284,7 +284,7 @@ function addPanelBGM(
  */
 function addSoundEffects(
     state: FilterState,
-    sfxList: any[] | undefined,
+    sfxList: SoundEffectTrigger[] | undefined,
     currentTime: number
 ) {
     if (!sfxList || !Array.isArray(sfxList)) return;

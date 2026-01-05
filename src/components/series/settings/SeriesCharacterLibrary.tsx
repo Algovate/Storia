@@ -12,6 +12,7 @@ import {
 import type { SeriesCharacter } from "@/types/project";
 import { cn } from "@/lib/utils";
 import Link from "next/link";
+import Image from "next/image";
 
 interface SeriesCharacterLibraryProps {
     characters: SeriesCharacter[];
@@ -181,10 +182,12 @@ function CharacterCard({ character, seriesId }: { character: SeriesCharacter; se
                     {/* Image Area */}
                     <div className="aspect-[3/4] w-full bg-muted relative overflow-hidden">
                         {character.imageUrl ? (
-                            <img
+                            <Image
                                 src={character.thumbnailUrl || character.imageUrl}
                                 alt={character.name}
-                                className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+                                fill
+                                className="object-cover transition-transform duration-700 group-hover:scale-105"
+                                unoptimized
                             />
                         ) : (
                             <div className="w-full h-full flex flex-col items-center justify-center bg-primary/5 text-primary/40 group-hover:text-primary/60 transition-colors">

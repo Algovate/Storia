@@ -231,6 +231,21 @@ export async function PATCH(
             }
         }
 
+        const targetSeriesId = validatedData.seriesId ?? existingProject.seriesId;
+        const targetEpisodeNumber = validatedData.episodeNumber ?? existingProject.episodeNumber ?? 1;
+        if (targetSeriesId && targetEpisodeNumber) {
+            const conflict = await prisma.project.findFirst({
+                where: {
+                    seriesId: targetSeriesId,
+                    episodeNumber: targetEpisodeNumber,
+                    NOT: { id },
+                },
+            });
+            if (conflict) {
+                return errorResponse("该剧集编号已存在", 409);
+            }
+        }
+
         // Serialize narratorVoiceConfig and others to JSON string for storage
         const dataToUpdate: Record<string, unknown> = { ...validatedData };
 

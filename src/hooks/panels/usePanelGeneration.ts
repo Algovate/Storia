@@ -196,7 +196,7 @@ export function usePanelGeneration({
         } finally {
             setIsGenerating(false);
         }
-    }, [panels, projectId, setProject, setPanels]);
+    }, [panels, projectId, setProject, setPanels, setTaskLastUpdate]);
 
     return {
         // State

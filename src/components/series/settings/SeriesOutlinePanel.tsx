@@ -59,7 +59,6 @@ export function SeriesOutlinePanel({ seriesId }: SeriesOutlinePanelProps) {
     const [showBriefForm, setShowBriefForm] = useState(false);
     const [isCreatingBrief, setIsCreatingBrief] = useState(false);
     const [isDeletingBriefId, setIsDeletingBriefId] = useState<string | null>(null);
-    const [editingBriefId, setEditingBriefId] = useState<string | null>(null);
 
     const [formData, setFormData] = useState({
         logline: "",

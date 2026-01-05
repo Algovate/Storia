@@ -1,8 +1,10 @@
+import type { SoundDesignSpec } from "@/types/project";
+
 /**
  * Shared utilities for sound effect processing
  */
 
-import { SoundEffectTrigger } from "@/types/project";
+
 
 /**
  * Calculate volume for a sound effect
@@ -15,7 +17,7 @@ export function calculateSFXVolume(sfx: {
     if (sfx.volume !== undefined) {
         return sfx.volume;
     }
-    
+
     // Fallback to intensity-based volume
     switch (sfx.intensity) {
         case 'high':
@@ -37,18 +39,17 @@ export function getTriggerTime(sfx: {
     triggerTime?: number;
     startTime?: number;
 }): number {
-    return sfx.triggerTime ?? (sfx as any).startTime ?? 0;
+    return sfx.triggerTime ?? (sfx as { startTime?: number }).startTime ?? 0;
 }
 
 /**
  * Parse sound design spec from JSON string safely
  */
-export function parseSoundDesignSpec(spec: string | null | undefined): any {
-    if (!spec) return {};
+export function parseSoundDesignSpec(spec: string | null | undefined): SoundDesignSpec | null {
+    if (!spec) return null;
     try {
-        return JSON.parse(spec);
+        return JSON.parse(spec) as SoundDesignSpec;
     } catch {
-        return {};
+        return null;
     }
 }
-

@@ -32,9 +32,9 @@ export function useBatchOperations({
     panels,
     setPanels,
     // setProject,
-    videoConfigs,
-    setIsGenerating,
-    setCurrentGeneratingPanelOrder,
+    // videoConfigs,
+    // setIsGenerating,
+    // setCurrentGeneratingPanelOrder,
     toast,
     setTaskLastUpdate,
 }: UseBatchOperationsProps) {
@@ -164,6 +164,7 @@ export function useBatchOperations({
 
     // 2. Video Generation
     const generateVideos = useCallback(async (targetPanels: Panel[]) => {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const videoModel = (project as any)?.videoModel || 'volcengine-seedance';
         let successCount = 0;
 
@@ -185,6 +186,7 @@ export function useBatchOperations({
                 // Track individual tasks if returned
                 if (data.tasks && Array.isArray(data.tasks)) {
                     // Start waiting for all tasks in parallel
+                    // eslint-disable-next-line @typescript-eslint/no-explicit-any
                     const promises = data.tasks.map(async (task: any) => {
                         try {
                             const taskId = task.id;
@@ -244,6 +246,7 @@ export function useBatchOperations({
                 }
 
                 if (data.tasks && Array.isArray(data.tasks)) {
+                    // eslint-disable-next-line @typescript-eslint/no-explicit-any
                     const promises = data.tasks.map(async (task: any) => {
                         try {
                             const result = await waitForTask(task.id);

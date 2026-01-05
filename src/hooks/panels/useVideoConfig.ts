@@ -369,7 +369,7 @@ export function useVideoConfig({
             setIsAnalyzingVideo(false);
             toastRef.current.error(`AI分析失败: ${task.error || '未知错误'}`);
         }
-    }, []);
+    }, [projectId, setProject, setPanels, setOriginalPanels, initializeConfigs]);
 
     // Apply video configs
     const handleApplyVideoConfigs = useCallback(async (selectedPanelIds: Set<string>) => {

@@ -7,7 +7,7 @@ interface SeriesOverviewProps {
         name: string;
         description: string;
     };
-    updateField: (key: string, value: any) => void;
+    updateField: (key: string, value: unknown) => void;
     characters: SeriesCharacter[];
     locations: SeriesLocation[];
 }
@@ -44,7 +44,7 @@ export function SeriesOverview({ series, formState, updateField, characters, loc
             <div className="grid grid-cols-3 gap-4">
                 <div className="p-4 rounded-xl border bg-card/50 flex flex-col items-center justify-center text-center">
                     <BookOpen className="h-6 w-6 text-primary mb-2" />
-                    <span className="text-2xl font-bold">{(series as any)?._count?.projects || series?.projects?.length || 0}</span>
+                    <span className="text-2xl font-bold">{series?._count?.projects || series?.projects?.length || 0}</span>
                     <span className="text-xs text-muted-foreground mt-1">关联剧集</span>
                 </div>
                 <div className="p-4 rounded-xl border bg-card/50 flex flex-col items-center justify-center text-center">

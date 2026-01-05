@@ -319,7 +319,7 @@ export function generateCapCutDraftJson(
         // For now, I'll pass 0 if not crucial, or better yet, let's change the signature to accept duration.
         platform: "pc",
         app_version: "4.1.0",
-        create_time: Math.floor(Date.now() / 1000),
+        create_time: now,
         draft_materials: [], // Some versions have this
         tm_draft_cloud_completed: false,
         tm_draft_cloud_lastmodified: -1,

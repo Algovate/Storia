@@ -65,9 +65,7 @@ export default function SettingsPage({ params }: SettingsPageProps) {
         );
     }
 
-    // Filter nav items based on context
-    // Hide "Assets" logic if not connected to series
-    const navItems = NAV_ITEMS.filter(item => {
+    const navItems = NAV_ITEMS.filter((item) => {
         if (item.id === "assets" && !project?.seriesId) return false;
         return true;
     });
@@ -81,93 +79,105 @@ export default function SettingsPage({ params }: SettingsPageProps) {
                 seriesName={linkedSeries?.name}
             />
 
-            <div className="flex-1 flex overflow-hidden">
-                {/* Sidebar Navigation */}
-                <aside className="w-64 border-r bg-muted/10 flex flex-col overflow-y-auto">
-                    <div className="p-6">
-                        <h2 className="text-lg font-semibold mb-1">项目设置</h2>
-                        <p className="text-xs text-muted-foreground">配置您的创意工作流</p>
+            <div className="flex-1 overflow-hidden">
+                <div className="flex h-full flex-col lg:flex-row">
+                    <aside className="border-b border-border/40 bg-background/80 px-6 py-6 lg:w-72 lg:border-b-0 lg:border-r">
+                            <div className="mb-5 space-y-1">
+                                <p className="text-xs uppercase tracking-[0.25em] text-muted-foreground">
+                                    导航
+                                </p>
+                                <h2 className="text-lg font-semibold text-foreground">选项卡</h2>
+                                <p className="text-xs text-muted-foreground">
+                                    Desktop 优化布局
+                                </p>
+                            </div>
+                            <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-1">
+                                {navItems.map((item) => {
+                                    const Icon = item.icon;
+                                    const isActive = activeTab === item.id;
+                                    return (
+                                        <button
+                                            key={item.id}
+                                            onClick={() => setActiveTab(item.id as SettingsTab)}
+                                            aria-pressed={isActive}
+                                            className={`group flex items-start gap-3 rounded-2xl border p-3 text-left transition-shadow duration-200 ${
+                                                isActive
+                                                    ? "border-primary/40 bg-primary/5 shadow-lg"
+                                                    : "border-border/40 bg-card hover:border-border/70"
+                                            }`}
+                                        >
+                                            <div
+                                                className={`flex h-9 w-9 items-center justify-center rounded-2xl text-sm ${
+                                                    isActive
+                                                        ? "bg-primary text-primary-foreground"
+                                                        : "bg-muted/20 text-muted-foreground"
+                                                }`}
+                                            >
+                                                <Icon className="h-4 w-4" />
+                                            </div>
+                                            <div className="flex-1 min-w-0">
+                                                <p className={`text-sm font-semibold ${isActive ? "text-foreground" : "text-foreground"}`}>
+                                                    {item.label}
+                                                </p>
+                                                <p className="text-[10px] text-muted-foreground mt-0.5">
+                                                    {item.description}
+                                                </p>
+                                            </div>
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        </aside>
+
+                        <main className="flex-1 overflow-y-auto bg-background/80">
+                            <div className="flex flex-col space-y-6 px-6 py-6 lg:px-10 lg:py-8">
+                                <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-300">
+                                    {activeTab === "general" && (
+                                        <GeneralTab
+                                            project={project}
+                                            seriesList={seriesList}
+                                            updateSeriesLink={updateSeriesLink}
+                                            syncSeries={syncSeries}
+                                            isSyncing={isSyncing}
+                                            isSaving={isSaving}
+                                            linkedSeries={linkedSeries}
+                                        />
+                                    )}
+
+                                    {activeTab === "visual" && (
+                                        <VisualTab
+                                            formState={formState}
+                                            seriesLocks={seriesLocks}
+                                            updateField={updateField}
+                                        />
+                                    )}
+
+                                    {activeTab === "video_audio" && (
+                                        <VideoAudioTab
+                                            formState={formState}
+                                            seriesLocks={seriesLocks}
+                                            updateField={updateField}
+                                            project={project}
+                                        />
+                                    )}
+
+                                    {activeTab === "assets" && project && project.seriesId && (
+                                        <AssetsTab
+                                            project={project}
+                                            seriesList={seriesList}
+                                            refreshProject={refreshProject}
+                                        />
+                                    )}
+
+                                    {activeTab === "danger" && (
+                                        <DangerTab onReset={() => setIsResetDialogOpen(true)} />
+                                    )}
+                                </div>
+                            </div>
+                        </main>
                     </div>
-                    <nav className="flex-1 px-4 space-y-1">
-                        {navItems.map((item) => {
-                            const Icon = item.icon;
-                            const isActive = activeTab === item.id;
-                            return (
-                                <button
-                                    key={item.id}
-                                    onClick={() => setActiveTab(item.id as SettingsTab)}
-                                    className={`w-full flex items-start gap-3 p-3 rounded-xl transition-all text-left group ${isActive
-                                        ? "bg-primary/10 text-primary shadow-sm ring-1 ring-primary/20"
-                                        : "hover:bg-muted/50 text-muted-foreground hover:text-foreground"
-                                        }`}
-                                >
-                                    <div className={`p-2 rounded-lg ${isActive ? "bg-primary text-primary-foreground" : "bg-muted group-hover:bg-background border"}`}>
-                                        <Icon className="h-4 w-4" />
-                                    </div>
-                                    <div className="flex-1 min-w-0">
-                                        <div className={`text-sm font-medium ${isActive ? "text-primary" : "text-foreground"}`}>
-                                            {item.label}
-                                        </div>
-                                        <div className="text-[10px] text-muted-foreground mt-0.5 truncate">
-                                            {item.description}
-                                        </div>
-                                    </div>
-                                </button>
-                            );
-                        })}
-                    </nav>
-                </aside>
+                </div>
 
-                {/* Main Content Area */}
-                <main className="flex-1 overflow-y-auto min-w-0 bg-background">
-                    <div className="max-w-3xl mx-auto p-8 space-y-8 pb-32">
-                        {/* Tab Content */}
-                        <div className="animate-in fade-in slide-in-from-bottom-4 duration-300">
-                            {activeTab === "general" && (
-                                <GeneralTab
-                                    project={project}
-                                    seriesList={seriesList}
-                                    updateSeriesLink={updateSeriesLink}
-                                    syncSeries={syncSeries}
-                                    isSyncing={isSyncing}
-                                    isSaving={isSaving}
-                                />
-                            )}
-
-                            {activeTab === "visual" && (
-                                <VisualTab
-                                    formState={formState}
-                                    seriesLocks={seriesLocks}
-                                    updateField={updateField}
-                                />
-                            )}
-
-                            {activeTab === "video_audio" && (
-                                <VideoAudioTab
-                                    formState={formState}
-                                    seriesLocks={seriesLocks}
-                                    updateField={updateField}
-                                    project={project}
-                                />
-                            )}
-
-                            {activeTab === "assets" && project && project.seriesId && (
-                                <AssetsTab
-                                    project={project}
-                                    seriesList={seriesList}
-                                    refreshProject={refreshProject}
-                                />
-                            )}
-
-                            {activeTab === "danger" && (
-                                <DangerTab onReset={() => setIsResetDialogOpen(true)} />
-                            )}
-                        </div>
-                    </div>
-                </main>
-            </div>
-
-            {/* Floating Action Bar */}
             <div className="fixed bottom-6 right-8">
                 <div className={`flex items-center gap-3 p-2 pl-4 rounded-full shadow-lg border backdrop-blur-md transition-all duration-300 ${hasChanges ? "bg-background/90 translate-y-0 opacity-100" : "bg-transparent border-transparent translate-y-10 opacity-0 pointer-events-none"}`}>
                     <span className="text-xs font-medium text-amber-600 flex items-center gap-1.5 whitespace-nowrap">

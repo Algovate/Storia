@@ -3,6 +3,7 @@ import { Badge, Button, Card, CardContent, useToast } from "@/components/ui";
 import { Dialog, DialogContent } from "@/components/ui/Dialog";
 import { Users, MapPin, Loader2, X, Film, ArrowRight, Edit } from "lucide-react";
 import Link from "next/link";
+import Image from "next/image";
 import { SeriesCharacterEditForm } from "@/components/series/settings/SeriesCharacterEditForm";
 import { SeriesLocationEditForm } from "@/components/series/settings/SeriesLocationEditForm";
 import type { SeriesCharacter, SeriesLocation } from "@/types/project";
@@ -375,10 +376,12 @@ export function SeriesAssetDetailModal({
                                         <CardContent className="p-0">
                                             <div className="relative aspect-[3/4] w-full bg-muted">
                                                 {asset.imageUrl ? (
-                                                    <img
+                                                    <Image
                                                         src={asset.imageUrl}
                                                         alt={asset.name}
-                                                        className="w-full h-full object-cover"
+                                                        fill
+                                                        className="object-cover"
+                                                        unoptimized
                                                     />
                                                 ) : (
                                                     <div className="w-full h-full flex flex-col items-center justify-center text-muted-foreground bg-muted/50">

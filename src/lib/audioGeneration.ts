@@ -103,8 +103,8 @@ export async function generatePanelSpeech(
             selectedVoiceConfig = soundDesignSpec.narration.voiceConfig;
             emotion = soundDesignSpec.narration.emotionOverride || null;
         } else {
-            const styleDetail = (panel.project as any).styleDetail || null;
-            const stylePreset = (panel.project as any).stylePreset || null;
+            const styleDetail = panel.project.styleDetail || null;
+            const stylePreset = panel.project.stylePreset || null;
             selectedVoiceConfig = recommendNarrationVoiceConfig(
                 styleDetail,
                 stylePreset,

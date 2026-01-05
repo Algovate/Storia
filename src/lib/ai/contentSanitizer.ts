@@ -1,4 +1,4 @@
-import { GoogleGenAI, HarmCategory, HarmBlockThreshold } from "@google/genai";
+import { HarmCategory, HarmBlockThreshold } from "@google/genai";
 import { genAI, buildContentArray, MODEL_CONFIG } from "../geminiConfig";
 
 /**

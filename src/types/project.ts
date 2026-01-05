@@ -66,6 +66,7 @@ export interface Series {
     characters?: SeriesCharacter[];
     locations?: SeriesLocation[];
     projects?: Project[];
+    _count?: { projects: number } | null;
 }
 
 export interface SeriesCharacter {
@@ -362,4 +363,14 @@ export interface BatchProgress {
     total: number;
     type: string;
     currentPanelOrder: number;
+}
+
+export interface AssetUsage {
+    characterId?: string;
+    characterName?: string;
+    sceneId?: string;
+    sceneName?: string;
+    projectId: string;
+    projectName: string;
+    episodeNumber: number | null;
 }

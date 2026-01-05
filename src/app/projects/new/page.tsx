@@ -41,6 +41,9 @@ export default function NewProjectPage() {
         setSeriesId,
         episodeNumber,
         setEpisodeNumber,
+        episodeConflict,
+        isCheckingEpisode,
+        suggestedEpisodeNumber,
         ttsModel,
         setTtsModel,
         imageGenModel,
@@ -91,7 +94,7 @@ export default function NewProjectPage() {
         return match?.label || "默认";
     }, [imageGenModel]);
 
-    const canSubmit = isValid && (projectMode === "standalone" || Boolean(seriesId));
+    const canSubmit = isValid && (projectMode === "standalone" || Boolean(seriesId)) && !episodeConflict;
 
     const handleModeChange = (mode: "standalone" | "series") => {
         setProjectMode(mode);
@@ -217,6 +220,29 @@ export default function NewProjectPage() {
                                                         disabled={isLoading || !seriesId}
                                                         className="h-10 rounded-lg border-border/70 bg-background focus:bg-background"
                                                     />
+                                                    {seriesId && (
+                                                        <div className="flex items-center gap-2 text-xs">
+                                                            <p className={cn(
+                                                                "text-xs",
+                                                                episodeConflict ? "text-red-600" : "text-muted-foreground"
+                                                            )}>
+                                                                {isCheckingEpisode
+                                                                    ? "正在检查编号..."
+                                                                    : episodeConflict
+                                                                        ? "该编号已被占用"
+                                                                        : "编号可用"}
+                                                            </p>
+                                                            {suggestedEpisodeNumber && (
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => setEpisodeNumber(suggestedEpisodeNumber)}
+                                                                    className="rounded-full border border-border/60 px-2 py-0.5 text-[11px] text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+                                                                >
+                                                                    建议：{suggestedEpisodeNumber}
+                                                                </button>
+                                                            )}
+                                                        </div>
+                                                    )}
                                                 </div>
                                             </div>
 

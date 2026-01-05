@@ -50,25 +50,24 @@ export function UsedElementsPanel({ seriesId }: UsedElementsPanelProps) {
     const [suggestions, setSuggestions] = useState<Record<string, Array<{ title: string; technique: string; description: string }>>>({});
 
     useEffect(() => {
+        async function fetchElements() {
+            try {
+                const url = filterType
+                    ? `/api/series/${seriesId}/used-elements?type=${filterType}`
+                    : `/api/series/${seriesId}/used-elements`;
+                const res = await fetch(url);
+                if (res.ok) {
+                    const data = await res.json();
+                    setElements(data || []);
+                }
+            } catch (error) {
+                console.error("Failed to fetch used elements:", error);
+            } finally {
+                setIsLoading(false);
+            }
+        }
         fetchElements();
     }, [seriesId, filterType]);
-
-    async function fetchElements() {
-        try {
-            const url = filterType
-                ? `/api/series/${seriesId}/used-elements?type=${filterType}`
-                : `/api/series/${seriesId}/used-elements`;
-            const res = await fetch(url);
-            if (res.ok) {
-                const data = await res.json();
-                setElements(data || []);
-            }
-        } catch (error) {
-            console.error("Failed to fetch used elements:", error);
-        } finally {
-            setIsLoading(false);
-        }
-    }
 
     async function handleGenerateVariations(elementId: string) {
         if (suggestions[elementId]) {

@@ -12,7 +12,7 @@ interface SeriesStyleSettingsProps {
         textureStyle: string;
         globalNegativePrompt: string;
     };
-    updateField: (key: string, value: any) => void;
+    updateField: (key: string, value: unknown) => void;
 }
 
 export function SeriesStyleSettings({ formState, updateField }: SeriesStyleSettingsProps) {

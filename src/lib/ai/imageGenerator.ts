@@ -2,10 +2,9 @@ import {
     MODEL_CONFIG,
     IMAGE_GENERATION_CONFIG,
     ImageGenerationResult,
-    buildContentArray,
 } from "../geminiConfig";
 import { composeStylePrompt, type StyleContext } from "@/lib/styleComposer";
-import { getImageAdapter, type ImageAdapter, type ImageGenEngine } from "@/lib/imageAdapters";
+import { getImageAdapter, type ImageAdapter } from "@/lib/imageAdapters";
 
 
 /**

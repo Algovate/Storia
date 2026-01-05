@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Save, MapPin, Image as ImageIcon, Loader2, Home, Trees, Building2, Ticket, Tent, Globe, Zap, Box } from "lucide-react";
 import { Badge, Button, Card, CardContent, ScrollArea } from "@/components/ui";
 import { Input } from "@/components/ui/Input";
+import Image from "next/image";
 import type { SeriesLocation } from "@/types/project";
 import { cn } from "@/lib/utils";
 
@@ -228,12 +229,14 @@ export function SeriesLocationEditForm({
                                     <div className="aspect-[3/4] w-full rounded-xl border-2 border-dashed border-muted-foreground/20 bg-muted/10 overflow-hidden relative group">
                                         {formData.imageUrl ? (
                                             <>
-                                                <img
+                                                <Image
                                                     src={formData.imageUrl}
                                                     alt="Preview"
-                                                    className="w-full h-full object-cover transition-opacity duration-300"
+                                                    fill
+                                                    className="object-cover transition-opacity duration-300"
                                                     onLoad={() => setIsValidImage(true)}
                                                     onError={() => setIsValidImage(false)}
+                                                    sizes="(max-width: 768px) 100vw, 50vw"
                                                 />
                                                 <div className="absolute inset-x-0 bottom-0 p-3 bg-gradient-to-t from-black/60 to-transparent">
                                                     <p className="text-white text-xs truncate opacity-80">{formData.name}</p>

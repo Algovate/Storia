@@ -34,6 +34,11 @@ export function useNewProjectForm(options?: UseNewProjectFormOptions) {
     const [description, setDescription] = useState("");
     const [seriesId, setSeriesId] = useState<string | null>(options?.initialSeriesId || null);
     const [episodeNumber, setEpisodeNumber] = useState<number | null>(null);
+    const [episodeNumbers, setEpisodeNumbers] = useState<number[]>([]);
+    const [episodeConflict, setEpisodeConflict] = useState(false);
+    const [isCheckingEpisode, setIsCheckingEpisode] = useState(false);
+    const [hasCustomEpisode, setHasCustomEpisode] = useState(false);
+    const [suggestedEpisodeNumber, setSuggestedEpisodeNumber] = useState<number | null>(null);
     const [ttsModel, setTtsModel] = useState("volcengine");
     const [imageGenModel, setImageGenModel] = useState("doubao");
     const [representationType, setRepresentationType] = useState<RepresentationType>("comic");
@@ -69,14 +74,23 @@ export function useNewProjectForm(options?: UseNewProjectFormOptions) {
         return `${seriesName} · ${episodeLabel}`;
     }, []);
 
+    const buildNextEpisodeNumber = useCallback((existing: number[]) => {
+        const used = new Set(existing.filter((value) => Number.isFinite(value)));
+        let next = 1;
+        while (used.has(next)) {
+            next += 1;
+        }
+        return next;
+    }, []);
+
     const handleSeriesChange = useCallback((newSeriesId: string | null) => {
         setSeriesId(newSeriesId);
         // Auto-suggest episode number based on series project count
         if (newSeriesId) {
             const series = seriesList.find(s => s.id === newSeriesId);
             if (series) {
-                // We could fetch project count here, but for now just set to null
-                setEpisodeNumber(1);
+                setEpisodeNumber(null);
+                setHasCustomEpisode(false);
                 if (series.representationType) {
                     setRepresentationType(series.representationType);
                 }
@@ -93,19 +107,69 @@ export function useNewProjectForm(options?: UseNewProjectFormOptions) {
                     setImageGenModel(series.imageGenModel);
                 }
                 if (!hasCustomName) {
-                    const autoName = buildAutoName(series.name, 1);
+                    const autoName = buildAutoName(series.name, null);
                     setName(autoName);
                     setLastAutoName(autoName);
                 }
             }
         } else {
             setEpisodeNumber(null);
+            setEpisodeNumbers([]);
+            setEpisodeConflict(false);
+            setHasCustomEpisode(false);
+            setSuggestedEpisodeNumber(null);
             if (!hasCustomName) {
                 setName("");
                 setLastAutoName(null);
             }
         }
     }, [seriesList, buildAutoName, hasCustomName]);
+
+    const handleEpisodeNumberChange = useCallback((value: number | null) => {
+        setEpisodeNumber(value);
+        setHasCustomEpisode(true);
+    }, []);
+
+    useEffect(() => {
+        if (!seriesId) return;
+        let isActive = true;
+        const fetchSeriesDetail = async () => {
+            setIsCheckingEpisode(true);
+            try {
+                const response = await fetch(`/api/series/${seriesId}`);
+                if (!response.ok) return;
+                const data = await response.json();
+                if (!isActive) return;
+                const numbers = (data.projects || [])
+                    .map((project: { episodeNumber?: number | null }) => project.episodeNumber)
+                    .filter((value: number | null) => typeof value === "number") as number[];
+                setEpisodeNumbers(numbers);
+                if (!hasCustomEpisode) {
+                    const nextEpisode = buildNextEpisodeNumber(numbers);
+                    setSuggestedEpisodeNumber(nextEpisode);
+                    setEpisodeNumber(nextEpisode);
+                } else {
+                    setSuggestedEpisodeNumber(buildNextEpisodeNumber(numbers));
+                }
+            } finally {
+                if (isActive) {
+                    setIsCheckingEpisode(false);
+                }
+            }
+        };
+        fetchSeriesDetail();
+        return () => {
+            isActive = false;
+        };
+    }, [seriesId, hasCustomEpisode, buildNextEpisodeNumber]);
+
+    useEffect(() => {
+        if (!seriesId || !episodeNumber) {
+            setEpisodeConflict(false);
+            return;
+        }
+        setEpisodeConflict(episodeNumbers.includes(episodeNumber));
+    }, [episodeNumbers, episodeNumber, seriesId]);
 
     const handleNameChange = useCallback((value: string) => {
         setName(value);
@@ -197,7 +261,10 @@ export function useNewProjectForm(options?: UseNewProjectFormOptions) {
         seriesId,
         setSeriesId: handleSeriesChange,
         episodeNumber,
-        setEpisodeNumber,
+        setEpisodeNumber: handleEpisodeNumberChange,
+        episodeConflict,
+        isCheckingEpisode,
+        suggestedEpisodeNumber,
 
         // Form values
         name,

@@ -1,5 +1,5 @@
 import { Lock, Cog } from "lucide-react";
-import { CompactSelect, SwitchRow, Separator } from "@/components/ui";
+import { CompactSelect, SwitchRow } from "@/components/ui";
 
 // Re-using constants from the main page or defining them here. 
 // Ideally these should be in constants.ts
@@ -38,7 +38,7 @@ interface SeriesProductionRulesProps {
         lockImageResolution: boolean;
         lockHighFidelityMode: boolean;
     };
-    updateField: (key: string, value: any) => void;
+    updateField: (key: string, value: unknown) => void;
 }
 
 export function SeriesProductionRules({ formState, updateField }: SeriesProductionRulesProps) {

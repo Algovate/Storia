@@ -75,17 +75,14 @@ export function useStoryEditor({ projectId, initialText = "", onParseSuccess }: 
             // Handle Async Task
             if (res.status === 202 && data.taskId) {
                 const payload = await waitForTask(data.taskId);
-                if (payload.metadata && (payload.metadata as any).result) {
+                const metadata = payload.metadata as { result?: ParseSuccessData; story?: unknown };
+
+                if (metadata && metadata.result) {
                     // Extract result (which matches the old sync response structure)
-                    // Note: handleStoryParsingTask puts the result object in metadata
-                    // but wait! handleStoryParsingTask put result in metadata but we emitted it as metadata too.
-                    // Let's check handleStoryParsingTask:
-                    // emitTaskComplete({ ..., metadata: completionResult })
-                    // So payload.metadata IS cancellationResult.
-                    resultData = payload.metadata;
-                } else if (payload.metadata && (payload.metadata as any).story) {
+                    resultData = metadata.result;
+                } else if (metadata && metadata.story) {
                     // Maybe we emitted it directly?
-                    resultData = payload.metadata;
+                    resultData = metadata as unknown as ParseSuccessData;
                 } else {
                     // Fallback or error?
                     // If polling returns DB record, metadata is string.
@@ -165,8 +162,10 @@ export function useStoryEditor({ projectId, initialText = "", onParseSuccess }: 
                 }
 
                 // meta should contain 'result' field (text)
-                if (meta && (meta as any).result) {
-                    resultText = (meta as any).result;
+                interface StoryTaskMetadata { result?: string; story?: unknown; }
+                const metaResult = meta as StoryTaskMetadata;
+                if (metaResult && metaResult.result) {
+                    resultText = metaResult.result;
                 }
             }
 

@@ -117,7 +117,7 @@ export async function generateFromSoundDesignSpec(
     }
 
     const suno = new SunoAdapter(apiKey);
-    const projectStyle = extractProjectAudioStyle(panel.project as any);
+    const projectStyle = extractProjectAudioStyle(panel.project as Project);
     const sceneMood = panel.scene?.mood || null;
     const tasks: GenerationTask[] = [];
 
