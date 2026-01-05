@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Button, Input } from "@/components/ui";
 import { REPRESENTATION_TYPES, STYLE_PRESET_CATALOG, type RepresentationType } from "@/lib/styleProfiles";
-import { Sparkles, Loader2, AlertCircle, ArrowLeft, Clock, Volume2, Image, Wand2, Palette, Film } from "lucide-react";
+import { Sparkles, Loader2, AlertCircle, ArrowLeft, Clock, Volume2, Image, Wand2, Palette, Film, Layers, ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 import { useNewProjectForm } from "@/hooks/useNewProjectForm";
@@ -18,6 +18,12 @@ export default function NewProjectPage() {
         setName,
         description,
         setDescription,
+        seriesList,
+        isLoadingSeries,
+        seriesId,
+        setSeriesId,
+        episodeNumber,
+        setEpisodeNumber,
         ttsModel,
         setTtsModel,
         imageGenModel,
@@ -111,6 +117,58 @@ export default function NewProjectPage() {
                                         className="w-full p-4 rounded-xl border border-border/50 bg-background/50 text-sm focus:bg-background focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all resize-none"
                                     />
                                 </div>
+                            </div>
+                        </section>
+
+                        {/* Series Linking Section */}
+                        <section className="space-y-6">
+                            <div className="flex items-center gap-2">
+                                <Layers className="h-4 w-4 text-primary" />
+                                <h2 className="text-sm font-semibold tracking-wide">系列关联</h2>
+                                <span className="text-xs text-muted-foreground">(可选)</span>
+                            </div>
+
+                            <div className="p-6 rounded-2xl bg-card/50 backdrop-blur-sm border border-border/50 shadow-lg shadow-black/5 space-y-5">
+                                <div className="space-y-2">
+                                    <label className="text-sm font-medium">所属系列</label>
+                                    <p className="text-xs text-muted-foreground mb-3">
+                                        关联系列后，项目会继承系列的风格设置和角色模板
+                                    </p>
+                                    <div className="relative">
+                                        <select
+                                            value={seriesId || ""}
+                                            onChange={(e) => setSeriesId(e.target.value || null)}
+                                            disabled={isLoading || isLoadingSeries}
+                                            className="w-full h-12 px-4 pr-10 rounded-xl border border-border/50 bg-background/50 text-sm focus:bg-background focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all appearance-none cursor-pointer"
+                                        >
+                                            <option value="">不关联系列（独立项目）</option>
+                                            {seriesList.map((series) => (
+                                                <option key={series.id} value={series.id}>
+                                                    {series.name}
+                                                </option>
+                                            ))}
+                                        </select>
+                                        <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
+                                    </div>
+                                </div>
+
+                                {seriesId && (
+                                    <div className="space-y-2 animate-in fade-in-0 slide-in-from-top-2">
+                                        <label className="text-sm font-medium">剧集编号</label>
+                                        <Input
+                                            type="number"
+                                            min={1}
+                                            value={episodeNumber || ""}
+                                            onChange={(e) => setEpisodeNumber(e.target.value ? parseInt(e.target.value) : null)}
+                                            placeholder="如：1"
+                                            disabled={isLoading}
+                                            className="h-11 w-32 rounded-xl border-border/50 bg-background/50 focus:bg-background"
+                                        />
+                                        <p className="text-xs text-muted-foreground">
+                                            创建后会自动同步系列的角色和设置
+                                        </p>
+                                    </div>
+                                )}
                             </div>
                         </section>
 

@@ -12,16 +12,19 @@ export const dynamic = "force-dynamic";
 
 export default async function DashboardPage() {
     const { projects, series, stats, latestProjectId } = await fetchDashboardData();
+    const hasProjects = projects.length > 0;
 
     return (
         <DashboardToastProvider>
-            <div className="min-h-screen bg-background">
+            <div className="relative min-h-screen bg-gradient-to-b from-background via-background to-background">
+                <div className="pointer-events-none absolute inset-x-0 top-0 h-[320px] bg-gradient-to-b from-primary/10 via-background/40 to-transparent" />
+
                 <Header showNewProject={true} />
 
-                <main className="py-6 md:py-8">
-                    <PageContainer>
+                <main className="relative py-8 md:py-10">
+                    <PageContainer maxWidth="6xl" className="relative space-y-10">
                         {/* Welcome Hero with Stats */}
-                        <div className="mb-6 animate-in">
+                        <div className="animate-in">
                             <WelcomeHero
                                 totalProjects={stats.totalProjects}
                                 inProgressCount={stats.inProgressCount}
@@ -31,26 +34,60 @@ export default async function DashboardPage() {
                             />
                         </div>
 
-                        {/* Quick Actions */}
-                        {projects.length > 0 && (
-                            <div className="mb-8">
-                                <QuickActions latestProjectId={latestProjectId} />
-                            </div>
-                        )}
+                        {/* Quick Actions + Insights */}
+                        <div className="grid gap-6 lg:grid-cols-[1.6fr,1fr]">
+                            <QuickActions latestProjectId={latestProjectId} />
+                            <DashboardInsights stats={stats} seriesCount={series.length} />
+                        </div>
 
                         {/* Projects Section */}
-                        <div className="mb-8">
-                            {projects.length === 0 ? (
-                                <EmptyProjectsState />
+                        <section className="space-y-4">
+                            <div className="flex items-center justify-between gap-3">
+                                <div>
+                                    <p className="text-[11px] uppercase tracking-[0.08em] text-muted-foreground">制作队列</p>
+                                    <h2 className="text-xl font-semibold">项目与剧集</h2>
+                                </div>
+                                {hasProjects && (
+                                    <Link href="/projects/new">
+                                        <Button
+                                            variant="outline"
+                                            size="sm"
+                                            className="border-primary/40 text-primary hover:bg-primary/5"
+                                        >
+                                            <Plus className="mr-2 h-4 w-4" />
+                                            新建项目
+                                        </Button>
+                                    </Link>
+                                )}
+                            </div>
+
+                            {hasProjects ? (
+                                <Card className="glass-card border border-white/10 shadow-lg">
+                                    <CardContent className="p-0">
+                                        <div className="p-6">
+                                            <ProjectsList projects={projects} />
+                                        </div>
+                                    </CardContent>
+                                </Card>
                             ) : (
-                                <ProjectsList projects={projects} />
+                                <EmptyProjectsState />
                             )}
-                        </div>
+                        </section>
 
                         {/* Series Section */}
-                        <div id="series-section" className="scroll-mt-20">
-                            <SeriesListClient initialSeries={series} />
-                        </div>
+                        <section id="series-section" className="scroll-mt-24 space-y-4">
+                            <div className="flex items-center justify-between gap-3">
+                                <div>
+                                    <p className="text-[11px] uppercase tracking-[0.08em] text-muted-foreground">世界观</p>
+                                    <h2 className="text-xl font-semibold">系列与设定</h2>
+                                </div>
+                            </div>
+                            <Card className="glass-card border border-white/10 shadow-md">
+                                <CardContent className="p-4 md:p-5">
+                                    <SeriesListClient initialSeries={series} />
+                                </CardContent>
+                            </Card>
+                        </section>
                     </PageContainer>
                 </main>
             </div>
@@ -82,5 +119,94 @@ function EmptyProjectsState() {
                 </Link>
             </CardContent>
         </Card>
+    );
+}
+
+interface DashboardInsightsProps {
+    stats: {
+        totalProjects: number;
+        inProgressCount: number;
+        completedCount: number;
+        totalPanels: number;
+        totalCharacters: number;
+    };
+    seriesCount: number;
+}
+
+function DashboardInsights({ stats, seriesCount }: DashboardInsightsProps) {
+    const completionRate = stats.totalProjects > 0 ? Math.round((stats.completedCount / stats.totalProjects) * 100) : 0;
+    const activeRate = stats.totalProjects > 0 ? Math.round((stats.inProgressCount / stats.totalProjects) * 100) : 0;
+    const averagePanels = stats.totalProjects > 0 ? Math.round(stats.totalPanels / stats.totalProjects) : 0;
+    const averageCharacters = stats.totalProjects > 0 ? Math.round(stats.totalCharacters / stats.totalProjects) : 0;
+
+    return (
+        <Card className="h-full border border-white/10 bg-gradient-to-br from-primary/8 via-background to-background shadow-md">
+            <CardContent className="p-5 md:p-6">
+                <div className="flex items-start justify-between gap-3">
+                    <div>
+                        <p className="text-[11px] uppercase tracking-[0.08em] text-muted-foreground">Dashboard Pulse</p>
+                        <h3 className="text-lg font-semibold">制作健康度</h3>
+                        <p className="text-sm text-muted-foreground">完成率与资产覆盖的一眼概览</p>
+                    </div>
+                    <div className="rounded-full border border-primary/30 bg-primary/10 px-3 py-1 text-xs text-primary">
+                        {seriesCount} 个系列
+                    </div>
+                </div>
+
+                <div className="mt-6 space-y-3">
+                    <InsightRow
+                        label="完成率"
+                        value={`${completionRate}%`}
+                        helper={`${stats.completedCount} 个已完成`}
+                        progress={completionRate}
+                        accent="from-primary to-blue-500"
+                    />
+                    <InsightRow
+                        label="进行中"
+                        value={`${stats.inProgressCount} 个项目`}
+                        helper={`占比 ${activeRate}%`}
+                        progress={activeRate}
+                        accent="from-amber-400 to-orange-500"
+                    />
+                    <InsightRow
+                        label="资产覆盖"
+                        value={`${averageCharacters} 角色 / ${averagePanels} 分镜 / 项`}
+                        helper={`${stats.totalCharacters} 角色 · ${stats.totalPanels} 分镜`}
+                    />
+                </div>
+            </CardContent>
+        </Card>
+    );
+}
+
+interface InsightRowProps {
+    label: string;
+    value: string;
+    helper: string;
+    progress?: number;
+    accent?: string;
+}
+
+function InsightRow({ label, value, helper, progress, accent = "from-primary to-blue-500" }: InsightRowProps) {
+    const width = typeof progress === "number" ? Math.min(progress, 100) : 0;
+
+    return (
+        <div className="rounded-xl border border-white/10 bg-white/5 p-4">
+            <div className="flex items-center justify-between gap-3">
+                <div>
+                    <p className="text-[11px] uppercase tracking-[0.08em] text-muted-foreground">{label}</p>
+                    <p className="text-sm text-muted-foreground">{helper}</p>
+                </div>
+                <span className="text-base font-semibold text-foreground">{value}</span>
+            </div>
+            {typeof progress === "number" && (
+                <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-muted/40">
+                    <div
+                        className={`h-full rounded-full bg-gradient-to-r ${accent}`}
+                        style={{ width: `${width}%` }}
+                    />
+                </div>
+            )}
+        </div>
     );
 }

@@ -37,24 +37,41 @@ const defaultFormState: SettingsFormState = {
     audioDirectorAutoGenerateBgm: true,
 };
 
+interface Series {
+    id: string;
+    name: string;
+    description: string | null;
+}
+
 export function useProjectSettings(projectId: string) {
     const toast = useToast();
     const [isLoading, setIsLoading] = useState(true);
     const [isSaving, setIsSaving] = useState(false);
+    const [isSyncing, setIsSyncing] = useState(false);
     const [project, setProject] = useState<Project | null>(null);
+    const [seriesList, setSeriesList] = useState<Series[]>([]);
     const [formState, setFormState] = useState<SettingsFormState>(defaultFormState);
     const [originalValues, setOriginalValues] = useState<SettingsFormState>(defaultFormState);
 
     const hasChanges = JSON.stringify(formState) !== JSON.stringify(originalValues);
 
-    // Fetch project data
+    // Fetch project data and series list
     useEffect(() => {
-        async function fetchProject() {
+        async function fetchData() {
             try {
-                const res = await fetch(`/api/projects/${projectId}`);
-                if (!res.ok) throw new Error("Failed to fetch project");
-                const data = await res.json();
+                const [projectRes, seriesRes] = await Promise.all([
+                    fetch(`/api/projects/${projectId}`),
+                    fetch("/api/series"),
+                ]);
+
+                if (!projectRes.ok) throw new Error("Failed to fetch project");
+                const data = await projectRes.json();
                 setProject(data);
+
+                if (seriesRes.ok) {
+                    const seriesData = await seriesRes.json();
+                    setSeriesList(seriesData);
+                }
 
                 const values: SettingsFormState = {
                     aspectRatio: data.aspectRatio || "16:9",
@@ -81,7 +98,7 @@ export function useProjectSettings(projectId: string) {
                 setIsLoading(false);
             }
         }
-        fetchProject();
+        fetchData();
     }, [projectId, toast]);
 
     // Update a single field
@@ -91,6 +108,97 @@ export function useProjectSettings(projectId: string) {
     ) => {
         setFormState(prev => ({ ...prev, [field]: value }));
     }, []);
+
+    // Sync series assets
+    const syncSeries = useCallback(async () => {
+        if (!project?.seriesId) {
+            toast.error("项目未关联系列");
+            return null;
+        }
+
+        setIsSyncing(true);
+        try {
+            const res = await fetch(`/api/projects/${projectId}/sync-series`, {
+                method: "POST",
+            });
+
+            if (!res.ok) {
+                const data = await res.json();
+                throw new Error(data.message || "同步失败");
+            }
+
+            const result = await res.json();
+
+            // Refresh project data
+            const projectRes = await fetch(`/api/projects/${projectId}`);
+            if (projectRes.ok) {
+                const updatedProject = await projectRes.json();
+                setProject(updatedProject);
+
+                // Update form state with synced values
+                const values: SettingsFormState = {
+                    aspectRatio: updatedProject.aspectRatio || "16:9",
+                    videoModel: updatedProject.videoModel || "volcengine-seedance",
+                    ttsModel: updatedProject.ttsModel || "volcengine",
+                    representationType: updatedProject.representationType || "comic",
+                    stylePreset: updatedProject.stylePreset || null,
+                    styleDetail: updatedProject.styleDetail || "",
+                    globalNegativePrompt: updatedProject.globalNegativePrompt || "",
+                    narratorVoiceId: updatedProject.narratorVoiceConfig?.voiceId || "",
+                    enableModelAudio: updatedProject.videoGenerationConfig?.enableModelAudio ?? true,
+                    narrationPreference: ["auto", "low", "none"].includes(updatedProject.narrationPreference)
+                        ? updatedProject.narrationPreference : "auto",
+                    imageGenModel: updatedProject.imageGenModel || "gemini",
+                    skipConsistencyCheck: updatedProject.skipConsistencyCheck ?? true,
+                    audioDirectorAutoGenerateBgm: updatedProject.audioDirectorAutoGenerateBgm ?? true,
+                };
+                setFormState(values);
+                setOriginalValues(values);
+            }
+
+            const syncedCount = result.charactersCreated + result.charactersLinked;
+            const baselineCount = result.baselinesSynced?.length || 0;
+            toast.success(`同步完成：${syncedCount} 个角色，${baselineCount} 项设置`);
+
+            return result;
+        } catch (err) {
+            const msg = err instanceof Error ? err.message : "同步失败";
+            toast.error(msg);
+            return null;
+        } finally {
+            setIsSyncing(false);
+        }
+    }, [project?.seriesId, projectId, toast]);
+
+    // Link/unlink series
+    const updateSeriesLink = useCallback(async (seriesId: string | null, episodeNumber?: number) => {
+        setIsSaving(true);
+        try {
+            const res = await fetch(`/api/projects/${projectId}`, {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    seriesId: seriesId || null,
+                    episodeNumber: seriesId ? (episodeNumber || 1) : null,
+                }),
+            });
+
+            if (!res.ok) throw new Error("Failed to update series link");
+
+            const updated = await res.json();
+            setProject(updated);
+            toast.success(seriesId ? "已关联系列" : "已取消关联");
+
+            // Auto-sync if linking to a series
+            if (seriesId) {
+                await syncSeries();
+            }
+        } catch {
+            toast.error("更新系列关联失败");
+        } finally {
+            setIsSaving(false);
+        }
+    }, [projectId, toast, syncSeries]);
 
     // Save settings
     const save = useCallback(async () => {
@@ -140,12 +248,16 @@ export function useProjectSettings(projectId: string) {
 
     return {
         project,
+        seriesList,
         isLoading,
         isSaving,
+        isSyncing,
         hasChanges,
         formState,
         updateField,
         save,
         discard,
+        syncSeries,
+        updateSeriesLink,
     };
 }

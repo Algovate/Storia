@@ -7,6 +7,7 @@ interface StatPillProps {
     value: number;
     icon: LucideIcon;
     color?: string;
+    background?: string;
     animationDelay?: number;
 }
 
@@ -18,16 +19,27 @@ export function StatPill({
     value,
     icon: Icon,
     color = "text-primary",
+    background,
     animationDelay = 0,
 }: StatPillProps) {
     return (
         <div
-            className="flex items-center gap-2 px-3 py-1.5 md:px-4 md:py-2 rounded-full bg-background/60 backdrop-blur-sm border border-border/50 animate-in-up"
+            className="group relative overflow-hidden rounded-2xl border border-white/10 bg-white/5 p-4 shadow-sm backdrop-blur-sm animate-in-up"
             style={{ animationDelay: `${animationDelay}ms` }}
         >
-            <Icon className={`h-4 w-4 ${color}`} />
-            <span className="font-semibold text-sm">{value}</span>
-            <span className="text-muted-foreground text-xs">{label}</span>
+            {background && (
+                <div className={`absolute inset-0 opacity-70 bg-gradient-to-br ${background}`} />
+            )}
+
+            <div className="relative flex items-start justify-between gap-3">
+                <div className="h-10 w-10 rounded-xl bg-background/70 border border-white/10 flex items-center justify-center shadow-sm">
+                    <Icon className={`h-5 w-5 ${color}`} />
+                </div>
+                <div className="flex flex-col items-end">
+                    <span className="text-lg font-semibold leading-tight">{value}</span>
+                    <span className="text-xs text-muted-foreground">{label}</span>
+                </div>
+            </div>
         </div>
     );
 }

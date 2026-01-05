@@ -54,6 +54,10 @@ export default function SeriesPage({ params }: SeriesPageProps) {
     const [activeTab, setActiveTab] = useState("visual");
     const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
     const [isDeleting, setIsDeleting] = useState(false);
+    const [isAddingCharacter, setIsAddingCharacter] = useState(false);
+    const [isAddingLocation, setIsAddingLocation] = useState(false);
+    const [newCharacterName, setNewCharacterName] = useState("");
+    const [newLocationName, setNewLocationName] = useState("");
 
     // Form state
     const [formState, setFormState] = useState({
@@ -211,6 +215,63 @@ export default function SeriesPage({ params }: SeriesPageProps) {
         } finally {
             setIsDeleting(false);
             setIsDeleteDialogOpen(false);
+        }
+    }
+
+    async function handleAddCharacter() {
+        if (!newCharacterName.trim()) return;
+        setIsAddingCharacter(true);
+        try {
+            const res = await fetch(`/api/series/${seriesId}/characters`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    name: newCharacterName.trim(),
+                    appearance: "待补充",
+                    clothing: "待补充",
+                    colors: "#000000",
+                }),
+            });
+            if (!res.ok) throw new Error("Failed to add character");
+            toast.success(`角色 "${newCharacterName}" 已添加`);
+            setNewCharacterName("");
+            // Refresh series data
+            const seriesRes = await fetch(`/api/series/${seriesId}`);
+            if (seriesRes.ok) {
+                const data = await seriesRes.json();
+                setSeries(data);
+            }
+        } catch {
+            toast.error("添加角色失败");
+        } finally {
+            setIsAddingCharacter(false);
+        }
+    }
+
+    async function handleAddLocation() {
+        if (!newLocationName.trim()) return;
+        setIsAddingLocation(true);
+        try {
+            const res = await fetch(`/api/series/${seriesId}/locations`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    name: newLocationName.trim(),
+                }),
+            });
+            if (!res.ok) throw new Error("Failed to add location");
+            toast.success(`场景 "${newLocationName}" 已添加`);
+            setNewLocationName("");
+            // Refresh series data
+            const seriesRes = await fetch(`/api/series/${seriesId}`);
+            if (seriesRes.ok) {
+                const data = await seriesRes.json();
+                setSeries(data);
+            }
+        } catch {
+            toast.error("添加场景失败");
+        } finally {
+            setIsAddingLocation(false);
         }
     }
 
@@ -459,12 +520,24 @@ export default function SeriesPage({ params }: SeriesPageProps) {
                                             <Users className="h-4 w-4 text-muted-foreground" />
                                             <h3 className="text-sm font-medium">系列角色 ({characters.length})</h3>
                                         </div>
-                                        <Link href={`/api/series/${seriesId}/characters`}>
-                                            <Button variant="outline" size="sm">
-                                                <Plus className="h-3.5 w-3.5 mr-1" />
-                                                添加角色
+                                        <div className="flex gap-2">
+                                            <input
+                                                type="text"
+                                                placeholder="输入角色名称..."
+                                                value={newCharacterName}
+                                                onChange={(e) => setNewCharacterName(e.target.value)}
+                                                onKeyDown={(e) => e.key === "Enter" && handleAddCharacter()}
+                                                className="flex-1 h-8 px-2 rounded border border-input bg-background text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                                            />
+                                            <Button
+                                                variant="outline"
+                                                size="sm"
+                                                onClick={handleAddCharacter}
+                                                disabled={isAddingCharacter || !newCharacterName.trim()}
+                                            >
+                                                {isAddingCharacter ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
                                             </Button>
-                                        </Link>
+                                        </div>
                                     </div>
                                     {characters.length === 0 ? (
                                         <p className="text-sm text-muted-foreground py-4 text-center">暂无角色</p>
@@ -497,12 +570,24 @@ export default function SeriesPage({ params }: SeriesPageProps) {
                                             <MapPin className="h-4 w-4 text-muted-foreground" />
                                             <h3 className="text-sm font-medium">系列场景 ({locations.length})</h3>
                                         </div>
-                                        <Link href={`/api/series/${seriesId}/locations`}>
-                                            <Button variant="outline" size="sm">
-                                                <Plus className="h-3.5 w-3.5 mr-1" />
-                                                添加场景
+                                        <div className="flex gap-2">
+                                            <input
+                                                type="text"
+                                                placeholder="输入场景名称..."
+                                                value={newLocationName}
+                                                onChange={(e) => setNewLocationName(e.target.value)}
+                                                onKeyDown={(e) => e.key === "Enter" && handleAddLocation()}
+                                                className="flex-1 h-8 px-2 rounded border border-input bg-background text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                                            />
+                                            <Button
+                                                variant="outline"
+                                                size="sm"
+                                                onClick={handleAddLocation}
+                                                disabled={isAddingLocation || !newLocationName.trim()}
+                                            >
+                                                {isAddingLocation ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
                                             </Button>
-                                        </Link>
+                                        </div>
                                     </div>
                                     {locations.length === 0 ? (
                                         <p className="text-sm text-muted-foreground py-4 text-center">暂无场景</p>

@@ -6,7 +6,7 @@ import { Button, useToast, ConfirmDialog, Tabs, TabsList, TabsTrigger, TabsConte
 import { ProjectHeader } from "@/components/project";
 import {
     Loader2, Save, Palette, Video, Cog, Monitor, Smartphone, Square,
-    Sparkles, Volume2, Mic, Play, ShieldCheck, ShieldOff, AlertTriangle
+    Sparkles, Volume2, Mic, Play, ShieldCheck, ShieldOff, AlertTriangle, Layers, RefreshCw, ChevronDown
 } from "lucide-react";
 import { ASPECT_RATIOS } from "@/lib/constants";
 import { REPRESENTATION_TYPES, STYLE_PRESET_CATALOG, getRepresentationTypeLabel, getStylePreset, type RepresentationType } from "@/lib/styleProfiles";
@@ -61,7 +61,7 @@ export default function SettingsPage({ params }: SettingsPageProps) {
     const router = useRouter();
     const toast = useToast();
 
-    const { project, isLoading, isSaving, hasChanges, formState, updateField, save, discard } = useProjectSettings(projectId);
+    const { project, seriesList, isLoading, isSaving, isSyncing, hasChanges, formState, updateField, save, discard, syncSeries, updateSeriesLink } = useProjectSettings(projectId);
 
     const [activeTab, setActiveTab] = useState("image");
     const [isResetDialogOpen, setIsResetDialogOpen] = useState(false);
@@ -362,6 +362,66 @@ export default function SettingsPage({ params }: SettingsPageProps) {
                                             <span className="font-medium">{value}</span>
                                         </div>
                                     ))}
+                                </div>
+                            </div>
+
+                            {/* Series Section */}
+                            <div className="p-4 rounded-xl bg-card/50 border space-y-4">
+                                <div className="flex items-center gap-2 mb-3">
+                                    <Layers className="h-4 w-4 text-primary" />
+                                    <h3 className="text-xs font-medium text-muted-foreground uppercase tracking-wide">系列关联</h3>
+                                </div>
+
+                                <div className="space-y-3">
+                                    <div className="space-y-1.5">
+                                        <label className="text-xs font-medium text-muted-foreground">所属系列</label>
+                                        <div className="relative">
+                                            <select
+                                                value={project?.seriesId || ""}
+                                                onChange={(e) => updateSeriesLink(e.target.value || null)}
+                                                disabled={isSaving}
+                                                className="w-full h-10 px-3 pr-8 rounded-lg border border-input bg-background text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all appearance-none cursor-pointer"
+                                            >
+                                                <option value="">不关联系列（独立项目）</option>
+                                                {seriesList.map((series) => (
+                                                    <option key={series.id} value={series.id}>
+                                                        {series.name}
+                                                    </option>
+                                                ))}
+                                            </select>
+                                            <ChevronDown className="absolute right-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
+                                        </div>
+                                    </div>
+
+                                    {project?.seriesId && (
+                                        <div className="space-y-3 pt-2">
+                                            <div className="flex items-center justify-between p-3 rounded-lg bg-primary/5 border border-primary/20">
+                                                <div>
+                                                    <p className="text-sm font-medium">已关联：{seriesList.find(s => s.id === project.seriesId)?.name}</p>
+                                                    <p className="text-xs text-muted-foreground mt-0.5">
+                                                        剧集 #{project.episodeNumber || 1}
+                                                    </p>
+                                                </div>
+                                                <Button
+                                                    variant="outline"
+                                                    size="sm"
+                                                    onClick={syncSeries}
+                                                    disabled={isSyncing}
+                                                    className="gap-1.5"
+                                                >
+                                                    {isSyncing ? (
+                                                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                                    ) : (
+                                                        <RefreshCw className="h-3.5 w-3.5" />
+                                                    )}
+                                                    同步系列
+                                                </Button>
+                                            </div>
+                                            <p className="text-[10px] text-muted-foreground">
+                                                同步会从系列导入角色模板和基线设置（仅填充空字段）
+                                            </p>
+                                        </div>
+                                    )}
                                 </div>
                             </div>
 

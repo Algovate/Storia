@@ -1,14 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { Play, Plus, Layers } from "lucide-react";
+import { Play, Plus, Layers, ArrowUpRight } from "lucide-react";
+import type { ElementType } from "react";
 
 interface QuickAction {
     label: string;
     description: string;
-    icon: React.ElementType;
+    icon: ElementType;
     href: string;
     gradient: string;
+    tag: string;
 }
 
 interface QuickActionsProps {
@@ -19,53 +21,71 @@ export function QuickActions({ latestProjectId }: QuickActionsProps) {
     const actions: QuickAction[] = [
         {
             label: "继续创作",
-            description: latestProjectId ? "回到最近的项目" : "开始新项目",
+            description: latestProjectId ? "快速拾起最近的分镜迭代" : "用一个新项目启动灵感",
             icon: Play,
             href: latestProjectId ? `/projects/${latestProjectId}?redirect=true` : "/projects/new",
-            gradient: "from-green-500/20 to-emerald-500/20",
+            gradient: "from-emerald-400/20 via-emerald-500/10 to-emerald-500/5",
+            tag: "优先",
         },
         {
             label: "创建新项目",
-            description: "开始新的漫画故事",
+            description: "立刻规划一条全新的故事线和镜头语法",
             icon: Plus,
             href: "/projects/new",
-            gradient: "from-primary/20 to-blue-500/20",
+            gradient: "from-primary/20 via-blue-500/10 to-blue-500/5",
+            tag: "新建",
         },
         {
             label: "浏览系列",
-            description: "管理您的系列作品",
+            description: "在系列层面统一角色、场景和风格设置",
             icon: Layers,
             href: "#series-section",
-            gradient: "from-purple-500/20 to-pink-500/20",
+            gradient: "from-purple-500/20 via-fuchsia-500/10 to-pink-500/5",
+            tag: "基线",
         },
     ];
 
     return (
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 h-full">
             {actions.map((action, index) => (
                 <Link
                     key={action.label}
                     href={action.href}
-                    className="group relative animate-in-up"
-                    style={{ animationDelay: `${(index + 1) * 100}ms` }}
+                    className="group relative h-full overflow-hidden rounded-2xl border border-white/10 bg-background/70 p-5 shadow-sm backdrop-blur animate-in-up transition-all hover:-translate-y-1"
+                    style={{ animationDelay: `${(index + 1) * 120}ms` }}
                 >
-                    <div className={`quick-action-card glass-card rounded-xl p-4 md:p-5 h-full bg-gradient-to-br ${action.gradient}`}>
-                        {/* Icon */}
-                        <div className="h-10 w-10 rounded-lg gradient-primary flex items-center justify-center mb-3 group-hover:glow-sm transition-shadow">
-                            <action.icon className="h-5 w-5 text-white" />
+                    <div className={`absolute inset-0 bg-gradient-to-br ${action.gradient} opacity-90`} />
+                    <div className="absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-white/10 via-white/0 to-transparent" />
+
+                    <div className="relative flex h-full flex-col gap-4">
+                        <div className="flex items-start justify-between gap-3">
+                            <div className="flex items-center gap-3">
+                                <div className="h-11 w-11 rounded-xl bg-white/10 border border-white/10 flex items-center justify-center shadow-sm">
+                                    <action.icon className="h-5 w-5 text-white" />
+                                </div>
+                                <div>
+                                    <p className="text-[11px] uppercase tracking-[0.08em] text-muted-foreground">{action.tag}</p>
+                                    <h3 className="text-base md:text-lg font-semibold text-foreground">{action.label}</h3>
+                                </div>
+                            </div>
+                            <div className="h-9 w-9 rounded-full bg-white/10 border border-white/10 flex items-center justify-center text-primary transition-transform group-hover:translate-x-1">
+                                <ArrowUpRight className="h-4 w-4" />
+                            </div>
                         </div>
 
-                        {/* Text */}
-                        <h3 className="font-semibold text-sm md:text-base mb-1 group-hover:text-primary transition-colors">
-                            {action.label}
-                        </h3>
-                        <p className="text-muted-foreground text-xs md:text-sm">
+                        <p className="text-sm text-muted-foreground leading-relaxed">
                             {action.description}
                         </p>
 
-                        {/* Hover indicator */}
-                        <div className="absolute top-4 right-4 opacity-0 group-hover:opacity-100 transition-opacity">
-                            <div className="h-2 w-2 rounded-full bg-primary animate-pulse-slow" />
+                        <div className="mt-auto flex items-center justify-between text-xs text-muted-foreground">
+                            <span className="inline-flex items-center gap-2">
+                                <span className="h-2 w-2 rounded-full bg-primary animate-pulse-slow" />
+                                快速跳转
+                            </span>
+                            <span className="inline-flex items-center gap-1 text-primary">
+                                前往
+                                <ArrowUpRight className="h-4 w-4" />
+                            </span>
                         </div>
                     </div>
                 </Link>
