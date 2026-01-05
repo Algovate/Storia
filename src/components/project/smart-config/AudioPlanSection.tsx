@@ -134,7 +134,7 @@ export function AudioPlanSection({
                             const startOrder = startPanel?.order;
                             const endOrder = panelMap.get(segment.endPanelId)?.order;
                             const rangeLabel = Number.isFinite(startOrder) && Number.isFinite(endOrder)
-                                ? `#${startOrder} - #${endOrder}`
+                                ? `#${startOrder! + 1} - #${endOrder! + 1}`
                                 : "分镜范围未知";
 
                             // Check if there's a generated track
