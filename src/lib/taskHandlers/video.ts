@@ -212,6 +212,158 @@ async function handleVideoCompletion(
 /**
  * Handle chain processing for multi-segment video generation
  */
+/**
+ * Helper: Finalize chain by stitching all segments
+ */
+async function finalizeChain(
+    task: VideoTaskContext,
+    chain: {
+        segmentUrls: string[];
+        totalSegments: number;
+    }
+): Promise<{ status: string; resultUrl: string | null; error: string | null; updated: boolean }> {
+    // === FINALIZE CHAIN ===
+    // Stitch segments
+    console.log(`[ChainProcessing] Task ${task.id}: All segments completed (${chain.segmentUrls.length}/${chain.totalSegments}). Starting stitch...`);
+    console.log(`[ChainProcessing] Task ${task.id}: Segment URLs:`, chain.segmentUrls);
+
+    if (chain.segmentUrls.length !== chain.totalSegments) {
+        const errorMsg = `Segment count mismatch: expected ${chain.totalSegments} segments, but only have ${chain.segmentUrls.length}`;
+        console.error(`[ChainProcessing] Task ${task.id}: ${errorMsg}`);
+        return { status: "FAILED", resultUrl: null, error: errorMsg, updated: true };
+    }
+
+    const stitchName = `stitched_${task.id}.mp4`;
+    try {
+        const stitchedUrl = await stitchVideos(chain.segmentUrls, stitchName, 'generated_videos');
+        console.log(`[ChainProcessing] Task ${task.id}: Successfully stitched ${chain.segmentUrls.length} segments into: ${stitchedUrl}`);
+        return { status: "SUCCEEDED", resultUrl: stitchedUrl, error: null, updated: true };
+    } catch (stitchErr) {
+        const errorMsg = "Stitching failed: " + (stitchErr instanceof Error ? stitchErr.message : String(stitchErr));
+        console.error(`[ChainProcessing] Task ${task.id}: ${errorMsg}`, stitchErr);
+        return { status: "FAILED", resultUrl: null, error: errorMsg, updated: true };
+    }
+}
+
+/**
+ * Helper: Process next segment in chain
+ */
+async function processNextChainSegment(
+    task: VideoTaskContext,
+    projectId: string,
+    currentResultUrl: string,
+    adapter: VideoAdapter,
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    metadata: any,
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    chain: any
+): Promise<{ status: string; resultUrl: string | null; error: string | null; updated: boolean }> {
+    console.log(`[ChainProcessing] Task ${task.id}: More segments needed (${chain.currentSegment} < ${chain.totalSegments}), preparing next segment...`);
+
+    // 1. Extract Last Frame from current segment to use as start for next
+    const frameName = `frame_${task.id}_${chain.currentSegment}.png`;
+    console.log(`[ChainProcessing] Task ${task.id}: Extracting last frame from segment ${chain.currentSegment} for next segment...`);
+
+    let startImageUrl: string;
+    try {
+        startImageUrl = await extractFrame(currentResultUrl, 'last', frameName, 'temp_frames');
+        console.log(`[ChainProcessing] Task ${task.id}: Extracted frame: ${startImageUrl}`);
+    } catch (frameErr) {
+        const errorMsg = `Failed to extract frame: ${frameErr instanceof Error ? frameErr.message : String(frameErr)}`;
+        console.error(`[ChainProcessing] Task ${task.id}: ${errorMsg}`);
+        return { status: "FAILED", resultUrl: null, error: errorMsg, updated: true };
+    }
+
+    // Wait for file system / server to propagation (avoid 404)
+    await new Promise(resolve => setTimeout(resolve, CHAIN_FILE_SYNC_DELAY_MS));
+
+    // 2. Fetch Panel Data to build next spec
+    if (!task.panelId) {
+        const errorMsg = "Panel ID missing for chain segment generation";
+        console.error(`[ChainProcessing] Task ${task.id}: ${errorMsg}`);
+        return { status: "FAILED", resultUrl: null, error: errorMsg, updated: true };
+    }
+
+    const panel = await prisma.panel.findUnique({
+        where: { id: task.panelId },
+        include: { scene: true }
+    });
+
+    if (!panel) {
+        const errorMsg = `Panel ${task.panelId} not found for chain segment generation`;
+        console.error(`[ChainProcessing] Task ${task.id}: ${errorMsg}`);
+        return { status: "FAILED", resultUrl: null, error: errorMsg, updated: true };
+    }
+
+    // 3. Generate Shot Spec for Next Segment (using helper)
+    let nextSpec;
+    try {
+        nextSpec = await prepareNextChainedSegment(
+            panel,
+            chain,
+            startImageUrl,
+            task.model || 'volcengine-seedance',
+            // Pass Scene Context if available
+            panel.scene ? { description: panel.scene.description || undefined } : undefined
+        );
+        console.log(`[ChainProcessing] Task ${task.id}: Generated shot spec for segment ${chain.currentSegment + 1}, duration: ${nextSpec.parameters?.duration}s`);
+    } catch (specError) {
+        const errorMsg = `Failed to prepare next segment spec: ${specError instanceof Error ? specError.message : String(specError)}`;
+        console.error(`[ChainProcessing] Task ${task.id}: ${errorMsg}`, specError);
+        return { status: "FAILED", resultUrl: null, error: errorMsg, updated: true };
+    }
+
+    // 4. Submit Next Segment Generation
+    console.log(`[ChainProcessing] Task ${task.id}: Submitting next segment generation (segment ${chain.currentSegment + 1}/${chain.totalSegments})...`);
+    let nextGen;
+    try {
+        nextGen = await adapter.generate(nextSpec);
+    } catch (genError) {
+        const errorMsg = `Failed to submit next segment generation: ${genError instanceof Error ? genError.message : String(genError)}`;
+        console.error(`[ChainProcessing] Task ${task.id}: ${errorMsg}`, genError);
+        return { status: "FAILED", resultUrl: null, error: errorMsg, updated: true };
+    }
+
+    if (nextGen.success && nextGen.taskId) {
+        console.log(`[ChainProcessing] Task ${task.id}: Next segment task submitted successfully: ${nextGen.taskId}`);
+        // UPDATE TASK TO CONTINUE RUNNING
+        chain.currentSegment += 1;
+
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        await prisma.asyncTask.update({
+            where: { id: task.id },
+            data: {
+                externalId: nextGen.taskId, // Point to new job
+                status: "RUNNING", // Keep running
+                metadata: JSON.stringify({
+                    ...metadata,
+                    chain: chain, // Explicitly save updated chain state
+                    createdAt: Date.now(),
+                }), // Save updated chain state and reset timeout baseline
+                error: null, // Clear any previous errors
+            }
+        });
+
+        // Notify user of progress via socket
+        emitTaskUpdate({
+            taskId: task.id,
+            projectId,
+            panelId: task.panelId,
+            status: "RUNNING",
+            progress: Math.floor((chain.currentSegment / chain.totalSegments) * 100),
+        });
+
+        return { status: "CHAIN_CONTINUE", resultUrl: null, error: null, updated: true };
+    } else {
+        const errorMsg = `Chain generation failed for segment ${chain.currentSegment + 1}: ${nextGen.error || "Unknown error"}`;
+        console.error(`[ChainProcessing] Task ${task.id}: ${errorMsg}`);
+        return { status: "FAILED", resultUrl: null, error: errorMsg, updated: true };
+    }
+}
+
+/**
+ * Handle chain processing for multi-segment video generation
+ */
 async function handleChainProcessing(
     task: VideoTaskContext,
     projectId: string,
@@ -230,97 +382,29 @@ async function handleChainProcessing(
 
         const chain = metadata.chain;
 
-        if (currentResultUrl) {
-            // Add to segments list
-            chain.segmentUrls.push(currentResultUrl);
+        console.log(`[ChainProcessing] Task ${task.id}: Processing segment ${chain.currentSegment}/${chain.totalSegments}, targetDuration: ${chain.targetDuration}s, segmentDuration: ${chain.segmentDuration}s`);
 
-            // Check if there are more segments
-            if (chain.currentSegment < chain.totalSegments) {
-                // 1. Extract Last Frame from current segment to use as start for next
-                const frameName = `frame_${task.id}_${chain.currentSegment}.png`;
-                const startImageUrl = await extractFrame(currentResultUrl, 'last', frameName, 'temp_frames');
-
-                // Wait for file system / server to propagation (avoid 404)
-                await new Promise(resolve => setTimeout(resolve, CHAIN_FILE_SYNC_DELAY_MS));
-
-                // 2. Fetch Panel Data to build next spec
-                // 2. Fetch Panel Data to build next spec
-                if (!task.panelId) {
-                    return { status: "FAILED", resultUrl: null, error: "Panel ID missing for chain", updated: true };
-                }
-
-                const panel = await prisma.panel.findUnique({
-                    where: { id: task.panelId },
-                    include: { scene: true }
-                });
-
-                if (panel) {
-                    // 3. Generate Shot Spec for Next Segment (using helper)
-                    const nextSpec = await prepareNextChainedSegment(
-                        panel,
-                        chain,
-                        startImageUrl,
-                        task.model || 'volcengine-seedance',
-                        // Pass Scene Context if available
-                        panel.scene ? { description: panel.scene.description || undefined } : undefined
-                    );
-
-                    // 4. Submit Next Segment Generation
-                    const nextGen = await adapter.generate(nextSpec);
-
-                    if (nextGen.success && nextGen.taskId) {
-                        // UPDATE TASK TO CONTINUE RUNNING
-                        chain.currentSegment += 1;
-
-                        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                        await prisma.asyncTask.update({
-                            where: { id: task.id },
-                            data: {
-                                externalId: nextGen.taskId, // Point to new job
-                                status: "RUNNING", // Keep running
-                                metadata: JSON.stringify({
-                                    ...metadata,
-                                    createdAt: Date.now(),
-                                }), // Save updated chain state and reset timeout baseline
-                                error: null, // Clear any previous errors
-                            }
-                        });
-
-                        // Notify user of progress via socket
-                        emitTaskUpdate({
-                            taskId: task.id,
-                            projectId,
-                            panelId: task.panelId,
-                            status: "RUNNING",
-                            progress: Math.floor((chain.currentSegment / chain.totalSegments) * 100),
-                        });
-
-                        return { status: "CHAIN_CONTINUE", resultUrl: null, error: null, updated: true };
-                    } else {
-                        return { status: "FAILED", resultUrl: null, error: "Chain generation failed: " + (nextGen.error || "Unknown error"), updated: true };
-                    }
-                } else {
-                    return { status: "FAILED", resultUrl: null, error: "Chain panel not found", updated: true };
-                }
-            } else {
-                // === FINALIZE CHAIN ===
-                // Stitch segments
-                const stitchName = `stitched_${task.id}.mp4`;
-                try {
-                    const stitchedUrl = await stitchVideos(chain.segmentUrls, stitchName, 'generated_videos');
-                    return { status: "SUCCEEDED", resultUrl: stitchedUrl, error: null, updated: true };
-                } catch (stitchErr) {
-                    console.error("Stitching failed:", stitchErr);
-                    return { status: "FAILED", resultUrl: null, error: "Stitching failed: " + (stitchErr instanceof Error ? stitchErr.message : String(stitchErr)), updated: true };
-                }
-            }
+        if (!currentResultUrl) {
+            const errorMsg = `No result URL provided for chain segment ${chain.currentSegment}`;
+            console.error(`[ChainProcessing] Task ${task.id}: ${errorMsg}`);
+            return { status: "FAILED", resultUrl: null, error: errorMsg, updated: true };
         }
 
-        return { status: "SUCCEEDED", resultUrl: currentResultUrl, error: null, updated: false };
+        // Add to segments list
+        chain.segmentUrls.push(currentResultUrl);
+        console.log(`[ChainProcessing] Task ${task.id}: Added segment ${chain.currentSegment} URL to chain. Total segments collected: ${chain.segmentUrls.length}`);
+
+        // Check if there are more segments
+        if (chain.currentSegment < chain.totalSegments) {
+            return await processNextChainSegment(task, projectId, currentResultUrl, adapter, metadata, chain);
+        } else {
+            return await finalizeChain(task, chain);
+        }
 
     } catch (e) {
-        console.error("Chain processing error:", e);
-        return { status: "FAILED", resultUrl: null, error: "Chain processing error", updated: true };
+        const errorMessage = e instanceof Error ? e.message : String(e);
+        console.error(`[ChainProcessing] Task ${task.id}: Chain processing error:`, errorMessage, e);
+        return { status: "FAILED", resultUrl: null, error: `Chain processing error: ${errorMessage}`, updated: true };
     }
 }
 
