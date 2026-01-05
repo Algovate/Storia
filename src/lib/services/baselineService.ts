@@ -1,0 +1,178 @@
+import prisma from "@/lib/db";
+
+// Production locks structure
+export interface ProductionLocks {
+    imageGenModel?: string;
+    videoModel?: string;
+    imageResolution?: string;
+    highFidelityMode?: boolean;
+    thresholds?: {
+        similarity?: number;
+        color?: number;
+        continuity?: number;
+    };
+    defaultAspectRatio?: string;
+}
+
+// QA checks structure
+export interface QAChecks {
+    mustCheck?: string[];  // e.g., ["color", "logo", "character"]
+    thresholds?: {
+        color?: number;
+        similarity?: number;
+        continuity?: number;
+    };
+}
+
+// Effective baseline combining project + series values
+export interface EffectiveBaseline {
+    // Visual
+    stylePreset: string | null;
+    styleDetail: string | null;
+    globalNegativePrompt: string | null;
+    colorPalette: unknown;
+    lightingStyle: string | null;
+    textureStyle: string | null;
+
+    // Audio
+    narratorVoiceConfig: unknown;
+    ttsModel: string | null;
+    dialogueRules: unknown;
+
+    // Production
+    imageGenModel: string | null;
+    videoModel: string | null;
+    imageResolution: string | null;
+    highFidelityMode: boolean;
+
+    // Content
+    propsConfig: unknown;
+    cameraLanguage: unknown;
+    terminology: unknown;
+    toneGuideline: string | null;
+
+    // QA
+    qaChecks: QAChecks | null;
+    productionLocks: ProductionLocks | null;
+}
+
+function parseJson<T>(raw: string | null | undefined): T | null {
+    if (!raw) return null;
+    try {
+        return JSON.parse(raw) as T;
+    } catch {
+        return null;
+    }
+}
+
+export class BaselineService {
+    /**
+     * Get effective baseline for a project by merging project values with series defaults.
+     * Priority: project value > series value > null
+     */
+    static async getEffectiveBaseline(projectId: string): Promise<EffectiveBaseline | null> {
+        const project = await prisma.project.findUnique({
+            where: { id: projectId },
+            include: { series: true },
+        });
+
+        if (!project) return null;
+
+        const series = project.series;
+
+        // Helper: use project value if non-null, otherwise series value
+        const pick = <T>(projectVal: T | null | undefined, seriesVal: T | null | undefined): T | null => {
+            return projectVal ?? seriesVal ?? null;
+        };
+
+        return {
+            // Visual
+            stylePreset: pick(project.stylePreset, series?.stylePreset),
+            styleDetail: pick(project.styleDetail, series?.styleDetail),
+            globalNegativePrompt: pick(project.globalNegativePrompt, series?.globalNegativePrompt),
+            colorPalette: parseJson(series?.colorPalette),
+            lightingStyle: series?.lightingStyle ?? null,
+            textureStyle: series?.textureStyle ?? null,
+
+            // Audio
+            narratorVoiceConfig: parseJson(pick(project.narratorVoiceConfig, series?.narratorVoiceConfig)),
+            ttsModel: pick(project.ttsModel, series?.ttsModel),
+            dialogueRules: parseJson(series?.dialogueRules),
+
+            // Production
+            imageGenModel: pick(project.imageGenModel, series?.imageGenModel),
+            videoModel: pick(project.videoModel, series?.videoModel),
+            imageResolution: pick(project.imageResolution, series?.imageResolution),
+            highFidelityMode: project.highFidelityMode || (series?.highFidelityMode ?? false),
+
+            // Content
+            propsConfig: parseJson(series?.propsConfig),
+            cameraLanguage: parseJson(series?.cameraLanguage),
+            terminology: parseJson(series?.terminology),
+            toneGuideline: series?.toneGuideline ?? null,
+
+            // QA
+            qaChecks: parseJson<QAChecks>(series?.qaChecks),
+            productionLocks: parseJson<ProductionLocks>(series?.productionLocks),
+        };
+    }
+
+    /**
+     * Check if a specific field is locked by series production locks.
+     */
+    static isFieldLocked(productionLocks: ProductionLocks | null, field: string): boolean {
+        if (!productionLocks) return false;
+
+        switch (field) {
+            case "imageGenModel":
+                return !!productionLocks.imageGenModel;
+            case "videoModel":
+                return !!productionLocks.videoModel;
+            case "imageResolution":
+                return !!productionLocks.imageResolution;
+            case "highFidelityMode":
+                return productionLocks.highFidelityMode !== undefined;
+            default:
+                return false;
+        }
+    }
+
+    /**
+     * Get locked fields list from production locks.
+     */
+    static getLockedFields(productionLocks: ProductionLocks | null): string[] {
+        if (!productionLocks) return [];
+
+        const locked: string[] = [];
+        if (productionLocks.imageGenModel) locked.push("imageGenModel");
+        if (productionLocks.videoModel) locked.push("videoModel");
+        if (productionLocks.imageResolution) locked.push("imageResolution");
+        if (productionLocks.highFidelityMode !== undefined) locked.push("highFidelityMode");
+
+        return locked;
+    }
+
+    /**
+     * Get QA threshold for a specific check type.
+     * Falls back to defaults if not specified.
+     */
+    static getQAThreshold(qaChecks: QAChecks | null, checkType: string): number {
+        const defaults: Record<string, number> = {
+            color: 0.8,
+            similarity: 0.7,
+            continuity: 0.6,
+        };
+
+        return qaChecks?.thresholds?.[checkType as keyof typeof qaChecks.thresholds]
+            ?? defaults[checkType]
+            ?? 0.7;
+    }
+
+    /**
+     * Check if a specific QA check is required.
+     */
+    static isQACheckRequired(qaChecks: QAChecks | null, checkType: string): boolean {
+        if (!qaChecks?.mustCheck) return true; // If not specified, all checks are optional
+        return qaChecks.mustCheck.includes(checkType);
+    }
+}

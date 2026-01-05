@@ -289,7 +289,6 @@ export function PanelDetailTabs({
                     <div className="animate-in fade-in slide-in-from-bottom-2 duration-300">
                         <InfoTab
                             panel={panel}
-                            hasImage={hasImage}
                             canManuallyApprove={canManuallyApprove}
                             onApprove={onApprove}
                             isApproving={isApproving}

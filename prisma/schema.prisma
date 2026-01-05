@@ -42,12 +42,14 @@ enum RepresentationType {
 // Main project model - represents a comic project
 model Project {
   id                String        @id @default(cuid())
+  seriesId          String?
   name              String
   description       String?
   status            ProjectStatus @default(INIT)
   thumbnailUrl      String?       // Project thumbnail image URL
   thumbnailData     Bytes?        // Optional: store thumbnail data directly
   representationType RepresentationType // Visual paradigm (comic/live_action/anime/etc.)
+  episodeNumber     Int?          @default(1) // Episode number within a series
   stylePreset       String?       // Type-specific style preset identifier
   styleDetail       String?       // Custom style detail prompt
   aspectRatio       String        @default("16:9") // Aspect ratio for all panels in this project
@@ -70,9 +72,47 @@ model Project {
   createdAt         DateTime      @default(now())
   updatedAt         DateTime      @updatedAt
 
+  series     Series?    @relation(fields: [seriesId], references: [id])
   story      Story?
   characters Character[]
   panels     Panel[]
+
+  @@index([seriesId])
+}
+
+// Series - groups multiple episodes/projects and stores reusable assets
+model Series {
+  id                   String             @id @default(cuid())
+  name                 String
+  description          String?
+  stylePreset          String?
+  styleDetail          String?
+  globalNegativePrompt String?
+  consistencyProfile   String?            // JSON: consistency profile configuration
+  bgmConfig            String?            // JSON: ProjectBGMConfig - series-level BGM settings
+  narratorVoiceConfig  String?            // JSON: VoiceConfig for series-level narrator voice
+  ttsModel             String?            // Default TTS model for the series
+  colorPalette         String?            // JSON: palette/name/hex[]
+  lightingStyle        String?            // Preferred lighting description
+  textureStyle         String?            // Texture/finish description
+  dialogueRules        String?            // JSON: dialogue speed/emotion rules
+  propsConfig          String?            // JSON list: props/symbols
+  cameraLanguage       String?            // JSON: preferred/forbidden shots, rhythm tags
+  terminology          String?            // JSON: glossary/banned words/names
+  toneGuideline        String?            // Text guideline for narration/dialogue tone
+  productionLocks      String?            // JSON: locked models/resolution/thresholds
+  qaChecks             String?            // JSON: must-check items and thresholds
+  imageResolution      String?            // Preferred resolution for the series (e.g. "1K" | "2K" | "4K")
+  imageGenModel        String?            // Preferred image generation model (e.g. "gemini" | "doubao")
+  highFidelityMode     Boolean            @default(false) // Enable high-fidelity multi-character consistency
+  videoModel           String?            // Preferred video generation model
+  representationType   RepresentationType? // Optional default visual paradigm
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+
+  projects   Project[]
+  characters SeriesCharacter[]
+  locations  SeriesLocation[]
 }
 
 // Story content with raw text input
@@ -105,8 +145,11 @@ model Scene {
 
   panels         Panel[]
   referenceImage SceneReferenceImage?
+  seriesLocation SeriesLocation? @relation(fields: [seriesLocationId], references: [id])
+  seriesLocationId String?
 
   @@index([storyId, order])
+  @@index([seriesLocationId])
 }
 
 // Scene reference image - 场景母图 for visual consistency
@@ -119,6 +162,56 @@ model SceneReferenceImage {
   imageData    Bytes?
   isConfirmed  Boolean  @default(false)
   createdAt    DateTime @default(now())
+}
+
+// Series-level location template (场景母图)
+model SeriesLocation {
+  id           String   @id @default(cuid())
+  seriesId     String
+  series       Series   @relation(fields: [seriesId], references: [id], onDelete: Cascade)
+  name         String
+  description  String?
+  setting      String?
+  mood         String?
+  imageUrl     String?
+  thumbnailUrl String?
+  imageData    Bytes?
+  isConfirmed  Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  scenes Scene[]
+
+  @@index([seriesId])
+}
+
+// Series-level character template (角色母模)
+model SeriesCharacter {
+  id          String   @id @default(cuid())
+  seriesId    String
+  series      Series   @relation(fields: [seriesId], references: [id], onDelete: Cascade)
+  name        String
+  description String?
+  appearance  String
+  clothing    String
+  colors      String
+  personality String?
+  gender      String?
+  ageRange    String?
+  profession  String?
+  storyRole   String?
+  background  String?
+  voiceConfig String? // JSON: VoiceConfig { voiceId, timbre?, speed?, emotionVariation?, speechHabits? }
+  imageUrl     String?
+  thumbnailUrl String?
+  imageData    Bytes?
+  isConfirmed  Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  characters Character[]
+
+  @@index([seriesId])
 }
 
 // Character with locked visual attributes
@@ -144,8 +237,11 @@ model Character {
   updatedAt   DateTime @updatedAt
 
   referenceImage ReferenceImage?
+  seriesCharacter SeriesCharacter? @relation(fields: [seriesCharacterId], references: [id])
+  seriesCharacterId String?
 
   @@index([projectId])
+  @@index([seriesCharacterId])
 }
 
 // Reference image - the "母图" anchor for consistency

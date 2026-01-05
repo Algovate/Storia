@@ -4,6 +4,9 @@ import type { AudioDirectorPlan } from "@/types/audioDirectorPlan";
 
 export interface Project {
     id: string;
+    seriesId?: string | null;
+    series?: Series | null;
+    episodeNumber?: number | null;
     name: string;
     description: string | null;
     status: ProjectStatus;
@@ -34,6 +37,69 @@ export interface Project {
     updatedAt: Date;
 }
 
+export interface Series {
+    id: string;
+    name: string;
+    description?: string | null;
+    stylePreset?: string | null;
+    styleDetail?: string | null;
+    globalNegativePrompt?: string | null;
+    colorPalette?: unknown;
+    lightingStyle?: string | null;
+    textureStyle?: string | null;
+    consistencyProfile?: string | null;
+    bgmConfig?: unknown;
+    narratorVoiceConfig?: VoiceConfig | null;
+    ttsModel?: string | null;
+    dialogueRules?: unknown;
+    propsConfig?: unknown;
+    cameraLanguage?: unknown;
+    terminology?: unknown;
+    toneGuideline?: string | null;
+    productionLocks?: unknown;
+    qaChecks?: unknown;
+    imageResolution?: string | null;
+    imageGenModel?: string | null;
+    highFidelityMode?: boolean;
+    videoModel?: string | null;
+    representationType?: RepresentationType | null;
+    characters?: SeriesCharacter[];
+    locations?: SeriesLocation[];
+    projects?: Project[];
+}
+
+export interface SeriesCharacter {
+    id: string;
+    seriesId: string;
+    name: string;
+    description?: string | null;
+    appearance: string;
+    clothing: string;
+    colors: string;
+    personality?: string | null;
+    gender?: string | null;
+    ageRange?: string | null;
+    profession?: string | null;
+    storyRole?: string | null;
+    background?: string | null;
+    voiceConfig?: VoiceConfig | null;
+    imageUrl?: string | null;
+    thumbnailUrl?: string | null;
+    isConfirmed?: boolean;
+}
+
+export interface SeriesLocation {
+    id: string;
+    seriesId: string;
+    name: string;
+    description?: string | null;
+    setting?: string | null;
+    mood?: string | null;
+    imageUrl?: string | null;
+    thumbnailUrl?: string | null;
+    isConfirmed?: boolean;
+}
+
 export interface Story {
     id: string;
     projectId: string;
@@ -48,6 +114,8 @@ export interface Scene {
     description: string;
     mood: string | null;
     setting: string | null;
+    seriesLocationId?: string | null;
+    seriesLocation?: SeriesLocation | null;
     evidenceRefs?: string | null;
     evidenceNote?: string | null;
     sceneReason?: string | null;
@@ -88,6 +156,8 @@ export interface Character {
     background?: string | null; // Background story/description
     voiceId?: string | null;    // Deprecated: use voiceConfig instead
     voiceConfig?: VoiceConfig | null; // JSON parsed VoiceConfig
+    seriesCharacterId?: string | null;
+    seriesCharacter?: SeriesCharacter | null;
     referenceImage?: ReferenceImage | null;
 }
 

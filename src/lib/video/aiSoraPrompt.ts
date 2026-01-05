@@ -26,6 +26,8 @@ export interface SoraPromptInput {
     rhythmTag?: string | null;
     /** Video duration in seconds */
     duration?: number;
+    /** JSON string or object with AI enriched details */
+    enrichmentContext?: Record<string, unknown> | null;
 }
 
 export interface SoraPromptResult {
@@ -47,25 +49,42 @@ export interface SoraPromptResult {
 export async function generateSoraPromptWithAI(
     input: SoraPromptInput
 ): Promise<SoraPromptResult> {
+    const enrichmentStr = input.enrichmentContext
+        ? JSON.stringify(input.enrichmentContext, null, 2)
+        : "None";
+
     const systemPrompt = `You are an expert video director specializing in AI video generation with Sora 2.
 
-Your task is to transform a static scene description into a dynamic video prompt that Sora 2 can execute.
+Your task is to transform a static scene description into a highly detailed, cinematic video prompt.
 
-IMPORTANT: Sora needs EXPLICIT motion descriptions. Vague descriptions result in static/shaking images.
+STRUCTURED OUTPUT REQUIRED:
+Do not just write a sentence. Use one of the following structures based on the content:
 
-Good prompt example:
-"A woman slowly turns her head to the left, her hair gently swaying in the breeze, camera smoothly tracks around her face, cinematic lighting"
+STYLE A (For Object/Food/Product):
+"Subject Description... 
+Visuals & Camera: Lens details, DOF, Frame Rate...
+Lighting: Key, Fill, CCT...
+Physics & Details: Texture, movement properties...
+Shot Flow: [0-2s] Action A, [2-5s] Action B..."
 
-Bad prompt example:
-"A woman standing in a field. Subtle movements."
+STYLE B (For Artistic/Music/Montage):
+"Core Concept...
+Visual Style: Keywords...
+Sequence:
+CUT1 (0.0-2.0s): Description...
+CUT2 (2.0-4.0s): Description...
+..."
 
-Rules for Sora prompts:
-1. Start with the SUBJECT and their ACTION (verb in -ing form or present tense)
-2. Describe specific MOVEMENTS (walking, turning, running, reaching)
-3. Include CAMERA motion if applicable (tracking, panning, zooming)
-4. Add environmental motion (wind, water, particles)
-5. Keep it under 200 characters for best results
-6. Use English for better model understanding
+STYLE C (For Narrative/Character):
+"Scene Setting...
+Subject Action: Explicit movements (walking, turning)...
+Camera Work: Tracking/Panning details...
+Atmosphere: Lighting, weather, mood..."
+
+IMPORTANT: 
+- Sora needs EXPLICIT motion descriptions.
+- Use professional terminology (f-stop, CCT, macro, parallax).
+- Incorporate "Enriched Details" provided below.
 
 Input scene: ${input.action}
 Camera motion: ${input.cameraMotion || 'not specified'}
@@ -73,11 +92,13 @@ Camera type: ${input.cameraType || 'medium shot'}
 Emotion: ${input.emotion || 'neutral'}
 Pacing: ${input.rhythmTag || 'normal'}
 Duration: ${input.duration || 5} seconds
+Enriched Details (Use these if helpful):
+${enrichmentStr}
 
 Generate a JSON response:
 {
-  "prompt": "The optimized Sora 2 prompt in English with explicit motion",
-  "negativePrompt": "Elements to avoid: blurry, distorted, watermark, static, jittery",
+  "prompt": "The full, structured prompt text",
+  "negativePrompt": "Elements to avoid...",
   "confidence": 0.0-1.0
 }`;
 

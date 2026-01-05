@@ -86,6 +86,7 @@ function toPanelInput(panel: Panel, model: string, projectConfig?: { enableModel
         videoModel: model,
         endImageUrl: panel.endImageUrl || null,
         enableModelAudio,
+        visualEnrichment: (panel as any).visualEnrichment ? JSON.parse((panel as any).visualEnrichment) : null,
     };
 }
 

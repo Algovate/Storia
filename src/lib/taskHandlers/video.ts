@@ -59,6 +59,7 @@ async function prepareNextChainedSegment(
         imageUrl: startImageUrl, // USE EXTRACTED FRAME
         videoDuration: chain.segmentDuration, // Will be overridden below for last segment
         videoModel: model,
+        visualEnrichment: (panel as any).visualEnrichment ? JSON.parse((panel as any).visualEnrichment) : null,
     };
 
     // Determine End Frame (only for very last segment)

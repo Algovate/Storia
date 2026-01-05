@@ -1,0 +1,68 @@
+import { NextRequest } from "next/server";
+import prisma from "@/lib/db";
+import { handleApiError, notFoundResponse, successResponse, noContentResponse, errorResponse } from "@/lib/apiUtils";
+import { updateSeriesLocationSchema } from "@/lib/schemas/seriesSchemas";
+
+// PATCH /api/series/[id]/locations/[locationId] - update a series location
+export async function PATCH(
+    request: NextRequest,
+    { params }: { params: Promise<{ id: string; locationId: string }> }
+) {
+    const { id, locationId } = await params;
+    try {
+        const body = await request.json();
+        const data = updateSeriesLocationSchema.parse(body);
+
+        const location = await prisma.seriesLocation.findFirst({
+            where: { id: locationId, seriesId: id },
+        });
+        if (!location) {
+            return notFoundResponse("Series location");
+        }
+
+        const updated = await prisma.seriesLocation.update({
+            where: { id: locationId },
+            data: {
+                name: data.name ?? undefined,
+                description: data.description,
+                setting: data.setting,
+                mood: data.mood,
+                imageUrl: data.imageUrl ?? undefined,
+                thumbnailUrl: data.thumbnailUrl ?? undefined,
+            },
+        });
+
+        return successResponse(updated);
+    } catch (error) {
+        return handleApiError(error, "update series location");
+    }
+}
+
+// DELETE /api/series/[id]/locations/[locationId] - delete a series location
+export async function DELETE(
+    _request: NextRequest,
+    { params }: { params: Promise<{ id: string; locationId: string }> }
+) {
+    const { id, locationId } = await params;
+    try {
+        const location = await prisma.seriesLocation.findFirst({
+            where: { id: locationId, seriesId: id },
+        });
+        if (!location) {
+            return notFoundResponse("Series location");
+        }
+
+        // Block delete if any scenes reference this series location
+        const linkedCount = await prisma.scene.count({
+            where: { seriesLocationId: locationId },
+        });
+        if (linkedCount > 0) {
+            return errorResponse("Series location is referenced by existing projects", 400);
+        }
+
+        await prisma.seriesLocation.delete({ where: { id: locationId } });
+        return noContentResponse();
+    } catch (error) {
+        return handleApiError(error, "delete series location");
+    }
+}

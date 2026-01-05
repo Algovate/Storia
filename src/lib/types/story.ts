@@ -31,6 +31,7 @@ export interface ParsedScene {
     description: string;
     mood?: string;
     setting?: string;
+    seriesLocationName?: string; // Optional: map to a SeriesLocation by name
     evidenceRefs?: string | string[];
     evidenceNote?: string;
     sceneReason?: string;

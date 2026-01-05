@@ -4,10 +4,21 @@ import {
     isActionComicStyle,
 } from "@/lib/styleProfiles";
 
+// Color palette structure from series baseline
+export interface ColorPalette {
+    name?: string;
+    hex?: string[];
+}
+
 export interface StyleContext {
     representationType: RepresentationType;
     stylePreset?: string | null;
     styleDetail?: string | null;
+    // Series baseline fields
+    globalNegativePrompt?: string | null;
+    colorPalette?: ColorPalette | null;
+    lightingStyle?: string | null;
+    textureStyle?: string | null;
 }
 
 const BASE_STYLE: Record<RepresentationType, { positive: string; negative: string }> = {
@@ -33,15 +44,45 @@ const BASE_STYLE: Record<RepresentationType, { positive: string; negative: strin
     },
 };
 
+/**
+ * Compose style prompt by merging base style, preset, project detail, and series baseline.
+ * Now includes colorPalette, lightingStyle, textureStyle, and globalNegativePrompt from series.
+ */
 export function composeStylePrompt(style: StyleContext): { positive: string; negative: string } {
     const base = BASE_STYLE[style.representationType];
     const preset = getStylePreset(style.representationType, style.stylePreset);
     const positiveParts = [base.positive];
     const negativeParts = [base.negative];
 
+    // Preset style
     if (preset?.prompt) positiveParts.push(preset.prompt);
     if (preset?.negativePrompt) negativeParts.push(preset.negativePrompt);
+
+    // Project-level style detail
     if (style.styleDetail) positiveParts.push(style.styleDetail);
+
+    // Series baseline: color palette
+    if (style.colorPalette?.hex?.length) {
+        const colorDesc = style.colorPalette.name
+            ? `${style.colorPalette.name} color palette (${style.colorPalette.hex.join(", ")})`
+            : `color palette: ${style.colorPalette.hex.join(", ")}`;
+        positiveParts.push(colorDesc);
+    }
+
+    // Series baseline: lighting style
+    if (style.lightingStyle) {
+        positiveParts.push(style.lightingStyle);
+    }
+
+    // Series baseline: texture style
+    if (style.textureStyle) {
+        positiveParts.push(style.textureStyle);
+    }
+
+    // Series baseline: global negative prompt
+    if (style.globalNegativePrompt) {
+        negativeParts.push(style.globalNegativePrompt);
+    }
 
     return {
         positive: positiveParts.join(", "),
@@ -53,14 +94,40 @@ export function shouldAnalyzeAction(style: StyleContext): boolean {
     return isActionComicStyle(style.representationType, style.stylePreset);
 }
 
+/**
+ * Build StyleContext from a project object.
+ * Optionally include series baseline fields.
+ */
 export function getStyleContext(project: {
     representationType: RepresentationType;
     stylePreset?: string | null;
     styleDetail?: string | null;
+    globalNegativePrompt?: string | null;
+    series?: {
+        colorPalette?: string | null;
+        lightingStyle?: string | null;
+        textureStyle?: string | null;
+        globalNegativePrompt?: string | null;
+    } | null;
 }): StyleContext {
+    // Parse color palette from series if available
+    let colorPalette: ColorPalette | null = null;
+    if (project.series?.colorPalette) {
+        try {
+            colorPalette = JSON.parse(project.series.colorPalette) as ColorPalette;
+        } catch {
+            // Ignore parse errors
+        }
+    }
+
     return {
         representationType: project.representationType,
         stylePreset: project.stylePreset ?? null,
         styleDetail: project.styleDetail ?? null,
+        // Merge project + series globalNegativePrompt
+        globalNegativePrompt: project.globalNegativePrompt ?? project.series?.globalNegativePrompt ?? null,
+        colorPalette,
+        lightingStyle: project.series?.lightingStyle ?? null,
+        textureStyle: project.series?.textureStyle ?? null,
     };
 }

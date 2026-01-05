@@ -99,6 +99,16 @@ async function processEndFrameTask(task: AsyncTask, metadata: ImageTaskMetadata)
 
     const project = await prisma.project.findUnique({
         where: { id: task.projectId || "" },
+        include: {
+            series: {
+                select: {
+                    colorPalette: true,
+                    lightingStyle: true,
+                    textureStyle: true,
+                    globalNegativePrompt: true,
+                },
+            },
+        },
     });
     if (!project) {
         throw new Error("Project not found for End Frame generation");
@@ -187,6 +197,16 @@ async function processCharacterRefTask(task: AsyncTask, metadata: ImageTaskMetad
 
     const project = await prisma.project.findUnique({
         where: { id: task.projectId || "" },
+        include: {
+            series: {
+                select: {
+                    colorPalette: true,
+                    lightingStyle: true,
+                    textureStyle: true,
+                    globalNegativePrompt: true,
+                },
+            },
+        },
     });
     if (!project) {
         throw new Error("Project not found for Character Reference generation");
@@ -303,6 +323,16 @@ async function processSceneGenerationTask(task: AsyncTask, metadata: ImageTaskMe
 
     const project = await prisma.project.findUnique({
         where: { id: task.projectId || "" },
+        include: {
+            series: {
+                select: {
+                    colorPalette: true,
+                    lightingStyle: true,
+                    textureStyle: true,
+                    globalNegativePrompt: true,
+                },
+            },
+        },
     });
     if (!project) {
         throw new Error("Project not found for Scene generation");

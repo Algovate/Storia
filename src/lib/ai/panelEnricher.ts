@@ -114,6 +114,11 @@ function normalizeEnrichment(parsed: Partial<PanelEnrichment>): PanelEnrichment 
         normalized.camera.rhythmTagHint = null;
     }
 
+    // Ensure style tags is a string
+    if (normalized.style && Array.isArray(normalized.style.tags)) {
+        normalized.style.tags = (normalized.style.tags as unknown as string[]).join(", ");
+    }
+
     return normalized;
 }
 

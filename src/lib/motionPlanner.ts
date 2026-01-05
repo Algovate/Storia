@@ -63,6 +63,7 @@ export interface PanelInput {
     videoModel?: string | null;
     negativePrompt?: string | null;
     enableModelAudio?: boolean;
+    visualEnrichment?: Record<string, unknown> | null;
 }
 
 // =============================================================================
@@ -304,6 +305,7 @@ export async function generateShotSpecFromPanel(
                 emotion: panel.emotion,
                 rhythmTag: panel.rhythmTag,
                 duration: baseDuration,
+                enrichmentContext: panel.visualEnrichment,
             });
 
             finalPrompt = aiResult.prompt;

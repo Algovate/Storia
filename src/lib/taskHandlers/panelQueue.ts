@@ -31,6 +31,14 @@ export async function handleQueuedPanelTask(task: AsyncTask) {
         const projectRaw = await prisma.project.findUnique({
             where: { id: task.projectId },
             include: {
+                series: {
+                    select: {
+                        colorPalette: true,
+                        lightingStyle: true,
+                        textureStyle: true,
+                        globalNegativePrompt: true,
+                    },
+                },
                 characters: { include: { referenceImage: true } },
                 panels: {
                     orderBy: { order: "asc" },

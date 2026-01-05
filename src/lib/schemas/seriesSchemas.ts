@@ -1,0 +1,72 @@
+import { z } from "zod";
+
+const jsonish = z.union([z.string(), z.record(z.any())]).optional().nullable();
+
+export const createSeriesSchema = z.object({
+    name: z.string().min(1, "系列名称不能为空").max(100),
+    description: z.string().max(500).optional().nullable(),
+    stylePreset: z.string().optional().nullable(),
+    styleDetail: z.string().optional().nullable(),
+    globalNegativePrompt: z.string().optional().nullable(),
+    consistencyProfile: jsonish,
+    bgmConfig: jsonish,
+    narratorVoiceConfig: jsonish,
+    ttsModel: z.string().optional().nullable(),
+    colorPalette: jsonish,
+    lightingStyle: z.string().optional().nullable(),
+    textureStyle: z.string().optional().nullable(),
+    dialogueRules: jsonish,
+    propsConfig: jsonish,
+    cameraLanguage: jsonish,
+    terminology: jsonish,
+    toneGuideline: z.string().optional().nullable(),
+    productionLocks: jsonish,
+    qaChecks: jsonish,
+    imageResolution: z.string().optional().nullable(),
+    imageGenModel: z.string().optional().nullable(),
+    highFidelityMode: z.boolean().optional().default(false),
+    videoModel: z.string().optional().nullable(),
+    representationType: z.enum(["comic", "live_action", "anime", "illustration", "three_d"]).optional().nullable(),
+});
+
+export type CreateSeriesInput = z.infer<typeof createSeriesSchema>;
+
+export const updateSeriesSchema = createSeriesSchema.partial();
+
+export type UpdateSeriesInput = z.infer<typeof updateSeriesSchema>;
+
+export const createSeriesCharacterSchema = z.object({
+    name: z.string().min(1).max(100),
+    description: z.string().max(500).optional().nullable(),
+    appearance: z.string().min(1),
+    clothing: z.string().min(1),
+    colors: z.string().min(1),
+    personality: z.string().optional().nullable(),
+    gender: z.string().optional().nullable(),
+    ageRange: z.string().optional().nullable(),
+    profession: z.string().optional().nullable(),
+    storyRole: z.string().optional().nullable(),
+    background: z.string().optional().nullable(),
+    voiceConfig: jsonish,
+    imageUrl: z.string().url().optional().nullable(),
+    thumbnailUrl: z.string().url().optional().nullable(),
+});
+
+export const updateSeriesCharacterSchema = createSeriesCharacterSchema.partial();
+
+export type CreateSeriesCharacterInput = z.infer<typeof createSeriesCharacterSchema>;
+export type UpdateSeriesCharacterInput = z.infer<typeof updateSeriesCharacterSchema>;
+
+export const createSeriesLocationSchema = z.object({
+    name: z.string().min(1).max(100),
+    description: z.string().max(500).optional().nullable(),
+    setting: z.string().max(500).optional().nullable(),
+    mood: z.string().max(200).optional().nullable(),
+    imageUrl: z.string().url().optional().nullable(),
+    thumbnailUrl: z.string().url().optional().nullable(),
+});
+
+export const updateSeriesLocationSchema = createSeriesLocationSchema.partial();
+
+export type CreateSeriesLocationInput = z.infer<typeof createSeriesLocationSchema>;
+export type UpdateSeriesLocationInput = z.infer<typeof updateSeriesLocationSchema>;

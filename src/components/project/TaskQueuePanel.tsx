@@ -251,7 +251,7 @@ export function TaskQueuePanel({ projectId, onTaskComplete, onTaskClick, pollInt
 
     if (placement === "floating") {
         return (
-            <div className="fixed bottom-4 right-4 z-40 w-[360px] max-w-[calc(100vw-2rem)]">
+            <div className="fixed bottom-4 right-4 z-40 w-[420px] sm:w-[480px] max-w-[calc(100vw-2rem)]">
                 {card}
             </div>
         );

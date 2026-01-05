@@ -8,6 +8,7 @@ import {
     successResponse,
     notFoundResponse,
     noContentResponse,
+    errorResponse,
 } from "@/lib/apiUtils";
 import { transformCharacters } from "@/lib/characterUtils";
 
@@ -24,6 +25,23 @@ const videoGenerationConfigSchema = z.object({
     enableModelAudio: z.boolean().optional(),
 }).nullable();
 
+// Helper to parse production locks
+interface ProductionLocks {
+    imageGenModel?: string;
+    videoModel?: string;
+    imageResolution?: string;
+    highFidelityMode?: boolean;
+}
+
+function parseProductionLocks(raw: string | null | undefined): ProductionLocks | null {
+    if (!raw) return null;
+    try {
+        return JSON.parse(raw) as ProductionLocks;
+    } catch {
+        return null;
+    }
+}
+
 const updateProjectSchema = z.object({
     name: z.string().min(1).max(100).optional(),
     description: z.string().max(500).optional(),
@@ -34,6 +52,8 @@ const updateProjectSchema = z.object({
     aspectRatio: z.string().optional(), // Aspect ratio for all panels (e.g., "16:9", "1:1", "9:16")
     videoModel: z.string().optional(), // Video generation model (e.g., "local-ffmpeg", "volcengine-v2")
     imageGenModel: z.enum(["gemini", "doubao"]).optional(), // Image generation model
+    seriesId: z.string().cuid().optional().nullable(),
+    episodeNumber: z.number().int().min(1).optional(),
     globalNegativePrompt: z.string().optional(), // Negative prompt
     skipConsistencyCheck: z.boolean().optional(), // Project-level quality check toggle
     targetDuration: z.number().min(30).max(600).optional(), // Target video duration in seconds
@@ -101,11 +121,13 @@ export async function GET(
         const project = await prisma.project.findUnique({
             where: { id },
             include: {
+                series: true,
                 story: {
                     include: {
                         scenes: {
                             orderBy: { order: "asc" },
                             include: {
+                                seriesLocation: true,
                                 referenceImage: true,
                                 panels: {
                                     select: {
@@ -127,7 +149,7 @@ export async function GET(
                     },
                 },
                 characters: {
-                    include: { referenceImage: true },
+                    include: { referenceImage: true, seriesCharacter: true },
                 },
                 panels: {
                     orderBy: { order: "asc" },
@@ -170,6 +192,45 @@ export async function PATCH(
         const body = await request.json();
         const validatedData = updateProjectSchema.parse(body);
 
+        // Get project with series info to check production locks
+        const existingProject = await prisma.project.findUnique({
+            where: { id },
+            include: {
+                series: {
+                    select: { productionLocks: true },
+                },
+            },
+        });
+
+        if (!existingProject) {
+            return notFoundResponse("Project");
+        }
+
+        // Check production locks from series
+        if (existingProject.series?.productionLocks) {
+            const locks = parseProductionLocks(existingProject.series.productionLocks);
+            if (locks) {
+                const lockedFields: string[] = [];
+
+                if (locks.imageGenModel && validatedData.imageGenModel !== undefined) {
+                    lockedFields.push("imageGenModel");
+                }
+                if (locks.videoModel && validatedData.videoModel !== undefined) {
+                    lockedFields.push("videoModel");
+                }
+
+                // Note: imageResolution and highFidelityMode are checked if they were in the schema
+                // Currently not in updateProjectSchema, but can be added later
+
+                if (lockedFields.length > 0) {
+                    return errorResponse(
+                        `以下字段被系列锁定，无法修改: ${lockedFields.join(", ")}`,
+                        403
+                    );
+                }
+            }
+        }
+
         // Serialize narratorVoiceConfig and others to JSON string for storage
         const dataToUpdate: Record<string, unknown> = { ...validatedData };
 
@@ -193,6 +254,7 @@ export async function PATCH(
         const project = await prisma.project.findUnique({
             where: { id },
             include: {
+                series: true,
                 story: {
                     include: {
                         scenes: {

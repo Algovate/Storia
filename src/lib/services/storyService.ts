@@ -1,8 +1,9 @@
 import prisma from "@/lib/db";
-import { Prisma, Character } from "@prisma/client";
+import { Prisma, Character, SeriesCharacter, SeriesLocation } from "@prisma/client";
 import { transformCharacters, voiceIdToVoiceConfig } from "@/lib/characterUtils";
 import { recommendVoicesBatch, VoiceRecommendParams } from "@/lib/voiceRecommender";
 import { ParsedStoryData, ParsedCharacter, ParsedScene } from "@/lib/types/story";
+import { SeriesService } from "@/lib/services/seriesService";
 
 export class StoryService {
     /**
@@ -14,12 +15,21 @@ export class StoryService {
         parsedData: ParsedStoryData,
         narrationPreference: "auto" | "low" | "none" = "auto"
     ) {
+        const project = await prisma.project.findUnique({
+            where: { id: projectId },
+            select: { seriesId: true },
+        });
+        const seriesCharacterMap = await SeriesService.getSeriesCharacterMap(project?.seriesId);
+        const seriesLocationMap = await SeriesService.getSeriesLocationMap(project?.seriesId);
+        const existingCharacters = await prisma.character.findMany({
+            where: { projectId },
+        });
+
         // Use a transaction to ensure all-or-nothing data persistance
         // Note: autoConfigureVoices stays outside because it involves external AI calls
         const { story, characters: savedCharacters, sceneCount, panelCount } = await prisma.$transaction(async (tx) => {
             // 1. Clear existing data
             await tx.story.deleteMany({ where: { projectId } });
-            await tx.character.deleteMany({ where: { projectId } });
             await tx.panel.deleteMany({ where: { projectId } });
 
             // 2. Create story
@@ -28,7 +38,13 @@ export class StoryService {
             });
 
             // 3. Create characters
-            const savedCharacters = await this.createCharacters(tx, projectId, parsedData.characters);
+            const savedCharacters = await this.createCharacters(
+                tx,
+                projectId,
+                parsedData.characters,
+                seriesCharacterMap,
+                existingCharacters
+            );
 
             // 4. Create scenes and panels
             const { sceneCount, panelCount } = await this.createScenesAndPanels(
@@ -36,6 +52,7 @@ export class StoryService {
                 story.id,
                 projectId,
                 parsedData.scenes,
+                seriesLocationMap,
                 narrationPreference
             );
 
@@ -81,28 +98,63 @@ export class StoryService {
     private static async createCharacters(
         tx: Prisma.TransactionClient,
         projectId: string,
-        characters: ParsedCharacter[]
+        characters: ParsedCharacter[],
+        seriesCharacterMap: Map<string, SeriesCharacter>,
+        existingCharacters: Character[]
     ) {
-        return Promise.all(
-            characters.map((char, index) =>
-                tx.character.create({
-                    data: {
-                        projectId,
-                        name: char.name,
-                        description: char.description,
-                        appearance: char.appearance,
-                        clothing: char.clothing,
-                        colors: Array.isArray(char.colors) ? char.colors.join(", ") : (char.colors || ""),
-                        isMain: index === 0,
-                        gender: char.gender || null,
-                        ageRange: char.ageRange || null,
-                        profession: char.profession || null,
-                        storyRole: char.storyRole || null,
-                        personality: char.personality || null,
-                    },
-                })
-            )
+        const existingMap = new Map(existingCharacters.map((c) => [c.name, c]));
+        const retainedIds: string[] = [];
+
+        const saved = await Promise.all(
+            characters.map((char, index) => {
+                const seriesCharacter = seriesCharacterMap.get(char.name);
+                const existing = existingMap.get(char.name);
+                const colors =
+                    Array.isArray(char.colors)
+                        ? char.colors.join(", ")
+                        : (char.colors || existing?.colors || seriesCharacter?.colors || "");
+
+                const data = {
+                    projectId,
+                    name: char.name,
+                    description: char.description || existing?.description || seriesCharacter?.description || null,
+                    appearance: char.appearance || existing?.appearance || seriesCharacter?.appearance || "",
+                    clothing: char.clothing || existing?.clothing || seriesCharacter?.clothing || "",
+                    colors,
+                    isMain: index === 0,
+                    gender: char.gender || existing?.gender || seriesCharacter?.gender || null,
+                    ageRange: char.ageRange || existing?.ageRange || seriesCharacter?.ageRange || null,
+                    profession: char.profession || existing?.profession || seriesCharacter?.profession || null,
+                    storyRole: char.storyRole || existing?.storyRole || seriesCharacter?.storyRole || null,
+                    personality: char.personality || existing?.personality || seriesCharacter?.personality || null,
+                    background: existing?.background || seriesCharacter?.background || null,
+                    voiceConfig: existing?.voiceConfig || seriesCharacter?.voiceConfig || null,
+                    seriesCharacterId: seriesCharacter?.id || existing?.seriesCharacterId || null,
+                };
+
+                if (existing) {
+                    retainedIds.push(existing.id);
+                    return tx.character.update({
+                        where: { id: existing.id },
+                        data,
+                    });
+                }
+
+                return tx.character.create({ data });
+            })
         );
+
+        const idsToRemove = existingCharacters
+            .filter((c) => !retainedIds.includes(c.id))
+            .map((c) => c.id);
+
+        if (idsToRemove.length > 0) {
+            await tx.character.deleteMany({
+                where: { id: { in: idsToRemove } },
+            });
+        }
+
+        return saved;
     }
 
     private static async createScenesAndPanels(
@@ -110,6 +162,7 @@ export class StoryService {
         storyId: string,
         projectId: string,
         scenes: ParsedScene[],
+        seriesLocationMap: Map<string, SeriesLocation>,
         narrationPreference: "auto" | "low" | "none"
     ) {
         let panelOrder = 0;
@@ -118,6 +171,10 @@ export class StoryService {
         for (let i = 0; i < scenes.length; i++) {
             const sceneData = scenes[i];
 
+            const seriesLocation = sceneData.seriesLocationName
+                ? seriesLocationMap.get(sceneData.seriesLocationName)
+                : undefined;
+
             const scene = await tx.scene.create({
                 data: {
                     storyId: storyId,
@@ -125,7 +182,8 @@ export class StoryService {
                     name: sceneData.name || `场景 ${i + 1}`,
                     description: sceneData.description,
                     mood: sceneData.mood,
-                    setting: sceneData.setting,
+                    setting: sceneData.setting || seriesLocation?.setting,
+                    seriesLocationId: seriesLocation?.id,
                     evidenceRefs: this.serializeList(sceneData.evidenceRefs),
                     evidenceNote: sceneData.evidenceNote || null,
                     sceneReason: sceneData.sceneReason || null,
@@ -193,8 +251,14 @@ export class StoryService {
         console.log(`[Story Service] Auto-configuring voices for ${dbCharacters.length} characters...`);
         const startTime = Date.now();
 
+        const charactersNeedingVoice = dbCharacters.filter((char) => !char.voiceConfig);
+        if (charactersNeedingVoice.length === 0) {
+            console.log("[Story Service] Voice configuration skipped - all characters already configured.");
+            return;
+        }
+
         // Build params for batch recommendation
-        const voiceParams: VoiceRecommendParams[] = dbCharacters.map(char => {
+        const voiceParams: VoiceRecommendParams[] = charactersNeedingVoice.map(char => {
             const parsedChar = parsedCharacters.find(
                 (c) => c.name === char.name
             );
@@ -214,7 +278,7 @@ export class StoryService {
 
             // Update all characters with their voice configurations
             await Promise.all(
-                dbCharacters.map(async (char) => {
+                charactersNeedingVoice.map(async (char) => {
                     const voice = voiceRecommendations[char.name];
                     if (voice) {
                         const voiceConfig = voiceIdToVoiceConfig(voice.voiceId);
