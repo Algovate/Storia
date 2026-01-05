@@ -3,7 +3,8 @@
 import { useState, useEffect } from "react";
 import { Button, useToast } from "@/components/ui";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/Dialog";
-import { Users, MapPin, Loader2, ArrowRight, ArrowLeft, Check, X, AlertCircle } from "lucide-react";
+import { Users, MapPin, Loader2, ArrowRight, ArrowLeft, Check, X, AlertCircle, ArrowRightLeft } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 interface CharacterData {
     id: string;
@@ -76,7 +77,7 @@ export function AssetCompareDialog({
     assetName,
     seriesAssetId,
     seriesId,
-    direction,
+    direction: initialDirection,
     onSyncComplete,
 }: AssetCompareDialogProps) {
     const toast = useToast();
@@ -84,6 +85,14 @@ export function AssetCompareDialog({
     const [isSyncing, setIsSyncing] = useState(false);
     const [projectAsset, setProjectAsset] = useState<CharacterData | SceneData | null>(null);
     const [seriesAsset, setSeriesAsset] = useState<CharacterData | SceneData | null>(null);
+
+    // Local state for direction, initialized from prop but mutable
+    const [currentDirection, setCurrentDirection] = useState<"to-series" | "from-series">(initialDirection);
+
+    // Reset direction when dialog opens
+    useEffect(() => {
+        if (open) setCurrentDirection(initialDirection);
+    }, [open, initialDirection]);
 
     useEffect(() => {
         if (!open) return;
@@ -97,11 +106,23 @@ export function AssetCompareDialog({
                 const project = await projectRes.json();
 
                 if (assetType === "character") {
-                    const char = project.characters?.find((c: CharacterData) => c.id === assetId);
-                    setProjectAsset(char || null);
+                    const char = project.characters?.find((c: any) => c.id === assetId);
+                    if (char) {
+                        setProjectAsset({
+                            ...char,
+                            imageUrl: char.referenceImage?.imageUrl || char.imageUrl,
+                            thumbnailUrl: char.referenceImage?.thumbnailUrl || char.thumbnailUrl
+                        });
+                    }
                 } else {
-                    const scene = project.story?.scenes?.find((s: SceneData) => s.id === assetId);
-                    setProjectAsset(scene || null);
+                    const scene = project.story?.scenes?.find((s: any) => s.id === assetId);
+                    if (scene) {
+                        setProjectAsset({
+                            ...scene,
+                            imageUrl: scene.referenceImage?.imageUrl || scene.imageUrl,
+                            thumbnailUrl: scene.referenceImage?.thumbnailUrl || scene.thumbnailUrl
+                        });
+                    }
                 }
 
                 // Fetch series asset
@@ -127,8 +148,8 @@ export function AssetCompareDialog({
         setIsSyncing(true);
         try {
             const endpoint = assetType === "character"
-                ? `/api/projects/${projectId}/characters/${assetId}/sync-${direction}`
-                : `/api/projects/${projectId}/scenes/${assetId}/sync-${direction}`;
+                ? `/api/projects/${projectId}/characters/${assetId}/sync-${currentDirection}`
+                : `/api/projects/${projectId}/scenes/${assetId}/sync-${currentDirection}`;
 
             const res = await fetch(endpoint, { method: "POST" });
             if (!res.ok) {
@@ -149,30 +170,37 @@ export function AssetCompareDialog({
     const fieldLabels = assetType === "character" ? CHAR_FIELD_LABELS : SCENE_FIELD_LABELS;
     const fields = Object.keys(fieldLabels);
 
-    const sourceAsset = direction === "to-series" ? projectAsset : seriesAsset;
-    const targetAsset = direction === "to-series" ? seriesAsset : projectAsset;
+    const sourceAsset = currentDirection === "to-series" ? projectAsset : seriesAsset;
+    const targetAsset = currentDirection === "to-series" ? seriesAsset : projectAsset;
 
     function getDiffs() {
         if (!sourceAsset || !targetAsset) return [];
-        return fields.filter(field => {
+
+        const textDiffs = fields.filter(field => {
             const sourceVal = (sourceAsset as unknown as Record<string, unknown>)[field];
             const targetVal = (targetAsset as unknown as Record<string, unknown>)[field];
             // Compare JSON stringified values for objects
             const formatVal = (v: unknown) => typeof v === "object" ? JSON.stringify(v) : v;
             return formatVal(sourceVal) !== formatVal(targetVal);
         });
+
+        const imageDiff = (sourceAsset.imageUrl || sourceAsset.thumbnailUrl) !== (targetAsset.imageUrl || targetAsset.thumbnailUrl);
+
+        return imageDiff ? [...textDiffs, "imageUrl"] : textDiffs;
     }
 
     const diffs = getDiffs();
 
     return (
-        <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-            <DialogContent className="max-w-2xl max-h-[80vh] overflow-hidden flex flex-col">
+        <Dialog open={open} onOpenChange={(o) => !o && onClose()} className="max-w-7xl">
+            <DialogContent className="max-h-[90vh] overflow-hidden flex flex-col">
                 <DialogHeader>
-                    <DialogTitle className="flex items-center gap-2">
-                        {assetType === "character" ? <Users className="h-5 w-5" /> : <MapPin className="h-5 w-5" />}
-                        {direction === "to-series" ? "推送到系列" : "从系列拉取"} - {assetName}
-                    </DialogTitle>
+                    <div className="flex items-center justify-between pr-8">
+                        <DialogTitle className="flex items-center gap-2">
+                            {assetType === "character" ? <Users className="h-5 w-5" /> : <MapPin className="h-5 w-5" />}
+                            <span>{currentDirection === "to-series" ? "推送到系列" : "从系列拉取"} - {assetName}</span>
+                        </DialogTitle>
+                    </div>
                 </DialogHeader>
 
                 {isLoading ? (
@@ -180,67 +208,167 @@ export function AssetCompareDialog({
                         <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
                     </div>
                 ) : (
-                    <div className="flex-1 overflow-auto">
-                        {/* Direction indicator */}
-                        <div className="flex items-center justify-center gap-4 py-3 mb-4 border-b">
-                            <div className={`px-3 py-1.5 rounded-lg text-sm font-medium ${direction === "to-series" ? "bg-blue-100 text-blue-700" : "bg-muted"}`}>
-                                剧集资产
-                            </div>
-                            {direction === "to-series" ? (
-                                <ArrowRight className="h-5 w-5 text-blue-600" />
-                            ) : (
-                                <ArrowLeft className="h-5 w-5 text-green-600" />
-                            )}
-                            <div className={`px-3 py-1.5 rounded-lg text-sm font-medium ${direction === "from-series" ? "bg-green-100 text-green-700" : "bg-muted"}`}>
-                                系列资产
+                    <div className="flex-1 overflow-auto p-1">
+                        {/* Direction Toggle */}
+                        <div className="flex items-center justify-center mb-6">
+                            <div className="flex items-center bg-muted/50 p-1 rounded-xl border border-border/50">
+                                <button
+                                    onClick={() => setCurrentDirection("to-series")}
+                                    className={cn(
+                                        "flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all",
+                                        currentDirection === "to-series"
+                                            ? "bg-blue-100 text-blue-700 shadow-sm"
+                                            : "text-muted-foreground hover:bg-muted"
+                                    )}
+                                >
+                                    <span>剧集资产</span>
+                                    <ArrowRight className={cn("h-4 w-4", currentDirection === "to-series" && "text-blue-600")} />
+                                    <span>系列资产</span>
+                                </button>
+
+                                <div className="w-px h-4 bg-border mx-1" />
+
+                                <button
+                                    onClick={() => setCurrentDirection("from-series")}
+                                    className={cn(
+                                        "flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all",
+                                        currentDirection === "from-series"
+                                            ? "bg-green-100 text-green-700 shadow-sm"
+                                            : "text-muted-foreground hover:bg-muted"
+                                    )}
+                                >
+                                    <span>剧集资产</span>
+                                    <ArrowLeft className={cn("h-4 w-4", currentDirection === "from-series" && "text-green-600")} />
+                                    <span>系列资产</span>
+                                </button>
                             </div>
                         </div>
 
-                        {/* Diff summary */}
+                        {/* Image Comparison */}
+                        <div className="grid grid-cols-2 gap-6 mb-8 px-4">
+                            {/* Source Image */}
+                            <div className="space-y-2 flex flex-col items-center">
+                                <div className="text-xs font-medium text-muted-foreground text-center">
+                                    {currentDirection === "to-series" ? (
+                                        <span className="text-blue-600 font-semibold">当前项目 (源)</span>
+                                    ) : (
+                                        <span className="text-green-600 font-semibold">系列资产 (源)</span>
+                                    )}
+                                </div>
+                                <div className="h-64 w-64 relative rounded-lg border bg-muted/30 overflow-hidden flex-shrink-0">
+                                    {sourceAsset?.imageUrl || sourceAsset?.thumbnailUrl ? (
+                                        <img
+                                            src={sourceAsset.imageUrl || sourceAsset.thumbnailUrl || ""}
+                                            alt="Source"
+                                            className="w-full h-full object-cover"
+                                        />
+                                    ) : (
+                                        <div className="w-full h-full flex items-center justify-center text-muted-foreground/30">
+                                            {assetType === "character" ? <Users className="h-12 w-12" /> : <MapPin className="h-12 w-12" />}
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+
+                            {/* Target Image */}
+                            <div className="space-y-2 flex flex-col items-center">
+                                <div className="text-xs font-medium text-muted-foreground text-center">
+                                    {currentDirection === "to-series" ? (
+                                        <span className="text-muted-foreground">系列资产 (目标)</span>
+                                    ) : (
+                                        <span className="text-muted-foreground">当前项目 (目标)</span>
+                                    )}
+                                </div>
+                                <div className="h-64 w-64 relative rounded-lg border bg-muted/30 overflow-hidden flex-shrink-0">
+                                    {targetAsset?.imageUrl || targetAsset?.thumbnailUrl ? (
+                                        <img
+                                            src={targetAsset.imageUrl || targetAsset.thumbnailUrl || ""}
+                                            alt="Target"
+                                            className="w-full h-full object-cover"
+                                        />
+                                    ) : (
+                                        <div className="w-full h-full flex items-center justify-center text-muted-foreground/30">
+                                            {assetType === "character" ? <Users className="h-12 w-12" /> : <MapPin className="h-12 w-12" />}
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Diff summary and Details */}
                         {diffs.length === 0 ? (
-                            <div className="flex items-center gap-2 p-3 rounded-lg bg-green-50 text-green-700 mb-4">
+                            <div className="flex items-center gap-2 p-3 rounded-lg bg-green-50 text-green-700 mb-4 mx-1">
                                 <Check className="h-4 w-4" />
                                 <span className="text-sm">两者完全一致，无需同步</span>
                             </div>
                         ) : (
-                            <div className="flex items-center gap-2 p-3 rounded-lg bg-amber-50 text-amber-700 mb-4">
+                            <div className="flex items-center gap-2 p-3 rounded-lg bg-amber-50 text-amber-700 mb-4 mx-1">
                                 <AlertCircle className="h-4 w-4" />
-                                <span className="text-sm">发现 {diffs.length} 处差异</span>
+                                <span className="text-sm">发现 {diffs.length} 处文本差异</span>
                             </div>
                         )}
 
-                        <p className="text-xs text-muted-foreground mb-3">
+                        <p className="text-xs text-muted-foreground mb-3 px-1">
                             ✅ 同步包含文本属性和图片
                         </p>
 
                         {/* Comparison table */}
-                        <div className="space-y-2">
+                        <div className="space-y-2 px-1">
                             {fields.map(field => {
                                 const projectRaw = (projectAsset as unknown as Record<string, unknown>)?.[field];
                                 const seriesRaw = (seriesAsset as unknown as Record<string, unknown>)?.[field];
 
                                 // Format value - handle objects (like voiceConfig) properly
-                                const formatValue = (val: unknown): string => {
+                                const formatValue = (val: unknown, key: string): string => {
                                     if (val === null || val === undefined) return "";
+
+                                    if (key === "voiceConfig" && typeof val === "object") {
+                                        const vc = val as any;
+                                        const parts = [];
+                                        if (vc.voiceId) parts.push(`音色ID: ${vc.voiceId}`);
+
+                                        const timbreMap: Record<string, string> = { light: "轻柔", thick: "厚重" };
+                                        if (vc.timbre) parts.push(`音质: ${timbreMap[vc.timbre] || vc.timbre}`);
+
+                                        const speedMap: Record<string, string> = { slow: "慢", normal: "正常", fast: "快" };
+                                        if (vc.speed) parts.push(`语速: ${speedMap[vc.speed] || vc.speed}`);
+
+                                        if (vc.emotionVariation !== undefined) parts.push(`情绪变化: ${vc.emotionVariation ? "支持" : "不支持"}`);
+                                        if (vc.speechHabits) parts.push(`说话习惯: ${vc.speechHabits}`);
+
+                                        return parts.join(" | ");
+                                    }
+
                                     if (typeof val === "object") return JSON.stringify(val);
                                     return String(val);
                                 };
 
-                                const projectVal = formatValue(projectRaw);
-                                const seriesVal = formatValue(seriesRaw);
+                                const projectVal = formatValue(projectRaw, field);
+                                const seriesVal = formatValue(seriesRaw, field);
                                 const isDiff = projectVal !== seriesVal;
 
                                 return (
-                                    <div key={field} className={`grid grid-cols-[100px_1fr_1fr] gap-2 p-2 rounded ${isDiff ? "bg-amber-50 dark:bg-amber-900/20" : ""}`}>
-                                        <div className="text-xs font-medium text-muted-foreground flex items-start pt-0.5">
+                                    <div key={field} className={cn(
+                                        "grid grid-cols-[80px_1fr_1fr] gap-4 p-3 rounded-lg text-sm transition-colors",
+                                        isDiff ? "bg-amber-50/50 dark:bg-amber-900/10 border border-amber-100/50" : "border border-transparent"
+                                    )}>
+                                        <div className="font-medium text-muted-foreground pt-0.5">
                                             {fieldLabels[field]}
                                             {isDiff && <span className="ml-1 text-amber-600">*</span>}
                                         </div>
-                                        <div className={`text-xs break-words ${direction === "to-series" && isDiff ? "text-blue-700 font-medium" : ""}`}>
-                                            {projectVal || <span className="text-muted-foreground italic">空</span>}
+                                        <div className={cn(
+                                            "break-words",
+                                            currentDirection === "to-series" && isDiff && "text-blue-700 font-medium",
+                                            currentDirection === "from-series" && isDiff && "text-muted-foreground line-through decoration-muted-foreground/50"
+                                        )}>
+                                            {projectVal || <span className="text-muted-foreground/50 italic">空</span>}
                                         </div>
-                                        <div className={`text-xs break-words ${direction === "from-series" && isDiff ? "text-green-700 font-medium" : ""}`}>
-                                            {seriesVal || <span className="text-muted-foreground italic">空</span>}
+                                        <div className={cn(
+                                            "break-words",
+                                            currentDirection === "from-series" && isDiff && "text-green-700 font-medium",
+                                            currentDirection === "to-series" && isDiff && "text-muted-foreground line-through decoration-muted-foreground/50"
+                                        )}>
+                                            {seriesVal || <span className="text-muted-foreground/50 italic">空</span>}
                                         </div>
                                     </div>
                                 );
@@ -249,14 +377,14 @@ export function AssetCompareDialog({
                     </div>
                 )}
 
-                <DialogFooter className="mt-4">
+                <DialogFooter className="mt-4 pt-4 border-t">
                     <Button variant="outline" onClick={onClose} disabled={isSyncing}>
                         取消
                     </Button>
                     <Button
                         onClick={handleSync}
                         disabled={isSyncing || isLoading || diffs.length === 0}
-                        className={direction === "to-series" ? "bg-blue-600 hover:bg-blue-700" : "bg-green-600 hover:bg-green-700"}
+                        className={currentDirection === "to-series" ? "bg-blue-600 hover:bg-blue-700" : "bg-green-600 hover:bg-green-700"}
                     >
                         {isSyncing ? (
                             <>
@@ -265,7 +393,7 @@ export function AssetCompareDialog({
                             </>
                         ) : (
                             <>
-                                {direction === "to-series" ? (
+                                {currentDirection === "to-series" ? (
                                     <>
                                         <ArrowRight className="h-4 w-4 mr-1.5" />
                                         确认推送

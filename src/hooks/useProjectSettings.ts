@@ -65,8 +65,8 @@ export function useProjectSettings(projectId: string) {
     const hasChanges = JSON.stringify(formState) !== JSON.stringify(originalValues);
 
     // Fetch project data and series list
-    const refreshProject = useCallback(async () => {
-        setIsLoading(true);
+    const refreshProject = useCallback(async (background = false) => {
+        if (!background) setIsLoading(true);
         try {
             const [projectRes, seriesRes] = await Promise.all([
                 fetch(`/api/projects/${projectId}`),
@@ -104,7 +104,7 @@ export function useProjectSettings(projectId: string) {
         } catch {
             toast.error("加载项目设置失败");
         } finally {
-            setIsLoading(false);
+            if (!background) setIsLoading(false);
         }
     }, [projectId, toast]);
 
