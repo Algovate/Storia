@@ -4,7 +4,7 @@
 import { useState, useMemo } from "react";
 import { Project, Series } from "@/types/project";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/Tabs";
-import { Button, useToast } from "@/components/ui";
+import { useToast } from "@/components/ui";
 import { AssetList, AssetDisplayItem } from "./AssetList";
 import { AssetCompareDialog } from "../AssetCompareDialog";
 import { Users, MapPin, Search } from "lucide-react";
@@ -140,13 +140,7 @@ export function SeriesAssetsPanel({ project, series, onRefresh }: SeriesAssetsPa
                             type="character"
                             assets={filteredCharacters}
                             onPromote={(asset) => handlePromote(asset, "character")}
-                            onSync={(asset) => {
-                                setCompareDialog({
-                                    open: true,
-                                    asset,
-                                    type: "character",
-                                });
-                            }}
+
                             onCompare={(asset) => {
                                 setCompareDialog({
                                     open: true,
@@ -163,13 +157,7 @@ export function SeriesAssetsPanel({ project, series, onRefresh }: SeriesAssetsPa
                             type="scene"
                             assets={filteredScenes}
                             onPromote={(asset) => handlePromote(asset, "scene")}
-                            onSync={(asset) => {
-                                setCompareDialog({
-                                    open: true,
-                                    asset,
-                                    type: "scene",
-                                });
-                            }}
+
                             onCompare={(asset) => {
                                 setCompareDialog({
                                     open: true,

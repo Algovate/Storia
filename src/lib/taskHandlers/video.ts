@@ -7,6 +7,7 @@ import "@/lib/videoAdapters/gptproto";
 import { emitTaskUpdate, emitTaskComplete, emitPanelUpdate } from "@/lib/socket";
 import { downloadProjectVideo } from "@/lib/exportUtils";
 import { mixVideoForPanel } from "@/lib/videoMixing";
+import { getVideoDuration } from "@/lib/video";
 import { extractFrame, stitchVideos } from "@/lib/video";
 import { generateShotSpecFromPanel } from "@/lib/motionPlanner";
 import { parseBatchMetadata, updateBatchProgress as updateBatchProgressUtil } from "./batchUtils";
@@ -38,6 +39,11 @@ async function prepareNextChainedSegment(
         emotion: string | null;
         cameraType: string | null;
         cameraMotion: string | null;
+        // Character consistency fields
+        charactersOnScreen?: string | null;
+        characterConstraints?: string | null;
+        // Scene consistency
+        sceneId?: string | null;
     },
     chain: {
         currentSegment: number;
@@ -47,7 +53,11 @@ async function prepareNextChainedSegment(
         finalEndImageUrl?: string;
     },
     startImageUrl: string,
-    model: string
+    model: string,
+    // Optional scene context
+    sceneContext?: {
+        description?: string;
+    }
 ) {
     // Local interface for extended panel properties not yet in types
     interface ExtendedPanel {
@@ -56,7 +66,7 @@ async function prepareNextChainedSegment(
 
     // ... 
 
-    // Construct input manually
+    // Construct input manually with character consistency info
     const panelInput = {
         id: panel.id,
         action: panel.action || "",
@@ -67,6 +77,11 @@ async function prepareNextChainedSegment(
         videoDuration: chain.segmentDuration, // Will be overridden below for last segment
         videoModel: model,
         visualEnrichment: (panel as unknown as ExtendedPanel).visualEnrichment ? JSON.parse((panel as unknown as ExtendedPanel).visualEnrichment!) : null,
+        // Character consistency: carry over from original panel
+        charactersOnScreen: panel.charactersOnScreen,
+        characterConstraints: panel.characterConstraints,
+        // Scene consistency
+        sceneDescription: sceneContext?.description,
     };
 
     // Determine End Frame (only for very last segment)
@@ -119,32 +134,78 @@ async function handleVideoCompletion(
             const localPath = await downloadProjectVideo(resultUrl, projectId, task.panelId);
             if (localPath) {
                 videoUrlToSave = localPath;
+                console.log(`[handleVideoCompletion] Successfully downloaded video to ${localPath}`);
             } else {
-                console.warn(`[TaskPoll] Failed to download video, falling back to remote URL`);
+                const errorMsg = `Failed to download video from ${resultUrl}. The video cannot be processed without local file.`;
+                console.error(`[handleVideoCompletion] ${errorMsg}`);
+                throw new Error(errorMsg);
             }
         }
 
         // Perform audio mixing
+        // Note: mixVideoForPanel requires a local file path, not a remote URL
+        // If videoUrlToSave is still a remote URL at this point, it's an error
+        if (videoUrlToSave.startsWith('http://') || videoUrlToSave.startsWith('https://')) {
+            throw new Error(`Cannot mix audio with remote video URL: ${videoUrlToSave}. Video must be downloaded first.`);
+        }
+
         const mixedVideoUrl = await mixVideoForPanel(projectId, task.panelId, videoUrlToSave);
         const aiVideoUrl = videoUrlToSave;
 
-        // Update panel with both URLs
+        // Extract actual duration from the final mixed video
+        let actualDuration: number | null = null;
+        if (mixedVideoUrl) {
+            actualDuration = await getVideoDuration(mixedVideoUrl);
+            if (actualDuration) {
+                console.log(`[handleVideoCompletion] Extracted duration: ${actualDuration}s from ${mixedVideoUrl}`);
+            } else {
+                // If mixed video fails, try the original AI video
+                if (aiVideoUrl && !aiVideoUrl.startsWith('http')) {
+                    actualDuration = await getVideoDuration(aiVideoUrl);
+                    if (actualDuration) {
+                        console.log(`[handleVideoCompletion] Extracted duration: ${actualDuration}s from AI video ${aiVideoUrl}`);
+                    }
+                }
+            }
+        }
+
+        // Update panel with both URLs and duration
+        const updateData: Record<string, unknown> = {
+            videoUrl: mixedVideoUrl,
+            aiVideoUrl: aiVideoUrl as string,
+            videoModel: task.model,
+        };
+
+        if (actualDuration !== null) {
+            updateData.videoDuration = actualDuration;
+        }
+
         await prisma.panel.update({
             where: { id: task.panelId },
-            data: {
-                videoUrl: mixedVideoUrl,
-                aiVideoUrl: aiVideoUrl as string,
-                // Update model if needed
-                videoModel: task.model,
-            } as Record<string, unknown>,
+            data: updateData,
         });
 
         return mixedVideoUrl;
 
     } catch (err) {
-        console.error(`[TaskPoll] Failed to update panel ${task.panelId} videoUrl:`, err);
-        // Even if mixing/saving fails, return the original or downloaded URL so the task can complete
-        return resultUrl;
+        const errorMessage = err instanceof Error ? err.message : String(err);
+        console.error(`[handleVideoCompletion] Failed to process video for panel ${task.panelId}:`, errorMessage);
+
+        // Update panel with error information
+        if (task.panelId) {
+            await prisma.panel.update({
+                where: { id: task.panelId },
+                data: {
+                    videoModel: task.model,
+                    // Don't set videoUrl/aiVideoUrl if processing failed
+                } as Record<string, unknown>,
+            }).catch(updateErr => {
+                console.error(`[handleVideoCompletion] Failed to update panel error state:`, updateErr);
+            });
+        }
+
+        // Re-throw the error so the task can be marked as failed
+        throw err;
     }
 }
 
@@ -183,11 +244,15 @@ async function handleChainProcessing(
                 await new Promise(resolve => setTimeout(resolve, CHAIN_FILE_SYNC_DELAY_MS));
 
                 // 2. Fetch Panel Data to build next spec
+                // 2. Fetch Panel Data to build next spec
                 if (!task.panelId) {
                     return { status: "FAILED", resultUrl: null, error: "Panel ID missing for chain", updated: true };
                 }
 
-                const panel = await prisma.panel.findUnique({ where: { id: task.panelId } });
+                const panel = await prisma.panel.findUnique({
+                    where: { id: task.panelId },
+                    include: { scene: true }
+                });
 
                 if (panel) {
                     // 3. Generate Shot Spec for Next Segment (using helper)
@@ -195,7 +260,9 @@ async function handleChainProcessing(
                         panel,
                         chain,
                         startImageUrl,
-                        task.model || 'volcengine-seedance'
+                        task.model || 'volcengine-seedance',
+                        // Pass Scene Context if available
+                        panel.scene ? { description: panel.scene.description || undefined } : undefined
                     );
 
                     // 4. Submit Next Segment Generation
@@ -398,15 +465,34 @@ export async function handleVideoTaskPoll(
 
             // If completed, also update the panel's videoUrl
             if (newStatus === "SUCCEEDED" && resultUrl && task.panelId) {
-                resultUrl = await handleVideoCompletion(
-                    { id: task.id, panelId: task.panelId, model: task.model },
-                    projectId,
-                    resultUrl
-                );
-                await prisma.asyncTask.update({
-                    where: { id: task.id },
-                    data: { resultUrl },
-                });
+                try {
+                    resultUrl = await handleVideoCompletion(
+                        { id: task.id, panelId: task.panelId, model: task.model },
+                        projectId,
+                        resultUrl
+                    );
+                    await prisma.asyncTask.update({
+                        where: { id: task.id },
+                        data: { resultUrl },
+                    });
+                } catch (completionError) {
+                    // If video completion fails (e.g., download failed), mark task as failed
+                    const errorMessage = completionError instanceof Error ? completionError.message : String(completionError);
+                    console.error(`[TaskPoll] Video completion failed for task ${task.id}:`, errorMessage);
+
+                    newStatus = "FAILED";
+                    error = errorMessage;
+                    progress = 100;
+
+                    await prisma.asyncTask.update({
+                        where: { id: task.id },
+                        data: {
+                            status: "FAILED",
+                            error: errorMessage,
+                            progress: 100,
+                        },
+                    });
+                }
             }
 
             const metadata = parseBatchMetadata(task.metadata);

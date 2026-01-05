@@ -64,6 +64,11 @@ export interface PanelInput {
     negativePrompt?: string | null;
     enableModelAudio?: boolean;
     visualEnrichment?: Record<string, unknown> | null;
+    // Character consistency for chain generation
+    charactersOnScreen?: string | null;
+    characterConstraints?: string | null;
+    // Scene consistency for chain generation
+    sceneDescription?: string | null;
 }
 
 // =============================================================================
@@ -324,6 +329,21 @@ export async function generateShotSpecFromPanel(
                 duration: baseDuration,
             });
         }
+    }
+
+    // Enhance prompt with consistency context for chain generation
+    // This ensures characters and settings remain consistent even if visual continuity drifts
+    const contextPrompts: string[] = [];
+    if (panel.charactersOnScreen) {
+        contextPrompts.push(`Characters: ${panel.charactersOnScreen}`);
+    }
+    if (panel.sceneDescription) {
+        contextPrompts.push(`Setting: ${panel.sceneDescription}`);
+    }
+
+    if (contextPrompts.length > 0) {
+        // Append context to prompt without overriding the action description
+        finalPrompt = `${finalPrompt}. ${contextPrompts.join('. ')}`;
     }
 
     // Create ShotSpec

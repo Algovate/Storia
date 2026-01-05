@@ -4,6 +4,7 @@ import { emitTaskUpdate } from "@/lib/socket";
 import { generateShotSpecFromPanel } from "@/lib/motionPlanner";
 import { getVideoAdapter, updateSpecStatus } from "@/lib/videoAdapters";
 import { mixVideoForPanel } from "@/lib/videoMixing";
+import { getVideoDuration } from "@/lib/video";
 import { VideoShotSpec } from "@/types/shotSpec";
 import { GenerationResult } from "@/lib/videoAdapters";
 import { parseBatchMetadata, updateBatchProgress } from "./batchUtils";
@@ -112,6 +113,20 @@ async function updatePanelForGeneration(
         aiVideoUrl = genResult.assetUrl;
     }
 
+    // Extract actual duration from video file (only for local/synced videos)
+    let actualDuration: number | null = null;
+    if (!isAsync && (videoUrl || aiVideoUrl)) {
+        // For sync generation, video is already downloaded and mixed
+        const videoToProbe = videoUrl || aiVideoUrl;
+        if (videoToProbe) {
+            actualDuration = await getVideoDuration(videoToProbe);
+            if (actualDuration) {
+                console.log(`[updatePanelForGeneration] Extracted duration: ${actualDuration}s from ${videoToProbe}`);
+            }
+        }
+    }
+    // For async generation, duration will be extracted in handleVideoCompletion after download
+
     const updateData: Record<string, unknown> = {
         motionPrompt: prompt,
         negativePrompt: shotSpec.inputs.negativePrompt,
@@ -125,6 +140,11 @@ async function updatePanelForGeneration(
 
     if (aiVideoUrl) {
         updateData.aiVideoUrl = aiVideoUrl;
+    }
+
+    // Update videoDuration if we extracted it
+    if (actualDuration !== null) {
+        updateData.videoDuration = actualDuration;
     }
 
     await prisma.panel.update({

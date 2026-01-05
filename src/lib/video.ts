@@ -235,6 +235,81 @@ export async function mixAudioWithVideo(
 }
 
 /**
+ * Extract video duration from a video file using ffprobe
+ * Supports both local paths and remote URLs
+ * For authenticated remote URLs (like GPTProto /content), downloads to temp file first
+ */
+export async function getVideoDuration(videoUrl: string): Promise<number | null> {
+    let tempFilePath: string | null = null;
+    try {
+        const isRemote = videoUrl.startsWith('http://') || videoUrl.startsWith('https://');
+        let absoluteVideoPath: string;
+        
+        if (isRemote) {
+            // Check if this is an authenticated endpoint (like GPTProto /content)
+            const needsAuth = videoUrl.includes('gptproto.com') && videoUrl.includes('/content');
+            
+            if (needsAuth) {
+                // Download to temp file first since ffprobe may not support authenticated URLs
+                const tempDir = path.join(process.cwd(), 'public', 'temp_frames');
+                if (!fs.existsSync(tempDir)) {
+                    fs.mkdirSync(tempDir, { recursive: true });
+                }
+                tempFilePath = path.join(tempDir, `duration_${Date.now()}_${Math.random().toString(36).substring(7)}.mp4`);
+                
+                const apiKey = process.env.GPTPROTO_API_KEY;
+                const headers = apiKey ? { 'Authorization': apiKey } : undefined;
+                
+                console.log(`[getVideoDuration] Downloading authenticated video to temp file for duration extraction`);
+                const response = await fetch(videoUrl, { headers });
+                if (!response.ok) {
+                    console.warn(`[getVideoDuration] Failed to download video for duration extraction: ${response.status}`);
+                    return null;
+                }
+                const buffer = await response.arrayBuffer();
+                fs.writeFileSync(tempFilePath, Buffer.from(buffer));
+                absoluteVideoPath = tempFilePath;
+            } else {
+                // Try direct ffprobe on remote URL (may work for some URLs)
+                absoluteVideoPath = videoUrl;
+            }
+        } else {
+            absoluteVideoPath = resolvePath(videoUrl);
+            if (!fs.existsSync(absoluteVideoPath)) {
+                console.warn(`[getVideoDuration] Video file not found: ${absoluteVideoPath}`);
+                return null;
+            }
+        }
+        
+        const data = await new Promise<ffmpeg.FfprobeData>((resolve, reject) => {
+            ffmpeg.ffprobe(absoluteVideoPath, (err, data) => {
+                if (err) reject(err);
+                else resolve(data);
+            });
+        });
+        
+        const duration = data.format?.duration;
+        if (duration && Number.isFinite(duration) && duration > 0) {
+            return Math.round(duration * 100) / 100; // Round to 2 decimal places
+        }
+        
+        return null;
+    } catch (error) {
+        console.error(`[getVideoDuration] Failed to extract duration from ${videoUrl}:`, error);
+        return null;
+    } finally {
+        // Clean up temp file if we created one
+        if (tempFilePath && fs.existsSync(tempFilePath)) {
+            try {
+                fs.unlinkSync(tempFilePath);
+            } catch (cleanupError) {
+                console.warn(`[getVideoDuration] Failed to cleanup temp file ${tempFilePath}:`, cleanupError);
+            }
+        }
+    }
+}
+
+/**
  * Extract a frame from a video at a specific position (or 'last').
  */
 export async function extractFrame(

@@ -1,0 +1,100 @@
+/**
+ * Video Model Capabilities for Chain Generation Detection
+ * Determines when a panel will require chain generation due to duration limits
+ * 
+ * Note: This module is client-safe and doesn't import server-only dependencies
+ */
+
+import type { Panel } from "@/types/project";
+
+/**
+ * Model duration limits (from models.yaml)
+ * Maps model name to its max duration in seconds
+ */
+const MODEL_MAX_DURATIONS: Record<string, number> = {
+    // Volcengine Seedance models
+    'volcengine-seedance': 12,
+    'volcengine-seedance-1-5-pro': 12,
+    'volcengine-seedance-pro-fast': 6,
+
+    // OpenAI Sora 2 models
+    'sora2': 12,
+
+    // GPTProto Sora 2 variants
+    'gptproto-sora2': 15,
+    'gptproto-sora2-pro': 25,
+    'gptproto-sora2-official': 12,
+    'gptproto-sora2-pro-official': 12,
+    'gptproto-sora2-v3': 12,
+    'gptproto-sora2-pro-v3': 12,
+    'gptproto-sora2-reverse': 15,
+    'gptproto-sora2-pro-reverse': 25,
+
+    // Local FFmpeg
+    'local-ffmpeg': 60,
+};
+
+/**
+ * Models that support end-frame constraints (required for chain generation)
+ */
+const END_FRAME_SUPPORTED_MODELS = [
+    'volcengine-seedance',
+    'volcengine-seedance-1-5-pro',
+    'volcengine-seedance-pro-fast',
+] as const;
+
+/**
+ * Check if a video model supports end-frame constraints
+ */
+export function supportsEndFrame(model: string | null | undefined): boolean {
+    if (!model) return false;
+    return END_FRAME_SUPPORTED_MODELS.includes(model as any);
+}
+
+/**
+ * Get the maximum duration supported by a video model
+ */
+export function getMaxDuration(model: string | null | undefined): number {
+    if (!model) return Infinity;
+    return MODEL_MAX_DURATIONS[model] ?? Infinity;
+}
+
+/**
+ * Determine if a panel will trigger chain generation
+ * Chain generation is triggered when panel duration exceeds model's max duration
+ * 
+ * @param panel - The panel to check
+ * @param videoModel - The video model to use
+ * @returns true if chain generation will be triggered
+ */
+export function willTriggerChainGeneration(
+    panel: Panel,
+    videoModel: string | null | undefined
+): boolean {
+    // Check if model supports end-frame (required for chain generation)
+    if (!supportsEndFrame(videoModel)) {
+        return false;
+    }
+
+    // Get panel duration (default to 5 seconds if not set)
+    const panelDuration = panel.videoDuration ?? 5;
+
+    // Get model's max duration
+    const maxDuration = getMaxDuration(videoModel);
+
+    // Chain generation is needed if panel duration exceeds model's max
+    return panelDuration > maxDuration;
+}
+
+/**
+ * Get chain generation tooltip text
+ */
+export function getChainGenerationTooltip(
+    panel: Panel,
+    videoModel: string | null | undefined
+): string {
+    const panelDuration = panel.videoDuration ?? 5;
+    const maxDuration = getMaxDuration(videoModel);
+
+    return `🔗 链式生成\n时长 ${panelDuration}s 超过模型上限 ${maxDuration}s\n将拆分为多段生成`;
+}

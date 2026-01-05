@@ -8,10 +8,12 @@ import {
     Loader2,
     XCircle,
     CheckSquare,
-    Square
+    Square,
+    Link
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Panel } from "@/types/project";
+import { willTriggerChainGeneration } from "@/lib/videoModelCapabilities";
 
 interface TimelineItemProps {
     panel: Panel;
@@ -30,6 +32,7 @@ interface TimelineItemProps {
     onDragEnd?: () => void;
     dragRef?: React.RefObject<HTMLDivElement | null>;
     width?: number;
+    videoModel?: string;
 }
 
 export function TimelineItem({
@@ -48,6 +51,7 @@ export function TimelineItem({
     onDragEnd,
     dragRef,
     width,
+    videoModel,
 }: TimelineItemProps) {
     const hasImage = !!panel.imageUrl;
     const hasAudio = !!panel.audioUrl;
@@ -59,6 +63,9 @@ export function TimelineItem({
     const isRejected = panel.status === "REJECTED" || panel.status === "FAILED";
     const isProcessing = panel.status === "GENERATING" || panel.status === "CHECKING";
     const isCompleted = hasImage && hasAudio && hasVideo && isApproved;
+
+    // Chain generation check
+    const willChain = videoModel ? willTriggerChainGeneration(panel, videoModel) : false;
 
     return (
         <div
@@ -158,11 +165,21 @@ export function TimelineItem({
 
                 {/* Bottom Compact Meta Row */}
                 <div className="absolute bottom-1 left-1 right-1 flex items-end justify-between gap-1">
-                    <div className={cn(
-                        "px-1 py-0.5 rounded text-[9px] font-bold font-mono shadow-sm backdrop-blur-md transition-colors leading-none",
-                        isSelected ? "bg-primary text-primary-foreground" : "bg-black/40 text-white/90"
-                    )}>
-                        #{panel.order + 1}
+                    <div className="flex items-center gap-0.5">
+                        <div className={cn(
+                            "px-1 py-0.5 rounded text-[9px] font-bold font-mono shadow-sm backdrop-blur-md transition-colors leading-none",
+                            isSelected ? "bg-primary text-primary-foreground" : "bg-black/40 text-white/90"
+                        )}>
+                            #{panel.order + 1}
+                        </div>
+                        {willChain && (
+                            <div
+                                className="h-3.5 w-3.5 rounded-full bg-cyan-600/90 flex items-center justify-center shadow-sm border border-white/20"
+                                title={`链式生成\n时长 ${panel.videoDuration || 5}s 超过模型上限`}
+                            >
+                                <Link className="h-2 w-2 text-white" />
+                            </div>
+                        )}
                     </div>
 
                     <div className="flex flex-col items-center gap-1">

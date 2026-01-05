@@ -257,6 +257,43 @@ export default function PanelsPage({ params }: PanelsPageProps) {
         }
     }, [projectId]);
 
+    // Model change handlers
+    const handleVideoModelChange = useCallback(async (model: string) => {
+        try {
+            const res = await fetch(`/api/projects/${projectId}`, {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ videoModel: model }),
+            });
+            if (!res.ok) throw new Error("Failed to update video model");
+            const updated = await res.json();
+            setProject(updated);
+            toastRef.current.success(`视频模型已切换至: ${model}`);
+        } catch (error) {
+            console.error("Failed to update video model:", error);
+            toastRef.current.error("视频模型更新失败");
+            throw error;
+        }
+    }, [projectId]);
+
+    const handleImageModelChange = useCallback(async (model: string) => {
+        try {
+            const res = await fetch(`/api/projects/${projectId}`, {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ imageGenModel: model }),
+            });
+            if (!res.ok) throw new Error("Failed to update image model");
+            const updated = await res.json();
+            setProject(updated);
+            toastRef.current.success(`图像模型已切换至: ${model}`);
+        } catch (error) {
+            console.error("Failed to update image model:", error);
+            toastRef.current.error("图像模型更新失败");
+            throw error;
+        }
+    }, [projectId]);
+
     // Track task progress for long-running tasks (like video chains)
     const [taskProgressMap, setTaskProgressMap] = useState<Record<string, number>>({});
 
@@ -501,6 +538,8 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                             }
                         }}
                         onExport={handleExport}
+                        onVideoModelChange={handleVideoModelChange}
+                        onImageModelChange={handleImageModelChange}
                     />
 
                     {/* Main content area */}
@@ -583,6 +622,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                         isBatchMode={isBatchMode}
                                         selectedPanelIds={selectedPanelIds}
                                         audioDirectorPlan={project?.audioDirectorPlan}
+                                        videoModel={project?.videoModel || 'volcengine-seedance'}
                                         onToggleSelect={(panelId) => {
                                             setSelectedPanelIds((prev) => {
                                                 const newSet = new Set(prev);

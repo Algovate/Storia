@@ -1,7 +1,7 @@
 
 "use client";
 
-import { ToolbarStats, ToolbarActions } from "@/components/project/toolbar";
+import { ToolbarStats, ToolbarActions, ModelSelectors } from "@/components/project/toolbar";
 import type { Project, Panel, BatchProgress } from "@/types/project";
 import type { ExportFormat } from "@/lib/constants";
 
@@ -35,6 +35,9 @@ interface TopToolbarProps {
     onDeleteSelected: () => void;
     onExport: (format: ExportFormat) => Promise<void>;
 
+    // Model Changes
+    onVideoModelChange: (model: string) => Promise<void>;
+    onImageModelChange: (model: string) => Promise<void>;
 }
 
 export function TopToolbar({
@@ -60,6 +63,8 @@ export function TopToolbar({
     onOpenPlan,
     onDeleteSelected,
     onExport,
+    onVideoModelChange,
+    onImageModelChange,
 }: TopToolbarProps) {
     const rejectedPanelsCount = panels.filter(p => p.status === "REJECTED").length;
     const hasRejectedPanels = rejectedPanelsCount > 0;
@@ -81,14 +86,23 @@ export function TopToolbar({
         <div className="relative border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 shrink-0 z-50 shadow-sm">
             <div className="flex items-center justify-between px-4 py-2 gap-4 h-14">
                 {/* LEFT: Identity & Status */}
-                <ToolbarStats
-                    project={project}
-                    panels={panels}
-                    generatedCount={generatedCount}
-                    panelsWithAudio={panelsWithAudio}
-                    panelsWithSfx={panelsWithSfx}
-                    panelsWithVideo={panelsWithVideo}
-                />
+                <div className="flex items-center gap-3">
+                    <ToolbarStats
+                        project={project}
+                        panels={panels}
+                        generatedCount={generatedCount}
+                        panelsWithAudio={panelsWithAudio}
+                        panelsWithSfx={panelsWithSfx}
+                        panelsWithVideo={panelsWithVideo}
+                    />
+
+                    {/* Model Selectors */}
+                    <ModelSelectors
+                        project={project}
+                        onVideoModelChange={onVideoModelChange}
+                        onImageModelChange={onImageModelChange}
+                    />
+                </div>
 
                 {/* RIGHT: Actions Toolbar */}
                 <div className="flex items-center gap-3">

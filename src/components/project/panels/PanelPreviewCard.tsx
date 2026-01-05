@@ -6,10 +6,11 @@ import { Button, Badge, ConfirmDialog } from "@/components/ui";
 import {
     Loader2, Music, Video, ChevronLeft, ChevronRight,
     LayoutGrid, Play, RotateCcw, XCircle,
-    Sparkles, Volume2, ImageIcon, Trash2, GripVertical, Link2, GitBranch
+    Sparkles, Volume2, ImageIcon, Trash2, GripVertical, Link2, GitBranch, Link
 } from "lucide-react";
 import { useState, useRef } from "react";
 import type { Panel } from "@/types/project";
+import { willTriggerChainGeneration, getChainGenerationTooltip } from "@/lib/videoModelCapabilities";
 
 interface PanelPreviewCardProps {
     // Panel data

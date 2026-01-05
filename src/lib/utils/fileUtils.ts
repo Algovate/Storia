@@ -52,17 +52,42 @@ export async function downloadProjectVideo(
         if (fs.existsSync(localPath)) {
             const stats = fs.statSync(localPath);
             if (stats.size === 0) {
-                console.error(`[Download] Downloaded file is empty (0 bytes)`);
+                console.error(`[Download] Downloaded file is empty (0 bytes) for panel ${panelId}`);
                 fs.unlinkSync(localPath);
                 return null;
             }
-            console.log(`[Download] Saved to ${localPath} (${stats.size} bytes)`);
+            console.log(`[Download] Successfully saved video to ${localPath} (${stats.size} bytes) for panel ${panelId}`);
+            
+            // Verify it's a valid video file by checking file extension and minimum size (at least 1KB)
+            if (stats.size < 1024) {
+                console.error(`[Download] Downloaded file is too small (${stats.size} bytes), likely not a valid video`);
+                fs.unlinkSync(localPath);
+                return null;
+            }
+            
             const relativePath = `/video/generated/${projectId}/${filename}`;
             return relativePath;
         }
+        console.error(`[Download] File was not created at ${localPath} for panel ${panelId}`);
         return null;
     } catch (err) {
-        console.error(`[Download] Failed to download video for panel ${panelId}:`, err);
+        const errorMessage = err instanceof Error ? err.message : String(err);
+        console.error(`[Download] Failed to download video for panel ${panelId} from ${remoteUrl}:`, errorMessage);
+        
+        // Clean up partial download if it exists
+        const videoDir = path.join(process.cwd(), "public", "video", "generated", projectId);
+        const timestamp = Date.now();
+        const filename = `${panelId}_${timestamp}.mp4`;
+        const localPath = path.join(videoDir, filename);
+        if (fs.existsSync(localPath)) {
+            try {
+                fs.unlinkSync(localPath);
+                console.log(`[Download] Cleaned up partial download at ${localPath}`);
+            } catch (cleanupErr) {
+                console.warn(`[Download] Failed to cleanup partial download:`, cleanupErr);
+            }
+        }
+        
         return null;
     }
 }

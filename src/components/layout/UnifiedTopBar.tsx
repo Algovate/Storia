@@ -16,21 +16,25 @@ export function UnifiedTopBar({ left, center, right, className }: UnifiedTopBarP
             "h-14", // Standardized height
             className
         )}>
-            <div className="container mx-auto px-4 sm:px-6 flex h-full items-center justify-between gap-4">
+            <div className="w-full px-4 sm:px-6 flex h-full items-center justify-start gap-4">
                 {/* Left Section */}
                 <div className="flex items-center gap-4 min-w-0 flex-shrink-0">
                     {left}
                 </div>
 
                 {/* Center Section */}
-                <div className="flex-1 flex justify-center min-w-0">
-                    {center}
-                </div>
+                {center && (
+                    <div className="flex items-center min-w-0">
+                        {center}
+                    </div>
+                )}
 
                 {/* Right Section */}
-                <div className="flex items-center gap-3 flex-shrink-0 justify-end">
-                    {right}
-                </div>
+                {right && (
+                    <div className="flex items-center gap-3 flex-shrink-0 ml-auto">
+                        {right}
+                    </div>
+                )}
             </div>
         </header>
     );

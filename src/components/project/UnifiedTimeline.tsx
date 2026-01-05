@@ -41,6 +41,7 @@ interface UnifiedTimelineProps {
     selectedPanelIds?: Set<string>;
     onToggleSelect?: (panelId: string) => void;
     audioDirectorPlan?: AudioDirectorPlan | string | null;
+    videoModel?: string;
 }
 
 import { TimelineItem } from "@/components/project/unified-timeline/TimelineItem";
@@ -58,6 +59,7 @@ export function UnifiedTimeline({
     selectedPanelIds = new Set(),
     onToggleSelect,
     audioDirectorPlan,
+    videoModel,
 }: UnifiedTimelineProps) {
     const containerRef = useRef<HTMLDivElement>(null);
     const selectedItemRef = useRef<HTMLDivElement>(null);
@@ -263,6 +265,7 @@ export function UnifiedTimeline({
                                             }
                                         }}
                                         width={widthPx}
+                                        videoModel={videoModel}
                                     />
                                 </div>
                                 {nextPanel && nextTimeline && (
