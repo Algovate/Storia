@@ -41,6 +41,7 @@ const updatePanelSchema = z.object({
     imageUrl: z.string().optional().nullable(),
     // Video config fields
     videoDuration: z.number().optional().nullable(),
+    targetVideoDuration: z.number().optional().nullable(),
     durationLocked: z.boolean().optional(),
     cameraMotion: z.string().optional().nullable(),
     transitionType: z.string().optional().nullable(),

@@ -255,9 +255,10 @@ export class Sora2Adapter implements VideoAdapter {
         }
     }
 
-    getCapabilities(): AdapterCapabilities {
+    getCapabilities(modelName?: string): AdapterCapabilities {
         // Use capabilities registry
-        const modelCaps = getVideoModelCapabilities('sora-2');
+        const resolvedModel = modelName || 'sora-2';
+        const modelCaps = getVideoModelCapabilities(resolvedModel);
         return {
             supportsKeyframeConstraint: modelCaps.supportsStartFrame,
             supportsEndFrame: modelCaps.supportsEndFrame,

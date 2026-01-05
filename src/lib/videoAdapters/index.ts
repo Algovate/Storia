@@ -78,8 +78,9 @@ export interface VideoAdapter {
 
     /**
      * Get adapter capabilities
+     * @param modelName Optional model name to get specific model capabilities
      */
-    getCapabilities(): AdapterCapabilities;
+    getCapabilities(modelName?: string): AdapterCapabilities;
 }
 
 // =============================================================================

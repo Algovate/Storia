@@ -87,7 +87,7 @@ function toPanelInput(panel: Panel, model: string, projectConfig?: { enableModel
         cameraType: panel.cameraType || "",
         cameraMotion: panel.cameraMotion || "",
         imageUrl: panel.imageUrl || "",
-        videoDuration: panel.videoDuration || 4,
+        videoDuration: panel.targetVideoDuration || panel.videoDuration || 4,
         videoModel: model,
         endImageUrl: panel.endImageUrl || null,
         enableModelAudio,
@@ -228,7 +228,7 @@ export async function handleQueuedVideoTask(task: {
             : null;
 
         const adapter = getVideoAdapter(selectedModel);
-        const capabilities = adapter.getCapabilities();
+        const capabilities = adapter.getCapabilities(selectedModel);
 
         const panelInput = toPanelInput(panel, selectedModel, projectVideoConfig);
         const isTransitionEnabled = ['fade', 'dissolve', 'wipe'].includes(panel.transitionType || 'cut');

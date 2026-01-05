@@ -69,7 +69,7 @@ export class LocalFfmpegAdapter implements VideoAdapter {
         }
     }
 
-    getCapabilities(): AdapterCapabilities {
+    getCapabilities(_modelName?: string): AdapterCapabilities {
         return {
             supportsKeyframeConstraint: false, // FFmpeg doesn't interpolate between frames
             maxDuration: 30,

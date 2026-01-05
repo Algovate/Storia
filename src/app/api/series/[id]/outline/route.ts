@@ -1,16 +1,25 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest } from "next/server";
 import prisma from "@/lib/db";
+import { handleApiError, successResponse, errorResponse } from "@/lib/apiUtils";
+import { z } from "zod";
+
+const outlineSchema = z.object({
+    logline: z.string().min(1, "Logline is required"),
+    genre: z.string().optional().nullable(),
+    targetLength: z.number().int().optional().nullable(),
+    rawOutline: z.string().optional().nullable(),
+    parsedArcs: z.any().optional().nullable(), // Allow any JSON-serializable value
+});
 
 // GET /api/series/[id]/outline - Get series outline
 export async function GET(
     request: NextRequest,
     { params }: { params: Promise<{ id: string }> }
 ) {
+    const { id: seriesId } = await params;
     try {
-        const { id } = await params;
-
         const outline = await prisma.seriesOutline.findUnique({
-            where: { seriesId: id },
+            where: { seriesId },
             include: {
                 episodeBriefs: {
                     orderBy: { episodeNumber: "asc" },
@@ -20,16 +29,12 @@ export async function GET(
 
         // Return null if no outline exists yet
         if (!outline) {
-            return NextResponse.json(null);
+            return successResponse({});
         }
 
-        return NextResponse.json(outline);
+        return successResponse(outline);
     } catch (error) {
-        console.error("Error fetching series outline:", error);
-        return NextResponse.json(
-            { error: "Failed to fetch series outline" },
-            { status: 500 }
-        );
+        return handleApiError(error, "fetch series outline");
     }
 }
 
@@ -38,54 +43,33 @@ export async function PUT(
     request: NextRequest,
     { params }: { params: Promise<{ id: string }> }
 ) {
+    const { id: seriesId } = await params;
     try {
-        const { id } = await params;
-        const body = await request.json();
-
-        // Verify series exists
-        const series = await prisma.series.findUnique({
-            where: { id },
-        });
-
+        const series = await prisma.series.findUnique({ where: { id: seriesId } });
         if (!series) {
-            return NextResponse.json(
-                { error: "Series not found" },
-                { status: 404 }
-            );
+            return errorResponse("Series not found", 404);
         }
 
-        const {
-            logline,
-            genre,
-            targetLength,
-            rawOutline,
-            parsedArcs,
-        } = body;
-
-        if (!logline) {
-            return NextResponse.json(
-                { error: "Logline is required" },
-                { status: 400 }
-            );
-        }
+        const body = await request.json();
+        const data = outlineSchema.parse(body);
 
         // Upsert: create if not exists, update if exists
         const outline = await prisma.seriesOutline.upsert({
-            where: { seriesId: id },
+            where: { seriesId },
             create: {
-                seriesId: id,
-                logline,
-                genre,
-                targetLength,
-                rawOutline,
-                parsedArcs: parsedArcs ? JSON.stringify(parsedArcs) : null,
+                seriesId,
+                logline: data.logline,
+                genre: data.genre,
+                targetLength: data.targetLength,
+                rawOutline: data.rawOutline,
+                parsedArcs: data.parsedArcs ? JSON.stringify(data.parsedArcs) : null,
             },
             update: {
-                logline,
-                genre,
-                targetLength,
-                rawOutline,
-                parsedArcs: parsedArcs ? JSON.stringify(parsedArcs) : null,
+                logline: data.logline,
+                genre: data.genre,
+                targetLength: data.targetLength,
+                rawOutline: data.rawOutline,
+                parsedArcs: data.parsedArcs ? JSON.stringify(data.parsedArcs) : null,
             },
             include: {
                 episodeBriefs: {
@@ -94,12 +78,8 @@ export async function PUT(
             },
         });
 
-        return NextResponse.json(outline);
+        return successResponse(outline);
     } catch (error) {
-        console.error("Error saving series outline:", error);
-        return NextResponse.json(
-            { error: "Failed to save series outline" },
-            { status: 500 }
-        );
+        return handleApiError(error, "save series outline");
     }
 }

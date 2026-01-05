@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, use, useEffect } from "react";
+import { useState, use } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -13,9 +13,9 @@ import { SeriesCharacterLibrary } from "@/components/series/settings/SeriesChara
 import { SeriesLocationLibrary } from "@/components/series/settings/SeriesLocationLibrary";
 import { SeriesTemplates } from "@/components/series/settings/SeriesTemplates";
 import { SeriesDangerZone } from "@/components/series/settings/SeriesDangerZone";
-import { PlotThreadPanel, type PlotThread, type CreateThreadData } from "@/components/series/settings/PlotThreadPanel";
+import { PlotThreadPanel } from "@/components/series/settings/PlotThreadPanel";
 import { SeriesBiblePanel } from "@/components/series/settings/SeriesBiblePanel";
-import { SeriesOutlinePanel } from "@/components/series/settings/SeriesOutlinePanel";
+import { SeriesPlanningTab } from "@/components/series/planning/SeriesPlanningTab";
 import { TimelinePanel } from "@/components/series/settings/TimelinePanel";
 import { UsedElementsPanel } from "@/components/series/settings/UsedElementsPanel";
 import { ConsistencyPanel } from "@/components/series/settings/ConsistencyPanel";
@@ -25,12 +25,10 @@ import {
     ArrowLeft, AlertTriangle, Lock, FileText,
     LayoutDashboard, BookOpen, GitBranch, Clock, Copy, ShieldCheck
 } from "lucide-react";
-import { STYLE_PRESET_CATALOG, type RepresentationType } from "@/lib/styleProfiles";
-import type { Series, SeriesCharacter, SeriesLocation } from "@/types/project";
-
-interface SeriesPageProps {
-    params: Promise<{ id: string }>;
-}
+import type { SeriesCharacter, SeriesLocation } from "@/types/project";
+import { useSeriesData } from "@/hooks/useSeriesData";
+import { useSeriesTemplates } from "@/hooks/useSeriesTemplates";
+import { useSeriesPlotThreads } from "@/hooks/useSeriesPlotThreads";
 
 interface SeriesPageProps {
     params: Promise<{ id: string }>;
@@ -59,242 +57,56 @@ export default function SeriesPage({ params }: SeriesPageProps) {
     const router = useRouter();
     const toast = useToast();
 
-    const [series, setSeries] = useState<Series | null>(null);
-    const [isLoading, setIsLoading] = useState(true);
-    const [isSaving, setIsSaving] = useState(false);
-    const [hasChanges, setHasChanges] = useState(false);
+    // Tab state
     const [activeTab, setActiveTab] = useState<SettingsTab>("overview");
     const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
     const [isDeleting, setIsDeleting] = useState(false);
+
+    // Character/Location state (kept inline as quick operations)
     const [isAddingCharacter, setIsAddingCharacter] = useState(false);
     const [isAddingLocation, setIsAddingLocation] = useState(false);
-    const [newCharacterName, setNewCharacterName] = useState("");
-    const [newLocationName, setNewLocationName] = useState("");
 
-    // Template state
-    interface StoryTemplate {
-        id: string;
-        name: string;
-        description?: string | null;
-        genre?: string | null;
-        toneGuidance?: string | null;
-        requiredCharacters?: string | null;
-        forbiddenElements?: string | null;
-    }
-    const [templates, setTemplates] = useState<StoryTemplate[]>([]);
-    const [isAddingTemplate, setIsAddingTemplate] = useState(false);
-    const [newTemplateName, setNewTemplateName] = useState("");
-    const [newTemplateGenre, setNewTemplateGenre] = useState("");
-    const [newTemplateTone, setNewTemplateTone] = useState("");
-    const [isDeletingTemplateId, setIsDeletingTemplateId] = useState<string | null>(null);
+    // Use extracted hooks
+    const {
+        series,
+        isLoading,
+        isSaving,
+        hasChanges,
+        formState,
+        updateField,
+        save,
+        deleteSeries,
+        discardChanges,
+    } = useSeriesData({ seriesId });
 
-    // Plot thread state
-    const [plotThreads, setPlotThreads] = useState<PlotThread[]>([]);
-    const [isCreatingThread, setIsCreatingThread] = useState(false);
-    const [isUpdatingThreadId, setIsUpdatingThreadId] = useState<string | null>(null);
-    const [isDeletingThreadId, setIsDeletingThreadId] = useState<string | null>(null);
+    const {
+        templates,
+        isAdding: isAddingTemplate,
+        isDeletingId: isDeletingTemplateId,
+        addTemplate,
+        deleteTemplate,
+    } = useSeriesTemplates({ seriesId });
 
+    const {
+        plotThreads,
+        isCreating: isCreatingThread,
+        isUpdatingId: isUpdatingThreadId,
+        isDeletingId: isDeletingThreadId,
+        createThread,
+        updateThread,
+        deleteThread,
+    } = useSeriesPlotThreads({ seriesId });
 
-    // Form state
-    const [formState, setFormState] = useState({
-        name: "",
-        description: "",
-        representationType: "comic" as RepresentationType | null,
-        stylePreset: null as string | null,
-        styleDetail: "",
-        globalNegativePrompt: "",
-        colorPalette: "",
-        lightingStyle: "",
-        textureStyle: "",
-        ttsModel: "volcengine",
-        toneGuideline: "",
-        imageGenModel: "gemini",
-        videoModel: "volcengine-seedance",
-        imageResolution: "1K",
-        highFidelityMode: false,
-        // Production locks
-        lockImageGenModel: false,
-        lockVideoModel: false,
-        lockImageResolution: false,
-        lockHighFidelityMode: false,
-    });
-
-    // Fetch templates
-    useEffect(() => {
-        async function fetchTemplates() {
-            try {
-                const res = await fetch(`/api/series/${seriesId}/templates`);
-                if (res.ok) {
-                    const data = await res.json();
-                    setTemplates(data);
-                }
-            } catch (error) {
-                console.error("Failed to fetch templates:", error);
-            }
-        }
-        fetchTemplates();
-    }, [seriesId]);
-
-    // Fetch plot threads
-    useEffect(() => {
-        async function fetchPlotThreads() {
-            try {
-                const res = await fetch(`/api/series/${seriesId}/plot-threads`);
-                if (res.ok) {
-                    const data = await res.json();
-                    setPlotThreads(data);
-                }
-            } catch (error) {
-                console.error("Failed to fetch plot threads:", error);
-            }
-        }
-        fetchPlotThreads();
-    }, [seriesId]);
-
-    useEffect(() => {
-        async function fetchSeries() {
-            try {
-                const res = await fetch(`/api/series/${seriesId}`);
-                if (!res.ok) throw new Error("Failed to fetch series");
-                const data = await res.json();
-                setSeries(data);
-
-                // Parse production locks
-                let locks: Record<string, boolean> = {};
-                if (data.productionLocks) {
-                    try {
-                        locks = typeof data.productionLocks === "string"
-                            ? JSON.parse(data.productionLocks)
-                            : data.productionLocks;
-                    } catch { /* ignore */ }
-                }
-
-                // Parse color palette
-                let colorPaletteStr = "";
-                if (data.colorPalette) {
-                    try {
-                        const palette = typeof data.colorPalette === "string"
-                            ? JSON.parse(data.colorPalette)
-                            : data.colorPalette;
-                        colorPaletteStr = palette.hex?.join(", ") || "";
-                    } catch { /* ignore */ }
-                }
-
-                setFormState({
-                    name: data.name || "",
-                    description: data.description || "",
-                    representationType: data.representationType || null,
-                    stylePreset: data.stylePreset || null,
-                    styleDetail: data.styleDetail || "",
-                    globalNegativePrompt: data.globalNegativePrompt || "",
-                    colorPalette: colorPaletteStr,
-                    lightingStyle: data.lightingStyle || "",
-                    textureStyle: data.textureStyle || "",
-                    ttsModel: data.ttsModel || "volcengine",
-                    toneGuideline: data.toneGuideline || "",
-                    imageGenModel: data.imageGenModel || "gemini",
-                    videoModel: data.videoModel || "volcengine-seedance",
-                    imageResolution: data.imageResolution || "1K",
-                    highFidelityMode: data.highFidelityMode || false,
-                    lockImageGenModel: !!locks.imageGenModel,
-                    lockVideoModel: !!locks.videoModel,
-                    lockImageResolution: !!locks.imageResolution,
-                    lockHighFidelityMode: locks.highFidelityMode !== undefined,
-                });
-            } catch (error) {
-                console.error("Failed to fetch series:", error);
-                toast.error("加载系列失败");
-            } finally {
-                setIsLoading(false);
-            }
-        }
-        fetchSeries();
-    }, [seriesId, toast]);
-
-    function updateField<K extends keyof typeof formState>(key: K, value: typeof formState[K]) {
-        setFormState(prev => ({ ...prev, [key]: value }));
-        setHasChanges(true);
-    }
-
-    async function handleSave() {
-        setIsSaving(true);
-        try {
-            // Build production locks object
-            const productionLocks: Record<string, string | boolean | undefined> = {};
-            if (formState.lockImageGenModel) productionLocks.imageGenModel = formState.imageGenModel;
-            if (formState.lockVideoModel) productionLocks.videoModel = formState.videoModel;
-            if (formState.lockImageResolution) productionLocks.imageResolution = formState.imageResolution;
-            if (formState.lockHighFidelityMode) productionLocks.highFidelityMode = formState.highFidelityMode;
-
-            // Build color palette object
-            let colorPalette = null;
-            if (formState.colorPalette.trim()) {
-                const hexColors = formState.colorPalette.split(",").map(c => c.trim()).filter(Boolean);
-                colorPalette = { hex: hexColors };
-            }
-
-            const res = await fetch(`/api/series/${seriesId}`, {
-                method: "PATCH",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    name: formState.name,
-                    description: formState.description || null,
-                    representationType: formState.representationType,
-                    stylePreset: formState.stylePreset,
-                    styleDetail: formState.styleDetail || null,
-                    globalNegativePrompt: formState.globalNegativePrompt || null,
-                    colorPalette,
-                    lightingStyle: formState.lightingStyle || null,
-                    textureStyle: formState.textureStyle || null,
-                    ttsModel: formState.ttsModel,
-                    toneGuideline: formState.toneGuideline || null,
-                    imageGenModel: formState.imageGenModel,
-                    videoModel: formState.videoModel,
-                    imageResolution: formState.imageResolution,
-                    highFidelityMode: formState.highFidelityMode,
-                    productionLocks: Object.keys(productionLocks).length > 0 ? productionLocks : null,
-                }),
-            });
-
-            if (!res.ok) throw new Error("Failed to save");
-            toast.success("系列设置已保存");
-            setHasChanges(false);
-            router.refresh();
-        } catch {
-            toast.error("保存失败");
-        } finally {
-            setIsSaving(false);
-        }
-    }
-
-    async function handleDelete() {
-        setIsDeleting(true);
-        try {
-            const res = await fetch(`/api/series/${seriesId}`, { method: "DELETE" });
-            if (!res.ok) {
-                const data = await res.json();
-                throw new Error(data.message || "Failed to delete");
-            }
-            toast.success("系列已删除");
-            router.push("/");
-        } catch (error) {
-            const msg = error instanceof Error ? error.message : "删除失败";
-            toast.error(msg);
-        } finally {
-            setIsDeleting(false);
-            setIsDeleteDialogOpen(false);
-        }
-    }
-
-    async function handleAddCharacter() {
-        if (!newCharacterName.trim()) return;
+    // Character/Location handlers (kept inline - quick operations)
+    async function handleAddCharacter(name: string) {
+        if (!name.trim()) return;
         setIsAddingCharacter(true);
         try {
             const res = await fetch(`/api/series/${seriesId}/characters`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
-                    name: newCharacterName.trim(),
+                    name: name.trim(),
                     appearance: "待补充",
                     clothing: "待补充",
                     colors: "#000000",
@@ -304,9 +116,6 @@ export default function SeriesPage({ params }: SeriesPageProps) {
             const newChar = await res.json();
 
             toast.success(`角色 "${newChar.name}" 已添加`);
-            setNewCharacterName("");
-
-            // Navigate to the new character's detail page
             router.push(`/series/${seriesId}/characters/${newChar.id}`);
         } catch {
             toast.error("添加角色失败");
@@ -315,65 +124,20 @@ export default function SeriesPage({ params }: SeriesPageProps) {
         }
     }
 
-    async function handleAddTemplate() {
-        if (!newTemplateName.trim()) return;
-        setIsAddingTemplate(true);
-        try {
-            const res = await fetch(`/api/series/${seriesId}/templates`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    name: newTemplateName.trim(),
-                    genre: newTemplateGenre.trim() || undefined,
-                    toneGuidance: newTemplateTone.trim() || undefined,
-                }),
-            });
-            if (!res.ok) throw new Error("Failed to add template");
-            const newTemplate = await res.json();
-            setTemplates(prev => [newTemplate, ...prev]);
-            toast.success(`模板 "${newTemplateName}" 已创建`);
-            setNewTemplateName("");
-            setNewTemplateGenre("");
-            setNewTemplateTone("");
-        } catch {
-            toast.error("创建模板失败");
-        } finally {
-            setIsAddingTemplate(false);
-        }
-    }
-
-    async function handleDeleteTemplate(templateId: string) {
-        setIsDeletingTemplateId(templateId);
-        try {
-            const res = await fetch(`/api/series/${seriesId}/templates/${templateId}`, {
-                method: "DELETE",
-            });
-            if (!res.ok) throw new Error("Failed to delete template");
-            setTemplates(prev => prev.filter(t => t.id !== templateId));
-            toast.success("模板已删除");
-        } catch {
-            toast.error("删除模板失败");
-        } finally {
-            setIsDeletingTemplateId(null);
-        }
-    }
-
-    async function handleAddLocation() {
-        if (!newLocationName.trim()) return;
+    async function handleAddLocation(name: string) {
+        if (!name.trim()) return;
         setIsAddingLocation(true);
         try {
             const res = await fetch(`/api/series/${seriesId}/locations`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
-                    name: newLocationName.trim(),
+                    name: name.trim(),
                 }),
             });
             if (!res.ok) throw new Error("Failed to add location");
             const newLoc = await res.json();
-            toast.success(`场景 "${newLocationName}" 已添加`);
-            setNewLocationName("");
-            // Navigate to the new location's detail page
+            toast.success(`场景 "${name}" 已添加`);
             router.push(`/series/${seriesId}/locations/${newLoc.id}`);
         } catch {
             toast.error("添加场景失败");
@@ -382,56 +146,12 @@ export default function SeriesPage({ params }: SeriesPageProps) {
         }
     }
 
-    async function handleCreateThread(data: CreateThreadData) {
-        setIsCreatingThread(true);
-        try {
-            const res = await fetch(`/api/series/${seriesId}/plot-threads`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(data),
-            });
-            if (!res.ok) throw new Error("Failed to create plot thread");
-            const newThread = await res.json();
-            setPlotThreads(prev => [newThread, ...prev]);
-            toast.success(`剧情线 "${data.name}" 已创建`);
-        } catch {
-            toast.error("创建剧情线失败");
-        } finally {
-            setIsCreatingThread(false);
-        }
-    }
-
-    async function handleUpdateThread(threadId: string, data: Partial<PlotThread>) {
-        setIsUpdatingThreadId(threadId);
-        try {
-            const res = await fetch(`/api/series/${seriesId}/plot-threads/${threadId}`, {
-                method: "PATCH",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(data),
-            });
-            if (!res.ok) throw new Error("Failed to update plot thread");
-            const updated = await res.json();
-            setPlotThreads(prev => prev.map(t => t.id === threadId ? updated : t));
-        } catch {
-            toast.error("更新剧情线失败");
-        } finally {
-            setIsUpdatingThreadId(null);
-        }
-    }
-
-    async function handleDeleteThread(threadId: string) {
-        setIsDeletingThreadId(threadId);
-        try {
-            const res = await fetch(`/api/series/${seriesId}/plot-threads/${threadId}`, {
-                method: "DELETE",
-            });
-            if (!res.ok) throw new Error("Failed to delete plot thread");
-            setPlotThreads(prev => prev.filter(t => t.id !== threadId));
-            toast.success("剧情线已删除");
-        } catch {
-            toast.error("删除剧情线失败");
-        } finally {
-            setIsDeletingThreadId(null);
+    async function handleDelete() {
+        setIsDeleting(true);
+        const success = await deleteSeries();
+        if (!success) {
+            setIsDeleting(false);
+            setIsDeleteDialogOpen(false);
         }
     }
 
@@ -551,9 +271,9 @@ export default function SeriesPage({ params }: SeriesPageProps) {
                             {activeTab === "plotthreads" && (
                                 <PlotThreadPanel
                                     threads={plotThreads}
-                                    onCreateThread={handleCreateThread}
-                                    onUpdateThread={handleUpdateThread}
-                                    onDeleteThread={handleDeleteThread}
+                                    onCreateThread={createThread}
+                                    onUpdateThread={updateThread}
+                                    onDeleteThread={deleteThread}
                                     isCreating={isCreatingThread}
                                     isUpdating={isUpdatingThreadId}
                                     isDeleting={isDeletingThreadId}
@@ -567,7 +287,7 @@ export default function SeriesPage({ params }: SeriesPageProps) {
 
                             {/* Outline Tab */}
                             {activeTab === "outline" && (
-                                <SeriesOutlinePanel seriesId={seriesId} />
+                                <SeriesPlanningTab seriesId={seriesId} />
                             )}
 
                             {/* Timeline Tab */}
@@ -589,8 +309,8 @@ export default function SeriesPage({ params }: SeriesPageProps) {
                             {activeTab === "templates" && (
                                 <SeriesTemplates
                                     templates={templates}
-                                    onAddTemplate={handleAddTemplate}
-                                    onDeleteTemplate={handleDeleteTemplate}
+                                    onAddTemplate={addTemplate}
+                                    onDeleteTemplate={deleteTemplate}
                                     isAdding={isAddingTemplate}
                                     isDeletingId={isDeletingTemplateId}
                                 />
@@ -614,10 +334,10 @@ export default function SeriesPage({ params }: SeriesPageProps) {
                         未保存更改
                     </span>
                     <div className="h-4 w-px bg-border mx-1" />
-                    <Button variant="ghost" size="sm" onClick={() => setHasChanges(false)} className="h-8 text-muted-foreground hover:text-foreground rounded-full px-3">
+                    <Button variant="ghost" size="sm" onClick={discardChanges} className="h-8 text-muted-foreground hover:text-foreground rounded-full px-3">
                         放弃
                     </Button>
-                    <Button onClick={handleSave} disabled={isSaving} size="sm" className="h-8 rounded-full px-4 shadow-sm">
+                    <Button onClick={save} disabled={isSaving} size="sm" className="h-8 rounded-full px-4 shadow-sm">
                         {isSaving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <><Save className="h-3.5 w-3.5 mr-1" />保存</>}
                     </Button>
                 </div>

@@ -159,7 +159,22 @@ export async function inferMotionFromAction(
 
         const text = response.text?.trim() || '';
         if (text) {
-            const result = JSON.parse(text) as MotionInference;
+            let result: MotionInference;
+            try {
+                // Try to extract JSON from text (in case there's extra text before/after)
+                const jsonMatch = text.match(/\{[\s\S]*\}/);
+                const jsonText = jsonMatch ? jsonMatch[0] : text;
+                result = JSON.parse(jsonText) as MotionInference;
+            } catch (parseError) {
+                console.warn(`[MotionPlanner] Failed to parse JSON response, using defaults. Text: ${text.substring(0, 200)}...`);
+                // Return default values if JSON parsing fails
+                return {
+                    motionLevel: 5,
+                    cameraMotion: 'static',
+                    motionPrompt: buildMotionPrompt(action, emotion),
+                    negativePrompt: '',
+                };
+            }
 
             // Validate and clamp values
             result.motionLevel = Math.max(1, Math.min(10, result.motionLevel || 5));

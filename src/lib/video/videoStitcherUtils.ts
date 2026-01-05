@@ -83,24 +83,40 @@ async function prepareSimpleInputs(
     const validInputs: string[] = [];
     const tempFiles: string[] = [];
 
-    for (const url of videoUrls) {
+    for (let i = 0; i < videoUrls.length; i++) {
+        const url = videoUrls[i];
         try {
             if (url.startsWith('http://') || url.startsWith('https://')) {
                 if (workDir) {
+                    console.log(`[Stitch] Downloading segment ${i + 1}/${videoUrls.length} from remote URL...`);
                     const localPath = await downloadToTempFile(url, workDir);
                     tempFiles.push(localPath);
                     validInputs.push(localPath);
+                    console.log(`[Stitch] Successfully downloaded segment ${i + 1} to ${localPath}`);
                 } else {
+                    console.warn(`[Stitch] No workDir provided, using remote URL for segment ${i + 1} (may cause issues with concat)`);
                     validInputs.push(url); // Use remote URL if no workDir
                 }
             } else {
                 const resolvedPath = resolveVideoPath(url);
-                validInputs.push(resolvedPath);
+                if (fs.existsSync(resolvedPath)) {
+                    validInputs.push(resolvedPath);
+                } else {
+                    throw new Error(`Local file not found: ${resolvedPath}`);
+                }
             }
         } catch (err) {
-            console.error(`[Stitch] Failed to process: ${url}`, err);
+            const errorMsg = err instanceof Error ? err.message : String(err);
+            console.error(`[Stitch] Failed to process segment ${i + 1}/${videoUrls.length} (${url}):`, errorMsg);
+            // Don't silently skip - this will cause segment count mismatch
+            throw new Error(`Failed to prepare segment ${i + 1}/${videoUrls.length}: ${errorMsg}`);
         }
     }
+    
+    if (validInputs.length !== videoUrls.length) {
+        throw new Error(`Segment count mismatch: expected ${videoUrls.length} segments, but only prepared ${validInputs.length}`);
+    }
+    
     return { validInputs, tempFiles };
 }
 
@@ -207,3 +223,4 @@ export function cleanupTempFiles(files: string[]): void {
         }
     });
 }
+

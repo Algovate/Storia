@@ -116,8 +116,9 @@ function createGptprotoAdapter(config: GptprotoAdapterConfig): VideoAdapter {
             }
         },
 
-        getCapabilities(): AdapterCapabilities {
-            const modelCaps = getVideoModelCapabilities(config.capabilitiesModel);
+        getCapabilities(modelName?: string): AdapterCapabilities {
+            const resolvedModel = modelName || config.capabilitiesModel;
+            const modelCaps = getVideoModelCapabilities(resolvedModel);
             return {
                 supportsKeyframeConstraint: modelCaps.supportsStartFrame,
                 supportsEndFrame: modelCaps.supportsEndFrame,

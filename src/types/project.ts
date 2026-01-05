@@ -305,7 +305,8 @@ export interface Panel {
     narration?: string | null;
 
     // Video Director Config (AI-assisted)
-    videoDuration?: number | null;    // Duration in seconds
+    videoDuration?: number | null;    // Actual duration of the generated video file
+    targetVideoDuration?: number | null; // Target/Desired duration set by user
     durationLocked?: boolean | null;  // Lock duration to prevent AI overrides
     cameraMotion?: string | null;     // zoom_in | zoom_out | pan_left | pan_right | shake | static
     transitionType?: string | null;   // cut | fade | dissolve | wipe

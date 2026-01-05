@@ -65,12 +65,53 @@ function findCharacterForPanel(
     return null;
 }
 
+/**
+ * Check if text contains dialogue format (e.g., "角色名: 对白内容")
+ */
+function hasDialogueFormat(text: string | null): boolean {
+    if (!text) return false;
+    // Match patterns like "角色名:" or "Character Name:"
+    return /^[^:：]{1,20}[:：]/.test(text.trim());
+}
+
+/**
+ * Determine if the text should be treated as narration or character dialogue
+ * Priority: explicit dialogue field > dialogue format detection > fallback to narration
+ */
+function determineIsNarration(
+    dialogue: string | null,
+    narration: string | null,
+    textToSpeak: string | null,
+    characters: Parameters<typeof findCharacterFromDialogue>[1]
+): boolean {
+    // If there's explicit dialogue, it's not narration
+    if (dialogue) return false;
+
+    // If no narration text, can't be narration
+    if (!narration) return false;
+
+    // Check if the text has dialogue format (e.g., "角色名: 对白")
+    if (hasDialogueFormat(textToSpeak)) return false;
+
+    // Check if we can detect a character from the text
+    const detectedCharacter = textToSpeak ? findCharacterFromDialogue(textToSpeak, characters) : null;
+    if (detectedCharacter) return false;
+
+    // Default to narration if none of the above conditions match
+    return true;
+}
+
 export async function generatePanelSpeech(
     panel: PanelWithProject,
     options: GenerateSpeechOptions
 ): Promise<GenerateSpeechResult> {
-    const isNarration = !panel.dialogue && !!panel.narration;
     const textToSpeak = options.text || panel.dialogue || panel.narration;
+    const isNarration = determineIsNarration(
+        panel.dialogue,
+        panel.narration,
+        textToSpeak,
+        panel.project.characters
+    );
 
     const validation = validateSpeakableText(textToSpeak);
     if (!validation.isValid) {

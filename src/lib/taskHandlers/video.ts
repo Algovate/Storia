@@ -9,6 +9,7 @@ import { downloadProjectVideo } from "@/lib/exportUtils";
 import { mixVideoForPanel } from "@/lib/videoMixing";
 import { getVideoDuration } from "@/lib/video";
 import { extractFrame, stitchVideos } from "@/lib/video";
+import path from "path";
 import { generateShotSpecFromPanel } from "@/lib/motionPlanner";
 import { parseBatchMetadata, updateBatchProgress as updateBatchProgressUtil } from "./batchUtils";
 
@@ -96,7 +97,9 @@ async function prepareNextChainedSegment(
     if (isNextLast && chain.targetDuration) {
         // Remaining duration = total target - (already generated segments * segmentDuration)
         const alreadyGenerated = chain.currentSegment * chain.segmentDuration;
-        segmentDuration = Math.max(4, chain.targetDuration - alreadyGenerated); // Min 4s for Volcengine
+        const remaining = chain.targetDuration - alreadyGenerated;
+        // Round to 2 decimal places to avoid floating point precision issues
+        segmentDuration = Math.max(4, Math.round(remaining * 100) / 100); // Min 4s for Volcengine
     }
     panelInput.videoDuration = segmentDuration;
 
@@ -149,8 +152,23 @@ async function handleVideoCompletion(
             throw new Error(`Cannot mix audio with remote video URL: ${videoUrlToSave}. Video must be downloaded first.`);
         }
 
+        // Get duration of original video before mixing (for comparison)
+        let originalDuration: number | null = null;
+        if (videoUrlToSave && !videoUrlToSave.startsWith('http')) {
+            originalDuration = await getVideoDuration(videoUrlToSave);
+            if (originalDuration) {
+                console.log(`[handleVideoCompletion] Original video duration before mixing: ${originalDuration}s`);
+            }
+        }
+
         const mixedVideoUrl = await mixVideoForPanel(projectId, task.panelId, videoUrlToSave);
         const aiVideoUrl = videoUrlToSave;
+
+        // Fetch panel to check target duration
+        const panel = await prisma.panel.findUnique({
+            where: { id: task.panelId },
+            select: { targetVideoDuration: true, videoDuration: true }
+        });
 
         // Extract actual duration from the final mixed video
         let actualDuration: number | null = null;
@@ -158,6 +176,22 @@ async function handleVideoCompletion(
             actualDuration = await getVideoDuration(mixedVideoUrl);
             if (actualDuration) {
                 console.log(`[handleVideoCompletion] Extracted duration: ${actualDuration}s from ${mixedVideoUrl}`);
+
+                // Warn if duration was truncated during mixing
+                if (originalDuration && actualDuration < originalDuration - 0.5) {
+                    console.warn(`[handleVideoCompletion] WARNING: Video duration was truncated during mixing! Original: ${originalDuration}s, Mixed: ${actualDuration}s (diff: ${(originalDuration - actualDuration).toFixed(2)}s)`);
+                }
+
+                // Check against target duration if available
+                const targetDuration = panel?.targetVideoDuration;
+                if (targetDuration) {
+                    const diff = Math.abs(actualDuration - targetDuration);
+                    if (diff > 2.0) {
+                        console.warn(`[handleVideoCompletion] WARNING: Final video duration (${actualDuration}s) differs significantly from target (${targetDuration}s)!`);
+                    } else {
+                        console.log(`[handleVideoCompletion] Final duration verified against target: ${actualDuration}s (Target: ${targetDuration}s)`);
+                    }
+                }
             } else {
                 // If mixed video fails, try the original AI video
                 if (aiVideoUrl && !aiVideoUrl.startsWith('http')) {
@@ -220,6 +254,8 @@ async function finalizeChain(
     chain: {
         segmentUrls: string[];
         totalSegments: number;
+        targetDuration?: number;
+        segmentDuration: number;
     }
 ): Promise<{ status: string; resultUrl: string | null; error: string | null; updated: boolean }> {
     // === FINALIZE CHAIN ===
@@ -237,6 +273,25 @@ async function finalizeChain(
     try {
         const stitchedUrl = await stitchVideos(chain.segmentUrls, stitchName, 'generated_videos');
         console.log(`[ChainProcessing] Task ${task.id}: Successfully stitched ${chain.segmentUrls.length} segments into: ${stitchedUrl}`);
+
+        // Verify stitched video duration matches expected
+        try {
+            const stitchedPath = path.join(process.cwd(), 'public', stitchedUrl.replace(/^\//, ''));
+            const actualDuration = await getVideoDuration(stitchedPath);
+            const expectedDuration = chain.targetDuration || (chain.segmentDuration * chain.totalSegments);
+
+            if (actualDuration && expectedDuration) {
+                const durationDiff = Math.abs(actualDuration - expectedDuration);
+                if (durationDiff > 2) { // Allow 2s tolerance
+                    console.warn(`[ChainProcessing] Task ${task.id}: Stitched video duration mismatch! Expected ~${expectedDuration}s, got ${actualDuration}s (diff: ${durationDiff.toFixed(2)}s)`);
+                } else {
+                    console.log(`[ChainProcessing] Task ${task.id}: Stitched video duration verified: ${actualDuration}s (expected ~${expectedDuration}s)`);
+                }
+            }
+        } catch (verifyErr) {
+            console.warn(`[ChainProcessing] Task ${task.id}: Failed to verify stitched video duration:`, verifyErr);
+        }
+
         return { status: "SUCCEEDED", resultUrl: stitchedUrl, error: null, updated: true };
     } catch (stitchErr) {
         const errorMsg = "Stitching failed: " + (stitchErr instanceof Error ? stitchErr.message : String(stitchErr));

@@ -14,6 +14,7 @@ interface VideoConfig {
     bgmMood: string;
     enableModelAudio?: boolean;
     durationLocked?: boolean;
+    actualDuration?: number;
 }
 
 interface VideoTabProps {
@@ -57,6 +58,11 @@ export function VideoTab({
                 disabled={!!panel.durationLocked}
                 onDurationChange={(value) => onVideoConfigChange?.("duration", value)}
             />
+            {videoConfig?.actualDuration && Math.abs(videoConfig.actualDuration - (videoConfig.duration || 5)) > 0.1 && (
+                <div className="text-xs text-muted-foreground text-right px-1">
+                    实际生成时长: {videoConfig.actualDuration.toFixed(1)}s
+                </div>
+            )}
 
             <div className="flex items-center justify-between space-x-2">
                 <div className="flex flex-col space-y-1">

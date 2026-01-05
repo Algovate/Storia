@@ -271,9 +271,11 @@ export class VolcengineAdapter implements VideoAdapter {
         }
     }
 
-    getCapabilities(): AdapterCapabilities {
-        // Get capabilities for the default model (1-5-pro)
-        const modelCaps = getVideoModelCapabilities('seedance-1-5-pro');
+    getCapabilities(modelName?: string): AdapterCapabilities {
+        // Resolve model name: use provided modelName, or default to 'volcengine-seedance'
+        const resolvedModel = modelName || 'volcengine-seedance';
+        // Get capabilities for the actual model being used
+        const modelCaps = getVideoModelCapabilities(resolvedModel);
         return {
             supportsKeyframeConstraint: modelCaps.supportsStartFrame,
             supportsEndFrame: modelCaps.supportsEndFrame,

@@ -389,13 +389,51 @@ export async function stitchVideos(
     }
 
     // Prepare video inputs
+    console.log(`[stitchVideos] Preparing ${videoUrls.length} video segments for stitching...`);
     const { validInputs, tempFiles } = await prepareVideoInputs(videoUrls, undefined, undefined, absoluteOutputDir);
+    
+    if (validInputs.length !== videoUrls.length) {
+        cleanupTempFiles(tempFiles);
+        throw new Error(`Segment count mismatch: expected ${videoUrls.length} segments, but only have ${validInputs.length} valid inputs`);
+    }
+    
+    console.log(`[stitchVideos] Successfully prepared ${validInputs.length} segments for stitching`);
+    
+    // Verify each segment's duration before stitching
+    const segmentDurations: number[] = [];
+    for (let i = 0; i < validInputs.length; i++) {
+        try {
+            const duration = await getVideoDuration(validInputs[i]);
+            if (duration) {
+                segmentDurations.push(duration);
+                console.log(`[stitchVideos] Segment ${i + 1}/${validInputs.length} duration: ${duration}s`);
+            } else {
+                console.warn(`[stitchVideos] Could not extract duration for segment ${i + 1}`);
+                segmentDurations.push(0);
+            }
+        } catch (err) {
+            console.error(`[stitchVideos] Failed to get duration for segment ${i + 1}:`, err);
+            segmentDurations.push(0);
+        }
+    }
+    
+    const totalExpectedDuration = segmentDurations.reduce((sum, d) => sum + d, 0);
+    console.log(`[stitchVideos] Total expected duration from segments: ${totalExpectedDuration.toFixed(2)}s`);
+    
+    if (totalExpectedDuration < 1) {
+        cleanupTempFiles(tempFiles);
+        throw new Error(`Invalid segment durations: total expected duration is ${totalExpectedDuration}s`);
+    }
 
     // Create concat list file
     const listFilename = `concat_list_${Date.now()}.txt`;
     const listFilePath = path.join(absoluteOutputDir, listFilename);
     const fileContent = validInputs.map(p => `file '${p.replace(/'/g, "'\\''")}'`).join('\n');
     fs.writeFileSync(listFilePath, fileContent);
+    console.log(`[stitchVideos] Created concat list with ${validInputs.length} segments`);
+
+    // Store segmentDurations in a variable accessible to the callback
+    const expectedDurations = segmentDurations;
 
     return new Promise((resolve, reject) => {
         // Use concat demuxer with explicit audio/video codec mapping
@@ -413,8 +451,26 @@ export async function stitchVideos(
                 '-map 0:a?'   // Map all audio streams (if present, ? makes it optional)
             ])
             .output(absoluteOutputPath)
-            .on('end', () => {
+            .on('end', async () => {
                 cleanupTempFiles([listFilePath, ...tempFiles]);
+                
+                // Verify stitched video duration
+                try {
+                    const stitchedDuration = await getVideoDuration(absoluteOutputPath);
+                    if (stitchedDuration) {
+                        const totalExpected = expectedDurations.reduce((sum, d) => sum + d, 0);
+                        const durationDiff = Math.abs(stitchedDuration - totalExpected);
+                        console.log(`[stitchVideos] Stitched video duration: ${stitchedDuration}s (expected ~${totalExpected.toFixed(2)}s from ${videoUrls.length} segments)`);
+                        if (durationDiff > 1) {
+                            console.warn(`[stitchVideos] WARNING: Stitched duration differs from expected by ${durationDiff.toFixed(2)}s! Segment durations were: ${expectedDurations.map(d => d.toFixed(2)).join('s, ')}s`);
+                        }
+                    } else {
+                        console.warn(`[stitchVideos] Could not extract duration from stitched video`);
+                    }
+                } catch (durationErr) {
+                    console.warn(`[stitchVideos] Failed to verify stitched video duration:`, durationErr);
+                }
+                
                 const publicUrl = `/${path.relative(path.join(process.cwd(), 'public'), absoluteOutputPath)}`;
                 resolve(publicUrl);
             })

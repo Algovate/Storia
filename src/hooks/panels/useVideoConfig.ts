@@ -20,6 +20,7 @@ export interface VideoConfig {
     endImage?: string | null;
     enableModelAudio?: boolean;
     durationLocked?: boolean;
+    actualDuration?: number;
 }
 
 export interface AnalysisTaskUpdate {
@@ -87,13 +88,14 @@ export function useVideoConfig({
                 : (projectConfig?.enableModelAudio ?? true);
 
             configs.set(p.id, {
-                duration: p.videoDuration || 5,
+                duration: p.targetVideoDuration ?? p.videoDuration ?? 5,
                 cameraMotion: p.cameraMotion || "static",
                 transitionType: p.transitionType || "cut",
                 bgmMood,
                 endImage: p.endImageUrl,
                 enableModelAudio,
                 durationLocked: p.durationLocked ?? false,
+                actualDuration: p.videoDuration || undefined,
             });
         });
         setVideoConfigs(configs);
@@ -177,12 +179,13 @@ export function useVideoConfig({
         setVideoConfigs((prev) => {
             const newConfigs = new Map(prev);
             const current = newConfigs.get(selectedPanel.id) || {
-                duration: selectedPanel.videoDuration || 5,
+                duration: selectedPanel.targetVideoDuration ?? selectedPanel.videoDuration ?? 5,
                 cameraMotion: selectedPanel.cameraMotion || "static",
                 transitionType: selectedPanel.transitionType || "cut",
                 bgmMood: getBgmMoodFromPanel(selectedPanel) || "calm",
                 endImage: selectedPanel.endImageUrl,
                 enableModelAudio: currentSpec.enableModelAudio ?? true,
+                actualDuration: selectedPanel.videoDuration || undefined,
             };
             newConfigs.set(selectedPanel.id, {
                 ...current,
@@ -228,7 +231,7 @@ export function useVideoConfig({
                         mood,
                         bpmRange: currentSpec.bgm?.bpmRange || getBPMRangeForMood(mood),
                         entryPoint: currentSpec.bgm?.entryPoint ?? 0,
-                        climaxPoint: currentSpec.bgm?.climaxPoint ?? (selectedPanel.videoDuration || 5) * 0.6,
+                        climaxPoint: currentSpec.bgm?.climaxPoint ?? (selectedPanel.targetVideoDuration ?? selectedPanel.videoDuration ?? 5) * 0.6,
                         fadeIn: currentSpec.bgm?.fadeIn ?? true,
                         fadeOut: currentSpec.bgm?.fadeOut ?? false,
                     },
@@ -250,12 +253,13 @@ export function useVideoConfig({
         setVideoConfigs((prev) => {
             const newConfigs = new Map(prev);
             const current = newConfigs.get(selectedPanel.id) || {
-                duration: selectedPanel.videoDuration || 5,
+                duration: selectedPanel.targetVideoDuration ?? selectedPanel.videoDuration ?? 5,
                 cameraMotion: selectedPanel.cameraMotion || "static",
                 transitionType: selectedPanel.transitionType || "cut",
                 bgmMood: getBgmMoodFromPanel(selectedPanel) || "calm",
                 endImage: selectedPanel.endImageUrl,
-                enableModelAudio: true
+                enableModelAudio: true,
+                actualDuration: selectedPanel.videoDuration || undefined
             };
             newConfigs.set(selectedPanel.id, { ...current, [field]: value });
             return newConfigs;
@@ -263,7 +267,7 @@ export function useVideoConfig({
 
         // Optimistically update panels state
         const fieldName = field === "duration"
-            ? "videoDuration"
+            ? "targetVideoDuration"
             : field === "endImage"
                 ? "endImageUrl"
                 : field;
@@ -277,7 +281,7 @@ export function useVideoConfig({
         // Save to database
         try {
             const fieldName = field === "duration"
-                ? "videoDuration"
+                ? "targetVideoDuration"
                 : field === "endImage"
                     ? "endImageUrl"
                     : field;

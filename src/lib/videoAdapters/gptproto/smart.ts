@@ -202,7 +202,7 @@ export function createSmartGptprotoAdapter(modelVariant: ModelVariant): VideoAda
             }
         },
 
-        getCapabilities(): AdapterCapabilities {
+        getCapabilities(_modelName?: string): AdapterCapabilities {
             // Return combined capabilities (union of all formats)
             const officialCaps = getVideoModelCapabilities(`gptproto-sora-2${modelVariant === 'sora-2-pro' ? '-pro' : ''}`);
             const reverseCaps = getVideoModelCapabilities(`gptproto-sora-2${modelVariant === 'sora-2-pro' ? '-pro' : ''}-reverse`);
