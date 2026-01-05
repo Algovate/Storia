@@ -48,18 +48,8 @@ export function ToolbarStats({
             : "text-amber-600";
     return (
         <div className="flex items-center gap-2 min-w-0">
-            <div className="flex items-center gap-2">
-                <div className="h-8 w-8 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
-                    <ImageIcon className="h-4 w-4 text-primary" />
-                </div>
-                <div className="flex flex-col">
-                    <h1 className="text-sm font-semibold leading-none hidden sm:block">创作工坊</h1>
-                </div>
-            </div>
-
             {project && (
                 <>
-                    <Separator orientation="vertical" className="h-4 mx-1" />
                     <RepresentationTypeBadge representationType={project.representationType} size="sm" />
                     {styleLabel && (
                         <Badge

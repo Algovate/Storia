@@ -60,7 +60,7 @@ export interface Series {
     qaChecks?: unknown;
     imageResolution?: string | null;
     imageGenModel?: string | null;
-    highFidelityMode?: boolean;
+    highFidelityMode?: boolean | null;
     videoModel?: string | null;
     representationType?: RepresentationType | null;
     characters?: SeriesCharacter[];

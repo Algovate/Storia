@@ -1,0 +1,101 @@
+"use client";
+
+import { CompactSelect, SwitchRow, ChipSelector, Separator, LockedBadge } from "@/components/ui";
+import { Wand2, ShieldCheck, ShieldOff } from "lucide-react";
+import { REPRESENTATION_TYPES, STYLE_PRESET_CATALOG, type RepresentationType } from "@/lib/styleProfiles";
+import { IMAGE_GEN_MODELS } from "@/lib/constants";
+
+import { SettingsFormState } from "@/hooks/useProjectSettings";
+
+interface VisualTabProps {
+    formState: SettingsFormState;
+    seriesLocks: any;
+    updateField: <K extends keyof SettingsFormState>(field: K, value: SettingsFormState[K]) => void;
+}
+
+export function VisualTab({ formState, seriesLocks, updateField }: VisualTabProps) {
+    return (
+        <div className="space-y-6">
+            <div>
+                <h3 className="text-lg font-semibold">视觉风格</h3>
+                <p className="text-sm text-muted-foreground">定义画面的艺术风格与生成模型</p>
+            </div>
+
+            <div className="p-6 rounded-xl border bg-card text-card-foreground shadow-sm space-y-6">
+                <ChipSelector
+                    label="表现形式 (Representation)"
+                    options={REPRESENTATION_TYPES.map(t => ({ value: t.value, label: t.label }))}
+                    value={formState.representationType}
+                    onChange={(v) => { updateField("representationType", v as RepresentationType); updateField("stylePreset", null); }}
+                    note="决定画面基础质感"
+                />
+
+                <div className="space-y-3">
+                    <ChipSelector
+                        label="风格预设 (Style Preset)"
+                        options={STYLE_PRESET_CATALOG[formState.representationType as RepresentationType]?.map(p => ({ value: p.id, label: p.label })) || []}
+                        value={formState.stylePreset}
+                        onChange={(v) => updateField("stylePreset", v)}
+                        allowNull
+                        note="在该表现形式下的具体艺术流派"
+                    />
+                </div>
+
+                <div className="space-y-2">
+                    <div className="flex items-center gap-2">
+                        <Wand2 className="h-3.5 w-3.5 text-primary" />
+                        <label className="text-sm font-medium">风格微调 (Prompt Detail)</label>
+                    </div>
+                    <input
+                        type="text"
+                        placeholder="输入额外的风格描述词，如: noir lighting, cinematic composition, gritty texture..."
+                        value={formState.styleDetail}
+                        onChange={(e) => updateField("styleDetail", e.target.value)}
+                        className="w-full h-10 px-3 rounded-lg border border-input bg-background/50 focus:bg-background text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
+                    />
+                    <p className="text-[11px] text-muted-foreground">这些提示词将叠加在预设风格之上。</p>
+                </div>
+
+                <Separator />
+
+                <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                        <label className="text-sm font-medium">图像生成模型</label>
+                        {seriesLocks.imageGenModel && <LockedBadge />}
+                    </div>
+                    <CompactSelect
+                        label=""
+                        value={formState.imageGenModel}
+                        options={IMAGE_GEN_MODELS}
+                        onChange={(v) => updateField("imageGenModel", v)}
+                        disabled={!!seriesLocks.imageGenModel}
+                    />
+                </div>
+
+                <div className="space-y-3 pt-2">
+                    <div className="flex items-center justify-between">
+                        <label className="text-sm font-medium text-muted-foreground">全局负向提示词 (Negative Prompt)</label>
+                        <button
+                            onClick={() => updateField("globalNegativePrompt", "text, speech bubbles, watermark, blurry, low quality, distorted, ugly, extra limbs, bad anatomy")}
+                            className="text-xs text-primary hover:underline font-medium"
+                        >填入通用推荐</button>
+                    </div>
+                    <textarea
+                        placeholder="输入不需要出现在画面中的元素..."
+                        value={formState.globalNegativePrompt}
+                        onChange={(e) => updateField("globalNegativePrompt", e.target.value)}
+                        className="w-full min-h-[80px] p-3 rounded-lg border border-input bg-background/50 focus:bg-background text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all resize-y"
+                    />
+                </div>
+
+                <SwitchRow
+                    icon={formState.skipConsistencyCheck ? ShieldOff : ShieldCheck}
+                    label="角色一致性检测"
+                    description="开启后，系统会自动检测生成图中的角色特征是否符合设定"
+                    checked={!formState.skipConsistencyCheck}
+                    onCheckedChange={(checked) => updateField("skipConsistencyCheck", !checked)}
+                />
+            </div>
+        </div>
+    );
+}

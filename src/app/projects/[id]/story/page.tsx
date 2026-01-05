@@ -102,7 +102,12 @@ export default function StoryPage({ params }: StoryPageProps) {
     return (
         <div className="h-screen w-full bg-background flex flex-col overflow-hidden">
             <ToastContainer toasts={toast.toasts} onClose={toast.removeToast} />
-            <ProjectHeader projectId={projectId} projectName={project?.name} />
+            <ProjectHeader
+                projectId={projectId}
+                projectName={project?.name}
+                seriesId={project?.series?.id}
+                seriesName={project?.series?.name}
+            />
 
             <main className="flex-1 flex overflow-hidden relative">
                 {isCharacterSidebarOpen ? (

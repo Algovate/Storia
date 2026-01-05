@@ -428,7 +428,12 @@ export default function PanelsPage({ params }: PanelsPageProps) {
 
     return (
         <div className="h-screen w-full bg-background flex flex-col overflow-hidden">
-            <ProjectHeader projectId={projectId} projectName={project?.name} />
+            <ProjectHeader
+                projectId={projectId}
+                projectName={project?.name}
+                seriesId={project?.series?.id}
+                seriesName={project?.series?.name}
+            />
 
             <div className="flex flex-1 overflow-hidden min-h-0">
                 <main className="flex-1 flex flex-col h-full min-h-0 overflow-hidden">
@@ -437,12 +442,12 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                         project={project}
                         panels={panels}
                         generatedCount={generatedCount}
-                    panelsWithAudio={panelsWithAudio}
-                    panelsWithSfx={panelsWithSfx}
-                    panelsWithVideo={panelsWithVideo}
-                    isGenerating={isGenerating}
-                    currentGeneratingPanelOrder={currentGeneratingPanelOrder}
-                    isBatchOperating={isBatchOperating}
+                        panelsWithAudio={panelsWithAudio}
+                        panelsWithSfx={panelsWithSfx}
+                        panelsWithVideo={panelsWithVideo}
+                        isGenerating={isGenerating}
+                        currentGeneratingPanelOrder={currentGeneratingPanelOrder}
+                        isBatchOperating={isBatchOperating}
                         batchProgress={batchProgress}
                         isAnalyzingVideo={isAnalyzingVideo}
                         isExporting={isExporting}

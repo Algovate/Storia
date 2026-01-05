@@ -4,13 +4,23 @@ import { useState, use, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
-    Button, useToast, Tabs, TabsList, TabsTrigger, TabsContent,
-    CompactSelect, SwitchRow, ChipSelector, Card, CardContent, ConfirmDialog
+    Button, useToast, ConfirmDialog,
+    CompactSelect, SwitchRow, ChipSelector, Card, CardContent, Separator
 } from "@/components/ui";
-import { Header, PageContainer } from "@/components/layout";
+import { SeriesOverview } from "@/components/series/settings/SeriesOverview";
+import { SeriesStyleSettings } from "@/components/series/settings/SeriesStyleSettings";
+import { SeriesProductionRules } from "@/components/series/settings/SeriesProductionRules";
+import { SeriesCharacterLibrary } from "@/components/series/settings/SeriesCharacterLibrary";
+import { SeriesLocationLibrary } from "@/components/series/settings/SeriesLocationLibrary";
+import { SeriesTemplates } from "@/components/series/settings/SeriesTemplates";
+import { SeriesDangerZone } from "@/components/series/settings/SeriesDangerZone";
+import { ASPECT_RATIOS } from "@/lib/constants";
+import { SeriesHeader } from "@/components/series/SeriesHeader";
 import {
     Loader2, Save, Palette, Video, Cog, Settings, Users, MapPin,
-    ArrowLeft, Trash2, Plus, AlertTriangle, Lock, FileText, Pencil
+    ArrowLeft, Trash2, Plus, AlertTriangle, Lock, FileText,
+    LayoutDashboard, Wand2, Monitor, Square, Smartphone,
+    ChevronRight, BookOpen
 } from "lucide-react";
 import { REPRESENTATION_TYPES, STYLE_PRESET_CATALOG, type RepresentationType } from "@/lib/styleProfiles";
 import type { Series, SeriesCharacter, SeriesLocation } from "@/types/project";
@@ -20,27 +30,39 @@ interface SeriesPageProps {
     params: Promise<{ id: string }>;
 }
 
-// Model options (same as project settings)
+// Model options
 const VIDEO_MODELS = [
-    { value: "local-ffmpeg", label: "镜头动效", badge: "快速" },
-    { value: "volcengine-seedance", label: "豆包 Seedance 1.5", badge: "推荐" },
-    { value: "gptproto-sora2", label: "Sora 2 智能", badge: "4-25s" },
+    { value: "local-ffmpeg", label: "镜头动效", badge: "快速", description: "基于镜头运动参数生成" },
+    { value: "volcengine-seedance", label: "豆包 Seedance 1.5", badge: "推荐", description: "最高品质，首尾帧约束" },
+    { value: "gptproto-sora2", label: "Sora 2 智能", badge: "4-25s", description: "自动选择最优 API 格式" },
 ];
 
 const TTS_MODELS = [
-    { value: "volcengine", label: "火山引擎", badge: "推荐" },
-    { value: "gemini", label: "Gemini", badge: "备选" },
+    { value: "volcengine", label: "火山引擎", badge: "推荐", description: "豆包语音大模型" },
+    { value: "gemini", label: "Gemini", badge: "备选", description: "Google Gemini TTS" },
 ];
 
 const IMAGE_GEN_MODELS = [
-    { value: "gemini", label: "Gemini 3 Pro Image", badge: "推荐" },
-    { value: "doubao", label: "豆包·即梦", badge: "火山引擎" },
+    { value: "gemini", label: "Gemini 3 Pro Image", badge: "推荐", description: "多模态理解，高一致性" },
+    { value: "doubao", label: "豆包·即梦", badge: "火山引擎", description: "风格化能力强" },
 ];
 
 const IMAGE_RESOLUTIONS = [
     { value: "1K", label: "1K", badge: "标准" },
     { value: "2K", label: "2K", badge: "高清" },
     { value: "4K", label: "4K", badge: "超高清" },
+];
+
+type SettingsTab = "overview" | "style" | "production" | "characters" | "locations" | "templates" | "danger";
+
+const NAV_ITEMS = [
+    { id: "overview", label: "系列概览", icon: LayoutDashboard, description: "基本信息与统计" },
+    { id: "style", label: "美术风格", icon: Palette, description: "系列视觉基调与调色板" },
+    { id: "production", label: "生产规范", icon: Lock, description: "模型锁定与技术参数" },
+    { id: "characters", label: "角色库", icon: Users, description: "管理系列常驻角色" },
+    { id: "locations", label: "场景库", icon: MapPin, description: "管理系列常用场景" },
+    { id: "templates", label: "故事模板", icon: FileText, description: "剧本结构与基调模板" },
+    { id: "danger", label: "危险区域", icon: AlertTriangle, description: "删除系列" },
 ];
 
 export default function SeriesPage({ params }: SeriesPageProps) {
@@ -52,7 +74,7 @@ export default function SeriesPage({ params }: SeriesPageProps) {
     const [isLoading, setIsLoading] = useState(true);
     const [isSaving, setIsSaving] = useState(false);
     const [hasChanges, setHasChanges] = useState(false);
-    const [activeTab, setActiveTab] = useState("visual");
+    const [activeTab, setActiveTab] = useState<SettingsTab>("overview");
     const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
     const [isDeleting, setIsDeleting] = useState(false);
     const [isAddingCharacter, setIsAddingCharacter] = useState(false);
@@ -369,486 +391,141 @@ export default function SeriesPage({ params }: SeriesPageProps) {
 
     return (
         <div className="h-screen w-full bg-background flex flex-col overflow-hidden">
-            <Header />
+            <SeriesHeader
+                seriesName={series?.name || "加载中..."}
+            />
 
-            <main className="flex-1 overflow-auto">
-                {/* Header */}
-                <div className="border-b bg-gradient-to-r from-primary/5 via-transparent to-transparent">
-                    <PageContainer>
-                        <div className="py-4 flex items-center justify-between">
-                            <div className="flex items-center gap-3">
-                                <Link href="/">
-                                    <Button variant="ghost" size="sm">
-                                        <ArrowLeft className="h-4 w-4 mr-1" />
-                                        返回
-                                    </Button>
-                                </Link>
-                                <div className="p-2 rounded-lg bg-primary/10">
-                                    <Settings className="h-5 w-5 text-primary" />
-                                </div>
-                                <div>
-                                    <h1 className="text-lg font-semibold">{formState.name || "系列设置"}</h1>
-                                    <p className="text-xs text-muted-foreground">
-                                        {characters.length} 个角色 · {locations.length} 个场景 · {templates.length} 个模板 · {series?.projects?.length || 0} 个剧集
-                                    </p>
-                                </div>
-                            </div>
+            <div className="flex-1 flex overflow-hidden">
+                {/* Sidebar Navigation */}
+                <aside className="w-64 border-r bg-muted/10 flex flex-col overflow-y-auto">
+                    <div className="p-6">
+                        <div className="flex items-center gap-2 mb-1">
+                            <Link href="/">
+                                <Button variant="ghost" size="icon" className="h-6 w-6 -ml-2 text-muted-foreground hover:text-foreground">
+                                    <ArrowLeft className="h-4 w-4" />
+                                </Button>
+                            </Link>
+                            <h2 className="text-lg font-semibold">系列设置</h2>
                         </div>
-                    </PageContainer>
-                </div>
-
-                {/* Tabs Content */}
-                <PageContainer>
-                    <div className="py-4 max-w-4xl mx-auto">
-                        <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-                            <TabsList className="w-full grid grid-cols-5 mb-4">
-                                <TabsTrigger value="visual" className="gap-1.5 text-xs"><Palette className="h-3.5 w-3.5" />视觉</TabsTrigger>
-                                <TabsTrigger value="audio" className="gap-1.5 text-xs"><Video className="h-3.5 w-3.5" />音频</TabsTrigger>
-                                <TabsTrigger value="production" className="gap-1.5 text-xs"><Lock className="h-3.5 w-3.5" />生产</TabsTrigger>
-                                <TabsTrigger value="templates" className="gap-1.5 text-xs"><FileText className="h-3.5 w-3.5" />模板</TabsTrigger>
-                                <TabsTrigger value="assets" className="gap-1.5 text-xs"><Users className="h-3.5 w-3.5" />资产</TabsTrigger>
-                            </TabsList>
-
-                            {/* Visual Baseline Tab */}
-                            <TabsContent value="visual" className="space-y-4 mt-0">
-                                <div className="p-4 rounded-xl bg-card/50 border space-y-4">
-                                    <div className="space-y-1.5">
-                                        <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">系列名称</label>
-                                        <input
-                                            type="text"
-                                            value={formState.name}
-                                            onChange={(e) => updateField("name", e.target.value)}
-                                            className="w-full h-9 px-3 rounded-lg border border-input bg-background text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
-                                        />
+                        <p className="text-xs text-muted-foreground">管理系列规范与共享资产</p>
+                    </div>
+                    <nav className="flex-1 px-4 space-y-1">
+                        {NAV_ITEMS.map((item) => {
+                            const Icon = item.icon;
+                            const isActive = activeTab === item.id;
+                            return (
+                                <button
+                                    key={item.id}
+                                    onClick={() => setActiveTab(item.id as SettingsTab)}
+                                    className={`w-full flex items-start gap-3 p-3 rounded-xl transition-all text-left group ${isActive
+                                        ? "bg-primary/10 text-primary shadow-sm ring-1 ring-primary/20"
+                                        : "hover:bg-muted/50 text-muted-foreground hover:text-foreground"
+                                        }`}
+                                >
+                                    <div className={`p-2 rounded-lg ${isActive ? "bg-primary text-primary-foreground" : "bg-muted group-hover:bg-background border"}`}>
+                                        <Icon className="h-4 w-4" />
                                     </div>
-                                    <div className="space-y-1.5">
-                                        <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">系列描述</label>
-                                        <textarea
-                                            value={formState.description}
-                                            onChange={(e) => updateField("description", e.target.value)}
-                                            className="w-full min-h-[60px] p-3 rounded-lg border border-input bg-background text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all resize-y"
-                                            placeholder="简要描述这个系列..."
-                                        />
+                                    <div className="flex-1 min-w-0">
+                                        <div className={`text-sm font-medium ${isActive ? "text-primary" : "text-foreground"}`}>
+                                            {item.label}
+                                        </div>
+                                        <div className="text-[10px] text-muted-foreground mt-0.5 truncate">
+                                            {item.description}
+                                        </div>
                                     </div>
-                                </div>
+                                </button>
+                            );
+                        })}
+                    </nav>
+                </aside>
 
-                                <div className="p-4 rounded-xl bg-card/50 border space-y-4">
-                                    <ChipSelector
-                                        label="默认表现类型"
-                                        options={REPRESENTATION_TYPES.map(t => ({ value: t.value, label: t.label }))}
-                                        value={formState.representationType}
-                                        onChange={(v) => { updateField("representationType", v as RepresentationType); updateField("stylePreset", null); }}
-                                        allowNull
-                                        note="可选"
-                                    />
-                                    {formState.representationType && (
-                                        <ChipSelector
-                                            label="默认风格预设"
-                                            options={STYLE_PRESET_CATALOG[formState.representationType].map(p => ({ value: p.id, label: p.label }))}
-                                            value={formState.stylePreset}
-                                            onChange={(v) => updateField("stylePreset", v)}
-                                            allowNull
-                                            note="可选"
-                                        />
-                                    )}
-                                    <div className="space-y-1.5">
-                                        <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">风格细节描述</label>
-                                        <input
-                                            type="text"
-                                            placeholder="例如：noir lighting, gritty texture..."
-                                            value={formState.styleDetail}
-                                            onChange={(e) => updateField("styleDetail", e.target.value)}
-                                            className="w-full h-9 px-3 rounded-lg border border-input bg-background text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
-                                        />
-                                    </div>
-                                </div>
+                {/* Main Content Area */}
+                <main className="flex-1 overflow-y-auto min-w-0 bg-background">
+                    <div className="max-w-3xl mx-auto p-8 space-y-8 pb-32">
+                        <div className="animate-in fade-in slide-in-from-bottom-4 duration-300">
+                            {/* Overview Tab */}
+                            {activeTab === "overview" && (
+                                <SeriesOverview
+                                    series={series}
+                                    formState={formState}
+                                    updateField={updateField as any}
+                                    characters={characters}
+                                    locations={locations}
+                                />
+                            )}
 
-                                <div className="p-4 rounded-xl bg-card/50 border space-y-4">
-                                    <div className="space-y-1.5">
-                                        <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">调色板 (颜色值用逗号分隔)</label>
-                                        <input
-                                            type="text"
-                                            placeholder="#FF6B6B, #FFC09F, #A8E6CF..."
-                                            value={formState.colorPalette}
-                                            onChange={(e) => updateField("colorPalette", e.target.value)}
-                                            className="w-full h-9 px-3 rounded-lg border border-input bg-background text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
-                                        />
-                                    </div>
-                                    <div className="space-y-1.5">
-                                        <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">光照风格</label>
-                                        <input
-                                            type="text"
-                                            placeholder="例如：soft warm lighting, dramatic shadows..."
-                                            value={formState.lightingStyle}
-                                            onChange={(e) => updateField("lightingStyle", e.target.value)}
-                                            className="w-full h-9 px-3 rounded-lg border border-input bg-background text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
-                                        />
-                                    </div>
-                                    <div className="space-y-1.5">
-                                        <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">纹理风格</label>
-                                        <input
-                                            type="text"
-                                            placeholder="例如：smooth matte finish, grainy film texture..."
-                                            value={formState.textureStyle}
-                                            onChange={(e) => updateField("textureStyle", e.target.value)}
-                                            className="w-full h-9 px-3 rounded-lg border border-input bg-background text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
-                                        />
-                                    </div>
-                                    <div className="space-y-1.5">
-                                        <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">全局负向提示词</label>
-                                        <textarea
-                                            placeholder="text, speech bubbles, watermark, blurry..."
-                                            value={formState.globalNegativePrompt}
-                                            onChange={(e) => updateField("globalNegativePrompt", e.target.value)}
-                                            className="w-full min-h-[60px] p-3 rounded-lg border border-input bg-background text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all resize-y"
-                                        />
-                                    </div>
-                                </div>
-                            </TabsContent>
+                            {/* Style Tab */}
+                            {activeTab === "style" && (
+                                <SeriesStyleSettings
+                                    formState={formState}
+                                    updateField={updateField as any}
+                                />
+                            )}
 
-                            {/* Audio Baseline Tab */}
-                            <TabsContent value="audio" className="space-y-4 mt-0">
-                                <div className="p-4 rounded-xl bg-card/50 border space-y-4">
-                                    <CompactSelect
-                                        label="默认 TTS 模型"
-                                        value={formState.ttsModel}
-                                        options={TTS_MODELS}
-                                        onChange={(v) => updateField("ttsModel", v)}
-                                    />
-                                    <div className="space-y-1.5">
-                                        <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">文案语气指南</label>
-                                        <textarea
-                                            placeholder="描述系列的整体语气风格，如：温暖治愈、紧张刺激、幽默轻松..."
-                                            value={formState.toneGuideline}
-                                            onChange={(e) => updateField("toneGuideline", e.target.value)}
-                                            className="w-full min-h-[80px] p-3 rounded-lg border border-input bg-background text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all resize-y"
-                                        />
-                                    </div>
-                                </div>
-                            </TabsContent>
+                            {/* Production Rules Tab */}
+                            {activeTab === "production" && (
+                                <SeriesProductionRules
+                                    formState={formState}
+                                    updateField={updateField as any}
+                                />
+                            )}
 
-                            {/* Production Locks Tab */}
-                            <TabsContent value="production" className="space-y-4 mt-0">
-                                <div className="p-4 rounded-xl bg-card/50 border space-y-4">
-                                    <div className="flex items-center gap-2 text-xs text-muted-foreground mb-2">
-                                        <Lock className="h-3.5 w-3.5" />
-                                        <span>锁定的设置将强制应用到所有剧集，剧集无法修改这些字段</span>
-                                    </div>
+                            {/* Characters Tab */}
+                            {activeTab === "characters" && (
+                                <SeriesCharacterLibrary
+                                    characters={characters}
+                                    onAddCharacter={handleAddCharacter}
+                                    isAdding={isAddingCharacter}
+                                    onSelect={(id) => { setSelectedAssetType("character"); setSelectedAssetId(id); }}
+                                />
+                            )}
 
-                                    <CompactSelect
-                                        label="图像生成模型"
-                                        value={formState.imageGenModel}
-                                        options={IMAGE_GEN_MODELS}
-                                        onChange={(v) => updateField("imageGenModel", v)}
-                                    />
-                                    <SwitchRow
-                                        icon={Lock}
-                                        label="锁定图像生成模型"
-                                        description="剧集将无法更改此设置"
-                                        checked={formState.lockImageGenModel}
-                                        onCheckedChange={(v) => updateField("lockImageGenModel", v)}
-                                    />
-
-                                    <CompactSelect
-                                        label="视频生成模型"
-                                        value={formState.videoModel}
-                                        options={VIDEO_MODELS}
-                                        onChange={(v) => updateField("videoModel", v)}
-                                    />
-                                    <SwitchRow
-                                        icon={Lock}
-                                        label="锁定视频生成模型"
-                                        description="剧集将无法更改此设置"
-                                        checked={formState.lockVideoModel}
-                                        onCheckedChange={(v) => updateField("lockVideoModel", v)}
-                                    />
-
-                                    <CompactSelect
-                                        label="图像分辨率"
-                                        value={formState.imageResolution}
-                                        options={IMAGE_RESOLUTIONS}
-                                        onChange={(v) => updateField("imageResolution", v)}
-                                    />
-                                    <SwitchRow
-                                        icon={Lock}
-                                        label="锁定图像分辨率"
-                                        description="剧集将无法更改此设置"
-                                        checked={formState.lockImageResolution}
-                                        onCheckedChange={(v) => updateField("lockImageResolution", v)}
-                                    />
-
-                                    <SwitchRow
-                                        icon={Cog}
-                                        label="高保真模式"
-                                        description="启用 Nano Banana Pro 多角色一致性"
-                                        checked={formState.highFidelityMode}
-                                        onCheckedChange={(v) => updateField("highFidelityMode", v)}
-                                    />
-                                    <SwitchRow
-                                        icon={Lock}
-                                        label="锁定高保真模式"
-                                        description="剧集将无法更改此设置"
-                                        checked={formState.lockHighFidelityMode}
-                                        onCheckedChange={(v) => updateField("lockHighFidelityMode", v)}
-                                    />
-                                </div>
-                            </TabsContent>
+                            {/* Locations Tab */}
+                            {activeTab === "locations" && (
+                                <SeriesLocationLibrary
+                                    locations={locations}
+                                    onAddLocation={handleAddLocation}
+                                    isAdding={isAddingLocation}
+                                    onSelect={(id) => { setSelectedAssetType("location"); setSelectedAssetId(id); }}
+                                />
+                            )}
 
                             {/* Templates Tab */}
-                            <TabsContent value="templates" className="space-y-4 mt-0">
-                                <div className="p-4 rounded-xl bg-card/50 border">
-                                    <div className="flex items-center justify-between mb-3">
-                                        <div className="flex items-center gap-2">
-                                            <FileText className="h-4 w-4 text-muted-foreground" />
-                                            <h3 className="text-sm font-medium">故事模板 ({templates.length})</h3>
-                                        </div>
-                                    </div>
-                                    <p className="text-xs text-muted-foreground mb-4">
-                                        故事模板可以约束AI生成故事时的结构、角色和基调。
-                                    </p>
-
-                                    {/* Create new template form */}
-                                    <div className="p-3 rounded-lg bg-muted/50 border border-dashed mb-4 space-y-3">
-                                        <div className="flex items-center gap-2">
-                                            <Plus className="h-4 w-4 text-muted-foreground" />
-                                            <span className="text-sm font-medium">创建新模板</span>
-                                        </div>
-                                        <div className="grid grid-cols-2 gap-2">
-                                            <input
-                                                type="text"
-                                                placeholder="模板名称 *"
-                                                value={newTemplateName}
-                                                onChange={(e) => setNewTemplateName(e.target.value)}
-                                                className="col-span-2 h-8 px-2 rounded border border-input bg-background text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary"
-                                            />
-                                            <input
-                                                type="text"
-                                                placeholder="类型（如：悬疑、喜剧）"
-                                                value={newTemplateGenre}
-                                                onChange={(e) => setNewTemplateGenre(e.target.value)}
-                                                className="h-8 px-2 rounded border border-input bg-background text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary"
-                                            />
-                                            <input
-                                                type="text"
-                                                placeholder="基调（如：紧张、温馨）"
-                                                value={newTemplateTone}
-                                                onChange={(e) => setNewTemplateTone(e.target.value)}
-                                                className="h-8 px-2 rounded border border-input bg-background text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary"
-                                            />
-                                        </div>
-                                        <Button
-                                            variant="outline"
-                                            size="sm"
-                                            onClick={handleAddTemplate}
-                                            disabled={isAddingTemplate || !newTemplateName.trim()}
-                                            className="w-full"
-                                        >
-                                            {isAddingTemplate ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" /> : <Plus className="h-3.5 w-3.5 mr-1" />}
-                                            创建模板
-                                        </Button>
-                                    </div>
-
-                                    {/* Template list */}
-                                    {templates.length === 0 ? (
-                                        <p className="text-sm text-muted-foreground py-4 text-center">暂无模板</p>
-                                    ) : (
-                                        <div className="space-y-2">
-                                            {templates.map((template) => (
-                                                <Card key={template.id} className="p-3">
-                                                    <CardContent className="p-0">
-                                                        <div className="flex items-start justify-between">
-                                                            <div className="flex-1 min-w-0">
-                                                                <div className="flex items-center gap-2">
-                                                                    <p className="text-sm font-medium">{template.name}</p>
-                                                                    {template.genre && (
-                                                                        <span className="text-xs px-1.5 py-0.5 rounded bg-primary/10 text-primary">{template.genre}</span>
-                                                                    )}
-                                                                </div>
-                                                                {template.toneGuidance && (
-                                                                    <p className="text-xs text-muted-foreground mt-1">{template.toneGuidance}</p>
-                                                                )}
-                                                            </div>
-                                                            <Button
-                                                                variant="ghost"
-                                                                size="sm"
-                                                                onClick={() => handleDeleteTemplate(template.id)}
-                                                                disabled={isDeletingTemplateId === template.id}
-                                                                className="h-7 w-7 p-0 text-muted-foreground hover:text-destructive"
-                                                            >
-                                                                {isDeletingTemplateId === template.id ? (
-                                                                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                                                                ) : (
-                                                                    <Trash2 className="h-3.5 w-3.5" />
-                                                                )}
-                                                            </Button>
-                                                        </div>
-                                                    </CardContent>
-                                                </Card>
-                                            ))}
-                                        </div>
-                                    )}
-                                </div>
-                            </TabsContent>
-
-                            {/* Assets Tab */}
-                            <TabsContent value="assets" className="space-y-4 mt-0">
-                                <div className="p-4 rounded-xl bg-card/50 border">
-                                    <div className="flex items-center justify-between mb-3">
-                                        <div className="flex items-center gap-2">
-                                            <Users className="h-4 w-4 text-muted-foreground" />
-                                            <h3 className="text-sm font-medium">系列角色 ({characters.length})</h3>
-                                        </div>
-                                        <div className="flex gap-2">
-                                            <input
-                                                type="text"
-                                                placeholder="输入角色名称..."
-                                                value={newCharacterName}
-                                                onChange={(e) => setNewCharacterName(e.target.value)}
-                                                onKeyDown={(e) => e.key === "Enter" && handleAddCharacter()}
-                                                className="flex-1 h-8 px-2 rounded border border-input bg-background text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary"
-                                            />
-                                            <Button
-                                                variant="outline"
-                                                size="sm"
-                                                onClick={handleAddCharacter}
-                                                disabled={isAddingCharacter || !newCharacterName.trim()}
-                                            >
-                                                {isAddingCharacter ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
-                                            </Button>
-                                        </div>
-                                    </div>
-                                    {characters.length === 0 ? (
-                                        <p className="text-sm text-muted-foreground py-4 text-center">暂无角色</p>
-                                    ) : (
-                                        <div className="grid grid-cols-2 gap-2">
-                                            {characters.map((char) => (
-                                                <Card
-                                                    key={char.id}
-                                                    className="p-2 cursor-pointer hover:bg-muted/50 transition-colors"
-                                                    onClick={() => {
-                                                        setSelectedAssetType("character");
-                                                        setSelectedAssetId(char.id);
-                                                    }}
-                                                >
-                                                    <CardContent className="p-0 flex items-center gap-2">
-                                                        {char.imageUrl ? (
-                                                            <img src={char.thumbnailUrl || char.imageUrl} alt={char.name} className="w-10 h-10 rounded object-cover" />
-                                                        ) : (
-                                                            <div className="w-10 h-10 rounded bg-muted flex items-center justify-center">
-                                                                <Users className="h-4 w-4 text-muted-foreground" />
-                                                            </div>
-                                                        )}
-                                                        <div className="flex-1 min-w-0">
-                                                            <p className="text-sm font-medium truncate">{char.name}</p>
-                                                            <p className="text-xs text-muted-foreground truncate">{char.storyRole || char.profession || "角色"}</p>
-                                                        </div>
-                                                    </CardContent>
-                                                </Card>
-                                            ))}
-                                        </div>
-                                    )}
-                                </div>
-
-                                <div className="p-4 rounded-xl bg-card/50 border">
-                                    <div className="flex items-center justify-between mb-3">
-                                        <div className="flex items-center gap-2">
-                                            <MapPin className="h-4 w-4 text-muted-foreground" />
-                                            <h3 className="text-sm font-medium">系列场景 ({locations.length})</h3>
-                                        </div>
-                                        <div className="flex gap-2">
-                                            <input
-                                                type="text"
-                                                placeholder="输入场景名称..."
-                                                value={newLocationName}
-                                                onChange={(e) => setNewLocationName(e.target.value)}
-                                                onKeyDown={(e) => e.key === "Enter" && handleAddLocation()}
-                                                className="flex-1 h-8 px-2 rounded border border-input bg-background text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary"
-                                            />
-                                            <Button
-                                                variant="outline"
-                                                size="sm"
-                                                onClick={handleAddLocation}
-                                                disabled={isAddingLocation || !newLocationName.trim()}
-                                            >
-                                                {isAddingLocation ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
-                                            </Button>
-                                        </div>
-                                    </div>
-                                    {locations.length === 0 ? (
-                                        <p className="text-sm text-muted-foreground py-4 text-center">暂无场景</p>
-                                    ) : (
-                                        <div className="grid grid-cols-2 gap-2">
-                                            {locations.map((loc) => (
-                                                <Card
-                                                    key={loc.id}
-                                                    className="p-2 cursor-pointer hover:bg-muted/50 transition-colors"
-                                                    onClick={() => {
-                                                        setSelectedAssetType("location");
-                                                        setSelectedAssetId(loc.id);
-                                                    }}
-                                                >
-                                                    <CardContent className="p-0 flex items-center gap-2">
-                                                        {loc.imageUrl ? (
-                                                            <img src={loc.thumbnailUrl || loc.imageUrl} alt={loc.name} className="w-10 h-10 rounded object-cover" />
-                                                        ) : (
-                                                            <div className="w-10 h-10 rounded bg-muted flex items-center justify-center">
-                                                                <MapPin className="h-4 w-4 text-muted-foreground" />
-                                                            </div>
-                                                        )}
-                                                        <div className="flex-1 min-w-0">
-                                                            <p className="text-sm font-medium truncate">{loc.name}</p>
-                                                            <p className="text-xs text-muted-foreground truncate">{loc.setting || "场景"}</p>
-                                                        </div>
-                                                    </CardContent>
-                                                </Card>
-                                            ))}
-                                        </div>
-                                    )}
-                                </div>
-
-                                {/* Danger Zone */}
-                                <div className="p-4 rounded-xl bg-red-50/50 dark:bg-red-900/10 border border-red-200 dark:border-red-900">
-                                    <div className="flex items-center gap-2 mb-3">
-                                        <AlertTriangle className="h-4 w-4 text-red-600 dark:text-red-400" />
-                                        <h3 className="text-xs font-medium text-red-600 dark:text-red-400 uppercase tracking-wide">危险区域</h3>
-                                    </div>
-                                    <div className="flex items-center justify-between">
-                                        <div>
-                                            <p className="text-sm font-medium text-red-800 dark:text-red-300">删除系列</p>
-                                            <p className="text-xs text-red-600/80 dark:text-red-400/80 mt-0.5">删除系列及所有关联的角色和场景</p>
-                                        </div>
-                                        <Button variant="destructive" size="sm" onClick={() => setIsDeleteDialogOpen(true)}>
-                                            <Trash2 className="h-3.5 w-3.5 mr-1" />
-                                            删除
-                                        </Button>
-                                    </div>
-                                </div>
-                            </TabsContent>
-                        </Tabs>
-                    </div>
-                </PageContainer>
-            </main>
-
-            {/* Sticky Save Bar */}
-            <div className="sticky bottom-0 border-t bg-background/95 backdrop-blur-sm">
-                <PageContainer>
-                    <div className="py-3 flex items-center justify-between">
-                        <div className="flex items-center gap-2">
-                            {hasChanges && (
-                                <>
-                                    <span className="flex items-center gap-1.5 text-xs text-amber-600">
-                                        <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
-                                        有未保存的更改
-                                    </span>
-                                    <button onClick={() => setHasChanges(false)} className="text-xs text-muted-foreground hover:text-foreground ml-2">放弃</button>
-                                </>
+                            {activeTab === "templates" && (
+                                <SeriesTemplates
+                                    templates={templates}
+                                    onAddTemplate={handleAddTemplate}
+                                    onDeleteTemplate={handleDeleteTemplate}
+                                    isAdding={isAddingTemplate}
+                                    isDeletingId={isDeletingTemplateId}
+                                />
                             )}
+
+                            {/* Danger Zone */}
+                            {activeTab === "danger" && (
+                                <SeriesDangerZone onDelete={() => setIsDeleteDialogOpen(true)} />
+                            )}
+
                         </div>
-                        <Button onClick={handleSave} disabled={isSaving || !hasChanges} size="sm" className="min-w-[100px]">
-                            {isSaving ? <><Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />保存中</> : <><Save className="mr-1.5 h-3.5 w-3.5" />保存</>}
-                        </Button>
                     </div>
-                </PageContainer>
+                </main>
+            </div>
+
+            {/* Floating Save Bar */}
+            <div className="fixed bottom-6 right-8">
+                <div className={`flex items-center gap-3 p-2 pl-4 rounded-full shadow-lg border backdrop-blur-md transition-all duration-300 ${hasChanges ? "bg-background/90 translate-y-0 opacity-100" : "bg-transparent border-transparent translate-y-10 opacity-0 pointer-events-none"}`}>
+                    <span className="text-xs font-medium text-amber-600 flex items-center gap-1.5 whitespace-nowrap">
+                        <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
+                        未保存更改
+                    </span>
+                    <div className="h-4 w-px bg-border mx-1" />
+                    <Button variant="ghost" size="sm" onClick={() => setHasChanges(false)} className="h-8 text-muted-foreground hover:text-foreground rounded-full px-3">
+                        放弃
+                    </Button>
+                    <Button onClick={handleSave} disabled={isSaving} size="sm" className="h-8 rounded-full px-4 shadow-sm">
+                        {isSaving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <><Save className="h-3.5 w-3.5 mr-1" />保存</>}
+                    </Button>
+                </div>
             </div>
 
             <ConfirmDialog

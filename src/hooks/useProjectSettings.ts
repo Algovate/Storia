@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { useToast } from "@/components/ui";
-import type { Project, VoiceConfig } from "@/types/project";
+import type { Project, VoiceConfig, Series } from "@/types/project";
 import type { RepresentationType } from "@/lib/styleProfiles";
 
 export interface SettingsFormState {
@@ -37,11 +37,7 @@ const defaultFormState: SettingsFormState = {
     audioDirectorAutoGenerateBgm: true,
 };
 
-interface Series {
-    id: string;
-    name: string;
-    description: string | null;
-}
+
 
 export function useProjectSettings(projectId: string) {
     const toast = useToast();
@@ -52,6 +48,19 @@ export function useProjectSettings(projectId: string) {
     const [seriesList, setSeriesList] = useState<Series[]>([]);
     const [formState, setFormState] = useState<SettingsFormState>(defaultFormState);
     const [originalValues, setOriginalValues] = useState<SettingsFormState>(defaultFormState);
+
+    // Derived state for series locks
+    const linkedSeries = project?.seriesId ? seriesList.find(s => s.id === project.seriesId) : null;
+    const seriesLocks = (() => {
+        if (!linkedSeries?.productionLocks) return {};
+        try {
+            return typeof linkedSeries.productionLocks === "string"
+                ? JSON.parse(linkedSeries.productionLocks)
+                : linkedSeries.productionLocks;
+        } catch {
+            return {};
+        }
+    })();
 
     const hasChanges = JSON.stringify(formState) !== JSON.stringify(originalValues);
 
@@ -189,18 +198,26 @@ export function useProjectSettings(projectId: string) {
 
             const updated = await res.json();
             setProject(updated);
-            toast.success(seriesId ? "已关联系列" : "已取消关联");
 
-            // Auto-sync if linking to a series
+            // If linking to a series, we should immediately check if we need to sync locks
             if (seriesId) {
-                await syncSeries();
+                // We re-fetch series list just in case, but usually it's static in this view
+                const series = seriesList.find(s => s.id === seriesId);
+                if (series?.productionLocks) {
+                    // Ideally we sync series to force locks
+                    await syncSeries();
+                } else {
+                    toast.success("已关联系列");
+                }
+            } else {
+                toast.success("已取消关联");
             }
         } catch {
             toast.error("更新系列关联失败");
         } finally {
             setIsSaving(false);
         }
-    }, [projectId, toast, syncSeries]);
+    }, [projectId, toast, syncSeries, seriesList]);
 
     // Save settings
     const save = useCallback(async () => {
@@ -251,6 +268,8 @@ export function useProjectSettings(projectId: string) {
     return {
         project,
         seriesList,
+        linkedSeries,
+        seriesLocks,
         isLoading,
         isSaving,
         isSyncing,

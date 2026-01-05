@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Button, Card, CardContent } from "@/components/ui";
 import { Users, MapPin, ArrowUpRight, ArrowDownLeft, Loader2, RefreshCw, Link2 } from "lucide-react";
-import { AssetCompareDialog } from "./AssetCompareDialog";
+import { AssetCompareDialog } from "../AssetCompareDialog";
 import { Project } from "@/types/project";
 
 interface LinkedAsset {
