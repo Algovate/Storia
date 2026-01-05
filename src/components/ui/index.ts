@@ -7,6 +7,7 @@ export { Skeleton } from "./Skeleton";
 export { LoadingSpinner } from "./LoadingSpinner";
 export { ToastContainer, useToast } from "./Toast";
 export { ConfirmDialog } from "./ConfirmDialog";
+export { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "./Dialog";
 export { Tabs, TabsContent, TabsList, TabsTrigger } from "./Tabs";
 export { Label } from "./Label";
 export { Slider } from "./slider";
@@ -19,3 +20,6 @@ export { CollapsedSidebarToggle } from "./CollapsedSidebarToggle";
 export { CompactSelect } from "./CompactSelect";
 export { SwitchRow } from "./SwitchRow";
 export { ChipSelector } from "./ChipSelector";
+export { RelativeTime } from "./RelativeTime";
+export { EmptyState } from "./EmptyState";
+

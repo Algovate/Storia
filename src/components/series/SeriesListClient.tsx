@@ -1,0 +1,322 @@
+"use client";
+
+import { useState, useRef } from "react";
+import { useRouter } from "next/navigation";
+import {
+    Button, useToast, Card, CardContent,
+    Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter
+} from "@/components/ui";
+import { Loader2, Plus, Layers, ChevronRight, ChevronLeft } from "lucide-react";
+import { SeriesCard } from "@/components/dashboard";
+
+interface Series {
+    id: string;
+    name: string;
+    description: string | null;
+    _count?: {
+        projects?: number;
+        characters?: number;
+        locations?: number;
+    };
+}
+
+interface SeriesListClientProps {
+    initialSeries: Series[];
+}
+
+export function SeriesListClient({ initialSeries }: SeriesListClientProps) {
+    const router = useRouter();
+    const toast = useToast();
+    const scrollContainerRef = useRef<HTMLDivElement>(null);
+
+    const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
+    const [isCreating, setIsCreating] = useState(false);
+    const [newSeriesName, setNewSeriesName] = useState("");
+    const [newSeriesDescription, setNewSeriesDescription] = useState("");
+
+    const series = initialSeries;
+
+    async function handleCreateSeries() {
+        if (!newSeriesName.trim()) {
+            toast.error("请输入系列名称");
+            return;
+        }
+
+        setIsCreating(true);
+        try {
+            const res = await fetch("/api/series", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    name: newSeriesName.trim(),
+                    description: newSeriesDescription.trim() || null,
+                }),
+            });
+
+            if (!res.ok) {
+                const data = await res.json();
+                throw new Error(data.message || "创建失败");
+            }
+
+            const newSeries = await res.json();
+            toast.success("系列创建成功");
+            resetCreateForm();
+            router.push(`/series/${newSeries.id}`);
+        } catch (error) {
+            const msg = error instanceof Error ? error.message : "创建失败";
+            toast.error(msg);
+        } finally {
+            setIsCreating(false);
+        }
+    }
+
+    function resetCreateForm() {
+        setIsCreateDialogOpen(false);
+        setNewSeriesName("");
+        setNewSeriesDescription("");
+    }
+
+    const scrollLeft = () => {
+        scrollContainerRef.current?.scrollBy({ left: -300, behavior: 'smooth' });
+    };
+
+    const scrollRight = () => {
+        scrollContainerRef.current?.scrollBy({ left: 300, behavior: 'smooth' });
+    };
+
+    return (
+        <>
+            <SeriesSectionHeader
+                count={series.length}
+                showScrollControls={series.length > 3}
+                onScrollLeft={scrollLeft}
+                onScrollRight={scrollRight}
+                onCreateClick={() => setIsCreateDialogOpen(true)}
+            />
+
+            {series.length === 0 ? (
+                <EmptySeriesState onCreateClick={() => setIsCreateDialogOpen(true)} />
+            ) : (
+                <SeriesCarousel
+                    series={series}
+                    scrollContainerRef={scrollContainerRef}
+                    onCreateClick={() => setIsCreateDialogOpen(true)}
+                />
+            )}
+
+            <CreateSeriesDialog
+                isOpen={isCreateDialogOpen}
+                onOpenChange={setIsCreateDialogOpen}
+                name={newSeriesName}
+                description={newSeriesDescription}
+                onNameChange={setNewSeriesName}
+                onDescriptionChange={setNewSeriesDescription}
+                onSubmit={handleCreateSeries}
+                isSubmitting={isCreating}
+            />
+        </>
+    );
+}
+
+// --- Sub-components ---
+
+interface SeriesSectionHeaderProps {
+    count: number;
+    showScrollControls: boolean;
+    onScrollLeft: () => void;
+    onScrollRight: () => void;
+    onCreateClick: () => void;
+}
+
+function SeriesSectionHeader({
+    count,
+    showScrollControls,
+    onScrollLeft,
+    onScrollRight,
+    onCreateClick,
+}: SeriesSectionHeaderProps) {
+    return (
+        <div className="flex items-center justify-between mb-4">
+            <div className="flex items-center gap-3">
+                <div className="h-9 w-9 rounded-lg gradient-primary flex items-center justify-center">
+                    <Layers className="h-4 w-4 text-white" />
+                </div>
+                <div>
+                    <h2 className="text-lg font-semibold">我的系列</h2>
+                    <span className="text-xs text-muted-foreground">{count} 个系列</span>
+                </div>
+            </div>
+            <div className="flex items-center gap-2">
+                {showScrollControls && (
+                    <div className="hidden sm:flex items-center gap-1">
+                        <Button variant="ghost" size="icon" className="h-8 w-8 rounded-full" onClick={onScrollLeft}>
+                            <ChevronLeft className="h-4 w-4" />
+                        </Button>
+                        <Button variant="ghost" size="icon" className="h-8 w-8 rounded-full" onClick={onScrollRight}>
+                            <ChevronRight className="h-4 w-4" />
+                        </Button>
+                    </div>
+                )}
+                <Button onClick={onCreateClick} size="sm" className="gradient-primary text-white hover:opacity-90 transition-opacity">
+                    <Plus className="h-4 w-4 mr-1" />
+                    创建系列
+                </Button>
+            </div>
+        </div>
+    );
+}
+
+interface EmptySeriesStateProps {
+    onCreateClick: () => void;
+}
+
+function EmptySeriesState({ onCreateClick }: EmptySeriesStateProps) {
+    return (
+        <Card className="border-2 border-dashed border-primary/20 bg-gradient-to-br from-primary/5 to-transparent">
+            <CardContent className="py-12 text-center">
+                <div className="mb-4 h-14 w-14 rounded-xl gradient-primary flex items-center justify-center mx-auto glow-sm">
+                    <Layers className="h-7 w-7 text-white" />
+                </div>
+                <h3 className="text-lg font-medium mb-2">还没有系列</h3>
+                <p className="text-sm text-muted-foreground mb-4 max-w-sm mx-auto">
+                    系列可以让多个剧集共享角色、场景和风格配置，保持一致性。
+                </p>
+                <Button onClick={onCreateClick} className="gradient-primary text-white">
+                    <Plus className="h-4 w-4 mr-1" />
+                    创建第一个系列
+                </Button>
+            </CardContent>
+        </Card>
+    );
+}
+
+interface SeriesCarouselProps {
+    series: Series[];
+    scrollContainerRef: React.RefObject<HTMLDivElement | null>;
+    onCreateClick: () => void;
+}
+
+function SeriesCarousel({ series, scrollContainerRef, onCreateClick }: SeriesCarouselProps) {
+    return (
+        <div className="relative">
+            <div
+                ref={scrollContainerRef}
+                className="flex gap-4 overflow-x-auto pb-4 scrollbar-hide series-carousel -mx-4 px-4"
+            >
+                {series.map((s, index) => (
+                    <SeriesCard
+                        key={s.id}
+                        id={s.id}
+                        name={s.name}
+                        description={s.description}
+                        projectCount={s._count?.projects || 0}
+                        characterCount={s._count?.characters || 0}
+                        locationCount={s._count?.locations || 0}
+                        animationDelay={index * 100}
+                    />
+                ))}
+
+                {/* Add new series card */}
+                <AddSeriesCard
+                    onClick={onCreateClick}
+                    animationDelay={series.length * 100}
+                />
+            </div>
+        </div>
+    );
+}
+
+interface AddSeriesCardProps {
+    onClick: () => void;
+    animationDelay: number;
+}
+
+function AddSeriesCard({ onClick, animationDelay }: AddSeriesCardProps) {
+    return (
+        <div
+            className="flex-shrink-0 w-[200px] sm:w-[240px] cursor-pointer animate-in-up"
+            style={{ animationDelay: `${animationDelay}ms` }}
+            onClick={onClick}
+        >
+            <Card className="h-full border-2 border-dashed border-primary/20 hover:border-primary/40 hover:bg-primary/5 transition-all duration-300 flex items-center justify-center min-h-[140px]">
+                <CardContent className="p-4 text-center">
+                    <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center mx-auto mb-2">
+                        <Plus className="h-5 w-5 text-primary" />
+                    </div>
+                    <span className="text-sm text-muted-foreground">新建系列</span>
+                </CardContent>
+            </Card>
+        </div>
+    );
+}
+
+interface CreateSeriesDialogProps {
+    isOpen: boolean;
+    onOpenChange: (open: boolean) => void;
+    name: string;
+    description: string;
+    onNameChange: (value: string) => void;
+    onDescriptionChange: (value: string) => void;
+    onSubmit: () => void;
+    isSubmitting: boolean;
+}
+
+function CreateSeriesDialog({
+    isOpen,
+    onOpenChange,
+    name,
+    description,
+    onNameChange,
+    onDescriptionChange,
+    onSubmit,
+    isSubmitting,
+}: CreateSeriesDialogProps) {
+    return (
+        <Dialog open={isOpen} onOpenChange={onOpenChange}>
+            <DialogContent className="glass-card">
+                <DialogHeader>
+                    <DialogTitle className="flex items-center gap-2">
+                        <div className="h-8 w-8 rounded-lg gradient-primary flex items-center justify-center">
+                            <Layers className="h-4 w-4 text-white" />
+                        </div>
+                        创建新系列
+                    </DialogTitle>
+                </DialogHeader>
+                <div className="space-y-4 py-4">
+                    <div className="space-y-2">
+                        <label className="text-sm font-medium">系列名称 *</label>
+                        <input
+                            type="text"
+                            value={name}
+                            onChange={(e) => onNameChange(e.target.value)}
+                            placeholder="例如：我的动漫系列"
+                            className="w-full h-10 px-3 rounded-lg border border-input bg-background/50 text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
+                            autoFocus
+                        />
+                    </div>
+                    <div className="space-y-2">
+                        <label className="text-sm font-medium">描述 (可选)</label>
+                        <textarea
+                            value={description}
+                            onChange={(e) => onDescriptionChange(e.target.value)}
+                            placeholder="简要描述这个系列..."
+                            className="w-full min-h-[80px] p-3 rounded-lg border border-input bg-background/50 text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all resize-y"
+                        />
+                    </div>
+                </div>
+                <DialogFooter>
+                    <Button variant="outline" onClick={() => onOpenChange(false)}>
+                        取消
+                    </Button>
+                    <Button
+                        onClick={onSubmit}
+                        disabled={isSubmitting || !name.trim()}
+                        className="gradient-primary text-white"
+                    >
+                        {isSubmitting ? <><Loader2 className="h-4 w-4 mr-1 animate-spin" />创建中</> : "创建系列"}
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    );
+}

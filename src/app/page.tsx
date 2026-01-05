@@ -1,172 +1,86 @@
 import Link from "next/link";
-import prisma from "@/lib/db";
 import { ProjectsList } from "@/components/project/ProjectsList";
 import { DashboardToastProvider } from "./DashboardToastProvider";
 import { Button, Card, CardContent } from "@/components/ui";
-import { Header, PageContainer, PageHeader } from "@/components/layout";
-import { Plus, BookOpen, TrendingUp, Clock } from "lucide-react";
-import type { Project } from "@prisma/client";
-import type { ProjectWithCounts } from "@/types/projectFilters";
+import { Header, PageContainer } from "@/components/layout";
+import { SeriesListClient } from "@/components/series";
+import { WelcomeHero, QuickActions } from "@/components/dashboard";
+import { fetchDashboardData } from "@/lib/dashboard";
+import { Plus, BookOpen } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
 export default async function DashboardPage() {
-    const projects = await prisma.project.findMany({
-        orderBy: { updatedAt: "desc" },
-        include: {
-            _count: {
-                select: {
-                    panels: true,
-                    characters: true,
-                },
-            },
-            story: {
-                include: {
-                    _count: {
-                        select: {
-                            scenes: true,
-                        },
-                    },
-                },
-            },
-        },
-    });
-
-    // Calculate statistics
-    const inProgressCount = projects.filter(
-        (p: Project) => p.status !== "DONE" && p.status !== "INIT"
-    ).length;
-
-    const totalPanels = projects.reduce((sum, p) => sum + (p._count?.panels || 0), 0);
-    const totalCharacters = projects.reduce((sum, p) => sum + (p._count?.characters || 0), 0);
-
-    // Transform projects to include counts
-    const projectsWithCounts: ProjectWithCounts[] = projects.map(p => {
-        const pCount = p as any;
-        return {
-            ...pCount,
-            panelCount: p._count?.panels || 0,
-            characterCount: p._count?.characters || 0,
-            sceneCount: p.story?._count?.scenes || 0,
-        } as ProjectWithCounts;
-    });
+    const { projects, series, stats, latestProjectId } = await fetchDashboardData();
 
     return (
         <DashboardToastProvider>
             <div className="min-h-screen bg-background">
                 <Header showNewProject={true} />
 
-                <main className="py-8 md:py-12">
+                <main className="py-6 md:py-8">
                     <PageContainer>
-                        {/* Hero section with stats */}
-                        <div className="mb-8">
-                            <PageHeader
-                                title="我的项目"
-                                description="管理您的所有漫画创作。创建新故事，或继续编辑现有作品。"
-                                icon={BookOpen}
+                        {/* Welcome Hero with Stats */}
+                        <div className="mb-6 animate-in">
+                            <WelcomeHero
+                                totalProjects={stats.totalProjects}
+                                inProgressCount={stats.inProgressCount}
+                                completedCount={stats.completedCount}
+                                totalPanels={stats.totalPanels}
+                                totalCharacters={stats.totalCharacters}
                             />
+                        </div>
 
-                            {/* Enhanced stats */}
-                            {projects.length > 0 && (
-                                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 mt-6">
-                                    <Card>
-                                        <CardContent className="p-4">
-                                            <div className="flex items-center justify-between">
-                                                <div>
-                                                    <p className="text-sm text-muted-foreground">总项目数</p>
-                                                    <p className="text-2xl font-bold mt-1">{projects.length}</p>
-                                                </div>
-                                                <div className="h-12 w-12 rounded-lg bg-primary/10 flex items-center justify-center">
-                                                    <BookOpen className="h-6 w-6 text-primary" />
-                                                </div>
-                                            </div>
-                                        </CardContent>
-                                    </Card>
-                                    <Card>
-                                        <CardContent className="p-4">
-                                            <div className="flex items-center justify-between">
-                                                <div>
-                                                    <p className="text-sm text-muted-foreground">进行中</p>
-                                                    <p className="text-2xl font-bold mt-1">{inProgressCount}</p>
-                                                </div>
-                                                <div className="h-12 w-12 rounded-lg bg-yellow-500/10 flex items-center justify-center">
-                                                    <TrendingUp className="h-6 w-6 text-yellow-600 dark:text-yellow-400" />
-                                                </div>
-                                            </div>
-                                        </CardContent>
-                                    </Card>
-                                    <Card>
-                                        <CardContent className="p-4">
-                                            <div className="flex items-center justify-between">
-                                                <div>
-                                                    <p className="text-sm text-muted-foreground">已完成</p>
-                                                    <p className="text-2xl font-bold mt-1">
-                                                        {projects.filter((p: Project) => p.status === "DONE").length}
-                                                    </p>
-                                                </div>
-                                                <div className="h-12 w-12 rounded-lg bg-green-500/10 flex items-center justify-center">
-                                                    <Clock className="h-6 w-6 text-green-600 dark:text-green-400" />
-                                                </div>
-                                            </div>
-                                        </CardContent>
-                                    </Card>
-                                    <Card className="hidden lg:block">
-                                        <CardContent className="p-4">
-                                            <div className="flex items-center justify-between">
-                                                <div>
-                                                    <p className="text-sm text-muted-foreground">总分镜</p>
-                                                    <p className="text-2xl font-bold mt-1">{totalPanels}</p>
-                                                </div>
-                                                <div className="h-12 w-12 rounded-lg bg-blue-500/10 flex items-center justify-center">
-                                                    <BookOpen className="h-6 w-6 text-blue-600 dark:text-blue-400" />
-                                                </div>
-                                            </div>
-                                        </CardContent>
-                                    </Card>
-                                    <Card className="hidden lg:block">
-                                        <CardContent className="p-4">
-                                            <div className="flex items-center justify-between">
-                                                <div>
-                                                    <p className="text-sm text-muted-foreground">总角色</p>
-                                                    <p className="text-2xl font-bold mt-1">{totalCharacters}</p>
-                                                </div>
-                                                <div className="h-12 w-12 rounded-lg bg-purple-500/10 flex items-center justify-center">
-                                                    <BookOpen className="h-6 w-6 text-purple-600 dark:text-purple-400" />
-                                                </div>
-                                            </div>
-                                        </CardContent>
-                                    </Card>
-                                </div>
+                        {/* Quick Actions */}
+                        {projects.length > 0 && (
+                            <div className="mb-8">
+                                <QuickActions latestProjectId={latestProjectId} />
+                            </div>
+                        )}
+
+                        {/* Projects Section */}
+                        <div className="mb-8">
+                            {projects.length === 0 ? (
+                                <EmptyProjectsState />
+                            ) : (
+                                <ProjectsList projects={projects} />
                             )}
                         </div>
 
-                        {/* Projects list with filters */}
-                        {projects.length === 0 ? (
-                            <Card className="border-2 border-dashed">
-                                <CardContent className="py-24 text-center">
-                                    <div className="mb-6 h-24 w-24 rounded-2xl bg-gradient-to-br from-primary/10 via-accent/10 to-primary/5 flex items-center justify-center ring-2 ring-primary/20 mx-auto">
-                                        <BookOpen className="h-12 w-12 text-primary/70" />
-                                    </div>
-                                    <h2 className="text-2xl font-semibold mb-3">开始您的创作之旅</h2>
-                                    <p className="text-muted-foreground mb-8 max-w-md mx-auto text-base leading-relaxed">
-                                        Storia 帮助您通过 AI 保持角色一致性，轻松创作连贯的分镜故事。
-                                        <br />
-                                        <span className="text-sm">现在就开始创建您的第一个项目吧。</span>
-                                    </p>
-                                    <Link href="/projects/new">
-                                        <Button size="lg" className="h-12 px-8 text-base">
-                                            <Plus className="mr-2 h-5 w-5" />
-                                            创建第一个项目
-                                        </Button>
-                                    </Link>
-                                </CardContent>
-                            </Card>
-                        ) : (
-                            <ProjectsList projects={projectsWithCounts} />
-                        )}
+                        {/* Series Section */}
+                        <div id="series-section" className="scroll-mt-20">
+                            <SeriesListClient initialSeries={series} />
+                        </div>
                     </PageContainer>
                 </main>
             </div>
         </DashboardToastProvider>
+    );
+}
+
+/**
+ * Empty state component for when there are no projects
+ */
+function EmptyProjectsState() {
+    return (
+        <Card className="border-2 border-dashed border-primary/20 bg-gradient-to-br from-primary/5 to-transparent">
+            <CardContent className="py-16 md:py-24 text-center">
+                <div className="mb-6 h-20 w-20 md:h-24 md:w-24 rounded-2xl gradient-primary flex items-center justify-center ring-2 ring-primary/20 mx-auto glow-sm">
+                    <BookOpen className="h-10 w-10 md:h-12 md:w-12 text-white" />
+                </div>
+                <h2 className="text-xl md:text-2xl font-semibold mb-3">开始您的创作之旅</h2>
+                <p className="text-muted-foreground mb-8 max-w-md mx-auto text-sm md:text-base leading-relaxed">
+                    Storia 帮助您通过 AI 保持角色一致性，轻松创作连贯的分镜故事。
+                    <br />
+                    <span className="text-xs md:text-sm">现在就开始创建您的第一个项目吧。</span>
+                </p>
+                <Link href="/projects/new">
+                    <Button size="lg" className="h-11 md:h-12 px-6 md:px-8 text-sm md:text-base gradient-primary hover:opacity-90 transition-opacity">
+                        <Plus className="mr-2 h-5 w-5" />
+                        创建第一个项目
+                    </Button>
+                </Link>
+            </CardContent>
+        </Card>
     );
 }
