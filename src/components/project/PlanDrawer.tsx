@@ -2,12 +2,25 @@
 
 import { useMemo, useState, useEffect, useRef } from "react";
 import { Button, Card, CardContent, useToast } from "@/components/ui";
-import { XCircle, Wand2, Music2, Loader2 } from "lucide-react";
+import { Wand2, Music2, Loader2, Play, XCircle } from "lucide-react";
 import type { Panel, Project } from "@/types/project";
 import type { AudioDirectorPlan } from "@/types/audioDirectorPlan";
 import type { AsyncTask } from "@/types/task";
 import type { AudioSegmentStrategy } from "@/hooks/panels/useVideoConfig";
 import { formatTime } from "@/lib/timelineConfig";
+import { parseSoundDesignSpec } from "@/lib/soundDesign";
+import { BGMPlayer } from "@/components/project/bgm/BGMPlayer";
+
+function isGeneratedTrackId(trackId: string) {
+    return /^[0-9a-f]{24,}$/i.test(trackId);
+}
+
+function buildSegmentAudioUrl(trackId: string) {
+    if (isGeneratedTrackId(trackId)) {
+        return `/music/bgm_${trackId}.mp3`;
+    }
+    return `/music/${trackId}.mp3`;
+}
 
 interface PlanDrawerProps {
     isOpen: boolean;

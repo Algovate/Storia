@@ -115,7 +115,7 @@ export async function parseStory(
         "sceneReason": "该场景在叙事中的作用（推进/转折/铺垫/收束等）",
         "panels": [
           {
-            "action": "动作描述（详细描写画面内容和角色动作）",
+            "action": "极度详细的视觉画面描述。不要只写‘两人聊天’，要写‘A神情紧张地看着B，手指不自觉地敲击桌面，B则靠在椅背上冷笑’。包含对光影、微表情、肢体语言的描写。",
             "emotion": "角色情绪",
             "cameraType": "景别（close-up/medium-close/medium/medium-wide/wide）",
             "evidenceRefs": ["E3: 原文片段..."],
@@ -343,6 +343,61 @@ export async function improveStory(
   if (!text.trim()) {
     console.error("[improveStory] Empty response from AI");
     throw new Error("Failed to improve story: Empty response");
+  }
+
+  return text.trim();
+}
+
+/**
+ * Expand a panel's action description with visual details
+ */
+export async function expandPanelAction(
+  currentAction: string,
+  context?: {
+    characters?: string[];
+    dialogue?: string;
+    setting?: string;
+  }
+): Promise<string> {
+  const contextStr = context ? `
+  相关上下文：
+  - 场景环境：${context.setting || "未知"}
+  - 登场角色：${context.characters?.join(", ") || "未知"}
+  - 角色台词：${context.dialogue || "无"}
+  ` : "";
+
+  const systemPrompt = `你是一个专业的电影分镜师。请优化以下分镜描述，使其更具画面感和电影感。
+  
+  原描述：
+  ${currentAction}
+  ${contextStr}
+  
+  要求：
+  1. 目标字数控制在 200-300 字之间。允许更详细的描述。
+  2. 如果原描述已经很详细，请重点润色辞藻和微调细节，而不是强行加长。
+  3. 增加对光影、色彩、氛围的描写。
+  4. 细化角色的微表情、肢体动作和互动细节。
+  5. 保持原意不变。
+  6. 直接输出优化后的段落，不要其他解释。`;
+
+  const contents = buildContentArray(systemPrompt);
+
+  const response = await genAI.models.generateContent({
+    model: MODEL_CONFIG.storyImprovement,
+    contents,
+    config: {
+      safetySettings: [
+        { category: HarmCategory.HARM_CATEGORY_HATE_SPEECH, threshold: HarmBlockThreshold.BLOCK_NONE },
+        { category: HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT, threshold: HarmBlockThreshold.BLOCK_NONE },
+        { category: HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT, threshold: HarmBlockThreshold.BLOCK_NONE },
+        { category: HarmCategory.HARM_CATEGORY_HARASSMENT, threshold: HarmBlockThreshold.BLOCK_NONE },
+      ],
+    }
+  });
+
+  const text = response.text || "";
+  if (!text.trim()) {
+    throw new Error("Failed to expand action: Empty response");
   }
 
   return text.trim();

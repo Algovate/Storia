@@ -164,8 +164,7 @@ export function useBatchOperations({
 
     // 2. Video Generation
     const generateVideos = useCallback(async (targetPanels: Panel[]) => {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const videoModel = (project as any)?.videoModel || 'volcengine-seedance';
+        const videoModel = project?.videoModel || 'volcengine-seedance';
         let successCount = 0;
 
         try {
@@ -186,8 +185,8 @@ export function useBatchOperations({
                 // Track individual tasks if returned
                 if (data.tasks && Array.isArray(data.tasks)) {
                     // Start waiting for all tasks in parallel
-                    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                    const promises = data.tasks.map(async (task: any) => {
+                    interface BatchTask { id: string; panelId: string; }
+                    const promises = data.tasks.map(async (task: BatchTask) => {
                         try {
                             const taskId = task.id;
                             const result = await waitForTask(taskId);
@@ -246,8 +245,8 @@ export function useBatchOperations({
                 }
 
                 if (data.tasks && Array.isArray(data.tasks)) {
-                    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                    const promises = data.tasks.map(async (task: any) => {
+                    interface AudioBatchTask { id: string; panelId: string; }
+                    const promises = data.tasks.map(async (task: AudioBatchTask) => {
                         try {
                             const result = await waitForTask(task.id);
                             if (result.status === "SUCCEEDED") {
@@ -296,7 +295,8 @@ export function useBatchOperations({
                 const data = await res.json();
 
                 if (data.tasks && Array.isArray(data.tasks)) {
-                    const promises = data.tasks.map(async (task: any) => {
+                    interface SfxBatchTask { id: string; panelId: string; }
+                    const promises = data.tasks.map(async (task: SfxBatchTask) => {
                         try {
                             const result = await waitForTask(task.id);
                             // SFX/BGM update might be complex (SoundDesignSpec), 

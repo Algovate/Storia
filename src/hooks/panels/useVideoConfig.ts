@@ -22,6 +22,13 @@ export interface VideoConfig {
     durationLocked?: boolean;
 }
 
+export interface AnalysisTaskUpdate {
+    type: string;
+    status: string;
+    metadata?: unknown;
+    error?: string | null;
+}
+
 interface UseVideoConfigProps {
     projectId: string;
     project: Project | null;
@@ -338,8 +345,7 @@ export function useVideoConfig({
     }, [audioSegmentStrategy, panels.length, projectId, setTaskLastUpdate]);
 
     // Handle analysis completion (called by external task queue listener)
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const handleAnalysisComplete = useCallback(async (task: any) => {
+    const handleAnalysisComplete = useCallback(async (task: AnalysisTaskUpdate) => {
         if (task.type === 'AI_ANALYSIS' && task.status === 'SUCCEEDED') {
             setIsAnalyzingVideo(false);
             try {

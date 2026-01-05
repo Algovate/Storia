@@ -253,6 +253,49 @@ function MetadataCard({ panel }: { panel: Panel }) {
 // Main Component
 // ---------------------------------------------------------------------------
 
+// ---------------------------------------------------------------------------
+// AI Details Card
+// ---------------------------------------------------------------------------
+
+function AIGenerationDetailsCard({ panel }: { panel: Panel }) {
+    if (!panel.motionPrompt && !panel.shotSpecJson) return null;
+
+    return (
+        <Card className="border shadow-sm">
+            <CardContent className="p-3">
+                <label className="text-xs font-medium text-muted-foreground flex items-center gap-1.5 mb-2">
+                    <Wand2 className="h-3 w-3" />
+                    AI 生成指令详情
+                </label>
+
+                <div className="space-y-3">
+                    {panel.motionPrompt && (
+                        <div>
+                            <span className="text-[10px] text-muted-foreground block mb-1">
+                                动态提示词 (Motion Prompt)
+                            </span>
+                            <div className="bg-muted/30 rounded border p-2 text-[10px] font-mono whitespace-pre-wrap select-all">
+                                {panel.motionPrompt}
+                            </div>
+                        </div>
+                    )}
+
+                    {panel.negativePrompt && (
+                        <div>
+                            <span className="text-[10px] text-muted-foreground block mb-1">
+                                负面提示词 (Negative Prompt)
+                            </span>
+                            <div className="bg-muted/30 rounded border p-2 text-[10px] font-mono text-muted-foreground select-all">
+                                {panel.negativePrompt}
+                            </div>
+                        </div>
+                    )}
+                </div>
+            </CardContent>
+        </Card>
+    );
+}
+
 export function InfoTab({
     panel,
     canManuallyApprove,
@@ -267,6 +310,8 @@ export function InfoTab({
                 onApprove={onApprove}
                 isApproving={isApproving}
             />
+
+            <AIGenerationDetailsCard panel={panel} />
 
             {panel.generations && panel.generations.length > 0 && (
                 <GenerationHistoryCard generations={panel.generations} />
