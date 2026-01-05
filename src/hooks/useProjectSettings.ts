@@ -56,50 +56,52 @@ export function useProjectSettings(projectId: string) {
     const hasChanges = JSON.stringify(formState) !== JSON.stringify(originalValues);
 
     // Fetch project data and series list
-    useEffect(() => {
-        async function fetchData() {
-            try {
-                const [projectRes, seriesRes] = await Promise.all([
-                    fetch(`/api/projects/${projectId}`),
-                    fetch("/api/series"),
-                ]);
+    const refreshProject = useCallback(async () => {
+        setIsLoading(true);
+        try {
+            const [projectRes, seriesRes] = await Promise.all([
+                fetch(`/api/projects/${projectId}`),
+                fetch("/api/series"),
+            ]);
 
-                if (!projectRes.ok) throw new Error("Failed to fetch project");
-                const data = await projectRes.json();
-                setProject(data);
+            if (!projectRes.ok) throw new Error("Failed to fetch project");
+            const data = await projectRes.json();
+            setProject(data);
 
-                if (seriesRes.ok) {
-                    const seriesData = await seriesRes.json();
-                    setSeriesList(seriesData);
-                }
-
-                const values: SettingsFormState = {
-                    aspectRatio: data.aspectRatio || "16:9",
-                    videoModel: data.videoModel || "volcengine-seedance",
-                    ttsModel: data.ttsModel || "volcengine",
-                    representationType: data.representationType || "comic",
-                    stylePreset: data.stylePreset || null,
-                    styleDetail: data.styleDetail || "",
-                    globalNegativePrompt: data.globalNegativePrompt || "",
-                    narratorVoiceId: data.narratorVoiceConfig?.voiceId || "",
-                    enableModelAudio: data.videoGenerationConfig?.enableModelAudio ?? true,
-                    narrationPreference: ["auto", "low", "none"].includes(data.narrationPreference)
-                        ? data.narrationPreference : "auto",
-                    imageGenModel: data.imageGenModel || "gemini",
-                    skipConsistencyCheck: data.skipConsistencyCheck ?? true,
-                    audioDirectorAutoGenerateBgm: data.audioDirectorAutoGenerateBgm ?? true,
-                };
-
-                setFormState(values);
-                setOriginalValues(values);
-            } catch {
-                toast.error("加载项目设置失败");
-            } finally {
-                setIsLoading(false);
+            if (seriesRes.ok) {
+                const seriesData = await seriesRes.json();
+                setSeriesList(seriesData);
             }
+
+            const values: SettingsFormState = {
+                aspectRatio: data.aspectRatio || "16:9",
+                videoModel: data.videoModel || "volcengine-seedance",
+                ttsModel: data.ttsModel || "volcengine",
+                representationType: data.representationType || "comic",
+                stylePreset: data.stylePreset || null,
+                styleDetail: data.styleDetail || "",
+                globalNegativePrompt: data.globalNegativePrompt || "",
+                narratorVoiceId: data.narratorVoiceConfig?.voiceId || "",
+                enableModelAudio: data.videoGenerationConfig?.enableModelAudio ?? true,
+                narrationPreference: ["auto", "low", "none"].includes(data.narrationPreference)
+                    ? data.narrationPreference : "auto",
+                imageGenModel: data.imageGenModel || "gemini",
+                skipConsistencyCheck: data.skipConsistencyCheck ?? true,
+                audioDirectorAutoGenerateBgm: data.audioDirectorAutoGenerateBgm ?? true,
+            };
+
+            setFormState(values);
+            setOriginalValues(values);
+        } catch {
+            toast.error("加载项目设置失败");
+        } finally {
+            setIsLoading(false);
         }
-        fetchData();
     }, [projectId, toast]);
+
+    useEffect(() => {
+        refreshProject();
+    }, [refreshProject]);
 
     // Update a single field
     const updateField = useCallback(<K extends keyof SettingsFormState>(
@@ -259,5 +261,6 @@ export function useProjectSettings(projectId: string) {
         discard,
         syncSeries,
         updateSeriesLink,
+        refreshProject,
     };
 }

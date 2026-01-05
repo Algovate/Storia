@@ -23,6 +23,7 @@ export interface ProjectFilters {
     search: string;
     status: FilterStatus;
     mode: FilterMode;
+    seriesId?: string;
     sort: SortOption;
 }
 
@@ -56,6 +57,14 @@ export const SORT_OPTIONS: Array<{ value: SortOption; label: string }> = [
     { value: "name-asc", label: "名称 A-Z" },
     { value: "name-desc", label: "名称 Z-A" },
 ];
+
+/**
+ * Filter projects by series
+ */
+export function filterBySeries(projects: Project[], seriesId?: string): Project[] {
+    if (!seriesId || seriesId === "all") return projects;
+    return projects.filter(project => project.seriesId === seriesId);
+}
 
 /**
  * Search projects by name or description
@@ -119,6 +128,7 @@ export function sortProjects(projects: Project[], sort: SortOption): Project[] {
     }
 }
 
+
 /**
  * Apply all filters and sorting to projects
  */
@@ -137,6 +147,9 @@ export function applyFilters(
     // Apply mode filter
     result = filterByMode(result, filters.mode);
 
+    // Apply series filter
+    result = filterBySeries(result, filters.seriesId);
+
     // Apply sorting
     result = sortProjects(result, filters.sort);
 
@@ -151,6 +164,7 @@ export function getDefaultFilters(): ProjectFilters {
         search: "",
         status: "all",
         mode: "all",
+        seriesId: undefined,
         sort: "updated-desc",
     };
 }

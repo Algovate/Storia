@@ -10,6 +10,7 @@ import { CharacterSidebar } from "@/components/project/CharacterSidebar";
 import { SceneSidebar } from "@/components/project/SceneSidebar";
 import { CharacterImageModal } from "@/components/project/CharacterImageModal";
 import { SceneImageModal } from "@/components/project/SceneImageModal";
+import { NewAssetsPromotionPanel } from "@/components/project/NewAssetsPromotionPanel";
 import { useStoryEditor } from "@/hooks/useStoryEditor";
 import { useCharacters } from "@/hooks/useCharacters";
 import { useScenes } from "@/hooks/useScenes";
@@ -31,6 +32,12 @@ export default function StoryPage({ params }: StoryPageProps) {
     const [isSceneSidebarOpen, setIsSceneSidebarOpen] = useState(true);
     const [isCharacterSidebarOpen, setIsCharacterSidebarOpen] = useState(true);
     const [taskLastUpdate, setTaskLastUpdate] = useState<number>(0);
+
+    // New assets from parsing (for promotion to series)
+    interface NewAsset { id: string; name: string; description?: string | null; }
+    const [newCharacters, setNewCharacters] = useState<NewAsset[]>([]);
+    const [newScenes, setNewScenes] = useState<NewAsset[]>([]);
+    const [showNewAssetsPanel, setShowNewAssetsPanel] = useState(false);
 
     const { project, isLoading, refreshProject } = useProject({ projectId });
 
@@ -71,6 +78,12 @@ export default function StoryPage({ params }: StoryPageProps) {
                 characters: data.characters,
                 story: data.story,
             });
+            // Check for new assets to promote
+            if (data.newCharacters?.length || data.newScenes?.length) {
+                setNewCharacters(data.newCharacters || []);
+                setNewScenes(data.newScenes || []);
+                setShowNewAssetsPanel(true);
+            }
         },
     });
 
@@ -158,6 +171,17 @@ export default function StoryPage({ params }: StoryPageProps) {
                 onClose={() => setExpandedSceneId(null)}
                 onNavigate={setExpandedSceneId}
             />
+
+            {/* New Assets Promotion Panel */}
+            {showNewAssetsPanel && (
+                <NewAssetsPromotionPanel
+                    seriesId={project?.seriesId || null}
+                    newCharacters={newCharacters}
+                    newScenes={newScenes}
+                    onDismiss={() => setShowNewAssetsPanel(false)}
+                    onPromoteComplete={refreshProject}
+                />
+            )}
         </div>
     );
 }

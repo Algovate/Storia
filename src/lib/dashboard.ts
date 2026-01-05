@@ -65,6 +65,12 @@ export async function fetchDashboardData(): Promise<DashboardData> {
                         },
                     },
                 },
+                series: {
+                    select: {
+                        id: true,
+                        name: true,
+                    },
+                },
             },
         }),
         prisma.series.findMany({
@@ -78,7 +84,6 @@ export async function fetchDashboardData(): Promise<DashboardData> {
                     },
                 },
             },
-            take: 10,
         }),
     ]);
 

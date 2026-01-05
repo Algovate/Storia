@@ -104,7 +104,17 @@ export function getLengthById(id: string): StoryLength | undefined {
 }
 
 /**
- * Build enhanced prompt based on genre and length
+ * Template constraints from series story template
+ */
+export interface TemplateConstraints {
+    structure?: string | null; // JSON
+    requiredCharacters?: string | null; // JSON
+    forbiddenElements?: string | null; // JSON
+    toneGuidance?: string | null;
+}
+
+/**
+ * Build enhanced prompt based on genre, length, and template constraints
  */
 export function buildEnhancedPrompt(
     basePrompt: string,
@@ -112,6 +122,7 @@ export function buildEnhancedPrompt(
         genre?: string;
         length?: string;
         representationType?: string;
+        templateConstraints?: TemplateConstraints;
     }
 ): { systemPrompt: string; wordRange: [number, number] } {
     const genre = options?.genre ? getGenreById(options.genre) : undefined;
@@ -137,11 +148,59 @@ export function buildEnhancedPrompt(
         representationGuide = guides[options.representationType] || "";
     }
 
+    // Build template constraints section
+    let templateSection = "";
+    const tc = options?.templateConstraints;
+    if (tc) {
+        const parts: string[] = [];
+
+        if (tc.requiredCharacters) {
+            try {
+                const chars = JSON.parse(tc.requiredCharacters);
+                if (Array.isArray(chars) && chars.length > 0) {
+                    parts.push(`**必须出现的角色**：${chars.join("、")}`);
+                }
+            } catch { /* ignore */ }
+        }
+
+        if (tc.forbiddenElements) {
+            try {
+                const forbidden = JSON.parse(tc.forbiddenElements);
+                if (Array.isArray(forbidden) && forbidden.length > 0) {
+                    parts.push(`**禁止出现的元素**：${forbidden.join("、")}`);
+                }
+            } catch { /* ignore */ }
+        }
+
+        if (tc.structure) {
+            try {
+                const structure = JSON.parse(tc.structure);
+                if (typeof structure === "object" && structure.description) {
+                    parts.push(`**故事结构**：${structure.description}`);
+                } else if (typeof structure === "string") {
+                    parts.push(`**故事结构**：${structure}`);
+                }
+            } catch {
+                if (typeof tc.structure === "string") {
+                    parts.push(`**故事结构**：${tc.structure}`);
+                }
+            }
+        }
+
+        if (tc.toneGuidance) {
+            parts.push(`**基调要求**：${tc.toneGuidance}`);
+        }
+
+        if (parts.length > 0) {
+            templateSection = `\n\n【系列模板约束】\n${parts.join("\n")}`;
+        }
+    }
+
     const systemPrompt = `你是一个专业的创意写作助手。请根据用户的想法，创作一个引人入胜的短篇故事。
 
 用户想法：${basePrompt}
 ${styleGuide}
-${representationGuide ? `\n表现形式：${representationGuide}` : ""}
+${representationGuide ? `\n表现形式：${representationGuide}` : ""}${templateSection}
 
 要求：
 1. 故事结构完整（起承转合）

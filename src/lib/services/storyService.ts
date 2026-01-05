@@ -87,11 +87,33 @@ export class StoryService {
             include: { referenceImage: true },
         });
 
+        // Detect new characters/scenes (not bound to series) for potential promotion
+        const newCharacters = project?.seriesId
+            ? updatedCharacters.filter(c => !c.seriesCharacterId).map(c => ({
+                id: c.id,
+                name: c.name,
+                description: c.description,
+                appearance: c.appearance,
+            }))
+            : [];
+
+        const newScenes = project?.seriesId && completeStory
+            ? completeStory.scenes.filter(s => !s.seriesLocationId).map(s => ({
+                id: s.id,
+                name: s.name,
+                setting: s.setting,
+                description: s.description,
+            }))
+            : [];
+
         return {
             story: completeStory,
             characters: transformCharacters(updatedCharacters),
             sceneCount,
             panelCount,
+            // New: assets that can be promoted to series
+            newCharacters,
+            newScenes,
         };
     }
 
@@ -107,7 +129,15 @@ export class StoryService {
 
         const saved = await Promise.all(
             characters.map((char, index) => {
-                const seriesCharacter = seriesCharacterMap.get(char.name);
+                // Priority: AI-provided seriesCharacterRef > name match
+                const seriesCharacter = char.seriesCharacterRef
+                    ? seriesCharacterMap.get(char.seriesCharacterRef)
+                    : seriesCharacterMap.get(char.name);
+
+                if (char.seriesCharacterRef && seriesCharacter) {
+                    console.log(`[StoryService] Binding character "${char.name}" to series character "${char.seriesCharacterRef}"`);
+                }
+
                 const existing = existingMap.get(char.name);
                 const colors =
                     Array.isArray(char.colors)
@@ -171,9 +201,15 @@ export class StoryService {
         for (let i = 0; i < scenes.length; i++) {
             const sceneData = scenes[i];
 
-            const seriesLocation = sceneData.seriesLocationName
-                ? seriesLocationMap.get(sceneData.seriesLocationName)
+            // Priority: AI-provided seriesLocationRef > seriesLocationName
+            const locationKey = sceneData.seriesLocationRef || sceneData.seriesLocationName;
+            const seriesLocation = locationKey
+                ? seriesLocationMap.get(locationKey)
                 : undefined;
+
+            if (sceneData.seriesLocationRef && seriesLocation) {
+                console.log(`[StoryService] Binding scene "${sceneData.name}" to series location "${sceneData.seriesLocationRef}"`);
+            }
 
             const scene = await tx.scene.create({
                 data: {

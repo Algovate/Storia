@@ -4,6 +4,8 @@ import { useState, use } from "react";
 import { useRouter } from "next/navigation";
 import { Button, useToast, ConfirmDialog, Tabs, TabsList, TabsTrigger, TabsContent, CompactSelect, SwitchRow, ChipSelector } from "@/components/ui";
 import { ProjectHeader } from "@/components/project";
+import { UnboundAssetsSection } from "@/components/project/UnboundAssetsSection";
+import { LinkedAssetsSection } from "@/components/project/LinkedAssetsSection";
 import {
     Loader2, Save, Palette, Video, Cog, Monitor, Smartphone, Square,
     Sparkles, Volume2, Mic, Play, ShieldCheck, ShieldOff, AlertTriangle, Layers, RefreshCw, ChevronDown
@@ -61,7 +63,7 @@ export default function SettingsPage({ params }: SettingsPageProps) {
     const router = useRouter();
     const toast = useToast();
 
-    const { project, seriesList, isLoading, isSaving, isSyncing, hasChanges, formState, updateField, save, discard, syncSeries, updateSeriesLink } = useProjectSettings(projectId);
+    const { project, seriesList, isLoading, isSaving, isSyncing, hasChanges, formState, updateField, save, discard, syncSeries, updateSeriesLink, refreshProject } = useProjectSettings(projectId);
 
     const [activeTab, setActiveTab] = useState("image");
     const [isResetDialogOpen, setIsResetDialogOpen] = useState(false);
@@ -424,6 +426,16 @@ export default function SettingsPage({ params }: SettingsPageProps) {
                                     )}
                                 </div>
                             </div>
+
+                            {/* Unbound Assets Section - only show if project is in a series */}
+                            {project?.seriesId && (
+                                <UnboundAssetsSection projectId={projectId} seriesId={project.seriesId} />
+                            )}
+
+                            {/* Linked Assets Section - sync operations */}
+                            {project?.seriesId && (
+                                <LinkedAssetsSection project={project} onRefresh={refreshProject} />
+                            )}
 
                             <div className="p-4 rounded-xl bg-red-50/50 dark:bg-red-900/10 border border-red-200 dark:border-red-900">
                                 <div className="flex items-center gap-2 mb-3">

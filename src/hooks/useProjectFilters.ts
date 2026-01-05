@@ -29,6 +29,10 @@ export function useProjectFilters(projects: ProjectWithCounts[]) {
         setFilters(prev => ({ ...prev, sort }));
     }, []);
 
+    const updateSeriesId = useCallback((seriesId: string | undefined) => {
+        setFilters(prev => ({ ...prev, seriesId }));
+    }, []);
+
     const resetFilters = useCallback(() => {
         setFilters(getDefaultFilters());
     }, []);
@@ -39,6 +43,7 @@ export function useProjectFilters(projects: ProjectWithCounts[]) {
         updateSearch,
         updateStatus,
         updateMode,
+        updateSeriesId,
         updateSort,
         resetFilters,
     };

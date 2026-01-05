@@ -141,11 +141,34 @@ export async function handleStoryParsingTask(task: AsyncTask) {
             throw new Error("Project not found");
         }
 
-        // Parse Story
+        // Query series context if project belongs to a series
+        let seriesContext = undefined;
+        if (project.seriesId) {
+            const [seriesCharacters, seriesLocations] = await Promise.all([
+                prisma.seriesCharacter.findMany({
+                    where: { seriesId: project.seriesId },
+                    select: { name: true, description: true, appearance: true }
+                }),
+                prisma.seriesLocation.findMany({
+                    where: { seriesId: project.seriesId },
+                    select: { name: true, description: true, setting: true }
+                }),
+            ]);
+            if (seriesCharacters.length > 0 || seriesLocations.length > 0) {
+                seriesContext = {
+                    characters: seriesCharacters,
+                    locations: seriesLocations,
+                };
+                console.log(`[StoryTask] Injecting series context: ${seriesCharacters.length} characters, ${seriesLocations.length} locations`);
+            }
+        }
+
+        // Parse Story with series context
         const parseStoryPromise = parseStory(rawText, {
             narrationPreference,
             targetDuration,
             representationType: (project as any).representationType,
+            seriesContext,
         });
 
         const [parsedData] = await Promise.all([parseStoryPromise]);
@@ -182,7 +205,10 @@ export async function handleStoryParsingTask(task: AsyncTask) {
             characters: result.characters,
             sceneCount: result.sceneCount,
             panelCount: result.panelCount,
-            message: `成功解析 ${result.sceneCount} 个场景，${result.panelCount} 个分镜`
+            message: `成功解析 ${result.sceneCount} 个场景，${result.panelCount} 个分镜`,
+            // New assets that can be promoted to series
+            newCharacters: result.newCharacters,
+            newScenes: result.newScenes,
         };
 
         const completionMetadata = { ...metadata, result: completionResult };

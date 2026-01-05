@@ -14,9 +14,11 @@ import { useState, useRef, useCallback } from "react";
 
 interface ProjectToolbarProps {
     filters: ProjectFilters;
+    seriesOptions: Array<{ value: string; label: string }>;
     onSearchChange: (search: string) => void;
     onStatusChange: (status: ProjectFilters["status"]) => void;
     onModeChange: (mode: ProjectFilters["mode"]) => void;
+    onSeriesChange: (seriesId: string) => void;
     onSortChange: (sort: ProjectFilters["sort"]) => void;
     viewMode: "grid" | "list";
     onViewModeChange: (mode: "grid" | "list") => void;
@@ -27,9 +29,11 @@ interface ProjectToolbarProps {
 
 export function ProjectToolbar({
     filters,
+    seriesOptions,
     onSearchChange,
     onStatusChange,
     onModeChange,
+    onSeriesChange,
     onSortChange,
     viewMode,
     onViewModeChange,
@@ -39,21 +43,24 @@ export function ProjectToolbar({
 }: ProjectToolbarProps) {
     const [showStatusMenu, setShowStatusMenu] = useState(false);
     const [showModeMenu, setShowModeMenu] = useState(false);
+    const [showSeriesMenu, setShowSeriesMenu] = useState(false);
     const [showSortMenu, setShowSortMenu] = useState(false);
     const statusMenuRef = useRef<HTMLDivElement>(null);
     const modeMenuRef = useRef<HTMLDivElement>(null);
+    const seriesMenuRef = useRef<HTMLDivElement>(null);
     const sortMenuRef = useRef<HTMLDivElement>(null);
 
     // Close menus when clicking outside
     const closeAllMenus = useCallback(() => {
         setShowStatusMenu(false);
         setShowModeMenu(false);
+        setShowSeriesMenu(false);
         setShowSortMenu(false);
     }, []);
 
-    useClickOutside([statusMenuRef, modeMenuRef, sortMenuRef], closeAllMenus);
+    useClickOutside([statusMenuRef, modeMenuRef, seriesMenuRef, sortMenuRef], closeAllMenus);
 
-    const hasActiveFilters = filters.search || filters.status !== "all" || filters.mode !== "all";
+    const hasActiveFilters = filters.search || filters.status !== "all" || filters.mode !== "all" || (filters.seriesId && filters.seriesId !== "all");
 
     return (
         <div className="space-y-4">
@@ -80,7 +87,7 @@ export function ProjectToolbar({
                 </div>
 
                 {/* Filter buttons */}
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
                     {/* Status filter */}
                     <FilterDropdown
                         ref={statusMenuRef}
@@ -106,6 +113,21 @@ export function ProjectToolbar({
                         showActiveIndicator
                         menuWidth="w-40"
                     />
+
+                    {/* Series filter */}
+                    {seriesOptions.length > 1 && (
+                        <FilterDropdown
+                            ref={seriesMenuRef}
+                            options={seriesOptions}
+                            value={filters.seriesId || "all"}
+                            onChange={onSeriesChange}
+                            isOpen={showSeriesMenu}
+                            onToggle={() => setShowSeriesMenu(!showSeriesMenu)}
+                            buttonLabel="系列"
+                            showActiveIndicator={!!filters.seriesId && filters.seriesId !== "all"}
+                            menuWidth="w-48"
+                        />
+                    )}
 
                     {/* Sort */}
                     <FilterDropdown

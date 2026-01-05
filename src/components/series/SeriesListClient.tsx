@@ -22,9 +22,12 @@ interface Series {
 
 interface SeriesListClientProps {
     initialSeries: Series[];
+    viewMode?: "carousel" | "list";
+    selectedId?: string | null;
+    onSelect?: (id: string | null) => void;
 }
 
-export function SeriesListClient({ initialSeries }: SeriesListClientProps) {
+export function SeriesListClient({ initialSeries, viewMode = "carousel", selectedId, onSelect }: SeriesListClientProps) {
     const router = useRouter();
     const toast = useToast();
     const scrollContainerRef = useRef<HTMLDivElement>(null);
@@ -88,7 +91,7 @@ export function SeriesListClient({ initialSeries }: SeriesListClientProps) {
         <>
             <SeriesSectionHeader
                 count={series.length}
-                showScrollControls={series.length > 3}
+                showScrollControls={viewMode === "carousel" && series.length > 3}
                 onScrollLeft={scrollLeft}
                 onScrollRight={scrollRight}
                 onCreateClick={() => setIsCreateDialogOpen(true)}
@@ -97,10 +100,13 @@ export function SeriesListClient({ initialSeries }: SeriesListClientProps) {
             {series.length === 0 ? (
                 <EmptySeriesState onCreateClick={() => setIsCreateDialogOpen(true)} />
             ) : (
-                <SeriesCarousel
+                <SeriesView
                     series={series}
+                    viewMode={viewMode}
                     scrollContainerRef={scrollContainerRef}
                     onCreateClick={() => setIsCreateDialogOpen(true)}
+                    selectedId={selectedId}
+                    onSelect={onSelect}
                 />
             )}
 
@@ -138,11 +144,9 @@ function SeriesSectionHeader({
     return (
         <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-3">
-                <div className="h-9 w-9 rounded-lg gradient-primary flex items-center justify-center">
-                    <Layers className="h-4 w-4 text-white" />
-                </div>
+                {/* Removed icon to keep it cleaner in new dashboard */}
                 <div>
-                    <h2 className="text-lg font-semibold">我的系列</h2>
+                    {/* <h2 className="text-lg font-semibold">我的系列</h2> */}
                     <span className="text-xs text-muted-foreground">{count} 个系列</span>
                 </div>
             </div>
@@ -157,10 +161,10 @@ function SeriesSectionHeader({
                         </Button>
                     </div>
                 )}
-                <Button onClick={onCreateClick} size="sm" className="gradient-primary text-white hover:opacity-90 transition-opacity">
+                {/* <Button onClick={onCreateClick} size="sm" className="gradient-primary text-white hover:opacity-90 transition-opacity">
                     <Plus className="h-4 w-4 mr-1" />
                     创建系列
-                </Button>
+                </Button> */}
             </div>
         </div>
     );
@@ -173,30 +177,77 @@ interface EmptySeriesStateProps {
 function EmptySeriesState({ onCreateClick }: EmptySeriesStateProps) {
     return (
         <Card className="border-2 border-dashed border-primary/20 bg-gradient-to-br from-primary/5 to-transparent">
-            <CardContent className="py-12 text-center">
-                <div className="mb-4 h-14 w-14 rounded-xl gradient-primary flex items-center justify-center mx-auto glow-sm">
-                    <Layers className="h-7 w-7 text-white" />
+            <CardContent className="py-8 text-center">
+                <div className="mb-2 h-10 w-10 rounded-lg gradient-primary flex items-center justify-center mx-auto">
+                    <Layers className="h-5 w-5 text-white" />
                 </div>
-                <h3 className="text-lg font-medium mb-2">还没有系列</h3>
-                <p className="text-sm text-muted-foreground mb-4 max-w-sm mx-auto">
-                    系列可以让多个剧集共享角色、场景和风格配置，保持一致性。
+                <h3 className="text-sm font-medium mb-1">还没有系列</h3>
+                <p className="text-xs text-muted-foreground mb-3 max-w-sm mx-auto">
+                    创建系列以管理共享设定。
                 </p>
-                <Button onClick={onCreateClick} className="gradient-primary text-white">
-                    <Plus className="h-4 w-4 mr-1" />
-                    创建第一个系列
+                <Button onClick={onCreateClick} size="sm" variant="outline">
+                    创建系列
                 </Button>
             </CardContent>
         </Card>
     );
 }
 
-interface SeriesCarouselProps {
+interface SeriesViewProps {
     series: Series[];
+    viewMode: "carousel" | "list";
     scrollContainerRef: React.RefObject<HTMLDivElement | null>;
     onCreateClick: () => void;
+    selectedId?: string | null;
+    onSelect?: (id: string | null) => void;
 }
 
-function SeriesCarousel({ series, scrollContainerRef, onCreateClick }: SeriesCarouselProps) {
+function SeriesView({ series, viewMode, scrollContainerRef, onCreateClick, selectedId, onSelect }: SeriesViewProps) {
+    if (viewMode === "list") {
+        return (
+            <div className="space-y-3">
+                {onSelect && (
+                    <div
+                        onClick={() => onSelect(null)}
+                        className={`w-full p-3 rounded-xl border flex items-center gap-3 cursor-pointer transition-all duration-300 ${!selectedId ? "bg-primary/10 border-primary ring-2 ring-primary/20" : "bg-card/50 border-border/50 hover:bg-card/80"}`}
+                    >
+                        <div className={`h-10 w-10 rounded-lg flex items-center justify-center ${!selectedId ? "bg-primary text-white" : "bg-muted text-muted-foreground"}`}>
+                            <Layers className="h-5 w-5" />
+                        </div>
+                        <div>
+                            <h3 className={`font-semibold text-sm ${!selectedId ? "text-primary" : "text-foreground"}`}>全部系列</h3>
+                            <p className="text-xs text-muted-foreground">查看所有项目的统计</p>
+                        </div>
+                    </div>
+                )}
+
+                {series.map((s, index) => (
+                    <SeriesCard
+                        key={s.id}
+                        id={s.id}
+                        name={s.name}
+                        description={s.description}
+                        projectCount={s._count?.projects || 0}
+                        characterCount={s._count?.characters || 0}
+                        locationCount={s._count?.locations || 0}
+                        animationDelay={index * 50}
+                        className="w-full"
+                        isSelected={selectedId === s.id}
+                        onSelect={onSelect ? () => onSelect(s.id) : undefined}
+                    />
+                ))}
+
+                <div
+                    onClick={onCreateClick}
+                    className="w-full h-10 border-2 border-dashed border-muted-foreground/20 rounded-lg flex items-center justify-center text-sm text-muted-foreground hover:bg-muted/50 hover:text-foreground cursor-pointer transition-colors"
+                >
+                    <Plus className="h-4 w-4 mr-2" />
+                    新建系列
+                </div>
+            </div>
+        );
+    }
+
     return (
         <div className="relative">
             <div

@@ -9,6 +9,9 @@ interface ParseSuccessData {
     story?: {
         scenes?: Scene[];
     };
+    // New assets for promotion to series
+    newCharacters?: { id: string; name: string; description?: string | null }[];
+    newScenes?: { id: string; name: string; setting?: string | null }[];
 }
 
 interface UseStoryEditorOptions {

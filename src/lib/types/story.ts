@@ -9,6 +9,7 @@ export interface ParsedCharacter {
     profession?: string;
     storyRole?: string;
     personality?: string;
+    seriesCharacterRef?: string; // Reference to SeriesCharacter name for binding
 }
 
 export interface ParsedPanel {
@@ -32,6 +33,7 @@ export interface ParsedScene {
     mood?: string;
     setting?: string;
     seriesLocationName?: string; // Optional: map to a SeriesLocation by name
+    seriesLocationRef?: string; // AI-assigned reference to SeriesLocation for binding
     evidenceRefs?: string | string[];
     evidenceNote?: string;
     sceneReason?: string;

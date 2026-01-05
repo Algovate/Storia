@@ -110,9 +110,30 @@ model Series {
   createdAt            DateTime           @default(now())
   updatedAt            DateTime           @updatedAt
 
-  projects   Project[]
-  characters SeriesCharacter[]
-  locations  SeriesLocation[]
+  projects        Project[]
+  characters      SeriesCharacter[]
+  locations       SeriesLocation[]
+  storyTemplates  SeriesStoryTemplate[]
+}
+
+// Series story template - reusable story structure/constraints for episodes
+model SeriesStoryTemplate {
+  id                 String   @id @default(cuid())
+  seriesId           String
+  series             Series   @relation(fields: [seriesId], references: [id], onDelete: Cascade)
+  name               String   // Template name (e.g., "标准三幕式", "悬疑开场")
+  description        String?  // Template description
+  structure          String?  // JSON: scene skeleton/structure guidance
+  requiredCharacters String?  // JSON: characters that must appear
+  forbiddenElements  String?  // JSON: elements to avoid
+  toneGuidance       String?  // Tone/mood guidance for this template
+  lengthGuidance     String?  // Length guidance (e.g., "short", "medium", "long")
+  genre              String?  // Genre hint for this template
+  examplePrompt      String?  // Example user prompt for this template
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  @@index([seriesId])
 }
 
 // Story content with raw text input
@@ -142,6 +163,10 @@ model Scene {
   sceneReason  String? // Why this scene exists in the narrative
   createdAt   DateTime @default(now())
   updatedAt   DateTime @default(now()) @updatedAt
+
+  // Sync tracking
+  lastSyncedAt   DateTime? // When last synced with series
+  lastSyncDirection String? // "to-series" or "from-series"
 
   panels         Panel[]
   referenceImage SceneReferenceImage?
@@ -235,6 +260,10 @@ model Character {
   voiceConfig String? // JSON: VoiceConfig { voiceId, timbre?, speed?, emotionVariation?, speechHabits? }
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
+
+  // Sync tracking
+  lastSyncedAt   DateTime? // When last synced with series
+  lastSyncDirection String? // "to-series" or "from-series"
 
   referenceImage ReferenceImage?
   seriesCharacter SeriesCharacter? @relation(fields: [seriesCharacterId], references: [id])

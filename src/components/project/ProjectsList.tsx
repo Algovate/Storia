@@ -7,12 +7,14 @@ import { ProjectToolbar } from "./ProjectToolbar";
 import { BatchActions } from "./BatchActions";
 import { useProjectFilters } from "@/hooks/useProjectFilters";
 import type { ProjectWithCounts } from "@/types/projectFilters";
+import type { SeriesWithCounts } from "@/lib/dashboard";
 
 interface ProjectsListProps {
     projects: ProjectWithCounts[];
+    seriesList?: SeriesWithCounts[];
 }
 
-export function ProjectsList({ projects }: ProjectsListProps) {
+export function ProjectsList({ projects, seriesList = [] }: ProjectsListProps) {
     const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
     const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
     const [isBatchMode, setIsBatchMode] = useState(false);
@@ -23,9 +25,18 @@ export function ProjectsList({ projects }: ProjectsListProps) {
         updateSearch,
         updateStatus,
         updateMode,
+        updateSeriesId,
         updateSort,
         resetFilters,
     } = useProjectFilters(projects);
+
+    const seriesOptions = useMemo(() => {
+        const options = [{ value: "all", label: "全部系列" }];
+        seriesList.forEach(series => {
+            options.push({ value: series.id, label: series.name });
+        });
+        return options;
+    }, [seriesList]);
 
     const handleSelect = useCallback((id: string, selected: boolean) => {
         setSelectedIds(prev => {
@@ -57,9 +68,11 @@ export function ProjectsList({ projects }: ProjectsListProps) {
             {/* Toolbar */}
             <ProjectToolbar
                 filters={filters}
+                seriesOptions={seriesOptions}
                 onSearchChange={updateSearch}
                 onStatusChange={updateStatus}
                 onModeChange={updateMode}
+                onSeriesChange={updateSeriesId}
                 onSortChange={updateSort}
                 viewMode={viewMode}
                 onViewModeChange={setViewMode}

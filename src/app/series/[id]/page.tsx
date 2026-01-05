@@ -10,10 +10,11 @@ import {
 import { Header, PageContainer } from "@/components/layout";
 import {
     Loader2, Save, Palette, Video, Cog, Settings, Users, MapPin,
-    ArrowLeft, Trash2, Plus, AlertTriangle, Lock
+    ArrowLeft, Trash2, Plus, AlertTriangle, Lock, FileText, Pencil
 } from "lucide-react";
 import { REPRESENTATION_TYPES, STYLE_PRESET_CATALOG, type RepresentationType } from "@/lib/styleProfiles";
 import type { Series, SeriesCharacter, SeriesLocation } from "@/types/project";
+import { SeriesAssetDetailModal } from "@/components/series/SeriesAssetDetailModal";
 
 interface SeriesPageProps {
     params: Promise<{ id: string }>;
@@ -59,6 +60,27 @@ export default function SeriesPage({ params }: SeriesPageProps) {
     const [newCharacterName, setNewCharacterName] = useState("");
     const [newLocationName, setNewLocationName] = useState("");
 
+    // Template state
+    interface StoryTemplate {
+        id: string;
+        name: string;
+        description?: string | null;
+        genre?: string | null;
+        toneGuidance?: string | null;
+        requiredCharacters?: string | null;
+        forbiddenElements?: string | null;
+    }
+    const [templates, setTemplates] = useState<StoryTemplate[]>([]);
+    const [isAddingTemplate, setIsAddingTemplate] = useState(false);
+    const [newTemplateName, setNewTemplateName] = useState("");
+    const [newTemplateGenre, setNewTemplateGenre] = useState("");
+    const [newTemplateTone, setNewTemplateTone] = useState("");
+    const [isDeletingTemplateId, setIsDeletingTemplateId] = useState<string | null>(null);
+
+    // Asset detail modal state
+    const [selectedAssetType, setSelectedAssetType] = useState<"character" | "location">("character");
+    const [selectedAssetId, setSelectedAssetId] = useState<string | null>(null);
+
     // Form state
     const [formState, setFormState] = useState({
         name: "",
@@ -82,6 +104,22 @@ export default function SeriesPage({ params }: SeriesPageProps) {
         lockImageResolution: false,
         lockHighFidelityMode: false,
     });
+
+    // Fetch templates
+    useEffect(() => {
+        async function fetchTemplates() {
+            try {
+                const res = await fetch(`/api/series/${seriesId}/templates`);
+                if (res.ok) {
+                    const data = await res.json();
+                    setTemplates(data);
+                }
+            } catch (error) {
+                console.error("Failed to fetch templates:", error);
+            }
+        }
+        fetchTemplates();
+    }, [seriesId]);
 
     useEffect(() => {
         async function fetchSeries() {
@@ -248,6 +286,49 @@ export default function SeriesPage({ params }: SeriesPageProps) {
         }
     }
 
+    async function handleAddTemplate() {
+        if (!newTemplateName.trim()) return;
+        setIsAddingTemplate(true);
+        try {
+            const res = await fetch(`/api/series/${seriesId}/templates`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    name: newTemplateName.trim(),
+                    genre: newTemplateGenre.trim() || undefined,
+                    toneGuidance: newTemplateTone.trim() || undefined,
+                }),
+            });
+            if (!res.ok) throw new Error("Failed to add template");
+            const newTemplate = await res.json();
+            setTemplates(prev => [newTemplate, ...prev]);
+            toast.success(`模板 "${newTemplateName}" 已创建`);
+            setNewTemplateName("");
+            setNewTemplateGenre("");
+            setNewTemplateTone("");
+        } catch {
+            toast.error("创建模板失败");
+        } finally {
+            setIsAddingTemplate(false);
+        }
+    }
+
+    async function handleDeleteTemplate(templateId: string) {
+        setIsDeletingTemplateId(templateId);
+        try {
+            const res = await fetch(`/api/series/${seriesId}/templates/${templateId}`, {
+                method: "DELETE",
+            });
+            if (!res.ok) throw new Error("Failed to delete template");
+            setTemplates(prev => prev.filter(t => t.id !== templateId));
+            toast.success("模板已删除");
+        } catch {
+            toast.error("删除模板失败");
+        } finally {
+            setIsDeletingTemplateId(null);
+        }
+    }
+
     async function handleAddLocation() {
         if (!newLocationName.trim()) return;
         setIsAddingLocation(true);
@@ -308,7 +389,7 @@ export default function SeriesPage({ params }: SeriesPageProps) {
                                 <div>
                                     <h1 className="text-lg font-semibold">{formState.name || "系列设置"}</h1>
                                     <p className="text-xs text-muted-foreground">
-                                        {characters.length} 个角色 · {locations.length} 个场景 · {series?.projects?.length || 0} 个剧集
+                                        {characters.length} 个角色 · {locations.length} 个场景 · {templates.length} 个模板 · {series?.projects?.length || 0} 个剧集
                                     </p>
                                 </div>
                             </div>
@@ -320,10 +401,11 @@ export default function SeriesPage({ params }: SeriesPageProps) {
                 <PageContainer>
                     <div className="py-4 max-w-4xl mx-auto">
                         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-                            <TabsList className="w-full grid grid-cols-4 mb-4">
-                                <TabsTrigger value="visual" className="gap-1.5 text-xs"><Palette className="h-3.5 w-3.5" />视觉基线</TabsTrigger>
-                                <TabsTrigger value="audio" className="gap-1.5 text-xs"><Video className="h-3.5 w-3.5" />音频基线</TabsTrigger>
-                                <TabsTrigger value="production" className="gap-1.5 text-xs"><Lock className="h-3.5 w-3.5" />生产锁定</TabsTrigger>
+                            <TabsList className="w-full grid grid-cols-5 mb-4">
+                                <TabsTrigger value="visual" className="gap-1.5 text-xs"><Palette className="h-3.5 w-3.5" />视觉</TabsTrigger>
+                                <TabsTrigger value="audio" className="gap-1.5 text-xs"><Video className="h-3.5 w-3.5" />音频</TabsTrigger>
+                                <TabsTrigger value="production" className="gap-1.5 text-xs"><Lock className="h-3.5 w-3.5" />生产</TabsTrigger>
+                                <TabsTrigger value="templates" className="gap-1.5 text-xs"><FileText className="h-3.5 w-3.5" />模板</TabsTrigger>
                                 <TabsTrigger value="assets" className="gap-1.5 text-xs"><Users className="h-3.5 w-3.5" />资产</TabsTrigger>
                             </TabsList>
 
@@ -512,6 +594,102 @@ export default function SeriesPage({ params }: SeriesPageProps) {
                                 </div>
                             </TabsContent>
 
+                            {/* Templates Tab */}
+                            <TabsContent value="templates" className="space-y-4 mt-0">
+                                <div className="p-4 rounded-xl bg-card/50 border">
+                                    <div className="flex items-center justify-between mb-3">
+                                        <div className="flex items-center gap-2">
+                                            <FileText className="h-4 w-4 text-muted-foreground" />
+                                            <h3 className="text-sm font-medium">故事模板 ({templates.length})</h3>
+                                        </div>
+                                    </div>
+                                    <p className="text-xs text-muted-foreground mb-4">
+                                        故事模板可以约束AI生成故事时的结构、角色和基调。
+                                    </p>
+
+                                    {/* Create new template form */}
+                                    <div className="p-3 rounded-lg bg-muted/50 border border-dashed mb-4 space-y-3">
+                                        <div className="flex items-center gap-2">
+                                            <Plus className="h-4 w-4 text-muted-foreground" />
+                                            <span className="text-sm font-medium">创建新模板</span>
+                                        </div>
+                                        <div className="grid grid-cols-2 gap-2">
+                                            <input
+                                                type="text"
+                                                placeholder="模板名称 *"
+                                                value={newTemplateName}
+                                                onChange={(e) => setNewTemplateName(e.target.value)}
+                                                className="col-span-2 h-8 px-2 rounded border border-input bg-background text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                                            />
+                                            <input
+                                                type="text"
+                                                placeholder="类型（如：悬疑、喜剧）"
+                                                value={newTemplateGenre}
+                                                onChange={(e) => setNewTemplateGenre(e.target.value)}
+                                                className="h-8 px-2 rounded border border-input bg-background text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                                            />
+                                            <input
+                                                type="text"
+                                                placeholder="基调（如：紧张、温馨）"
+                                                value={newTemplateTone}
+                                                onChange={(e) => setNewTemplateTone(e.target.value)}
+                                                className="h-8 px-2 rounded border border-input bg-background text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                                            />
+                                        </div>
+                                        <Button
+                                            variant="outline"
+                                            size="sm"
+                                            onClick={handleAddTemplate}
+                                            disabled={isAddingTemplate || !newTemplateName.trim()}
+                                            className="w-full"
+                                        >
+                                            {isAddingTemplate ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" /> : <Plus className="h-3.5 w-3.5 mr-1" />}
+                                            创建模板
+                                        </Button>
+                                    </div>
+
+                                    {/* Template list */}
+                                    {templates.length === 0 ? (
+                                        <p className="text-sm text-muted-foreground py-4 text-center">暂无模板</p>
+                                    ) : (
+                                        <div className="space-y-2">
+                                            {templates.map((template) => (
+                                                <Card key={template.id} className="p-3">
+                                                    <CardContent className="p-0">
+                                                        <div className="flex items-start justify-between">
+                                                            <div className="flex-1 min-w-0">
+                                                                <div className="flex items-center gap-2">
+                                                                    <p className="text-sm font-medium">{template.name}</p>
+                                                                    {template.genre && (
+                                                                        <span className="text-xs px-1.5 py-0.5 rounded bg-primary/10 text-primary">{template.genre}</span>
+                                                                    )}
+                                                                </div>
+                                                                {template.toneGuidance && (
+                                                                    <p className="text-xs text-muted-foreground mt-1">{template.toneGuidance}</p>
+                                                                )}
+                                                            </div>
+                                                            <Button
+                                                                variant="ghost"
+                                                                size="sm"
+                                                                onClick={() => handleDeleteTemplate(template.id)}
+                                                                disabled={isDeletingTemplateId === template.id}
+                                                                className="h-7 w-7 p-0 text-muted-foreground hover:text-destructive"
+                                                            >
+                                                                {isDeletingTemplateId === template.id ? (
+                                                                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                                                ) : (
+                                                                    <Trash2 className="h-3.5 w-3.5" />
+                                                                )}
+                                                            </Button>
+                                                        </div>
+                                                    </CardContent>
+                                                </Card>
+                                            ))}
+                                        </div>
+                                    )}
+                                </div>
+                            </TabsContent>
+
                             {/* Assets Tab */}
                             <TabsContent value="assets" className="space-y-4 mt-0">
                                 <div className="p-4 rounded-xl bg-card/50 border">
@@ -544,7 +722,14 @@ export default function SeriesPage({ params }: SeriesPageProps) {
                                     ) : (
                                         <div className="grid grid-cols-2 gap-2">
                                             {characters.map((char) => (
-                                                <Card key={char.id} className="p-2">
+                                                <Card
+                                                    key={char.id}
+                                                    className="p-2 cursor-pointer hover:bg-muted/50 transition-colors"
+                                                    onClick={() => {
+                                                        setSelectedAssetType("character");
+                                                        setSelectedAssetId(char.id);
+                                                    }}
+                                                >
                                                     <CardContent className="p-0 flex items-center gap-2">
                                                         {char.imageUrl ? (
                                                             <img src={char.thumbnailUrl || char.imageUrl} alt={char.name} className="w-10 h-10 rounded object-cover" />
@@ -594,7 +779,14 @@ export default function SeriesPage({ params }: SeriesPageProps) {
                                     ) : (
                                         <div className="grid grid-cols-2 gap-2">
                                             {locations.map((loc) => (
-                                                <Card key={loc.id} className="p-2">
+                                                <Card
+                                                    key={loc.id}
+                                                    className="p-2 cursor-pointer hover:bg-muted/50 transition-colors"
+                                                    onClick={() => {
+                                                        setSelectedAssetType("location");
+                                                        setSelectedAssetId(loc.id);
+                                                    }}
+                                                >
                                                     <CardContent className="p-0 flex items-center gap-2">
                                                         {loc.imageUrl ? (
                                                             <img src={loc.thumbnailUrl || loc.imageUrl} alt={loc.name} className="w-10 h-10 rounded object-cover" />
@@ -669,6 +861,13 @@ export default function SeriesPage({ params }: SeriesPageProps) {
                 cancelText="取消"
                 variant="destructive"
                 isLoading={isDeleting}
+            />
+
+            <SeriesAssetDetailModal
+                seriesId={seriesId}
+                assetType={selectedAssetType}
+                assetId={selectedAssetId}
+                onClose={() => setSelectedAssetId(null)}
             />
         </div>
     );

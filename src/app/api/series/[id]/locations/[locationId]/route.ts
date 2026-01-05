@@ -3,6 +3,58 @@ import prisma from "@/lib/db";
 import { handleApiError, notFoundResponse, successResponse, noContentResponse, errorResponse } from "@/lib/apiUtils";
 import { updateSeriesLocationSchema } from "@/lib/schemas/seriesSchemas";
 
+// GET /api/series/[id]/locations/[locationId] - get series location with usage info
+export async function GET(
+    _request: NextRequest,
+    { params }: { params: Promise<{ id: string; locationId: string }> }
+) {
+    const { id, locationId } = await params;
+    try {
+        const location = await prisma.seriesLocation.findFirst({
+            where: { id: locationId, seriesId: id },
+        });
+        if (!location) {
+            return notFoundResponse("Series location");
+        }
+
+        // Get usage info: which scenes (projects) use this location
+        const usages = await prisma.scene.findMany({
+            where: { seriesLocationId: locationId },
+            select: {
+                id: true,
+                name: true,
+                storyId: true,
+                story: {
+                    select: {
+                        project: {
+                            select: {
+                                id: true,
+                                name: true,
+                                episodeNumber: true,
+                            },
+                        },
+                    },
+                },
+            },
+        });
+
+        return successResponse({
+            ...location,
+            usages: usages.map((s) => ({
+                sceneId: s.id,
+                sceneName: s.name,
+                projectId: s.story.project.id,
+                projectName: s.story.project.name,
+                episodeNumber: s.story.project.episodeNumber,
+            })),
+            usageCount: usages.length,
+        });
+    } catch (error) {
+        return handleApiError(error, "get series location");
+    }
+}
+
+
 // PATCH /api/series/[id]/locations/[locationId] - update a series location
 export async function PATCH(
     request: NextRequest,

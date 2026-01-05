@@ -18,12 +18,30 @@ function buildNarrationInstruction(preference: NarrationPreference): string {
   return "旁白控制：保持对话与旁白平衡，按剧情需要分配。";
 }
 
+export interface SeriesContextCharacter {
+  name: string;
+  description: string | null;
+  appearance: string;
+}
+
+export interface SeriesContextLocation {
+  name: string;
+  description: string | null;
+  setting: string | null;
+}
+
+export interface SeriesContext {
+  characters: SeriesContextCharacter[];
+  locations: SeriesContextLocation[];
+}
+
 export async function parseStory(
   storyText: string,
   options?: {
     narrationPreference?: NarrationPreference;
     targetDuration?: number; // Target video duration in seconds
     representationType?: RepresentationType;
+    seriesContext?: SeriesContext; // Series assets for context-aware parsing
   }
 ) {
   const narrationPreference = options?.narrationPreference || "auto";
@@ -32,9 +50,33 @@ export async function parseStory(
   const representationLabel = options?.representationType
     ? getRepresentationTypeLabel(options.representationType)
     : "通用";
+  const seriesContext = options?.seriesContext;
 
   // Build panel count guidance based on target duration
   const panelGuidance = buildPanelCountGuidance(targetDuration);
+
+  // Build series context section if available
+  let seriesContextSection = "";
+  if (seriesContext && (seriesContext.characters.length > 0 || seriesContext.locations.length > 0)) {
+    const charList = seriesContext.characters.map(c =>
+      `- **${c.name}**: ${c.description || c.appearance}`
+    ).join('\n');
+    const locList = seriesContext.locations.map(l =>
+      `- **${l.name}**: ${l.setting || l.description || '未描述'}`
+    ).join('\n');
+
+    seriesContextSection = `
+  **【系列资产库】** 本剧集属于一个系列，以下是系列已有的角色和场景：
+  
+  ${charList ? `**系列角色：**\n${charList}` : ''}
+  ${locList ? `**系列场景：**\n${locList}` : ''}
+  
+  **【重要规则】**：
+  - 如果故事中的角色与系列角色匹配（名字相同或明显是同一人），必须在 characters 数组中设置 \`seriesCharacterRef\` 为对应的系列角色名。
+  - 如果场景与系列场景匹配，必须在 scenes 数组中设置 \`seriesLocationRef\` 为对应的系列场景名。
+  - 新角色/新场景无需设置 ref 字段。
+  `;
+  }
 
   const prompt = `你是一个专业的视觉分镜编剧。请将以下故事解析为场景和分镜。
   
@@ -42,7 +84,7 @@ export async function parseStory(
   ${storyText}
 
   表现类型：${representationLabel}
-  
+  ${seriesContextSection}
   请以 JSON 格式输出，格式如下：
   {
     "characters": [
@@ -56,7 +98,8 @@ export async function parseStory(
         "ageRange": "年龄感（child/teen/adult/elder，根据描述推断）",
         "profession": "职业（可选，从描述中推断）",
         "storyRole": "剧情定位（可选，从描述和剧情推断）",
-        "personality": "性格特征（可选，从描述中提取）"
+        "personality": "性格特征（可选，从描述中提取）",
+        "seriesCharacterRef": "系列角色名（可选，如匹配系列角色则填写）"
       }
     ],
     "scenes": [
@@ -65,6 +108,7 @@ export async function parseStory(
         "description": "场景描述",
         "mood": "场景氛围（如：温馨、紧张、悲伤）",
         "setting": "场景地点",
+        "seriesLocationRef": "系列场景名（可选，如匹配系列场景则填写）",
         "evidenceRefs": ["E1: 原文片段...", "E2: 原文片段..."],
         "evidenceNote": "说明这些片段如何对应此场景",
         "sceneReason": "该场景在叙事中的作用（推进/转折/铺垫/收束等）",
@@ -108,7 +152,8 @@ export async function parseStory(
       - \`charactersOnScreen\`: 必须准确列出当前分镜实际出现的角色名字。
       - \`characterConstraints\`: 可选。\`allowed\` 为白名单（仅允许这些角色），\`excluded\` 为黑名单（禁止这些角色）。
       - \`promptConstraints\`: 可选。\`positive\` 为强制包含的画面关键词（如：特写, 逆光），\`negative\` 为强制排除的元素。
-  10. 只输出 JSON，不要其他解释`;
+  10. **系列资产绑定**：如提供了系列资产库，必须为匹配的角色/场景设置对应的 \`seriesCharacterRef\` / \`seriesLocationRef\`。
+  11. 只输出 JSON，不要其他解释`;
 
 
   const contents = buildContentArray(prompt);
@@ -215,10 +260,18 @@ function buildPanelCountGuidance(targetDuration: number): string {
 
 import { buildEnhancedPrompt } from "@/lib/storyTemplates";
 
+export interface SeriesTemplateConstraints {
+  structure?: string | null; // JSON string of scene structure
+  requiredCharacters?: string | null; // JSON string of required character names
+  forbiddenElements?: string | null; // JSON string of forbidden elements
+  toneGuidance?: string | null;
+}
+
 export interface StoryGenerationOptions {
   genre?: string;
   length?: string;
   representationType?: string;
+  templateConstraints?: SeriesTemplateConstraints; // Series story template constraints
 }
 
 export async function generateStory(

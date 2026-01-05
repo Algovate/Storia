@@ -14,6 +14,54 @@ function toJsonString(value: unknown) {
     }
 }
 
+// GET /api/series/[id]/characters/[characterId] - get series character with usage info
+export async function GET(
+    _request: NextRequest,
+    { params }: { params: Promise<{ id: string; characterId: string }> }
+) {
+    const { id, characterId } = await params;
+    try {
+        const character = await prisma.seriesCharacter.findFirst({
+            where: { id: characterId, seriesId: id },
+        });
+        if (!character) {
+            return notFoundResponse("Series character");
+        }
+
+        // Get usage info: which projects use this character
+        const usages = await prisma.character.findMany({
+            where: { seriesCharacterId: characterId },
+            select: {
+                id: true,
+                name: true,
+                projectId: true,
+                project: {
+                    select: {
+                        id: true,
+                        name: true,
+                        episodeNumber: true,
+                    },
+                },
+            },
+        });
+
+        return successResponse({
+            ...character,
+            usages: usages.map((u) => ({
+                characterId: u.id,
+                characterName: u.name,
+                projectId: u.project.id,
+                projectName: u.project.name,
+                episodeNumber: u.project.episodeNumber,
+            })),
+            usageCount: usages.length,
+        });
+    } catch (error) {
+        return handleApiError(error, "get series character");
+    }
+}
+
+
 // PATCH /api/series/[id]/characters/[characterId] - update a series character
 export async function PATCH(
     request: NextRequest,
