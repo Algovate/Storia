@@ -64,7 +64,11 @@ export function DeleteProjectButton({
             <Button
                 variant={variant}
                 size={size}
-                onClick={() => setShowDialog(true)}
+                onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setShowDialog(true);
+                }}
                 className={className}
             >
                 <Trash2 className="h-4 w-4" />

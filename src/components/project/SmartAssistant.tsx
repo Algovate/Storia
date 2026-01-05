@@ -35,7 +35,7 @@ export function SmartAssistant({
     if (!isOpen) return null;
 
     return (
-        <div className="absolute right-6 top-20 z-30 w-80 bg-card/95 backdrop-blur-md border rounded-xl shadow-2xl p-4 flex flex-col gap-4 animate-in slide-in-from-right-5 fade-in duration-300 ring-1 ring-black/5">
+        <div className="absolute right-6 top-32 z-30 w-80 bg-card/95 backdrop-blur-md border rounded-xl shadow-2xl p-4 flex flex-col gap-4 animate-in slide-in-from-right-5 fade-in duration-300 ring-1 ring-black/5">
             <div className="flex items-center justify-between pb-2 border-b border-border/50">
                 <h3 className="font-semibold text-sm flex items-center gap-2 text-foreground">
                     <Sparkles className="h-4 w-4 text-purple-500" />

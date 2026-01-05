@@ -4,6 +4,7 @@ import { Textarea } from "@/components/ui";
 import { StoryEditorToolbar } from "./StoryEditorToolbar";
 import { SmartAssistant } from "./SmartAssistant";
 import { StoryPreview } from "./StoryPreview";
+import { StoryWorkshopHeader } from "./StoryWorkshopHeader";
 import { cn } from "@/lib/utils";
 import { STORY_EDITOR_PLACEHOLDER } from "@/constants/storyEditor";
 import type { useStoryEditor } from "@/hooks/useStoryEditor";
@@ -11,14 +12,52 @@ import type { useStoryEditor } from "@/hooks/useStoryEditor";
 interface StoryEditorProps {
     storyEditor: ReturnType<typeof useStoryEditor>;
     hasParsed: boolean;
+    projectId: string;
+    projectName?: string;
+    seriesId?: string | null;
+    seriesName?: string | null;
+    episodeNumber?: number | null;
+    characterCount: number;
+    sceneCount: number;
+    onSyncSeries?: () => void;
+    isSyncingSeries?: boolean;
 }
 
-export function StoryEditor({ storyEditor, hasParsed }: StoryEditorProps) {
+export function StoryEditor({
+    storyEditor,
+    hasParsed,
+    projectId,
+    projectName,
+    seriesId,
+    seriesName,
+    episodeNumber,
+    characterCount,
+    sceneCount,
+    onSyncSeries,
+    isSyncingSeries,
+}: StoryEditorProps) {
     return (
         <div className={cn(
             "flex-1 flex flex-col h-full bg-background transition-all duration-300 ease-in-out relative z-0 min-w-0",
             storyEditor.isFullscreen && "fixed inset-0 z-50"
         )}>
+            <StoryWorkshopHeader
+                projectId={projectId}
+                projectName={projectName}
+                seriesId={seriesId}
+                seriesName={seriesName}
+                episodeNumber={episodeNumber}
+                characterCount={characterCount}
+                sceneCount={sceneCount}
+                wordCount={storyEditor.wordCount}
+                paragraphCount={storyEditor.paragraphCount}
+                recommendedMin={storyEditor.recommendedMin}
+                recommendedMax={storyEditor.recommendedMax}
+                hasParsed={hasParsed}
+                isParsing={storyEditor.isParsing}
+                onSyncSeries={onSyncSeries}
+                isSyncingSeries={isSyncingSeries}
+            />
             <StoryEditorToolbar
                 storyEditor={storyEditor}
                 hasParsed={hasParsed}
@@ -62,4 +101,3 @@ export function StoryEditor({ storyEditor, hasParsed }: StoryEditorProps) {
         </div>
     );
 }
-

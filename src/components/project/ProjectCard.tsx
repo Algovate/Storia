@@ -32,9 +32,8 @@ export function ProjectCard({
 
     const handleCardClick = (e: React.MouseEvent) => {
         if (onSelect && (e.target as HTMLElement).closest('.select-checkbox')) {
-            e.preventDefault();
-            e.stopPropagation();
-            onSelect(project.id, !isSelected);
+            // Already handled by checkbox change
+            return;
         }
     };
 
@@ -47,20 +46,15 @@ export function ProjectCard({
                 onClick={handleCardClick}
                 className={isSelected ? "ring-2 ring-primary ring-offset-2 ring-offset-background rounded-2xl" : ""}
             >
-                <Link href={`/projects/${project.id}?redirect=true`} className="block h-full">
-                    <Card
-                        variant="interactive"
-                        className="h-full overflow-hidden flex flex-col hover-lift rounded-2xl border border-border/50 bg-card/50 backdrop-blur-sm shadow-lg shadow-primary/5 hover:border-primary/30 transition-all duration-300"
-                    >
+                <Card
+                    variant="interactive"
+                    className="h-full overflow-hidden flex flex-col hover-lift rounded-2xl border border-border/50 bg-card/50 backdrop-blur-sm shadow-lg shadow-primary/5 hover:border-primary/30 transition-all duration-300 relative"
+                >
+                    <Link href={`/projects/${project.id}?redirect=true`} className="block h-full flex flex-col">
                         <ProjectThumbnail
                             thumbnailUrl={project.thumbnailUrl}
                             name={project.name}
                             status={project.status}
-                            projectId={project.id}
-                            projectName={project.name}
-                            isSelected={isSelected}
-                            onSelect={onSelect}
-                            onDeleted={() => router.refresh()}
                         />
 
                         <CardHeader className="p-4 pb-3 space-y-2 flex-1">
@@ -83,17 +77,44 @@ export function ProjectCard({
 
                             <ProgressBar value={progressValue} />
                         </CardHeader>
+                    </Link>
 
-                        <CardFooter className="p-4 pt-0 text-xs text-muted-foreground mt-auto">
-                            <div className="flex items-center justify-between w-full">
-                                <div className="flex items-center gap-1.5 px-2 py-1 rounded-md bg-secondary/50">
-                                    <Clock className="h-3 w-3" />
-                                    <RelativeTime date={project.updatedAt} />
-                                </div>
+                    <CardFooter className="p-4 pt-0 text-xs text-muted-foreground mt-auto pointer-events-none">
+                        <div className="flex items-center justify-between w-full">
+                            <div className="flex items-center gap-1.5 px-2 py-1 rounded-md bg-secondary/50">
+                                <Clock className="h-3 w-3" />
+                                <RelativeTime date={project.updatedAt} />
                             </div>
-                        </CardFooter>
-                    </Card>
-                </Link>
+                        </div>
+                    </CardFooter>
+
+                    {/* Action Overlay - Positioned securely outside the Link */}
+                    {onSelect ? (
+                        <div className="absolute top-3 right-3 z-20">
+                            <input
+                                type="checkbox"
+                                checked={isSelected}
+                                onChange={(e) => {
+                                    e.stopPropagation();
+                                    onSelect(project.id, e.target.checked);
+                                }}
+                                onClick={(e) => e.stopPropagation()}
+                                className="select-checkbox h-5 w-5 rounded border-2 border-primary/50 bg-background/80 backdrop-blur-sm cursor-pointer checked:bg-primary checked:border-primary"
+                            />
+                        </div>
+                    ) : (
+                        <div className="absolute top-3 right-3 z-20 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+                            <DeleteProjectButton
+                                projectId={project.id}
+                                projectName={project.name}
+                                variant="destructive"
+                                size="icon"
+                                className="h-8 w-8 shadow-lg bg-destructive/90 backdrop-blur-sm text-white hover:bg-destructive rounded-full"
+                                onDeleted={() => router.refresh()}
+                            />
+                        </div>
+                    )}
+                </Card>
             </div>
         </div>
     );
@@ -113,22 +134,12 @@ interface ProjectThumbnailProps {
     thumbnailUrl?: string | null;
     name: string;
     status: string;
-    projectId: string;
-    projectName: string;
-    isSelected: boolean;
-    onSelect?: (id: string, selected: boolean) => void;
-    onDeleted: () => void;
 }
 
 function ProjectThumbnail({
     thumbnailUrl,
     name,
     status,
-    projectId,
-    projectName,
-    isSelected,
-    onSelect,
-    onDeleted,
 }: ProjectThumbnailProps) {
     return (
         <div className="h-40 md:h-44 relative overflow-hidden">
@@ -159,33 +170,6 @@ function ProjectThumbnail({
                     className="shadow-lg backdrop-blur-sm"
                 />
             </div>
-
-            {/* Delete button or checkbox */}
-            {onSelect ? (
-                <div className="absolute top-3 right-3 z-10">
-                    <input
-                        type="checkbox"
-                        checked={isSelected}
-                        onChange={(e) => {
-                            e.stopPropagation();
-                            onSelect(projectId, e.target.checked);
-                        }}
-                        onClick={(e) => e.stopPropagation()}
-                        className="select-checkbox h-5 w-5 rounded border-2 border-primary/50 bg-background/80 backdrop-blur-sm cursor-pointer checked:bg-primary checked:border-primary"
-                    />
-                </div>
-            ) : (
-                <div className="absolute top-3 right-3 z-10 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
-                    <DeleteProjectButton
-                        projectId={projectId}
-                        projectName={projectName}
-                        variant="destructive"
-                        size="icon"
-                        className="h-8 w-8 shadow-lg bg-destructive/90 backdrop-blur-sm text-white hover:bg-destructive rounded-full"
-                        onDeleted={onDeleted}
-                    />
-                </div>
-            )}
         </div>
     );
 }

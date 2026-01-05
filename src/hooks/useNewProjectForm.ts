@@ -6,6 +6,11 @@ interface Series {
     id: string;
     name: string;
     description: string | null;
+    representationType?: RepresentationType | null;
+    stylePreset?: string | null;
+    styleDetail?: string | null;
+    ttsModel?: string | null;
+    imageGenModel?: string | null;
 }
 
 interface UseNewProjectFormOptions {
@@ -24,6 +29,8 @@ export function useNewProjectForm(options?: UseNewProjectFormOptions) {
 
     // Form state
     const [name, setName] = useState("");
+    const [lastAutoName, setLastAutoName] = useState<string | null>(null);
+    const [hasCustomName, setHasCustomName] = useState(false);
     const [description, setDescription] = useState("");
     const [seriesId, setSeriesId] = useState<string | null>(options?.initialSeriesId || null);
     const [episodeNumber, setEpisodeNumber] = useState<number | null>(null);
@@ -57,6 +64,11 @@ export function useNewProjectForm(options?: UseNewProjectFormOptions) {
         setStylePreset(null); // Reset style preset when type changes
     }, []);
 
+    const buildAutoName = useCallback((seriesName: string, episode: number | null) => {
+        const episodeLabel = episode ? `第${episode}集` : "未编号";
+        return `${seriesName} · ${episodeLabel}`;
+    }, []);
+
     const handleSeriesChange = useCallback((newSeriesId: string | null) => {
         setSeriesId(newSeriesId);
         // Auto-suggest episode number based on series project count
@@ -65,11 +77,58 @@ export function useNewProjectForm(options?: UseNewProjectFormOptions) {
             if (series) {
                 // We could fetch project count here, but for now just set to null
                 setEpisodeNumber(1);
+                if (series.representationType) {
+                    setRepresentationType(series.representationType);
+                }
+                if (series.stylePreset !== undefined) {
+                    setStylePreset(series.stylePreset);
+                }
+                if (series.styleDetail !== undefined) {
+                    setStyleDetail(series.styleDetail ?? "");
+                }
+                if (series.ttsModel) {
+                    setTtsModel(series.ttsModel);
+                }
+                if (series.imageGenModel) {
+                    setImageGenModel(series.imageGenModel);
+                }
+                if (!hasCustomName) {
+                    const autoName = buildAutoName(series.name, 1);
+                    setName(autoName);
+                    setLastAutoName(autoName);
+                }
             }
         } else {
             setEpisodeNumber(null);
+            if (!hasCustomName) {
+                setName("");
+                setLastAutoName(null);
+            }
         }
-    }, [seriesList]);
+    }, [seriesList, buildAutoName, hasCustomName]);
+
+    const handleNameChange = useCallback((value: string) => {
+        setName(value);
+        if (value.trim() === "") {
+            setHasCustomName(false);
+            return;
+        }
+        if (!lastAutoName || value !== lastAutoName) {
+            setHasCustomName(true);
+        } else {
+            setHasCustomName(false);
+        }
+    }, [lastAutoName]);
+
+    useEffect(() => {
+        if (!seriesId) return;
+        const series = seriesList.find(s => s.id === seriesId);
+        if (!series) return;
+        if (hasCustomName) return;
+        const autoName = buildAutoName(series.name, episodeNumber);
+        setName(autoName);
+        setLastAutoName(autoName);
+    }, [seriesId, seriesList, episodeNumber, hasCustomName, buildAutoName]);
 
     const handleSubmit = useCallback(async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
@@ -142,7 +201,7 @@ export function useNewProjectForm(options?: UseNewProjectFormOptions) {
 
         // Form values
         name,
-        setName,
+        setName: handleNameChange,
         description,
         setDescription,
         ttsModel,

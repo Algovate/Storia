@@ -78,6 +78,7 @@ model Project {
   story      Story?
   characters Character[]
   panels     Panel[]
+  asyncTasks AsyncTask[]
 
   @@index([seriesId])
 }
@@ -467,7 +468,7 @@ model Panel {
   projectId       String
   project         Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
   sceneId         String?
-  scene           Scene?      @relation(fields: [sceneId], references: [id])
+  scene           Scene?      @relation(fields: [sceneId], references: [id], onDelete: SetNull)
   order           Int
   cameraType      String?     // 景别: close-up, medium, wide, etc. (PRD 6.2)
   cameraAngle     String?     // 机位角度: eye-level, high-angle, low-angle, dutch, bird-eye, worm-eye (PRD 6.2)
@@ -581,6 +582,7 @@ enum AsyncTaskType {
 model AsyncTask {
   id          String          @id @default(cuid())
   projectId   String
+  project     Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
   panelId     String?         // Optional: may be project-level task
   type        AsyncTaskType
   externalId  String?         // External task ID (e.g., Volcengine task ID)

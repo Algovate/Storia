@@ -32,6 +32,7 @@ export default function StoryPage({ params }: StoryPageProps) {
     const [isSceneSidebarOpen, setIsSceneSidebarOpen] = useState(true);
     const [isCharacterSidebarOpen, setIsCharacterSidebarOpen] = useState(true);
     const [taskLastUpdate, setTaskLastUpdate] = useState<number>(0);
+    const [isSyncingSeries, setIsSyncingSeries] = useState(false);
 
     // New assets from parsing (for promotion to series)
     interface NewAsset { id: string; name: string; description?: string | null; }
@@ -91,6 +92,36 @@ export default function StoryPage({ params }: StoryPageProps) {
         router.push(`/projects/${projectId}/panels`);
     };
 
+    const handleSyncSeries = async () => {
+        if (!project?.seriesId) {
+            toast.error("项目未关联系列");
+            return;
+        }
+
+        setIsSyncingSeries(true);
+        try {
+            const res = await fetch(`/api/projects/${projectId}/sync-series`, {
+                method: "POST",
+            });
+
+            const data = await res.json();
+
+            if (!res.ok) {
+                throw new Error(data.message || "同步失败");
+            }
+
+            const syncedCount = (data.charactersCreated || 0) + (data.charactersLinked || 0);
+            const baselineCount = data.baselinesSynced?.length || 0;
+            toast.success(`同步完成：${syncedCount} 个角色，${baselineCount} 项设置`);
+            refreshProject();
+        } catch (error) {
+            const msg = error instanceof Error ? error.message : "同步失败";
+            toast.error(msg);
+        } finally {
+            setIsSyncingSeries(false);
+        }
+    };
+
     if (isLoading) {
         return (
             <div className="min-h-screen flex items-center justify-center bg-background">
@@ -129,6 +160,15 @@ export default function StoryPage({ params }: StoryPageProps) {
                 <StoryEditor
                     storyEditor={storyEditor}
                     hasParsed={hasParsed}
+                    projectId={projectId}
+                    projectName={project?.name}
+                    seriesId={project?.seriesId || null}
+                    seriesName={project?.series?.name}
+                    episodeNumber={project?.episodeNumber || null}
+                    characterCount={characters.characters.length}
+                    sceneCount={scenes.scenes.length}
+                    onSyncSeries={handleSyncSeries}
+                    isSyncingSeries={isSyncingSeries}
                 />
 
                 {isSceneSidebarOpen ? (

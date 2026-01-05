@@ -2,18 +2,13 @@
 
 import { Button } from "@/components/ui";
 import {
-    FileText, Pencil, Eye, Maximize2, Minimize2, AlignLeft,
+    FileText, Pencil, Eye, Maximize2, Minimize2,
     Sparkles, Wand2, Loader2
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface StoryEditorToolbarProps {
     storyEditor: {
-        wordCount: number;
-        recommendedMin: number;
-        recommendedMax: number;
-        isRecommendedLength: boolean;
-        paragraphCount: number;
         isPreviewMode: boolean;
         setIsPreviewMode: (mode: boolean) => void;
         isFullscreen: boolean;
@@ -32,11 +27,6 @@ export function StoryEditorToolbar({
     hasParsed,
 }: StoryEditorToolbarProps) {
     const {
-        wordCount,
-        recommendedMin,
-        recommendedMax,
-        isRecommendedLength,
-        paragraphCount,
         isPreviewMode,
         setIsPreviewMode,
         isFullscreen,
@@ -48,74 +38,44 @@ export function StoryEditorToolbar({
         storyText,
     } = storyEditor;
     return (
-        <div className="h-11 border-b flex items-center justify-between px-4 bg-background/80 backdrop-blur z-20 sticky top-0">
+        <div className="h-11 border-b flex items-center justify-between px-4 bg-background/80 backdrop-blur z-20">
             <div className="flex items-center gap-3">
                 <span className="font-semibold text-sm flex items-center text-muted-foreground">
                     <FileText className="h-4 w-4 mr-2" />
-                    故事剧本
+                    文本编辑器
                 </span>
-
-                {/* Word count with progress indicator */}
-                {wordCount > 0 && (
-                    <div className="flex items-center gap-2">
-                        <div className="h-1.5 w-16 bg-muted rounded-full overflow-hidden">
-                            <div
-                                className={cn(
-                                    "h-full rounded-full transition-all duration-300",
-                                    wordCount < recommendedMin ? "bg-amber-400" :
-                                        wordCount <= recommendedMax ? "bg-green-500" : "bg-blue-500"
-                                )}
-                                style={{ width: `${Math.min(100, (wordCount / recommendedMax) * 100)}%` }}
-                            />
-                        </div>
-                        <span className={cn(
-                            "text-xs font-medium tabular-nums",
-                            isRecommendedLength ? "text-green-600" : "text-muted-foreground"
-                        )}>
-                            {wordCount} 字
-                        </span>
-                    </div>
-                )}
-
-                {/* Paragraph count */}
-                {storyText.trim() && (
-                    <span className="text-xs text-muted-foreground flex items-center gap-1">
-                        <AlignLeft className="h-3 w-3" />
-                        {paragraphCount} 段
-                    </span>
-                )}
             </div>
 
             <div className="flex items-center gap-1.5">
                 {/* Preview/Edit Toggle */}
-                            <div className="flex items-center bg-muted/50 rounded-lg p-0.5">
-                                <button
-                                    onClick={() => setIsPreviewMode(false)}
-                                    className={cn(
-                                        "flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition-all",
-                                        !isPreviewMode
-                                            ? "bg-background shadow-sm text-foreground"
-                                            : "text-muted-foreground hover:text-foreground"
-                                    )}
-                                >
-                                    <Pencil className="h-3 w-3" />
-                                    编辑
-                                </button>
-                                <button
-                                    onClick={() => setIsPreviewMode(true)}
-                                    disabled={!storyText.trim()}
-                                    className={cn(
-                                        "flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition-all",
-                                        isPreviewMode
-                                            ? "bg-background shadow-sm text-foreground"
-                                            : "text-muted-foreground hover:text-foreground",
-                                        !storyText.trim() && "opacity-50 cursor-not-allowed"
-                                    )}
-                                >
-                                    <Eye className="h-3 w-3" />
-                                    预览
-                                </button>
-                            </div>
+                <div className="flex items-center bg-muted/50 rounded-lg p-0.5">
+                    <button
+                        onClick={() => setIsPreviewMode(false)}
+                        className={cn(
+                            "flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition-all",
+                            !isPreviewMode
+                                ? "bg-background shadow-sm text-foreground"
+                                : "text-muted-foreground hover:text-foreground"
+                        )}
+                    >
+                        <Pencil className="h-3 w-3" />
+                        编辑
+                    </button>
+                    <button
+                        onClick={() => setIsPreviewMode(true)}
+                        disabled={!storyText.trim()}
+                        className={cn(
+                            "flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition-all",
+                            isPreviewMode
+                                ? "bg-background shadow-sm text-foreground"
+                                : "text-muted-foreground hover:text-foreground",
+                            !storyText.trim() && "opacity-50 cursor-not-allowed"
+                        )}
+                    >
+                        <Eye className="h-3 w-3" />
+                        预览
+                    </button>
+                </div>
 
                 {/* Fullscreen Toggle */}
                 <Button
@@ -162,4 +122,3 @@ export function StoryEditorToolbar({
         </div>
     );
 }
-

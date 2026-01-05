@@ -40,9 +40,9 @@ export function ProjectListCard({ project, panelCount, characterCount, sceneCoun
 
     return (
         <div className="relative group">
-            <Link href={`/projects/${project.id}?redirect=true`} className="block">
-                <Card variant="interactive" className="overflow-hidden hover:ring-2 hover:ring-primary/20 transition-all duration-300">
-                    <div className="flex items-center gap-4 p-4">
+            <Card variant="interactive" className="relative overflow-hidden hover:ring-2 hover:ring-primary/20 transition-all duration-300">
+                <Link href={`/projects/${project.id}?redirect=true`} className="block">
+                    <div className="flex items-center gap-4 p-4 pr-16">
                         {/* Thumbnail */}
                         <div className="h-20 w-20 rounded-lg border relative overflow-hidden bg-gradient-to-br from-primary/5 via-accent/5 to-primary/5 flex-shrink-0">
                             {project.thumbnailUrl ? (
@@ -105,24 +105,24 @@ export function ProjectListCard({ project, panelCount, characterCount, sceneCoun
                                 </div>
                             </div>
                         </div>
-
-                        {/* Actions */}
-                        <div className="flex items-center gap-2 flex-shrink-0">
-                            <div className="opacity-0 group-hover:opacity-100 transition-opacity">
-                                <DeleteProjectButton
-                                    projectId={project.id}
-                                    projectName={project.name}
-                                    variant="ghost"
-                                    size="sm"
-                                    onDeleted={() => {
-                                        router.refresh();
-                                    }}
-                                />
-                            </div>
-                        </div>
                     </div>
-                </Card>
-            </Link>
+                </Link>
+
+                {/* Actions - Positioned absolutely to avoid nesting in Link */}
+                <div className="absolute right-4 top-1/2 -translate-y-1/2 z-10 flex items-center gap-2">
+                    <div className="opacity-0 group-hover:opacity-100 transition-opacity">
+                        <DeleteProjectButton
+                            projectId={project.id}
+                            projectName={project.name}
+                            variant="ghost"
+                            size="sm"
+                            onDeleted={() => {
+                                router.refresh();
+                            }}
+                        />
+                    </div>
+                </div>
+            </Card>
         </div>
     );
 }
