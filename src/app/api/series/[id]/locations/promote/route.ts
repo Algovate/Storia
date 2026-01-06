@@ -32,7 +32,7 @@ export async function POST(
                 referenceImage: true,
                 story: {
                     select: {
-                        project: { select: { seriesId: true } }
+                        episode: { select: { seriesId: true } }
                     }
                 }
             },
@@ -43,8 +43,8 @@ export async function POST(
         }
 
         // Verify the scene's project belongs to this series
-        if (scene.story.project.seriesId !== seriesId) {
-            return errorResponse("Scene does not belong to a project in this series", 400);
+        if (scene.story.episode.seriesId !== seriesId) {
+            return errorResponse("Scene does not belong to an episode in this series", 400);
         }
 
         // Check if a series location with this name already exists

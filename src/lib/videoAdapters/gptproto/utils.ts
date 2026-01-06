@@ -99,7 +99,7 @@ export async function prepareImageBlob(imagePath: string, logPrefix: string): Pr
 
             console.log(`[${logPrefix}] Image processed: ${imageBuffer.length} -> ${processedBuffer.length} bytes`);
             return new Blob([new Uint8Array(processedBuffer)], { type: 'image/jpeg' });
-        } catch (sharpError) {
+        } catch (_sharpError) {
             // Fallback if sharp is not available
             console.warn(`[${logPrefix}] Sharp not available, using original image format`);
             const ext = path.extname(imagePath).toLowerCase();

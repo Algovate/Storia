@@ -1,13 +1,13 @@
 import { useEffect, useRef, useCallback } from "react";
-import type { Panel, Project } from "@/types/project";
+import type { Panel, Episode } from "@/types/episode";
 import { useSocket } from "@/hooks/useSocket";
 import type { PanelUpdatePayload, BatchProgressPayload } from "@/types/socket";
 
 interface UsePanelPollingProps {
-    projectId: string;
+    episodeId: string;
     panels: Panel[];
     setPanels: React.Dispatch<React.SetStateAction<Panel[]>>;
-    setProject: React.Dispatch<React.SetStateAction<Project | null>>;
+    setEpisode: React.Dispatch<React.SetStateAction<Episode | null>>;
     setOriginalPanels: React.Dispatch<React.SetStateAction<Panel[]>>;
     isGenerating: boolean;
     setIsGenerating: React.Dispatch<React.SetStateAction<boolean>>;
@@ -27,10 +27,10 @@ interface UsePanelPollingProps {
 }
 
 export function usePanelPolling({
-    projectId,
+    episodeId,
     panels,
     setPanels,
-    setProject,
+    setEpisode,
     setOriginalPanels,
     isGenerating,
     setIsGenerating,
@@ -129,7 +129,7 @@ export function usePanelPolling({
      * WebSocket Connection
      */
     const { isConnected: isSocketConnected } = useSocket({
-        projectId,
+        episodeId,
         onPanelUpdate: handlePanelUpdate,
         onBatchProgress: handleBatchProgress,
         enabled: true,
@@ -138,9 +138,9 @@ export function usePanelPolling({
     /**
      * Polling Function logic
      */
-    const pollProject = useCallback(async () => {
+    const pollEpisode = useCallback(async () => {
         try {
-            const response = await fetch(`/api/projects/${projectId}?timestamp=${Date.now()}`);
+            const response = await fetch(`/api/episodes/${episodeId}?timestamp=${Date.now()}`);
             if (!response.ok) return;
 
             const data = await response.json();
@@ -148,7 +148,7 @@ export function usePanelPolling({
 
             // Update all standard states
             setPanels(newPanels);
-            setProject(data);
+            setEpisode(data);
             setOriginalPanels(JSON.parse(JSON.stringify(newPanels)));
 
             // Infer progress for batch operations since http polling doesn't give us the separate progress event
@@ -173,9 +173,9 @@ export function usePanelPolling({
             checkCompletion(newPanels);
 
         } catch (err) {
-            console.error("Failed to poll project:", err);
+            console.error("Failed to poll episode:", err);
         }
-    }, [projectId, isGenerating, setPanels, setProject, setOriginalPanels, setBatchProgress, checkCompletion]);
+    }, [episodeId, isGenerating, setPanels, setEpisode, setOriginalPanels, setBatchProgress, checkCompletion]);
 
     /**
      * Fallback Polling Effect
@@ -194,7 +194,7 @@ export function usePanelPolling({
         if (!isGenerating) return;
 
         // Start polling
-        pollingIntervalRef.current = setInterval(pollProject, 2000);
+        pollingIntervalRef.current = setInterval(pollEpisode, 2000);
 
         return () => {
             if (pollingIntervalRef.current) {
@@ -202,7 +202,7 @@ export function usePanelPolling({
                 pollingIntervalRef.current = null;
             }
         };
-    }, [isGenerating, isSocketConnected, pollProject]);
+    }, [isGenerating, isSocketConnected, pollEpisode]);
 
     // Cleanup on unmount
     useEffect(() => {

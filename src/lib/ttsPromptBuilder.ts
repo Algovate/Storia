@@ -4,7 +4,7 @@
  * for Gemini TTS API, following the guidance in docs/gemini-pro-tts.md
  */
 
-import { VoiceConfig, Character } from '@/types/project';
+import { VoiceConfig, Character } from "@/types/episode";
 import {
     EMOTION_PROMPT_MAP,
     IDENTITY_MAP,

@@ -1,5 +1,5 @@
 import { useState, useCallback, useRef, useEffect } from "react";
-import type { Panel } from "@/types/project";
+import type { Panel } from "@/types/episode";
 
 interface UsePanelGenerationProps {
     projectId: string;
@@ -42,7 +42,7 @@ export function usePanelGeneration({
 
         setRegeneratingPanel(selectedPanel.id);
         try {
-            const res = await fetch(`/api/projects/${projectId}/panels/generate`, {
+            const res = await fetch(`/api/episodes/${projectId}/panels/generate`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ panelId: selectedPanel.id }),
@@ -73,7 +73,7 @@ export function usePanelGeneration({
 
         setApprovingPanel(selectedPanel.id);
         try {
-            const res = await fetch(`/api/projects/${projectId}/panels/${selectedPanel.id}/approve`, {
+            const res = await fetch(`/api/episodes/${projectId}/panels/${selectedPanel.id}/approve`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
             });
@@ -87,7 +87,7 @@ export function usePanelGeneration({
             await res.json();
 
             // Refresh project data
-            const projectRes = await fetch(`/api/projects/${projectId}`);
+            const projectRes = await fetch(`/api/episodes/${projectId}`);
             if (projectRes.ok) {
                 const projectData = await projectRes.json();
                 setProject(projectData);
@@ -109,7 +109,7 @@ export function usePanelGeneration({
         if (!selectedPanel) return;
         setGeneratingAudioPanel(selectedPanel.id);
         try {
-            const res = await fetch(`/api/projects/${projectId}/audio/generate`, {
+            const res = await fetch(`/api/episodes/${projectId}/audio/generate`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ panelId: selectedPanel.id }),
@@ -156,7 +156,7 @@ export function usePanelGeneration({
         try {
             let failedToQueue = 0;
             for (const panel of rejectedPanels) {
-                const res = await fetch(`/api/projects/${projectId}/panels/generate`, {
+                const res = await fetch(`/api/episodes/${projectId}/panels/generate`, {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({ panelId: panel.id }),
@@ -184,7 +184,7 @@ export function usePanelGeneration({
             setTaskLastUpdate(Date.now());
 
             // Refresh project data
-            const projectRes = await fetch(`/api/projects/${projectId}`);
+            const projectRes = await fetch(`/api/episodes/${projectId}`);
             if (projectRes.ok) {
                 const projectData = await projectRes.json();
                 setProject(projectData);

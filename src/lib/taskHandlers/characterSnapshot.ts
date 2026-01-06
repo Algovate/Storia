@@ -37,7 +37,7 @@ export async function handleCharacterSnapshotBulkTask(task: AsyncTask) {
 
         emitTaskUpdate({
             taskId: task.id,
-            projectId: task.projectId,
+            episodeId: task.episodeId,
             status: "RUNNING",
             progress: 10
         });
@@ -50,8 +50,8 @@ export async function handleCharacterSnapshotBulkTask(task: AsyncTask) {
         }
 
         // Get project for validation
-        const project = await prisma.project.findUnique({
-            where: { id: task.projectId },
+        const project = await prisma.episode.findUnique({
+            where: { id: task.episodeId },
             select: { id: true, episodeNumber: true },
         });
 
@@ -66,7 +66,7 @@ export async function handleCharacterSnapshotBulkTask(task: AsyncTask) {
         });
         emitTaskUpdate({
             taskId: task.id,
-            projectId: task.projectId,
+            episodeId: task.episodeId,
             status: "RUNNING",
             progress: 20
         });
@@ -77,14 +77,14 @@ export async function handleCharacterSnapshotBulkTask(task: AsyncTask) {
         let skipped = 0;
         const totalSnapshots = snapshots.length;
 
-        const results = await prisma.$transaction(async (tx) => {
+        await prisma.$transaction(async (tx) => {
             const processedSnapshots = [];
             let processedCount = 0;
 
             for (const snap of snapshots) {
                 // Check if character exists in this project
                 const character = await tx.character.findFirst({
-                    where: { id: snap.characterId, projectId: task.projectId },
+                    where: { id: snap.characterId, episodeId: task.episodeId },
                 });
 
                 if (!character) {
@@ -96,23 +96,23 @@ export async function handleCharacterSnapshotBulkTask(task: AsyncTask) {
                 // Check if snapshot already exists
                 const existing = await tx.characterStateSnapshot.findUnique({
                     where: {
-                        characterId_projectId: {
+                        characterId_episodeId: {
                             characterId: snap.characterId,
-                            projectId: task.projectId,
+                            episodeId: task.episodeId,
                         },
                     },
                 });
 
                 const upserted = await tx.characterStateSnapshot.upsert({
                     where: {
-                        characterId_projectId: {
+                        characterId_episodeId: {
                             characterId: snap.characterId,
-                            projectId: task.projectId,
+                            episodeId: task.episodeId,
                         },
                     },
                     create: {
                         characterId: snap.characterId,
-                        projectId: task.projectId,
+                        episodeId: task.episodeId,
                         episodeOrder: project.episodeNumber ?? 1,
                         knowledgeState: snap.knowledgeState ? JSON.stringify(snap.knowledgeState) : null,
                         relationships: snap.relationships ? JSON.stringify(snap.relationships) : null,
@@ -144,7 +144,7 @@ export async function handleCharacterSnapshotBulkTask(task: AsyncTask) {
                 });
                 emitTaskUpdate({
                     taskId: task.id,
-                    projectId: task.projectId,
+                    episodeId: task.episodeId,
                     status: "RUNNING",
                     progress: currentProgress
                 });
@@ -174,13 +174,13 @@ export async function handleCharacterSnapshotBulkTask(task: AsyncTask) {
 
         emitTaskComplete({
             taskId: task.id,
-            projectId: task.projectId,
+            episodeId: task.episodeId,
             status: "SUCCEEDED",
             progress: 100,
             metadata: result
         });
 
-        console.log(`[CharacterSnapshot] Completed for project ${task.projectId}: ${created} created, ${updated} updated, ${skipped} skipped`);
+        console.log(`[CharacterSnapshot] Completed for project ${task.episodeId}: ${created} created, ${updated} updated, ${skipped} skipped`);
 
         return { taskId: task.id, status: "SUCCEEDED", updated: true };
 
@@ -198,7 +198,7 @@ export async function handleCharacterSnapshotBulkTask(task: AsyncTask) {
 
         emitTaskComplete({
             taskId: task.id,
-            projectId: task.projectId,
+            episodeId: task.episodeId,
             status: "FAILED",
             error: errorMessage
         });

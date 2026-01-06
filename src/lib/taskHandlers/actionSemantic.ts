@@ -35,7 +35,7 @@ export async function handleActionSemanticTask(task: AsyncTask) {
         });
         emitTaskComplete({
             taskId: task.id,
-            projectId: task.projectId,
+            episodeId: task.episodeId,
             panelId: null,
             status: AsyncTaskStatus.FAILED,
             error: errorMsg,
@@ -47,22 +47,22 @@ export async function handleActionSemanticTask(task: AsyncTask) {
     try {
         const panel = await prisma.panel.findUnique({
             where: { id: panelId },
-            include: { project: true },
+            include: { episode: true },
         });
 
-        if (!panel || panel.projectId !== task.projectId) {
+        if (!panel || panel.episodeId !== task.episodeId) {
             throw new Error("Panel not found");
         }
 
         const isActionStyle = isActionComicStyle(
-            panel.project.representationType as RepresentationType,
-            panel.project.stylePreset
+            panel.episode.representationType as RepresentationType,
+            panel.episode.stylePreset
         );
         if (!isActionStyle) {
             throw new Error("Action semantic is only available for Action Comic preset");
         }
 
-        const actionSemantic = await analyzeActionSemantic(metadata.action || panel.action, (panel.project as { stylePreset?: string | null }).stylePreset);
+        const actionSemantic = await analyzeActionSemantic(metadata.action || panel.action, (panel.episode as { stylePreset?: string | null }).stylePreset);
         if (!actionSemantic) {
             throw new Error("Failed to analyze action semantic");
         }
@@ -79,7 +79,7 @@ export async function handleActionSemanticTask(task: AsyncTask) {
 
         emitTaskComplete({
             taskId: task.id,
-            projectId: task.projectId,
+            episodeId: task.episodeId,
             panelId,
             status: AsyncTaskStatus.SUCCEEDED,
             progress: 100,
@@ -96,7 +96,7 @@ export async function handleActionSemanticTask(task: AsyncTask) {
 
         emitTaskComplete({
             taskId: task.id,
-            projectId: task.projectId,
+            episodeId: task.episodeId,
             panelId,
             status: AsyncTaskStatus.FAILED,
             error: errorMsg,

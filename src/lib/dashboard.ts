@@ -1,9 +1,9 @@
 import prisma from "@/lib/db";
-import type { Project } from "@prisma/client";
-import type { ProjectWithCounts } from "@/types/projectFilters";
+import type { Episode } from "@prisma/client";
+import type { EpisodeWithCounts } from "@/types/episode";
 
-// Type for project with includes
-type ProjectWithIncludes = Project & {
+// Type for episode with includes
+type EpisodeWithIncludes = Episode & {
     _count?: {
         panels: number;
         characters: number;
@@ -21,14 +21,14 @@ export interface SeriesWithCounts {
     name: string;
     description: string | null;
     _count?: {
-        projects?: number;
+        episodes?: number;
         characters?: number;
         locations?: number;
     };
 }
 
 export interface DashboardStats {
-    totalProjects: number;
+    totalEpisodes: number;
     inProgressCount: number;
     completedCount: number;
     totalPanels: number;
@@ -36,18 +36,18 @@ export interface DashboardStats {
 }
 
 export interface DashboardData {
-    projects: ProjectWithCounts[];
+    episodes: EpisodeWithCounts[];
     series: SeriesWithCounts[];
     stats: DashboardStats;
-    latestProjectId?: string;
+    latestEpisodeId?: string;
 }
 
 /**
- * Fetches all dashboard data including projects, series, and statistics
+ * Fetches all dashboard data including episodes, series, and statistics
  */
 export async function fetchDashboardData(): Promise<DashboardData> {
-    const [projects, series] = await Promise.all([
-        prisma.project.findMany({
+    const [episodes, series] = await Promise.all([
+        prisma.episode.findMany({
             orderBy: { updatedAt: "desc" },
             include: {
                 _count: {
@@ -78,7 +78,7 @@ export async function fetchDashboardData(): Promise<DashboardData> {
             include: {
                 _count: {
                     select: {
-                        projects: true,
+                        episodes: true,
                         characters: true,
                         locations: true,
                     },
@@ -88,45 +88,45 @@ export async function fetchDashboardData(): Promise<DashboardData> {
     ]);
 
     // Calculate statistics
-    const stats = calculateStats(projects as ProjectWithIncludes[]);
+    const stats = calculateStats(episodes as EpisodeWithIncludes[]);
 
-    // Transform projects to include counts
-    const projectsWithCounts = transformProjects(projects as ProjectWithIncludes[]);
+    // Transform episodes to include counts
+    const episodesWithCounts = transformEpisodes(episodes as EpisodeWithIncludes[]);
 
-    // Get the latest project ID for "Continue" action
-    const latestProjectId = projects.length > 0 ? projects[0].id : undefined;
+    // Get the latest episode ID for "Continue" action
+    const latestEpisodeId = episodes.length > 0 ? episodes[0].id : undefined;
 
     return {
-        projects: projectsWithCounts,
+        episodes: episodesWithCounts,
         series,
         stats,
-        latestProjectId,
+        latestEpisodeId,
     };
 }
 
 /**
- * Calculates dashboard statistics from project list
+ * Calculates dashboard statistics from episode list
  */
-function calculateStats(projects: ProjectWithIncludes[]): DashboardStats {
+function calculateStats(episodes: EpisodeWithIncludes[]): DashboardStats {
     return {
-        totalProjects: projects.length,
-        inProgressCount: projects.filter(
-            (p) => p.status !== "DONE" && p.status !== "INIT"
+        totalEpisodes: episodes.length,
+        inProgressCount: episodes.filter(
+            (e) => e.status !== "DONE" && e.status !== "INIT"
         ).length,
-        completedCount: projects.filter((p) => p.status === "DONE").length,
-        totalPanels: projects.reduce((sum, p) => sum + (p._count?.panels || 0), 0),
-        totalCharacters: projects.reduce((sum, p) => sum + (p._count?.characters || 0), 0),
+        completedCount: episodes.filter((e) => e.status === "DONE").length,
+        totalPanels: episodes.reduce((sum, e) => sum + (e._count?.panels || 0), 0),
+        totalCharacters: episodes.reduce((sum, e) => sum + (e._count?.characters || 0), 0),
     };
 }
 
 /**
- * Transforms raw project data to include flattened counts
+ * Transforms raw episode data to include flattened counts
  */
-function transformProjects(projects: ProjectWithIncludes[]): ProjectWithCounts[] {
-    return projects.map((p) => ({
-        ...p,
-        panelCount: p._count?.panels || 0,
-        characterCount: p._count?.characters || 0,
-        sceneCount: p.story?._count?.scenes || 0,
-    })) as ProjectWithCounts[];
+function transformEpisodes(episodes: EpisodeWithIncludes[]): EpisodeWithCounts[] {
+    return episodes.map((e) => ({
+        ...e,
+        panelCount: e._count?.panels || 0,
+        characterCount: e._count?.characters || 0,
+        sceneCount: e.story?._count?.scenes || 0,
+    })) as EpisodeWithCounts[];
 }

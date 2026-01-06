@@ -1,6 +1,5 @@
-import { Button, Card, CardContent, Badge } from "@/components/ui";
-import { MapPin, Edit, ArrowRight } from "lucide-react";
-import Link from "next/link";
+import { Card, CardContent } from "@/components/ui";
+import { MapPin } from "lucide-react";
 import Image from "next/image";
 import type { SeriesLocation, AssetUsage } from "@/types/project";
 import { InfoTile, SeriesAssetHeader, SeriesAssetUsageCard, SeriesKeyInfoCard } from "@/components/series/SharedComponents";

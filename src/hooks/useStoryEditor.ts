@@ -1,6 +1,6 @@
 import { useState, useCallback, useEffect } from "react";
 import { useToast } from "@/components/ui";
-import type { Character, Scene } from "@/types/project";
+import type { Character, Scene } from "@/types/episode";
 import { useAsyncTaskWaiter } from "@/hooks/useAsyncTaskWaiter";
 import type { TaskUpdatePayload } from "@/types/socket";
 
@@ -15,7 +15,7 @@ interface ParseSuccessData {
 }
 
 interface UseStoryEditorOptions {
-    projectId: string;
+    episodeId: string;
     initialText?: string;
     onParseSuccess?: (data: ParseSuccessData) => void;
 }
@@ -50,7 +50,7 @@ function getUserFriendlyErrorMessage(error: unknown): string {
     return errorMessage.replace(/^Error:\s*/i, "").slice(0, 100) || "操作失败，请重试";
 }
 
-export function useStoryEditor({ projectId, initialText = "", onParseSuccess }: UseStoryEditorOptions) {
+export function useStoryEditor({ episodeId, initialText = "", onParseSuccess }: UseStoryEditorOptions) {
     const toast = useToast();
     const [storyText, setStoryText] = useState(initialText);
 
@@ -75,7 +75,7 @@ export function useStoryEditor({ projectId, initialText = "", onParseSuccess }: 
 
     // Initialize async task waiter
     const { waitForTask } = useAsyncTaskWaiter<TaskUpdatePayload>({
-        projectId,
+        episodeId,
         resolveResult: (payload) => payload,
     });
 
@@ -90,7 +90,7 @@ export function useStoryEditor({ projectId, initialText = "", onParseSuccess }: 
         toast.info("开始解析故事，请稍候...");
 
         try {
-            const res = await fetch(`/api/projects/${projectId}/story/parse`, {
+            const res = await fetch(`/api/episodes/${episodeId}/story/parse`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ rawText: storyText }),
@@ -141,7 +141,7 @@ export function useStoryEditor({ projectId, initialText = "", onParseSuccess }: 
         } finally {
             setIsParsing(false);
         }
-    }, [storyText, projectId, toast, onParseSuccess, waitForTask]);
+    }, [storyText, episodeId, toast, onParseSuccess, waitForTask]);
 
     const handleSmartGenerate = useCallback(async (type: "create" | "improve") => {
         if (!smartPrompt.trim()) {
@@ -153,7 +153,7 @@ export function useStoryEditor({ projectId, initialText = "", onParseSuccess }: 
         toast.info(type === "create" ? "AI 正在创作故事..." : "AI 正在优化文案...");
 
         try {
-            const res = await fetch(`/api/projects/${projectId}/story/generate`, {
+            const res = await fetch(`/api/episodes/${episodeId}/story/generate`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
@@ -212,7 +212,7 @@ export function useStoryEditor({ projectId, initialText = "", onParseSuccess }: 
         } finally {
             setIsGeneratingStory(false);
         }
-    }, [smartPrompt, storyText, projectId, toast, waitForTask, selectedGenre, selectedLength]);
+    }, [smartPrompt, storyText, episodeId, toast, waitForTask, selectedGenre, selectedLength]);
 
     // Derived state
     const wordCount = storyText.length;

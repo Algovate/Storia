@@ -1,6 +1,5 @@
 import prisma from "@/lib/db";
 import { AsyncTask } from "@prisma/client";
-import { emitTaskComplete, emitTaskUpdate } from "@/lib/socket";
 import { claimAsyncTask } from "@/lib/taskHandlers/taskClaim";
 import { markTaskRunning, markTaskComplete, markTaskFailed, createProgressUpdater } from "./taskHelpers";
 
@@ -113,7 +112,7 @@ export async function handleAssetSyncBulkTask(task: AsyncTask) {
 
         await markTaskComplete(task, result);
 
-        console.log(`[AssetSync] 完成项目 ${task.projectId}: ${synced} 已同步, ${skipped} 已跳过`);
+        console.log(`[AssetSync] 完成项目 ${task.episodeId}: ${synced} 已同步, ${skipped} 已跳过`);
 
         return { taskId: task.id, status: "SUCCEEDED" as const, updated: true };
 

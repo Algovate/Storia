@@ -17,20 +17,20 @@ interface SocketContextValue {
     isConnecting: boolean;
     error: string | null;
     reconnect: () => void;
-    projectId: string | null;
+    episodeId: string | null;
 }
 
 const SocketContext = createContext<SocketContextValue | null>(null);
 
 interface SocketProviderProps {
     children: ReactNode;
-    projectId: string;
+    episodeId: string;
     enabled?: boolean;
 }
 
 export function SocketProvider({
     children,
-    projectId,
+    episodeId,
     enabled = true,
 }: SocketProviderProps) {
     const socketRef = useRef<TypedSocket | null>(null);
@@ -38,17 +38,17 @@ export function SocketProvider({
     const [isConnecting, setIsConnecting] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
-    // Store projectId in ref for access in callbacks
-    const projectIdRef = useRef(projectId);
+    // Store episodeId in ref for access in callbacks
+    const episodeIdRef = useRef(episodeId);
     useEffect(() => {
-        projectIdRef.current = projectId;
+        episodeIdRef.current = episodeId;
 
         // Handle room switching if socket exists
         const socket = socketRef.current;
-        if (socket?.connected && projectId) {
-            socket.emit(SocketEventType.JOIN_PROJECT, projectId);
+        if (socket?.connected && episodeId) {
+            socket.emit(SocketEventType.JOIN_EPISODE, episodeId);
         }
-    }, [projectId]);
+    }, [episodeId]);
 
     const connect = useCallback(() => {
         if (!enabled) return;
@@ -77,8 +77,8 @@ export function SocketProvider({
             setIsConnecting(false);
             setError(null);
 
-            if (projectIdRef.current) {
-                socket.emit(SocketEventType.JOIN_PROJECT, projectIdRef.current);
+            if (episodeIdRef.current) {
+                socket.emit(SocketEventType.JOIN_EPISODE, episodeIdRef.current);
             }
         });
 
@@ -114,8 +114,8 @@ export function SocketProvider({
         return () => {
             if (socketRef.current) {
                 console.debug("[SocketProvider] Cleaning up connection");
-                if (projectIdRef.current) {
-                    socketRef.current.emit(SocketEventType.LEAVE_PROJECT, projectIdRef.current);
+                if (episodeIdRef.current) {
+                    socketRef.current.emit(SocketEventType.LEAVE_EPISODE, episodeIdRef.current);
                 }
                 socketRef.current.disconnect();
                 socketRef.current = null;
@@ -131,7 +131,7 @@ export function SocketProvider({
                 isConnecting,
                 error,
                 reconnect,
-                projectId
+                episodeId
             }}
         >
             {children}

@@ -4,13 +4,13 @@ import { useSocket } from "./useSocket";
 import type { TaskUpdatePayload } from "@/types/socket";
 
 interface UseTaskQueueProps {
-    projectId: string;
+    episodeId: string;
     pollInterval?: number; // Fallback polling interval (default 30s when WebSocket active, 5s when disconnected)
     onTaskComplete?: (task: AsyncTask) => void;
     lastUpdate?: number;
 }
 
-export function useTaskQueue({ projectId, pollInterval = 5000, onTaskComplete, lastUpdate }: UseTaskQueueProps) {
+export function useTaskQueue({ episodeId, pollInterval = 5000, onTaskComplete, lastUpdate }: UseTaskQueueProps) {
     const [tasks, setTasks] = useState<AsyncTask[]>([]);
     const [stats, setStats] = useState<TaskStats | null>(null);
     const [isPolling, setIsPolling] = useState(false);
@@ -24,7 +24,7 @@ export function useTaskQueue({ projectId, pollInterval = 5000, onTaskComplete, l
 
     const fetchTasks = useCallback(async () => {
         try {
-            const res = await fetch(`/api/projects/${projectId}/tasks`);
+            const res = await fetch(`/api/episodes/${episodeId}/tasks`);
             if (res.ok) {
                 const data = await res.json();
                 const fetchedTasks = data.tasks || [];
@@ -52,7 +52,7 @@ export function useTaskQueue({ projectId, pollInterval = 5000, onTaskComplete, l
             console.error("Failed to fetch tasks:", error);
         }
         return null;
-    }, [projectId]);
+    }, [episodeId]);
 
     const isPollingRef = useRef(false);
 
@@ -63,7 +63,7 @@ export function useTaskQueue({ projectId, pollInterval = 5000, onTaskComplete, l
         setIsPolling(true);
 
         try {
-            const res = await fetch(`/api/projects/${projectId}/tasks`, { method: "POST" });
+            const res = await fetch(`/api/episodes/${episodeId}/tasks`, { method: "POST" });
             if (res.ok) {
                 const data = await res.json();
                 if (data.updated > 0) {
@@ -87,7 +87,7 @@ export function useTaskQueue({ projectId, pollInterval = 5000, onTaskComplete, l
             isPollingRef.current = false;
             setIsPolling(false);
         }
-    }, [projectId, fetchTasks]);
+    }, [episodeId, fetchTasks]);
 
     // Track existing task IDs to detect new ones without adding 'tasks' to dependency array
     const taskIdsRef = useRef<Set<string>>(new Set());
@@ -133,7 +133,7 @@ export function useTaskQueue({ projectId, pollInterval = 5000, onTaskComplete, l
 
     // Initialize WebSocket connection
     const { isConnected } = useSocket({
-        projectId,
+        episodeId,
         onTaskUpdate: handleTaskUpdate,
         onTaskComplete: handleTaskComplete,
         enabled: true,

@@ -26,7 +26,7 @@ export async function GET(
             include: {
                 characters: true,
                 locations: true,
-                projects: {
+                episodes: {
                     select: {
                         id: true,
                         name: true,
@@ -108,7 +108,7 @@ export async function DELETE(
         }
 
         const [projectCount, characterCount, locationCount] = await Promise.all([
-            prisma.project.count({ where: { seriesId: id } }),
+            prisma.episode.count({ where: { seriesId: id } }),
             prisma.seriesCharacter.count({ where: { seriesId: id } }),
             prisma.seriesLocation.count({ where: { seriesId: id } }),
         ]);

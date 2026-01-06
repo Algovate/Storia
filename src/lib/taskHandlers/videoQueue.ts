@@ -40,7 +40,7 @@ export async function canProcessVideoTask(panelId: string): Promise<boolean> {
         select: {
             transitionType: true,
             order: true,
-            projectId: true,
+            episodeId: true,
             endImageUrl: true
         }
     });
@@ -57,7 +57,7 @@ export async function canProcessVideoTask(panelId: string): Promise<boolean> {
     // Check if next panel has an image
     const nextPanel = await prisma.panel.findFirst({
         where: {
-            projectId: panel.projectId,
+            episodeId: panel.episodeId,
             order: panel.order + 1
         },
         select: { imageUrl: true }
@@ -74,11 +74,11 @@ interface ExtendedPanel extends Panel {
     visualEnrichment?: string;
 }
 
-function toPanelInput(panel: Panel, model: string, projectConfig?: { enableModelAudio?: boolean }) {
+function toPanelInput(panel: Panel, model: string, episodeConfig?: { enableModelAudio?: boolean }) {
     const soundSpec = panel.soundDesignSpec ? JSON.parse(panel.soundDesignSpec as string) : {};
     const enableModelAudio = soundSpec.enableModelAudio !== undefined
         ? soundSpec.enableModelAudio
-        : (projectConfig?.enableModelAudio ?? true);
+        : (episodeConfig?.enableModelAudio ?? true);
 
     return {
         id: panel.id,
@@ -97,7 +97,7 @@ function toPanelInput(panel: Panel, model: string, projectConfig?: { enableModel
 
 
 async function updatePanelForGeneration(
-    projectId: string,
+    episodeId: string,
     panel: Panel,
     model: string,
     shotSpec: VideoShotSpec,
@@ -109,7 +109,7 @@ async function updatePanelForGeneration(
     let aiVideoUrl = genResult.assetUrl;
 
     if (!isAsync && genResult.assetUrl) {
-        videoUrl = await mixVideoForPanel(projectId, panel.id, genResult.assetUrl);
+        videoUrl = await mixVideoForPanel(episodeId, panel.id, genResult.assetUrl);
         aiVideoUrl = genResult.assetUrl;
     }
 
@@ -157,7 +157,7 @@ async function updatePanelForGeneration(
 
 export async function handleQueuedVideoTask(task: {
     id: string;
-    projectId: string;
+    episodeId: string;
     panelId: string | null;
     metadata: string | null;
     status: string;
@@ -198,7 +198,7 @@ export async function handleQueuedVideoTask(task: {
     }
 
     emitTaskUpdate({
-        projectId: task.projectId,
+        episodeId: task.episodeId,
         taskId: task.id,
         panelId: task.panelId,
         status: AsyncTaskStatus.RUNNING,
@@ -218,24 +218,24 @@ export async function handleQueuedVideoTask(task: {
             throw new Error("Panel missing imageUrl");
         }
 
-        const project = await prisma.project.findUnique({
-            where: { id: panel.projectId },
+        const episode = await prisma.episode.findUnique({
+            where: { id: panel.episodeId },
             select: { videoGenerationConfig: true }
         });
 
-        const projectVideoConfig = project?.videoGenerationConfig
-            ? JSON.parse(project.videoGenerationConfig as string)
+        const episodeVideoConfig = episode?.videoGenerationConfig
+            ? JSON.parse(episode.videoGenerationConfig as string)
             : null;
 
         const adapter = getVideoAdapter(selectedModel);
         const capabilities = adapter.getCapabilities(selectedModel);
 
-        const panelInput = toPanelInput(panel, selectedModel, projectVideoConfig);
+        const panelInput = toPanelInput(panel, selectedModel, episodeVideoConfig);
         const isTransitionEnabled = ['fade', 'dissolve', 'wipe'].includes(panel.transitionType || 'cut');
 
         const nextPanel = await prisma.panel.findFirst({
             where: {
-                projectId: panel.projectId,
+                episodeId: panel.episodeId,
                 order: panel.order + 1,
             },
             select: { imageUrl: true },
@@ -300,7 +300,7 @@ export async function handleQueuedVideoTask(task: {
         }
 
         const { videoUrl } = await updatePanelForGeneration(
-            task.projectId,
+            task.episodeId,
             panel,
             selectedModel,
             currentSegmentShotSpec,
@@ -344,7 +344,7 @@ export async function handleQueuedVideoTask(task: {
         }
 
         emitTaskUpdate({
-            projectId: task.projectId,
+            episodeId: task.episodeId,
             taskId: task.id,
             panelId: task.panelId,
             status: capabilities.asyncGeneration ? AsyncTaskStatus.RUNNING : AsyncTaskStatus.SUCCEEDED,
@@ -354,7 +354,7 @@ export async function handleQueuedVideoTask(task: {
 
         if (!capabilities.asyncGeneration && batchId && batchTotal > 0) {
             await updateBatchProgress(
-                task.projectId,
+                task.episodeId,
                 batchId,
                 AsyncTaskType.VIDEO_GENERATION,
                 batchTotal,
@@ -376,7 +376,7 @@ export async function handleQueuedVideoTask(task: {
         }).catch(console.error);
 
         emitTaskUpdate({
-            projectId: task.projectId,
+            episodeId: task.episodeId,
             taskId: task.id,
             panelId: task.panelId,
             status: AsyncTaskStatus.FAILED,
@@ -386,7 +386,7 @@ export async function handleQueuedVideoTask(task: {
 
         if (batchId && batchTotal > 0) {
             await updateBatchProgress(
-                task.projectId,
+                task.episodeId,
                 batchId,
                 AsyncTaskType.VIDEO_GENERATION,
                 batchTotal,

@@ -75,11 +75,11 @@ export function calculatePanelTimeline(
 }
 
 /**
- * Calculate timeline for all panels in a project
+ * Calculate timeline for all panels in an episode
  * @param panels - Array of panels with rhythmTag and videoDuration
  * @returns Array of timeline configs in same order
  */
-export function calculateProjectTimeline(
+export function calculateEpisodeTimeline(
     panels: Array<{
         order: number;
         rhythmTag: string | null;

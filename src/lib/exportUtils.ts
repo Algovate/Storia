@@ -1,4 +1,4 @@
-import { PanelData } from "@/types/project";
+import { PanelData } from "@/types/episode";
 
 // Re-export specific modules
 export * from "./utils/fileUtils";

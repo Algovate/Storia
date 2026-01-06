@@ -8,7 +8,7 @@ import {
     serializeSoundDesignSpec,
 } from "@/lib/soundDesign";
 import { parseVoiceConfig } from "@/lib/characterUtils";
-import type { Character, SoundDesignSpec } from "@/types/project";
+import type { Character, SoundDesignSpec } from "@/types/episode";
 
 interface SoundDesignAnalysisMetadata {
     panelIds?: string[];
@@ -38,7 +38,7 @@ export async function handleSoundDesignAnalysisTask(task: AsyncTask) {
 
         emitTaskUpdate({
             taskId: task.id,
-            projectId: task.projectId,
+            episodeId: task.episodeId,
             status: "RUNNING",
             progress: 10
         });
@@ -47,8 +47,8 @@ export async function handleSoundDesignAnalysisTask(task: AsyncTask) {
         const { panelIds } = metadata;
 
         // Get project with characters and scenes
-        const project = await prisma.project.findUnique({
-            where: { id: task.projectId },
+        const project = await prisma.episode.findUnique({
+            where: { id: task.episodeId },
             include: {
                 characters: true,
                 panels: {
@@ -71,7 +71,7 @@ export async function handleSoundDesignAnalysisTask(task: AsyncTask) {
         });
         emitTaskUpdate({
             taskId: task.id,
-            projectId: task.projectId,
+            episodeId: task.episodeId,
             status: "RUNNING",
             progress: 20
         });
@@ -152,8 +152,8 @@ export async function handleSoundDesignAnalysisTask(task: AsyncTask) {
                 },
                 character || undefined,
                 panel.scene?.mood || undefined,
-                (project as any).styleDetail || null,
-                (project as any).stylePreset || null
+                (project.styleDetail || null) as string | null,
+                (project.stylePreset || null) as string | null
             );
 
             const mergedSpec = mergeSoundDesignSpecs(existingSpec, newSpec);
@@ -180,7 +180,7 @@ export async function handleSoundDesignAnalysisTask(task: AsyncTask) {
             });
             emitTaskUpdate({
                 taskId: task.id,
-                projectId: task.projectId,
+                episodeId: task.episodeId,
                 status: "RUNNING",
                 progress: currentProgress
             });
@@ -206,13 +206,13 @@ export async function handleSoundDesignAnalysisTask(task: AsyncTask) {
 
         emitTaskComplete({
             taskId: task.id,
-            projectId: task.projectId,
+            episodeId: task.episodeId,
             status: "SUCCEEDED",
             progress: 100,
             metadata: result
         });
 
-        console.log(`[SoundDesignAnalysis] Completed for project ${task.projectId}: ${results.length} panels analyzed`);
+        console.log(`[SoundDesignAnalysis] Completed for project ${task.episodeId}: ${results.length} panels analyzed`);
 
         return { taskId: task.id, status: "SUCCEEDED", updated: true };
 
@@ -230,7 +230,7 @@ export async function handleSoundDesignAnalysisTask(task: AsyncTask) {
 
         emitTaskComplete({
             taskId: task.id,
-            projectId: task.projectId,
+            episodeId: task.episodeId,
             status: "FAILED",
             error: errorMessage
         });

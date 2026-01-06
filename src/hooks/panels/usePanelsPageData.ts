@@ -1,11 +1,11 @@
 import { useState, useEffect, useRef, useCallback } from "react";
-import type { Project, Panel } from "@/types/project";
+import type { Episode, Panel } from "@/types/episode";
 import type { PanelUpdatePayload, BatchProgressPayload, TaskUpdatePayload } from "@/types/socket";
 import { useToast } from "@/components/ui";
 import { useSocket } from "@/hooks/useSocket";
 
 interface UsePanelsPageDataOptions {
-    projectId: string;
+    episodeId: string;
     initializeConfigs: (panels: Panel[], videoGenConfig: unknown) => void;
     onBatchTaskUpdate: (payload: TaskUpdatePayload) => void;
     setIsGenerating: (value: boolean) => void;
@@ -14,7 +14,7 @@ interface UsePanelsPageDataOptions {
 }
 
 export function usePanelsPageData({
-    projectId,
+    episodeId,
     initializeConfigs,
     onBatchTaskUpdate,
     setIsGenerating,
@@ -26,7 +26,7 @@ export function usePanelsPageData({
 
     // Core state
     const [isLoading, setIsLoading] = useState(true);
-    const [project, setProject] = useState<Project | null>(null);
+    const [episode, setEpisode] = useState<Episode | null>(null);
     const [panels, setPanels] = useState<Panel[]>([]);
     const [originalPanels, setOriginalPanels] = useState<Panel[]>([]);
     const [selectedPanelIndex, setSelectedPanelIndex] = useState(0);
@@ -56,30 +56,31 @@ export function usePanelsPageData({
             if (polling) clearInterval(polling);
             if (single) clearInterval(single);
         };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
-    // Fetch project data
+    // Fetch episode data
     useEffect(() => {
-        if (!projectId) return;
+        if (!episodeId) return;
 
-        async function fetchProject() {
+        async function fetchEpisode() {
             try {
-                const res = await fetch(`/api/projects/${projectId}`);
-                if (!res.ok) throw new Error("Failed to fetch project");
+                const res = await fetch(`/api/episodes/${episodeId}`);
+                if (!res.ok) throw new Error("Failed to fetch episode");
                 const data = await res.json();
-                setProject(data);
+                setEpisode(data);
                 const fetchedPanels = data.panels || [];
                 setPanels(fetchedPanels);
                 setOriginalPanels(JSON.parse(JSON.stringify(fetchedPanels)));
                 initializeConfigs(fetchedPanels, data.videoGenerationConfig);
             } catch {
-                toastRef.current.error("加载项目失败");
+                toastRef.current.error("加载剧集失败");
             } finally {
                 setIsLoading(false);
             }
         }
-        fetchProject();
-    }, [projectId, initializeConfigs]);
+        fetchEpisode();
+    }, [episodeId, initializeConfigs]);
 
     // WebSocket handlers
     const handlePanelUpdate = useCallback((payload: PanelUpdatePayload) => {
@@ -131,7 +132,7 @@ export function usePanelsPageData({
 
     // Initialize WebSocket
     const { isConnected: isSocketConnected } = useSocket({
-        projectId,
+        episodeId,
         onPanelUpdate: handlePanelUpdate,
         onTaskUpdate: handleTaskUpdate,
         onBatchProgress: handleBatchProgress,
@@ -141,37 +142,37 @@ export function usePanelsPageData({
     // Handle target duration change
     const handleTargetDurationChange = useCallback(async (value: number) => {
         try {
-            const res = await fetch(`/api/projects/${projectId}`, {
+            const res = await fetch(`/api/episodes/${episodeId}`, {
                 method: "PATCH",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ targetDuration: value }),
             });
             if (!res.ok) throw new Error("Failed to update target duration");
             const updated = await res.json();
-            setProject(updated);
+            setEpisode(updated);
             toastRef.current.success("目标时长已更新");
         } catch (error) {
             console.error("Failed to update target duration:", error);
             toastRef.current.error("目标时长更新失败");
             throw error;
         }
-    }, [projectId]);
+    }, [episodeId]);
 
-    // Refetch project
-    const refetchProject = useCallback(async () => {
+    // Refetch episode
+    const refetchEpisode = useCallback(async () => {
         try {
-            const res = await fetch(`/api/projects/${projectId}`);
+            const res = await fetch(`/api/episodes/${episodeId}`);
             if (res.ok) {
                 const data = await res.json();
-                setProject(data);
+                setEpisode(data);
                 const updatedPanels = data.panels || [];
                 setPanels(updatedPanels);
                 setOriginalPanels(JSON.parse(JSON.stringify(updatedPanels)));
             }
         } catch (error) {
-            console.error("Failed to refetch project:", error);
+            console.error("Failed to refetch episode:", error);
         }
-    }, [projectId]);
+    }, [episodeId]);
 
     // Derived values
     const selectedPanel = panels[selectedPanelIndex];
@@ -205,8 +206,9 @@ export function usePanelsPageData({
     return {
         // Core state
         isLoading,
-        project,
-        setProject,
+        episode,
+        project: episode, // Legacy support
+        setEpisode,
         panels,
         setPanels,
         originalPanels,
@@ -229,7 +231,7 @@ export function usePanelsPageData({
 
         // Actions
         handleTargetDurationChange,
-        refetchProject,
+        refetchEpisode,
         setIsGeneratingWithRef,
 
         // Refs for external use

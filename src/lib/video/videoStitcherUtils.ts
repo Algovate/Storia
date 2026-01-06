@@ -1,7 +1,7 @@
 import path from "path";
 import fs from "fs";
 import ffmpeg from "fluent-ffmpeg";
-import { PanelData } from "@/types/project";
+import { PanelData } from "@/types/episode";
 import { downloadProjectVideo } from "@/lib/utils/fileUtils";
 
 /**

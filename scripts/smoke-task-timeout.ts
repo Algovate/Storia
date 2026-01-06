@@ -14,8 +14,8 @@ function parseArgs(argv: string[]): Args {
     const args: Args = {};
     for (let i = 0; i < argv.length; i += 1) {
         const arg = argv[i];
-        if (arg === "--project") {
-            args.projectId = argv[i + 1];
+        if (arg === "--episode") {
+            args.projectId = argv[i + 1]; // Keep internal variable for now or rename? args.projectId is defined in types
             i += 1;
         } else if (arg === "--panel") {
             args.panelId = argv[i + 1];
@@ -37,8 +37,8 @@ function parseArgs(argv: string[]): Args {
 async function main() {
     const args = parseArgs(process.argv.slice(2));
     const project = args.projectId
-        ? await prisma.project.findUnique({ where: { id: args.projectId } })
-        : await prisma.project.findFirst();
+        ? await prisma.episode.findUnique({ where: { id: args.projectId } })
+        : await prisma.episode.findFirst();
 
     if (!project) {
         console.error("No project found. Pass --project <id>.");
@@ -47,7 +47,7 @@ async function main() {
 
     const panel = args.panelId
         ? await prisma.panel.findUnique({ where: { id: args.panelId } })
-        : await prisma.panel.findFirst({ where: { projectId: project.id } });
+        : await prisma.panel.findFirst({ where: { episodeId: project.id } });
 
     if (!panel) {
         console.error("No panel found for project. Pass --panel <id>.");
@@ -59,7 +59,7 @@ async function main() {
     const createdTasks = await prisma.asyncTask.createMany({
         data: [
             {
-                projectId: project.id,
+                episodeId: project.id,
                 type: AsyncTaskType.STORY_GENERATION,
                 status: AsyncTaskStatus.RUNNING,
                 metadata: JSON.stringify({
@@ -68,7 +68,7 @@ async function main() {
                 }),
             },
             {
-                projectId: project.id,
+                episodeId: project.id,
                 type: AsyncTaskType.STORY_PARSING,
                 status: AsyncTaskStatus.RUNNING,
                 metadata: JSON.stringify({
@@ -78,7 +78,7 @@ async function main() {
                 }),
             },
             {
-                projectId: project.id,
+                episodeId: project.id,
                 panelId: panel.id,
                 type: AsyncTaskType.AUDIO_GENERATION,
                 status: AsyncTaskStatus.RUNNING,
@@ -89,7 +89,7 @@ async function main() {
 
     const created = await prisma.asyncTask.findMany({
         where: {
-            projectId: project.id,
+            episodeId: project.id,
             status: AsyncTaskStatus.RUNNING,
         },
         orderBy: { createdAt: "desc" },
@@ -99,11 +99,11 @@ async function main() {
     let taskIds = created.map(task => task.id);
 
     if (args.includeImage) {
-        const scene = await prisma.scene.findFirst({ where: { story: { projectId: project.id } } });
+        const scene = await prisma.scene.findFirst({ where: { story: { episodeId: project.id } } });
         if (scene) {
             const imageTask = await prisma.asyncTask.create({
                 data: {
-                    projectId: project.id,
+                    episodeId: project.id,
                     type: AsyncTaskType.IMAGE_GENERATION,
                     status: AsyncTaskStatus.RUNNING,
                     metadata: JSON.stringify({
@@ -123,7 +123,7 @@ async function main() {
     if (args.includePanel) {
         const panelTask = await prisma.asyncTask.create({
             data: {
-                projectId: project.id,
+                episodeId: project.id,
                 panelId: panel.id,
                 type: AsyncTaskType.PANEL_GENERATION,
                 status: AsyncTaskStatus.RUNNING,

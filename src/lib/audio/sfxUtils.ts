@@ -1,4 +1,4 @@
-import type { SoundDesignSpec } from "@/types/project";
+import type { SoundDesignSpec } from "@/types/episode";
 
 /**
  * Shared utilities for sound effect processing

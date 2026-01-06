@@ -121,7 +121,7 @@ async function prepareNextChainedSegment(
  */
 async function handleVideoCompletion(
     task: Pick<VideoTaskContext, 'id' | 'panelId' | 'model'>,
-    projectId: string,
+    episodeId: string,
     resultUrl: string
 ): Promise<string> {
     try {
@@ -134,7 +134,7 @@ async function handleVideoCompletion(
         let videoUrlToSave = resultUrl;
         if (resultUrl.startsWith('http://') || resultUrl.startsWith('https://')) {
             // Download remote video to local storage
-            const localPath = await downloadProjectVideo(resultUrl, projectId, task.panelId);
+            const localPath = await downloadProjectVideo(resultUrl, episodeId, task.panelId);
             if (localPath) {
                 videoUrlToSave = localPath;
                 console.log(`[handleVideoCompletion] Successfully downloaded video to ${localPath}`);
@@ -161,7 +161,7 @@ async function handleVideoCompletion(
             }
         }
 
-        const mixedVideoUrl = await mixVideoForPanel(projectId, task.panelId, videoUrlToSave);
+        const mixedVideoUrl = await mixVideoForPanel(episodeId, task.panelId, videoUrlToSave);
         const aiVideoUrl = videoUrlToSave;
 
         // Fetch panel to check target duration
@@ -305,7 +305,7 @@ async function finalizeChain(
  */
 async function processNextChainSegment(
     task: VideoTaskContext,
-    projectId: string,
+    episodeId: string,
     currentResultUrl: string,
     adapter: VideoAdapter,
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -402,7 +402,7 @@ async function processNextChainSegment(
         // Notify user of progress via socket
         emitTaskUpdate({
             taskId: task.id,
-            projectId,
+            episodeId,
             panelId: task.panelId,
             status: "RUNNING",
             progress: Math.floor((chain.currentSegment / chain.totalSegments) * 100),
@@ -421,7 +421,7 @@ async function processNextChainSegment(
  */
 async function handleChainProcessing(
     task: VideoTaskContext,
-    projectId: string,
+    episodeId: string,
     currentResultUrl: string | null,
     adapter: VideoAdapter
 ): Promise<{ status: string; resultUrl: string | null; error: string | null; updated: boolean }> {
@@ -451,7 +451,7 @@ async function handleChainProcessing(
 
         // Check if there are more segments
         if (chain.currentSegment < chain.totalSegments) {
-            return await processNextChainSegment(task, projectId, currentResultUrl, adapter, metadata, chain);
+            return await processNextChainSegment(task, episodeId, currentResultUrl, adapter, metadata, chain);
         } else {
             return await finalizeChain(task, chain);
         }
@@ -469,7 +469,7 @@ async function handleChainProcessing(
  */
 export async function handleVideoTaskPoll(
     task: VideoTaskContext,
-    projectId: string
+    episodeId: string
 ): Promise<{ taskId: string; status: string; error?: string; updated?: boolean } | null> {
     if (!task.externalId || !task.model) {
         return { taskId: task.id, status: "skipped", error: "Missing externalId or model" };
@@ -517,7 +517,7 @@ export async function handleVideoTaskPoll(
 
             emitTaskComplete({
                 taskId: task.id,
-                projectId,
+                episodeId,
                 panelId: task.panelId,
                 status: "FAILED",
                 error: `任务超时 (运行时间超过 ${TASK_TIMEOUT_MS / 1000 / 60} 分钟)`,
@@ -576,7 +576,7 @@ export async function handleVideoTaskPoll(
         // === CHAIN PROCESSING LOGIC ===
         // Intercept succession to handle multi-segment chains
         if (newStatus === "SUCCEEDED" && task.metadata && task.metadata.includes("isChain")) {
-            const chainResult = await handleChainProcessing(task, projectId, resultUrl, adapter);
+            const chainResult = await handleChainProcessing(task, episodeId, resultUrl, adapter);
             if (chainResult.updated) {
                 if (chainResult.status === "CHAIN_CONTINUE") {
                     return { taskId: task.id, status: "RUNNING", updated: true };
@@ -607,7 +607,7 @@ export async function handleVideoTaskPoll(
                 try {
                     resultUrl = await handleVideoCompletion(
                         { id: task.id, panelId: task.panelId, model: task.model },
-                        projectId,
+                        episodeId,
                         resultUrl
                     );
                     await prisma.asyncTask.update({
@@ -642,7 +642,7 @@ export async function handleVideoTaskPoll(
             if (newStatus === "SUCCEEDED" || newStatus === "FAILED") {
                 emitTaskComplete({
                     taskId: task.id,
-                    projectId,
+                    episodeId,
                     panelId: task.panelId,
                     status: newStatus,
                     resultUrl: resultUrl,
@@ -653,7 +653,7 @@ export async function handleVideoTaskPoll(
                 if (newStatus === "SUCCEEDED" && resultUrl && task.panelId) {
                     emitPanelUpdate({
                         panelId: task.panelId,
-                        projectId,
+                        episodeId,
                         status: "APPROVED",
                         videoUrl: resultUrl,
                     });
@@ -661,7 +661,7 @@ export async function handleVideoTaskPoll(
 
                 if (batchId && total > 0) {
                     await updateBatchProgressUtil(
-                        projectId,
+                        episodeId,
                         batchId,
                         "VIDEO_GENERATION" as const,
                         total,
@@ -672,7 +672,7 @@ export async function handleVideoTaskPoll(
                 // Emit progress update even if status hasn't changed (for better UX)
                 emitTaskUpdate({
                     taskId: task.id,
-                    projectId,
+                    episodeId,
                     panelId: task.panelId,
                     status: newStatus,
                     progress: progress !== undefined ? progress : (statusResult.status === "processing" ? 50 : undefined),
@@ -686,7 +686,7 @@ export async function handleVideoTaskPoll(
         if (progress !== undefined) {
             emitTaskUpdate({
                 taskId: task.id,
-                projectId,
+                episodeId,
                 panelId: task.panelId,
                 status: newStatus,
                 progress,

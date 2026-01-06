@@ -17,7 +17,7 @@ export async function POST(req: Request) {
 
         const task = await prisma.asyncTask.create({
             data: {
-                projectId: "LIBRARY_SYSTEM",
+                episodeId: "LIBRARY_SYSTEM",
                 type: AsyncTaskType.SFX_SYNC,
                 status: "PENDING",
                 metadata: JSON.stringify(metadata),
@@ -27,7 +27,7 @@ export async function POST(req: Request) {
         const protocol = req.headers.get("x-forwarded-proto") || "http";
         const host = req.headers.get("host");
         if (host) {
-            fetch(`${protocol}://${host}/api/projects/LIBRARY_SYSTEM/tasks`, { method: "POST" }).catch(() => { });
+            fetch(`${protocol}://${host}/api/episodes/LIBRARY_SYSTEM/tasks`, { method: "POST" }).catch(() => { });
         }
 
         return successResponse({

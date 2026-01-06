@@ -4,10 +4,10 @@
  */
 
 import { SunoAdapter } from "@/lib/musicAdapters/sunoAdapter";
-import { buildBGMPrompt, buildSFXPrompt, extractProjectAudioStyle } from "@/lib/sunoPromptBuilder";
+import { buildBGMPrompt, buildSFXPrompt, extractEpisodeAudioStyle } from "@/lib/sunoPromptBuilder";
 import { parseSoundDesignSpec } from "@/lib/soundDesign";
-import { SoundEffectTrigger, SoundDesignSpec } from "@/types/project";
-import { Project, Panel, Scene, AsyncTaskType, Prisma } from "@prisma/client";
+import { SoundEffectTrigger, SoundDesignSpec } from "@/types/episode";
+import { Episode, Panel, Scene, AsyncTaskType, Prisma } from "@prisma/client";
 import prisma from "@/lib/db";
 
 export interface GenerationTask {
@@ -34,14 +34,14 @@ const SUNO_CUSTOM_MODE = true;
  */
 async function createSunoTask(
     panelId: string,
-    projectId: string,
+    episodeId: string,
     taskType: AsyncTaskType,
     externalId: string,
     metadata: Record<string, unknown>
 ): Promise<string> {
     const task = await prisma.asyncTask.create({
         data: {
-            projectId,
+            episodeId,
             panelId,
             type: taskType,
             externalId,
@@ -74,7 +74,7 @@ async function generateAudioAndCreateTasks(
         for (const result of results) {
             const taskId = await createSunoTask(
                 panel.id,
-                panel.projectId,
+                panel.episodeId,
                 taskType === 'BGM' ? AsyncTaskType.BGM_GENERATION : AsyncTaskType.SFX_GENERATION,
                 result.id,
                 metadata
@@ -107,7 +107,7 @@ async function generateAudioAndCreateTasks(
  * Generate BGM and SFX from a single panel's SoundDesignSpec
  */
 export async function generateFromSoundDesignSpec(
-    panel: Panel & { scene?: Scene | null; project: Project },
+    panel: Panel & { scene?: Scene | null; episode: Episode },
     soundDesignSpec: SoundDesignSpec | string | null | undefined,
     apiKey: string
 ): Promise<GenerationResult> {
@@ -117,7 +117,7 @@ export async function generateFromSoundDesignSpec(
     }
 
     const suno = new SunoAdapter(apiKey);
-    const projectStyle = extractProjectAudioStyle(panel.project as Project);
+    const projectStyle = extractEpisodeAudioStyle(panel.episode as Episode);
     const sceneMood = panel.scene?.mood || null;
     const tasks: GenerationTask[] = [];
 
@@ -198,10 +198,10 @@ function needsAudioGeneration(
 }
 
 /**
- * Generate BGM and SFX for all panels in a project
+ * Generate BGM and SFX for all panels in an episode
  */
-export async function generateBatchFromProject(
-    projectId: string,
+export async function generateBatchFromEpisode(
+    episodeId: string,
     apiKey: string,
     options?: {
         generateBGM?: boolean;
@@ -212,7 +212,7 @@ export async function generateBatchFromProject(
     const opts = { generateBGM: true, generateSFX: true, ...options };
 
     // Build query
-    const whereClause: Prisma.PanelWhereInput = { projectId };
+    const whereClause: Prisma.PanelWhereInput = { episodeId };
     if (opts.panelIds && opts.panelIds.length > 0) {
         whereClause.id = { in: opts.panelIds };
     }
@@ -226,7 +226,7 @@ export async function generateBatchFromProject(
                     mood: true,
                 },
             },
-            project: true,
+            episode: true,
         },
         orderBy: { order: 'asc' },
     });
@@ -243,7 +243,7 @@ export async function generateBatchFromProject(
         // Only generate if needed
         if (needsBGM || needsSFX) {
             const result = await generateFromSoundDesignSpec(
-                panel as Panel & { scene?: Scene | null; project: Project },
+                panel as Panel & { scene?: Scene | null; episode: Episode },
                 spec,
                 apiKey
             );

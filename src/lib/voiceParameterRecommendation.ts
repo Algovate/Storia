@@ -4,7 +4,7 @@
  * based on character attributes (gender, ageRange, profession, storyRole, personality)
  */
 
-import { Character, VoiceConfig } from '@/types/project';
+import { Character, VoiceConfig } from "@/types/episode";
 import { getVoiceNameForCharacter } from './voiceRecommendation';
 import { parseAIResponse, clamp, isValidEnum } from './ai/aiResponseParser';
 

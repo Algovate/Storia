@@ -12,7 +12,7 @@ import {
     generateWebtoonHtml,
 } from "@/lib/exportUtils";
 import { emitTaskUpdate, emitTaskComplete } from "@/lib/socket";
-import type { PanelData } from "@/types/project";
+import type { PanelData } from "@/types/episode";
 import { claimAsyncTask } from "@/lib/taskHandlers/taskClaim";
 
 interface ExportTaskMetadata {
@@ -55,7 +55,7 @@ export async function handleExportTask(task: AsyncTask) {
         });
         emitTaskComplete({
             taskId: task.id,
-            projectId: task.projectId,
+            episodeId: task.episodeId,
             panelId: null,
             status: AsyncTaskStatus.FAILED,
             error: errorMsg,
@@ -67,14 +67,14 @@ export async function handleExportTask(task: AsyncTask) {
     try {
         emitTaskUpdate({
             taskId: task.id,
-            projectId: task.projectId,
+            episodeId: task.episodeId,
             panelId: null,
             status: AsyncTaskStatus.RUNNING,
             progress: 10,
         });
 
-        const project = await prisma.project.findUnique({
-            where: { id: task.projectId },
+        const episode = await prisma.episode.findUnique({
+            where: { id: task.episodeId },
             include: {
                 story: true,
                 panels: {
@@ -97,16 +97,16 @@ export async function handleExportTask(task: AsyncTask) {
             },
         });
 
-        if (!project) {
-            throw new Error("Project not found");
+        if (!episode) {
+            throw new Error("Episode not found");
         }
 
-        if (project.panels.length === 0) {
+        if (episode.panels.length === 0) {
             throw new Error("No panels to export");
         }
 
         const exportsBaseDir = path.join(process.cwd(), "public", "exports");
-        const exportDir = path.join(exportsBaseDir, task.projectId);
+        const exportDir = path.join(exportsBaseDir, task.episodeId);
         if (!fs.existsSync(exportDir)) {
             fs.mkdirSync(exportDir, { recursive: true });
         }
@@ -115,52 +115,52 @@ export async function handleExportTask(task: AsyncTask) {
 
         emitTaskUpdate({
             taskId: task.id,
-            projectId: task.projectId,
+            episodeId: task.episodeId,
             panelId: null,
             status: AsyncTaskStatus.RUNNING,
             progress: 30,
         });
 
-        const panelUrls = project.panels
+        const panelUrls = episode.panels
             .map((p: { imageUrl?: string | null }) => p.imageUrl || null)
             .filter(Boolean) as string[];
 
-        const safeProjectName = sanitizeProjectName(project.name);
+        const safeEpisodeName = sanitizeProjectName(episode.name);
         let exportUrl: string;
         let filename: string;
 
         switch (format) {
             case "webtoon":
-                filename = `${safeProjectName}_webtoon.html`;
+                filename = `${safeEpisodeName}_webtoon.html`;
                 const htmlContent = generateWebtoonHtml(
-                    project.name,
+                    episode.name,
                     panelUrls,
-                    project.panels as PanelData[]
+                    episode.panels as PanelData[]
                 );
                 fs.writeFileSync(path.join(exportDir, filename), htmlContent);
-                exportUrl = `/exports/${task.projectId}/${filename}`;
+                exportUrl = `/exports/${task.episodeId}/${filename}`;
                 break;
 
             case "png":
-                filename = `${safeProjectName}_panels.zip`;
+                filename = `${safeEpisodeName}_panels.zip`;
                 const zipPath = path.join(exportDir, filename);
                 await createPanelsZip(
                     panelUrls,
                     zipPath,
-                    safeProjectName,
-                    project.panels as PanelData[],
+                    safeEpisodeName,
+                    episode.panels as PanelData[],
                     width,
                     height,
-                    task.projectId,
-                    { description: project.description || project.story?.rawText || "", thumbnailUrl: project.thumbnailUrl }
+                    task.episodeId,
+                    { description: episode.description || episode.story?.rawText || "", thumbnailUrl: episode.thumbnailUrl }
                 );
-                exportUrl = `/exports/${task.projectId}/${filename}`;
+                exportUrl = `/exports/${task.episodeId}/${filename}`;
                 break;
 
             case "audio-zip": {
-                filename = `${safeProjectName}_audio.zip`;
+                filename = `${safeEpisodeName}_audio.zip`;
                 const audioZipPath = path.join(exportDir, filename);
-                const audioPanels = project.panels
+                const audioPanels = episode.panels
                     .filter((p) => p.audioUrl)
                     .map((p) => ({ order: p.order, url: p.audioUrl as string }));
 
@@ -168,15 +168,15 @@ export async function handleExportTask(task: AsyncTask) {
                     throw new Error("没有可导出的音频文件");
                 }
 
-                await createAudioZip(audioPanels, audioZipPath, safeProjectName);
-                exportUrl = `/exports/${task.projectId}/${filename}`;
+                await createAudioZip(audioPanels, audioZipPath, safeEpisodeName);
+                exportUrl = `/exports/${task.episodeId}/${filename}`;
                 break;
             }
 
             case "video-zip": {
-                filename = `${safeProjectName}_videos.zip`;
+                filename = `${safeEpisodeName}_videos.zip`;
                 const videoZipPath = path.join(exportDir, filename);
-                const videoPanels = project.panels
+                const videoPanels = episode.panels
                     .filter((p) => p.videoUrl)
                     .map((p) => ({ order: p.order, url: p.videoUrl as string }));
 
@@ -184,21 +184,21 @@ export async function handleExportTask(task: AsyncTask) {
                     throw new Error("没有可导出的视频文件");
                 }
 
-                await createVideoZip(videoPanels, videoZipPath, safeProjectName);
-                exportUrl = `/exports/${task.projectId}/${filename}`;
+                await createVideoZip(videoPanels, videoZipPath, safeEpisodeName);
+                exportUrl = `/exports/${task.episodeId}/${filename}`;
                 break;
             }
 
             case "capcut":
-                filename = `${safeProjectName}_capcut_draft.zip`;
+                filename = `${safeEpisodeName}_capcut_draft.zip`;
                 const capcutZipPath = path.join(exportDir, filename);
                 await createCapCutZip(
                     capcutZipPath,
-                    safeProjectName,
-                    project.panels as PanelData[],
+                    safeEpisodeName,
+                    episode.panels as PanelData[],
                     { width, height, fps: 30 }
                 );
-                exportUrl = `/exports/${task.projectId}/${filename}`;
+                exportUrl = `/exports/${task.episodeId}/${filename}`;
                 break;
 
             default:
@@ -216,7 +216,7 @@ export async function handleExportTask(task: AsyncTask) {
 
         emitTaskComplete({
             taskId: task.id,
-            projectId: task.projectId,
+            episodeId: task.episodeId,
             panelId: null,
             status: AsyncTaskStatus.SUCCEEDED,
             progress: 100,
@@ -239,7 +239,7 @@ export async function handleExportTask(task: AsyncTask) {
 
         emitTaskComplete({
             taskId: task.id,
-            projectId: task.projectId,
+            episodeId: task.episodeId,
             panelId: null,
             status: AsyncTaskStatus.FAILED,
             error: errorMsg,

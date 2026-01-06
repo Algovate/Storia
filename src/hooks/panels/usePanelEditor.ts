@@ -1,5 +1,5 @@
 import { useState, useCallback, useRef, useEffect } from "react";
-import type { Panel } from "@/types/project";
+import type { Panel } from "@/types/episode";
 
 interface UsePanelEditorProps {
     projectId: string;
@@ -65,7 +65,7 @@ export function usePanelEditor({
         if (!selectedPanel) return;
         setSavingPanel(selectedPanel.id);
         try {
-            const res = await fetch(`/api/projects/${projectId}/panels/${selectedPanel.id}`, {
+            const res = await fetch(`/api/episodes/${projectId}/panels/${selectedPanel.id}`, {
                 method: "PATCH",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
@@ -96,7 +96,7 @@ export function usePanelEditor({
         if (!selectedPanel) return;
         setDeletingPanel(selectedPanel.id);
         try {
-            const res = await fetch(`/api/projects/${projectId}/panels/${selectedPanel.id}`, {
+            const res = await fetch(`/api/episodes/${projectId}/panels/${selectedPanel.id}`, {
                 method: "DELETE",
             });
             if (!res.ok) {
@@ -106,7 +106,7 @@ export function usePanelEditor({
             toastRef.current.success("分镜已删除");
 
             // Refresh project data
-            const projectRes = await fetch(`/api/projects/${projectId}`);
+            const projectRes = await fetch(`/api/episodes/${projectId}`);
             if (projectRes.ok) {
                 const projectData = await projectRes.json();
                 setProject(projectData);
@@ -135,7 +135,7 @@ export function usePanelEditor({
                 order: index,
             }));
 
-            const res = await fetch(`/api/projects/${projectId}/panels/reorder`, {
+            const res = await fetch(`/api/episodes/${projectId}/panels/reorder`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ panelOrders }),
@@ -164,7 +164,7 @@ export function usePanelEditor({
             const errorMessage = error instanceof Error ? error.message : "重新排序失败";
             toastRef.current.error(`重新排序失败: ${errorMessage}`);
             // Refresh to get correct order
-            const projectRes = await fetch(`/api/projects/${projectId}`);
+            const projectRes = await fetch(`/api/episodes/${projectId}`);
             if (projectRes.ok) {
                 const projectData = await projectRes.json();
                 setPanels(projectData.panels || []);
@@ -180,7 +180,7 @@ export function usePanelEditor({
             const nextPanel = panels.find(p => p.order === targetOrder);
             const sceneId = prevPanel?.sceneId || nextPanel?.sceneId;
 
-            const res = await fetch(`/api/projects/${projectId}/panels`, {
+            const res = await fetch(`/api/episodes/${projectId}/panels`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
@@ -198,7 +198,7 @@ export function usePanelEditor({
             toastRef.current.success("已创建新分镜");
 
             // Refresh all panels to get correct orders
-            const projectRes = await fetch(`/api/projects/${projectId}`);
+            const projectRes = await fetch(`/api/episodes/${projectId}`);
             if (projectRes.ok) {
                 const projectData = await projectRes.json();
                 setPanels(projectData.panels || []);

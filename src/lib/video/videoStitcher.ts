@@ -1,7 +1,7 @@
 import path from "path";
 import fs from "fs";
 import ffmpeg, { FfmpegCommand } from "fluent-ffmpeg";
-import { PanelData, ProjectBGMConfig } from "@/types/project";
+import { PanelData, EpisodeBGMConfig } from "@/types/episode";
 import { generateMixedAudioTrack, ProjectBGMOptions } from "@/lib/audio/audioMixer";
 import prisma from "@/lib/db";
 import {
@@ -36,8 +36,8 @@ const AUDIO_CODEC_OPTIONS = [
 /**
  * Fetch project BGM configuration from database
  */
-async function fetchProjectBGMConfig(projectId: string): Promise<ProjectBGMOptions | undefined> {
-    const project = await prisma.project.findUnique({
+async function fetchEpisodeBGMConfig(projectId: string): Promise<ProjectBGMOptions | undefined> {
+    const project = await prisma.episode.findUnique({
         where: { id: projectId },
         select: { bgmConfig: true },
     });
@@ -45,7 +45,7 @@ async function fetchProjectBGMConfig(projectId: string): Promise<ProjectBGMOptio
     if (!project?.bgmConfig) return undefined;
 
     try {
-        const bgmConfig = JSON.parse(project.bgmConfig) as ProjectBGMConfig;
+        const bgmConfig = JSON.parse(project.bgmConfig) as EpisodeBGMConfig;
 
         if (!bgmConfig.enabled || !bgmConfig.trackId) return undefined;
 
@@ -340,7 +340,7 @@ export async function stitchVideo(
     let mixedAudioPath: string | null = null;
     if (projectId && panels) {
         try {
-            const projectBGM = await fetchProjectBGMConfig(projectId);
+            const projectBGM = await fetchEpisodeBGMConfig(projectId);
             mixedAudioPath = await generateMixedAudioTrack(panels, projectId, workDir, projectBGM);
         } catch (e) {
             console.error("[Stitch] Global mixing failed, falling back to concat:", e);

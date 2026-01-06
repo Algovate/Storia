@@ -1,0 +1,124 @@
+/**
+ * AI Analysis - Main entry point for Video Director
+ * 
+ * This module orchestrates video analysis by coordinating:
+ * - Panel analysis (panelAnalyzer.ts)
+ * - Prompt building (promptBuilder.ts)
+ * - Config mapping (configMapper.ts)
+ */
+
+import { getGeminiClient, MODEL_CONFIG, buildContentArray } from "@/lib/geminiConfig";
+import type { PanelAnalysisInput, VideoDirectorConfig } from "./types";
+import { buildVideoDirectorConfig } from "@/lib/ai/configBuilder";
+import { parseAIBatchConfigs } from "@/lib/ai/videoConfigBuilder";
+import { getAnalysisConfig } from "@/lib/config/server";
+
+// Import from split modules
+import { analyzePanel, analyzePanelBatch } from "./panelAnalyzer";
+import { buildAnalysisPrompt } from "./promptBuilder";
+import { loadPanelDataForAnalysis, createDefaultConfig } from "./configMapper";
+
+// Re-export for external consumers
+export { analyzePanel, analyzePanelBatch } from "./panelAnalyzer";
+export { buildAnalysisPrompt, buildDurationContext, buildPanelPromptSection } from "./promptBuilder";
+export { loadPanelDataForAnalysis, createDefaultConfig } from "./configMapper";
+export { parseAIBatchConfigs } from "@/lib/ai/videoConfigBuilder";
+
+/**
+ * Call AI model to generate video configurations
+ */
+export async function callVideoAnalysisAI(prompt: string): Promise<string> {
+    const client = getGeminiClient();
+    const contents = buildContentArray(prompt);
+
+    const response = await client.models.generateContent({
+        model: MODEL_CONFIG.videoAnalysis,
+        contents,
+        config: {
+            temperature: 0.3,
+            responseMimeType: "application/json"
+        }
+    });
+
+    return response.text || "";
+}
+
+/**
+ * Perform batch analysis on prepared panel data
+ */
+export async function performBatchAnalysis(
+    panelsData: PanelAnalysisInput[],
+    scope: "audio" | "video" | "all",
+    episodeId: string,
+    targetDuration: number = 180,
+    durationBudgetByPanelId?: Record<string, number>
+): Promise<VideoDirectorConfig[]> {
+    const analysisResults = await analyzePanelBatch(panelsData, scope, episodeId);
+    const analysisConfig = getAnalysisConfig().ai_analysis;
+    const bufferSeconds = analysisConfig.duration_budget?.buffer_seconds ?? 2;
+
+    // Generate prompt with project target duration context
+    const prompt = buildAnalysisPrompt(
+        analysisResults,
+        targetDuration,
+        durationBudgetByPanelId,
+        bufferSeconds
+    );
+
+    // Call AI
+    try {
+        const aiResponseText = await callVideoAnalysisAI(prompt);
+        const batchConfigs = parseAIBatchConfigs(aiResponseText);
+
+        const configs: VideoDirectorConfig[] = [];
+
+        if (batchConfigs.length > 0) {
+            for (const config of batchConfigs) {
+                const analysisResult = analysisResults.find(r => r.panel.order === config.order);
+                if (!analysisResult) continue;
+
+                const { panel, visualVideoResult, visualAudioResult, dialogueAnalysisResult, visualEnrichment } = analysisResult;
+
+                // Build final config using config builder
+                const finalConfig = buildVideoDirectorConfig(
+                    panel,
+                    config,
+                    scope,
+                    visualVideoResult,
+                    visualAudioResult,
+                    dialogueAnalysisResult,
+                    visualEnrichment || null
+                );
+
+                if ((scope === "all" || scope === "video") && durationBudgetByPanelId) {
+                    const budgetDuration = durationBudgetByPanelId[panel.id];
+                    if (budgetDuration !== undefined) {
+                        finalConfig.duration = budgetDuration;
+                    }
+                }
+
+                configs.push(finalConfig);
+            }
+        } else {
+            // Fill with defaults if AI provided no structured output
+            for (const { panel } of analysisResults) {
+                const defaultConfig = createDefaultConfig(panel, scope, "默认配置（AI分析失败）");
+                if ((scope === "all" || scope === "video") && durationBudgetByPanelId) {
+                    const budgetDuration = durationBudgetByPanelId[panel.id];
+                    if (budgetDuration !== undefined) {
+                        defaultConfig.duration = budgetDuration;
+                    }
+                }
+                configs.push(defaultConfig);
+            }
+        }
+
+        return configs;
+    } catch (error) {
+        console.error("AI Analysis Batch Error:", error);
+        // Fill with defaults on error
+        return analysisResults.map(({ panel }) =>
+            createDefaultConfig(panel, scope, "默认配置（处理错误）")
+        );
+    }
+}

@@ -29,7 +29,7 @@ type SfxStatusEntry = EnhancedSoundEffect & {
 async function fetchActiveTasks(): Promise<AsyncTask[]> {
     return prisma.asyncTask.findMany({
         where: {
-            projectId: LIBRARY_PROJECT_ID,
+            episodeId: LIBRARY_PROJECT_ID,
             status: { in: ["PENDING", "RUNNING"] },
             type: AsyncTaskType.SFX_GENERATION
         }
@@ -48,7 +48,7 @@ async function pollTasksForUpdates(tasks: AsyncTask[]): Promise<void> {
             type: task.type,
             externalId: task.externalId,
             panelId: task.panelId,
-            projectId: task.projectId,
+            episodeId: task.episodeId,
             status: task.status,
             metadata: task.metadata
         }, LIBRARY_PROJECT_ID)

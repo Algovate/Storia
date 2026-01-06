@@ -30,7 +30,7 @@ export async function POST(
             where: { id: characterId },
             include: {
                 referenceImage: true,
-                project: { select: { seriesId: true } }
+                episode: { select: { seriesId: true } }
             },
         });
 
@@ -39,8 +39,8 @@ export async function POST(
         }
 
         // Verify the character's project belongs to this series
-        if (projectCharacter.project.seriesId !== seriesId) {
-            return errorResponse("Character does not belong to a project in this series", 400);
+        if (projectCharacter.episode.seriesId !== seriesId) {
+            return errorResponse("Character does not belong to an episode in this series", 400);
         }
 
         // Check if a series character with this name already exists

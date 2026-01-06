@@ -1,0 +1,131 @@
+import { NextRequest } from "next/server";
+import prisma from "@/lib/db";
+import { transformCharacter } from "@/lib/characterUtils";
+import { handleApiError, successResponse, getRouteParams, notFoundResponse } from "@/lib/apiUtils";
+import { analyzeCharacter } from "@/lib/gemini";
+import { recommendVoicesBatch, VoiceRecommendParams } from "@/lib/voiceRecommender";
+import { voiceIdToVoiceConfig } from "@/lib/characterUtils";
+
+// POST /api/episodes/[id]/characters - Create a new character with AI extraction
+export async function POST(
+    request: NextRequest,
+    { params }: { params: Promise<{ id: string }> }
+) {
+    try {
+        const { id: episodeId } = await getRouteParams(params);
+        const body = await request.json();
+        const { name: characterName } = body;
+
+        if (!characterName || typeof characterName !== "string" || !characterName.trim()) {
+            return successResponse({ error: "请输入角色名称" }, 400);
+        }
+
+        const trimmedName = characterName.trim();
+
+        // Fetch project and story text
+        const project = await prisma.episode.findUnique({
+            where: { id: episodeId },
+            include: { story: true },
+        });
+
+        if (!project) {
+            return notFoundResponse("Episode");
+        }
+
+        let characterData = {
+            name: trimmedName,
+            description: "",
+            appearance: "",
+            clothing: "",
+            colors: "",
+            gender: "unknown" as string | null,
+            ageRange: "unknown" as string | null,
+            profession: null as string | null,
+            storyRole: "SUPPORTING" as string | null,
+            personality: null as string | null,
+        };
+
+        // If story exists, use AI to extract character details
+        if (project.story?.rawText) {
+            try {
+                console.log(`[Character Create] Analyzing character "${trimmedName}" from story...`);
+                const extracted = await analyzeCharacter(project.story.rawText, trimmedName);
+                characterData = {
+                    name: extracted.name || trimmedName,
+                    description: extracted.description || "",
+                    appearance: extracted.appearance || "",
+                    clothing: extracted.clothing || "",
+                    colors: extracted.colors || "",
+                    gender: extracted.gender || "unknown",
+                    ageRange: extracted.ageRange || "unknown",
+                    profession: extracted.profession,
+                    storyRole: extracted.storyRole || "SUPPORTING",
+                    personality: extracted.personality,
+                };
+                console.log(`[Character Create] Extracted character details:`, characterData);
+            } catch (err) {
+                console.error(`[Character Create] AI extraction failed, using defaults:`, err);
+            }
+        }
+
+        // Create character in database
+        const character = await prisma.character.create({
+            data: {
+                episodeId,
+                name: characterData.name,
+                description: characterData.description,
+                gender: characterData.gender,
+                ageRange: characterData.ageRange,
+                storyRole: characterData.storyRole,
+                isMain: false,
+                appearance: characterData.appearance,
+                clothing: characterData.clothing,
+                colors: characterData.colors,
+                personality: characterData.personality,
+                profession: characterData.profession,
+            },
+            include: {
+                referenceImage: true,
+            },
+        });
+
+        // Auto-configure voice
+        try {
+            const voiceParams: VoiceRecommendParams[] = [{
+                name: character.name,
+                gender: character.gender,
+                ageRange: character.ageRange,
+                personality: character.personality,
+                description: `${character.appearance} ${character.clothing}`,
+                role: character.storyRole,
+            }];
+
+            const voiceRecommendations = await recommendVoicesBatch(voiceParams);
+            const voice = voiceRecommendations[character.name];
+
+            if (voice) {
+                const voiceConfig = voiceIdToVoiceConfig(voice.voiceId);
+                await prisma.character.update({
+                    where: { id: character.id },
+                    data: {
+                        voiceId: voice.voiceId,
+                        voiceConfig: JSON.stringify(voiceConfig),
+                    },
+                });
+                console.log(`[Character Create] Voice: ${character.name} → ${voice.voiceName} (${voice.reason})`);
+            }
+        } catch (err) {
+            console.error(`[Character Create] Voice recommendation failed:`, err);
+        }
+
+        // Fetch updated character
+        const updatedCharacter = await prisma.character.findUnique({
+            where: { id: character.id },
+            include: { referenceImage: true },
+        });
+
+        return successResponse(transformCharacter(updatedCharacter!));
+    } catch (error) {
+        return handleApiError(error, "create character");
+    }
+}

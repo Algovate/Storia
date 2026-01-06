@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useCallback } from "react";
-import { SoundEffectTrigger } from "@/types/project";
+import { SoundEffectTrigger } from "@/types/episode";
 import { EnhancedSoundEffect } from "@/lib/audio/sfxCategories";
 import { getEnhancedSfxById, getEnhancedDefaultSFXByType } from "@/lib/audio/sfxLibrary";
 import { getDefaultSFXByType } from "@/lib/musicLibrary";

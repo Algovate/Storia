@@ -1,15 +1,15 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useToast } from "@/components/ui";
-import type { Project } from "@/types/project";
+import type { Episode } from "@/types/episode";
 
-interface UseProjectOptions {
-    projectId: string;
-    onDataLoaded?: (data: Project) => void;
+interface UseEpisodeOptions {
+    episodeId: string;
+    onDataLoaded?: (data: Episode) => void;
 }
 
-export function useProject({ projectId, onDataLoaded }: UseProjectOptions) {
+export function useEpisode({ episodeId, onDataLoaded }: UseEpisodeOptions) {
     const toast = useToast();
-    const [project, setProject] = useState<Project | null>(null);
+    const [episode, setEpisode] = useState<Episode | null>(null);
     const [isLoading, setIsLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const onDataLoadedRef = useRef(onDataLoaded);
@@ -24,43 +24,43 @@ export function useProject({ projectId, onDataLoaded }: UseProjectOptions) {
         toastRef.current = toast;
     }, [toast]);
 
-    const refreshProject = useCallback(async (): Promise<Project | null> => {
+    const refreshEpisode = useCallback(async (): Promise<Episode | null> => {
         try {
-            const res = await fetch(`/api/projects/${projectId}`);
-            if (!res.ok) throw new Error("Failed to fetch project");
+            const res = await fetch(`/api/episodes/${episodeId}`);
+            if (!res.ok) throw new Error("Failed to fetch episode");
             const data = await res.json();
-            setProject(data);
+            setEpisode(data);
             setError(null);
             onDataLoadedRef.current?.(data);
             return data;
         } catch (err) {
-            const errorMessage = err instanceof Error ? err.message : "加载项目失败";
+            const errorMessage = err instanceof Error ? err.message : "加载剧集失败";
             setError(errorMessage);
             toastRef.current.error(errorMessage);
             return null;
         }
-    }, [projectId]);
+    }, [episodeId]);
 
     useEffect(() => {
-        if (!projectId) return;
+        if (!episodeId) return;
 
         let cancelled = false;
 
-        async function fetchProject() {
+        async function fetchEpisode() {
             setIsLoading(true);
             try {
-                const res = await fetch(`/api/projects/${projectId}`);
-                if (!res.ok) throw new Error("Failed to fetch project");
+                const res = await fetch(`/api/episodes/${episodeId}`);
+                if (!res.ok) throw new Error("Failed to fetch episode");
                 const data = await res.json();
                 if (!cancelled) {
-                    setProject(data);
+                    setEpisode(data);
                     setError(null);
                     setIsLoading(false);
                     onDataLoadedRef.current?.(data);
                 }
             } catch (err) {
                 if (!cancelled) {
-                    const errorMessage = err instanceof Error ? err.message : "加载项目失败";
+                    const errorMessage = err instanceof Error ? err.message : "加载剧集失败";
                     setError(errorMessage);
                     setIsLoading(false);
                     toastRef.current.error(errorMessage);
@@ -68,17 +68,20 @@ export function useProject({ projectId, onDataLoaded }: UseProjectOptions) {
             }
         }
 
-        fetchProject();
+        fetchEpisode();
 
         return () => {
             cancelled = true;
         };
-    }, [projectId]);
+    }, [episodeId]);
 
     return {
-        project,
+        episode,
         isLoading,
         error,
-        refreshProject,
+        refreshEpisode,
     };
 }
+
+// Legacy export for backward compatibility
+export const useProject = useEpisode;

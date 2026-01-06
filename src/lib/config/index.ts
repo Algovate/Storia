@@ -48,7 +48,7 @@ export {
     DEFAULT_SUBTITLE_OUT_BUFFER,
     MIN_SUBTITLE_DURATION,
     calculatePanelTimeline,
-    calculateProjectTimeline,
+    calculateEpisodeTimeline,
     getTotalDuration,
     validateSubtitleTiming,
     formatTime,

@@ -11,7 +11,7 @@ export default function LibraryLayout({
     return (
         <div className="flex min-h-screen flex-col bg-background">
             <Header
-                projectName="素材库"
+                episodeName="素材库"
                 navItems={[{ label: "音效库", href: "/library/sfx" }]}
                 rightContent={
                     <Link href="/">

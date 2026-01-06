@@ -4,7 +4,7 @@ import type { Prisma } from "@prisma/client";
 import prisma from "@/lib/db";
 import { generateSpeechWithDuration } from "@/lib/audio";
 import { validateSpeakableText, sanitizeTextForTTS } from "@/lib/ttsUtils";
-import { VoiceConfig } from "@/types/project";
+import { VoiceConfig } from "@/types/episode";
 import { transformCharacter } from "@/lib/characterUtils";
 import {
     parseSoundDesignSpec,
@@ -15,10 +15,10 @@ import { recommendNarrationVoiceConfig } from "@/lib/narrationRecommendation";
 import { getTTSAdapter, type TTSEngine, VOLCENGINE_VOICES, DEFAULT_VOLCENGINE_VOICE } from "@/lib/ttsAdapters";
 import { isValidVoiceId } from "@/lib/voiceUtils";
 
-type PanelWithProject = Prisma.PanelGetPayload<{
+type PanelWithEpisode = Prisma.PanelGetPayload<{
     include: {
         scene: { select: { mood: true } };
-        project: {
+        episode: {
             include: {
                 characters: { include: { referenceImage: true } };
             };
@@ -102,7 +102,7 @@ function determineIsNarration(
 }
 
 export async function generatePanelSpeech(
-    panel: PanelWithProject,
+    panel: PanelWithEpisode,
     options: GenerateSpeechOptions
 ): Promise<GenerateSpeechResult> {
     const textToSpeak = options.text || panel.dialogue || panel.narration;
@@ -110,7 +110,7 @@ export async function generatePanelSpeech(
         panel.dialogue,
         panel.narration,
         textToSpeak,
-        panel.project.characters
+        panel.episode.characters
     );
 
     const validation = validateSpeakableText(textToSpeak);
@@ -125,27 +125,27 @@ export async function generatePanelSpeech(
     let selectedVoiceConfig: VoiceConfig;
     let emotion: string | null;
 
-    const projectWithNarrator = panel.project as typeof panel.project & { narratorVoiceConfig?: string | null };
+    const episodeWithNarrator = panel.episode as typeof panel.episode & { narratorVoiceConfig?: string | null };
 
     if (isNarration) {
-        let projectNarratorConfig: VoiceConfig | null = null;
-        if (projectWithNarrator.narratorVoiceConfig) {
+        let episodeNarratorConfig: VoiceConfig | null = null;
+        if (episodeWithNarrator.narratorVoiceConfig) {
             try {
-                projectNarratorConfig = JSON.parse(projectWithNarrator.narratorVoiceConfig);
+                episodeNarratorConfig = JSON.parse(episodeWithNarrator.narratorVoiceConfig);
             } catch {
-                console.warn("Failed to parse project narratorVoiceConfig");
+                console.warn("Failed to parse episode narratorVoiceConfig");
             }
         }
 
-        if (projectNarratorConfig) {
-            selectedVoiceConfig = projectNarratorConfig;
+        if (episodeNarratorConfig) {
+            selectedVoiceConfig = episodeNarratorConfig;
             emotion = null;
         } else if (soundDesignSpec?.narration?.voiceConfig) {
             selectedVoiceConfig = soundDesignSpec.narration.voiceConfig;
             emotion = soundDesignSpec.narration.emotionOverride || null;
         } else {
-            const styleDetail = panel.project.styleDetail || null;
-            const stylePreset = panel.project.stylePreset || null;
+            const styleDetail = panel.episode.styleDetail || null;
+            const stylePreset = panel.episode.stylePreset || null;
             selectedVoiceConfig = recommendNarrationVoiceConfig(
                 styleDetail,
                 stylePreset,
@@ -159,21 +159,21 @@ export async function generatePanelSpeech(
             options.voiceId,
             panel.emotion,
             textToSpeak,
-            panel.project.characters
+            panel.episode.characters
         );
         selectedVoiceConfig = voiceConfigResult.voiceConfig;
         emotion = voiceConfigResult.emotion;
     }
 
     const character = !isNarration
-        ? findCharacterForPanel(soundDesignSpec, textToSpeak, panel.project.characters)
+        ? findCharacterForPanel(soundDesignSpec, textToSpeak, panel.episode.characters)
         : null;
 
     const sceneMood = panel.scene?.mood || null;
 
     const filename = `audio_${panel.id}_${Date.now()}.mp3`;
-    const outputDir = path.join("public", "audio", panel.projectId);
-    const transformedCharacters = panel.project.characters.map(transformCharacter);
+    const outputDir = path.join("public", "audio", panel.episodeId);
+    const transformedCharacters = panel.episode.characters.map(transformCharacter);
 
     if (!isValidVoiceId(selectedVoiceConfig.voiceId)) {
         console.warn(`Invalid voice ID: ${selectedVoiceConfig.voiceId}, defaulting to Puck`);
@@ -181,7 +181,7 @@ export async function generatePanelSpeech(
     }
 
     const ttsEngine: TTSEngine = options.ttsEngineOverride
-        || (panel.project.ttsModel as TTSEngine)
+        || (panel.episode.ttsModel as TTSEngine)
         || "volcengine";
 
     let audioUrl: string;

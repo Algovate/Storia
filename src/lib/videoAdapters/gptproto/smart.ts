@@ -10,8 +10,7 @@ import {
     GptprotoAdapterConfig,
     ModelVariant,
     SmartSelectionContext,
-    SmartFormatResult,
-    ApiFormat
+    SmartFormatResult
 } from './types';
 import { DURATION_CONFIG } from './config';
 import { snapToNearest, toPublicUrl, isPublicUrl } from './utils';
@@ -202,7 +201,7 @@ export function createSmartGptprotoAdapter(modelVariant: ModelVariant): VideoAda
             }
         },
 
-        getCapabilities(_modelName?: string): AdapterCapabilities {
+        getCapabilities(): AdapterCapabilities {
             // Return combined capabilities (union of all formats)
             const officialCaps = getVideoModelCapabilities(`gptproto-sora-2${modelVariant === 'sora-2-pro' ? '-pro' : ''}`);
             const reverseCaps = getVideoModelCapabilities(`gptproto-sora-2${modelVariant === 'sora-2-pro' ? '-pro' : ''}-reverse`);

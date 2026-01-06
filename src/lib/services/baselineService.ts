@@ -71,7 +71,7 @@ export class BaselineService {
      * Priority: project value > series value > null
      */
     static async getEffectiveBaseline(projectId: string): Promise<EffectiveBaseline | null> {
-        const project = await prisma.project.findUnique({
+        const project = await prisma.episode.findUnique({
             where: { id: projectId },
             include: { series: true },
         });

@@ -10,37 +10,37 @@ export class StoryService {
      * Save parsed story data to the database
      */
     static async saveParsedStory(
-        projectId: string,
+        episodeId: string,
         rawText: string,
         parsedData: ParsedStoryData,
         narrationPreference: "auto" | "low" | "none" = "auto"
     ) {
-        const project = await prisma.project.findUnique({
-            where: { id: projectId },
+        const project = await prisma.episode.findUnique({
+            where: { id: episodeId },
             select: { seriesId: true },
         });
         const seriesCharacterMap = await SeriesService.getSeriesCharacterMap(project?.seriesId);
         const seriesLocationMap = await SeriesService.getSeriesLocationMap(project?.seriesId);
         const existingCharacters = await prisma.character.findMany({
-            where: { projectId },
+            where: { episodeId },
         });
 
         // Use a transaction to ensure all-or-nothing data persistance
         // Note: autoConfigureVoices stays outside because it involves external AI calls
         const { story, characters: savedCharacters, sceneCount, panelCount } = await prisma.$transaction(async (tx) => {
             // 1. Clear existing data
-            await tx.story.deleteMany({ where: { projectId } });
-            await tx.panel.deleteMany({ where: { projectId } });
+            await tx.story.deleteMany({ where: { episodeId } });
+            await tx.panel.deleteMany({ where: { episodeId } });
 
             // 2. Create story
             const story = await tx.story.create({
-                data: { projectId, rawText },
+                data: { episodeId, rawText },
             });
 
             // 3. Create characters
             const savedCharacters = await this.createCharacters(
                 tx,
-                projectId,
+                episodeId,
                 parsedData.characters,
                 seriesCharacterMap,
                 existingCharacters
@@ -50,15 +50,15 @@ export class StoryService {
             const { sceneCount, panelCount } = await this.createScenesAndPanels(
                 tx,
                 story.id,
-                projectId,
+                episodeId,
                 parsedData.scenes,
                 seriesLocationMap,
                 narrationPreference
             );
 
             // 5. Update project status
-            await tx.project.update({
-                where: { id: projectId },
+            await tx.episode.update({
+                where: { id: episodeId },
                 data: { status: "STORY_READY" },
             });
 
@@ -66,7 +66,7 @@ export class StoryService {
         });
 
         // Auto-configure voices (post-transaction)
-        await this.autoConfigureVoices(projectId, savedCharacters, parsedData.characters);
+        await this.autoConfigureVoices(episodeId, savedCharacters, parsedData.characters);
 
         // Fetch complete data to return
         const completeStory = await prisma.story.findUnique({
@@ -83,7 +83,7 @@ export class StoryService {
 
         // Re-fetch characters to get the updated voice configs
         const updatedCharacters = await prisma.character.findMany({
-            where: { projectId },
+            where: { episodeId },
             include: { referenceImage: true },
         });
 
@@ -119,7 +119,7 @@ export class StoryService {
 
     private static async createCharacters(
         tx: Prisma.TransactionClient,
-        projectId: string,
+        episodeId: string,
         characters: ParsedCharacter[],
         seriesCharacterMap: Map<string, SeriesCharacter>,
         existingCharacters: Character[]
@@ -145,7 +145,7 @@ export class StoryService {
                         : (char.colors || existing?.colors || seriesCharacter?.colors || "");
 
                 const data = {
-                    projectId,
+                    episodeId,
                     name: char.name,
                     description: char.description || existing?.description || seriesCharacter?.description || null,
                     appearance: char.appearance || existing?.appearance || seriesCharacter?.appearance || "",
@@ -190,7 +190,7 @@ export class StoryService {
     private static async createScenesAndPanels(
         tx: Prisma.TransactionClient,
         storyId: string,
-        projectId: string,
+        episodeId: string,
         scenes: ParsedScene[],
         seriesLocationMap: Map<string, SeriesLocation>,
         narrationPreference: "auto" | "low" | "none"
@@ -235,7 +235,7 @@ export class StoryService {
 
                 await tx.panel.create({
                     data: {
-                        projectId,
+                        episodeId,
                         sceneId: scene.id,
                         order: panelOrder++,
                         action: panelData.action,
@@ -280,7 +280,7 @@ export class StoryService {
      * Auto-configure voices for characters
      */
     private static async autoConfigureVoices(
-        projectId: string,
+        episodeId: string,
         dbCharacters: Character[],
         parsedCharacters: ParsedCharacter[]
     ) {

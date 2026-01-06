@@ -2,13 +2,13 @@ import prisma from "@/lib/db";
 import { AsyncTaskStatus } from "@prisma/client";
 import { applyAudioDirectorPlanToPanels } from "@/lib/audioDirectorPlan";
 import { claimAsyncTask } from "@/lib/taskHandlers/taskClaim";
-import type { SoundDesignSpec } from "@/types/project";
+import type { SoundDesignSpec } from "@/types/episode";
 import type { AudioDirectorPlan } from "@/types/audioDirectorPlan";
 import { emitTaskComplete, emitTaskUpdate } from "@/lib/socket";
 
 export async function handleAudioDirectorApplyTask(task: {
     id: string;
-    projectId: string;
+    episodeId: string;
     status: string;
     metadata: string | null;
     updatedAt?: Date;
@@ -26,8 +26,8 @@ export async function handleAudioDirectorApplyTask(task: {
         const lastProcessedIndex = metadata.lastProcessedIndex ?? 0;
         const previousUpdatedCount = metadata.updatedCount ?? 0;
 
-        const project = await prisma.project.findUnique({
-            where: { id: task.projectId },
+        const project = await prisma.episode.findUnique({
+            where: { id: task.episodeId },
             select: {
                 audioDirectorPlan: true,
                 panels: {
@@ -92,7 +92,7 @@ export async function handleAudioDirectorApplyTask(task: {
             });
 
             emitTaskComplete({
-                projectId: task.projectId,
+                episodeId: task.episodeId,
                 taskId: task.id,
                 status: AsyncTaskStatus.SUCCEEDED,
                 progress: 100,
@@ -137,7 +137,7 @@ export async function handleAudioDirectorApplyTask(task: {
 
         if (isComplete) {
             emitTaskComplete({
-                projectId: task.projectId,
+                episodeId: task.episodeId,
                 taskId: task.id,
                 status: AsyncTaskStatus.SUCCEEDED,
                 progress: 100,
@@ -146,7 +146,7 @@ export async function handleAudioDirectorApplyTask(task: {
         }
 
         emitTaskUpdate({
-            projectId: task.projectId,
+            episodeId: task.episodeId,
             taskId: task.id,
             status: AsyncTaskStatus.RUNNING,
             progress,
@@ -166,7 +166,7 @@ export async function handleAudioDirectorApplyTask(task: {
         });
 
         emitTaskComplete({
-            projectId: task.projectId,
+            episodeId: task.episodeId,
             taskId: task.id,
             status: AsyncTaskStatus.FAILED,
             progress: 100,

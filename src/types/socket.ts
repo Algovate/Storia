@@ -12,18 +12,18 @@ export enum SocketEventType {
     TASK_UPDATE = "task:update",
     TASK_COMPLETE = "task:complete",
 
-    // Project-level events
-    PROJECT_UPDATE = "project:update",
+    // Episode-level events
+    EPISODE_UPDATE = "episode:update",
 
     // Connection events
-    JOIN_PROJECT = "join:project",
-    LEAVE_PROJECT = "leave:project",
+    JOIN_EPISODE = "join:episode",
+    LEAVE_EPISODE = "leave:episode",
 }
 
 // Panel update payload
 export interface PanelUpdatePayload {
     panelId: string;
-    projectId: string;
+    episodeId: string;
     status: string;
     imageUrl?: string | null;
     endImageUrl?: string | null;
@@ -35,7 +35,7 @@ export interface PanelUpdatePayload {
 
 // Batch progress payload
 export interface BatchProgressPayload {
-    projectId: string;
+    episodeId: string;
     current: number;
     total: number;
     type: "image" | "audio" | "video";
@@ -45,7 +45,7 @@ export interface BatchProgressPayload {
 // Task update payload
 export interface TaskUpdatePayload {
     taskId: string;
-    projectId: string;
+    episodeId: string;
     panelId?: string | null;
     status: string;
     progress?: number;
@@ -54,9 +54,9 @@ export interface TaskUpdatePayload {
     metadata?: unknown;
 }
 
-// Project update payload
-export interface ProjectUpdatePayload {
-    projectId: string;
+// Episode update payload
+export interface EpisodeUpdatePayload {
+    episodeId: string;
     status?: string;
     panelCount?: number;
     generatedCount?: number;
@@ -67,7 +67,7 @@ export type SocketPayload =
     | PanelUpdatePayload
     | BatchProgressPayload
     | TaskUpdatePayload
-    | ProjectUpdatePayload;
+    | EpisodeUpdatePayload;
 
 // Server-to-client events
 export interface ServerToClientEvents {
@@ -75,16 +75,16 @@ export interface ServerToClientEvents {
     [SocketEventType.PANEL_BATCH_PROGRESS]: (payload: BatchProgressPayload) => void;
     [SocketEventType.TASK_UPDATE]: (payload: TaskUpdatePayload) => void;
     [SocketEventType.TASK_COMPLETE]: (payload: TaskUpdatePayload) => void;
-    [SocketEventType.PROJECT_UPDATE]: (payload: ProjectUpdatePayload) => void;
+    [SocketEventType.EPISODE_UPDATE]: (payload: EpisodeUpdatePayload) => void;
 }
 
 // Client-to-server events
 export interface ClientToServerEvents {
-    [SocketEventType.JOIN_PROJECT]: (projectId: string) => void;
-    [SocketEventType.LEAVE_PROJECT]: (projectId: string) => void;
+    [SocketEventType.JOIN_EPISODE]: (episodeId: string) => void;
+    [SocketEventType.LEAVE_EPISODE]: (episodeId: string) => void;
 }
 
 // Socket data interface
 export interface SocketData {
-    projectId?: string;
+    episodeId?: string;
 }

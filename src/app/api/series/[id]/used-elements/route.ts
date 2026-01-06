@@ -43,7 +43,7 @@ export async function GET(
 
         // Parse JSON fields and enrich with project info
         const projectIds = [...new Set(elements.map(e => e.firstUsedIn))];
-        const projects = await prisma.project.findMany({
+        const projects = await prisma.episode.findMany({
             where: { id: { in: projectIds } },
             select: { id: true, name: true, episodeNumber: true },
         });

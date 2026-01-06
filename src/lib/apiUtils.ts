@@ -37,7 +37,7 @@ export function noContentResponse() {
 /**
  * Handle API errors consistently
  * @param error - The caught error
- * @param context - Context string for logging (e.g., "fetch project")
+ * @param context - Context string for logging (e.g., "fetch episode")
  * @returns NextResponse with appropriate error message and status
  */
 export function handleApiError(error: unknown, context: string): NextResponse {
@@ -63,11 +63,19 @@ export function handleApiError(error: unknown, context: string): NextResponse {
 // ============================================================================
 
 /**
- * Extract project ID from route params
+ * Extract episode ID from route params
  */
-export async function getProjectId(params: Promise<{ id: string }>): Promise<string> {
+export async function getEpisodeId(params: Promise<{ id: string }>): Promise<string> {
     const { id } = await params;
     return id;
+}
+
+/**
+ * @deprecated Use getEpisodeId instead
+ * Extract project ID from route params (legacy compatibility)
+ */
+export async function getProjectId(params: Promise<{ id: string }>): Promise<string> {
+    return getEpisodeId(params);
 }
 
 /**

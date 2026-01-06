@@ -37,7 +37,7 @@ function parseTaskMetadata(metadata?: string | null): {
 
 export async function handleAudioTaskExecution(task: {
     id: string;
-    projectId: string;
+    episodeId: string;
     panelId: string | null;
     metadata: string | null;
     externalId: string | null;
@@ -64,7 +64,7 @@ export async function handleAudioTaskExecution(task: {
     }
 
     emitTaskUpdate({
-        projectId: task.projectId,
+        episodeId: task.episodeId,
         taskId: task.id,
         panelId: task.panelId,
         status: AsyncTaskStatus.RUNNING,
@@ -78,7 +78,7 @@ export async function handleAudioTaskExecution(task: {
             where: { id: task.panelId },
             include: {
                 scene: true,
-                project: {
+                episode: {
                     include: {
                         characters: { include: { referenceImage: true } }
                     }
@@ -151,7 +151,7 @@ export async function handleAudioTaskExecution(task: {
         });
 
         emitTaskUpdate({
-            projectId: task.projectId,
+            episodeId: task.episodeId,
             taskId: task.id,
             panelId: task.panelId,
             status: AsyncTaskStatus.SUCCEEDED,
@@ -161,7 +161,7 @@ export async function handleAudioTaskExecution(task: {
 
         if (batchId && batchTotal > 0) {
             await updateBatchProgress(
-                task.projectId,
+                task.episodeId,
                 batchId,
                 AsyncTaskType.AUDIO_GENERATION,
                 batchTotal,
@@ -183,7 +183,7 @@ export async function handleAudioTaskExecution(task: {
         }).catch(console.error);
 
         emitTaskUpdate({
-            projectId: task.projectId,
+            episodeId: task.episodeId,
             taskId: task.id,
             panelId: task.panelId,
             status: AsyncTaskStatus.FAILED,
@@ -193,7 +193,7 @@ export async function handleAudioTaskExecution(task: {
 
         if (batchId && batchTotal > 0) {
             await updateBatchProgress(
-                task.projectId,
+                task.episodeId,
                 batchId,
                 AsyncTaskType.AUDIO_GENERATION,
                 batchTotal,

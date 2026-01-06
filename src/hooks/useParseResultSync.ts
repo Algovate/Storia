@@ -1,5 +1,5 @@
 import { useState, useCallback, useRef, useEffect } from "react";
-import type { Character, Scene } from "@/types/project";
+import type { Character, Scene } from "@/types/episode";
 
 export interface ParseResult {
     message?: string;

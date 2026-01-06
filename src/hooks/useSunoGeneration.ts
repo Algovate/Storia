@@ -36,7 +36,7 @@ async function makeGenerationRequest(
     projectId: string,
     body: { panelId?: string; generateBGM?: boolean; generateSFX?: boolean }
 ): Promise<GenerationResult> {
-    const response = await fetch(`/api/projects/${projectId}/sound-design/generate`, {
+    const response = await fetch(`/api/episodes/${projectId}/sound-design/generate`, {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',

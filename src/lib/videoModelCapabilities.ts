@@ -5,7 +5,7 @@
  * Note: This module is client-safe and doesn't import server-only dependencies
  */
 
-import type { Panel } from "@/types/project";
+import type { Panel } from "@/types/episode";
 
 /**
  * Model duration limits (from models.yaml)
@@ -48,7 +48,7 @@ const END_FRAME_SUPPORTED_MODELS = [
  */
 export function supportsEndFrame(model: string | null | undefined): boolean {
     if (!model) return false;
-    return END_FRAME_SUPPORTED_MODELS.includes(model as any);
+    return (END_FRAME_SUPPORTED_MODELS as readonly string[]).includes(model);
 }
 
 /**

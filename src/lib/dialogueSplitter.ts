@@ -1,12 +1,7 @@
 import prisma from "@/lib/db";
 import { Panel } from "@prisma/client";
 
-interface SplitResult {
-    firstHalf: string;
-    secondHalf: string;
-    firstHalfUpdate: string;
-    secondHalfUpdate: string;
-}
+
 
 // Priority 1: Sentence Endings (Strong Pause)
 const MAJOR_PUNCTUATION_REGEX = /[。！？!?]/g;
@@ -78,7 +73,6 @@ export async function splitDialogueForContinuation(
         // TTS Optimization: Add ellipses
         if (splitType === 'minor') {
             const isChinese = /[，。！？]/.test(fullText);
-            const isEnglish = /[.!?]/.test(fullText); // basic check, could be improved
             // Default to Chinese ellipsis if Chinese characters present, else ...
             const ellipsis = isChinese ? "……" : "...";
 

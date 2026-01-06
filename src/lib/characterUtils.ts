@@ -1,4 +1,4 @@
-import { VoiceConfig, Character } from "@/types/project";
+import { VoiceConfig, Character } from "@/types/episode";
 import type { Prisma } from "@prisma/client";
 
 // Character from Prisma with related data (as returned from prisma queries with include)

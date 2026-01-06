@@ -3,7 +3,7 @@
  * Builds prompts for BGM and SFX generation with style consistency
  */
 
-import { BGMPlan, SoundEffectTrigger } from "@/types/project";
+import { BGMPlan, SoundEffectTrigger } from "@/types/episode";
 import type { RepresentationType } from "@/lib/styleProfiles";
 
 // ============================================================================
@@ -62,19 +62,19 @@ function mapStylePresetToAudioStyle(stylePreset: string | null | undefined): str
 }
 
 /**
- * Extract project audio style from project settings
+ * Extract episode audio style from episode settings
  */
-export function extractProjectAudioStyle(project: {
+export function extractEpisodeAudioStyle(episode: {
     representationType: RepresentationType;
     stylePreset?: string | null;
     styleDetail?: string | null;
 }): string {
-    const baseStyle = mapRepresentationTypeToAudioStyle(project.representationType);
-    const presetStyle = mapStylePresetToAudioStyle(project.stylePreset);
+    const baseStyle = mapRepresentationTypeToAudioStyle(episode.representationType);
+    const presetStyle = mapStylePresetToAudioStyle(episode.stylePreset);
 
     const parts = [baseStyle];
     if (presetStyle) parts.push(presetStyle);
-    if (project.styleDetail) parts.push(project.styleDetail);
+    if (episode.styleDetail) parts.push(episode.styleDetail);
 
     return parts.join(", ");
 }

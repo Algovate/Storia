@@ -5,7 +5,7 @@
  * Provides factory functions to get the appropriate adapter based on engine type.
  */
 
-import { ImageAdapter, ImageGenEngine, isValidImageGenEngine } from "./types";
+import { ImageAdapter, ImageGenEngine } from "./types";
 import { GeminiImageAdapter, isGeminiConfigured } from "./geminiAdapter";
 import { DoubaoImageAdapter, isDoubaoConfigured } from "./doubaoAdapter";
 

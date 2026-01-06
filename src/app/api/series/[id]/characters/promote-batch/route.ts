@@ -30,7 +30,7 @@ export async function POST(
         // Get project ID from first character
         const firstChar = await prisma.character.findUnique({
             where: { id: characterIds[0] },
-            select: { projectId: true },
+            select: { episodeId: true },
         });
 
         if (!firstChar) {
@@ -39,7 +39,7 @@ export async function POST(
 
         const task = await prisma.asyncTask.create({
             data: {
-                projectId: firstChar.projectId,
+                episodeId: firstChar.episodeId,
                 type: AsyncTaskType.ASSET_PROMOTE_BULK,
                 status: "PENDING",
                 metadata: JSON.stringify({ characterIds }),

@@ -3,7 +3,7 @@ import { mixAudioWithVideo } from "@/lib/video";
 import path from "path";
 import { resolveSFXPath } from "./audio/sfxResolver";
 import { calculateSFXVolume, getTriggerTime, parseSoundDesignSpec } from "./audio/sfxUtils";
-import type { SoundEffectTrigger } from "@/types/project";
+import type { SoundEffectTrigger } from "@/types/episode";
 
 /**
  * Mixes audio layers (Dialogue, BGM, SFX) into a raw video file.

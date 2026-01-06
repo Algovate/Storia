@@ -9,7 +9,7 @@ export default async function DashboardPage() {
 
     return (
         <div className="min-h-screen bg-background">
-            <Header showNewProject={false} />
+            <Header showNewEpisode={false} />
             <DashboardClient data={data} />
         </div>
     );

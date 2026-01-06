@@ -1,5 +1,5 @@
 import prisma from "@/lib/db";
-import { AsyncTask, PanelStatus, Project } from "@prisma/client";
+import { AsyncTask, PanelStatus, Episode } from "@prisma/client";
 import {
     processSinglePanel,
     loadImageAsBase64,
@@ -16,7 +16,7 @@ import { claimAsyncTask } from "@/lib/taskHandlers/taskClaim";
 export async function handleQueuedPanelTask(task: AsyncTask) {
     if (task.status !== "PENDING" && task.status !== "RUNNING") return null;
     if (!(await claimAsyncTask(task))) return null;
-    if (!task.projectId || !task.panelId) return null;
+    if (!task.episodeId || !task.panelId) return null;
 
     try {
         // Update to RUNNING for newly claimed tasks
@@ -28,8 +28,8 @@ export async function handleQueuedPanelTask(task: AsyncTask) {
         }
 
         // Fetch context
-        const projectRaw = await prisma.project.findUnique({
-            where: { id: task.projectId },
+        const episodeRaw = await prisma.episode.findUnique({
+            where: { id: task.episodeId },
             include: {
                 series: {
                     select: {
@@ -48,19 +48,19 @@ export async function handleQueuedPanelTask(task: AsyncTask) {
         });
 
         // Type assertion to include imageGenModel and skipConsistencyCheck (added to schema)
-        const project = projectRaw as (Project & typeof projectRaw & { imageGenModel?: string; skipConsistencyCheck?: boolean });
+        const episode = episodeRaw as (Episode & typeof episodeRaw & { imageGenModel?: string; skipConsistencyCheck?: boolean });
 
         const panel = await prisma.panel.findUnique({
             where: { id: task.panelId },
             include: { scene: { include: { referenceImage: true } } }
         });
 
-        if (!project || !panel) {
-            throw new Error("Project or Panel not found");
+        if (!episode || !panel) {
+            throw new Error("Episode or Panel not found");
         }
 
         // Validate Main Character (Context Logic duplicated from original route for self-contained handler)
-        const mainCharacter = (project.characters as CharacterWithRef[]).find((c) => c.isMain);
+        const mainCharacter = (episode.characters as CharacterWithRef[]).find((c) => c.isMain);
         if (!mainCharacter?.referenceImage?.isConfirmed) {
             throw new Error("Main character reference image missing or unconfirmed");
         }
@@ -78,12 +78,12 @@ export async function handleQueuedPanelTask(task: AsyncTask) {
         if (mainCharacter.description) characterDescription += `. ${mainCharacter.description}`;
 
         // Config
-        const aspectRatio = project.aspectRatio || "16:9";
-        const styleContext = getStyleContext(project);
-        const consistencyProfile = getConsistencyProfile(project.stylePreset);
+        const aspectRatio = episode.aspectRatio || "16:9";
+        const styleContext = getStyleContext(episode);
+        const consistencyProfile = getConsistencyProfile(episode.stylePreset);
 
         // Parse skipConsistencyCheck from task metadata, defaulting to project-level setting
-        let skipConsistencyCheck = project.skipConsistencyCheck ?? true;
+        let skipConsistencyCheck = episode.skipConsistencyCheck ?? true;
         if (task.metadata) {
             try {
                 const metadata = typeof task.metadata === 'string' ? JSON.parse(task.metadata) : task.metadata;
@@ -98,7 +98,7 @@ export async function handleQueuedPanelTask(task: AsyncTask) {
         // Collect all character reference images for multi-character consistency
         // Nano Banana Pro supports up to 5 human reference images
         const allCharacterRefs: CharacterReferenceInput[] = [];
-        for (const char of project.characters as CharacterWithRef[]) {
+        for (const char of episode.characters as CharacterWithRef[]) {
             if (char.referenceImage?.isConfirmed && char.referenceImage.imageUrl) {
                 const charImageData = await loadImageAsBase64(char.referenceImage.imageUrl);
                 if (charImageData) {
@@ -141,19 +141,19 @@ export async function handleQueuedPanelTask(task: AsyncTask) {
         // Execute Generation
         const { result } = await processSinglePanel(
             panel as unknown as PanelWithScene, // Type assertion if needed or fix usage
-            project.id,
+            episode.id,
             styleContext,
             consistencyProfile,
             referenceImageData,
             characterDescription,
             aspectRatio,
             previousPanelData,
-            project.panels as unknown as PanelWithScene[],
-            project.globalNegativePrompt,
+            episode.panels as unknown as PanelWithScene[],
+            episode.globalNegativePrompt,
             skipConsistencyCheck,
             allCharacterRefs.length > 0 ? allCharacterRefs : null,
             highFidelityOptions,
-            project.imageGenModel
+            episode.imageGenModel
         );
 
         // Check for CANCELLATION before saving result
@@ -188,7 +188,7 @@ export async function handleQueuedPanelTask(task: AsyncTask) {
             // Emit task update for task queue UI
             emitTaskUpdate({
                 taskId: task.id,
-                projectId: project.id,
+                episodeId: episode.id,
                 status: "SUCCEEDED",
                 progress: 100,
                 resultUrl: result.imageUrl,
@@ -196,17 +196,17 @@ export async function handleQueuedPanelTask(task: AsyncTask) {
 
             emitPanelUpdate({
                 panelId: panel.id,
-                projectId: project.id,
+                episodeId: episode.id,
                 status: "APPROVED",
                 imageUrl: result.imageUrl,
             });
 
             // Thumbnail check
-            if (result.imageUrl && !project.thumbnailUrl) {
-                const thumbnailUrl = await generateProjectThumbnail(project.id, result.imageUrl);
+            if (result.imageUrl && !episode.thumbnailUrl) {
+                const thumbnailUrl = await generateProjectThumbnail(episode.id, result.imageUrl);
                 if (thumbnailUrl) {
-                    await prisma.project.update({
-                        where: { id: project.id },
+                    await prisma.episode.update({
+                        where: { id: episode.id },
                         data: { thumbnailUrl },
                     });
                 }
@@ -234,7 +234,7 @@ export async function handleQueuedPanelTask(task: AsyncTask) {
             // Emit task update for task queue UI
             emitTaskUpdate({
                 taskId: task.id,
-                projectId: project.id,
+                episodeId: episode.id,
                 status: "FAILED",
                 progress: 100,
                 error: errorMessage,
@@ -246,7 +246,7 @@ export async function handleQueuedPanelTask(task: AsyncTask) {
             if (panel) {
                 emitPanelUpdate({
                     panelId: panel.id,
-                    projectId: project.id,
+                    episodeId: episode.id,
                     status: result.status as PanelStatus, // Use actual status (REJECTED/FAILED)
                     errorMessage,
                     imageUrl: result.imageUrl // Emit image URL too
@@ -273,7 +273,7 @@ export async function handleQueuedPanelTask(task: AsyncTask) {
         // Emit task update for task queue UI
         emitTaskUpdate({
             taskId: task.id,
-            projectId: task.projectId,
+            episodeId: task.episodeId,
             status: "FAILED",
             progress: 100,
             error: errorMessage,
@@ -290,7 +290,7 @@ export async function handleQueuedPanelTask(task: AsyncTask) {
             });
             emitPanelUpdate({
                 panelId: task.panelId,
-                projectId: task.projectId,
+                episodeId: task.episodeId,
                 status: "FAILED",
                 errorMessage
             });

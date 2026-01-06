@@ -5,7 +5,7 @@
  * the main voice differentiation comes from natural language prompts
  */
 
-import { Character } from '@/types/project';
+import { Character } from "@/types/episode";
 import { VOICES, VoiceId } from './voiceConstants';
 
 /**

@@ -5,7 +5,7 @@
  * Based on reverse-engineered CapCut draft format.
  */
 
-import { PanelData as ExportPanelData } from '@/types/project';
+import { PanelData as ExportPanelData } from "@/types/episode";
 
 // =============================================================================
 // Types (Based on CapCut draft_content.json structure)

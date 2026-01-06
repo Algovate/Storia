@@ -1,7 +1,7 @@
 import { useState, useCallback, useRef, useEffect } from "react";
-import type { Panel, SoundDesignSpec, ProjectVideoGenerationConfig, Project } from "@/types/project";
+import type { Panel, SoundDesignSpec, EpisodeVideoGenerationConfig, Episode } from "@/types/episode";
 import { parseSoundDesignSpec, serializeSoundDesignSpec, getBgmMoodFromPanel, getBPMRangeForMood } from "@/lib/soundDesign";
-import type { VideoDirectorConfig } from "@/components/project/SmartVideoConfigDialog";
+import type { VideoDirectorConfig } from "@/components/episode/SmartVideoConfigDialog";
 import { useAsyncTaskWaiter } from "@/hooks/useAsyncTaskWaiter";
 
 export type AudioSegmentStrategy =
@@ -31,24 +31,24 @@ export interface AnalysisTaskUpdate {
 }
 
 interface UseVideoConfigProps {
-    projectId: string;
-    project: Project | null;
+    episodeId: string;
+    episode: Episode | null;
     panels: Panel[];
     setPanels: React.Dispatch<React.SetStateAction<Panel[]>>;
     setOriginalPanels: React.Dispatch<React.SetStateAction<Panel[]>>;
-    setProject: React.Dispatch<React.SetStateAction<unknown>>;
+    setEpisode: React.Dispatch<React.SetStateAction<unknown>>;
     selectedPanel: Panel | undefined;
     toast: { success: (msg: string) => void; error: (msg: string) => void; info: (msg: string) => void; warning: (msg: string) => void };
     setTaskLastUpdate: React.Dispatch<React.SetStateAction<number>>;
 }
 
 export function useVideoConfig({
-    projectId,
-    project,
+    episodeId,
+    episode,
     panels,
     setPanels,
     setOriginalPanels,
-    setProject,
+    setEpisode,
     selectedPanel,
     toast,
     setTaskLastUpdate,
@@ -70,13 +70,13 @@ export function useVideoConfig({
 
     // Use shared async task waiter hook
     const { waitForTask } = useAsyncTaskWaiter<string>({
-        projectId,
+        episodeId: episodeId,
         resolveResult: (payload) => payload.resultUrl || ""
     });
 
 
     // Initialize video configs from panels
-    const initializeConfigs = useCallback((fetchedPanels: Panel[], projectConfig?: ProjectVideoGenerationConfig | null) => {
+    const initializeConfigs = useCallback((fetchedPanels: Panel[], episodeConfig?: EpisodeVideoGenerationConfig | null) => {
         const configs = new Map<string, VideoConfig>();
         fetchedPanels.forEach((p: Panel) => {
             const soundSpec = parseSoundDesignSpec(p.soundDesignSpec) || {};
@@ -85,7 +85,7 @@ export function useVideoConfig({
             // Check for explicit panel setting first, then project default, then false
             const enableModelAudio = soundSpec.enableModelAudio !== undefined
                 ? soundSpec.enableModelAudio
-                : (projectConfig?.enableModelAudio ?? true);
+                : (episodeConfig?.enableModelAudio ?? true);
 
             configs.set(p.id, {
                 duration: p.targetVideoDuration ?? p.videoDuration ?? 5,
@@ -104,9 +104,9 @@ export function useVideoConfig({
     // Initialize configs when panels change
     useEffect(() => {
         if (panels.length > 0) {
-            initializeConfigs(panels, project?.videoGenerationConfig);
+            initializeConfigs(panels, episode?.videoGenerationConfig);
         }
-    }, [panels, project, initializeConfigs]);
+    }, [panels, episode, initializeConfigs]);
 
     // Generate video for panel
     const handleGenerateVideo = useCallback(async (model: string = 'volcengine-seedance') => {
@@ -116,7 +116,7 @@ export function useVideoConfig({
             const modelLabel = model.includes('volcengine') ? 'AI视频' : '动效视频';
             toastRef.current.info(`开始生成${modelLabel}...`);
 
-            const res = await fetch(`/api/projects/${projectId}/shots/generate`, {
+            const res = await fetch(`/api/episodes/${episodeId}/shots/generate`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
@@ -165,7 +165,7 @@ export function useVideoConfig({
         } finally {
             setGeneratingVideoPanel(null);
         }
-    }, [selectedPanel, projectId, setPanels, setTaskLastUpdate]);
+    }, [selectedPanel, episodeId, setPanels, setTaskLastUpdate]);
 
     // Helper to update sound design spec
     const updateSoundDesign = useCallback(async (updater: (prev: SoundDesignSpec) => SoundDesignSpec) => {
@@ -196,7 +196,7 @@ export function useVideoConfig({
         });
 
         try {
-            const res = await fetch(`/api/projects/${projectId}/panels/${selectedPanel.id}`, {
+            const res = await fetch(`/api/episodes/${episodeId}/panels/${selectedPanel.id}`, {
                 method: "PATCH",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ soundDesignSpec: serialized }),
@@ -204,7 +204,7 @@ export function useVideoConfig({
             if (!res.ok) throw new Error("Failed to save sound design");
 
             // Refetch panel to ensure consistency
-            const panelRes = await fetch(`/api/projects/${projectId}/panels/${selectedPanel.id}`);
+            const panelRes = await fetch(`/api/episodes/${episodeId}/panels/${selectedPanel.id}`);
             if (panelRes.ok) {
                 const updatedPanel = await panelRes.json();
                 setPanels((prev) => prev.map((p) => (p.id === selectedPanel.id ? updatedPanel : p)));
@@ -214,7 +214,7 @@ export function useVideoConfig({
             toastRef.current.error("保存失败");
             // Revert optimistic update (optional, but good practice - simplified here for brevity)
         }
-    }, [selectedPanel, projectId, setPanels]);
+    }, [selectedPanel, episodeId, setPanels]);
 
     // Handle video config change
     const handleVideoConfigChange = useCallback(async (field: string, value: string | number | boolean) => {
@@ -285,7 +285,7 @@ export function useVideoConfig({
                 : field === "endImage"
                     ? "endImageUrl"
                     : field;
-            const res = await fetch(`/api/projects/${projectId}/panels/${selectedPanel.id}`, {
+            const res = await fetch(`/api/episodes/${episodeId}/panels/${selectedPanel.id}`, {
                 method: "PATCH",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ [fieldName]: value }),
@@ -296,7 +296,7 @@ export function useVideoConfig({
         } catch (error) {
             console.error("Failed to save video config:", error);
         }
-    }, [selectedPanel, projectId, setPanels, updateSoundDesign]);
+    }, [selectedPanel, episodeId, setPanels, updateSoundDesign]);
 
     // Smart video adjust
     const handleSmartVideoAdjust = useCallback(async (scope: "all" | "video" | "audio" = "all") => {
@@ -312,7 +312,7 @@ export function useVideoConfig({
                 target === "audio_director"
                     ? audioSegmentStrategy
                     : undefined;
-            const res = await fetch(`/api/projects/${projectId}/video/analyze`, {
+            const res = await fetch(`/api/episodes/${episodeId}/video/analyze`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
@@ -346,7 +346,7 @@ export function useVideoConfig({
             toastRef.current.error(`智能调整失败: ${errorMessage} `);
             setIsAnalyzingVideo(false);
         }
-    }, [audioSegmentStrategy, panels.length, projectId, setTaskLastUpdate]);
+    }, [audioSegmentStrategy, panels.length, episodeId, setTaskLastUpdate]);
 
     // Handle analysis completion (called by external task queue listener)
     const handleAnalysisComplete = useCallback(async (task: AnalysisTaskUpdate) => {
@@ -356,10 +356,10 @@ export function useVideoConfig({
                 const metadata = typeof task.metadata === 'string' ? JSON.parse(task.metadata) : task.metadata;
                 if (metadata?.target === "audio_director") {
                     toastRef.current.success("AI配乐分析完成");
-                    const projectRes = await fetch(`/api/projects/${projectId}`);
+                    const projectRes = await fetch(`/api/episodes/${episodeId}`);
                     if (projectRes.ok) {
                         const projectData = await projectRes.json();
-                        setProject(projectData);
+                        setEpisode(projectData);
                         setPanels(projectData.panels || []);
                         setOriginalPanels(JSON.parse(JSON.stringify(projectData.panels || [])));
                         initializeConfigs(projectData.panels);
@@ -379,7 +379,7 @@ export function useVideoConfig({
             setIsAnalyzingVideo(false);
             toastRef.current.error(`AI分析失败: ${task.error || '未知错误'}`);
         }
-    }, [projectId, setProject, setPanels, setOriginalPanels, initializeConfigs]);
+    }, [episodeId, setEpisode, setPanels, setOriginalPanels, initializeConfigs]);
 
     // Apply video configs
     const handleApplyVideoConfigs = useCallback(async (selectedPanelIds: Set<string>) => {
@@ -392,7 +392,7 @@ export function useVideoConfig({
         try {
             const configsToApply = videoConfigsResult.filter(c => selectedPanelIds.has(c.panelId));
 
-            const res = await fetch(`/api/projects/${projectId}/video/analyze`, {
+            const res = await fetch(`/api/episodes/${episodeId}/video/analyze`, {
                 method: "PATCH",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ configs: configsToApply }),
@@ -404,10 +404,10 @@ export function useVideoConfig({
             }
 
             // Refresh project data
-            const projectRes = await fetch(`/api/projects/${projectId}`);
+            const projectRes = await fetch(`/api/episodes/${episodeId}`);
             if (projectRes.ok) {
                 const projectData = await projectRes.json();
-                setProject(projectData);
+                setEpisode(projectData);
                 setPanels(projectData.panels || []);
                 setOriginalPanels(JSON.parse(JSON.stringify(projectData.panels || [])));
                 initializeConfigs(projectData.panels);
@@ -421,7 +421,7 @@ export function useVideoConfig({
         } finally {
             setIsApplyingVideoConfigs(false);
         }
-    }, [videoConfigsResult, projectId, setProject, setPanels, setOriginalPanels, initializeConfigs]);
+    }, [videoConfigsResult, episodeId, setEpisode, setPanels, setOriginalPanels, initializeConfigs]);
 
     // Generate End Frame
     const [isGeneratingEndFrame, setIsGeneratingEndFrame] = useState(false);
@@ -434,7 +434,7 @@ export function useVideoConfig({
 
         setIsGeneratingEndFrame(true);
         try {
-            const res = await fetch(`/api/projects/${projectId}/panels/${selectedPanel.id}/end-frame`, {
+            const res = await fetch(`/api/episodes/${episodeId}/panels/${selectedPanel.id}/end-frame`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({}),
@@ -477,7 +477,7 @@ export function useVideoConfig({
         } finally {
             setIsGeneratingEndFrame(false);
         }
-    }, [selectedPanel, projectId, setPanels, setTaskLastUpdate, waitForTask]);
+    }, [selectedPanel, episodeId, setPanels, setTaskLastUpdate, waitForTask]);
 
     const handleStartFrameChange = useCallback(async (url: string | null) => {
         if (!selectedPanel) return;
@@ -489,7 +489,7 @@ export function useVideoConfig({
         ));
 
         try {
-            const res = await fetch(`/api/projects/${projectId}/panels/${selectedPanel.id}`, {
+            const res = await fetch(`/api/episodes/${episodeId}/panels/${selectedPanel.id}`, {
                 method: "PATCH",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ imageUrl: url }),
@@ -502,7 +502,7 @@ export function useVideoConfig({
             const errorMessage = error instanceof Error ? error.message : "更新失败";
             toastRef.current.error(`更新失败: ${errorMessage}`);
         }
-    }, [selectedPanel, projectId, setPanels]);
+    }, [selectedPanel, episodeId, setPanels]);
 
     return {
         // State

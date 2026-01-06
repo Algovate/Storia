@@ -7,7 +7,7 @@ import { AlertCircle } from "lucide-react"
 export default function NotFound() {
     return (
         <div className="min-h-screen bg-background flex flex-col">
-            <Header showNewProject={false} />
+            <Header showNewEpisode={false} />
             <div className="flex flex-1 flex-col items-center justify-center gap-4 text-center p-4">
                 <div className="rounded-full bg-muted p-6 shadow-sm">
                     <AlertCircle className="h-12 w-12 text-muted-foreground" />

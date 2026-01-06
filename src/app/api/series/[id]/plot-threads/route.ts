@@ -28,7 +28,7 @@ export async function GET(
                 episodes: {
                     select: {
                         id: true,
-                        projectId: true,
+                        episodeId: true,
                         touchType: true,
                         significance: true,
                         notes: true,

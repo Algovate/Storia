@@ -165,7 +165,7 @@ export async function inferMotionFromAction(
                 const jsonMatch = text.match(/\{[\s\S]*\}/);
                 const jsonText = jsonMatch ? jsonMatch[0] : text;
                 result = JSON.parse(jsonText) as MotionInference;
-            } catch (parseError) {
+            } catch (_parseError) {
                 console.warn(`[MotionPlanner] Failed to parse JSON response, using defaults. Text: ${text.substring(0, 200)}...`);
                 // Return default values if JSON parsing fails
                 return {

@@ -29,17 +29,17 @@ export async function GET(
             orderBy: { createdAt: "asc" },
         });
 
-        // Enrich with project info
-        const projectIds = links.map(l => l.projectId);
-        const projects = await prisma.project.findMany({
-            where: { id: { in: projectIds } },
+        // Enrich with episode info
+        const episodeIds = links.map(l => l.episodeId);
+        const projects = await prisma.episode.findMany({
+            where: { id: { in: episodeIds } },
             select: { id: true, name: true, episodeNumber: true, seasonNumber: true },
         });
         const projectMap = new Map(projects.map(p => [p.id, p]));
 
         const enrichedLinks = links.map(link => ({
             ...link,
-            project: projectMap.get(link.projectId) || null,
+            project: projectMap.get(link.episodeId) || null,
         }));
 
         return successResponse(enrichedLinks);
@@ -66,7 +66,7 @@ export async function POST(
         const data = linkEpisodeSchema.parse(body);
 
         // Verify project exists and belongs to this series
-        const project = await prisma.project.findUnique({
+        const project = await prisma.episode.findUnique({
             where: { id: data.projectId },
         });
         if (!project) {
@@ -79,9 +79,9 @@ export async function POST(
         // Check if link already exists
         const existing = await prisma.plotThreadEpisode.findUnique({
             where: {
-                plotThreadId_projectId: {
+                plotThreadId_episodeId: {
                     plotThreadId: threadId,
-                    projectId: data.projectId,
+                    episodeId: data.projectId, // Using data.projectId as source
                 },
             },
         });
@@ -103,7 +103,7 @@ export async function POST(
         const link = await prisma.plotThreadEpisode.create({
             data: {
                 plotThreadId: threadId,
-                projectId: data.projectId,
+                episodeId: data.projectId,
                 touchType: data.touchType,
                 significance: data.significance,
                 notes: data.notes,
@@ -140,9 +140,9 @@ export async function DELETE(
 
         const existing = await prisma.plotThreadEpisode.findUnique({
             where: {
-                plotThreadId_projectId: {
+                plotThreadId_episodeId: {
                     plotThreadId: threadId,
-                    projectId,
+                    episodeId: projectId,
                 },
             },
         });

@@ -1,5 +1,5 @@
 import { useState, useMemo, useCallback } from "react";
-import type { Panel, SoundDesignSpec } from "@/types/project";
+import type { Panel, SoundDesignSpec } from "@/types/episode";
 import type { AudioDirectorPlan, AudioDirectorSegment } from "@/types/audioDirectorPlan";
 import { getBgmMoodFromPanel } from "@/lib/soundDesign";
 import { useToast } from "@/components/ui";
@@ -187,7 +187,7 @@ export function useSmartVideoConfig({
         if (!projectId) return;
         setIsApplyingAudioPlan(true);
         try {
-            const res = await fetch(`/api/projects/${projectId}/audio-director/apply`, {
+            const res = await fetch(`/api/episodes/${projectId}/audio-director/apply`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({}),
@@ -209,7 +209,7 @@ export function useSmartVideoConfig({
         if (!projectId || segmentStartPanelIds.length === 0) return;
         setIsGeneratingAudioBgm(true);
         try {
-            const res = await fetch(`/api/projects/${projectId}/sound-design/generate`, {
+            const res = await fetch(`/api/episodes/${projectId}/sound-design/generate`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({

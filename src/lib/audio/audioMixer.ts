@@ -1,7 +1,7 @@
 import path from "path";
 import fs from "fs";
 import ffmpeg from "fluent-ffmpeg";
-import { PanelData, ProjectBGMConfig, SoundDesignSpec, SoundEffectTrigger } from "@/types/project";
+import { PanelData, EpisodeBGMConfig, SoundDesignSpec, SoundEffectTrigger } from "@/types/episode";
 import { resolveSFXPath } from "./sfxResolver";
 import { calculateSFXVolume, getTriggerTime, parseSoundDesignSpec } from "./sfxUtils";
 
@@ -28,7 +28,7 @@ const AUDIO_CONSTANTS = {
  * Project-level BGM options for the mixer
  */
 export interface ProjectBGMOptions {
-    config: ProjectBGMConfig;
+    config: EpisodeBGMConfig;
     audioUrl: string;  // Resolved audio URL from AsyncTask
 }
 

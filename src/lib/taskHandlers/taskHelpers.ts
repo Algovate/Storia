@@ -7,7 +7,7 @@ import { emitTaskComplete, emitTaskUpdate } from "@/lib/socket";
  */
 export async function updateTaskProgress(
     taskId: string,
-    projectId: string,
+    episodeId: string,
     progress: number,
     status: "PENDING" | "RUNNING" | "SUCCEEDED" | "FAILED" | "CANCELLED" = "RUNNING"
 ): Promise<void> {
@@ -18,7 +18,7 @@ export async function updateTaskProgress(
 
     emitTaskUpdate({
         taskId,
-        projectId,
+        episodeId,
         status,
         progress
     });
@@ -28,7 +28,7 @@ export async function updateTaskProgress(
  * Mark task as running with initial progress
  */
 export async function markTaskRunning(task: AsyncTask, initialProgress: number = 10): Promise<void> {
-    await updateTaskProgress(task.id, task.projectId, initialProgress, "RUNNING");
+    await updateTaskProgress(task.id, task.episodeId, initialProgress, "RUNNING");
 }
 
 /**
@@ -36,9 +36,10 @@ export async function markTaskRunning(task: AsyncTask, initialProgress: number =
  */
 export async function markTaskComplete(
     task: AsyncTask,
-    metadata?: Record<string, any>,
+    metadata?: unknown,
     progress: number = 100
 ): Promise<void> {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const updateData: any = {
         status: "SUCCEEDED",
         progress,
@@ -55,7 +56,7 @@ export async function markTaskComplete(
 
     emitTaskComplete({
         taskId: task.id,
-        projectId: task.projectId,
+        episodeId: task.episodeId,
         status: "SUCCEEDED",
         progress,
         metadata
@@ -81,7 +82,7 @@ export async function markTaskFailed(
 
     emitTaskComplete({
         taskId: task.id,
-        projectId: task.projectId,
+        episodeId: task.episodeId,
         status: "FAILED",
         error: errorMessage
     });
@@ -92,7 +93,7 @@ export async function markTaskFailed(
 /**
  * Wrapper for task execution with automatic error handling
  */
-export async function executeTask<T extends Record<string, any>>(
+export async function executeTask<T extends Record<string, unknown>>(
     task: AsyncTask,
     executor: (task: AsyncTask) => Promise<T>
 ): Promise<{ taskId: string; status: "SUCCEEDED" | "FAILED"; updated: boolean; result?: T; error?: string }> {
@@ -119,7 +120,7 @@ export function createProgressUpdater(
 
     return async (completedCount: number) => {
         const currentProgress = startProgress + Math.floor((completedCount / totalItems) * progressRange);
-        await updateTaskProgress(task.id, task.projectId, currentProgress);
+        await updateTaskProgress(task.id, task.episodeId, currentProgress);
     };
 }
 

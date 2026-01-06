@@ -3,7 +3,7 @@
  */
 
 import { GenerationResult, TaskStatus } from '../index';
-import { GptprotoAdapterConfig, V3CreateResponse, V3StatusResponse, ApiFormat } from './types';
+import { GptprotoAdapterConfig, V3CreateResponse, V3StatusResponse } from './types';
 import { API_ENDPOINTS } from './config';
 
 /**

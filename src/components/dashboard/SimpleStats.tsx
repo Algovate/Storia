@@ -4,7 +4,7 @@ import { BookOpen, Layers, ImageIcon, Users } from "lucide-react";
 
 interface SimpleStatsProps {
     stats: {
-        totalProjects: number;
+        totalEpisodes: number;
         inProgressCount: number;
         completedCount: number;
         totalPanels: number;
@@ -16,8 +16,8 @@ interface SimpleStatsProps {
 export function SimpleStats({ stats, seriesCount }: SimpleStatsProps) {
     const items = [
         {
-            label: "总项目",
-            value: stats.totalProjects,
+            label: "总剧集",
+            value: stats.totalEpisodes,
             icon: BookOpen,
             desc: `${stats.inProgressCount} 进行中`
         },

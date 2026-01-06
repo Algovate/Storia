@@ -143,7 +143,7 @@ export function SeriesAssetUsageCard({ usages, title = "出场记录" }: SeriesA
                         {usages.map((usage, idx) => (
                             <Link
                                 key={idx}
-                                href={`/projects/${usage.projectId}/story`}
+                                href={`/episodes/${usage.episodeId}/story`}
                                 className="flex items-center justify-between p-3 rounded-lg border bg-card hover:bg-muted/60 transition-colors"
                             >
                                 <div className="flex items-center gap-3">
@@ -151,7 +151,7 @@ export function SeriesAssetUsageCard({ usages, title = "出场记录" }: SeriesA
                                         E{usage.episodeNumber || "1"}
                                     </div>
                                     <div className="flex flex-col">
-                                        <span className="text-sm font-medium leading-tight">{usage.projectName}</span>
+                                        <span className="text-sm font-medium leading-tight">{usage.episodeName}</span>
                                     </div>
                                 </div>
                                 <ArrowRight className="h-3.5 w-3.5 text-muted-foreground" />

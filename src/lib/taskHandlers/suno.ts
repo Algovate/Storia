@@ -3,7 +3,7 @@ import { emitTaskUpdate, emitTaskComplete } from "@/lib/socket";
 import { SunoAdapter } from "@/lib/musicAdapters/sunoAdapter";
 import { parseSoundDesignSpec, serializeSoundDesignSpec } from "@/lib/soundDesign";
 import { AsyncTaskType } from "@prisma/client";
-import { SoundEffectTrigger } from "@/types/project";
+import { SoundEffectTrigger } from "@/types/episode";
 import path from "path";
 import fs from "fs";
 
@@ -24,7 +24,7 @@ interface SunoTaskContext {
     type: AsyncTaskType;
     externalId: string | null;
     panelId: string | null;
-    projectId: string;
+    episodeId: string;
     status: string;
     metadata: string | null;
 }
@@ -146,7 +146,7 @@ async function handleSunoSuccess(
         const relativePath = await downloadAudioToLocal(suno, audioUrl, filename);
 
         // specific handling for panel-related tasks
-        if (task.projectId === "LIBRARY_SYSTEM" && task.metadata) {
+        if (task.episodeId === "LIBRARY_SYSTEM" && task.metadata) {
             const metadata = JSON.parse(task.metadata);
             const { targetFilename, category } = metadata;
 
@@ -219,7 +219,7 @@ async function handleSunoSuccess(
  */
 export async function handleSunoTaskPoll(
     task: SunoTaskContext,
-    projectId: string
+    episodeId: string
 ): Promise<{ taskId: string; status: string; error?: string; updated?: boolean } | null> {
     // Ensure externalId is not null (should be checked before calling this function)
     if (!task.externalId) {
@@ -275,7 +275,7 @@ export async function handleSunoTaskPoll(
             if (newStatus === "SUCCEEDED" || newStatus === "FAILED") {
                 emitTaskComplete({
                     taskId: task.id,
-                    projectId,
+                    episodeId,
                     panelId: task.panelId,
                     status: newStatus,
                     resultUrl: resultUrl || undefined,
@@ -284,7 +284,7 @@ export async function handleSunoTaskPoll(
             } else {
                 emitTaskUpdate({
                     taskId: task.id,
-                    projectId,
+                    episodeId,
                     panelId: task.panelId,
                     status: newStatus,
                     progress: mapped.progress,

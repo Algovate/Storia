@@ -4,7 +4,7 @@
  * Narration should be distinct from character dialogue: objective, clear, stable
  */
 
-import { VoiceConfig } from '@/types/project';
+import { VoiceConfig } from "@/types/episode";
 import { VoiceId, DEFAULT_VOICE } from './voiceConstants';
 
 // ============================================================================

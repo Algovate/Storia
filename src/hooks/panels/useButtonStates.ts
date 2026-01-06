@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import type { Panel, BatchProgress } from "@/types/project";
+import type { Panel, BatchProgress } from "@/types/episode";
 
 // =============================================================================
 // Types

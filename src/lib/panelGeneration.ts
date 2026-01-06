@@ -7,7 +7,7 @@ import { type ConsistencyProfile } from "@/lib/consistencyProfiles";
 import { AI_CONFIG } from "@/lib/geminiConfig";
 import { type StyleContext, shouldAnalyzeAction } from "@/lib/styleComposer";
 import type { Character, ReferenceImage, Panel, Scene } from "@prisma/client";
-import { updateProjectStatusFromPanels } from "@/lib/panelUtils";
+import { updateEpisodeStatusFromPanels } from "@/lib/panelUtils";
 
 // Types
 export type CharacterWithRef = Character & { referenceImage: ReferenceImage | null };
@@ -622,4 +622,4 @@ export async function processSinglePanel(
 }
 
 // Update project status
-export { updateProjectStatusFromPanels };
+export { updateEpisodeStatusFromPanels };

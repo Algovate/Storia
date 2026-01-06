@@ -12,18 +12,18 @@ export interface NavItem {
 }
 
 interface HeaderProps {
-    showNewProject?: boolean;
-    projectName?: string;
-    projectStatus?: string;
+    showNewEpisode?: boolean;
+    episodeName?: string;
+    episodeStatus?: string;
     onMenuClick?: () => void;
     navItems?: NavItem[];
     rightContent?: React.ReactNode;
 }
 
 export function Header({
-    showNewProject = true,
-    projectName,
-    projectStatus,
+    showNewEpisode = true,
+    episodeName,
+    episodeStatus,
     onMenuClick,
     navItems,
     rightContent
@@ -55,16 +55,16 @@ export function Header({
                 </Link>
             )}
 
-            {projectName && (
+            {episodeName && (
                 <>
                     <TopBarDivider />
                     <div className="hidden sm:flex items-center gap-2">
                         <span className="text-sm font-medium text-foreground truncate max-w-[200px]">
-                            {projectName}
+                            {episodeName}
                         </span>
-                        {projectStatus && (
+                        {episodeStatus && (
                             <span className="text-xs px-2 py-0.5 rounded-full bg-muted text-muted-foreground">
-                                {projectStatus}
+                                {episodeStatus}
                             </span>
                         )}
                     </div>
@@ -79,8 +79,8 @@ export function Header({
                 rightContent
             ) : (
                 <>
-                    {showNewProject && (
-                        <Link href="/projects/new">
+                    {showNewEpisode && (
+                        <Link href="/episodes/new">
                             <Button size="sm" className="hidden sm:flex">
                                 <Plus className="mr-2 h-4 w-4" />
                                 新建剧集
@@ -136,22 +136,22 @@ export function Header({
                         </Link>
                     ))}
 
-                    {!rightContent && showNewProject && (
-                        <Link href="/projects/new" className="block mt-2">
+                    {!rightContent && showNewEpisode && (
+                        <Link href="/episodes/new" className="block mt-2">
                             <Button variant="outline" className="w-full justify-start">
                                 <Plus className="mr-2 h-4 w-4" />
                                 新建剧集
                             </Button>
                         </Link>
                     )}
-                    {projectName && (
+                    {episodeName && (
                         <div className="mt-3 px-2">
                             <div className="text-sm font-medium text-foreground">
-                                {projectName}
+                                {episodeName}
                             </div>
-                            {projectStatus && (
+                            {episodeStatus && (
                                 <div className="text-xs text-muted-foreground mt-1">
-                                    {projectStatus}
+                                    {episodeStatus}
                                 </div>
                             )}
                         </div>

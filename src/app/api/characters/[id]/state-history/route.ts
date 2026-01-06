@@ -14,8 +14,8 @@ export async function GET(
             select: {
                 id: true,
                 name: true,
-                projectId: true,
-                project: {
+                episodeId: true,
+                episode: {
                     select: {
                         seriesId: true,
                     }
@@ -33,10 +33,10 @@ export async function GET(
             orderBy: { episodeOrder: "asc" },
         });
 
-        // Enrich with project info
-        const projectIds = [...new Set(snapshots.map(s => s.projectId))];
-        const projects = await prisma.project.findMany({
-            where: { id: { in: projectIds } },
+        // Enrich with episode info
+        const episodeIds = [...new Set(snapshots.map(s => s.episodeId))];
+        const projects = await prisma.episode.findMany({
+            where: { id: { in: episodeIds } },
             select: {
                 id: true,
                 name: true,
@@ -51,7 +51,7 @@ export async function GET(
             // Parse JSON fields
             knowledgeState: snap.knowledgeState ? JSON.parse(snap.knowledgeState) : null,
             relationships: snap.relationships ? JSON.parse(snap.relationships) : null,
-            project: projectMap.get(snap.projectId) || null,
+            project: projectMap.get(snap.episodeId) || null, // Keeping key 'project' for API compatibility
         }));
 
         return successResponse({

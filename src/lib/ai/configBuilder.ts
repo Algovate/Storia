@@ -3,7 +3,7 @@
  * Builds final video director configurations from AI recommendations and analysis results
  */
 
-import type { SoundDesignSpec, SoundEffectTrigger, BGMPlan, VoiceConfig } from "@/types/project";
+import type { SoundDesignSpec, SoundEffectTrigger, BGMPlan, VoiceConfig } from "@/types/episode";
 import { isValidBGMMood, getBPMRangeForMood, type BGMMood } from "@/lib/soundDesign";
 import type { VisualVideoParams, VisualAudioParams } from "./visualParameterAnalysis";
 import type { PanelEnrichment } from "./panelEnricher";

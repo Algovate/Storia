@@ -10,7 +10,7 @@ import type {
     PanelUpdatePayload,
     TaskUpdatePayload,
     BatchProgressPayload,
-    ProjectUpdatePayload,
+    EpisodeUpdatePayload,
 } from "@/types/socket";
 import { SocketEventType } from "@/types/socket";
 
@@ -39,17 +39,14 @@ export function getSocketIO(): TypedSocketServer | null {
 }
 
 /**
- * Get the project room name
+ * Get the episode room name
  */
-function getProjectRoom(projectId: string): string {
-    return `project:${projectId}`;
+function getEpisodeRoom(episodeId: string): string {
+    return `episode:${episodeId}`;
 }
 
 /**
- * Emit a panel update to all clients in the project room
- */
-/**
- * Emit a panel update to all clients in the project room
+ * Emit a panel update to all clients in the episode room
  */
 export function emitPanelUpdate(payload: PanelUpdatePayload): void {
     const io = getSocketIO();
@@ -58,7 +55,7 @@ export function emitPanelUpdate(payload: PanelUpdatePayload): void {
         return;
     }
 
-    const room = getProjectRoom(payload.projectId);
+    const room = getEpisodeRoom(payload.episodeId);
     io.to(room).emit(SocketEventType.PANEL_UPDATE, payload);
     console.log(`[Socket] Emitted PANEL_UPDATE to room ${room}:`, {
         panelId: payload.panelId,
@@ -73,12 +70,12 @@ export function emitBatchProgress(payload: BatchProgressPayload): void {
     const io = getSocketIO();
     if (!io) return;
 
-    const room = getProjectRoom(payload.projectId);
+    const room = getEpisodeRoom(payload.episodeId);
     io.to(room).emit(SocketEventType.PANEL_BATCH_PROGRESS, payload);
 }
 
 /**
- * Emit a task update to all clients in the project room
+ * Emit a task update to all clients in the episode room
  */
 export function emitTaskUpdate(payload: TaskUpdatePayload): void {
     const io = getSocketIO();
@@ -87,7 +84,7 @@ export function emitTaskUpdate(payload: TaskUpdatePayload): void {
         return;
     }
 
-    const room = getProjectRoom(payload.projectId);
+    const room = getEpisodeRoom(payload.episodeId);
     io.to(room).emit(SocketEventType.TASK_UPDATE, payload);
     console.log(`[Socket] Emitted TASK_UPDATE to room ${room}:`, {
         taskId: payload.taskId,
@@ -102,7 +99,7 @@ export function emitTaskComplete(payload: TaskUpdatePayload): void {
     const io = getSocketIO();
     if (!io) return;
 
-    const room = getProjectRoom(payload.projectId);
+    const room = getEpisodeRoom(payload.episodeId);
     io.to(room).emit(SocketEventType.TASK_COMPLETE, payload);
     console.log(`[Socket] Emitted TASK_COMPLETE to room ${room}:`, {
         taskId: payload.taskId,
@@ -110,14 +107,14 @@ export function emitTaskComplete(payload: TaskUpdatePayload): void {
 }
 
 /**
- * Emit a project update to all clients in the project room
+ * Emit an episode update to all clients in the episode room
  */
-export function emitProjectUpdate(payload: ProjectUpdatePayload): void {
+export function emitEpisodeUpdate(payload: EpisodeUpdatePayload): void {
     const io = getSocketIO();
     if (!io) return;
 
-    const room = getProjectRoom(payload.projectId);
-    io.to(room).emit(SocketEventType.PROJECT_UPDATE, payload);
+    const room = getEpisodeRoom(payload.episodeId);
+    io.to(room).emit(SocketEventType.EPISODE_UPDATE, payload);
 }
 
 /**

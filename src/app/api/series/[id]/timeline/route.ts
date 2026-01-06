@@ -8,7 +8,7 @@ const createEventSchema = z.object({
     title: z.string().min(1).max(200),
     description: z.string().max(2000).optional().nullable(),
     sortOrder: z.number().int().default(0),
-    projectId: z.string().optional().nullable(),
+    episodeId: z.string().optional().nullable(),
     sceneId: z.string().optional().nullable(),
     locationId: z.string().optional().nullable(),
     characterIds: z.array(z.string()).optional().nullable(),
@@ -91,7 +91,7 @@ export async function POST(
                 title: data.title,
                 description: data.description,
                 sortOrder,
-                projectId: data.projectId,
+                episodeId: data.episodeId,
                 sceneId: data.sceneId,
                 locationId: data.locationId,
                 characterIds: data.characterIds

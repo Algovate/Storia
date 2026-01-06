@@ -12,18 +12,18 @@ import type {
     PanelUpdatePayload,
     TaskUpdatePayload,
     BatchProgressPayload,
-    ProjectUpdatePayload,
+    EpisodeUpdatePayload,
 } from "@/types/socket";
 import { SocketEventType } from "@/types/socket";
 import { useSocketContext } from "@/contexts/SocketContext";
 
 export interface UseSocketOptions {
-    projectId: string; // Kept for API compatibility, but connection relies on Provider
+    episodeId: string; // Kept for API compatibility, but connection relies on Provider
     onPanelUpdate?: (payload: PanelUpdatePayload) => void;
     onBatchProgress?: (payload: BatchProgressPayload) => void;
     onTaskUpdate?: (payload: TaskUpdatePayload) => void;
     onTaskComplete?: (payload: TaskUpdatePayload) => void;
-    onProjectUpdate?: (payload: ProjectUpdatePayload) => void;
+    onEpisodeUpdate?: (payload: EpisodeUpdatePayload) => void;
     enabled?: boolean; // Controls whether we register listeners
 }
 
@@ -35,12 +35,12 @@ export interface UseSocketReturn {
 }
 
 export function useSocket({
-    projectId: _projectId,
+    // episodeId: _episodeId, // Removed unused argument
     onPanelUpdate,
     onBatchProgress,
     onTaskUpdate,
     onTaskComplete,
-    onProjectUpdate,
+    onEpisodeUpdate,
     enabled = true,
 }: UseSocketOptions): UseSocketReturn {
     const { socket, isConnected, isConnecting, error, reconnect } = useSocketContext();
@@ -52,7 +52,7 @@ export function useSocket({
         onBatchProgress,
         onTaskUpdate,
         onTaskComplete,
-        onProjectUpdate,
+        onEpisodeUpdate,
     });
 
     // Update refs when callbacks change
@@ -62,9 +62,9 @@ export function useSocket({
             onBatchProgress,
             onTaskUpdate,
             onTaskComplete,
-            onProjectUpdate,
+            onEpisodeUpdate,
         };
-    }, [onPanelUpdate, onBatchProgress, onTaskUpdate, onTaskComplete, onProjectUpdate]);
+    }, [onPanelUpdate, onBatchProgress, onTaskUpdate, onTaskComplete, onEpisodeUpdate]);
 
     // Register listeners on the shared socket
     useEffect(() => {
@@ -89,15 +89,15 @@ export function useSocket({
             callbacksRef.current.onTaskComplete?.(payload);
         };
 
-        const handleProjectUpdate = (payload: ProjectUpdatePayload) => {
-            callbacksRef.current.onProjectUpdate?.(payload);
+        const handleEpisodeUpdate = (payload: EpisodeUpdatePayload) => {
+            callbacksRef.current.onEpisodeUpdate?.(payload);
         };
 
         socket.on(SocketEventType.PANEL_UPDATE, handlePanelUpdate);
         socket.on(SocketEventType.PANEL_BATCH_PROGRESS, handleBatchProgress);
         socket.on(SocketEventType.TASK_UPDATE, handleTaskUpdate);
         socket.on(SocketEventType.TASK_COMPLETE, handleTaskComplete);
-        socket.on(SocketEventType.PROJECT_UPDATE, handleProjectUpdate);
+        socket.on(SocketEventType.EPISODE_UPDATE, handleEpisodeUpdate);
 
         // Cleanup listeners on unmount or when socket changes
         return () => {
@@ -105,7 +105,7 @@ export function useSocket({
             socket.off(SocketEventType.PANEL_BATCH_PROGRESS, handleBatchProgress);
             socket.off(SocketEventType.TASK_UPDATE, handleTaskUpdate);
             socket.off(SocketEventType.TASK_COMPLETE, handleTaskComplete);
-            socket.off(SocketEventType.PROJECT_UPDATE, handleProjectUpdate);
+            socket.off(SocketEventType.EPISODE_UPDATE, handleEpisodeUpdate);
         };
     }, [socket, enabled]);
 

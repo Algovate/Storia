@@ -31,7 +31,7 @@ export async function handleAssetPromoteBulkTask(task: AsyncTask) {
 
         emitTaskUpdate({
             taskId: task.id,
-            projectId: task.projectId,
+            episodeId: task.episodeId,
             status: "RUNNING",
             progress: 10
         });
@@ -43,17 +43,17 @@ export async function handleAssetPromoteBulkTask(task: AsyncTask) {
             throw new Error("No character IDs provided");
         }
 
-        // Get project and series info
-        const project = await prisma.project.findUnique({
-            where: { id: task.projectId },
+        // Get episode and series info
+        const episode = await prisma.episode.findUnique({
+            where: { id: task.episodeId },
             select: { seriesId: true },
         });
 
-        if (!project?.seriesId) {
-            throw new Error("Project is not linked to a series");
+        if (!episode?.seriesId) {
+            throw new Error("Episode is not linked to a series");
         }
 
-        const seriesId = project.seriesId;
+        const seriesId = episode.seriesId;
 
         const promotedNames: string[] = [];
         const errors: string[] = [];
@@ -71,7 +71,7 @@ export async function handleAssetPromoteBulkTask(task: AsyncTask) {
                     where: { id: characterId },
                     include: {
                         referenceImage: true,
-                        project: { select: { seriesId: true } }
+                        episode: { select: { seriesId: true } }
                     },
                 });
 
@@ -83,7 +83,7 @@ export async function handleAssetPromoteBulkTask(task: AsyncTask) {
                 }
 
                 // Verify belongs to series
-                if (projChar.project.seriesId !== seriesId) {
+                if (projChar.episode.seriesId !== seriesId) {
                     errors.push(`Character "${projChar.name}" does not belong to this series`);
                     skipped++;
                     processedCount++;
@@ -151,7 +151,7 @@ export async function handleAssetPromoteBulkTask(task: AsyncTask) {
             });
             emitTaskUpdate({
                 taskId: task.id,
-                projectId: task.projectId,
+                episodeId: task.episodeId,
                 status: "RUNNING",
                 progress: currentProgress
             });
@@ -180,13 +180,13 @@ export async function handleAssetPromoteBulkTask(task: AsyncTask) {
 
         emitTaskComplete({
             taskId: task.id,
-            projectId: task.projectId,
+            episodeId: task.episodeId,
             status: "SUCCEEDED",
             progress: 100,
             metadata: result
         });
 
-        console.log(`[AssetPromote] Completed for project ${task.projectId}: ${promoted} promoted, ${skipped} skipped`);
+        console.log(`[AssetPromote] Completed for project ${task.episodeId}: ${promoted} promoted, ${skipped} skipped`);
 
         return { taskId: task.id, status: "SUCCEEDED", updated: true };
 
@@ -204,7 +204,7 @@ export async function handleAssetPromoteBulkTask(task: AsyncTask) {
 
         emitTaskComplete({
             taskId: task.id,
-            projectId: task.projectId,
+            episodeId: task.episodeId,
             status: "FAILED",
             error: errorMessage
         });

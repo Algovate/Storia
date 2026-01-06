@@ -2,12 +2,12 @@ import { useState } from "react";
 import { useToast } from "@/components/ui";
 
 interface UseActionExpansionProps {
-    projectId: string;
+    episodeId: string;
     panelId: string;
     onSuccess?: (newAction: string) => void;
 }
 
-export function useActionExpansion({ projectId, panelId, onSuccess }: UseActionExpansionProps) {
+export function useActionExpansion({ episodeId, panelId, onSuccess }: UseActionExpansionProps) {
     const [isExpanding, setIsExpanding] = useState(false);
     const { success, error: errorToast } = useToast();
 
@@ -16,7 +16,7 @@ export function useActionExpansion({ projectId, panelId, onSuccess }: UseActionE
 
         setIsExpanding(true);
         try {
-            const response = await fetch(`/api/projects/${projectId}/panels/${panelId}/expand-action`, {
+            const response = await fetch(`/api/episodes/${episodeId}/panels/${panelId}/expand-action`, {
                 method: "POST",
             });
 

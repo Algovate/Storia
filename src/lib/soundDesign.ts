@@ -3,7 +3,7 @@
  * Implements sound design system according to PRD-0.5
  */
 
-import { Character, VoiceConfig, SoundDesignSpec, SoundEffectTrigger, BGMPlan } from "@/types/project";
+import { Character, VoiceConfig, SoundDesignSpec, SoundEffectTrigger, BGMPlan } from "@/types/episode";
 import { getVoiceNameForCharacter } from "./voiceRecommendation";
 import { recommendVoiceParameters } from "./voiceParameterRecommendation";
 import { recommendNarrationVoiceConfig } from "./narrationRecommendation";

@@ -35,14 +35,14 @@ export function parseBatchMetadata(metadata?: string | null): {
 /**
  * Update and emit batch progress for a group of tasks
  * 
- * @param projectId - Project ID
+ * @param episodeId - Episode ID
  * @param batchId - Batch identifier
  * @param taskType - Type of tasks in the batch
  * @param total - Total number of tasks in the batch (if known)
  * @param progressType - Type of progress ("video" | "audio")
  */
 export async function updateBatchProgress(
-    projectId: string,
+    episodeId: string,
     batchId: string,
     taskType: AsyncTaskType,
     total: number,
@@ -67,7 +67,7 @@ export async function updateBatchProgress(
 
     // Emit batch progress
     emitBatchProgress({
-        projectId,
+        episodeId,
         current: completed,
         total: actualTotal,
         type: progressType,

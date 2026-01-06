@@ -2,7 +2,7 @@ import prisma from "@/lib/db";
 import { AsyncTaskStatus, AsyncTask } from "@prisma/client";
 import { emitTaskUpdate, emitTaskComplete } from "@/lib/socket";
 import { type VideoDirectorConfig } from "@/lib/ai/configBuilder";
-import { loadPanelDataForAnalysis, performBatchAnalysis } from "@/app/api/projects/[id]/video/analyze/aiAnalysis";
+import { loadPanelDataForAnalysis, performBatchAnalysis } from "@/app/api/episodes/[id]/video/analyze/aiAnalysis";
 import { claimAsyncTask } from "@/lib/taskHandlers/taskClaim";
 import { buildDurationBudget } from "@/lib/videoDurationBudget";
 import { getAnalysisConfig } from "@/lib/config/server";
@@ -12,8 +12,8 @@ import {
     type AudioDirectorInputPanel,
 } from "@/lib/audioDirectorPlan";
 import type { AudioDirectorPlan } from "@/types/audioDirectorPlan";
-import type { SoundDesignSpec } from "@/types/project";
-import { generateBatchFromProject } from "@/lib/sunoSoundDesignGenerator";
+import type { SoundDesignSpec } from "@/types/episode";
+import { generateBatchFromEpisode } from "@/lib/sunoSoundDesignGenerator";
 
 interface AnalysisTaskMetadata {
     target: string;
@@ -53,7 +53,7 @@ export async function handleAIAnalysisTask(task: AsyncTask) {
         return { taskId: task.id, status: AsyncTaskStatus.FAILED, updated: true };
     }
 
-    const { projectId } = task;
+    const { episodeId } = task;
     const { scope, lastProcessedIndex, panelCount } = metadata;
     const analysisConfig = getAnalysisConfig().ai_analysis;
 
@@ -67,7 +67,7 @@ export async function handleAIAnalysisTask(task: AsyncTask) {
             }
         });
         emitTaskComplete({
-            projectId,
+            episodeId,
             taskId: task.id,
             status: AsyncTaskStatus.SUCCEEDED,
             progress: 100,
@@ -80,9 +80,9 @@ export async function handleAIAnalysisTask(task: AsyncTask) {
     const BATCH_SIZE = Math.max(1, Math.floor(analysisConfig.batch_size || 5));
 
     try {
-        // Fetch project and panels - we need to fetch afresh to get latest state
-        const project = await prisma.project.findUnique({
-            where: { id: projectId },
+        // Fetch episode and panels - we need to fetch afresh to get latest state
+        const episode = await prisma.episode.findUnique({
+            where: { id: episodeId },
             include: {
                 panels: {
                     orderBy: { order: "asc" },
@@ -99,18 +99,18 @@ export async function handleAIAnalysisTask(task: AsyncTask) {
             }
         });
 
-        if (!project) throw new Error("Project not found");
+        if (!episode) throw new Error("Episode not found");
 
         // Filter panels that were originally targeted (if we stored IDs, otherwise use all matching criteria)
         // For simplicity, we assume we process *all* panels or filtered list stored in metadata.
-        // But since metadata might become huge if we store all IDs, we'll re-apply filters or just assume all project panels for now if IDs aren't there.
+        // But since metadata might become huge if we store all IDs, we'll re-apply filters or just assume all episode panels for now if IDs aren't there.
         // A better approach: store `panelIds` in metadata if it was a filtered request.
         // Let's assume for now we scan the generic list based on index.
 
         // RE-FETCH LOGIC:
         // Ideally we should store the exact panel IDs to analyze in metadata.
-        // For this implementation, I will rely on the `project.panels` order being stable.
-        let panelsToProcess = project.panels;
+        // For this implementation, I will rely on the `episode.panels` order being stable.
+        let panelsToProcess = episode.panels;
 
         // If metadata has panelIds, filter by them
         const metadataWithPanelIds = metadata as AnalysisTaskMetadata & { panelIds?: string[] };
@@ -131,7 +131,7 @@ export async function handleAIAnalysisTask(task: AsyncTask) {
                 }
             });
             emitTaskComplete({
-                projectId,
+                episodeId,
                 taskId: task.id,
                 status: AsyncTaskStatus.SUCCEEDED,
                 progress: 100
@@ -139,15 +139,15 @@ export async function handleAIAnalysisTask(task: AsyncTask) {
             return { taskId: task.id, status: AsyncTaskStatus.SUCCEEDED, updated: true };
         }
 
-        const targetDuration = project.targetDuration || analysisConfig.duration_budget?.default_target_seconds || 180;
-        const panelIndexById = new Map(project.panels.map((panel, index) => [panel.id, index]));
+        const targetDuration = episode.targetDuration || analysisConfig.duration_budget?.default_target_seconds || 180;
+        const panelIndexById = new Map(episode.panels.map((panel, index) => [panel.id, index]));
         const durationBudgetByPanelId = metadata.durationBudgetByPanelId
             || buildDurationBudget(
                 panelsToProcess.map(panel => {
                     const panelIndex = panelIndexById.get(panel.id) ?? -1;
-                    const prevPanel = panelIndex > 0 ? project.panels[panelIndex - 1] : null;
-                    const nextPanel = panelIndex >= 0 && panelIndex < project.panels.length - 1
-                        ? project.panels[panelIndex + 1]
+                    const prevPanel = panelIndex > 0 ? episode.panels[panelIndex - 1] : null;
+                    const nextPanel = panelIndex >= 0 && panelIndex < episode.panels.length - 1
+                        ? episode.panels[panelIndex + 1]
                         : null;
                     return {
                         id: panel.id,
@@ -178,9 +178,9 @@ export async function handleAIAnalysisTask(task: AsyncTask) {
             };
 
             if (isComplete) {
-                const audioDirectorPlan = await applyAudioDirectorPlanForProject(
-                    projectId,
-                    project,
+                const audioDirectorPlan = await applyAudioDirectorPlanForEpisode(
+                    episodeId,
+                    episode,
                     targetDuration,
                     durationBudgetByPanelId
                 );
@@ -201,14 +201,14 @@ export async function handleAIAnalysisTask(task: AsyncTask) {
 
             if (isComplete) {
                 emitTaskComplete({
-                    projectId,
+                    episodeId,
                     taskId: task.id,
                     status: AsyncTaskStatus.SUCCEEDED,
                     progress: 100
                 });
             } else {
                 emitTaskUpdate({
-                    projectId,
+                    episodeId,
                     taskId: task.id,
                     status: AsyncTaskStatus.RUNNING,
                     progress: finalProgress
@@ -220,10 +220,10 @@ export async function handleAIAnalysisTask(task: AsyncTask) {
 
         // Prepare data for analysis
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const panelsData = await loadPanelDataForAnalysis(project as any, currentBatchPanels as any[]);
+        const panelsData = await loadPanelDataForAnalysis(episode as any, currentBatchPanels as any[]);
 
-        // Run Analysis with project's target duration context
-        const newConfigs = await performBatchAnalysis(panelsData, scope, projectId, targetDuration, durationBudgetByPanelId);
+        // Run Analysis with episode's target duration context
+        const newConfigs = await performBatchAnalysis(panelsData, scope, episodeId, targetDuration, durationBudgetByPanelId);
 
         // Update Metadata
         const nextIndex = lastProcessedIndex + currentBatchPanels.length;
@@ -252,9 +252,9 @@ export async function handleAIAnalysisTask(task: AsyncTask) {
 
         if (isComplete) {
             if (scope === "audio" || scope === "all") {
-                const audioDirectorPlan = await applyAudioDirectorPlanForProject(
-                    projectId,
-                    project,
+                const audioDirectorPlan = await applyAudioDirectorPlanForEpisode(
+                    episodeId,
+                    episode,
                     targetDuration,
                     durationBudgetByPanelId
                 );
@@ -268,14 +268,14 @@ export async function handleAIAnalysisTask(task: AsyncTask) {
                 });
             }
             emitTaskComplete({
-                projectId,
+                episodeId,
                 taskId: task.id,
                 status: AsyncTaskStatus.SUCCEEDED,
                 progress: 100
             });
         } else {
             emitTaskUpdate({
-                projectId,
+                episodeId,
                 taskId: task.id,
                 status: AsyncTaskStatus.RUNNING,
                 progress: finalProgress
@@ -298,7 +298,7 @@ export async function handleAIAnalysisTask(task: AsyncTask) {
         });
 
         emitTaskUpdate({
-            projectId,
+            episodeId,
             taskId: task.id,
             status: AsyncTaskStatus.FAILED,
             progress: 100,
@@ -309,9 +309,9 @@ export async function handleAIAnalysisTask(task: AsyncTask) {
     }
 }
 
-async function applyAudioDirectorPlanForProject(
-    projectId: string,
-    project: {
+async function applyAudioDirectorPlanForEpisode(
+    episodeId: string,
+    episode: {
         panels: Array<{
             id: string;
             order: number;
@@ -335,9 +335,9 @@ async function applyAudioDirectorPlanForProject(
     durationBudgetByPanelId?: Record<string, number>
 ): Promise<AudioDirectorPlan> {
     const sceneMoodById = new Map(
-        (project.story?.scenes || []).map(scene => [scene.id, scene.mood])
+        (episode.story?.scenes || []).map(scene => [scene.id, scene.mood])
     );
-    const directorPanels: AudioDirectorInputPanel[] = project.panels.map(panel => ({
+    const directorPanels: AudioDirectorInputPanel[] = episode.panels.map(panel => ({
         id: panel.id,
         order: panel.order,
         sceneId: panel.sceneId,
@@ -358,8 +358,8 @@ async function applyAudioDirectorPlanForProject(
     );
 
     const updateOps = [
-        prisma.project.update({
-            where: { id: projectId },
+        prisma.episode.update({
+            where: { id: episodeId },
             data: { audioDirectorPlan: JSON.stringify(audioDirectorPlan) },
         }),
         ...panelUpdates.map(update => prisma.panel.update({
@@ -371,9 +371,9 @@ async function applyAudioDirectorPlanForProject(
     await prisma.$transaction(updateOps);
 
     const apiKey = process.env.SUNO_API_KEY;
-    if (apiKey && audioDirectorPlan.segments.length > 0 && project.audioDirectorAutoGenerateBgm !== false) {
+    if (apiKey && audioDirectorPlan.segments.length > 0 && episode.audioDirectorAutoGenerateBgm !== false) {
         const segmentPanelIds = Array.from(new Set(audioDirectorPlan.segments.map(segment => segment.startPanelId)));
-        await generateBatchFromProject(projectId, apiKey, {
+        await generateBatchFromEpisode(episodeId, apiKey, {
             generateBGM: true,
             generateSFX: false,
             panelIds: segmentPanelIds,

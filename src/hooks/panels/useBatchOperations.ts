@@ -1,5 +1,5 @@
 import { useState, useCallback, useRef, useEffect } from "react";
-import type { Panel, Project } from "@/types/project";
+import type { Panel, Episode } from "@/types/episode";
 import type { TaskUpdatePayload } from "@/types/socket";
 import { isSpeakableText } from "@/lib/ttsUtils";
 import { useAsyncTaskWaiter } from "@/hooks/useAsyncTaskWaiter";
@@ -12,8 +12,8 @@ interface VideoConfig {
 }
 
 interface UseBatchOperationsProps {
-    projectId: string;
-    project: Project | null;
+    episodeId: string;
+    episode: Episode | null;
     skipConsistencyCheck: boolean;
     panels: Panel[];
     setPanels: React.Dispatch<React.SetStateAction<Panel[]>>;
@@ -26,8 +26,8 @@ interface UseBatchOperationsProps {
 }
 
 export function useBatchOperations({
-    projectId,
-    project,
+    episodeId,
+    episode,
     skipConsistencyCheck,
     panels,
     setPanels,
@@ -53,7 +53,7 @@ export function useBatchOperations({
     // Use shared async task waiter hook
     // Disable internal socket because this hook receives updates via handleTaskUpdate prop from parent
     const { waitForTask, handleTaskComplete } = useAsyncTaskWaiter<TaskUpdatePayload>({
-        projectId,
+        episodeId: episodeId,
         resolveResult: (payload) => payload,
         timeoutMs: 240000,
         enabled: false
@@ -91,7 +91,7 @@ export function useBatchOperations({
         const promises = targetPanels.map(async (panel) => {
             try {
                 console.log(`[useBatchOperations] Generating panel ${panel.id}, skipConsistencyCheck = ${skipConsistencyCheck}`);
-                const res = await fetch(`/api/projects/${projectId}/panels/generate`, {
+                const res = await fetch(`/api/episodes/${episodeId}/panels/generate`, {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({ panelId: panel.id, skipConsistencyCheck }),
@@ -160,16 +160,16 @@ export function useBatchOperations({
 
         await Promise.all(promises);
         toastRef.current.success(`已完成 ${successCount} 个分镜图片的生成`);
-    }, [projectId, skipConsistencyCheck, setPanels, setTaskLastUpdate, waitForTask]);
+    }, [episodeId, skipConsistencyCheck, setPanels, setTaskLastUpdate, waitForTask]);
 
     // 2. Video Generation
     const generateVideos = useCallback(async (targetPanels: Panel[]) => {
-        const videoModel = project?.videoModel || 'volcengine-seedance';
+        const videoModel = episode?.videoModel || 'volcengine-seedance';
         let successCount = 0;
 
         try {
             // Batch call: send all panel IDs at once
-            const res = await fetch(`/api/projects/${projectId}/shots/generate`, {
+            const res = await fetch(`/api/episodes/${episodeId}/shots/generate`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
@@ -219,13 +219,13 @@ export function useBatchOperations({
             console.error("Failed to batch generate videos:", error);
             toastRef.current.error("批量生成视频时出现错误");
         }
-    }, [projectId, project, setTaskLastUpdate, waitForTask, setPanels]);
+    }, [episodeId, episode, setTaskLastUpdate, waitForTask, setPanels]);
 
     // 3. Audio Generation
     const generateAudio = useCallback(async (targetPanels: Panel[], mode: 'fill' | 'force') => {
         let successCount = 0;
         try {
-            const res = await fetch(`/api/projects/${projectId}/audio/batch`, {
+            const res = await fetch(`/api/episodes/${episodeId}/audio/batch`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
@@ -274,14 +274,14 @@ export function useBatchOperations({
             console.error("Failed to batch generate audio:", error);
             toastRef.current.error("批量生成音频时出现错误");
         }
-    }, [projectId, setTaskLastUpdate, waitForTask, setPanels]);
+    }, [episodeId, setTaskLastUpdate, waitForTask, setPanels]);
 
     // 4. SFX Generation
     const generateSfx = useCallback(async (targetPanels: Panel[]) => {
         let successCount = 0;
         try {
             // Call sound-design/generate endpoint
-            const res = await fetch(`/api/projects/${projectId}/sound-design/generate`, {
+            const res = await fetch(`/api/episodes/${episodeId}/sound-design/generate`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
@@ -325,15 +325,15 @@ export function useBatchOperations({
             console.error("Failed to batch generate sfx:", error);
             toastRef.current.error("批量生成音效时出现错误");
         }
-    }, [projectId, setTaskLastUpdate, waitForTask]);
+    }, [episodeId, setTaskLastUpdate, waitForTask]);
 
 
     // --- Generate End Frames ---
-    const generateEndFrames = useCallback(async (targetPanels: Panel[]) => {
+    const generateEndFrames = useCallback(async (_targetPanels: Panel[]) => {
         let successCount = 0;
         try {
             // Call batch-end-frames endpoint
-            const res = await fetch(`/api/projects/${projectId}/panels/batch-end-frames`, {
+            const res = await fetch(`/api/episodes/${episodeId}/panels/batch-end-frames`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
             });
@@ -365,7 +365,7 @@ export function useBatchOperations({
             console.error("Failed to batch generate end frames:", error);
             toastRef.current.error("批量生成结束帧时出现错误");
         }
-    }, [projectId, setTaskLastUpdate, waitForTask]);
+    }, [episodeId, setTaskLastUpdate, waitForTask]);
 
 
     // --- Main Entry Point ---

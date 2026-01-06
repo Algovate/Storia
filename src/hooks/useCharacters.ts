@@ -1,29 +1,29 @@
 import { useState, useCallback } from "react";
 import { useToast } from "@/components/ui";
 import { useAsyncTaskWaiter } from "@/hooks/useAsyncTaskWaiter";
-import type { Character } from "@/types/project";
+import type { Character } from "@/types/episode";
 
 interface UseCharactersOptions {
-    projectId: string;
+    episodeId: string;
     initialCharacters?: Character[];
     onUpdate?: () => void;
     setTaskLastUpdate?: React.Dispatch<React.SetStateAction<number>>;
 }
 
-export function useCharacters({ projectId, initialCharacters = [], onUpdate, setTaskLastUpdate }: UseCharactersOptions) {
+export function useCharacters({ episodeId, initialCharacters = [], onUpdate, setTaskLastUpdate }: UseCharactersOptions) {
     const toast = useToast();
     const [characters, setCharacters] = useState<Character[]>(initialCharacters);
     const [generatingRef, setGeneratingRef] = useState<string | null>(null);
     const [isBatchGenerating, setIsBatchGenerating] = useState(false);
 
     // Use shared async task waiter hook
-    const { waitForTask } = useAsyncTaskWaiter({ projectId });
+    const { waitForTask } = useAsyncTaskWaiter({ episodeId });
 
 
     const handleGenerateReference = useCallback(async (characterId: string) => {
         setGeneratingRef(characterId);
         try {
-            const res = await fetch(`/api/projects/${projectId}/characters/${characterId}/reference`, {
+            const res = await fetch(`/api/episodes/${episodeId}/characters/${characterId}/reference`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ regenerate: true }),
@@ -57,11 +57,11 @@ export function useCharacters({ projectId, initialCharacters = [], onUpdate, set
         } finally {
             setGeneratingRef(null);
         }
-    }, [projectId, toast, onUpdate, waitForTask, setTaskLastUpdate]);
+    }, [episodeId, toast, onUpdate, waitForTask, setTaskLastUpdate]);
 
     const handleConfirmReference = useCallback(async (characterId: string) => {
         try {
-            await fetch(`/api/projects/${projectId}/characters/${characterId}/reference`, {
+            await fetch(`/api/episodes/${episodeId}/characters/${characterId}/reference`, {
                 method: "PATCH",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ isConfirmed: true }),
@@ -71,7 +71,7 @@ export function useCharacters({ projectId, initialCharacters = [], onUpdate, set
         } catch {
             toast.error("确认失败");
         }
-    }, [projectId, toast, onUpdate]);
+    }, [episodeId, toast, onUpdate]);
 
     const handleBatchGenerate = useCallback(async () => {
         const needsGeneration = characters.filter((c) => !c.referenceImage?.imageUrl);
@@ -87,7 +87,7 @@ export function useCharacters({ projectId, initialCharacters = [], onUpdate, set
         // Create tasks for all characters
         for (const character of needsGeneration) {
             try {
-                const res = await fetch(`/api/projects/${projectId}/characters/${character.id}/reference`, {
+                const res = await fetch(`/api/episodes/${episodeId}/characters/${character.id}/reference`, {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({ regenerate: false }),
@@ -117,7 +117,7 @@ export function useCharacters({ projectId, initialCharacters = [], onUpdate, set
 
         setIsBatchGenerating(false);
         toast.success(`批量生成完成！成功 ${successCount} 个`);
-    }, [characters, projectId, toast, onUpdate, waitForTask, setTaskLastUpdate]);
+    }, [characters, episodeId, toast, onUpdate, waitForTask, setTaskLastUpdate]);
 
     const handleBatchConfirm = useCallback(async () => {
         const needsConfirm = characters.filter((c) => c.referenceImage?.imageUrl && !c.referenceImage?.isConfirmed);
@@ -131,7 +131,7 @@ export function useCharacters({ projectId, initialCharacters = [], onUpdate, set
 
         for (const character of needsConfirm) {
             try {
-                const res = await fetch(`/api/projects/${projectId}/characters/${character.id}/reference`, {
+                const res = await fetch(`/api/episodes/${episodeId}/characters/${character.id}/reference`, {
                     method: "PATCH",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({ isConfirmed: true }),
@@ -147,11 +147,11 @@ export function useCharacters({ projectId, initialCharacters = [], onUpdate, set
 
         onUpdate?.();
         toast.success(`批量确认完成！成功 ${successCount} 个`);
-    }, [characters, projectId, toast, onUpdate]);
+    }, [characters, episodeId, toast, onUpdate]);
 
     const handleCharacterUpdate = useCallback(async (characterId: string, updates: Partial<Character>) => {
         try {
-            const res = await fetch(`/api/projects/${projectId}/characters/${characterId}`, {
+            const res = await fetch(`/api/episodes/${episodeId}/characters/${characterId}`, {
                 method: "PATCH",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify(updates),
@@ -169,12 +169,12 @@ export function useCharacters({ projectId, initialCharacters = [], onUpdate, set
         } catch (err) {
             toast.error(err instanceof Error ? err.message : "更新角色信息失败");
         }
-    }, [projectId, toast]);
+    }, [episodeId, toast]);
 
     const handleAddCharacter = useCallback(async (characterName?: string) => {
         const name = characterName?.trim() || "新角色";
         try {
-            const res = await fetch(`/api/projects/${projectId}/characters`, {
+            const res = await fetch(`/api/episodes/${episodeId}/characters`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ name }),
@@ -202,7 +202,7 @@ export function useCharacters({ projectId, initialCharacters = [], onUpdate, set
         } catch (err) {
             toast.error(err instanceof Error ? err.message : "创建失败");
         }
-    }, [projectId, toast, onUpdate]);
+    }, [episodeId, toast, onUpdate]);
 
     const allConfirmed = characters.length > 0 && characters.every((c) => c.referenceImage?.isConfirmed);
     const confirmedCount = characters.filter((c) => c.referenceImage?.isConfirmed).length;

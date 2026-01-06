@@ -1,9 +1,9 @@
 import { z } from "zod";
 
 /**
- * Default values for new project creation
+ * Default values for new episode creation
  */
-export const PROJECT_DEFAULTS = {
+export const EPISODE_DEFAULTS = {
     ttsModel: "volcengine" as const,
     imageGenModel: "doubao" as const,
     videoModel: "volcengine-seedance" as const,
@@ -12,27 +12,27 @@ export const PROJECT_DEFAULTS = {
 } as const;
 
 /**
- * Zod schema for project creation
+ * Zod schema for episode creation
  */
-export const createProjectSchema = z.object({
-    name: z.string().min(1, "项目名称不能为空").max(100),
+export const createEpisodeSchema = z.object({
+    name: z.string().min(1, "剧集名称不能为空").max(100),
     description: z.string().max(500).optional(),
     representationType: z.enum(["comic", "live_action", "anime", "illustration", "three_d"]),
     stylePreset: z.string().optional().nullable(),
     styleDetail: z.string().optional().nullable(),
     seriesId: z.string().cuid().optional().nullable(),
     episodeNumber: z.number().int().min(1).optional().default(1),
-    ttsModel: z.enum(["volcengine", "gemini"]).optional().default(PROJECT_DEFAULTS.ttsModel),
-    imageGenModel: z.enum(["gemini", "doubao"]).optional().default(PROJECT_DEFAULTS.imageGenModel),
-    targetDuration: z.number().min(30).max(600).optional().default(PROJECT_DEFAULTS.targetDuration),
+    ttsModel: z.enum(["volcengine", "gemini"]).optional().default(EPISODE_DEFAULTS.ttsModel),
+    imageGenModel: z.enum(["gemini", "doubao"]).optional().default(EPISODE_DEFAULTS.imageGenModel),
+    targetDuration: z.number().min(30).max(600).optional().default(EPISODE_DEFAULTS.targetDuration),
 });
 
-export type CreateProjectInput = z.infer<typeof createProjectSchema>;
+export type CreateEpisodeInput = z.infer<typeof createEpisodeSchema>;
 
 /**
- * Zod schema for project updates
+ * Zod schema for episode updates
  */
-export const updateProjectSchema = z.object({
+export const updateEpisodeSchema = z.object({
     name: z.string().min(1).max(100).optional(),
     description: z.string().max(500).optional().nullable(),
     representationType: z.enum(["comic", "live_action", "anime", "illustration", "three_d"]).optional(),
@@ -51,4 +51,11 @@ export const updateProjectSchema = z.object({
     targetDuration: z.number().min(30).max(600).optional(),
 });
 
-export type UpdateProjectInput = z.infer<typeof updateProjectSchema>;
+export type UpdateEpisodeInput = z.infer<typeof updateEpisodeSchema>;
+
+// Legacy exports for backward compatibility
+export const PROJECT_DEFAULTS = EPISODE_DEFAULTS;
+export const createProjectSchema = createEpisodeSchema;
+export const updateProjectSchema = updateEpisodeSchema;
+export type CreateProjectInput = CreateEpisodeInput;
+export type UpdateProjectInput = UpdateEpisodeInput;

@@ -176,7 +176,7 @@ async function generateMissingSfx(
 
                 await prisma.asyncTask.create({
                     data: {
-                        projectId: "LIBRARY_SYSTEM",
+                        episodeId: "LIBRARY_SYSTEM",
                         panelId: null,
                         type: AsyncTaskType.SFX_GENERATION,
                         externalId: trackId,
@@ -316,7 +316,7 @@ export async function handleSfxSyncTask(task: AsyncTask) {
 
         emitTaskUpdate({
             taskId: task.id,
-            projectId: task.projectId,
+            episodeId: task.episodeId,
             panelId: null,
             status: AsyncTaskStatus.RUNNING,
             progress: 5,
@@ -327,7 +327,7 @@ export async function handleSfxSyncTask(task: AsyncTask) {
             const progress = 5 + Math.round(((index + 1) / KENNEY_PACKS.length) * 30);
             emitTaskUpdate({
                 taskId: task.id,
-                projectId: task.projectId,
+                episodeId: task.episodeId,
                 panelId: null,
                 status: AsyncTaskStatus.RUNNING,
                 progress,
@@ -340,7 +340,7 @@ export async function handleSfxSyncTask(task: AsyncTask) {
 
         emitTaskUpdate({
             taskId: task.id,
-            projectId: task.projectId,
+            episodeId: task.episodeId,
             panelId: null,
             status: AsyncTaskStatus.RUNNING,
             progress: 60,
@@ -376,7 +376,7 @@ export async function handleSfxSyncTask(task: AsyncTask) {
 
         emitTaskComplete({
             taskId: task.id,
-            projectId: task.projectId,
+            episodeId: task.episodeId,
             panelId: null,
             status: AsyncTaskStatus.SUCCEEDED,
             progress: 100,
@@ -397,7 +397,7 @@ export async function handleSfxSyncTask(task: AsyncTask) {
 
         emitTaskComplete({
             taskId: task.id,
-            projectId: task.projectId,
+            episodeId: task.episodeId,
             panelId: null,
             status: AsyncTaskStatus.FAILED,
             error: errorMsg,
@@ -434,7 +434,7 @@ export async function handleSfxCleanTask(task: AsyncTask) {
 
         emitTaskUpdate({
             taskId: task.id,
-            projectId: task.projectId,
+            episodeId: task.episodeId,
             panelId: null,
             status: AsyncTaskStatus.RUNNING,
             progress: 10,
@@ -464,7 +464,7 @@ export async function handleSfxCleanTask(task: AsyncTask) {
 
         emitTaskComplete({
             taskId: task.id,
-            projectId: task.projectId,
+            episodeId: task.episodeId,
             panelId: null,
             status: AsyncTaskStatus.SUCCEEDED,
             progress: 100,
@@ -481,7 +481,7 @@ export async function handleSfxCleanTask(task: AsyncTask) {
 
         emitTaskComplete({
             taskId: task.id,
-            projectId: task.projectId,
+            episodeId: task.episodeId,
             panelId: null,
             status: AsyncTaskStatus.FAILED,
             error: errorMsg,

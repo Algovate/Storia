@@ -1,5 +1,5 @@
 import { useState, useCallback, useRef, useEffect } from "react";
-import type { Panel } from "@/types/project";
+import type { Panel } from "@/types/episode";
 import type { ExportFormat } from "@/lib/constants";
 
 interface UsePanelExportProps {
@@ -38,7 +38,7 @@ export function usePanelExport({
 
         setIsExporting(true);
         try {
-            const res = await fetch(`/api/projects/${projectId}/export`, {
+            const res = await fetch(`/api/episodes/${projectId}/export`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({

@@ -21,23 +21,23 @@ export async function handleThumbnailTask(task: AsyncTask) {
     try {
         emitTaskUpdate({
             taskId: task.id,
-            projectId: task.projectId,
+            episodeId: task.episodeId,
             panelId: null,
             status: AsyncTaskStatus.RUNNING,
             progress: 10,
         });
 
-        const project = await prisma.project.findUnique({
-            where: { id: task.projectId },
+        const episode = await prisma.episode.findUnique({
+            where: { id: task.episodeId },
         });
 
-        if (!project) {
-            throw new Error("Project not found");
+        if (!episode) {
+            throw new Error("Episode not found");
         }
 
         const firstPanel = await prisma.panel.findFirst({
             where: {
-                projectId: task.projectId,
+                episodeId: task.episodeId,
                 imageUrl: { not: null },
                 status: "APPROVED",
             },
@@ -55,7 +55,7 @@ export async function handleThumbnailTask(task: AsyncTask) {
 
         emitTaskUpdate({
             taskId: task.id,
-            projectId: task.projectId,
+            episodeId: task.episodeId,
             panelId: null,
             status: AsyncTaskStatus.RUNNING,
             progress: 60,
@@ -63,14 +63,14 @@ export async function handleThumbnailTask(task: AsyncTask) {
 
         const thumbnailUrl = await generateThumbnail(
             panelImageData,
-            `project_${task.projectId}.png`,
+            `project_${task.episodeId}.png`,
             "public/images",
             400,
             300
         );
 
-        await prisma.project.update({
-            where: { id: task.projectId },
+        await prisma.episode.update({
+            where: { id: task.episodeId },
             data: { thumbnailUrl },
         });
 
@@ -85,7 +85,7 @@ export async function handleThumbnailTask(task: AsyncTask) {
 
         emitTaskComplete({
             taskId: task.id,
-            projectId: task.projectId,
+            episodeId: task.episodeId,
             panelId: null,
             status: AsyncTaskStatus.SUCCEEDED,
             progress: 100,
@@ -107,7 +107,7 @@ export async function handleThumbnailTask(task: AsyncTask) {
 
         emitTaskComplete({
             taskId: task.id,
-            projectId: task.projectId,
+            episodeId: task.episodeId,
             panelId: null,
             status: AsyncTaskStatus.FAILED,
             error: errorMsg,

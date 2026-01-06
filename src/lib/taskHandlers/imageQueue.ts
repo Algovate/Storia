@@ -69,7 +69,7 @@ export async function handleQueuedImageTask(task: AsyncTask) {
             const { emitTaskComplete } = await import("@/lib/socket");
             emitTaskComplete({
                 taskId: task.id,
-                projectId: task.projectId,
+                episodeId: task.episodeId,
                 panelId: task.panelId,
                 status: "FAILED",
                 error: errorMessage,
@@ -97,8 +97,8 @@ async function processEndFrameTask(task: AsyncTask, metadata: ImageTaskMetadata)
         throw new Error("Missing params for End Frame generation");
     }
 
-    const project = await prisma.project.findUnique({
-        where: { id: task.projectId || "" },
+    const episode = await prisma.episode.findUnique({
+        where: { id: task.episodeId || "" },
         include: {
             series: {
                 select: {
@@ -110,8 +110,8 @@ async function processEndFrameTask(task: AsyncTask, metadata: ImageTaskMetadata)
             },
         },
     });
-    if (!project) {
-        throw new Error("Project not found for End Frame generation");
+    if (!episode) {
+        throw new Error("Episode not found for End Frame generation");
     }
 
     // Verify panel exists
@@ -136,9 +136,9 @@ async function processEndFrameTask(task: AsyncTask, metadata: ImageTaskMetadata)
         cameraMotion || null, // Handle undefined -> null/string types
         characterDescription || "",
         getStyleContext({
-            representationType: project.representationType,
-            stylePreset: project.stylePreset,
-            styleDetail: project.styleDetail
+            representationType: episode.representationType,
+            stylePreset: episode.stylePreset,
+            styleDetail: episode.styleDetail
         }),
         aspectRatio,
         imageGenModel
@@ -168,7 +168,7 @@ async function processEndFrameTask(task: AsyncTask, metadata: ImageTaskMetadata)
     try {
         const { emitPanelUpdate } = await import("@/lib/socket");
         emitPanelUpdate({
-            projectId: task.projectId,
+            episodeId: task.episodeId,
             panelId: panelId,
             status: "APPROVED", // Or just update data
             endImageUrl: imageUrl
@@ -195,8 +195,8 @@ async function processCharacterRefTask(task: AsyncTask, metadata: ImageTaskMetad
         throw new Error("Missing characterId for Character Reference generation");
     }
 
-    const project = await prisma.project.findUnique({
-        where: { id: task.projectId || "" },
+    const episode = await prisma.episode.findUnique({
+        where: { id: task.episodeId || "" },
         include: {
             series: {
                 select: {
@@ -208,8 +208,8 @@ async function processCharacterRefTask(task: AsyncTask, metadata: ImageTaskMetad
             },
         },
     });
-    if (!project) {
-        throw new Error("Project not found for Character Reference generation");
+    if (!episode) {
+        throw new Error("Episode not found for Character Reference generation");
     }
 
     // Verify character exists
@@ -238,9 +238,9 @@ async function processCharacterRefTask(task: AsyncTask, metadata: ImageTaskMetad
         clothing,
         colors,
         getStyleContext({
-            representationType: project.representationType,
-            stylePreset: project.stylePreset,
-            styleDetail: project.styleDetail
+            representationType: episode.representationType,
+            stylePreset: episode.stylePreset,
+            styleDetail: episode.styleDetail
         }),
         styleReferenceImageData,
         imageGenModel
@@ -277,7 +277,7 @@ async function processCharacterRefTask(task: AsyncTask, metadata: ImageTaskMetad
     // Clear panels if regenerating main character
     if (hasExistingRef && isMain) {
         await prisma.panel.updateMany({
-            where: { projectId: task.projectId, imageUrl: { not: null } },
+            where: { episodeId: task.episodeId, imageUrl: { not: null } },
             data: { imageUrl: null, imageData: null, status: "PENDING" },
         });
     }
@@ -297,7 +297,7 @@ async function processCharacterRefTask(task: AsyncTask, metadata: ImageTaskMetad
         const { emitTaskComplete } = await import("@/lib/socket");
         emitTaskComplete({
             taskId: task.id,
-            projectId: task.projectId,
+            episodeId: task.episodeId,
             panelId: null,
             status: "SUCCEEDED",
             resultUrl: savedImageUrl,
@@ -321,8 +321,8 @@ async function processSceneGenerationTask(task: AsyncTask, metadata: ImageTaskMe
         throw new Error("Missing sceneId in task metadata");
     }
 
-    const project = await prisma.project.findUnique({
-        where: { id: task.projectId || "" },
+    const episode = await prisma.episode.findUnique({
+        where: { id: task.episodeId || "" },
         include: {
             series: {
                 select: {
@@ -334,8 +334,8 @@ async function processSceneGenerationTask(task: AsyncTask, metadata: ImageTaskMe
             },
         },
     });
-    if (!project) {
-        throw new Error("Project not found for Scene generation");
+    if (!episode) {
+        throw new Error("Episode not found for Scene generation");
     }
 
     // 1. Generate Image
@@ -348,9 +348,9 @@ async function processSceneGenerationTask(task: AsyncTask, metadata: ImageTaskMe
         setting,
         mood,
         getStyleContext({
-            representationType: project.representationType,
-            stylePreset: project.stylePreset,
-            styleDetail: project.styleDetail
+            representationType: episode.representationType,
+            stylePreset: episode.stylePreset,
+            styleDetail: episode.styleDetail
         }),
         imageGenModel,
         aspectRatio
@@ -427,7 +427,7 @@ async function processSceneGenerationTask(task: AsyncTask, metadata: ImageTaskMe
         const { emitTaskComplete } = await import("@/lib/socket");
         emitTaskComplete({
             taskId: task.id,
-            projectId: task.projectId,
+            episodeId: task.episodeId,
             panelId: null, // Scene ref task doesn't have panelId usually
             status: "SUCCEEDED",
             resultUrl: savedImageUrl,

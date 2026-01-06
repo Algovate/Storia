@@ -26,7 +26,7 @@ export async function GET(
                 storyId: true,
                 story: {
                     select: {
-                        project: {
+                        episode: {
                             select: {
                                 id: true,
                                 name: true,
@@ -43,9 +43,9 @@ export async function GET(
             usages: usages.map((s) => ({
                 sceneId: s.id,
                 sceneName: s.name,
-                projectId: s.story.project.id,
-                projectName: s.story.project.name,
-                episodeNumber: s.story.project.episodeNumber,
+                projectId: s.story.episode.id,
+                projectName: s.story.episode.name,
+                episodeNumber: s.story.episode.episodeNumber,
             })),
             usageCount: usages.length,
         });

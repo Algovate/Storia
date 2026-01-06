@@ -39,7 +39,7 @@ export interface ProcessTasksOptions<T> {
 }
 
 export interface UseBatchTaskProcessorProps {
-    projectId: string;
+    episodeId: string;
     timeoutMs?: number;
 }
 
@@ -68,12 +68,12 @@ export interface UseBatchTaskProcessorProps {
  * ```
  */
 export function useBatchTaskProcessor<T = TaskUpdatePayload>({
-    projectId,
+    episodeId,
     timeoutMs = 240000,
 }: UseBatchTaskProcessorProps) {
     // Use shared async task waiter (with socket disabled - updates come from parent)
     const { waitForTask, handleTaskComplete } = useAsyncTaskWaiter<TaskUpdatePayload>({
-        projectId,
+        episodeId,
         resolveResult: (payload) => payload,
         timeoutMs,
         enabled: false,

@@ -1,15 +1,18 @@
 /**
- * Shared type definitions for project filtering and display
+ * Shared type definitions for episode filtering and display
  */
 
-import type { Project } from "@/types/project";
+import type { Episode } from "@/types/episode";
 
 /**
- * Project with additional count fields for display
+ * Episode with additional count fields for display
  */
-export type ProjectWithCounts = Project & {
+export type EpisodeWithCounts = Episode & {
     panelCount?: number;
     characterCount?: number;
     sceneCount?: number;
 };
+
+// Legacy export for backward compatibility
+export type ProjectWithCounts = EpisodeWithCounts;
 

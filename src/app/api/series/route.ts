@@ -21,7 +21,7 @@ export async function GET() {
             orderBy: { updatedAt: "desc" },
             include: {
                 _count: {
-                    select: { projects: true, characters: true, locations: true },
+                    select: { episodes: true, characters: true, locations: true },
                 },
             },
         });

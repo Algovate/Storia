@@ -3,20 +3,20 @@ import { SeriesCharacter, SeriesLocation } from "@prisma/client";
 
 export class SeriesService {
     /**
-     * Clone series-level assets into a project to bootstrap an episode.
+     * Clone series-level assets into an episode to bootstrap it.
      * Currently clones characters (with reference images) and links them back to their series templates.
      */
-    static async cloneSeriesAssetsToProject(seriesId: string, projectId: string) {
+    static async cloneSeriesAssetsToEpisode(seriesId: string, episodeId: string) {
         const [seriesCharacters, existingCharacters] = await Promise.all([
             prisma.seriesCharacter.findMany({ where: { seriesId } }),
-            prisma.character.count({ where: { projectId } }),
+            prisma.character.count({ where: { episodeId } }),
         ]);
 
         if (!seriesCharacters.length) {
             return { charactersCloned: 0 };
         }
 
-        // Avoid duplicating characters if the project already has data
+        // Avoid duplicating characters if the episode already has data
         if (existingCharacters > 0) {
             return { charactersCloned: 0 };
         }
@@ -25,7 +25,7 @@ export class SeriesService {
             for (const [index, char] of seriesCharacters.entries()) {
                 await tx.character.create({
                     data: {
-                        projectId,
+                        episodeId,
                         name: char.name,
                         description: char.description,
                         appearance: char.appearance,
@@ -56,6 +56,14 @@ export class SeriesService {
         });
 
         return { charactersCloned: seriesCharacters.length };
+    }
+
+    /**
+     * Build a name->SeriesCharacter map for quick lookups when binding episodes to series assets.
+     * @deprecated Use cloneSeriesAssetsToEpisode instead
+     */
+    static async cloneSeriesAssetsToProject(seriesId: string, episodeId: string) {
+        return this.cloneSeriesAssetsToEpisode(seriesId, episodeId);
     }
 
     /**

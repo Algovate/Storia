@@ -18,15 +18,15 @@ export function panelHasImage(panel: {
  * Update project status based on panel approval status
  * Sets project to DONE if all panels are APPROVED, otherwise VERIFYING
  */
-export async function updateProjectStatusFromPanels(projectId: string): Promise<void> {
+export async function updateEpisodeStatusFromPanels(episodeId: string): Promise<void> {
     const allPanels = await prisma.panel.findMany({
-        where: { projectId },
+        where: { episodeId },
     });
 
     const allApproved = allPanels.every((p) => p.status === "APPROVED");
 
-    await prisma.project.update({
-        where: { id: projectId },
+    await prisma.episode.update({
+        where: { id: episodeId },
         data: { status: allApproved ? "DONE" : "VERIFYING" },
     });
 }
@@ -35,9 +35,9 @@ export async function updateProjectStatusFromPanels(projectId: string): Promise<
  * Re-sequence panel orders to be contiguous starting from 0.
  * Prevents gaps after deletes/inserts.
  */
-export async function resequencePanelOrders(projectId: string): Promise<void> {
+export async function resequencePanelOrders(episodeId: string): Promise<void> {
     const panels = await prisma.panel.findMany({
-        where: { projectId },
+        where: { episodeId },
         orderBy: { order: "asc" },
         select: { id: true },
     });
@@ -94,7 +94,7 @@ export function validatePanelForManualApproval(panel: Panel): string | null {
  * Uses provided sceneId, or source panel's sceneId, or the first scene in the project.
  */
 export async function resolveSceneId(
-    projectId: string,
+    episodeId: string,
     providedSceneId?: string,
     sourcePanelSceneId?: string | null
 ): Promise<string | null> {
@@ -103,7 +103,7 @@ export async function resolveSceneId(
 
     const firstScene = await prisma.scene.findFirst({
         where: {
-            story: { projectId }
+            story: { episodeId }
         },
         orderBy: { order: 'asc' }
     });
@@ -116,12 +116,12 @@ export async function resolveSceneId(
  * Used when inserting a new panel in the middle of a sequence.
  */
 export async function shiftPanelOrders(
-    projectId: string,
+    episodeId: string,
     startOrder: number
 ): Promise<void> {
     await prisma.panel.updateMany({
         where: {
-            projectId,
+            episodeId,
             order: { gte: startOrder }
         },
         data: {

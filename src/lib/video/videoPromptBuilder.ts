@@ -5,7 +5,7 @@
  * panel metadata (action, camera, emotion) into rich, descriptive prompts.
  */
 
-import type { Panel } from '@/types/project';
+import type { Panel } from "@/types/episode";
 
 // =============================================================================
 // Camera Motion Descriptions

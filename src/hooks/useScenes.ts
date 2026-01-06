@@ -1,16 +1,16 @@
 import { useState, useCallback } from "react";
 import { useToast } from "@/components/ui";
 import { useAsyncTaskWaiter } from "@/hooks/useAsyncTaskWaiter";
-import type { Scene } from "@/types/project";
+import type { Scene } from "@/types/episode";
 
 interface UseScenesOptions {
-    projectId: string;
+    episodeId: string;
     initialScenes?: Scene[];
     onUpdate?: () => void;
     setTaskLastUpdate?: React.Dispatch<React.SetStateAction<number>>;
 }
 
-export function useScenes({ projectId, initialScenes = [], onUpdate, setTaskLastUpdate }: UseScenesOptions) {
+export function useScenes({ episodeId, initialScenes = [], onUpdate, setTaskLastUpdate }: UseScenesOptions) {
     const toast = useToast();
     const [scenes, setScenes] = useState<Scene[]>(initialScenes);
     const [originalScenes, setOriginalScenes] = useState<Scene[]>(initialScenes);
@@ -20,7 +20,7 @@ export function useScenes({ projectId, initialScenes = [], onUpdate, setTaskLast
     const [isBatchSceneGenerating, setIsBatchSceneGenerating] = useState(false);
 
     // Use shared async task waiter hook with 3 minute timeout for scenes
-    const { waitForTask } = useAsyncTaskWaiter({ projectId, timeoutMs: 180000 });
+    const { waitForTask } = useAsyncTaskWaiter({ episodeId, timeoutMs: 180000 });
 
 
     const handleSceneChange = useCallback((sceneId: string, field: string, value: string | null) => {
@@ -46,7 +46,7 @@ export function useScenes({ projectId, initialScenes = [], onUpdate, setTaskLast
 
         setSavingScene(sceneId);
         try {
-            const res = await fetch(`/api/projects/${projectId}/scenes/${sceneId}`, {
+            const res = await fetch(`/api/episodes/${episodeId}/scenes/${sceneId}`, {
                 method: "PATCH",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
@@ -71,7 +71,7 @@ export function useScenes({ projectId, initialScenes = [], onUpdate, setTaskLast
         } finally {
             setSavingScene(null);
         }
-    }, [scenes, projectId, toast]);
+    }, [scenes, episodeId, toast]);
 
     const hasSceneChanges = useCallback((sceneId: string): boolean => {
         const scene = scenes.find((s) => s.id === sceneId);
@@ -90,7 +90,7 @@ export function useScenes({ projectId, initialScenes = [], onUpdate, setTaskLast
     const handleGenerateSceneRef = useCallback(async (sceneId: string) => {
         setGeneratingSceneRef(sceneId);
         try {
-            const res = await fetch(`/api/projects/${projectId}/scenes/${sceneId}/reference`, {
+            const res = await fetch(`/api/episodes/${episodeId}/scenes/${sceneId}/reference`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
             });
@@ -124,11 +124,11 @@ export function useScenes({ projectId, initialScenes = [], onUpdate, setTaskLast
         } finally {
             setGeneratingSceneRef(null);
         }
-    }, [projectId, toast, onUpdate, waitForTask, setTaskLastUpdate]);
+    }, [episodeId, toast, onUpdate, waitForTask, setTaskLastUpdate]);
 
     const handleConfirmSceneRef = useCallback(async (sceneId: string) => {
         try {
-            const res = await fetch(`/api/projects/${projectId}/scenes/${sceneId}/reference`, {
+            const res = await fetch(`/api/episodes/${episodeId}/scenes/${sceneId}/reference`, {
                 method: "PATCH",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ isConfirmed: true }),
@@ -149,7 +149,7 @@ export function useScenes({ projectId, initialScenes = [], onUpdate, setTaskLast
         } catch {
             toast.error("确认场景母图失败");
         }
-    }, [projectId, toast]);
+    }, [episodeId, toast]);
 
     const handleBatchGenerateSceneRef = useCallback(async () => {
         const scenesToGenerate = scenes.filter(s => !s.referenceImage?.imageUrl);
@@ -164,7 +164,7 @@ export function useScenes({ projectId, initialScenes = [], onUpdate, setTaskLast
         for (const scene of scenesToGenerate) {
             try {
                 setGeneratingSceneRef(scene.id);
-                const res = await fetch(`/api/projects/${projectId}/scenes/${scene.id}/reference`, {
+                const res = await fetch(`/api/episodes/${episodeId}/scenes/${scene.id}/reference`, {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
                 });
@@ -194,7 +194,7 @@ export function useScenes({ projectId, initialScenes = [], onUpdate, setTaskLast
         setIsBatchSceneGenerating(false);
         onUpdate?.();
         toast.success(`已生成 ${successCount}/${scenesToGenerate.length} 个场景母图`);
-    }, [scenes, projectId, toast, onUpdate, waitForTask, setTaskLastUpdate]);
+    }, [scenes, episodeId, toast, onUpdate, waitForTask, setTaskLastUpdate]);
 
     const handleBatchConfirmSceneRef = useCallback(async () => {
         const scenesToConfirm = scenes.filter(s => s.referenceImage?.imageUrl && !s.referenceImage?.isConfirmed);
@@ -206,7 +206,7 @@ export function useScenes({ projectId, initialScenes = [], onUpdate, setTaskLast
         let successCount = 0;
         for (const scene of scenesToConfirm) {
             try {
-                const res = await fetch(`/api/projects/${projectId}/scenes/${scene.id}/reference`, {
+                const res = await fetch(`/api/episodes/${episodeId}/scenes/${scene.id}/reference`, {
                     method: "PATCH",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({ isConfirmed: true }),
@@ -226,7 +226,7 @@ export function useScenes({ projectId, initialScenes = [], onUpdate, setTaskLast
                 : s
         ));
         toast.success(`已确认 ${successCount}/${scenesToConfirm.length} 个场景母图`);
-    }, [scenes, projectId, toast]);
+    }, [scenes, episodeId, toast]);
 
     const badge = scenes.length > 0 ? `${scenes.length} 个场景` : undefined;
 

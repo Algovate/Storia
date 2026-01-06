@@ -5,7 +5,7 @@ import ffmpegInstaller from '@ffmpeg-installer/ffmpeg';
 import { Readable } from 'stream';
 import { GenerateContentConfig } from '@google/genai';
 import { genAI, MODEL_CONFIG } from './geminiConfig';
-import { VoiceConfig, Character } from '@/types/project';
+import { VoiceConfig, Character } from "@/types/episode";
 import {
     buildTTSPrompt,
     parseMultiSpeakerDialogue,

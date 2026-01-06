@@ -1,0 +1,358 @@
+import { NextRequest } from "next/server";
+import prisma from "@/lib/db";
+import { z } from "zod";
+import { deletePublicFile } from "@/lib/imageOperations";
+import {
+    getEpisodeId,
+    handleApiError,
+    successResponse,
+    notFoundResponse,
+    noContentResponse,
+    errorResponse,
+} from "@/lib/apiUtils";
+import { transformCharacters } from "@/lib/characterUtils";
+
+// VoiceConfig schema for narrator voice configuration
+const voiceConfigSchema = z.object({
+    voiceId: z.string(),
+    timbre: z.enum(["light", "thick"]).optional(),
+    speed: z.enum(["slow", "normal", "fast"]).optional(),
+    emotionVariation: z.boolean().optional(),
+    speechHabits: z.string().optional(),
+}).nullable();
+
+const videoGenerationConfigSchema = z.object({
+    enableModelAudio: z.boolean().optional(),
+}).nullable();
+
+// Helper to parse production locks
+interface ProductionLocks {
+    imageGenModel?: string;
+    videoModel?: string;
+    imageResolution?: string;
+    highFidelityMode?: boolean;
+}
+
+function parseProductionLocks(raw: string | null | undefined): ProductionLocks | null {
+    if (!raw) return null;
+    try {
+        return JSON.parse(raw) as ProductionLocks;
+    } catch {
+        return null;
+    }
+}
+
+const updateEpisodeSchema = z.object({
+    name: z.string().min(1).max(100).optional(),
+    description: z.string().max(500).optional(),
+    status: z.enum(["INIT", "STORY_READY", "REF_READY", "GENERATING", "VERIFYING", "DONE"]).optional(),
+    representationType: z.enum(["comic", "live_action", "anime", "illustration", "three_d"]).optional(),
+    stylePreset: z.string().optional().nullable(),
+    styleDetail: z.string().optional().nullable(),
+    aspectRatio: z.string().optional(), // Aspect ratio for all panels (e.g., "16:9", "1:1", "9:16")
+    videoModel: z.string().optional(), // Video generation model (e.g., "local-ffmpeg", "volcengine-v2")
+    imageGenModel: z.enum(["gemini", "doubao"]).optional(), // Image generation model
+    seriesId: z.string().cuid().optional().nullable(),
+    episodeNumber: z.number().int().min(1).optional(),
+    globalNegativePrompt: z.string().optional(), // Negative prompt
+    skipConsistencyCheck: z.boolean().optional(), // Episode-level quality check toggle
+    targetDuration: z.number().min(30).max(600).optional(), // Target video duration in seconds
+    audioDirectorAutoGenerateBgm: z.boolean().optional(), // Auto-generate BGM after audio director analysis
+    narratorVoiceConfig: voiceConfigSchema.optional(), // Episode narrator voice config
+    narrationPreference: z.enum(["auto", "low", "none"]).optional(),
+    videoGenerationConfig: videoGenerationConfigSchema.optional(), // Episode video config
+});
+
+function parseEpisodeConfigFields(episode: unknown) {
+    let narratorVoiceConfig = null;
+    let videoGenerationConfig = null;
+    let audioDirectorPlan = null;
+
+    const episodeWithNarrator = episode as { narratorVoiceConfig?: string | null };
+    if (episodeWithNarrator.narratorVoiceConfig) {
+        if (typeof episodeWithNarrator.narratorVoiceConfig === "string") {
+            try {
+                narratorVoiceConfig = JSON.parse(episodeWithNarrator.narratorVoiceConfig);
+            } catch {
+                console.warn("Failed to parse narratorVoiceConfig");
+            }
+        } else {
+            narratorVoiceConfig = episodeWithNarrator.narratorVoiceConfig;
+        }
+    }
+
+    const episodeWithVideoConfig = episode as { videoGenerationConfig?: string | null };
+    if (episodeWithVideoConfig.videoGenerationConfig) {
+        if (typeof episodeWithVideoConfig.videoGenerationConfig === "string") {
+            try {
+                videoGenerationConfig = JSON.parse(episodeWithVideoConfig.videoGenerationConfig);
+            } catch {
+                console.warn("Failed to parse videoGenerationConfig");
+            }
+        } else {
+            videoGenerationConfig = episodeWithVideoConfig.videoGenerationConfig;
+        }
+    }
+
+    const episodeWithAudioDirector = episode as { audioDirectorPlan?: string | null };
+    if (episodeWithAudioDirector.audioDirectorPlan) {
+        if (typeof episodeWithAudioDirector.audioDirectorPlan === "string") {
+            try {
+                audioDirectorPlan = JSON.parse(episodeWithAudioDirector.audioDirectorPlan);
+            } catch {
+                console.warn("Failed to parse audioDirectorPlan");
+            }
+        } else {
+            audioDirectorPlan = episodeWithAudioDirector.audioDirectorPlan;
+        }
+    }
+
+    return { narratorVoiceConfig, videoGenerationConfig, audioDirectorPlan };
+}
+
+// GET /api/episodes/[id] - Get episode details
+export async function GET(
+    request: NextRequest,
+    { params }: { params: Promise<{ id: string }> }
+) {
+    try {
+        const id = await getEpisodeId(params);
+
+        const episode = await prisma.episode.findUnique({
+            where: { id },
+            include: {
+                series: true,
+                story: {
+                    include: {
+                        scenes: {
+                            orderBy: { order: "asc" },
+                            include: {
+                                seriesLocation: true,
+                                referenceImage: true,
+                                panels: {
+                                    select: {
+                                        id: true,
+                                        imageUrl: true,
+                                        action: true,
+                                        emotion: true,
+                                        cameraType: true,
+                                        dialogue: true,
+                                        narration: true,
+                                        shotReason: true,
+                                        evidenceRefs: true,
+                                        charactersOnScreen: true,
+                                    },
+                                    orderBy: { order: "asc" },
+                                },
+                            },
+                        },
+                    },
+                },
+                characters: {
+                    include: { referenceImage: true, seriesCharacter: true },
+                },
+                panels: {
+                    orderBy: { order: "asc" },
+                    include: {
+                        generations: {
+                            orderBy: { attemptNumber: "desc" },
+                        },
+                    },
+                },
+            },
+        });
+
+        if (!episode) {
+            return notFoundResponse("Episode");
+        }
+
+        const { narratorVoiceConfig, videoGenerationConfig, audioDirectorPlan } = parseEpisodeConfigFields(episode);
+
+        const transformedEpisode = {
+            ...episode,
+            characters: transformCharacters(episode.characters),
+            narratorVoiceConfig,
+            videoGenerationConfig,
+            audioDirectorPlan,
+        };
+
+        return successResponse(transformedEpisode);
+    } catch (error) {
+        return handleApiError(error, "fetch episode");
+    }
+}
+
+// PATCH /api/episodes/[id] - Update episode
+export async function PATCH(
+    request: NextRequest,
+    { params }: { params: Promise<{ id: string }> }
+) {
+    try {
+        const id = await getEpisodeId(params);
+        const body = await request.json();
+        const validatedData = updateEpisodeSchema.parse(body);
+
+        // Get episode with series info to check production locks
+        const existingEpisode = await prisma.episode.findUnique({
+            where: { id },
+            include: {
+                series: {
+                    select: { productionLocks: true },
+                },
+            },
+        });
+
+        if (!existingEpisode) {
+            return notFoundResponse("Episode");
+        }
+
+        // Check production locks from series
+        if (existingEpisode.series?.productionLocks) {
+            const locks = parseProductionLocks(existingEpisode.series.productionLocks);
+            if (locks) {
+                const lockedFields: string[] = [];
+
+                if (locks.imageGenModel && validatedData.imageGenModel !== undefined) {
+                    lockedFields.push("imageGenModel");
+                }
+                if (locks.videoModel && validatedData.videoModel !== undefined) {
+                    lockedFields.push("videoModel");
+                }
+
+                // Note: imageResolution and highFidelityMode are checked if they were in the schema
+                // Currently not in updateEpisodeSchema, but can be added later
+
+                if (lockedFields.length > 0) {
+                    return errorResponse(
+                        `以下字段被系列锁定，无法修改: ${lockedFields.join(", ")}`,
+                        403
+                    );
+                }
+            }
+        }
+
+        const targetSeriesId = validatedData.seriesId ?? existingEpisode.seriesId;
+        const targetEpisodeNumber = validatedData.episodeNumber ?? existingEpisode.episodeNumber ?? 1;
+        if (targetSeriesId && targetEpisodeNumber) {
+            const conflict = await prisma.episode.findFirst({
+                where: {
+                    seriesId: targetSeriesId,
+                    episodeNumber: targetEpisodeNumber,
+                    NOT: { id },
+                },
+            });
+            if (conflict) {
+                return errorResponse("该剧集编号已存在", 409);
+            }
+        }
+
+        // Serialize narratorVoiceConfig and others to JSON string for storage
+        const dataToUpdate: Record<string, unknown> = { ...validatedData };
+
+        if (validatedData.narratorVoiceConfig !== undefined) {
+            dataToUpdate.narratorVoiceConfig = validatedData.narratorVoiceConfig
+                ? JSON.stringify(validatedData.narratorVoiceConfig)
+                : null;
+        }
+
+        if (validatedData.videoGenerationConfig !== undefined) {
+            dataToUpdate.videoGenerationConfig = validatedData.videoGenerationConfig
+                ? JSON.stringify(validatedData.videoGenerationConfig)
+                : null;
+        }
+
+        await prisma.episode.update({
+            where: { id },
+            data: dataToUpdate,
+        });
+
+        const episode = await prisma.episode.findUnique({
+            where: { id },
+            include: {
+                series: true,
+                story: {
+                    include: {
+                        scenes: {
+                            orderBy: { order: "asc" },
+                            include: {
+                                referenceImage: true,
+                                panels: {
+                                    select: {
+                                        id: true,
+                                        imageUrl: true,
+                                        action: true,
+                                        emotion: true,
+                                        cameraType: true,
+                                        dialogue: true,
+                                        narration: true,
+                                        shotReason: true,
+                                        evidenceRefs: true,
+                                        charactersOnScreen: true,
+                                    },
+                                    orderBy: { order: "asc" },
+                                },
+                            },
+                        },
+                    },
+                },
+                characters: {
+                    include: { referenceImage: true },
+                },
+                panels: {
+                    orderBy: { order: "asc" },
+                    include: {
+                        generations: {
+                            orderBy: { attemptNumber: "desc" },
+                        },
+                    },
+                },
+            },
+        });
+
+        if (!episode) {
+            return notFoundResponse("Episode");
+        }
+
+        const { narratorVoiceConfig, videoGenerationConfig, audioDirectorPlan } = parseEpisodeConfigFields(episode);
+        return successResponse({
+            ...episode,
+            characters: transformCharacters(episode.characters),
+            narratorVoiceConfig,
+            videoGenerationConfig,
+            audioDirectorPlan,
+        });
+    } catch (error) {
+        return handleApiError(error, "update episode");
+    }
+}
+
+// DELETE /api/episodes/[id] - Delete episode
+export async function DELETE(
+    request: NextRequest,
+    { params }: { params: Promise<{ id: string }> }
+) {
+    try {
+        const id = await getEpisodeId(params);
+
+        // Get episode to check for thumbnail
+        const episode = await prisma.episode.findUnique({
+            where: { id },
+            select: { thumbnailUrl: true },
+        });
+
+        // Delete thumbnail file if exists
+        if (episode?.thumbnailUrl?.startsWith("/")) {
+            try {
+                await deletePublicFile(episode.thumbnailUrl);
+            } catch (fileError) {
+                console.error("Failed to delete thumbnail file:", fileError);
+            }
+        }
+
+        await prisma.episode.delete({ where: { id } });
+
+        return noContentResponse();
+    } catch (error) {
+        return handleApiError(error, "delete episode");
+    }
+}

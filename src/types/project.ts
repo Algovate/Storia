@@ -1,15 +1,15 @@
-import { ProjectStatus, PanelStatus } from "@prisma/client";
+import { EpisodeStatus, PanelStatus } from "@prisma/client";
 import type { RepresentationType } from "@/lib/styleProfiles";
 import type { AudioDirectorPlan } from "@/types/audioDirectorPlan";
 
-export interface Project {
+export interface Episode {
     id: string;
     seriesId?: string | null;
     series?: Series | null;
     episodeNumber?: number | null;
     name: string;
     description: string | null;
-    status: ProjectStatus;
+    status: EpisodeStatus;
     thumbnailUrl?: string | null;
     thumbnailData?: Uint8Array | null;
     representationType: RepresentationType;
@@ -18,16 +18,16 @@ export interface Project {
     aspectRatio?: string; // Aspect ratio for all panels (default "16:9")
     videoModel?: string; // Video generation model (default "volcengine-seedance")
     ttsModel?: string; // TTS engine: "volcengine" | "gemini" (default "volcengine")
-    narratorVoiceConfig?: VoiceConfig | null; // Project-level narrator voice configuration
+    narratorVoiceConfig?: VoiceConfig | null; // Episode-level narrator voice configuration
     narrationPreference?: "auto" | "low" | "none";
     imageGenModel?: string; // Image generation model: "gemini" | "doubao"
     consistencyProfile?: string | null; // JSON string
-    skipConsistencyCheck?: boolean; // Project-level quality check toggle (true = skip)
+    skipConsistencyCheck?: boolean; // Episode-level quality check toggle (true = skip)
     fullMovieUrl?: string | null; // Pre-generated full movie
-    bgmConfig?: ProjectBGMConfig | null; // Project-level BGM configuration
-    audioDirectorPlan?: AudioDirectorPlan | null; // Project-level audio director plan
+    bgmConfig?: EpisodeBGMConfig | null; // Episode-level BGM configuration
+    audioDirectorPlan?: AudioDirectorPlan | null; // Episode-level audio director plan
     audioDirectorAutoGenerateBgm?: boolean; // Auto-generate BGM after audio director analysis
-    videoGenerationConfig?: ProjectVideoGenerationConfig | null; // Project-level video settings
+    videoGenerationConfig?: EpisodeVideoGenerationConfig | null; // Episode-level video settings
     targetDuration?: number | null; // Target video duration in seconds
 
     story?: Story | null;
@@ -65,8 +65,8 @@ export interface Series {
     representationType?: RepresentationType | null;
     characters?: SeriesCharacter[];
     locations?: SeriesLocation[];
-    projects?: Project[];
-    _count?: { projects: number } | null;
+    episodes?: Episode[];
+    _count?: { episodes: number } | null;
 }
 
 export interface SeriesCharacter {
@@ -103,7 +103,7 @@ export interface SeriesLocation {
 
 export interface Story {
     id: string;
-    projectId: string;
+    episodeId: string;
     rawText: string;
     scenes?: Scene[];
 }
@@ -142,7 +142,7 @@ export interface VoiceConfig {
 
 export interface Character {
     id: string;
-    projectId: string;
+    episodeId: string;
     name: string;
     description: string | null;
     appearance: string;
@@ -181,10 +181,10 @@ export interface GenerationHistory {
     createdAt: Date;
 }
 
-// 项目级 BGM 配置
-export interface ProjectBGMConfig {
+// 剧集级 BGM 配置
+export interface EpisodeBGMConfig {
     // 状态
-    enabled: boolean;                    // 是否启用项目级 BGM
+    enabled: boolean;                    // 是否启用剧集级 BGM
 
     // 音乐源
     source: 'library' | 'generated' | 'custom';  // 来源类型
@@ -193,7 +193,7 @@ export interface ProjectBGMConfig {
 
     // 生成参数
     mood?: string;                       // 情绪类型
-    style?: string;                      // 音乐风格（从项目自动推断）
+    style?: string;                      // 音乐风格（从剧集自动推断）
     generationTaskId?: string;           // Suno 生成任务ID
 
     // 播放配置
@@ -207,7 +207,7 @@ export interface ProjectBGMConfig {
     duckingAmount: number;               // ducking 程度 0-1
 }
 
-export interface ProjectVideoGenerationConfig {
+export interface EpisodeVideoGenerationConfig {
     enableModelAudio?: boolean;
 }
 // Sound Design Types
@@ -247,12 +247,12 @@ export interface SoundEffectTrigger {
 
 export interface BGMPlan {
     // Execution fields
-    // - 'project': Use project-level BGM (default when project has bgmConfig)
+    // - 'episode': Use episode-level BGM (default when episode has bgmConfig)
     // - 'override': Use panel-specific BGM
     // - 'silence': No BGM for this panel
-    // - 'fade': Fade out project BGM during this panel
+    // - 'fade': Fade out episode BGM during this panel
     // - 'start'/'stop'/'continue': Legacy panel-level control
-    action?: 'start' | 'stop' | 'continue' | 'project' | 'override' | 'silence' | 'fade';
+    action?: 'start' | 'stop' | 'continue' | 'episode' | 'override' | 'silence' | 'fade';
     trackId?: string;          // ID from library
     volume?: number;           // 0.0 to 1.0
 
@@ -274,7 +274,7 @@ export interface BGMPlan {
 
 export interface Panel {
     id: string;
-    projectId: string;
+    episodeId: string;
     sceneId: string | null;
     order: number;
     cameraType: string | null;   // 景别 (PRD 6.2)
@@ -349,7 +349,7 @@ export interface PanelData {
     cameraMotion?: string | null;
     transitionType?: string | null;
     soundDesignSpec?: string | null;
-    project?: {
+    episode?: {
         representationType?: RepresentationType;
         stylePreset?: string | null;
         styleDetail?: string | null;
@@ -371,7 +371,7 @@ export interface AssetUsage {
     characterName?: string;
     sceneId?: string;
     sceneName?: string;
-    projectId: string;
-    projectName: string;
+    episodeId: string;
+    episodeName: string;
     episodeNumber: number | null;
 }

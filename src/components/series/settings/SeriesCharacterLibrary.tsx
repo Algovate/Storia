@@ -1,6 +1,6 @@
 import { useState, useMemo } from "react";
 import { Users, Loader2, Plus, Search, Filter, SortAsc, Edit } from "lucide-react";
-import { Button, Card, CardContent, CompactSelect, Badge } from "@/components/ui";
+import { Button, Card, CardContent, Badge } from "@/components/ui";
 import { Input } from "@/components/ui/Input";
 import {
     DropdownMenu,
@@ -10,7 +10,6 @@ import {
     DropdownMenuSeparator
 } from "@/components/ui";
 import type { SeriesCharacter } from "@/types/project";
-import { cn } from "@/lib/utils";
 import Link from "next/link";
 import Image from "next/image";
 
@@ -28,7 +27,6 @@ export function SeriesCharacterLibrary({ characters, seriesId, onAddCharacter, i
     const [searchQuery, setSearchQuery] = useState("");
     const [sortBy, setSortBy] = useState<SortOption>("recent");
     const [roleFilter, setRoleFilter] = useState<FilterRole>("all");
-    const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false); // To implement later if complex creation needed
     const [newCharName, setNewCharName] = useState("");
 
     const filteredCharacters = useMemo(() => {

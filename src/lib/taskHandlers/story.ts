@@ -81,7 +81,7 @@ export async function handleStoryGenerationTask(task: AsyncTask) {
 
         emitTaskUpdate({
             taskId: task.id,
-            projectId: task.projectId,
+            episodeId: task.episodeId,
             status: "RUNNING",
             progress: 10
         });
@@ -115,7 +115,7 @@ export async function handleStoryGenerationTask(task: AsyncTask) {
 
         emitTaskComplete({
             taskId: task.id,
-            projectId: task.projectId,
+            episodeId: task.episodeId,
             status: "SUCCEEDED",
             progress: 100,
             metadata: completionMetadata
@@ -137,7 +137,7 @@ export async function handleStoryGenerationTask(task: AsyncTask) {
 
         emitTaskComplete({
             taskId: task.id,
-            projectId: task.projectId,
+            episodeId: task.episodeId,
             status: "FAILED",
             error: errorMessage
         });
@@ -162,7 +162,7 @@ export async function handleStoryParsingTask(task: AsyncTask) {
 
         emitTaskUpdate({
             taskId: task.id,
-            projectId: task.projectId,
+            episodeId: task.episodeId,
             status: "RUNNING",
             progress: 10
         });
@@ -170,33 +170,33 @@ export async function handleStoryParsingTask(task: AsyncTask) {
         const metadata = JSON.parse(task.metadata || "{}") as StoryParsingMetadata;
         const { rawText, narrationPreference, targetDuration } = metadata;
 
-        const project = await prisma.project.findUnique({
-            where: { id: task.projectId },
+        const episode = await prisma.episode.findUnique({
+            where: { id: task.episodeId },
         });
 
-        if (!project) {
-            throw new Error("Project not found");
+        if (!episode) {
+            throw new Error("Episode not found");
         }
 
-        // Query series context if project belongs to a series
+        // Query series context if episode belongs to a series
         let seriesContext = undefined;
-        if (project.seriesId) {
+        if (episode.seriesId) {
             const [seriesCharacters, seriesLocations] = await Promise.all([
                 prisma.seriesCharacter.findMany({
-                    where: { seriesId: project.seriesId },
+                    where: { seriesId: episode.seriesId },
                     select: { name: true, description: true, appearance: true }
                 }),
                 prisma.seriesLocation.findMany({
-                    where: { seriesId: project.seriesId },
+                    where: { seriesId: episode.seriesId },
                     select: { name: true, description: true, setting: true }
                 }),
             ]);
+
             if (seriesCharacters.length > 0 || seriesLocations.length > 0) {
                 seriesContext = {
                     characters: seriesCharacters,
                     locations: seriesLocations,
                 };
-                console.log(`[StoryTask] Injecting series context: ${seriesCharacters.length} characters, ${seriesLocations.length} locations`);
             }
         }
 
@@ -204,7 +204,7 @@ export async function handleStoryParsingTask(task: AsyncTask) {
         const parseStoryPromise = parseStory(rawText, {
             narrationPreference,
             targetDuration,
-            representationType: project.representationType,
+            representationType: episode.representationType,
             seriesContext,
         });
 
@@ -221,14 +221,14 @@ export async function handleStoryParsingTask(task: AsyncTask) {
 
         emitTaskUpdate({
             taskId: task.id,
-            projectId: task.projectId,
+            episodeId: task.episodeId,
             status: "RUNNING",
             progress: 50
         });
 
         // Save to DB
         const result = await StoryService.saveParsedStory(
-            task.projectId,
+            task.episodeId,
             rawText,
             parsedData,
             narrationPreference
@@ -262,7 +262,7 @@ export async function handleStoryParsingTask(task: AsyncTask) {
 
         emitTaskComplete({
             taskId: task.id,
-            projectId: task.projectId,
+            episodeId: task.episodeId,
             status: "SUCCEEDED",
             progress: 100,
             metadata: completionResult // Send result directly in metadata or as result? metadata field in payload.
@@ -284,7 +284,7 @@ export async function handleStoryParsingTask(task: AsyncTask) {
 
         emitTaskComplete({
             taskId: task.id,
-            projectId: task.projectId,
+            episodeId: task.episodeId,
             status: "FAILED",
             error: errorMessage
         });

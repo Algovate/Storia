@@ -3,7 +3,7 @@
  * Utilities for building and validating video director configurations
  */
 
-import type { SoundDesignSpec, SoundEffectTrigger, VoiceConfig } from "@/types/project";
+import type { SoundDesignSpec, SoundEffectTrigger, VoiceConfig } from "@/types/episode";
 import { isValidBGMMood, SOUND_EFFECT_TYPES, type BGMMood, type SoundEffectType } from "@/lib/soundDesign";
 import { parseAIResponse, isValidEnum, clamp } from "./aiResponseParser";
 

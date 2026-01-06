@@ -1,7 +1,7 @@
 import archiver from "archiver";
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { PanelData } from "@/types/project";
+import { PanelData } from "@/types/episode";
 import { generateSrtContent, generateTextSubtitles } from "./subtitleUtils";
 import { generateCapCutDraft, generateCapCutDraftInfo, generateCapCutDraftJson } from "../capcutExport";
 

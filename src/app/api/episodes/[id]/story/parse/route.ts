@@ -1,0 +1,65 @@
+import { NextRequest } from "next/server";
+import prisma from "@/lib/db";
+import { z } from "zod";
+import {
+    getEpisodeId,
+    handleApiError,
+    successResponse,
+    notFoundResponse,
+} from "@/lib/apiUtils";
+import { AsyncTaskType } from "@prisma/client";
+
+const parseStorySchema = z.object({
+    rawText: z.string().min(10, "故事内容至少需要10个字符"),
+});
+
+// POST /api/episodes/[id]/story/parse - Parse story and create scenes/panels (Async)
+export async function POST(
+    request: NextRequest,
+    { params }: { params: Promise<{ id: string }> }
+) {
+    try {
+        const episodeId = await getEpisodeId(params);
+        const body = await request.json();
+        const { rawText } = parseStorySchema.parse(body);
+
+        const project = await prisma.episode.findUnique({
+            where: { id: episodeId },
+        });
+
+        if (!project) {
+            return notFoundResponse("Episode");
+        }
+
+        // Determine parameters from project settings
+        const narrationPreference = (project.narrationPreference === "auto" ||
+            project.narrationPreference === "low" ||
+            project.narrationPreference === "none")
+            ? project.narrationPreference as "auto" | "low" | "none"
+            : "auto";
+
+        const targetDuration = project.targetDuration || 180;
+
+        // Create Async Task
+        const task = await prisma.asyncTask.create({
+            data: {
+                episodeId,
+                type: AsyncTaskType.STORY_PARSING,
+                status: "PENDING",
+                metadata: JSON.stringify({
+                    rawText,
+                    narrationPreference,
+                    targetDuration
+                }),
+            }
+        });
+
+        return successResponse({
+            taskId: task.id,
+            message: "Story parsing task queued",
+        }, 202);
+
+    } catch (error) {
+        return handleApiError(error, "parse story");
+    }
+}

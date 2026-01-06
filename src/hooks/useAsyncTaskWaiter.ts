@@ -9,7 +9,7 @@ interface PendingTask<T> {
 }
 
 interface UseAsyncTaskWaiterOptions<T> {
-    projectId: string;
+    episodeId: string;
     /** Transform the payload into the desired return type. Default: returns void */
     resolveResult?: (payload: TaskUpdatePayload) => T;
     /** Timeout in ms. Default: 120000 (2 minutes) */
@@ -28,7 +28,7 @@ interface UseAsyncTaskWaiterOptions<T> {
  * - useAsyncTaskWaiter({ projectId, resolveResult: (p) => p }) - returns full payload
  */
 export function useAsyncTaskWaiter<T = void>(options: UseAsyncTaskWaiterOptions<T>) {
-    const { projectId, resolveResult, timeoutMs = 120000, enabled = true } = options;
+    const { episodeId, resolveResult, timeoutMs = 120000, enabled = true } = options;
 
     const pendingTasksRef = useRef<Map<string, PendingTask<T>>>(new Map());
 
@@ -51,7 +51,7 @@ export function useAsyncTaskWaiter<T = void>(options: UseAsyncTaskWaiterOptions<
 
     // Connect to WebSocket for real-time task updates
     useSocket({
-        projectId,
+        episodeId,
         onTaskComplete: handleTaskComplete,
         enabled,
     });
@@ -63,21 +63,21 @@ export function useAsyncTaskWaiter<T = void>(options: UseAsyncTaskWaiterOptions<
     const waitForTask = useCallback((taskId: string): Promise<T> => {
         return new Promise((resolve, reject) => {
             // Trigger task processing once
-            fetch(`/api/projects/${projectId}/tasks`, { method: "POST" }).catch(() => { });
+            fetch(`/api/episodes/${episodeId}/tasks`, { method: "POST" }).catch(() => { });
 
             // Set timeout for fallback check
             const timeout = setTimeout(() => {
                 if (pendingTasksRef.current.has(taskId)) {
                     pendingTasksRef.current.delete(taskId);
                     // On timeout, do one final check via HTTP
-                    fetch(`/api/projects/${projectId}/tasks`)
+                    fetch(`/api/episodes/${episodeId}/tasks`)
                         .then(res => res.json())
                         .then(({ tasks }) => {
                             const task = tasks?.find((t: { id: string }) => t.id === taskId);
                             if (task?.status === "SUCCEEDED") {
                                 const payload: TaskUpdatePayload = {
                                     taskId: task.id,
-                                    projectId,
+                                    episodeId,
                                     panelId: task.panelId ?? null,
                                     status: task.status,
                                     progress: task.progress ?? undefined,
@@ -115,7 +115,7 @@ export function useAsyncTaskWaiter<T = void>(options: UseAsyncTaskWaiterOptions<
                 reject: wrappedReject,
             });
         });
-    }, [projectId, timeoutMs, resolveResult]);
+    }, [episodeId, timeoutMs, resolveResult]);
 
     return { waitForTask, handleTaskComplete };
 }

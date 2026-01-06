@@ -1,14 +1,14 @@
-import { ProjectStatus, PanelStatus } from "@prisma/client";
+import { EpisodeStatus, PanelStatus } from "@prisma/client";
 
-// Project status display configuration
-export const PROJECT_STATUS_CONFIG: Record<
-    ProjectStatus,
+// Episode status display configuration
+export const EPISODE_STATUS_CONFIG: Record<
+    EpisodeStatus,
     { label: string; color: string; description: string }
 > = {
     INIT: {
         label: "新建",
         color: "bg-gray-500",
-        description: "项目已创建，等待输入故事",
+        description: "剧集已创建，等待输入故事",
     },
     STORY_READY: {
         label: "分镜完成",
@@ -33,9 +33,12 @@ export const PROJECT_STATUS_CONFIG: Record<
     DONE: {
         label: "已完成",
         color: "bg-green-500",
-        description: "项目已完成",
+        description: "剧集已完成",
     },
 };
+
+// Legacy export for backward compatibility
+export const PROJECT_STATUS_CONFIG = EPISODE_STATUS_CONFIG;
 
 // Panel status display configuration
 export const PANEL_STATUS_CONFIG: Record<

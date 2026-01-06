@@ -64,21 +64,21 @@ export async function handleSeriesSyncTask(task: AsyncTask) {
 
         emitTaskUpdate({
             taskId: task.id,
-            projectId: task.projectId,
+            episodeId: task.episodeId,
             status: "RUNNING",
             progress: 10
         });
 
-        // Fetch project
-        const project = await prisma.project.findUnique({
-            where: { id: task.projectId },
+        // Fetch episode
+        const episode = await prisma.episode.findUnique({
+            where: { id: task.episodeId },
         });
 
-        if (!project) {
-            throw new Error("Project not found");
+        if (!episode) {
+            throw new Error("Episode not found");
         }
-        if (!project.seriesId) {
-            throw new Error("Project is not linked to a series");
+        if (!episode.seriesId) {
+            throw new Error("Episode is not linked to a series");
         }
 
         // Update progress
@@ -88,17 +88,17 @@ export async function handleSeriesSyncTask(task: AsyncTask) {
         });
         emitTaskUpdate({
             taskId: task.id,
-            projectId: task.projectId,
+            episodeId: task.episodeId,
             status: "RUNNING",
             progress: 20
         });
 
         // Fetch series and series characters
-        const [series, seriesCharacters, projectCharacters] = await Promise.all([
-            prisma.series.findUnique({ where: { id: project.seriesId } }),
-            prisma.seriesCharacter.findMany({ where: { seriesId: project.seriesId } }),
+        const [series, seriesCharacters, episodeCharacters] = await Promise.all([
+            prisma.series.findUnique({ where: { id: episode.seriesId } }),
+            prisma.seriesCharacter.findMany({ where: { seriesId: episode.seriesId } }),
             prisma.character.findMany({
-                where: { projectId: task.projectId },
+                where: { episodeId: task.episodeId },
                 include: { referenceImage: true },
             }),
         ]);
@@ -114,7 +114,7 @@ export async function handleSeriesSyncTask(task: AsyncTask) {
         });
         emitTaskUpdate({
             taskId: task.id,
-            projectId: task.projectId,
+            episodeId: task.episodeId,
             status: "RUNNING",
             progress: 30
         });
@@ -124,11 +124,11 @@ export async function handleSeriesSyncTask(task: AsyncTask) {
         const syncedBaselines: string[] = [];
 
         const fillIfEmpty = (
-            projectField: unknown,
+            episodeField: unknown,
             seriesField: unknown,
             fieldName: string
         ) => {
-            if ((projectField === null || projectField === undefined || projectField === "") &&
+            if ((episodeField === null || episodeField === undefined || episodeField === "") &&
                 seriesField !== null && seriesField !== undefined) {
                 baselineUpdates[fieldName] = seriesField;
                 syncedBaselines.push(fieldName);
@@ -136,60 +136,60 @@ export async function handleSeriesSyncTask(task: AsyncTask) {
         };
 
         // Visual baseline
-        fillIfEmpty(project.stylePreset, series.stylePreset, "stylePreset");
-        fillIfEmpty(project.styleDetail, series.styleDetail, "styleDetail");
-        fillIfEmpty(project.globalNegativePrompt, series.globalNegativePrompt, "globalNegativePrompt");
-        fillIfEmpty(project.consistencyProfile, series.consistencyProfile, "consistencyProfile");
+        fillIfEmpty(episode.stylePreset, series.stylePreset, "stylePreset");
+        fillIfEmpty(episode.styleDetail, series.styleDetail, "styleDetail");
+        fillIfEmpty(episode.globalNegativePrompt, series.globalNegativePrompt, "globalNegativePrompt");
+        fillIfEmpty(episode.consistencyProfile, series.consistencyProfile, "consistencyProfile");
 
         // Audio baseline
-        fillIfEmpty(project.narratorVoiceConfig, series.narratorVoiceConfig, "narratorVoiceConfig");
-        fillIfEmpty(project.ttsModel, series.ttsModel, "ttsModel");
-        fillIfEmpty(project.bgmConfig, series.bgmConfig, "bgmConfig");
+        fillIfEmpty(episode.narratorVoiceConfig, series.narratorVoiceConfig, "narratorVoiceConfig");
+        fillIfEmpty(episode.ttsModel, series.ttsModel, "ttsModel");
+        fillIfEmpty(episode.bgmConfig, series.bgmConfig, "bgmConfig");
 
         // Production settings (respect locks)
         const locks = parseProductionLocks(series.productionLocks);
 
         if (locks?.imageGenModel) {
             baselineUpdates.imageGenModel = series.imageGenModel;
-            if (project.imageGenModel !== series.imageGenModel) {
+            if (episode.imageGenModel !== series.imageGenModel) {
                 syncedBaselines.push("imageGenModel (locked)");
             }
         } else {
-            fillIfEmpty(project.imageGenModel, series.imageGenModel, "imageGenModel");
+            fillIfEmpty(episode.imageGenModel, series.imageGenModel, "imageGenModel");
         }
 
         if (locks?.videoModel) {
             baselineUpdates.videoModel = series.videoModel;
-            if (project.videoModel !== series.videoModel) {
+            if (episode.videoModel !== series.videoModel) {
                 syncedBaselines.push("videoModel (locked)");
             }
         } else {
-            fillIfEmpty(project.videoModel, series.videoModel, "videoModel");
+            fillIfEmpty(episode.videoModel, series.videoModel, "videoModel");
         }
 
         if (locks?.imageResolution) {
             baselineUpdates.imageResolution = series.imageResolution;
-            if (project.imageResolution !== series.imageResolution) {
+            if (episode.imageResolution !== series.imageResolution) {
                 syncedBaselines.push("imageResolution (locked)");
             }
         } else {
-            fillIfEmpty(project.imageResolution, series.imageResolution, "imageResolution");
+            fillIfEmpty(episode.imageResolution, series.imageResolution, "imageResolution");
         }
 
         if (locks?.highFidelityMode !== undefined) {
             baselineUpdates.highFidelityMode = series.highFidelityMode;
-            if (project.highFidelityMode !== series.highFidelityMode) {
+            if (episode.highFidelityMode !== series.highFidelityMode) {
                 syncedBaselines.push("highFidelityMode (locked)");
             }
-        } else if (!project.highFidelityMode && series.highFidelityMode) {
+        } else if (!episode.highFidelityMode && series.highFidelityMode) {
             baselineUpdates.highFidelityMode = series.highFidelityMode;
             syncedBaselines.push("highFidelityMode");
         }
 
-        // Update project baseline if there are changes
+        // Update episode baseline if there are changes
         if (Object.keys(baselineUpdates).length > 0) {
-            await prisma.project.update({
-                where: { id: task.projectId },
+            await prisma.episode.update({
+                where: { id: task.episodeId },
                 data: baselineUpdates,
             });
         }
@@ -201,13 +201,13 @@ export async function handleSeriesSyncTask(task: AsyncTask) {
         });
         emitTaskUpdate({
             taskId: task.id,
-            projectId: task.projectId,
+            episodeId: task.episodeId,
             status: "RUNNING",
             progress: 50
         });
 
         // ===== SYNC CHARACTERS =====
-        const projectMap = new Map(projectCharacters.map((c) => [c.name, c]));
+        const episodeMap = new Map(episodeCharacters.map((c) => [c.name, c]));
         const createdNames: string[] = [];
         const linkedNames: string[] = [];
 
@@ -216,7 +216,7 @@ export async function handleSeriesSyncTask(task: AsyncTask) {
 
         await prisma.$transaction(async (tx) => {
             for (const sc of seriesCharacters) {
-                const existing = projectMap.get(sc.name);
+                const existing = episodeMap.get(sc.name);
                 if (existing) {
                     if (!existing.seriesCharacterId) {
                         await tx.character.update({
@@ -235,7 +235,7 @@ export async function handleSeriesSyncTask(task: AsyncTask) {
 
                 await tx.character.create({
                     data: {
-                        projectId: task.projectId,
+                        episodeId: task.episodeId,
                         name: sc.name,
                         description: sc.description,
                         appearance: sc.appearance,
@@ -248,7 +248,7 @@ export async function handleSeriesSyncTask(task: AsyncTask) {
                         storyRole: sc.storyRole,
                         background: sc.background,
                         voiceConfig: sc.voiceConfig,
-                        isMain: projectCharacters.length === 0 && createdNames.length === 0,
+                        isMain: episodeCharacters.length === 0 && createdNames.length === 0,
                         seriesCharacterId: sc.id,
                         referenceImage: sc.imageUrl
                             ? {
@@ -273,7 +273,7 @@ export async function handleSeriesSyncTask(task: AsyncTask) {
                 });
                 emitTaskUpdate({
                     taskId: task.id,
-                    projectId: task.projectId,
+                    episodeId: task.episodeId,
                     status: "RUNNING",
                     progress: currentProgress
                 });
@@ -281,7 +281,7 @@ export async function handleSeriesSyncTask(task: AsyncTask) {
         });
 
         // ===== SYNC LOCATIONS =====
-        const seriesLocations = await prisma.seriesLocation.findMany({ where: { seriesId: project.seriesId } });
+        const seriesLocations = await prisma.seriesLocation.findMany({ where: { seriesId: episode.seriesId } });
         const createdLocationNames: string[] = [];
         const linkedLocationNames: string[] = [];
         let locationsCreated = 0;
@@ -290,13 +290,13 @@ export async function handleSeriesSyncTask(task: AsyncTask) {
         if (seriesLocations.length > 0) {
             await prisma.$transaction(async (tx) => {
                 let story = await tx.story.findUnique({
-                    where: { projectId: task.projectId },
+                    where: { episodeId: task.episodeId },
                     include: { scenes: { include: { referenceImage: true } } },
                 });
 
                 if (!story) {
                     story = await tx.story.create({
-                        data: { projectId: task.projectId, rawText: "" },
+                        data: { episodeId: task.episodeId, rawText: "" },
                         include: { scenes: { include: { referenceImage: true } } },
                     });
                 }
@@ -437,14 +437,14 @@ export async function handleSeriesSyncTask(task: AsyncTask) {
 
         emitTaskComplete({
             taskId: task.id,
-            projectId: task.projectId,
+            episodeId: task.episodeId,
             status: "SUCCEEDED",
             progress: 100,
             metadata: result
         });
 
         console.log(
-            `[SeriesSync] Completed for project ${task.projectId}: ` +
+            `[SeriesSync] Completed for episode ${task.episodeId}: ` +
             `${createdNames.length} characters created, ${linkedNames.length} characters linked, ` +
             `${locationsCreated} locations created, ${locationsLinked} locations linked, ` +
             `${syncedBaselines.length} baselines synced`
@@ -466,7 +466,7 @@ export async function handleSeriesSyncTask(task: AsyncTask) {
 
         emitTaskComplete({
             taskId: task.id,
-            projectId: task.projectId,
+            episodeId: task.episodeId,
             status: "FAILED",
             error: errorMessage
         });

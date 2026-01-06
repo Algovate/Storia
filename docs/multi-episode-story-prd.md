@@ -10,7 +10,7 @@
 
 ```mermaid
 graph TD
-    Series["Series (系列)"] --> Project["Project (剧集/项目)"]
+    Series["Series (系列)"] --> Project["Project (剧集/剧集)"]
     Series --> SeriesCharacter["SeriesCharacter (角色模板)"]
     Series --> SeriesLocation["SeriesLocation (场景模板)"]
     Series --> SeriesStoryTemplate["SeriesStoryTemplate (故事模板)"]
@@ -638,7 +638,7 @@ model SeriesOutline {
 model EpisodeBrief {
   id           String   @id @default(cuid())
   seriesId     String
-  projectId    String?  // 关联的实际项目
+  projectId    String?  // 关联的实际剧集
   
   episodeNumber Int
   title        String?

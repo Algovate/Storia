@@ -2,7 +2,7 @@ import { getGeminiClient, MODEL_CONFIG, buildContentArray } from "@/lib/geminiCo
 import { getBPMRangeForMood } from "@/lib/soundDesign";
 import { parseSoundDesignSpec, serializeSoundDesignSpec } from "@/lib/soundDesign";
 import type { AudioDirectorPlan, AudioDirectorSegment } from "@/types/audioDirectorPlan";
-import type { SoundDesignSpec, BGMPlan } from "@/types/project";
+import type { SoundDesignSpec, BGMPlan } from "@/types/episode";
 
 export interface AudioDirectorInputPanel {
     id: string;

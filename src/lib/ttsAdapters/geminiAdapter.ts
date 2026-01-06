@@ -16,7 +16,7 @@ import type { TTSAdapter, TTSRequest, TTSResult, TTSVoice } from "./types";
 import { VOICES, DEFAULT_VOICE, VOICE_MAPPING } from "../voiceConstants";
 import { isValidVoiceId } from "../voiceRecommendation";
 import { buildTTSPrompt } from "../ttsPromptBuilder";
-import type { VoiceConfig } from "@/types/project";
+import type { VoiceConfig } from "@/types/episode";
 import { sanitizeTextForTTS } from "../ttsUtils";
 
 // Set ffmpeg path
