@@ -58,7 +58,7 @@ export function StoryWorkshopHeader({
                                 <span className="h-8 w-8 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
                                     <BookText className="h-4 w-4" />
                                 </span>
-                                <span className="text-sm font-semibold tracking-tight">剧本编排</span>
+                                <span className="text-sm font-semibold tracking-tight">{projectName || "剧本编排"}</span>
                             </div>
                             <Badge variant={isSeriesProject ? "secondary" : "outline"}>
                                 {isSeriesProject ? "系列剧集" : "独立剧集"}
@@ -66,23 +66,6 @@ export function StoryWorkshopHeader({
                             <Badge variant={isParsing ? "warning" : hasParsed ? "success" : "warning"}>
                                 {isParsing ? "解析中" : hasParsed ? "已解析" : "待解析"}
                             </Badge>
-                        </div>
-                        <div className="text-xs text-muted-foreground space-y-1">
-                            {projectName && (
-                                <div className="flex items-center gap-2">
-                                    <span className="font-medium text-foreground/80">{projectName}</span>
-                                    {episodeNumber ? (
-                                        <span className="text-muted-foreground">第 {episodeNumber} 集</span>
-                                    ) : null}
-                                </div>
-                            )}
-                            {isSeriesProject ? (
-                                <p>
-                                    与 <span className="text-foreground/80 font-medium">{seriesName || "系列"}</span> 共享设定与资产，解析后可直接同步到系列库。
-                                </p>
-                            ) : (
-                                <p>独立创作更灵活，后续可关联系列以复用角色、场景与风格设定。</p>
-                            )}
                         </div>
                     </div>
 
@@ -149,9 +132,7 @@ export function StoryWorkshopHeader({
                                 style={{ width: `${wordProgress}%` }}
                             />
                         </div>
-                        <p className="mt-2 text-[11px] text-muted-foreground">
-                            建议 {recommendedMin}-{recommendedMax} 字
-                        </p>
+
                     </div>
 
                     <div className="rounded-2xl border border-border/60 bg-background/70 p-4 shadow-sm">
@@ -164,9 +145,7 @@ export function StoryWorkshopHeader({
                                 {paragraphCount} 段
                             </span>
                         </div>
-                        <p className="mt-2 text-[11px] text-muted-foreground">
-                            段落越清晰，拆解越稳定
-                        </p>
+
                     </div>
 
                     <div className="rounded-2xl border border-border/60 bg-background/70 p-4 shadow-sm">
@@ -179,9 +158,7 @@ export function StoryWorkshopHeader({
                                 {characterCount}
                             </span>
                         </div>
-                        <p className="mt-2 text-[11px] text-muted-foreground">
-                            {hasParsed ? "可在左侧快速补充角色" : "解析后自动生成角色"}
-                        </p>
+
                     </div>
 
                     <div className="rounded-2xl border border-border/60 bg-background/70 p-4 shadow-sm">
@@ -194,9 +171,7 @@ export function StoryWorkshopHeader({
                                 {sceneCount}
                             </span>
                         </div>
-                        <p className="mt-2 text-[11px] text-muted-foreground">
-                            {hasParsed ? "可在右侧完善场景细节" : "解析后生成场景大纲"}
-                        </p>
+
                     </div>
                 </div>
             </div>

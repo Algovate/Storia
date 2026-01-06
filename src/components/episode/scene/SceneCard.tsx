@@ -126,10 +126,10 @@ export function SceneCard({
     return (
         <div
             className={cn(
-                "relative rounded-xl overflow-hidden border transition-all duration-300",
-                "bg-card hover:shadow-lg",
+                "relative rounded-xl overflow-hidden border",
+                "bg-card card-hover",
                 refConfirmed && "ring-1 ring-green-500/50 border-green-500/50 bg-green-50/5 dark:bg-green-900/10",
-                isExpanded && "shadow-xl ring-1 ring-primary/20",
+                isExpanded && "ring-1 ring-primary/20",
                 "group"
             )}
         >
@@ -352,7 +352,7 @@ export function SceneCard({
                             {/* Mood & Setting */}
                             <div className="flex gap-2 flex-wrap">
                                 {scene.mood && (
-                                    <Badge variant="secondary" className="text-xs bg-purple-500/10 text-purple-600 border-purple-500/30">
+                                    <Badge variant="secondary" className="text-xs bg-indigo-500/10 text-indigo-600 border-indigo-500/30">
                                         氛围: {scene.mood}
                                     </Badge>
                                 )}

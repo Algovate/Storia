@@ -1,0 +1,299 @@
+/* ============================================
+   STORIA - DESIGN TOKENS
+   Centralized design system variables
+   Version: 1.0.0
+   ============================================ */
+
+/* ============================================
+   1. COLOR PALETTE - Deep Blue Purple Theme
+   ============================================ */
+
+:root {
+    /* Primary Colors - Deep Blue Purple (Indigo) */
+    --color-primary-50: 238 242 255;
+    /* #EEF2FF */
+    --color-primary-100: 224 231 255;
+    /* #E0E7FF */
+    --color-primary-200: 199 210 254;
+    /* #C7D2FE */
+    --color-primary-300: 165 180 252;
+    /* #A5B4FC */
+    --color-primary-400: 129 140 248;
+    /* #818CF8 */
+    --color-primary-500: 99 102 241;
+    /* #6366F1 */
+    --color-primary-600: 79 70 229;
+    /* #4F46E5 - Main Primary */
+    --color-primary-700: 67 56 202;
+    /* #4338CA */
+    --color-primary-800: 55 48 163;
+    /* #3730A3 */
+    --color-primary-900: 49 46 129;
+    /* #312E81 */
+    --color-primary-950: 30 27 75;
+    /* #1E1B4B */
+
+    /* Semantic Colors */
+    --color-success: 142 76% 36%;
+    /* #16A34A Green */
+    --color-warning: 38 92% 50%;
+    /* #F59E0B Orange */
+    --color-error: 0 84% 60%;
+    /* #EF4444 Red */
+    --color-info: 199 89% 48%;
+    /* #0EA5E9 Cyan */
+
+    /* Neutral Colors */
+    --color-slate-50: 248 250 252;
+    /* #F8FAFC */
+    --color-slate-100: 241 245 249;
+    /* #F1F5F9 */
+    --color-slate-200: 226 232 240;
+    /* #E2E8F0 */
+    --color-slate-300: 203 213 225;
+    /* #CBD5E1 */
+    --color-slate-400: 148 163 184;
+    /* #94A3B8 */
+    --color-slate-500: 100 116 139;
+    /* #64748B */
+    --color-slate-600: 71 85 105;
+    /* #475569 */
+    --color-slate-700: 51 65 85;
+    /* #334155 */
+    --color-slate-800: 30 41 59;
+    /* #1E293B */
+    --color-slate-900: 15 23 42;
+    /* #0F172A */
+    --color-slate-950: 2 6 23;
+    /* #020617 */
+}
+
+/* ============================================
+   2. SPACING SYSTEM (8px base)
+   ============================================ */
+
+:root {
+    /* Base Spacing Scale */
+    --spacing-0: 0;
+    --spacing-px: 1px;
+    --spacing-0-5: 0.125rem;
+    /* 2px */
+    --spacing-1: 0.25rem;
+    /* 4px */
+    --spacing-1-5: 0.375rem;
+    /* 6px */
+    --spacing-2: 0.5rem;
+    /* 8px */
+    --spacing-2-5: 0.625rem;
+    /* 10px */
+    --spacing-3: 0.75rem;
+    /* 12px */
+    --spacing-3-5: 0.875rem;
+    /* 14px */
+    --spacing-4: 1rem;
+    /* 16px */
+    --spacing-5: 1.25rem;
+    /* 20px */
+    --spacing-6: 1.5rem;
+    /* 24px */
+    --spacing-7: 1.75rem;
+    /* 28px */
+    --spacing-8: 2rem;
+    /* 32px */
+    --spacing-9: 2.25rem;
+    /* 36px */
+    --spacing-10: 2.5rem;
+    /* 40px */
+    --spacing-11: 2.75rem;
+    /* 44px */
+    --spacing-12: 3rem;
+    /* 48px */
+    --spacing-14: 3.5rem;
+    /* 56px */
+    --spacing-16: 4rem;
+    /* 64px */
+    --spacing-20: 5rem;
+    /* 80px */
+    --spacing-24: 6rem;
+    /* 96px */
+    --spacing-32: 8rem;
+    /* 128px */
+
+    /* Component Spacing */
+    --card-padding: var(--spacing-6);
+    /* 24px */
+    --card-gap: var(--spacing-4);
+    /* 16px */
+    --section-padding: var(--spacing-8);
+    /* 32px */
+    --page-padding: var(--spacing-6);
+    /* 24px */
+    --button-padding-x: var(--spacing-4);
+    /* 16px */
+    --button-padding-y: var(--spacing-2);
+    /* 8px */
+}
+
+/* ============================================
+   3. TYPOGRAPHY SCALE
+   ============================================ */
+
+:root {
+    /* Font Sizes */
+    --text-xs: 0.75rem;
+    /* 12px */
+    --text-sm: 0.875rem;
+    /* 14px */
+    --text-base: 1rem;
+    /* 16px */
+    --text-lg: 1.125rem;
+    /* 18px */
+    --text-xl: 1.25rem;
+    /* 20px */
+    --text-2xl: 1.5rem;
+    /* 24px */
+    --text-3xl: 1.875rem;
+    /* 30px */
+    --text-4xl: 2.25rem;
+    /* 36px */
+    --text-5xl: 3rem;
+    /* 48px */
+
+    /* Line Heights */
+    --leading-none: 1;
+    --leading-tight: 1.25;
+    --leading-snug: 1.375;
+    --leading-normal: 1.5;
+    --leading-relaxed: 1.625;
+    --leading-loose: 2;
+
+    /* Font Weights */
+    --font-normal: 400;
+    --font-medium: 500;
+    --font-semibold: 600;
+    --font-bold: 700;
+}
+
+/* ============================================
+   4. SHADOW SYSTEM
+   ============================================ */
+
+:root {
+    /* Elevation Shadows - Light Mode */
+    --shadow-xs: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+    --shadow-sm: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
+    --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+    --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+    --shadow-xl: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
+    --shadow-2xl: 0 25px 50px -12px rgb(0 0 0 / 0.25);
+    --shadow-inner: inset 0 2px 4px 0 rgb(0 0 0 / 0.05);
+
+    /* Glow Shadows */
+    --shadow-glow-sm: 0 0 10px hsl(var(--primary) / 0.25);
+    --shadow-glow-md: 0 0 20px hsl(var(--primary) / 0.3);
+    --shadow-glow-lg: 0 0 40px hsl(var(--primary) / 0.4);
+
+    /* Colored Shadows */
+    --shadow-primary: 0 10px 15px -3px hsl(var(--primary) / 0.2);
+    --shadow-success: 0 10px 15px -3px hsl(var(--color-success) / 0.2);
+    --shadow-error: 0 10px 15px -3px hsl(var(--color-error) / 0.2);
+}
+
+.dark {
+    /* Stronger shadows in dark mode */
+    --shadow-sm: 0 1px 3px 0 rgb(0 0 0 / 0.3), 0 1px 2px -1px rgb(0 0 0 / 0.3);
+    --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.3), 0 2px 4px -2px rgb(0 0 0 / 0.3);
+    --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.4), 0 4px 6px -4px rgb(0 0 0 / 0.4);
+    --shadow-xl: 0 20px 25px -5px rgb(0 0 0 / 0.4), 0 8px 10px -6px rgb(0 0 0 / 0.4);
+    --shadow-2xl: 0 25px 50px -12px rgb(0 0 0 / 0.5);
+
+    /* Enhanced glow in dark mode */
+    --shadow-glow-sm: 0 0 15px hsl(var(--primary) / 0.35);
+    --shadow-glow-md: 0 0 25px hsl(var(--primary) / 0.4);
+    --shadow-glow-lg: 0 0 50px hsl(var(--primary) / 0.5);
+}
+
+/* ============================================
+   5. BORDER RADIUS SYSTEM
+   ============================================ */
+
+:root {
+    /* Radius Scale */
+    --radius-none: 0;
+    --radius-sm: 0.375rem;
+    /* 6px */
+    --radius-DEFAULT: 0.5rem;
+    /* 8px */
+    --radius-md: 0.5rem;
+    /* 8px */
+    --radius-lg: 0.75rem;
+    /* 12px */
+    --radius-xl: 1rem;
+    /* 16px */
+    --radius-2xl: 1.5rem;
+    /* 24px */
+    --radius-3xl: 2rem;
+    /* 32px */
+    --radius-full: 9999px;
+
+    /* Component Radius */
+    --card-radius: var(--radius-lg);
+    --button-radius: var(--radius-md);
+    --input-radius: var(--radius-md);
+    --badge-radius: var(--radius-full);
+    --avatar-radius: var(--radius-full);
+}
+
+/* ============================================
+   6. ANIMATION TIMINGS
+   ============================================ */
+
+:root {
+    /* Duration */
+    --duration-75: 75ms;
+    --duration-100: 100ms;
+    --duration-150: 150ms;
+    --duration-200: 200ms;
+    --duration-300: 300ms;
+    --duration-500: 500ms;
+    --duration-700: 700ms;
+    --duration-1000: 1000ms;
+
+    /* Easing Functions */
+    --ease-linear: linear;
+    --ease-in: cubic-bezier(0.4, 0, 1, 1);
+    --ease-out: cubic-bezier(0, 0, 0.2, 1);
+    --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+    --ease-bounce: cubic-bezier(0.68, -0.55, 0.265, 1.55);
+    --ease-smooth: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* ============================================
+   7. Z-INDEX LAYERS
+   ============================================ */
+
+:root {
+    --z-base: 0;
+    --z-dropdown: 1000;
+    --z-sticky: 1100;
+    --z-fixed: 1200;
+    --z-modal-backdrop: 1300;
+    --z-modal: 1400;
+    --z-popover: 1500;
+    --z-tooltip: 1600;
+    --z-notification: 1700;
+    --z-max: 9999;
+}
+
+/* ============================================
+   8. BREAKPOINTS (for reference)
+   ============================================ */
+
+:root {
+    /* These are handled by Tailwind, listed for reference */
+    --screen-sm: 640px;
+    --screen-md: 768px;
+    --screen-lg: 1024px;
+    --screen-xl: 1280px;
+    --screen-2xl: 1536px;
+}

@@ -1,12 +1,15 @@
 "use client";
 
+import { useState, useMemo } from "react";
 import { Textarea } from "@/components/ui";
 import { StoryEditorToolbar } from "./StoryEditorToolbar";
 import { SmartAssistant } from "./SmartAssistant";
 import { StoryPreview } from "./StoryPreview";
 import { StoryWorkshopHeader } from "./StoryWorkshopHeader";
+import { InlineSceneMarker } from "./InlineSceneMarker";
 import { cn } from "@/lib/utils";
 import { STORY_EDITOR_PLACEHOLDER } from "@/constants/storyEditor";
+import { detectSceneBoundaries, getLineOffset } from "@/lib/sceneDetection";
 import type { useStoryEditor } from "@/hooks/useStoryEditor";
 
 interface StoryEditorProps {
@@ -21,6 +24,7 @@ interface StoryEditorProps {
     sceneCount: number;
     onSyncSeries?: () => void;
     isSyncingSeries?: boolean;
+    scenes?: Array<{ id: string; order: number; name?: string | null; description: string; mood?: string | null; setting?: string | null; panels?: any[]; referenceImage?: any }>;
 }
 
 export function StoryEditor({
@@ -35,10 +39,35 @@ export function StoryEditor({
     sceneCount,
     onSyncSeries,
     isSyncingSeries,
+    scenes = [],
 }: StoryEditorProps) {
+    // Track expanded scene markers
+    const [expandedScenes, setExpandedScenes] = useState<Set<string>>(new Set());
+
+    // Detect scene boundaries in the text
+    const sceneBoundaries = useMemo(() => {
+        if (!hasParsed || !scenes.length || !storyEditor.storyText) {
+            return [];
+        }
+        return detectSceneBoundaries(storyEditor.storyText, scenes as any);
+    }, [hasParsed, scenes, storyEditor.storyText]);
+
+    const toggleSceneExpansion = (sceneId: string) => {
+        setExpandedScenes(prev => {
+            const next = new Set(prev);
+            if (next.has(sceneId)) {
+                next.delete(sceneId);
+            } else {
+                next.add(sceneId);
+            }
+            return next;
+        });
+    };
+
     return (
         <div className={cn(
-            "flex-1 flex flex-col h-full bg-background transition-all duration-300 ease-in-out relative z-0 min-w-0",
+            "flex-1 flex flex-col h-full transition-all duration-300 ease-in-out relative z-0 min-w-0",
+            "story-editor-container",
             storyEditor.isFullscreen && "fixed inset-0 z-50"
         )}>
             <StoryWorkshopHeader
@@ -64,20 +93,76 @@ export function StoryEditor({
             />
 
             {/* Editor Canvas */}
-            <div className="flex-1 overflow-y-auto relative no-scrollbar">
+            <div className={cn(
+                "flex-1 relative overflow-y-auto custom-scrollbar",
+                storyEditor.isFullscreen ? "h-full" : "h-full"
+            )}>
                 <div className={cn(
-                    "max-w-[80ch] mx-auto py-6 px-6 min-h-full",
-                    storyEditor.isPreviewMode && "animate-in fade-in duration-200"
+                    "max-w-[70ch] mx-auto px-12 py-8 relative",
+                    storyEditor.isPreviewMode && "animate-in fade-in duration-200",
+                    storyEditor.isFullscreen ? "min-h-full" : "min-h-full"
                 )}>
                     {!storyEditor.isPreviewMode ? (
-                        <Textarea
-                            value={storyEditor.storyText}
-                            onChange={(e) => storyEditor.setStoryText(e.target.value)}
-                            placeholder={STORY_EDITOR_PLACEHOLDER}
-                            className="w-full h-full min-h-[calc(100vh-12rem)] resize-none border-0 focus-visible:ring-0 p-0 text-base leading-relaxed text-foreground/90 bg-transparent placeholder:text-muted-foreground/40 font-serif"
-                            disabled={storyEditor.isParsing}
-                            spellCheck={false}
-                        />
+                        <>
+                            {/* Scene Markers Overlay - Before text editing mode */}
+                            {hasParsed && sceneBoundaries.length > 0 && (
+                                <div className="absolute inset-0 pointer-events-none z-10">
+                                    <div className="relative">
+                                        {sceneBoundaries.map((boundary) => {
+                                            const scene = scenes.find(s => s.id === boundary.sceneId);
+                                            if (!scene) return null;
+
+                                            return (
+                                                <div
+                                                    key={boundary.sceneId}
+                                                    className="pointer-events-auto"
+                                                    style={{
+                                                        position: 'absolute',
+                                                        top: `${getLineOffset(boundary.line, 24)}px`,
+                                                        left: 0,
+                                                        right: 0,
+                                                        marginBottom: '8px',
+                                                    }}
+                                                >
+                                                    <InlineSceneMarker
+                                                        scene={scene as any}
+                                                        isExpanded={expandedScenes.has(boundary.sceneId)}
+                                                        onToggleExpand={() => toggleSceneExpansion(boundary.sceneId)}
+                                                    />
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+                            )}
+
+                            <Textarea
+                                ref={(ref) => {
+                                    // Auto-resize logic
+                                    if (ref && !storyEditor.isFullscreen) {
+                                        ref.style.height = 'auto';
+                                        ref.style.height = `${Math.max(window.innerHeight - 300, ref.scrollHeight)}px`;
+                                    }
+                                }}
+                                value={storyEditor.storyText}
+                                onChange={(e) => {
+                                    storyEditor.setStoryText(e.target.value);
+                                    // Trigger resize
+                                    e.target.style.height = 'auto';
+                                    e.target.style.height = `${Math.max(window.innerHeight - 300, e.target.scrollHeight)}px`;
+                                }}
+                                placeholder={STORY_EDITOR_PLACEHOLDER}
+                                className={cn(
+                                    "w-full resize-none border-0 focus-visible:ring-0 p-0",
+                                    "bg-transparent placeholder:text-muted-foreground/40",
+                                    "story-editor-text relative z-0",
+                                    storyEditor.isFullscreen ? "h-full min-h-[calc(100vh-12rem)]" : "overflow-hidden"
+                                )}
+                                style={!storyEditor.isFullscreen ? { minHeight: '600px' } : undefined}
+                                disabled={storyEditor.isParsing}
+                                spellCheck={false}
+                            />
+                        </>
                     ) : (
                         <StoryPreview storyText={storyEditor.storyText} />
                     )}
@@ -101,3 +186,4 @@ export function StoryEditor({
         </div>
     );
 }
+

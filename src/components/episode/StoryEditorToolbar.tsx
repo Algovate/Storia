@@ -42,7 +42,7 @@ export function StoryEditorToolbar({
             <div className="flex items-center gap-3">
                 <span className="font-semibold text-sm flex items-center text-muted-foreground">
                     <FileText className="h-4 w-4 mr-2" />
-                    文本编辑器
+                    剧本正文
                 </span>
             </div>
 

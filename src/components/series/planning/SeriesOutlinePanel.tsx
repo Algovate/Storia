@@ -108,7 +108,7 @@ export function SeriesOutlinePanel({ outline, onChange, isSaving }: SeriesOutlin
             </div>
 
             {/* Raw Outline - Main Focus */}
-            <div className="space-y-2 flex-1 flex flex-col">
+            <div className="space-y-2">
                 <label className="text-sm font-medium flex justify-between">
                     全剧大纲
                     <span className="text-xs text-muted-foreground font-normal">
@@ -119,7 +119,7 @@ export function SeriesOutlinePanel({ outline, onChange, isSaving }: SeriesOutlin
                     placeholder="请输入详细的故事大纲。AI 将根据此内容为您拆分剧集...&#10;&#10;提示：&#10;• 包含完整的故事起承转合&#10;• 描述主要冲突和转折点&#10;• 建议至少 500 字以获得最佳分集效果"
                     value={outline.rawOutline}
                     onChange={(e) => onChange("rawOutline", e.target.value)}
-                    className="w-full flex-1 p-4 rounded-lg border border-input bg-background min-h-[400px] font-mono text-sm leading-relaxed resize-none focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none"
+                    className="w-full p-4 rounded-lg border border-input bg-background h-[calc(100vh-500px)] min-h-[300px] font-mono text-sm leading-relaxed resize-none focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none"
                     spellCheck={false}
                 />
 

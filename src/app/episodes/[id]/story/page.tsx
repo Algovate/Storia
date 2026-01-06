@@ -16,6 +16,7 @@ import { useCharacters } from "@/hooks/useCharacters";
 import { useScenes } from "@/hooks/useScenes";
 import { useProject } from "@/hooks/useEpisode";
 import { useParseResultSync } from "@/hooks/useParseResultSync";
+import { useCollapsibleSidebars } from "@/hooks/useCollapsibleSidebars";
 
 interface StoryPageProps {
     params: Promise<{ id: string }>;
@@ -29,10 +30,16 @@ export default function StoryPage({ params }: StoryPageProps) {
 
     const [expandedImage, setExpandedImage] = useState<string | null>(null);
     const [expandedSceneId, setExpandedSceneId] = useState<string | null>(null);
-    const [isSceneSidebarOpen, setIsSceneSidebarOpen] = useState(true);
-    const [isCharacterSidebarOpen, setIsCharacterSidebarOpen] = useState(true);
     const [taskLastUpdate, setTaskLastUpdate] = useState<number>(0);
     const [isSyncingSeries, setIsSyncingSeries] = useState(false);
+
+    // Collapsible sidebars with keyboard shortcuts and persistence
+    const {
+        isLeftOpen: isCharacterSidebarOpen,
+        setIsLeftOpen: setIsCharacterSidebarOpen,
+        isRightOpen: isSceneSidebarOpen,
+        setIsRightOpen: setIsSceneSidebarOpen,
+    } = useCollapsibleSidebars({ episodeId: projectId });
 
     // New assets from parsing (for promotion to series)
     interface NewAsset { id: string; name: string; description?: string | null; }
@@ -165,6 +172,7 @@ export default function StoryPage({ params }: StoryPageProps) {
                     sceneCount={scenes.scenes.length}
                     onSyncSeries={handleSyncSeries}
                     isSyncingSeries={isSyncingSeries}
+                    scenes={scenes.scenes}
                 />
 
                 {isSceneSidebarOpen ? (

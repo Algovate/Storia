@@ -1,3 +1,5 @@
+@import './design-tokens.css';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -19,8 +21,9 @@
     --popover: 0 0% 100%;
     --popover-foreground: 240 10% 3.9%;
 
-    /* Purple primary */
-    --primary: 262 83% 58%;
+    /* Deep Blue Purple primary (Indigo) */
+    --primary: 231 48% 60%;
+    /* #6366F1 Indigo-500 */
     --primary-foreground: 0 0% 98%;
 
     --secondary: 240 4.8% 95.9%;
@@ -29,28 +32,32 @@
     --muted: 240 4.8% 95.9%;
     --muted-foreground: 240 3.8% 46.1%;
 
-    --accent: 262 83% 96%;
-    --accent-foreground: 262 83% 58%;
+    --accent: 231 90% 96%;
+    /* Light Indigo */
+    --accent-foreground: 231 48% 60%;
 
     --destructive: 0 84.2% 60.2%;
     --destructive-foreground: 0 0% 98%;
 
     --border: 240 5.9% 90%;
     --input: 240 5.9% 90%;
-    --ring: 262 83% 58%;
+    --ring: 231 48% 60%;
 
     --radius: 0.75rem;
 
     /* Chart colors */
-    --chart-1: 262 83% 58%;
+    --chart-1: 231 48% 60%;
+    /* Indigo */
     --chart-2: 221 83% 53%;
     --chart-3: 173 58% 39%;
     --chart-4: 43 74% 66%;
     --chart-5: 27 87% 67%;
 
     /* Custom gradient colors */
-    --gradient-start: 262 83% 58%;
+    --gradient-start: 231 48% 60%;
+    /* Indigo */
     --gradient-end: 221 83% 53%;
+    /* Blue */
 
     /* Glass effect */
     --glass-bg: rgba(255, 255, 255, 0.8);
@@ -59,6 +66,18 @@
     /* Glow effects */
     --glow-primary: rgba(139, 92, 246, 0.25);
     --glow-blue: rgba(59, 130, 246, 0.25);
+
+    /* Editor Design Tokens */
+    --editor-bg: 42 28% 98%;
+    /* #FFFBF5 米黄纸张 */
+    --editor-text: 240 10% 10%;
+    --font-editor: var(--font-noto-serif-sc), 'Source Han Serif SC', Georgia, serif;
+    --editor-line-height: 1.8;
+    --editor-letter-spacing: 0.05em;
+    --editor-paragraph-spacing: 1.5em;
+    --editor-max-width: 70ch;
+    --editor-padding-x: 3rem;
+    --editor-padding-y: 2rem;
   }
 
   .dark {
@@ -73,8 +92,9 @@
     --popover: 240 10% 5%;
     --popover-foreground: 0 0% 98%;
 
-    /* Vibrant purple primary */
-    --primary: 263 70% 50%;
+    /* Deep Blue Purple primary - dark mode */
+    --primary: 231 48% 55%;
+    /* Slightly darker Indigo */
     --primary-foreground: 0 0% 98%;
 
     --secondary: 240 3.7% 15.9%;
@@ -83,7 +103,8 @@
     --muted: 240 3.7% 15.9%;
     --muted-foreground: 240 5% 64.9%;
 
-    --accent: 263 70% 50%;
+    --accent: 231 48% 25%;
+    /* Dark Indigo */
     --accent-foreground: 0 0% 98%;
 
     --destructive: 0 62.8% 30.6%;
@@ -91,10 +112,11 @@
 
     --border: 240 3.7% 15.9%;
     --input: 240 3.7% 15.9%;
-    --ring: 263 70% 50%;
+    --ring: 231 48% 55%;
 
     /* Chart colors - vibrant for dark mode */
-    --chart-1: 263 70% 60%;
+    --chart-1: 231 48% 60%;
+    /* Indigo */
     --chart-2: 221 83% 60%;
     --chart-3: 160 60% 45%;
     --chart-4: 43 74% 66%;
@@ -107,6 +129,11 @@
     /* Glow effects - more intense in dark */
     --glow-primary: rgba(139, 92, 246, 0.4);
     --glow-blue: rgba(59, 130, 246, 0.4);
+
+    /* Editor Design Tokens - Dark Mode */
+    --editor-bg: 217 33% 17%;
+    /* #1E293B 深蓝灰 */
+    --editor-text: 0 0% 98%;
   }
 
   * {
@@ -167,6 +194,7 @@
    UTILITY CLASSES
    ============================================ */
 @layer utilities {
+
   /* Glass Morphism */
   .glass {
     background: var(--glass-bg);
@@ -199,7 +227,7 @@
   }
 
   .gradient-mesh {
-    background: 
+    background:
       radial-gradient(at 40% 20%, hsl(var(--primary) / 0.3) 0px, transparent 50%),
       radial-gradient(at 80% 0%, hsl(var(--chart-2) / 0.25) 0px, transparent 50%),
       radial-gradient(at 0% 50%, hsl(var(--primary) / 0.2) 0px, transparent 50%),
@@ -256,7 +284,7 @@
 
   .hover-lift:hover {
     transform: translateY(-4px);
-    box-shadow: 
+    box-shadow:
       0 20px 40px hsl(var(--primary) / 0.15),
       0 10px 20px hsl(var(--background) / 0.2);
   }
@@ -292,11 +320,75 @@
   }
 
   /* Staggered animation delay utilities */
-  .delay-100 { animation-delay: 100ms; }
-  .delay-200 { animation-delay: 200ms; }
-  .delay-300 { animation-delay: 300ms; }
-  .delay-400 { animation-delay: 400ms; }
-  .delay-500 { animation-delay: 500ms; }
+  .delay-100 {
+    animation-delay: 100ms;
+  }
+
+  .delay-200 {
+    animation-delay: 200ms;
+  }
+
+  .delay-300 {
+    animation-delay: 300ms;
+  }
+
+  .delay-400 {
+    animation-delay: 400ms;
+  }
+
+  .delay-500 {
+    animation-delay: 500ms;
+  }
+
+  /* Story Editor Typography */
+  .story-editor-container {
+    background-color: hsl(var(--editor-bg));
+    color: hsl(var(--editor-text));
+  }
+
+  .story-editor-text {
+    font-family: var(--font-editor);
+    font-size: 16px;
+    line-height: var(--editor-line-height);
+    letter-spacing: var(--editor-letter-spacing);
+  }
+
+  .story-editor-text p+p,
+  .story-editor-text div+div {
+    margin-top: var(--editor-paragraph-spacing);
+  }
+
+  /* Card Hover Effects */
+  .card-hover {
+    transition: all var(--duration-300) var(--ease-smooth);
+  }
+
+  .card-hover:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-lg);
+  }
+
+  .card-hover-lift {
+    transition: all var(--duration-300) var(--ease-smooth);
+  }
+
+  .card-hover-lift:hover {
+    transform: translateY(-4px) scale(1.02);
+    box-shadow: var(--shadow-xl);
+  }
+
+  .card-interactive {
+    transition: all var(--duration-200) var(--ease-out);
+  }
+
+  .card-interactive:hover {
+    border-color: hsl(var(--primary) / 0.5);
+    box-shadow: var(--shadow-md), var(--shadow-glow-sm);
+  }
+
+  .card-interactive:active {
+    transform: translateY(1px);
+  }
 }
 
 /* ============================================
@@ -306,6 +398,7 @@
   from {
     opacity: 0;
   }
+
   to {
     opacity: 1;
   }
@@ -316,6 +409,7 @@
     opacity: 0;
     transform: translateY(20px);
   }
+
   to {
     opacity: 1;
     transform: translateY(0);
@@ -327,6 +421,7 @@
     opacity: 0;
     transform: translateY(20px);
   }
+
   to {
     opacity: 1;
     transform: translateY(0);
@@ -334,18 +429,24 @@
 }
 
 @keyframes float {
-  0%, 100% {
+
+  0%,
+  100% {
     transform: translateY(0) scale(1);
   }
+
   50% {
     transform: translateY(-10px) scale(1.02);
   }
 }
 
 @keyframes pulseSlow {
-  0%, 100% {
+
+  0%,
+  100% {
     opacity: 1;
   }
+
   50% {
     opacity: 0.7;
   }
@@ -355,15 +456,19 @@
   0% {
     transform: translateX(-100%);
   }
+
   100% {
     transform: translateX(100%);
   }
 }
 
 @keyframes gradientMove {
-  0%, 100% {
+
+  0%,
+  100% {
     background-position: 0% 50%;
   }
+
   50% {
     background-position: 100% 50%;
   }
@@ -375,12 +480,10 @@
 
 /* Project Card Image Overlay */
 .project-card-overlay {
-  background: linear-gradient(
-    180deg,
-    transparent 0%,
-    hsl(var(--background) / 0.3) 50%,
-    hsl(var(--background) / 0.8) 100%
-  );
+  background: linear-gradient(180deg,
+      transparent 0%,
+      hsl(var(--background) / 0.3) 50%,
+      hsl(var(--background) / 0.8) 100%);
 }
 
 /* Status Badge Glow */
@@ -405,7 +508,7 @@
   scroll-padding: 1rem;
 }
 
-.series-carousel > * {
+.series-carousel>* {
   scroll-snap-align: start;
 }
 
@@ -419,7 +522,7 @@
   content: "";
   position: absolute;
   inset: -50%;
-  background: 
+  background:
     radial-gradient(circle at 20% 30%, hsl(var(--primary) / 0.3) 0%, transparent 40%),
     radial-gradient(circle at 80% 20%, hsl(var(--chart-2) / 0.25) 0%, transparent 40%),
     radial-gradient(circle at 50% 80%, hsl(var(--primary) / 0.2) 0%, transparent 40%);
@@ -428,15 +531,20 @@
 }
 
 @keyframes heroMesh {
-  0%, 100% {
+
+  0%,
+  100% {
     transform: translate(0, 0) rotate(0deg);
   }
+
   25% {
     transform: translate(2%, -2%) rotate(1deg);
   }
+
   50% {
     transform: translate(-1%, 3%) rotate(-1deg);
   }
+
   75% {
     transform: translate(-2%, -1%) rotate(0.5deg);
   }

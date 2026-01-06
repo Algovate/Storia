@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
+import { Inter, Noto_Serif_SC } from "next/font/google";
 import "./globals.css";
 
 const inter = Inter({
@@ -8,6 +8,14 @@ const inter = Inter({
     display: "swap",
     variable: "--font-inter",
     preload: false,
+});
+
+const notoSerifSC = Noto_Serif_SC({
+    subsets: ["latin"],
+    weight: ["400", "500", "700"],
+    display: "swap",
+    variable: "--font-noto-serif-sc",
+    preload: true,
 });
 
 export const metadata: Metadata = {
@@ -22,7 +30,7 @@ export default function RootLayout({
     children: React.ReactNode;
 }>) {
     return (
-        <html lang="en" className={inter.variable} suppressHydrationWarning>
+        <html lang="en" className={`${inter.variable} ${notoSerifSC.variable}`} suppressHydrationWarning>
             <body
                 className={`${inter.className} min-h-screen bg-background font-sans antialiased`}
                 suppressHydrationWarning

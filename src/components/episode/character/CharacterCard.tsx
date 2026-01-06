@@ -138,10 +138,10 @@ export function CharacterCard({
     return (
         <div
             className={cn(
-                "relative rounded-xl overflow-hidden border transition-all duration-300",
-                "bg-card hover:shadow-lg",
+                "relative rounded-xl overflow-hidden border",
+                "bg-card card-hover",
                 isConfirmed && "ring-1 ring-green-500/50 border-green-500/50 bg-green-50/5 dark:bg-green-900/10",
-                isExpanded && "shadow-xl ring-1 ring-primary/20",
+                isExpanded && "ring-1 ring-primary/20",
                 "group"
             )}
         >
@@ -193,7 +193,7 @@ export function CharacterCard({
 
                     <div className="flex flex-col gap-1 text-xs text-muted-foreground">
                         {(character.voiceConfig?.voiceId || character.voiceId) && (
-                            <div className="flex items-center gap-1 text-purple-600/80 bg-purple-500/5 px-1.5 py-0.5 rounded-full border border-purple-500/10 shrink-0 whitespace-nowrap w-fit">
+                            <div className="flex items-center gap-1 text-indigo-600/80 bg-indigo-500/5 px-1.5 py-0.5 rounded-full border border-indigo-500/10 shrink-0 whitespace-nowrap w-fit">
                                 <Mic className="h-2.5 w-2.5" />
                                 <span className="font-semibold text-[9px]">
                                     {VOICES.find(v => v.id === (character.voiceConfig?.voiceId || character.voiceId))?.name ||
@@ -201,7 +201,7 @@ export function CharacterCard({
                                         (character.voiceConfig?.voiceId || character.voiceId)}
                                 </span>
                                 <div
-                                    className="ml-1 pl-1 border-l border-purple-500/20 flex items-center cursor-pointer hover:text-purple-800 transition-colors"
+                                    className="ml-1 pl-1 border-l border-indigo-500/20 flex items-center cursor-pointer hover:text-indigo-800 transition-colors"
                                     onClick={handlePlayPreview}
                                     title="试听音色"
                                 >
@@ -325,10 +325,10 @@ export function CharacterCard({
 
                             {/* Voice Section */}
                             {(character.voiceConfig?.voiceId || character.voiceId) && (
-                                <div className="bg-gradient-to-br from-purple-500/5 to-indigo-500/5 rounded-xl p-3 border border-purple-500/10 space-y-3 relative overflow-hidden">
-                                    <div className="absolute top-0 right-0 w-16 h-16 bg-purple-500/5 rounded-bl-3xl -mr-4 -mt-4"></div>
+                                <div className="bg-gradient-to-br from-indigo-500/5 to-blue-500/5 rounded-xl p-3 border border-indigo-500/10 space-y-3 relative overflow-hidden">
+                                    <div className="absolute top-0 right-0 w-16 h-16 bg-indigo-500/5 rounded-bl-3xl -mr-4 -mt-4"></div>
 
-                                    <div className="flex items-center gap-2 text-xs font-bold text-purple-700/80 dark:text-purple-300">
+                                    <div className="flex items-center gap-2 text-xs font-bold text-indigo-700/80 dark:text-indigo-300">
                                         <Mic className="h-3.5 w-3.5" />
                                         <span>语音模型</span>
                                     </div>
@@ -363,8 +363,8 @@ export function CharacterCard({
                                     </div>
 
                                     {character.voiceConfig?.speechHabits && (
-                                        <div className="pt-2 border-t border-purple-500/10 mt-1">
-                                            <p className="text-[10px] text-purple-800/70 dark:text-purple-300/70 italic px-1 leading-relaxed">
+                                        <div className="pt-2 border-t border-indigo-500/10 mt-1">
+                                            <p className="text-[10px] text-indigo-800/70 dark:text-indigo-300/70 italic px-1 leading-relaxed">
                                                 &ldquo;{character.voiceConfig.speechHabits}&rdquo;
                                             </p>
                                         </div>
