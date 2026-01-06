@@ -2,6 +2,19 @@ import { EpisodeStatus, PanelStatus } from "@prisma/client";
 import type { RepresentationType } from "@/lib/styleProfiles";
 import type { AudioDirectorPlan } from "@/types/audioDirectorPlan";
 
+// BGM Track Specification
+export interface BgmTrackSpec {
+    // - 'episode': Use episode-level BGM (default when episode has bgmConfig)
+    // - 'override': Use panel-specific BGM
+    // - 'silence': No BGM for this panel
+    // - 'fade': Fade out episode BGM during this panel
+    // - 'start'/'stop'/'continue': Legacy panel-level control
+    action: 'start' | 'stop' | 'continue' | 'episode' | 'override' | 'silence' | 'fade';
+    trackId?: string; // ID from library
+    volume?: number;  // 0.0 to 1.0 (default 1.0)
+    fadeDuration?: number; // seconds (default 1.0)
+}
+
 export interface Episode {
     id: string;
     seriesId?: string | null;
@@ -155,7 +168,8 @@ export interface Character {
     profession?: string | null; // Profession/occupation (e.g., "teacher", "warrior", "mage")
     storyRole?: string | null;  // Story role/position (e.g., "protagonist", "mentor", "antagonist")
     background?: string | null; // Background story/description
-    voiceId?: string | null;    // Deprecated: use voiceConfig instead
+    /** @deprecated Use voiceConfig instead */
+    voiceId?: string | null;
     voiceConfig?: VoiceConfig | null; // JSON parsed VoiceConfig
     seriesCharacterId?: string | null;
     seriesCharacter?: SeriesCharacter | null;
@@ -310,8 +324,10 @@ export interface Panel {
     durationLocked?: boolean | null;  // Lock duration to prevent AI overrides
     cameraMotion?: string | null;     // zoom_in | zoom_out | pan_left | pan_right | shake | static
     transitionType?: string | null;   // cut | fade | dissolve | wipe
-    sfxType?: string | null;          // Sound effect type identifier (deprecated: use soundDesignSpec)
-    bgmMood?: string | null;          // tense | sad | epic | calm | mysterious (deprecated: use soundDesignSpec)
+    /** @deprecated Use soundDesignSpec instead */
+    sfxType?: string | null;          // Sound effect type identifier
+    /** @deprecated Use soundDesignSpec instead */
+    bgmMood?: string | null;          // tense | sad | epic | calm | mysterious
 
     // Sound Design (新增)
     soundDesignSpec?: SoundDesignSpec | null; // JSON: SoundDesignSpec

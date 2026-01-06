@@ -324,12 +324,3 @@ export function getSmartDefaultVoice(gender?: string | null, ageRange?: string |
     };
 }
 
-/**
- * 根据性别快速获取默认音色（无需 AI 调用）
- * 用于 fallback 或快速配置
- * @deprecated 使用 getSmartDefaultVoice 替代
- */
-export function getDefaultVoiceByGender(gender?: string | null): VoiceRecommendation {
-    return getSmartDefaultVoice(gender, null);
-}
-

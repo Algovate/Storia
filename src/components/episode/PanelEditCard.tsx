@@ -7,9 +7,8 @@ import { CAMERA_TYPES, EMOTIONS } from "@/lib/constants";
 import { PANEL_UI } from "@/lib/ui-constants";
 import { cn } from "@/lib/utils";
 import Image from "next/image";
-import type { Panel } from "@/types/episode";
+import type { Panel, SoundDesignSpec } from "@/types/episode";
 import { BGM_LIBRARY, SFX_LIBRARY } from "@/lib/musicLibrary";
-import { SoundDesignSpec } from "@/types/soundDesign";
 
 interface PanelEditCardProps {
     panel: Panel;
@@ -197,9 +196,10 @@ export function PanelEditCard({
                                             if (val === "") {
                                                 delete spec.bgm; // Default to continue/none
                                             } else if (val === "STOP") {
-                                                spec.bgm = { action: 'stop' };
+                                                spec.bgm = { action: 'stop', mood: '' };
                                             } else {
-                                                spec.bgm = { action: 'start', trackId: val, volume: 0.3 };
+                                                const track = BGM_LIBRARY.find(t => t.id === val);
+                                                spec.bgm = { action: 'start', trackId: val, volume: 0.3, mood: track?.mood || 'calm' };
                                             }
                                             // Note: Panel type expects object, but onChange expects string. 
                                             // Ideally we should update the type or the handler.
@@ -249,9 +249,9 @@ export function PanelEditCard({
                                                         } else {
                                                             if (!spec.soundEffects) spec.soundEffects = [];
                                                             spec.soundEffects.push({
-                                                                id: `sfx_${Date.now()}`,
+                                                                type: sfx.category || 'ambient',
                                                                 trackId: sfx.id,
-                                                                startTime: 0, // Default to start
+                                                                triggerTime: 0, // Default to start
                                                                 volume: 0.8
                                                             });
                                                         }
