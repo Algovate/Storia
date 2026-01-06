@@ -44,62 +44,61 @@ export function SeriesStyleSettings({ formState, updateField }: SeriesStyleSetti
                     />
                 )}
 
-                <div className="space-y-2">
+                <div className="space-y-3">
                     <div className="flex items-center gap-2">
-                        <Wand2 className="h-3.5 w-3.5 text-primary" />
+                        <Wand2 className="h-4 w-4 text-primary" />
                         <label className="text-sm font-medium">风格细节 (Prompt Detail)</label>
                     </div>
-                    <input
-                        type="text"
+                    <textarea
                         placeholder="例如：noir lighting, gritty texture, cinematic composition..."
                         value={formState.styleDetail}
                         onChange={(e) => updateField("styleDetail", e.target.value)}
-                        className="w-full h-10 px-3 rounded-lg border border-input bg-background/50 focus:bg-background text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
+                        className="w-full min-h-[100px] p-4 rounded-lg border border-input bg-background/50 focus:bg-background text-sm leading-relaxed focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all resize-y"
                     />
                 </div>
 
                 <Separator />
 
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                    <div className="space-y-2">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <div className="space-y-3">
                         <label className="text-sm font-medium text-muted-foreground">调色板 (Color Palette)</label>
                         <input
                             type="text"
                             placeholder="#FF6B6B, #FFC09F..."
                             value={formState.colorPalette}
                             onChange={(e) => updateField("colorPalette", e.target.value)}
-                            className="w-full h-9 px-3 rounded-lg border border-input bg-background text-sm"
+                            className="w-full h-11 px-4 rounded-lg border border-input bg-background text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
                         />
                     </div>
-                    <div className="space-y-2">
+                    <div className="space-y-3">
                         <label className="text-sm font-medium text-muted-foreground">光照风格 (Lighting)</label>
                         <input
                             type="text"
                             placeholder="soft warm lighting..."
                             value={formState.lightingStyle}
                             onChange={(e) => updateField("lightingStyle", e.target.value)}
-                            className="w-full h-9 px-3 rounded-lg border border-input bg-background text-sm"
+                            className="w-full h-11 px-4 rounded-lg border border-input bg-background text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
                         />
                     </div>
-                    <div className="space-y-2">
+                    <div className="space-y-3">
                         <label className="text-sm font-medium text-muted-foreground">纹理质感 (Texture)</label>
                         <input
                             type="text"
                             placeholder="grainy film texture..."
                             value={formState.textureStyle}
                             onChange={(e) => updateField("textureStyle", e.target.value)}
-                            className="w-full h-9 px-3 rounded-lg border border-input bg-background text-sm"
+                            className="w-full h-11 px-4 rounded-lg border border-input bg-background text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
                         />
                     </div>
                 </div>
 
-                <div className="space-y-2 pt-2">
+                <div className="space-y-3 pt-2">
                     <label className="text-sm font-medium text-muted-foreground">全局负向提示词 (Negative Prompt)</label>
                     <textarea
                         placeholder="text, watermark, blurry..."
                         value={formState.globalNegativePrompt}
                         onChange={(e) => updateField("globalNegativePrompt", e.target.value)}
-                        className="w-full min-h-[60px] p-3 rounded-lg border border-input bg-background text-sm resize-y"
+                        className="w-full min-h-[100px] p-4 rounded-lg border border-input bg-background text-sm leading-relaxed resize-y focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
                     />
                 </div>
             </div>

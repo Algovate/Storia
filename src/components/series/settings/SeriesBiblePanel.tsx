@@ -141,82 +141,82 @@ export function SeriesBiblePanel({ seriesId }: SeriesBiblePanelProps) {
             </div>
 
             {/* Tab Content */}
-            <div className="space-y-4">
+            <div className="space-y-6">
                 {activeTab === "world" && (
-                    <div className="space-y-4">
-                        <div>
-                            <label className="block text-sm font-medium mb-2">世界观设定</label>
+                    <div className="space-y-6 p-6 rounded-xl border bg-card">
+                        <div className="space-y-3">
+                            <label className="block text-sm font-medium">世界观设定</label>
                             <textarea
                                 value={formData.worldSetting || ""}
                                 onChange={e => handleChange("worldSetting", e.target.value)}
                                 placeholder="描述故事发生的世界。例：现代都市、架空奇幻大陆、未来赛博朋克城市..."
-                                className="w-full min-h-[100px] px-3 py-2 rounded-lg border border-input bg-background text-sm resize-none"
+                                className="w-full min-h-[140px] p-4 rounded-lg border border-input bg-background text-sm leading-relaxed resize-y focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
                             />
                         </div>
-                        <div className="grid grid-cols-2 gap-4">
-                            <div>
-                                <label className="block text-sm font-medium mb-2">时代背景</label>
+                        <div className="grid grid-cols-2 gap-6">
+                            <div className="space-y-3">
+                                <label className="block text-sm font-medium">时代背景</label>
                                 <input
                                     type="text"
                                     value={formData.timePeriod || ""}
                                     onChange={e => handleChange("timePeriod", e.target.value)}
                                     placeholder="例：现代（2020年代）、中世纪、未来2077年"
-                                    className="w-full h-10 px-3 rounded-lg border border-input bg-background text-sm"
+                                    className="w-full h-11 px-4 rounded-lg border border-input bg-background text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
                                 />
                             </div>
-                            <div>
-                                <label className="block text-sm font-medium mb-2">地理设定</label>
+                            <div className="space-y-3">
+                                <label className="block text-sm font-medium">地理设定</label>
                                 <input
                                     type="text"
                                     value={formData.geography || ""}
                                     onChange={e => handleChange("geography", e.target.value)}
                                     placeholder="例：虚构小镇、东京涩谷、架空大陆"
-                                    className="w-full h-10 px-3 rounded-lg border border-input bg-background text-sm"
+                                    className="w-full h-11 px-4 rounded-lg border border-input bg-background text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
                                 />
                             </div>
                         </div>
-                        <div>
-                            <label className="block text-sm font-medium mb-2">社会规则</label>
+                        <div className="space-y-3">
+                            <label className="block text-sm font-medium">社会规则</label>
                             <textarea
                                 value={formData.socialRules || ""}
                                 onChange={e => handleChange("socialRules", e.target.value)}
                                 placeholder="描述这个世界的社会运作规则、权力结构、禁忌等..."
-                                className="w-full min-h-[80px] px-3 py-2 rounded-lg border border-input bg-background text-sm resize-none"
+                                className="w-full min-h-[120px] p-4 rounded-lg border border-input bg-background text-sm leading-relaxed resize-y focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
                             />
                         </div>
-                        <div>
-                            <label className="block text-sm font-medium mb-2">魔法/科技体系</label>
+                        <div className="space-y-3">
+                            <label className="block text-sm font-medium">魔法/科技体系</label>
                             <textarea
                                 value={formData.magicSystem || ""}
                                 onChange={e => handleChange("magicSystem", e.target.value)}
                                 placeholder="如果适用，描述世界中的魔法或科技系统的运作规则..."
-                                className="w-full min-h-[80px] px-3 py-2 rounded-lg border border-input bg-background text-sm resize-none"
+                                className="w-full min-h-[120px] p-4 rounded-lg border border-input bg-background text-sm leading-relaxed resize-y focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
                             />
                         </div>
                     </div>
                 )}
 
                 {activeTab === "theme" && (
-                    <div className="space-y-4">
-                        <div>
-                            <label className="block text-sm font-medium mb-2">核心主题</label>
+                    <div className="space-y-6 p-6 rounded-xl border bg-card">
+                        <div className="space-y-3">
+                            <label className="block text-sm font-medium">核心主题</label>
                             <input
                                 type="text"
                                 value={formData.centralTheme || ""}
                                 onChange={e => handleChange("centralTheme", e.target.value)}
                                 placeholder="故事探讨的核心主题，如：成长、救赎、复仇、爱与牺牲"
-                                className="w-full h-10 px-3 rounded-lg border border-input bg-background text-sm"
+                                className="w-full h-11 px-4 rounded-lg border border-input bg-background text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
                             />
                         </div>
-                        <div>
-                            <label className="block text-sm font-medium mb-2">主题母题</label>
+                        <div className="space-y-3">
+                            <label className="block text-sm font-medium">主题母题</label>
                             <textarea
                                 value={formData.thematicMotifs || ""}
                                 onChange={e => handleChange("thematicMotifs", e.target.value)}
                                 placeholder="反复出现的象征和母题，每行一个。例：&#10;镜子 - 身份与自我认知&#10;雨天 - 情感转折点&#10;飞鸟 - 自由与束缚"
-                                className="w-full min-h-[120px] px-3 py-2 rounded-lg border border-input bg-background text-sm resize-none"
+                                className="w-full min-h-[160px] p-4 rounded-lg border border-input bg-background text-sm leading-relaxed resize-y focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
                             />
-                            <p className="text-xs text-muted-foreground mt-1">
+                            <p className="text-xs text-muted-foreground">
                                 列出故事中反复使用的符号、意象
                             </p>
                         </div>
@@ -224,23 +224,23 @@ export function SeriesBiblePanel({ seriesId }: SeriesBiblePanelProps) {
                 )}
 
                 {activeTab === "rules" && (
-                    <div className="space-y-4">
-                        <div>
-                            <label className="block text-sm font-medium mb-2">叙事规则</label>
+                    <div className="space-y-6 p-6 rounded-xl border bg-card">
+                        <div className="space-y-3">
+                            <label className="block text-sm font-medium">叙事规则</label>
                             <textarea
                                 value={formData.narrativeRules || ""}
                                 onChange={e => handleChange("narrativeRules", e.target.value)}
                                 placeholder="定义叙事的基本规则。例：&#10;- 视角：主角限定视角&#10;- 时态：过去时叙述&#10;- 允许：回忆、梦境插叙&#10;- 禁止：打破第四面墙、上帝视角透露秘密"
-                                className="w-full min-h-[150px] px-3 py-2 rounded-lg border border-input bg-background text-sm resize-none"
+                                className="w-full min-h-[180px] p-4 rounded-lg border border-input bg-background text-sm leading-relaxed resize-y focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
                             />
                         </div>
-                        <div>
-                            <label className="block text-sm font-medium mb-2">基调光谱</label>
+                        <div className="space-y-3">
+                            <label className="block text-sm font-medium">基调光谱</label>
                             <textarea
                                 value={formData.toneSpectrum || ""}
                                 onChange={e => handleChange("toneSpectrum", e.target.value)}
                                 placeholder="定义故事的情绪基调范围。例：&#10;默认基调：略带忧郁的温暖&#10;最暗：绝望，但保留希望的微光&#10;最亮：欢乐但不失深度"
-                                className="w-full min-h-[100px] px-3 py-2 rounded-lg border border-input bg-background text-sm resize-none"
+                                className="w-full min-h-[140px] p-4 rounded-lg border border-input bg-background text-sm leading-relaxed resize-y focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
                             />
                         </div>
                     </div>

@@ -138,13 +138,13 @@ export function SeriesProductionRules({ formState, updateField }: SeriesProducti
                     options={TTS_MODELS}
                     onChange={(v) => updateField("ttsModel", v)}
                 />
-                <div className="space-y-2">
+                <div className="space-y-3">
                     <label className="text-sm font-medium text-muted-foreground">文案语气指南</label>
                     <textarea
                         placeholder="描述系列的整体语气风格，如：温暖治愈、紧张刺激、幽默轻松..."
                         value={formState.toneGuideline}
                         onChange={(e) => updateField("toneGuideline", e.target.value)}
-                        className="w-full min-h-[80px] p-3 rounded-lg border border-input bg-background/50 focus:bg-background text-sm resize-y"
+                        className="w-full min-h-[120px] p-4 rounded-lg border border-input bg-background/50 focus:bg-background text-sm leading-relaxed resize-y focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
                     />
                 </div>
             </div>
