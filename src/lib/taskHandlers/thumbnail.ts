@@ -63,7 +63,7 @@ export async function handleThumbnailTask(task: AsyncTask) {
 
         const thumbnailUrl = await generateThumbnail(
             panelImageData,
-            `project_${task.episodeId}.png`,
+            `episode_${task.episodeId}.png`,
             "public/images",
             400,
             300

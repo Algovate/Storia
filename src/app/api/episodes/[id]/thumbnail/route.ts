@@ -58,7 +58,7 @@ export async function POST(
 
         const thumbnailUrl = await generateThumbnail(
             base64Data,
-            `project_${episodeId}.png`,
+            `episode_${episodeId}.png`,
             "public/images",
             400,
             300
@@ -110,7 +110,7 @@ export async function PATCH(
 
         const thumbnailUrl = await generateThumbnail(
             panelImageData,
-            `project_${episodeId}.png`,
+            `episode_${episodeId}.png`,
             "public/images",
             400,
             300

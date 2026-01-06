@@ -2,7 +2,7 @@ import path from "path";
 import fs from "fs";
 import ffmpeg from "fluent-ffmpeg";
 import { PanelData } from "@/types/episode";
-import { downloadProjectVideo } from "@/lib/utils/fileUtils";
+import { downloadEpisodeVideo } from "@/lib/utils/fileUtils";
 
 /**
  * Resolve a video URL to an absolute local path
@@ -52,7 +52,7 @@ async function prepareProjectInputs(
 
         if (url.startsWith('http://') || url.startsWith('https://')) {
             try {
-                const localPath = await downloadProjectVideo(url, projectId, panel.id);
+                const localPath = await downloadEpisodeVideo(url, projectId, panel.id);
                 if (localPath) {
                     const absPath = path.join(process.cwd(), 'public', localPath);
                     validInputs.push(absPath);
@@ -112,11 +112,11 @@ async function prepareSimpleInputs(
             throw new Error(`Failed to prepare segment ${i + 1}/${videoUrls.length}: ${errorMsg}`);
         }
     }
-    
+
     if (validInputs.length !== videoUrls.length) {
         throw new Error(`Segment count mismatch: expected ${videoUrls.length} segments, but only prepared ${validInputs.length}`);
     }
-    
+
     return { validInputs, tempFiles };
 }
 

@@ -21,13 +21,13 @@ export async function downloadFile(url: string, destPath: string, headers?: Reco
  * Downloads a remote project video to permanent local storage
  * Returns the relative path for database storage (e.g. /video/generated/...)
  */
-export async function downloadProjectVideo(
+export async function downloadEpisodeVideo(
     remoteUrl: string,
-    projectId: string,
+    episodeId: string,
     panelId: string
 ): Promise<string | null> {
     try {
-        const videoDir = path.join(process.cwd(), "public", "video", "generated", projectId);
+        const videoDir = path.join(process.cwd(), "public", "video", "generated", episodeId);
         ensureDirectoryExists(videoDir);
 
         const timestamp = Date.now();
@@ -57,15 +57,15 @@ export async function downloadProjectVideo(
                 return null;
             }
             console.log(`[Download] Successfully saved video to ${localPath} (${stats.size} bytes) for panel ${panelId}`);
-            
+
             // Verify it's a valid video file by checking file extension and minimum size (at least 1KB)
             if (stats.size < 1024) {
                 console.error(`[Download] Downloaded file is too small (${stats.size} bytes), likely not a valid video`);
                 fs.unlinkSync(localPath);
                 return null;
             }
-            
-            const relativePath = `/video/generated/${projectId}/${filename}`;
+
+            const relativePath = `/video/generated/${episodeId}/${filename}`;
             return relativePath;
         }
         console.error(`[Download] File was not created at ${localPath} for panel ${panelId}`);
@@ -73,9 +73,9 @@ export async function downloadProjectVideo(
     } catch (err) {
         const errorMessage = err instanceof Error ? err.message : String(err);
         console.error(`[Download] Failed to download video for panel ${panelId} from ${remoteUrl}:`, errorMessage);
-        
+
         // Clean up partial download if it exists
-        const videoDir = path.join(process.cwd(), "public", "video", "generated", projectId);
+        const videoDir = path.join(process.cwd(), "public", "video", "generated", episodeId);
         const timestamp = Date.now();
         const filename = `${panelId}_${timestamp}.mp4`;
         const localPath = path.join(videoDir, filename);
@@ -87,7 +87,7 @@ export async function downloadProjectVideo(
                 console.warn(`[Download] Failed to cleanup partial download:`, cleanupErr);
             }
         }
-        
+
         return null;
     }
 }
@@ -138,7 +138,7 @@ export function sanitizeProjectName(name: string): string {
         .substring(0, 30);
 
     if (!sanitized || sanitized === "_") {
-        return `project_${Date.now()}`;
+        return `episode_${Date.now()}`;
     }
     return sanitized;
 }

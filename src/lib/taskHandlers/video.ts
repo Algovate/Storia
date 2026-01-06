@@ -5,7 +5,7 @@ import "@/lib/videoAdapters/volcengineAdapter";
 import "@/lib/videoAdapters/sora2Adapter";
 import "@/lib/videoAdapters/gptproto";
 import { emitTaskUpdate, emitTaskComplete, emitPanelUpdate } from "@/lib/socket";
-import { downloadProjectVideo } from "@/lib/exportUtils";
+import { downloadEpisodeVideo } from "@/lib/exportUtils";
 import { mixVideoForPanel } from "@/lib/videoMixing";
 import { getVideoDuration } from "@/lib/video";
 import { extractFrame, stitchVideos } from "@/lib/video";
@@ -134,7 +134,7 @@ async function handleVideoCompletion(
         let videoUrlToSave = resultUrl;
         if (resultUrl.startsWith('http://') || resultUrl.startsWith('https://')) {
             // Download remote video to local storage
-            const localPath = await downloadProjectVideo(resultUrl, episodeId, task.panelId);
+            const localPath = await downloadEpisodeVideo(resultUrl, episodeId, task.panelId);
             if (localPath) {
                 videoUrlToSave = localPath;
                 console.log(`[handleVideoCompletion] Successfully downloaded video to ${localPath}`);

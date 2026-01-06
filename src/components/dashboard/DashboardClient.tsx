@@ -150,6 +150,7 @@ export function DashboardClient({ data }: DashboardClientProps) {
                                                     sceneCount={episode.sceneCount}
                                                     isSelected={selectedIds.has(episode.id)}
                                                     onSelect={isBatchMode ? handleSelect : undefined}
+                                                    priority={index < 4}
                                                 />
                                             </div>
                                         ))}

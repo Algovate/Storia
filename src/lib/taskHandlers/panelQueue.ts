@@ -3,7 +3,7 @@ import { AsyncTask, PanelStatus, Episode } from "@prisma/client";
 import {
     processSinglePanel,
     loadImageAsBase64,
-    generateProjectThumbnail,
+    generateEpisodeThumbnail,
     type CharacterWithRef,
     type PanelWithScene
 } from "@/lib/panelGeneration";
@@ -203,7 +203,7 @@ export async function handleQueuedPanelTask(task: AsyncTask) {
 
             // Thumbnail check
             if (result.imageUrl && !episode.thumbnailUrl) {
-                const thumbnailUrl = await generateProjectThumbnail(episode.id, result.imageUrl);
+                const thumbnailUrl = await generateEpisodeThumbnail(episode.id, result.imageUrl);
                 if (thumbnailUrl) {
                     await prisma.episode.update({
                         where: { id: episode.id },

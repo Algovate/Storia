@@ -297,8 +297,8 @@ function buildRejectionReason(
 // NOTE: Action Mode FX processing removed - all panels use single imageUrl
 
 // Generate thumbnail from an approved panel image
-export async function generateProjectThumbnail(
-    projectId: string,
+export async function generateEpisodeThumbnail(
+    episodeId: string,
     imageUrl: string
 ): Promise<string | null> {
     try {
@@ -306,7 +306,7 @@ export async function generateProjectThumbnail(
         // The caller is responsible for checking if project already has a thumbnail
         const imageData = await loadImageAsBase64(imageUrl);
         if (imageData) {
-            const thumbnailFilename = `project_${projectId}.png`;
+            const thumbnailFilename = `episode_${episodeId}.png`;
             return await generateThumbnail(
                 imageData,
                 thumbnailFilename,

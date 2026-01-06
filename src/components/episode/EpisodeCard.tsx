@@ -18,6 +18,8 @@ interface EpisodeCardProps {
     sceneCount?: number;
     isSelected?: boolean;
     onSelect?: (id: string, selected: boolean) => void;
+    /** Set to true for above-the-fold episodes to optimize LCP */
+    priority?: boolean;
 }
 
 export function EpisodeCard({
@@ -26,7 +28,8 @@ export function EpisodeCard({
     characterCount,
     sceneCount,
     isSelected = false,
-    onSelect
+    onSelect,
+    priority = false,
 }: EpisodeCardProps) {
     const router = useRouter();
 
@@ -55,6 +58,7 @@ export function EpisodeCard({
                             thumbnailUrl={episode.thumbnailUrl}
                             name={episode.name}
                             status={episode.status}
+                            priority={priority}
                         />
 
                         <CardHeader className="p-4 pb-3 space-y-2 flex-1">
@@ -134,12 +138,14 @@ interface EpisodeThumbnailProps {
     thumbnailUrl?: string | null;
     name: string;
     status: string;
+    priority?: boolean;
 }
 
 function EpisodeThumbnail({
     thumbnailUrl,
     name,
     status,
+    priority = false,
 }: EpisodeThumbnailProps) {
     return (
         <div className="h-40 md:h-44 relative overflow-hidden">
@@ -151,6 +157,7 @@ function EpisodeThumbnail({
                         fill
                         className="object-cover group-hover:scale-105 transition-transform duration-500"
                         sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+                        priority={priority}
                     />
                     <div className="absolute inset-0 project-card-overlay" />
                     <div className="absolute inset-0 bg-gradient-to-t from-primary/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
