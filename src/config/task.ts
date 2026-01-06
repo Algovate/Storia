@@ -33,4 +33,9 @@ export const typeConfig: Record<string, { label: string; icon: typeof Video }> =
     SFX_CLEAN: { label: "音效清理", icon: ListChecks },
     STORY_GENERATION: { label: "故事生成", icon: BookOpen },
     STORY_PARSING: { label: "故事解析", icon: FileText },
+    SERIES_SYNC: { label: "系列同步", icon: Sparkles },
+    CHARACTER_SNAPSHOT_BULK: { label: "角色快照", icon: Sparkles },
+    SOUND_DESIGN_ANALYSIS: { label: "音效分析", icon: Volume2 },
+    ASSET_PROMOTE_BULK: { label: "资源提升", icon: Sparkles },
+    ASSET_SYNC_BULK: { label: "资源同步", icon: Sparkles },
 };

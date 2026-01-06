@@ -1,5 +1,4 @@
-"use client";
-
+import Image from "next/image";
 import { X, ChevronLeft, ChevronRight } from "lucide-react";
 import type { Scene } from "@/types/project";
 
@@ -40,17 +39,19 @@ export function SceneImageModal({
             </button>
 
             <div
-                className="relative w-full max-w-5xl h-full max-h-[85vh] flex items-center justify-center"
+                className="relative w-full max-w-5xl h-[85vh] flex items-center justify-center"
                 onClick={(e) => e.stopPropagation()}
             >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
+                <Image
                     src={currentScene.referenceImage.imageUrl}
                     alt={`Scene ${currentIndex + 1}`}
-                    className="max-w-full max-h-full object-contain rounded-lg shadow-2xl"
+                    fill
+                    className="object-contain rounded-lg shadow-2xl"
+                    sizes="90vw"
+                    priority
                 />
 
-                <div className="absolute bottom-4 left-1/2 -translate-x-1/2 bg-black/70 backdrop-blur-sm text-white px-4 py-2 rounded-lg text-sm whitespace-nowrap">
+                <div className="absolute bottom-4 left-1/2 -translate-x-1/2 bg-black/70 backdrop-blur-sm text-white px-4 py-2 rounded-lg text-sm whitespace-nowrap z-10">
                     场景 {currentIndex + 1} / {scenes.length}
                     {currentScene.setting && ` • ${currentScene.setting}`}
                 </div>

@@ -577,6 +577,11 @@ enum AsyncTaskType {
   ACTION_SEMANTIC      // Action semantic analysis
   SFX_SYNC             // Sync SFX library assets
   SFX_CLEAN            // Clean invalid SFX assets
+  SERIES_SYNC          // Series synchronization to project
+  CHARACTER_SNAPSHOT_BULK // Bulk character state snapshot creation
+  SOUND_DESIGN_ANALYSIS   // Batch sound design analysis for panels
+  ASSET_PROMOTE_BULK      // Batch promote project assets to series templates
+  ASSET_SYNC_BULK         // Batch sync project assets to/from series
 }
 
 // Async task - tracks all background async jobs

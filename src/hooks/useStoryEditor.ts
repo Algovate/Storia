@@ -20,6 +20,36 @@ interface UseStoryEditorOptions {
     onParseSuccess?: (data: ParseSuccessData) => void;
 }
 
+/**
+ * Convert technical API errors to user-friendly Chinese messages
+ */
+function getUserFriendlyErrorMessage(error: unknown): string {
+    const errorMessage = error instanceof Error ? error.message : String(error);
+
+    // Common API errors
+    if (errorMessage.includes("location is not supported") || errorMessage.includes("FAILED_PRECONDITION")) {
+        return "AI 服务在当前地区不可用，请检查网络代理设置";
+    }
+    if (errorMessage.includes("RESOURCE_EXHAUSTED") || errorMessage.includes("quota")) {
+        return "API 配额已用尽，请稍后重试";
+    }
+    if (errorMessage.includes("RATE_LIMIT") || errorMessage.includes("rate limit")) {
+        return "请求过于频繁，请稍后重试";
+    }
+    if (errorMessage.includes("timeout") || errorMessage.includes("DEADLINE_EXCEEDED")) {
+        return "请求超时，请稍后重试";
+    }
+    if (errorMessage.includes("Failed to fetch") || errorMessage.includes("network")) {
+        return "网络连接失败，请检查网络设置";
+    }
+    if (errorMessage.includes("UNAVAILABLE") || errorMessage.includes("503")) {
+        return "AI 服务暂时不可用，请稍后重试";
+    }
+
+    // Return cleaned message
+    return errorMessage.replace(/^Error:\s*/i, "").slice(0, 100) || "操作失败，请重试";
+}
+
 export function useStoryEditor({ projectId, initialText = "", onParseSuccess }: UseStoryEditorOptions) {
     const toast = useToast();
     const [storyText, setStoryText] = useState(initialText);
@@ -57,6 +87,8 @@ export function useStoryEditor({ projectId, initialText = "", onParseSuccess }: 
         }
 
         setIsParsing(true);
+        toast.info("开始解析故事，请稍候...");
+
         try {
             const res = await fetch(`/api/projects/${projectId}/story/parse`, {
                 method: "POST",
@@ -75,36 +107,36 @@ export function useStoryEditor({ projectId, initialText = "", onParseSuccess }: 
             // Handle Async Task
             if (res.status === 202 && data.taskId) {
                 const payload = await waitForTask(data.taskId);
+
+                // Check for task failure
+                if (payload.status === "FAILED") {
+                    throw new Error(payload.error || "解析任务失败");
+                }
+
                 const metadata = payload.metadata as { result?: ParseSuccessData; story?: unknown };
 
                 if (metadata && metadata.result) {
-                    // Extract result (which matches the old sync response structure)
                     resultData = metadata.result;
                 } else if (metadata && metadata.story) {
-                    // Maybe we emitted it directly?
                     resultData = metadata as unknown as ParseSuccessData;
                 } else {
-                    // Fallback or error?
-                    // If polling returns DB record, metadata is string.
-                    // useAsyncTaskWaiter polling parses res.json().
-                    // But tasks/route.ts (GET) returns tasks with metadata string.
-                    // So we might need to JSON.parse metadata if it came from polling fallback.
                     if (typeof payload.metadata === 'string') {
                         try {
                             const parsedMeta = JSON.parse(payload.metadata);
                             resultData = parsedMeta.result || parsedMeta;
-                        } catch (e) { }
+                        } catch { /* ignore */ }
                     }
                 }
             }
 
             onParseSuccess?.(resultData);
-            toast.success("故事解析成功！");
+
+            // Enhanced success message with details
+            const sceneCount = resultData.story?.scenes?.length || 0;
+            const charCount = resultData.characters?.length || 0;
+            toast.success(`解析完成：${sceneCount} 个场景，${charCount} 个角色`);
         } catch (err) {
-            let message = err instanceof Error ? err.message : "解析故事失败";
-            if (message.includes("Failed to fetch")) {
-                message = "请求超时或网络异常，请重试";
-            }
+            const message = getUserFriendlyErrorMessage(err);
             toast.error(message);
         } finally {
             setIsParsing(false);
@@ -112,16 +144,15 @@ export function useStoryEditor({ projectId, initialText = "", onParseSuccess }: 
     }, [storyText, projectId, toast, onParseSuccess, waitForTask]);
 
     const handleSmartGenerate = useCallback(async (type: "create" | "improve") => {
-        console.log("[handleSmartGenerate] called with:", { type, smartPrompt, selectedGenre, selectedLength });
         if (!smartPrompt.trim()) {
-            console.log("[handleSmartGenerate] Empty prompt, returning early");
+            toast.error("请输入创作提示");
             return;
         }
 
         setIsGeneratingStory(true);
-        console.log("[handleSmartGenerate] setIsGeneratingStory(true)");
+        toast.info(type === "create" ? "AI 正在创作故事..." : "AI 正在优化文案...");
+
         try {
-            console.log("[handleSmartGenerate] Fetching /api/projects/${projectId}/story/generate");
             const res = await fetch(`/api/projects/${projectId}/story/generate`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
@@ -133,9 +164,6 @@ export function useStoryEditor({ projectId, initialText = "", onParseSuccess }: 
                     length: type === "create" ? selectedLength : undefined
                 }),
             });
-            console.log("[handleSmartGenerate] Response status:", res.status);
-
-
 
             const data = await res.json();
 
@@ -149,19 +177,17 @@ export function useStoryEditor({ projectId, initialText = "", onParseSuccess }: 
             if (res.status === 202 && data.taskId) {
                 const payload = await waitForTask(data.taskId);
 
-                // Handle metadata from socket (obj) or polling (string?)
-                // Socket payload.metadata is object.
-                // Polling payload (TaskWithPanel from tasks GET) has metadata string.
-                // But useAsyncTaskWaiter handles the task object but doesn't auto-parse metadata string if generic T is void.
-                // But here T is TaskUpdatePayload.
-
-                // Let's safe extract
-                let meta = payload.metadata;
-                if (typeof meta === 'string') {
-                    try { meta = JSON.parse(meta); } catch { }
+                // Check for task failure
+                if (payload.status === "FAILED") {
+                    throw new Error(payload.error || "生成任务失败");
                 }
 
-                // meta should contain 'result' field (text)
+                // Safe extract metadata
+                let meta = payload.metadata;
+                if (typeof meta === 'string') {
+                    try { meta = JSON.parse(meta); } catch { /* ignore */ }
+                }
+
                 interface StoryTaskMetadata { result?: string; story?: unknown; }
                 const metaResult = meta as StoryTaskMetadata;
                 if (metaResult && metaResult.result) {
@@ -171,12 +197,18 @@ export function useStoryEditor({ projectId, initialText = "", onParseSuccess }: 
 
             if (resultText) {
                 setStoryText(resultText);
-                toast.success(type === "create" ? "故事生成成功！" : "故事优化成功！");
+                const wordCount = resultText.length;
+                toast.success(type === "create"
+                    ? `故事创作完成！共 ${wordCount} 字`
+                    : "文案优化完成！");
                 setIsSmartAssistantOpen(false);
                 setSmartPrompt("");
+            } else {
+                toast.error("生成结果为空，请重试");
             }
         } catch (err) {
-            toast.error(err instanceof Error ? err.message : "请求失败，请稍后重试");
+            const message = getUserFriendlyErrorMessage(err);
+            toast.error(message);
         } finally {
             setIsGeneratingStory(false);
         }

@@ -88,10 +88,6 @@ export default function StoryPage({ params }: StoryPageProps) {
         },
     });
 
-    const handleContinue = () => {
-        router.push(`/projects/${projectId}/panels`);
-    };
-
     const handleSyncSeries = async () => {
         if (!project?.seriesId) {
             toast.error("项目未关联系列");
@@ -176,7 +172,6 @@ export default function StoryPage({ params }: StoryPageProps) {
                         scenes={scenes}
                         characters={characters}
                         hasParsed={hasParsed}
-                        onContinue={handleContinue}
                         onCollapse={() => setIsSceneSidebarOpen(false)}
                         onImageClick={setExpandedSceneId}
                     />

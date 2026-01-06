@@ -29,6 +29,43 @@ interface StoryParsingMetadata {
 }
 
 /**
+ * Convert technical API errors to user-friendly Chinese messages
+ */
+function getUserFriendlyError(error: unknown): string {
+    const errorMessage = error instanceof Error ? error.message : String(error);
+
+    // Gemini API specific errors
+    if (errorMessage.includes("location is not supported") || errorMessage.includes("FAILED_PRECONDITION")) {
+        return "Gemini API 在当前地区不可用，请检查网络代理设置或联系管理员";
+    }
+    if (errorMessage.includes("RESOURCE_EXHAUSTED") || errorMessage.includes("quota")) {
+        return "API 配额已用尽，请稍后重试或联系管理员";
+    }
+    if (errorMessage.includes("RATE_LIMIT") || errorMessage.includes("rate limit")) {
+        return "请求过于频繁，请稍后重试";
+    }
+    if (errorMessage.includes("INVALID_API_KEY") || errorMessage.includes("API key")) {
+        return "API 密钥无效，请检查配置";
+    }
+    if (errorMessage.includes("PERMISSION_DENIED")) {
+        return "API 权限不足，请检查账户设置";
+    }
+    if (errorMessage.includes("UNAVAILABLE") || errorMessage.includes("503")) {
+        return "AI 服务暂时不可用，请稍后重试";
+    }
+    if (errorMessage.includes("timeout") || errorMessage.includes("DEADLINE_EXCEEDED")) {
+        return "请求超时，请稍后重试";
+    }
+    if (errorMessage.includes("network") || errorMessage.includes("Failed to fetch")) {
+        return "网络连接失败，请检查网络设置";
+    }
+
+    // Return original if no match, but clean up common prefixes
+    return errorMessage.replace(/^Error:\s*/i, "").slice(0, 200);
+}
+
+
+/**
  * Handle Story Generation Task
  */
 export async function handleStoryGenerationTask(task: AsyncTask) {
@@ -88,7 +125,7 @@ export async function handleStoryGenerationTask(task: AsyncTask) {
 
     } catch (error) {
         console.error(`[StoryTask] Generation failed for task ${task.id}:`, error);
-        const errorMessage = error instanceof Error ? error.message : "Story generation failed";
+        const errorMessage = getUserFriendlyError(error);
 
         await prisma.asyncTask.update({
             where: { id: task.id },
@@ -235,7 +272,7 @@ export async function handleStoryParsingTask(task: AsyncTask) {
 
     } catch (error) {
         console.error(`[StoryTask] Parsing failed for task ${task.id}:`, error);
-        const errorMessage = error instanceof Error ? error.message : "Story parsing failed";
+        const errorMessage = getUserFriendlyError(error);
 
         await prisma.asyncTask.update({
             where: { id: task.id },

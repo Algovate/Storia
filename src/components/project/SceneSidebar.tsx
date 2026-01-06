@@ -3,7 +3,6 @@
 import { Sidebar } from "./Sidebar";
 import { EmptyState } from "./EmptyState";
 import { SceneList } from "./SceneList";
-import { ContinueButton } from "./ContinueButton";
 import { Check, ChevronRight, Loader2, MapPin, Zap } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { useScenes } from "@/hooks/useScenes";
@@ -13,12 +12,11 @@ interface SceneSidebarProps {
     scenes: ReturnType<typeof useScenes>;
     characters: ReturnType<typeof useCharacters>;
     hasParsed: boolean;
-    onContinue: () => void;
     onCollapse?: () => void;
     onImageClick?: (sceneId: string) => void;
 }
 
-export function SceneSidebar({ scenes, characters, hasParsed, onContinue, onCollapse, onImageClick }: SceneSidebarProps) {
+export function SceneSidebar({ scenes, characters, hasParsed, onCollapse, onImageClick }: SceneSidebarProps) {
     const confirmedCount = scenes.scenes.filter((s) => s.referenceImage?.isConfirmed).length;
     const allConfirmed = scenes.scenes.length > 0 && scenes.scenes.every((s) => s.referenceImage?.isConfirmed);
     const hasAnyImage = scenes.scenes.some((s) => s.referenceImage?.imageUrl);
@@ -90,12 +88,6 @@ export function SceneSidebar({ scenes, characters, hasParsed, onContinue, onColl
                     </div>
                 ),
             }}
-            footer={
-                <ContinueButton
-                    enabled={characters.allConfirmed}
-                    onClick={onContinue}
-                />
-            }
             className="border-l border-r-0"
         >
             {!hasParsed ? (

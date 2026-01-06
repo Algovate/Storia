@@ -239,6 +239,91 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         const { handleAudioDirectorApplyTask } = await import("@/lib/taskHandlers/audioDirectorApply");
         await processTasks(audioPlanTasks, handleAudioDirectorApplyTask);
 
+        // Handle series sync tasks (internal async processing)
+        const seriesSyncTasks = await prisma.asyncTask.findMany({
+            where: {
+                projectId,
+                type: AsyncTaskType.SERIES_SYNC,
+                OR: [
+                    { status: "PENDING" },
+                    { status: "RUNNING", updatedAt: { lt: new Date(now - 10 * 60 * 1000) } },
+                ],
+            },
+            take: 1, // Process one series sync at a time
+        });
+
+        const { handleSeriesSyncTask } = await import("@/lib/taskHandlers/seriesSync");
+        await processTasks(seriesSyncTasks, handleSeriesSyncTask);
+
+
+        // Handle character snapshot bulk tasks (internal async processing)
+        const snapshotTasks = await prisma.asyncTask.findMany({
+            where: {
+                projectId,
+                type: AsyncTaskType.CHARACTER_SNAPSHOT_BULK,
+                OR: [
+                    { status: "PENDING" },
+                    { status: "RUNNING", updatedAt: { lt: new Date(now - 5 * 60 * 1000) } },
+                ],
+            },
+            take: 2, // Process up to 2 snapshot tasks concurrently
+        });
+
+        const { handleCharacterSnapshotBulkTask } = await import("@/lib/taskHandlers/characterSnapshot");
+        await processTasks(snapshotTasks, handleCharacterSnapshotBulkTask);
+
+
+        // Handle sound design analysis tasks (internal async processing)
+        const soundDesignTasks = await prisma.asyncTask.findMany({
+            where: {
+                projectId,
+                type: AsyncTaskType.SOUND_DESIGN_ANALYSIS,
+                OR: [
+                    { status: "PENDING" },
+                    { status: "RUNNING", updatedAt: { lt: new Date(now - 10 * 60 * 1000) } },
+                ],
+            },
+            take: 1, // Process one sound design task at a time (can be CPU intensive)
+        });
+
+        const { handleSoundDesignAnalysisTask } = await import("@/lib/taskHandlers/soundDesignAnalysis");
+        await processTasks(soundDesignTasks, handleSoundDesignAnalysisTask);
+
+
+        // Handle asset promote bulk tasks (internal async processing)
+        const assetPromoteTasks = await prisma.asyncTask.findMany({
+            where: {
+                projectId,
+                type: AsyncTaskType.ASSET_PROMOTE_BULK,
+                OR: [
+                    { status: "PENDING" },
+                    { status: "RUNNING", updatedAt: { lt: new Date(now - 5 * 60 * 1000) } },
+                ],
+            },
+            take: 1, // Process one promotion task at a time
+        });
+
+        const { handleAssetPromoteBulkTask } = await import("@/lib/taskHandlers/assetPromote");
+        await processTasks(assetPromoteTasks, handleAssetPromoteBulkTask);
+
+
+        // Handle asset sync bulk tasks (internal async processing)
+        const assetSyncTasks = await prisma.asyncTask.findMany({
+            where: {
+                projectId,
+                type: AsyncTaskType.ASSET_SYNC_BULK,
+                OR: [
+                    { status: "PENDING" },
+                    { status: "RUNNING", updatedAt: { lt: new Date(now - 5 * 60 * 1000) } },
+                ],
+            },
+            take: 1, // Process one sync task at a time
+        });
+
+        const { handleAssetSyncBulkTask } = await import("@/lib/taskHandlers/assetSync");
+        await processTasks(assetSyncTasks, handleAssetSyncBulkTask);
+
+
         // Find all running tasks that have external IDs (external API polling)
         const runningTasks = await prisma.asyncTask.findMany({
             where: {

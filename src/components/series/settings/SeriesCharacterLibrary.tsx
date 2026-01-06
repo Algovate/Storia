@@ -164,6 +164,9 @@ export function SeriesCharacterLibrary({ characters, seriesId, onAddCharacter, i
 }
 
 function CharacterCard({ character, seriesId }: { character: SeriesCharacter; seriesId: string }) {
+    const imageSrc = character.thumbnailUrl || character.imageUrl;
+    const shouldUnoptimize = !!imageSrc && (imageSrc.startsWith("http://") || imageSrc.startsWith("data:"));
+
     return (
         <Link href={`/series/${seriesId}/characters/${character.id}`}>
             <Card
@@ -181,13 +184,14 @@ function CharacterCard({ character, seriesId }: { character: SeriesCharacter; se
                 <CardContent className="p-0">
                     {/* Image Area */}
                     <div className="aspect-[3/4] w-full bg-muted relative overflow-hidden">
-                        {character.imageUrl ? (
+                        {imageSrc ? (
                             <Image
-                                src={character.thumbnailUrl || character.imageUrl}
+                                src={imageSrc}
                                 alt={character.name}
                                 fill
                                 className="object-cover transition-transform duration-700 group-hover:scale-105"
-                                unoptimized
+                                sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, (max-width: 1536px) 25vw, 16vw"
+                                unoptimized={shouldUnoptimize}
                             />
                         ) : (
                             <div className="w-full h-full flex flex-col items-center justify-center bg-primary/5 text-primary/40 group-hover:text-primary/60 transition-colors">
@@ -227,4 +231,3 @@ function CharacterCard({ character, seriesId }: { character: SeriesCharacter; se
         </Link>
     );
 }
-

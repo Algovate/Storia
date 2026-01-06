@@ -72,6 +72,10 @@ export async function PATCH(
             return notFoundResponse("Series location");
         }
 
+        const imageUrlChanged = data.imageUrl !== undefined && data.imageUrl !== location.imageUrl;
+        const shouldClearThumbnail = imageUrlChanged && data.thumbnailUrl === undefined;
+        const thumbnailUrl = shouldClearThumbnail ? null : data.thumbnailUrl ?? undefined;
+
         const updated = await prisma.seriesLocation.update({
             where: { id: locationId },
             data: {
@@ -80,7 +84,7 @@ export async function PATCH(
                 setting: data.setting,
                 mood: data.mood,
                 imageUrl: data.imageUrl ?? undefined,
-                thumbnailUrl: data.thumbnailUrl ?? undefined,
+                thumbnailUrl,
             },
         });
 

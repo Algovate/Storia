@@ -1,5 +1,4 @@
-"use client";
-
+import Image from "next/image";
 import { X, ChevronLeft, ChevronRight } from "lucide-react";
 import type { Character } from "@/types/project";
 
@@ -36,15 +35,17 @@ export function CharacterImageModal({
             >
                 <X className="h-5 w-5 text-white" />
             </button>
-            <div className="relative max-w-5xl max-h-[90vh]">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
+            <div className="relative w-full max-w-5xl h-[80vh]">
+                <Image
                     src={currentCharacter.referenceImage.imageUrl}
                     alt={currentCharacter.name}
-                    className="max-w-full max-h-[90vh] object-contain rounded-lg shadow-2xl"
+                    fill
+                    className="object-contain rounded-lg shadow-2xl"
+                    sizes="90vw"
+                    priority
                     onClick={(e) => e.stopPropagation()}
                 />
-                <div className="absolute bottom-4 left-1/2 -translate-x-1/2 bg-black/70 backdrop-blur-sm text-white px-4 py-2 rounded-lg text-sm">
+                <div className="absolute bottom-4 left-1/2 -translate-x-1/2 bg-black/70 backdrop-blur-sm text-white px-4 py-2 rounded-lg text-sm z-10">
                     {currentCharacter.name} - {currentIndex + 1} / {characters.length}
                 </div>
             </div>

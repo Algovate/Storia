@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import prisma from "@/lib/db";
 import { handleApiError, successResponse, errorResponse } from "@/lib/apiUtils";
+import { AsyncTaskType } from "@prisma/client";
 import { z } from "zod";
 
 const snapshotSchema = z.object({
@@ -55,6 +56,7 @@ export async function GET(
 }
 
 // POST /api/projects/[id]/character-snapshots - Create/update snapshots for characters
+// Uses conditional async execution: ≤10 snapshots = sync, >10 = async task
 export async function POST(
     request: NextRequest,
     { params }: { params: Promise<{ id: string }> }
@@ -72,46 +74,67 @@ export async function POST(
         const body = await request.json();
         const { snapshots } = bulkSnapshotSchema.parse(body);
 
-        const results = await prisma.$transaction(async (tx) => {
-            const created = [];
-            for (const snap of snapshots) {
-                // Check if character exists in this project
-                const character = await tx.character.findFirst({
-                    where: { id: snap.characterId, projectId },
-                });
-                if (!character) {
-                    continue; // Skip invalid characters
-                }
+        // Conditional execution based on snapshot count
+        const ASYNC_THRESHOLD = 10;
 
-                const upserted = await tx.characterStateSnapshot.upsert({
-                    where: {
-                        characterId_projectId: {
+        if (snapshots.length <= ASYNC_THRESHOLD) {
+            // Small batch: execute synchronously for immediate response
+            const results = await prisma.$transaction(async (tx) => {
+                const created = [];
+                for (const snap of snapshots) {
+                    // Check if character exists in this project
+                    const character = await tx.character.findFirst({
+                        where: { id: snap.characterId, projectId },
+                    });
+                    if (!character) {
+                        continue; // Skip invalid characters
+                    }
+
+                    const upserted = await tx.characterStateSnapshot.upsert({
+                        where: {
+                            characterId_projectId: {
+                                characterId: snap.characterId,
+                                projectId,
+                            },
+                        },
+                        create: {
                             characterId: snap.characterId,
                             projectId,
+                            episodeOrder: project.episodeNumber ?? 1,
+                            knowledgeState: snap.knowledgeState ? JSON.stringify(snap.knowledgeState) : null,
+                            relationships: snap.relationships ? JSON.stringify(snap.relationships) : null,
+                            emotionalState: snap.emotionalState,
+                            physicalState: snap.physicalState,
                         },
-                    },
-                    create: {
-                        characterId: snap.characterId,
-                        projectId,
-                        episodeOrder: project.episodeNumber ?? 1,
-                        knowledgeState: snap.knowledgeState ? JSON.stringify(snap.knowledgeState) : null,
-                        relationships: snap.relationships ? JSON.stringify(snap.relationships) : null,
-                        emotionalState: snap.emotionalState,
-                        physicalState: snap.physicalState,
-                    },
-                    update: {
-                        knowledgeState: snap.knowledgeState ? JSON.stringify(snap.knowledgeState) : null,
-                        relationships: snap.relationships ? JSON.stringify(snap.relationships) : null,
-                        emotionalState: snap.emotionalState,
-                        physicalState: snap.physicalState,
-                    },
-                });
-                created.push(upserted);
-            }
-            return created;
-        });
+                        update: {
+                            knowledgeState: snap.knowledgeState ? JSON.stringify(snap.knowledgeState) : null,
+                            relationships: snap.relationships ? JSON.stringify(snap.relationships) : null,
+                            emotionalState: snap.emotionalState,
+                            physicalState: snap.physicalState,
+                        },
+                    });
+                    created.push(upserted);
+                }
+                return created;
+            });
 
-        return successResponse({ updated: results.length, snapshots: results }, 201);
+            return successResponse({ updated: results.length, snapshots: results }, 201);
+        } else {
+            // Large batch: create async task
+            const task = await prisma.asyncTask.create({
+                data: {
+                    projectId,
+                    type: AsyncTaskType.CHARACTER_SNAPSHOT_BULK,
+                    status: "PENDING",
+                    metadata: JSON.stringify({ snapshots }),
+                }
+            });
+
+            return successResponse({
+                taskId: task.id,
+                message: `批量角色快照任务已排队（${snapshots.length} 个快照）`
+            }, 202);
+        }
     } catch (error) {
         return handleApiError(error, "create character snapshots");
     }
