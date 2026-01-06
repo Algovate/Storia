@@ -34,6 +34,8 @@ interface PanelDetailTabsProps {
         transitionType: string;
         bgmMood: string;
         durationLocked?: boolean;
+        actualDuration?: number;
+        targetDuration: number | null;
     };
     onVideoConfigChange?: (field: string, value: string | number | boolean) => void;
     // Smart video adjust
@@ -48,8 +50,7 @@ interface PanelDetailTabsProps {
     currentTotalDuration?: number;
     recommendedTotalDuration?: number | null;
     targetDuration?: number | null;
-    recommendedCount?: number;
-    panelCount?: number;
+
 }
 
 type TabType = "edit" | "video" | "sound" | "info";
@@ -98,8 +99,7 @@ export function PanelDetailTabs({
     currentTotalDuration,
     recommendedTotalDuration,
     targetDuration,
-    recommendedCount,
-    panelCount,
+
 }: PanelDetailTabsProps) {
     const [activeTab, setActiveTab] = useState<TabType>("edit");
 
@@ -164,9 +164,7 @@ export function PanelDetailTabs({
     const recommendedDelta = targetDuration !== null && targetDuration !== undefined && recommendedTotalDuration !== null && recommendedTotalDuration !== undefined
         ? recommendedTotalDuration - targetDuration
         : null;
-    const coverageLabel = recommendedCount !== undefined && panelCount !== undefined && panelCount > 0
-        ? `${recommendedCount}/${panelCount}`
-        : null;
+
 
     return (
         <div className="flex flex-col h-full bg-background relative">
@@ -206,14 +204,10 @@ export function PanelDetailTabs({
                         </div>
                     </div>
                 </div>
-                {(recommendedTotalDuration !== null || recommendedDelta !== null || coverageLabel !== null) && (
+                {(recommendedTotalDuration !== null || recommendedDelta !== null) && (
                     <div className="px-2 pb-1">
                         <div className="flex flex-wrap items-center gap-1 text-[10px]">
-                            {coverageLabel && (
-                                <span className="px-1.5 py-0.5 rounded-full border bg-muted/20 text-muted-foreground">
-                                    覆盖 {coverageLabel}
-                                </span>
-                            )}
+                            {/* coverageLabel removed */}
                             {recommendedDelta !== null && (
                                 <span className={cn("px-2 py-0.5 rounded-full border flex items-center gap-1", getDeltaBadgeClass(recommendedDelta))}>
                                     <span className={cn("h-3 w-0.5 rounded-full", getDeltaBarClass(recommendedDelta))} />

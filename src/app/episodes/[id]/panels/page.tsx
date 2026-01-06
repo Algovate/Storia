@@ -668,8 +668,6 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                             currentTotalDuration={currentTotalDuration}
                                             recommendedTotalDuration={recommendedTotalDuration}
                                             targetDuration={targetDuration}
-                                            recommendedCount={videoConfigsResult.length}
-                                            panelCount={panels.length}
                                         />
                                     )}
                                 </div>

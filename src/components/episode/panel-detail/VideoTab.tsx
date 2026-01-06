@@ -1,5 +1,6 @@
 import { Separator, Switch } from "@/components/ui";
 import type { Panel } from "@/types/episode";
+import { getMaxDuration } from "@/lib/videoModelCapabilities";
 
 // Import sub-components
 import { DurationSlider } from "./DurationSlider";
@@ -15,6 +16,7 @@ interface VideoConfig {
     enableModelAudio?: boolean;
     durationLocked?: boolean;
     actualDuration?: number;
+    targetDuration: number | null;
 }
 
 interface VideoTabProps {
@@ -48,34 +50,25 @@ export function VideoTab({
     onInsertPanel,
     onPreviewImageChange,
 }: VideoTabProps) {
+    // Get max duration for the current model
+    const modelMaxDuration = getMaxDuration(videoModel);
+    // If Infinity, don't show threshold
+    const showThreshold = modelMaxDuration !== Infinity ? modelMaxDuration : undefined;
+
     return (
         <div className="space-y-4">
-            {/* Duration Slider */}
+            {/* Duration Slider (Target + Actual + Lock) */}
             <DurationSlider
                 duration={videoConfig?.duration || 5}
+                actualDuration={videoConfig?.actualDuration}
                 useEndFrame={useEndFrame}
                 hasEndFrame={!!endFrameUrl}
                 disabled={!!panel.durationLocked}
+                durationLocked={!!panel.durationLocked}
+                modelMaxDuration={showThreshold}
                 onDurationChange={(value) => onVideoConfigChange?.("duration", value)}
+                onDurationLockedChange={(checked) => onVideoConfigChange?.("durationLocked", checked)}
             />
-            {videoConfig?.actualDuration && Math.abs(videoConfig.actualDuration - (videoConfig.duration || 5)) > 0.1 && (
-                <div className="text-xs text-muted-foreground text-right px-1">
-                    实际生成时长: {videoConfig.actualDuration.toFixed(1)}s
-                </div>
-            )}
-
-            <div className="flex items-center justify-between space-x-2">
-                <div className="flex flex-col space-y-1">
-                    <span className="text-sm font-medium leading-none">锁定时长</span>
-                    <span className="text-[10px] text-muted-foreground">
-                        开启后，AI 会遵循当前时长预算
-                    </span>
-                </div>
-                <Switch
-                    checked={!!panel.durationLocked}
-                    onCheckedChange={(checked) => onVideoConfigChange?.("durationLocked", checked)}
-                />
-            </div>
 
             <Separator />
 

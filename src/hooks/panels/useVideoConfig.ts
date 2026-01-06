@@ -21,6 +21,7 @@ export interface VideoConfig {
     enableModelAudio?: boolean;
     durationLocked?: boolean;
     actualDuration?: number;
+    targetDuration: number | null;
 }
 
 export interface AnalysisTaskUpdate {
@@ -96,6 +97,7 @@ export function useVideoConfig({
                 enableModelAudio,
                 durationLocked: p.durationLocked ?? false,
                 actualDuration: p.videoDuration || undefined,
+                targetDuration: p.targetVideoDuration ?? null,
             });
         });
         setVideoConfigs(configs);
@@ -186,6 +188,7 @@ export function useVideoConfig({
                 endImage: selectedPanel.endImageUrl,
                 enableModelAudio: currentSpec.enableModelAudio ?? true,
                 actualDuration: selectedPanel.videoDuration || undefined,
+                targetDuration: selectedPanel.targetVideoDuration ?? null,
             };
             newConfigs.set(selectedPanel.id, {
                 ...current,
@@ -259,7 +262,8 @@ export function useVideoConfig({
                 bgmMood: getBgmMoodFromPanel(selectedPanel) || "calm",
                 endImage: selectedPanel.endImageUrl,
                 enableModelAudio: true,
-                actualDuration: selectedPanel.videoDuration || undefined
+                actualDuration: selectedPanel.videoDuration || undefined,
+                targetDuration: selectedPanel.targetVideoDuration ?? null,
             };
             newConfigs.set(selectedPanel.id, { ...current, [field]: value });
             return newConfigs;
