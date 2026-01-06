@@ -8,6 +8,7 @@ import { EpisodeBriefEditModal } from "./EpisodeBriefEditModal";
 import { AutoSplitModal } from "./AutoSplitModal";
 import { PlanningToolbar } from "./PlanningToolbar";
 import { FloatingActionBar } from "./FloatingActionBar";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { useSeriesOutline } from "@/hooks/useSeriesOutline";
 import { useEpisodeBriefs } from "@/hooks/useEpisodeBriefs";
 import type { EpisodeBrief } from "@/types/planning";
@@ -43,6 +44,8 @@ export function SeriesPlanningTab({ seriesId }: SeriesPlanningTabProps) {
     // Modal state
     const [isAutoSplitOpen, setIsAutoSplitOpen] = useState(false);
     const [editingBrief, setEditingBrief] = useState<EpisodeBrief | null>(null);
+    const [briefToDelete, setBriefToDelete] = useState<string | null>(null);
+    const [isDeleting, setIsDeleting] = useState(false);
 
     // Handlers
     const handleEditBrief = (brief: EpisodeBrief) => {
@@ -65,6 +68,22 @@ export function SeriesPlanningTab({ seriesId }: SeriesPlanningTabProps) {
     const handleCreateEpisode = async (brief: EpisodeBrief) => {
         await createEpisodeFromBrief(brief.id);
         refreshBriefs();
+    };
+
+    const handleDeleteClick = (id: string) => {
+        setBriefToDelete(id);
+    };
+
+    const handleConfirmDelete = async () => {
+        if (!briefToDelete) return;
+
+        setIsDeleting(true);
+        try {
+            await deleteBrief(briefToDelete);
+            setBriefToDelete(null);
+        } finally {
+            setIsDeleting(false);
+        }
     };
 
     const isLoading = isBriefsLoading || isOutlineLoading;
@@ -112,7 +131,7 @@ export function SeriesPlanningTab({ seriesId }: SeriesPlanningTabProps) {
                             seriesId={seriesId}
                             onAddBrief={addBrief}
                             onEditBrief={handleEditBrief}
-                            onDeleteBrief={deleteBrief}
+                            onDeleteBrief={handleDeleteClick}
                             onReorder={handleReorder}
                             onCreateEpisode={handleCreateEpisode}
                         />
@@ -134,6 +153,17 @@ export function SeriesPlanningTab({ seriesId }: SeriesPlanningTabProps) {
                 onClose={() => setIsAutoSplitOpen(false)}
                 onBriefsGenerated={handleBriefsGenerated}
                 initialText={outline.rawOutline}
+            />
+
+            <ConfirmDialog
+                open={!!briefToDelete}
+                onClose={() => setBriefToDelete(null)}
+                onConfirm={handleConfirmDelete}
+                title="删除分集规划"
+                message="确定要删除这个分集规划吗？此操作无法撤销。"
+                confirmText="删除"
+                variant="destructive"
+                isLoading={isDeleting}
             />
 
             {/* Mobile FAB */}

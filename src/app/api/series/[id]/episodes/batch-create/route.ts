@@ -75,6 +75,13 @@ export async function POST(
                         imageResolution: series.imageResolution || "1K",
                         imageGenModel: series.imageGenModel || "gemini",
                         videoModel: series.videoModel || "local-ffmpeg",
+
+                        // Initialize Story with brief synopsis
+                        story: {
+                            create: {
+                                rawText: brief.synopsis || ""
+                            }
+                        }
                     },
                 });
 

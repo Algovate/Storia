@@ -55,11 +55,12 @@ export function useStoryEditor({ episodeId, initialText = "", onParseSuccess }: 
     const [storyText, setStoryText] = useState(initialText);
 
     // Update story text when initialText changes
+    // Update story text when initialText changes
     useEffect(() => {
-        if (initialText && storyText !== initialText) {
+        if (initialText) {
             setStoryText(initialText);
         }
-    }, [initialText, storyText]);
+    }, [initialText]);
 
     // ... states ...
     const [isParsing, setIsParsing] = useState(false);

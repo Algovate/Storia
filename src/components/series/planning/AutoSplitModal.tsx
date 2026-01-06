@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Loader2, Wand2, Settings2, ChevronRight, X, Sparkles } from "lucide-react";
 import {
     Dialog,
@@ -78,6 +78,13 @@ export function AutoSplitModal({
     const [isLoading, setIsLoading] = useState(false);
     const [previewBriefs, setPreviewBriefs] = useState<PreviewBrief[]>([]);
     const [isConfirming, setIsConfirming] = useState(false);
+
+    // Sync rawText with initialText when modal opens
+    useEffect(() => {
+        if (open) {
+            setRawText(initialText);
+        }
+    }, [open, initialText]);
 
     // Reset when modal opens
     const handleOpenChange = (newOpen: boolean) => {
@@ -186,8 +193,8 @@ export function AutoSplitModal({
                 <div className="flex items-center gap-2 py-3 border-b shrink-0">
                     <div
                         className={`flex items-center gap-2 px-3 py-1 rounded-full text-xs ${step === "config"
-                                ? "bg-primary text-primary-foreground"
-                                : "bg-muted text-muted-foreground"
+                            ? "bg-primary text-primary-foreground"
+                            : "bg-muted text-muted-foreground"
                             }`}
                     >
                         <span className="w-4 h-4 rounded-full bg-current/20 flex items-center justify-center text-[10px]">
@@ -198,8 +205,8 @@ export function AutoSplitModal({
                     <ChevronRight className="h-4 w-4 text-muted-foreground" />
                     <div
                         className={`flex items-center gap-2 px-3 py-1 rounded-full text-xs ${step === "preview"
-                                ? "bg-primary text-primary-foreground"
-                                : "bg-muted text-muted-foreground"
+                            ? "bg-primary text-primary-foreground"
+                            : "bg-muted text-muted-foreground"
                             }`}
                     >
                         <span className="w-4 h-4 rounded-full bg-current/20 flex items-center justify-center text-[10px]">
@@ -246,8 +253,8 @@ export function AutoSplitModal({
                                             key={opt.value}
                                             onClick={() => setSplitStrategy(opt.value)}
                                             className={`p-3 rounded-lg border text-left transition-all ${splitStrategy === opt.value
-                                                    ? "border-primary bg-primary/5 ring-1 ring-primary/20"
-                                                    : "border-border hover:border-primary/50"
+                                                ? "border-primary bg-primary/5 ring-1 ring-primary/20"
+                                                : "border-border hover:border-primary/50"
                                                 }`}
                                         >
                                             <div className="flex items-center gap-2 mb-1">

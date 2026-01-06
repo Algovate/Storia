@@ -94,7 +94,6 @@ export async function handleStoryGenerationTask(task: AsyncTask) {
         if (type === "create") {
             result = await generateStory(prompt, { genre, length, representationType });
         } else if (type === "improve") {
-
             if (!currentText) throw new Error("Current text is required for improvement");
             result = await improveStory(currentText, prompt);
         } else {
@@ -102,6 +101,34 @@ export async function handleStoryGenerationTask(task: AsyncTask) {
         }
 
         const completionMetadata = { ...metadata, result };
+
+        // Save result to Story if successful
+        if (result) {
+            try {
+                // Find story associated with episode
+                const story = await prisma.story.findFirst({
+                    where: { episodeId: task.episodeId }
+                });
+
+                if (story) {
+                    await prisma.story.update({
+                        where: { id: story.id },
+                        data: { rawText: result }
+                    });
+                } else {
+                    // Create story if not exists
+                    await prisma.story.create({
+                        data: {
+                            episodeId: task.episodeId,
+                            rawText: result
+                        }
+                    });
+                }
+            } catch (dbError) {
+                console.error("[StoryTask] Failed to save result to DB:", dbError);
+                // Don't fail the task if save fails, user still gets result in metadata
+            }
+        }
 
         // 2. Mark Succeeded
         await prisma.asyncTask.update({

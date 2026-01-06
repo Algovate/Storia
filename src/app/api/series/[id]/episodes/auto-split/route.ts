@@ -41,7 +41,7 @@ export async function POST(
             outline = await prisma.seriesOutline.create({
                 data: {
                     seriesId,
-                    logline: "Auto-generated from story split",
+                    logline: "AI 智能分集生成的系列大纲",
                     rawOutline: data.rawText,
                 },
             });
@@ -60,6 +60,13 @@ export async function POST(
             splitStrategy: data.splitStrategy,
         });
 
+        // Get current max episode number to avoid duplicates
+        const maxEpisode = await prisma.episodeBrief.aggregate({
+            where: { seriesId },
+            _max: { episodeNumber: true },
+        });
+        const startEpisodeNumber = (maxEpisode._max.episodeNumber || 0);
+
         // Create EpisodeBriefs from AI output
         const createdBriefs = await Promise.all(
             splitResult.episodes.map(async (ep) => {
@@ -67,7 +74,7 @@ export async function POST(
                     data: {
                         seriesId,
                         outlineId: outline.id,
-                        episodeNumber: ep.episodeNumber,
+                        episodeNumber: ep.episodeNumber + startEpisodeNumber,
                         title: ep.title,
                         synopsis: ep.synopsis,
                         goal: ep.goal,

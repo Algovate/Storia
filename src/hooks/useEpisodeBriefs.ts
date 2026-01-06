@@ -109,10 +109,6 @@ export function useEpisodeBriefs({ seriesId }: UseEpisodeBriefsOptions) {
     }, [seriesId, fetchBriefs]);
 
     const deleteBrief = useCallback(async (id: string): Promise<boolean> => {
-        if (!confirm("确定要删除这个分集规划吗？")) {
-            return false;
-        }
-
         try {
             const res = await fetch(`/api/series/${seriesId}/briefs/${id}`, {
                 method: "DELETE",
