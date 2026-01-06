@@ -19,7 +19,7 @@ import { SeriesPlanningTab } from "@/components/series/planning/SeriesPlanningTa
 import { TimelinePanel } from "@/components/series/settings/TimelinePanel";
 import { UsedElementsPanel } from "@/components/series/settings/UsedElementsPanel";
 import { ConsistencyPanel } from "@/components/series/settings/ConsistencyPanel";
-import { SeriesHeader } from "@/components/series/SeriesHeader";
+import { SeriesHeader, SeriesMode } from "@/components/series/SeriesHeader";
 import {
     Loader2, Save, Palette, Users, MapPin,
     ArrowLeft, AlertTriangle, Lock, FileText,
@@ -36,29 +36,46 @@ interface SeriesPageProps {
 
 type SettingsTab = "overview" | "style" | "production" | "characters" | "locations" | "plotthreads" | "bible" | "outline" | "timeline" | "used-elements" | "consistency" | "templates" | "danger";
 
-const NAV_ITEMS = [
-    { id: "overview", label: "系列概览", icon: LayoutDashboard, description: "基本信息与统计" },
-    { id: "style", label: "美术风格", icon: Palette, description: "系列视觉基调与调色板" },
-    { id: "production", label: "生产规范", icon: Lock, description: "模型锁定与技术参数" },
-    { id: "characters", label: "角色库", icon: Users, description: "管理系列常驻角色" },
-    { id: "locations", label: "场景库", icon: MapPin, description: "管理系列常用场景" },
-    { id: "plotthreads", label: "剧情线", icon: GitBranch, description: "跟踪主线、支线和角色弧" },
-    { id: "bible", label: "系列圣经", icon: BookOpen, description: "世界观、主题与叙事规则" },
-    { id: "outline", label: "大纲规划", icon: FileText, description: "系列大纲与剧集规划" },
-    { id: "timeline", label: "时间线", icon: Clock, description: "故事内事件时间线" },
-    { id: "used-elements", label: "已用元素", icon: Copy, description: "追踪重复元素与变奏" },
-    { id: "consistency", label: "一致性检查", icon: ShieldCheck, description: "自动检测漏洞与冲突" },
-    { id: "templates", label: "故事模板", icon: FileText, description: "剧本结构与基调模板" },
-    { id: "danger", label: "危险区域", icon: AlertTriangle, description: "删除系列" },
-];
+// ... (SeriesPageProps interface and SettingsTab type remain same)
+
+// Nav Items Grouped by Mode
+const NAV_GROUPS: Record<SeriesMode, string[]> = {
+    planning: ["outline", "plotthreads", "bible", "timeline", "consistency"],
+    assets: ["characters", "locations", "used-elements", "templates"],
+    settings: ["overview", "style", "production", "danger"],
+};
+
+const NAV_ITEMS_MAP = {
+    overview: { label: "系列概览", icon: LayoutDashboard, description: "基本信息与统计" },
+    style: { label: "美术风格", icon: Palette, description: "系列视觉基调与调色板" },
+    production: { label: "生产规范", icon: Lock, description: "模型锁定与技术参数" },
+    characters: { label: "角色库", icon: Users, description: "管理系列常驻角色" },
+    locations: { label: "场景库", icon: MapPin, description: "管理系列常用场景" },
+    plotthreads: { label: "剧情线", icon: GitBranch, description: "跟踪主线、支线和角色弧" },
+    bible: { label: "系列圣经", icon: BookOpen, description: "世界观、主题与叙事规则" },
+    outline: { label: "大纲规划", icon: FileText, description: "系列大纲与剧集规划" },
+    timeline: { label: "时间线", icon: Clock, description: "故事内事件时间线" },
+    "used-elements": { label: "已用元素", icon: Copy, description: "追踪重复元素与变奏" },
+    consistency: { label: "一致性检查", icon: ShieldCheck, description: "自动检测漏洞与冲突" },
+    templates: { label: "故事模板", icon: FileText, description: "剧本结构与基调模板" },
+    danger: { label: "危险区域", icon: AlertTriangle, description: "删除系列" },
+};
 
 export default function SeriesPage({ params }: SeriesPageProps) {
     const { id: seriesId } = use(params);
     const router = useRouter();
     const toast = useToast();
 
-    // Tab state
-    const [activeTab, setActiveTab] = useState<SettingsTab>("overview");
+    // Mode & Tab state
+    const [currentMode, setCurrentMode] = useState<SeriesMode>("planning");
+    const [activeTab, setActiveTab] = useState<SettingsTab>("outline"); // Default to outline for planning
+
+    // Handle mode change
+    function handleModeChange(mode: SeriesMode) {
+        setCurrentMode(mode);
+        // Switch to first tab of new mode
+        setActiveTab(NAV_GROUPS[mode][0] as SettingsTab);
+    }
     const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
     const [isDeleting, setIsDeleting] = useState(false);
 
@@ -166,10 +183,14 @@ export default function SeriesPage({ params }: SeriesPageProps) {
     const characters = (series?.characters || []) as SeriesCharacter[];
     const locations = (series?.locations || []) as SeriesLocation[];
 
+    const currentNavItems = NAV_GROUPS[currentMode];
+
     return (
         <div className="h-screen w-full bg-background flex flex-col overflow-hidden">
             <SeriesHeader
                 seriesName={series?.name || "加载中..."}
+                currentMode={currentMode}
+                onModeChange={handleModeChange}
             />
 
             <div className="flex-1 flex overflow-hidden">
@@ -182,18 +203,27 @@ export default function SeriesPage({ params }: SeriesPageProps) {
                                     <ArrowLeft className="h-4 w-4" />
                                 </Button>
                             </Link>
-                            <h2 className="text-lg font-semibold">系列设置</h2>
+                            <h2 className="text-lg font-semibold">
+                                {currentMode === "planning" && "规划工作台"}
+                                {currentMode === "assets" && "资源库"}
+                                {currentMode === "settings" && "系列设置"}
+                            </h2>
                         </div>
-                        <p className="text-xs text-muted-foreground">管理系列规范与共享资产</p>
+                        <p className="text-xs text-muted-foreground">
+                            {currentMode === "planning" && "剧情编排与一致性管理"}
+                            {currentMode === "assets" && "管理共享资产与模板"}
+                            {currentMode === "settings" && "系列配置与规范设定"}
+                        </p>
                     </div>
                     <nav className="flex-1 px-4 space-y-1">
-                        {NAV_ITEMS.map((item) => {
-                            const Icon = item.icon;
-                            const isActive = activeTab === item.id;
+                        {currentNavItems.map((itemId) => {
+                            const config = NAV_ITEMS_MAP[itemId as keyof typeof NAV_ITEMS_MAP];
+                            const Icon = config.icon;
+                            const isActive = activeTab === itemId;
                             return (
                                 <button
-                                    key={item.id}
-                                    onClick={() => setActiveTab(item.id as SettingsTab)}
+                                    key={itemId}
+                                    onClick={() => setActiveTab(itemId as SettingsTab)}
                                     className={`w-full flex items-start gap-3 p-3 rounded-xl transition-all text-left group ${isActive
                                         ? "bg-primary/10 text-primary shadow-sm ring-1 ring-primary/20"
                                         : "hover:bg-muted/50 text-muted-foreground hover:text-foreground"
@@ -204,11 +234,11 @@ export default function SeriesPage({ params }: SeriesPageProps) {
                                     </div>
                                     <div className="flex-1 min-w-0">
                                         <div className={`text-sm font-medium ${isActive ? "text-primary" : "text-foreground"}`}>
-                                            {item.label}
+                                            {config.label}
                                         </div>
-                                        <div className="text-[10px] text-muted-foreground mt-0.5 truncate">
-                                            {item.description}
-                                        </div>
+                                        {/* <div className="text-[10px] text-muted-foreground mt-0.5 truncate">
+                                            {config.description}
+                                        </div> */}
                                     </div>
                                 </button>
                             );

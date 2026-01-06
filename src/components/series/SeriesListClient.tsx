@@ -22,7 +22,7 @@ interface Series {
 
 interface SeriesListClientProps {
     initialSeries: Series[];
-    viewMode?: "carousel" | "list";
+    viewMode?: "carousel" | "list" | "grid";
     selectedId?: string | null;
     onSelect?: (id: string | null) => void;
 }
@@ -195,7 +195,7 @@ function EmptySeriesState({ onCreateClick }: EmptySeriesStateProps) {
 
 interface SeriesViewProps {
     series: Series[];
-    viewMode: "carousel" | "list";
+    viewMode: "carousel" | "list" | "grid";
     scrollContainerRef: React.RefObject<HTMLDivElement | null>;
     onCreateClick: () => void;
     selectedId?: string | null;
@@ -248,6 +248,33 @@ function SeriesView({ series, viewMode, scrollContainerRef, onCreateClick, selec
         );
     }
 
+    if (viewMode === "grid") {
+        return (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+                <AddSeriesCard
+                    onClick={onCreateClick}
+                    animationDelay={0}
+                    className="w-full"
+                />
+
+                {series.map((s, index) => (
+                    <SeriesCard
+                        key={s.id}
+                        id={s.id}
+                        name={s.name}
+                        description={s.description}
+                        projectCount={s._count?.projects || 0}
+                        characterCount={s._count?.characters || 0}
+                        locationCount={s._count?.locations || 0}
+                        animationDelay={(index + 1) * 50}
+                        className="w-full"
+                    />
+                ))}
+            </div>
+        );
+    }
+
+    // Carousel view (default)
     return (
         <div className="relative">
             <div
@@ -280,12 +307,13 @@ function SeriesView({ series, viewMode, scrollContainerRef, onCreateClick, selec
 interface AddSeriesCardProps {
     onClick: () => void;
     animationDelay: number;
+    className?: string;
 }
 
-function AddSeriesCard({ onClick, animationDelay }: AddSeriesCardProps) {
+function AddSeriesCard({ onClick, animationDelay, className }: AddSeriesCardProps) {
     return (
         <div
-            className="flex-shrink-0 w-[200px] sm:w-[240px] cursor-pointer animate-in-up"
+            className={`flex-shrink-0 w-[200px] sm:w-[240px] cursor-pointer animate-in-up ${className || ""}`}
             style={{ animationDelay: `${animationDelay}ms` }}
             onClick={onClick}
         >

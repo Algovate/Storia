@@ -2,11 +2,10 @@
 
 import { useState, useCallback, useMemo } from "react";
 import Link from "next/link";
-import { Plus, Layout, Layers } from "lucide-react";
+import { Plus, Layout } from "lucide-react";
 import { Button } from "@/components/ui";
 import { PageContainer } from "@/components/layout";
 import { SimpleStats } from "./SimpleStats";
-import { SeriesListClient } from "@/components/series";
 import { EpisodeToolbar } from "@/components/episode/EpisodeToolbar";
 import { EpisodeCard } from "@/components/episode/EpisodeCard";
 import { EpisodeListCard } from "@/components/episode/EpisodeListCard";
@@ -62,18 +61,6 @@ export function DashboardClient({ data }: DashboardClientProps) {
             : "没有找到匹配的剧集";
     }, [episodes.length]);
 
-    // -- Handler for Series Sidebar Selection --
-    // When sidebar series is selected, update the filter
-    const handleSeriesSelect = useCallback((id: string | null) => {
-        // If id is null, it means "All Series"
-        // If valid ID, set it.
-        updateSeriesId(id || undefined);
-    }, [updateSeriesId]);
-
-    // Current selected series ID for highlighting sidebar
-    // Convert undefined to null for the Sidebar prop
-    const selectedSeriesId = filters.seriesId || null;
-
     return (
         <DashboardToastProvider>
             <main className="py-8">
@@ -83,7 +70,7 @@ export function DashboardClient({ data }: DashboardClientProps) {
                         <SimpleStats stats={stats} seriesCount={series.length} />
                     </section>
 
-                    <div className="grid xl:grid-cols-[1fr,350px] gap-8 is-entry-animate">
+                    <div className="space-y-4 is-entry-animate">
                         {/* Main Content: Episodes */}
                         <section className="min-w-0 space-y-4">
                             <div className="flex items-center justify-between">
@@ -102,14 +89,14 @@ export function DashboardClient({ data }: DashboardClientProps) {
                             </div>
 
                             <div className="space-y-6 bg-card/50 border rounded-xl p-6 min-h-[500px]">
-                                {/* Toolbar - Series dropdown hidden by passing empty options */}
+                                {/* Toolbar - Series dropdown enabled */}
                                 <EpisodeToolbar
                                     filters={filters}
-                                    seriesOptions={[]}
+                                    seriesOptions={series.map(s => ({ value: s.id, label: s.name }))}
                                     onSearchChange={updateSearch}
                                     onStatusChange={updateStatus}
                                     onModeChange={updateMode}
-                                    onSeriesChange={() => { }} // No-op as dropdown is hidden
+                                    onSeriesChange={(id) => updateSeriesId(id || undefined)}
                                     onSortChange={updateSort}
                                     viewMode={viewMode}
                                     onViewModeChange={setViewMode}
@@ -136,7 +123,7 @@ export function DashboardClient({ data }: DashboardClientProps) {
                                         </p>
                                     </div>
                                 ) : viewMode === "grid" ? (
-                                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-3 2xl:grid-cols-4 gap-6">
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-6">
                                         {filteredEpisodes.map((episode, index) => (
                                             <div
                                                 key={episode.id}
@@ -173,29 +160,6 @@ export function DashboardClient({ data }: DashboardClientProps) {
                                         ))}
                                     </div>
                                 )}
-                            </div>
-                        </section>
-
-                        {/* Sidebar: Series */}
-                        <section className="min-w-0 space-y-4">
-                            <div className="flex items-center justify-between">
-                                <div className="flex items-center gap-2">
-                                    <div className="p-1.5 rounded-md bg-purple-500/10 text-purple-600">
-                                        <Layers className="h-4 w-4" />
-                                    </div>
-                                    <h2 className="text-lg font-semibold">系列设定</h2>
-                                </div>
-                            </div>
-
-                            <div className="bg-card/50 border rounded-xl overflow-hidden min-h-[400px]">
-                                <div className="p-4">
-                                    <SeriesListClient
-                                        initialSeries={series}
-                                        viewMode="list"
-                                        selectedId={selectedSeriesId}
-                                        onSelect={handleSeriesSelect}
-                                    />
-                                </div>
                             </div>
                         </section>
                     </div>

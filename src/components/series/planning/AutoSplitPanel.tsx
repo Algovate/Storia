@@ -9,6 +9,8 @@ import type { AutoSplitRequest, EpisodeBrief } from "@/types/planning";
 interface AutoSplitPanelProps {
     seriesId: string;
     onBriefsGenerated: (briefs: EpisodeBrief[]) => void;
+    onCancel?: () => void;
+    initialText?: string;
 }
 
 type SplitStrategy = "plot_points" | "even" | "hybrid";
@@ -19,11 +21,11 @@ const STRATEGY_OPTIONS: Array<{ value: SplitStrategy; label: string; description
     { value: "even", label: "均匀分配", description: "平均分配内容到各集" },
 ];
 
-export function AutoSplitPanel({ seriesId, onBriefsGenerated }: AutoSplitPanelProps) {
+export function AutoSplitPanel({ seriesId, onBriefsGenerated, onCancel, initialText }: AutoSplitPanelProps) {
     const toast = useToast();
-    const [isExpanded, setIsExpanded] = useState(false);
+    const [isExpanded, setIsExpanded] = useState(true); // Default to expanded when rendered in split view
     const [isLoading, setIsLoading] = useState(false);
-    const [rawText, setRawText] = useState("");
+    const [rawText, setRawText] = useState(initialText || "");
     const [targetEpisodes, setTargetEpisodes] = useState<number | undefined>();
     const [targetDuration, setTargetDuration] = useState<number | undefined>();
     const [splitStrategy, setSplitStrategy] = useState<SplitStrategy>("hybrid");
@@ -164,7 +166,7 @@ export function AutoSplitPanel({ seriesId, onBriefsGenerated }: AutoSplitPanelPr
 
             {/* Actions */}
             <div className="flex justify-end gap-3">
-                <Button variant="outline" onClick={() => setIsExpanded(false)} disabled={isLoading}>
+                <Button variant="outline" onClick={() => onCancel ? onCancel() : setIsExpanded(false)} disabled={isLoading}>
                     取消
                 </Button>
                 <Button onClick={handleAutoSplit} disabled={isLoading || rawText.length < 100}>

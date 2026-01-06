@@ -34,26 +34,25 @@ export function Header({
         <Branding variant="full" />
     );
 
+    const defaultNavItems: NavItem[] = [
+        { label: "工作台", href: "/" },
+        { label: "系列管理", href: "/series" },
+        { label: "素材库", href: "/library/sfx" },
+    ];
+
+    const currentNavItems = navItems || defaultNavItems;
+
     const centerContent = (
         <div className="hidden md:flex items-center gap-6">
-            {navItems ? (
-                navItems.map((item) => (
-                    <Link
-                        key={item.href}
-                        href={item.href}
-                        className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
-                    >
-                        {item.label}
-                    </Link>
-                ))
-            ) : (
+            {currentNavItems.map((item) => (
                 <Link
-                    href="/library/sfx"
+                    key={item.href}
+                    href={item.href}
                     className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
                 >
-                    素材库
+                    {item.label}
                 </Link>
-            )}
+            ))}
 
             {episodeName && (
                 <>
@@ -128,7 +127,7 @@ export function Header({
             {/* Mobile menu */}
             {mobileMenuOpen && (
                 <div className="border-b bg-background p-4 sm:hidden">
-                    {navItems && navItems.map((item) => (
+                    {currentNavItems.map((item) => (
                         <Link key={item.href} href={item.href} className="block py-2">
                             <div className="text-sm font-medium text-muted-foreground hover:text-foreground">
                                 {item.label}

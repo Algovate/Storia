@@ -45,12 +45,18 @@ export function SeriesCard({
                         </p>
                     </div>
 
-                    <div className="flex items-center" onClick={e => e.stopPropagation()}>
-                        <Link href={`/series/${id}`}>
+                    <div className="flex items-center" onClick={onSelect ? e => e.stopPropagation() : undefined}>
+                        {onSelect ? (
+                            <Link href={`/series/${id}`}>
+                                <div className="h-8 w-8 rounded-lg bg-primary/10 flex items-center justify-center hover:bg-primary/20 transition-colors flex-shrink-0">
+                                    <ChevronRight className="h-4 w-4 text-primary" />
+                                </div>
+                            </Link>
+                        ) : (
                             <div className="h-8 w-8 rounded-lg bg-primary/10 flex items-center justify-center hover:bg-primary/20 transition-colors flex-shrink-0">
                                 <ChevronRight className="h-4 w-4 text-primary" />
                             </div>
-                        </Link>
+                        )}
                     </div>
                 </div>
 

@@ -1,13 +1,14 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { Loader2 } from "lucide-react";
+import { useState } from "react";
+import { Loader2, FileText, Clapperboard } from "lucide-react";
 import { SeriesOutlinePanel } from "./SeriesOutlinePanel";
 import { EpisodeBriefGrid } from "./EpisodeBriefGrid";
-import { AutoSplitPanel } from "./AutoSplitPanel";
-import { BatchProductionConsole } from "./BatchProductionConsole";
-import { ConsistencyReportPanel } from "./ConsistencyReportPanel";
-import { CollectionExportPanel } from "./CollectionExportPanel";
+import { EpisodeBriefEditModal } from "./EpisodeBriefEditModal";
+import { AutoSplitModal } from "./AutoSplitModal";
+import { ProductionDashboard } from "./ProductionDashboard";
+import { PlanningToolbar } from "./PlanningToolbar";
+import { useSeriesOutline } from "@/hooks/useSeriesOutline";
 import { useEpisodeBriefs } from "@/hooks/useEpisodeBriefs";
 import type { EpisodeBrief } from "@/types/planning";
 
@@ -15,135 +16,152 @@ interface SeriesPlanningTabProps {
     seriesId: string;
 }
 
-interface SeriesEpisode {
-    id: string;
-    name: string;
-    story?: string | null;
-    fullMovieUrl?: string | null;
-    episodeNumber?: number;
-    _count?: { panels: number };
-}
+type PlanningView = "planning" | "production";
 
 export function SeriesPlanningTab({ seriesId }: SeriesPlanningTabProps) {
+    // Data hooks
     const {
         briefs,
-        isLoading,
+        isLoading: isBriefsLoading,
         addBrief,
+        updateBrief,
         deleteBrief,
         batchCreateEpisodes,
         refreshBriefs,
     } = useEpisodeBriefs({ seriesId });
 
-    const [episodes, setEpisodes] = useState<SeriesEpisode[]>([]);
-    const [episodesLoading, setEpisodesLoading] = useState(true);
+    const {
+        outline,
+        isLoading: isOutlineLoading,
+        isSaving: isOutlineSaving,
+        updateOutline,
+        saveOutline,
+    } = useSeriesOutline({ seriesId });
 
-    // Fetch episodes for batch production
-    useEffect(() => {
-        async function fetchEpisodes() {
-            try {
-                const res = await fetch(`/api/series/${seriesId}`);
-                if (res.ok) {
-                    const series = await res.json();
-                    setEpisodes(series.episodes || []);
-                }
-            } catch (error) {
-                console.error("Failed to fetch episodes:", error);
-            } finally {
-                setEpisodesLoading(false);
-            }
-        }
-        fetchEpisodes();
-    }, [seriesId]);
+    // View state
+    const [activeView, setActiveView] = useState<PlanningView>("planning");
+    const [viewMode, setViewMode] = useState<"split" | "full">("split");
 
-    const handleEditBrief = (brief: EpisodeBrief) => {
-        // Todo: Open edit modal
-        console.log("Edit brief", brief);
-        alert(`编辑功能待实现: ${brief.synopsis}`);
+    // Modal state
+    const [isAutoSplitOpen, setIsAutoSplitOpen] = useState(false);
+    const [editingBrief, setEditingBrief] = useState<EpisodeBrief | null>(null);
+
+    // Selection state for batch operations
+    const [selectedBriefIds, setSelectedBriefIds] = useState<Set<string>>(new Set());
+
+    // Handlers
+    const handleSelectionChange = (id: string, selected: boolean) => {
+        const newSet = new Set(selectedBriefIds);
+        if (selected) newSet.add(id);
+        else newSet.delete(id);
+        setSelectedBriefIds(newSet);
     };
 
-    const handleBriefsGenerated = (newBriefs: EpisodeBrief[]) => {
-        console.log("New briefs generated:", newBriefs.length);
+    const handleBatchCreate = async () => {
+        if (selectedBriefIds.size === 0) return;
+        await batchCreateEpisodes(Array.from(selectedBriefIds));
+        setSelectedBriefIds(new Set());
         refreshBriefs();
     };
 
-    const handleProductionComplete = () => {
-        // Refresh episodes after production completes
-        fetch(`/api/series/${seriesId}`)
-            .then(res => res.ok ? res.json() : null)
-            .then(series => {
-                if (series) {
-                    setEpisodes(series.episodes || []);
-                }
-            });
+    const handleEditBrief = (brief: EpisodeBrief) => {
+        setEditingBrief(brief);
     };
 
-    // Transform episodes for BatchProductionConsole
-    const consoleEpisodes = episodes.map(ep => ({
-        id: ep.id,
-        name: ep.name,
-        story: ep.story,
-        panelCount: ep._count?.panels || 0,
-    }));
+    const handleSaveBrief = async (id: string, data: Partial<EpisodeBrief>): Promise<boolean> => {
+        return await updateBrief(id, data);
+    };
+
+    const handleBriefsGenerated = () => {
+        refreshBriefs();
+        setIsAutoSplitOpen(false);
+    };
+
+    const isLoading = isBriefsLoading || isOutlineLoading;
+
+    if (isLoading) {
+        return (
+            <div className="flex items-center justify-center h-96">
+                <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+            </div>
+        );
+    }
 
     return (
-        <div className="space-y-8">
-            <SeriesOutlinePanel seriesId={seriesId} />
-
-            {/* AI Auto Split Panel */}
-            <AutoSplitPanel
-                seriesId={seriesId}
-                onBriefsGenerated={handleBriefsGenerated}
+        <div className="flex flex-col h-[calc(100vh-140px)] -m-6 lg:-m-10">
+            {/* Toolbar with View Tabs */}
+            <PlanningToolbar
+                onSave={saveOutline}
+                isSaving={isOutlineSaving}
+                onAutoSplit={() => setIsAutoSplitOpen(true)}
+                onBatchCreate={handleBatchCreate}
+                canBatchCreate={selectedBriefIds.size > 0}
+                isCreatingEpisodes={false}
+                viewMode={viewMode}
+                onViewModeChange={setViewMode}
+                onAddBrief={addBrief}
+                hasSelection={selectedBriefIds.size > 0}
+                selectionCount={selectedBriefIds.size}
+                activeView={activeView}
+                onViewChange={setActiveView}
             />
 
-            {/* Episode Briefs Grid */}
-            <div className="border-t pt-8">
-                {isLoading ? (
-                    <div className="flex justify-center py-8">
-                        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+            {/* Main Content Area */}
+            {activeView === "planning" ? (
+                <div className="flex-1 flex overflow-hidden">
+                    {/* Left Column: Outline (Visible in split mode) */}
+                    {viewMode === "split" && (
+                        <div className="w-full lg:w-[400px] xl:w-[480px] border-r bg-muted/10 overflow-y-auto custom-scrollbar flex flex-col">
+                            <div className="p-6">
+                                <SeriesOutlinePanel
+                                    outline={outline}
+                                    onChange={updateOutline}
+                                    isSaving={isOutlineSaving}
+                                />
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Right Column: Episode Grid */}
+                    <div className="flex-1 overflow-y-auto bg-background p-6 custom-scrollbar">
+                        <div className="max-w-[1600px] mx-auto">
+                            <EpisodeBriefGrid
+                                briefs={briefs}
+                                seriesId={seriesId}
+                                onAddBrief={addBrief}
+                                onEditBrief={handleEditBrief}
+                                onDeleteBrief={deleteBrief}
+                                selectedIds={selectedBriefIds}
+                                onSelectionChange={handleSelectionChange}
+                                onBatchCreate={batchCreateEpisodes}
+                            />
+                        </div>
                     </div>
-                ) : (
-                    <EpisodeBriefGrid
-                        briefs={briefs}
-                        seriesId={seriesId}
-                        onAddBrief={addBrief}
-                        onEditBrief={handleEditBrief}
-                        onDeleteBrief={deleteBrief}
-                        onBatchCreate={batchCreateEpisodes}
-                        onBriefsUpdated={refreshBriefs}
-                    />
-                )}
-            </div>
-
-            {/* Batch Production Console */}
-            {!episodesLoading && episodes.length > 0 && (
-                <div className="border-t pt-8">
-                    <BatchProductionConsole
-                        seriesId={seriesId}
-                        episodes={consoleEpisodes}
-                        onComplete={handleProductionComplete}
-                    />
+                </div>
+            ) : (
+                /* Production Dashboard View */
+                <div className="flex-1 overflow-y-auto bg-background p-6 lg:p-10 custom-scrollbar">
+                    <div className="max-w-[1600px] mx-auto">
+                        <ProductionDashboard seriesId={seriesId} />
+                    </div>
                 </div>
             )}
 
-            {/* Consistency Report Panel */}
-            <div className="border-t pt-8">
-                <ConsistencyReportPanel seriesId={seriesId} />
-            </div>
+            {/* Modals */}
+            <EpisodeBriefEditModal
+                brief={editingBrief}
+                open={!!editingBrief}
+                onClose={() => setEditingBrief(null)}
+                onSave={handleSaveBrief}
+            />
 
-            {/* Collection Export Panel */}
-            {!episodesLoading && episodes.length > 0 && (
-                <div className="border-t pt-8">
-                    <CollectionExportPanel
-                        seriesId={seriesId}
-                        episodes={episodes.map(ep => ({
-                            id: ep.id,
-                            name: ep.name,
-                            fullMovieUrl: ep.fullMovieUrl,
-                            episodeNumber: ep.episodeNumber,
-                        }))}
-                    />
-                </div>
-            )}
+            <AutoSplitModal
+                seriesId={seriesId}
+                open={isAutoSplitOpen}
+                onClose={() => setIsAutoSplitOpen(false)}
+                onBriefsGenerated={handleBriefsGenerated}
+                initialText={outline.rawOutline}
+            />
         </div>
     );
 }
