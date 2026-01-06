@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useToast } from "@/components/ui";
-import type { EpisodeBrief } from "@/types/planning";
+import type { EpisodeBrief, BatchCreateResult } from "@/types/planning";
 
 interface UseEpisodeBriefsOptions {
     seriesId: string;
@@ -28,7 +28,7 @@ export function useEpisodeBriefs({ seriesId }: UseEpisodeBriefsOptions) {
             }
         } catch (error) {
             console.error("Failed to fetch briefs:", error);
-            toastRef.current.error("Failed to load episode briefs");
+            toastRef.current.error("加载分集规划失败");
         } finally {
             setIsLoading(false);
         }
@@ -47,13 +47,13 @@ export function useEpisodeBriefs({ seriesId }: UseEpisodeBriefsOptions) {
             // First, ensure outline exists
             const outlineRes = await fetch(`/api/series/${seriesId}/outline`);
             if (!outlineRes.ok) {
-                toastRef.current.error("Failed to fetch outline");
+                toastRef.current.error("获取系列大纲失败");
                 return false;
             }
 
             const outline = await outlineRes.json();
             if (!outline || !outline.id) {
-                toastRef.current.error("Please save the Series Outline first");
+                toastRef.current.error("请先保存系列大纲");
                 return false;
             }
 
@@ -63,21 +63,21 @@ export function useEpisodeBriefs({ seriesId }: UseEpisodeBriefsOptions) {
                 body: JSON.stringify({
                     outlineId: outline.id,
                     episodeNumber: nextEpisode,
-                    synopsis: "New Episode Draft",
+                    synopsis: "新分集草稿",
                 }),
             });
 
             if (res.ok) {
                 await fetchBriefs();
-                toastRef.current.success("Episode brief created");
+                toastRef.current.success("分集规划已创建");
                 return true;
             } else {
-                toastRef.current.error("Failed to create brief");
+                toastRef.current.error("创建分集规划失败");
                 return false;
             }
         } catch (error) {
             console.error("Failed to create brief:", error);
-            toastRef.current.error("Failed to create brief");
+            toastRef.current.error("创建分集规划失败");
             return false;
         }
     }, [seriesId, briefs, fetchBriefs]);
@@ -95,21 +95,21 @@ export function useEpisodeBriefs({ seriesId }: UseEpisodeBriefsOptions) {
 
             if (res.ok) {
                 await fetchBriefs();
-                toastRef.current.success("Brief updated");
+                toastRef.current.success("分集规划已更新");
                 return true;
             } else {
-                toastRef.current.error("Failed to update brief");
+                toastRef.current.error("更新分集规划失败");
                 return false;
             }
         } catch (error) {
             console.error("Failed to update brief:", error);
-            toastRef.current.error("Failed to update brief");
+            toastRef.current.error("更新分集规划失败");
             return false;
         }
     }, [seriesId, fetchBriefs]);
 
     const deleteBrief = useCallback(async (id: string): Promise<boolean> => {
-        if (!confirm("Are you sure you want to delete this episode brief?")) {
+        if (!confirm("确定要删除这个分集规划吗？")) {
             return false;
         }
 
@@ -120,16 +120,44 @@ export function useEpisodeBriefs({ seriesId }: UseEpisodeBriefsOptions) {
 
             if (res.ok) {
                 await fetchBriefs();
-                toastRef.current.success("Brief deleted");
+                toastRef.current.success("分集规划已删除");
                 return true;
             } else {
-                toastRef.current.error("Failed to delete brief");
+                toastRef.current.error("删除分集规划失败");
                 return false;
             }
         } catch (error) {
             console.error("Failed to delete brief:", error);
-            toastRef.current.error("Failed to delete brief");
+            toastRef.current.error("删除分集规划失败");
             return false;
+        }
+    }, [seriesId, fetchBriefs]);
+
+    const batchCreateEpisodes = useCallback(async (briefIds: string[]): Promise<void> => {
+        try {
+            const res = await fetch(`/api/series/${seriesId}/episodes/batch-create`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ briefIds }),
+            });
+
+            if (res.ok) {
+                const result: BatchCreateResult = await res.json();
+                await fetchBriefs();
+
+                if (result.createdEpisodes.length > 0) {
+                    toastRef.current.success(`成功创建 ${result.createdEpisodes.length} 个剧集`);
+                }
+                if (result.failed.length > 0) {
+                    toastRef.current.warning(`${result.failed.length} 个创建失败`);
+                }
+            } else {
+                const error = await res.json();
+                toastRef.current.error(error.error || "批量创建失败");
+            }
+        } catch (error) {
+            console.error("Failed to batch create episodes:", error);
+            toastRef.current.error("批量创建失败");
         }
     }, [seriesId, fetchBriefs]);
 
@@ -139,6 +167,7 @@ export function useEpisodeBriefs({ seriesId }: UseEpisodeBriefsOptions) {
         addBrief,
         updateBrief,
         deleteBrief,
+        batchCreateEpisodes,
         refreshBriefs: fetchBriefs,
     };
 }

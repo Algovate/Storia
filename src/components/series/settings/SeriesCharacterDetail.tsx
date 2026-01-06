@@ -1,10 +1,9 @@
-import { Button, Card, CardContent, Badge } from "@/components/ui";
-import { Users, Edit, ArrowRight } from "lucide-react";
-import Link from "next/link";
+import { Badge, Card, CardContent } from "@/components/ui";
+import { Users, Star, Swords, UserCircle2 } from "lucide-react";
 import Image from "next/image";
 import { cn } from "@/lib/utils";
 import type { SeriesCharacter, AssetUsage } from "@/types/project";
-import { InfoTile, SeriesAssetHeader, SeriesAssetUsageCard, SeriesKeyInfoCard } from "@/components/series/SharedComponents";
+import { InfoTile, SeriesAssetHeader, SeriesAssetUsageCard } from "@/components/series/SharedComponents";
 
 interface SeriesCharacterDetailData extends SeriesCharacter {
     usages: AssetUsage[];
@@ -20,16 +19,20 @@ interface SeriesCharacterDetailProps {
 export function SeriesCharacterDetail({ character, onEdit, onBack }: SeriesCharacterDetailProps) {
     const usages = character.usages || [];
 
-    const metadataChips = [
-        { label: "性别", value: character.gender },
-        { label: "年龄段", value: character.ageRange },
-        { label: "职业/身份", value: character.profession },
-        { label: "剧情定位", value: character.storyRole },
-        { label: "色彩/道具", value: character.colors },
-    ];
+    const roleMeta =
+        character.storyRole === "protagonist"
+            ? { label: "主角", desc: "Protagonist", color: "text-amber-500", bg: "bg-amber-500/10", border: "border-amber-200", icon: Star }
+            : character.storyRole === "antagonist"
+                ? { label: "反派", desc: "Antagonist", color: "text-red-500", bg: "bg-red-500/10", border: "border-red-200", icon: Swords }
+                : character.storyRole === "supporting"
+                    ? { label: "配角", desc: "Supporting", color: "text-blue-500", bg: "bg-blue-500/10", border: "border-blue-200", icon: Users }
+                    : character.storyRole === "other"
+                        ? { label: "其他", desc: "Other", color: "text-slate-500", bg: "bg-slate-500/10", border: "border-slate-200", icon: UserCircle2 }
+                        : { label: character.storyRole || "其他", desc: "Other", color: "text-slate-500", bg: "bg-slate-500/10", border: "border-slate-200", icon: UserCircle2 };
+    const RoleIcon = roleMeta.icon;
 
     return (
-        <div className="flex flex-col h-full overflow-hidden bg-gradient-to-b from-slate-950/60 via-background to-background">
+        <div className="flex flex-col h-full overflow-hidden bg-background">
             <SeriesAssetHeader
                 name={character.name}
                 imageUrl={character.imageUrl}
@@ -38,72 +41,123 @@ export function SeriesCharacterDetail({ character, onEdit, onBack }: SeriesChara
                 usageCount={usages.length}
                 onEdit={onEdit}
                 onBack={onBack}
+                showDescription={false}
+                useGradient={false}
                 tags={
                     <div className="flex flex-wrap gap-2">
                         {character.storyRole && (
                             <span className={cn(
                                 "px-2 py-1 rounded-full text-[11px] font-semibold",
-                                character.storyRole === "protagonist" ? "bg-amber-500/20 text-amber-200 border border-amber-500/40" :
-                                    character.storyRole === "antagonist" ? "bg-red-500/20 text-red-200 border border-red-500/40" :
-                                        "bg-blue-500/15 text-blue-100 border border-blue-500/30"
+                                character.storyRole === "protagonist" ? "bg-amber-50 text-amber-700 border border-amber-200" :
+                                    character.storyRole === "antagonist" ? "bg-red-50 text-red-700 border border-red-200" :
+                                        "bg-blue-50 text-blue-700 border border-blue-200"
                             )}>
                                 {character.storyRole}
                             </span>
                         )}
+                        {character.profession && (
+                            <span className="px-3 py-1.5 rounded-full bg-blue-50 text-blue-700 text-xs border border-blue-200">
+                                {character.profession}
+                            </span>
+                        )}
                         {character.gender && (
-                            <span className="px-3 py-1.5 rounded-full bg-white/5 text-white text-xs border border-white/15">
+                            <span className="px-3 py-1.5 rounded-full bg-slate-50 text-slate-700 text-xs border border-slate-200">
                                 {character.gender}
                             </span>
                         )}
                         {character.ageRange && (
-                            <span className="px-3 py-1.5 rounded-full bg-white/5 text-white text-xs border border-white/15">
+                            <span className="px-3 py-1.5 rounded-full bg-slate-50 text-slate-700 text-xs border border-slate-200">
                                 {character.ageRange}
-                            </span>
-                        )}
-                        {character.profession && (
-                            <span className="px-3 py-1.5 rounded-full bg-blue-500/15 text-blue-100 text-xs border border-blue-400/30">
-                                {character.profession}
-                            </span>
-                        )}
-                        {character.colors && (
-                            <span className="px-3 py-1.5 rounded-full bg-purple-500/15 text-purple-100 text-xs border border-purple-400/30">
-                                {character.colors}
                             </span>
                         )}
                     </div>
                 }
             />
 
-            <div className="flex-1 overflow-y-auto p-6 lg:p-8">
-                <div className="grid grid-cols-12 gap-8 max-w-7xl mx-auto">
-                    <div className="col-span-12 lg:col-span-7 space-y-6">
-                        <Card className="bg-card/70 border-border/60 shadow-sm">
-                            <CardContent className="p-5 space-y-3">
-                                <div className="flex items-center gap-2 text-[11px] uppercase tracking-[0.08em] text-muted-foreground">
-                                    人物小传
-                                    <span className="h-px w-10 bg-border" />
+            <div className="flex-1 overflow-y-auto p-4 lg:p-6">
+                <div className="grid grid-cols-12 gap-5 max-w-6xl mx-auto">
+                    <div className="col-span-12 lg:col-span-7 space-y-5">
+                        <Card className="bg-card/70 border-border/70 shadow-sm">
+                            <CardContent className="p-4 space-y-3">
+                                <div className="space-y-2">
+                                    <div className="text-sm font-medium flex items-center gap-1.5">
+                                        角色姓名 <span className="text-destructive">*</span>
+                                    </div>
+                                    <div className="h-10 rounded-lg border border-input/50 bg-muted/20 px-3.5 flex items-center text-base">
+                                        {character.name}
+                                    </div>
                                 </div>
-                                <div className="text-sm leading-relaxed text-foreground/90 whitespace-pre-line bg-muted/50 border border-border/50 rounded-xl p-4">
-                                    {character.description || "暂未补充描述。添加一句话，帮助团队理解系列基线。"}
+                                <div className="space-y-2">
+                                    <div className="flex items-center justify-between">
+                                        <div className="text-sm font-medium">一句话简介</div>
+                                        <span className="text-[11px] text-muted-foreground">用于列表与搜索</span>
+                                    </div>
+                                    <div className="min-h-[56px] rounded-lg border border-input/50 bg-muted/20 px-3.5 py-2.5 text-sm text-foreground/90 whitespace-pre-line">
+                                        {character.description || "暂未补充描述。添加一句话，帮助团队理解系列基线。"}
+                                    </div>
                                 </div>
                             </CardContent>
                         </Card>
 
-                        <SeriesKeyInfoCard items={metadataChips} />
+                        <Card className="bg-card/70 border-border/70 shadow-sm">
+                            <CardContent className="p-4 space-y-3.5">
+                                <div className="flex items-center justify-between">
+                                    <div className="text-sm font-medium">剧情定位 (Story Role)</div>
+                                    <Badge variant="secondary" className="h-6 px-2 text-[11px]">桌面视图</Badge>
+                                </div>
+                                <div className="rounded-xl border border-border/60 bg-muted/30 p-4 flex items-start gap-3">
+                                    <div className={cn("h-10 w-10 rounded-xl flex items-center justify-center border", roleMeta.bg, roleMeta.border, roleMeta.color)}>
+                                        <RoleIcon className="h-5 w-5" />
+                                    </div>
+                                    <div className="leading-tight">
+                                        <div className="text-sm font-semibold text-foreground">{roleMeta.label}</div>
+                                        <div className="text-[11px] text-muted-foreground mt-0.5">{roleMeta.desc}</div>
+                                    </div>
+                                </div>
+                                <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-1">
+                                    <InfoTile title="性别" content={character.gender} />
+                                    <InfoTile title="年龄段" content={character.ageRange} />
+                                    <InfoTile title="职业/身份" content={character.profession} />
+                                </div>
+                            </CardContent>
+                        </Card>
 
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <InfoTile title="外貌特征" content={character.appearance} />
-                            <InfoTile title="服饰/色彩" content={character.clothing || character.colors} />
-                            <InfoTile title="性格标签" content={character.personality} />
-                            <div className="md:col-span-2">
-                                <InfoTile title="背景故事" content={character.background} />
-                            </div>
-                        </div>
+                        <Card className="bg-card/70 border-border/70 shadow-sm">
+                            <CardContent className="p-4 space-y-3.5">
+                                <div className="flex items-center justify-between">
+                                    <div className="text-sm font-medium text-muted-foreground">视觉 & 性格</div>
+                                    <span className="text-[11px] text-muted-foreground">写满以保证一致性</span>
+                                </div>
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                    <InfoTile title="外貌特征 (Appearance)" content={character.appearance} />
+                                    <InfoTile title="服饰穿着 (Clothing)" content={character.clothing} />
+                                </div>
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                    <InfoTile title="性格特征 (Personality)" content={character.personality} />
+                                    <InfoTile title="色彩 / 标志元素" content={character.colors} />
+                                </div>
+                            </CardContent>
+                        </Card>
+
+                        <Card className="bg-card/70 border-border/70 shadow-sm">
+                            <CardContent className="p-4 space-y-3">
+                                <div className="text-sm font-medium text-muted-foreground">背景故事 (Background)</div>
+                                <div className="min-h-[96px] rounded-lg border border-input/50 bg-muted/20 px-3.5 py-2.5 text-sm text-foreground/90 whitespace-pre-line">
+                                    {character.background || "暂未补充背景故事。"}
+                                </div>
+                                <p className="text-[11px] text-muted-foreground leading-tight">
+                                    桌面填写提示：用短句分段，突出设定钩子，便于后续剧本引用。
+                                </p>
+                            </CardContent>
+                        </Card>
                     </div>
 
-                    <div className="col-span-12 lg:col-span-5 space-y-6">
+                    <div className="col-span-12 lg:col-span-5 space-y-4 lg:sticky lg:top-5 self-start">
                         <Card className="overflow-hidden border-border/70 shadow-md">
-                            <CardContent className="p-0">
+                            <CardContent className="p-4 space-y-3">
+                                <div className="flex items-center justify-between">
+                                    <span className="text-sm font-medium text-muted-foreground">形象参考图</span>
+                                </div>
                                 <div className="relative aspect-[3/4] w-full bg-muted">
                                     {character.imageUrl ? (
                                         <Image
@@ -127,38 +181,35 @@ export function SeriesCharacterDetail({ character, onEdit, onBack }: SeriesChara
                             </CardContent>
                         </Card>
 
-                        <Card className="border-border/60 bg-card/70 shadow-sm">
+                        <Card className="border-border/70 bg-card/60 shadow-sm">
                             <CardContent className="p-4 space-y-3">
                                 <div className="text-xs font-semibold text-muted-foreground uppercase flex items-center gap-2">
-                                    关键信息
+                                    快速检查
                                     <span className="h-px flex-1 bg-border" />
                                 </div>
                                 <div className="grid grid-cols-2 gap-3 text-sm">
-                                    {character.gender && (
-                                        <div className="p-2 rounded-lg bg-muted/60 border border-border/60">
-                                            <div className="text-[11px] text-muted-foreground">性别</div>
-                                            <div className="font-medium text-foreground">{character.gender}</div>
-                                        </div>
-                                    )}
-                                    {character.ageRange && (
-                                        <div className="p-2 rounded-lg bg-muted/60 border border-border/60">
-                                            <div className="text-[11px] text-muted-foreground">年龄段</div>
-                                            <div className="font-medium text-foreground">{character.ageRange}</div>
-                                        </div>
-                                    )}
-                                    {character.profession && (
-                                        <div className="p-2 rounded-lg bg-muted/60 border border-border/60">
-                                            <div className="text-[11px] text-muted-foreground">职业</div>
-                                            <div className="font-medium text-foreground">{character.profession}</div>
-                                        </div>
-                                    )}
-                                    {character.storyRole && (
-                                        <div className="p-2 rounded-lg bg-muted/60 border border-border/60">
-                                            <div className="text-[11px] text-muted-foreground">定位</div>
-                                            <div className="font-medium text-foreground">{character.storyRole}</div>
-                                        </div>
-                                    )}
+                                    <div className="p-2.5 rounded-lg bg-muted/60 border border-border/60">
+                                        <div className="text-[11px] text-muted-foreground">定位</div>
+                                        <div className="font-medium">{character.storyRole || "未选择"}</div>
+                                    </div>
+                                    <div className="p-2.5 rounded-lg bg-muted/60 border border-border/60">
+                                        <div className="text-[11px] text-muted-foreground">职业</div>
+                                        <div className="font-medium">{character.profession || "未填写"}</div>
+                                    </div>
+                                    <div className="p-2.5 rounded-lg bg-muted/60 border border-border/60">
+                                        <div className="text-[11px] text-muted-foreground">年龄段</div>
+                                        <div className="font-medium">{character.ageRange || "未填写"}</div>
+                                    </div>
+                                    <div className="p-2.5 rounded-lg bg-muted/60 border border-border/60">
+                                        <div className="text-[11px] text-muted-foreground">色彩/道具</div>
+                                        <div className="font-medium truncate">{character.colors || "未填写"}</div>
+                                    </div>
                                 </div>
+                                <ul className="text-xs text-muted-foreground space-y-1.5">
+                                    <li>• 外貌/服饰使用短句，方便批量查看</li>
+                                    <li>• 性格写 3-5 个关键词，保持输出一致</li>
+                                    <li>• 背景可放钩子：秘密、动机、限制</li>
+                                </ul>
                             </CardContent>
                         </Card>
 

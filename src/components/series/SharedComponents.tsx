@@ -21,6 +21,8 @@ interface SeriesAssetHeaderProps {
     imageUrl?: string | null;
     icon: ReactNode;
     description?: string | null;
+    showDescription?: boolean;
+    useGradient?: boolean;
     usageCount?: number;
     tags?: ReactNode; // Extra tags like Setting, Mood, Role
     actions?: ReactNode; // Edit/Back buttons
@@ -33,6 +35,8 @@ export function SeriesAssetHeader({
     imageUrl,
     icon,
     description,
+    showDescription = true,
+    useGradient = true,
     usageCount,
     tags,
     actions,
@@ -41,12 +45,16 @@ export function SeriesAssetHeader({
 }: SeriesAssetHeaderProps) {
     return (
         <div className="relative overflow-hidden border-b shrink-0">
-            <div className="absolute inset-0 bg-gradient-to-r from-slate-900/70 via-background to-background" />
-            {imageUrl && (
-                <div
-                    className="absolute inset-y-0 right-[-12%] w-1/2 opacity-20 blur-3xl"
-                    style={{ backgroundImage: `url(${imageUrl})`, backgroundSize: "cover" }}
-                />
+            {useGradient && (
+                <>
+                    <div className="absolute inset-0 bg-gradient-to-r from-slate-900/70 via-background to-background" />
+                    {imageUrl && (
+                        <div
+                            className="absolute inset-y-0 right-[-12%] w-1/2 opacity-20 blur-3xl"
+                            style={{ backgroundImage: `url(${imageUrl})`, backgroundSize: "cover" }}
+                        />
+                    )}
+                </>
             )}
             <div className="relative px-6 py-5 lg:px-8 lg:py-6 flex items-start justify-between gap-6">
                 <div className="flex items-start gap-4">
@@ -61,9 +69,11 @@ export function SeriesAssetHeader({
                                 <span className="text-[12px] text-muted-foreground">出现 {usageCount} 次</span>
                             )}
                         </div>
-                        <p className="text-sm text-muted-foreground max-w-3xl leading-relaxed">
-                            {description || "暂无描述，点击编辑完善设定，保证系列故事的一致性。"}
-                        </p>
+                        {showDescription && (
+                            <p className="text-sm text-muted-foreground max-w-3xl leading-relaxed">
+                                {description || "暂无描述，点击编辑完善设定，保证系列故事的一致性。"}
+                            </p>
+                        )}
                     </div>
                 </div>
                 <div className="flex gap-2 shrink-0">

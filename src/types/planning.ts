@@ -18,6 +18,7 @@ export interface EpisodeBrief {
     id: string;
     seriesId: string;
     outlineId: string;
+    episodeId?: string | null;
     episodeNumber: number;
     title?: string | null;
     synopsis: string;
@@ -27,6 +28,10 @@ export interface EpisodeBrief {
     status: 'draft' | 'approved' | 'generated';
     plotThreadActions?: unknown;
     focusCharacters?: unknown;
+    // 分集来源追踪
+    splitSource?: string | null;
+    splitMethod?: 'ai' | 'manual' | 'hybrid' | null;
+    splitConfidence?: number | null;
 }
 
 export type EpisodeBriefStatus = EpisodeBrief['status'];
@@ -38,4 +43,30 @@ export interface SeriesOutlineFormState {
     genre: string;
     targetLength?: number;
     rawOutline: string;
+}
+
+/** 自动分集请求 */
+export interface AutoSplitRequest {
+    rawText: string;
+    targetEpisodes?: number;
+    targetDuration?: number; // 分钟
+    splitStrategy?: 'plot_points' | 'even' | 'hybrid';
+}
+
+/** 自动分集结果 */
+export interface AutoSplitResult {
+    briefs: EpisodeBrief[];
+    totalWords: number;
+    avgWordsPerEpisode: number;
+}
+
+/** 批量创建剧集请求 */
+export interface BatchCreateRequest {
+    briefIds: string[];
+}
+
+/** 批量创建剧集结果 */
+export interface BatchCreateResult {
+    createdEpisodes: Array<{ briefId: string; episodeId: string }>;
+    failed: Array<{ briefId: string; error: string }>;
 }

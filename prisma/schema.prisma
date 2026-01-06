@@ -260,6 +260,11 @@ model EpisodeBrief {
   
   status        String  @default("draft") // draft | approved | generated
   
+  // 分集来源追踪 (M1 Auto Split)
+  splitSource     String?  // 原始文本来源标识
+  splitMethod     String?  // "ai" | "manual" | "hybrid"
+  splitConfidence Float?   // AI 分集置信度 (0-1)
+  
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
   
