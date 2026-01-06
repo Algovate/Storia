@@ -118,8 +118,8 @@ export default function NewProjectPage() {
                             <Wand2 className="h-4.5 w-4.5 text-primary" />
                         </div>
                         <div>
-                            <h1 className="text-lg font-semibold">创建新项目</h1>
-                            <p className="text-xs text-muted-foreground">选择系列或独立项目，快速开始</p>
+                            <h1 className="text-lg font-semibold">创建新剧集</h1>
+                            <p className="text-xs text-muted-foreground">选择系列或独立剧集，快速开始</p>
                         </div>
                     </div>
                 </div>
@@ -143,7 +143,7 @@ export default function NewProjectPage() {
                                 <section className="space-y-4">
                                     <div className="flex items-center gap-2">
                                         <Layers className="h-4 w-4 text-primary" />
-                                        <h2 className="text-sm font-semibold tracking-wide">项目模式</h2>
+                                        <h2 className="text-sm font-semibold tracking-wide">剧集模式</h2>
                                     </div>
 
                                     <div className="grid gap-3 md:grid-cols-2">
@@ -159,7 +159,7 @@ export default function NewProjectPage() {
                                         >
                                             <div className="flex items-center gap-2 text-sm font-semibold">
                                                 <Orbit className="h-4 w-4 text-primary" />
-                                                系列项目
+                                                系列剧集
                                             </div>
                                             <p className="mt-1 text-xs text-muted-foreground">
                                                 继承系列设定，适合连续创作。
@@ -178,7 +178,7 @@ export default function NewProjectPage() {
                                         >
                                             <div className="flex items-center gap-2 text-sm font-semibold">
                                                 <ScrollText className="h-4 w-4 text-primary" />
-                                                独立项目
+                                                独立剧集
                                             </div>
                                             <p className="mt-1 text-xs text-muted-foreground">
                                                 不依赖系列，适合快速试验。
@@ -273,7 +273,7 @@ export default function NewProjectPage() {
                                     <div className="p-5 rounded-2xl bg-card/60 backdrop-blur-sm border border-border/50 shadow-lg shadow-black/5 space-y-4">
                                         <div className="space-y-2">
                                             <label className="text-sm font-medium">
-                                                项目名称 <span className="text-red-500">*</span>
+                                                剧集名称 <span className="text-red-500">*</span>
                                             </label>
                                             <Input
                                                 value={name}

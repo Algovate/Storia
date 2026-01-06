@@ -96,7 +96,7 @@ export function DashboardClient({ data }: DashboardClientProps) {
                                 <Link href="/projects/new">
                                     <Button size="sm" className="gap-2 shadow-sm">
                                         <Plus className="h-4 w-4" />
-                                        新建项目
+                                        新建剧集
                                     </Button>
                                 </Link>
                             </div>

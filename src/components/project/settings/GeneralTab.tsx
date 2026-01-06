@@ -58,7 +58,7 @@ export function GeneralTab({
     const summaryCards = [
         {
             title: "关联系列",
-            value: linkedSeries?.name || "独立项目",
+            value: linkedSeries?.name || "独立剧集",
             hint: project?.seriesId
                 ? "与系列共享角色、场景与调性"
                 : "在此切换系列以复用资源",
@@ -66,10 +66,10 @@ export function GeneralTab({
         {
             title: "当前集数",
             value: project?.episodeNumber ? `第 ${project.episodeNumber} 集` : "未设置集数",
-            hint: project?.seriesId ? "与系列排期同步" : "独立项目可自由编号",
+            hint: project?.seriesId ? "与系列排期同步" : "独立剧集可自由编号",
         },
         {
-            title: "项目状态",
+            title: "剧集状态",
             value: renderStatusBadge(),
             hint: "提示项目当前阶段",
         },
@@ -110,7 +110,7 @@ export function GeneralTab({
                             disabled={isSaving}
                             className="w-full h-10 px-3 pr-8 rounded-lg border border-input bg-background/50 hover:bg-background text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all appearance-none cursor-pointer"
                         >
-                            <option value="">不关联系列（独立项目）</option>
+                            <option value="">不关联系列（独立剧集）</option>
                             {seriesList.map((series) => (
                                 <option key={series.id} value={series.id}>
                                     {series.name}
@@ -120,7 +120,7 @@ export function GeneralTab({
                         <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
                     </div>
                     <p className="text-[11px] text-muted-foreground">
-                        关联系列后，项目自动继承系列的角色库、场景库与统一风格。
+                        关联系列后，剧集自动继承系列的角色库、场景库与统一风格。
                     </p>
                 </div>
 

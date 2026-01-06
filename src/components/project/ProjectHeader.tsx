@@ -21,14 +21,14 @@ export function ProjectHeader({ projectId, projectName, seriesId, seriesName, cl
     const tabs = [
         {
             id: "story",
-            label: "故事工坊",
+            label: "剧本编排",
             href: `/projects/${projectId}/story`,
             icon: BookText,
             active: pathname.includes("/story"),
         },
         {
             id: "panels",
-            label: "创作工坊",
+            label: "分镜制作",
             href: `/projects/${projectId}/panels`,
             icon: LayoutGrid,
             active: pathname.includes("/panels"),

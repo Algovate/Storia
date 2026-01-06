@@ -58,10 +58,10 @@ export function StoryWorkshopHeader({
                                 <span className="h-8 w-8 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
                                     <BookText className="h-4 w-4" />
                                 </span>
-                                <span className="text-sm font-semibold tracking-tight">故事工坊</span>
+                                <span className="text-sm font-semibold tracking-tight">剧本编排</span>
                             </div>
                             <Badge variant={isSeriesProject ? "secondary" : "outline"}>
-                                {isSeriesProject ? "系列项目" : "独立项目"}
+                                {isSeriesProject ? "系列剧集" : "独立剧集"}
                             </Badge>
                             <Badge variant={isParsing ? "warning" : hasParsed ? "success" : "warning"}>
                                 {isParsing ? "解析中" : hasParsed ? "已解析" : "待解析"}

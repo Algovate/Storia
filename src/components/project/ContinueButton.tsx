@@ -17,7 +17,7 @@ export function ContinueButton({ enabled, onClick, disabledMessage = "请先确�
                 size="sm"
                 className="w-full bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-600 hover:to-blue-700 text-white shadow-lg shadow-blue-500/25 hover:shadow-blue-500/40 hover:-translate-y-0.5 transition-all duration-200 font-medium"
             >
-                进入创作工坊
+                进入分镜制作
                 <ChevronRight className="h-4 w-4 ml-1.5" />
             </Button>
         );
@@ -30,7 +30,7 @@ export function ContinueButton({ enabled, onClick, disabledMessage = "请先确�
                 className="w-full opacity-50 cursor-not-allowed"
                 disabled
             >
-                进入创作工坊
+                进入分镜制作
                 <ChevronRight className="h-4 w-4 ml-1.5" />
             </Button>
             <p className="text-[10px] text-muted-foreground">

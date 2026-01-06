@@ -83,7 +83,7 @@ export function Header({
                         <Link href="/projects/new">
                             <Button size="sm" className="hidden sm:flex">
                                 <Plus className="mr-2 h-4 w-4" />
-                                新建项目
+                                新建剧集
                             </Button>
                         </Link>
                     )}
@@ -140,7 +140,7 @@ export function Header({
                         <Link href="/projects/new" className="block mt-2">
                             <Button variant="outline" className="w-full justify-start">
                                 <Plus className="mr-2 h-4 w-4" />
-                                新建项目
+                                新建剧集
                             </Button>
                         </Link>
                     )}

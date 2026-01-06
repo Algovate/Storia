@@ -369,7 +369,7 @@ export async function handleSeriesSyncTask(task: AsyncTask) {
                     const updateData: Prisma.SceneUpdateInput = {};
 
                     if (!scene.seriesLocationId) {
-                        updateData.seriesLocationId = loc.id;
+                        updateData.seriesLocation = { connect: { id: loc.id } };
                     }
                     if (isBlank(scene.name) && loc.name) {
                         updateData.name = loc.name;
