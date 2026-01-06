@@ -34,8 +34,8 @@ export async function POST(
             return notFoundResponse("Character");
         }
 
-        // Fetch project to get imageGenModel setting
-        const project = await prisma.episode.findUnique({
+        // Fetch episode to get imageGenModel setting
+        const episode = await prisma.episode.findUnique({
             where: { id: episodeId },
         });
 
@@ -73,7 +73,7 @@ export async function POST(
                     isMain: character.isMain,
                     hasExistingRef: !!character.referenceImage,
                     existingRefId: character.referenceImage?.id,
-                    imageGenModel: (project as { imageGenModel?: string } | null)?.imageGenModel,
+                    imageGenModel: (episode as { imageGenModel?: string } | null)?.imageGenModel,
                 }),
             },
         });

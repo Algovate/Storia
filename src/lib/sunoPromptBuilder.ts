@@ -49,7 +49,7 @@ const STYLE_PRESET_AUDIO_MAP: Record<string, string> = {
 // ============================================================================
 
 /**
- * Maps project image style to audio style description
+ * Maps episode image style to audio style description
  */
 function mapRepresentationTypeToAudioStyle(representationType?: RepresentationType): string {
     if (!representationType) return DEFAULT_AUDIO_STYLE;
@@ -121,14 +121,14 @@ function buildBPMDescription(bpmRange?: [number, number]): string {
  */
 export function buildBGMPrompt(
     bgmPlan: BGMPlan,
-    projectStyle?: string,
+    episodeStyle?: string,
     sceneMood?: string | null
 ): string {
     const parts: string[] = [];
 
-    // Add project style prefix for consistency
-    if (projectStyle) {
-        parts.push(projectStyle);
+    // Add episode style prefix for consistency
+    if (episodeStyle) {
+        parts.push(episodeStyle);
     }
 
     // Add mood description
@@ -242,13 +242,13 @@ function estimateSFXDuration(type: string | undefined, intensity?: string): stri
  */
 export function buildSFXPrompt(
     sfxTrigger: SoundEffectTrigger,
-    projectStyle?: string
+    episodeStyle?: string
 ): string {
     const parts: string[] = [];
 
-    // Add project style prefix for consistency
-    if (projectStyle) {
-        parts.push(projectStyle);
+    // Add episode style prefix for consistency
+    if (episodeStyle) {
+        parts.push(episodeStyle);
     }
 
     // Add user description if available (Highest priority)

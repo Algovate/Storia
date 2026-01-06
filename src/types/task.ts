@@ -1,6 +1,6 @@
 export interface AsyncTask {
     id: string;
-    projectId: string;
+    episodeId: string;
     type: string;
     status: "PENDING" | "RUNNING" | "SUCCEEDED" | "FAILED" | "CANCELLED";
     model: string | null;

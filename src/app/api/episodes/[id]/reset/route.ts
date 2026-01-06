@@ -9,9 +9,9 @@ export async function POST(
 
     try {
         await prisma.$transaction(async (tx) => {
-            // Verify project exists
-            const project = await tx.episode.findUnique({ where: { id } });
-            if (!project) {
+            // Verify episode exists
+            const episode = await tx.episode.findUnique({ where: { id } });
+            if (!episode) {
                 throw new Error("Episode not found");
             }
 
@@ -38,12 +38,12 @@ export async function POST(
                 where: { episodeId: id }
             });
 
-            // 4. Delete remaining AsyncTasks (Project-level tasks not linked to panels)
+            // 4. Delete remaining AsyncTasks (Episode-level tasks not linked to panels)
             await tx.asyncTask.deleteMany({
                 where: { episodeId: id }
             });
 
-            // 5. Reset Project status and clear generated fields
+            // 5. Reset Episode status and clear generated fields
             // We keep user inputs like name, description, representationType/stylePreset/styleDetail, globalNegativePrompt, aspectRatios
             await tx.episode.update({
                 where: { id },
@@ -62,9 +62,9 @@ export async function POST(
 
         return NextResponse.json({ success: true });
     } catch (error) {
-        console.error("Failed to reset project:", error);
+        console.error("Failed to reset episode:", error);
         return NextResponse.json(
-            { error: "Failed to reset project data" },
+            { error: "Failed to reset episode data" },
             { status: 500 }
         );
     }

@@ -12,7 +12,7 @@
 
 import { PrismaClient } from "@prisma/client";
 import { parseSoundDesignSpec, serializeSoundDesignSpec } from "../src/lib/soundDesign";
-import type { SoundDesignSpec, BGMPlan } from "../src/types/project";
+import type { SoundDesignSpec, BGMPlan } from "../src/types/episode";
 
 const prisma = new PrismaClient();
 

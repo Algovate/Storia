@@ -50,8 +50,8 @@ export async function POST(
         const body = await request.json();
         const { panelIds, skipExisting } = batchGenerateSchema.parse(body);
 
-        // Fetch project with panels
-        const project = await prisma.episode.findUnique({
+        // Fetch episode with panels
+        const episode = await prisma.episode.findUnique({
             where: { id: episodeId },
             include: {
                 panels: {
@@ -68,12 +68,12 @@ export async function POST(
             }
         });
 
-        if (!project) {
+        if (!episode) {
             return notFoundResponse("Episode");
         }
 
         // Filter panels to process
-        let panelsToProcess = project.panels;
+        let panelsToProcess = episode.panels;
         // ... (omitting lines for brevity in tool call if possible, but replace_file_content needs contiguous block. I will try to target specific blocks to avoid huge replacement)
 
 
@@ -124,7 +124,7 @@ export async function POST(
 
         let tasks: any[] = [];
         if (queuedPanels.length > 0) {
-            const ttsEngine = (project.ttsModel as string) || "volcengine";
+            const ttsEngine = (episode.ttsModel as string) || "volcengine";
             const model = ttsEngine === "volcengine" ? "volcengine-tts" : "gemini-tts";
 
             const panelsMap = new Map(panelsToProcess.map(p => [p.id, p]));

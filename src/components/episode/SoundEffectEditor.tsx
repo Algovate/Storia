@@ -13,7 +13,7 @@ interface SoundEffectEditorProps {
     videoDuration: number;
     onChange: (effects: SoundEffectTrigger[]) => void;
     panelId?: string;
-    projectId?: string;
+    episodeId?: string;
 }
 
 const INTENSITY_COLORS: Record<string, string> = {
@@ -27,7 +27,7 @@ export function SoundEffectEditor({
     videoDuration,
     onChange,
     panelId,
-    projectId,
+    episodeId,
 }: SoundEffectEditorProps) {
     const {
         newEffect,
@@ -50,7 +50,7 @@ export function SoundEffectEditor({
         videoDuration,
         onChange,
         panelId,
-        projectId,
+        episodeId,
     });
 
     const formatTime = (seconds: number): string => `${seconds.toFixed(1)}s`;
@@ -99,7 +99,7 @@ export function SoundEffectEditor({
                         videoDuration={videoDuration}
                         sfxInfo={getSfxInfo(effect.trackId)}
                         isGenerating={isGenerating && generatingIndex === index}
-                        showGenerateButton={!!panelId && !!projectId && !hasLibrarySFX(effect.type)}
+                        showGenerateButton={!!panelId && !!episodeId && !hasLibrarySFX(effect.type)}
                         onOpenBrowser={() => openBrowser(index)}
                         onUpdate={(updates) => updateEffect(index, updates)}
                         onRemove={() => removeEffect(index)}

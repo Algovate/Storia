@@ -4,7 +4,7 @@
  */
 
 export interface AudioTimeline {
-    projectId: string;
+    episodeId: string;
     totalDuration: number;
     entries: AudioTimelineEntry[];
     masterVolume: number;

@@ -107,14 +107,14 @@ export async function DELETE(
             return notFoundResponse("Series");
         }
 
-        const [projectCount, characterCount, locationCount] = await Promise.all([
+        const [episodeCount, characterCount, locationCount] = await Promise.all([
             prisma.episode.count({ where: { seriesId: id } }),
             prisma.seriesCharacter.count({ where: { seriesId: id } }),
             prisma.seriesLocation.count({ where: { seriesId: id } }),
         ]);
 
-        if (projectCount > 0) {
-            return errorResponse("Series has projects attached; remove or detach them before deletion", 400);
+        if (episodeCount > 0) {
+            return errorResponse("Series has episodes attached; remove or detach them before deletion", 400);
         }
         if (characterCount > 0 || locationCount > 0) {
             return errorResponse("Series still has characters or locations; delete them first", 400);

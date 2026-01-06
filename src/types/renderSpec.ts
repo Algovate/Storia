@@ -140,10 +140,10 @@ export type Track = VideoTrack | AudioVoiceTrack | AudioSFXTrack | AudioBGMTrack
 export interface RenderSpec {
     /** Version for compatibility */
     version: '1.0';
-    /** Project identifier */
-    projectId: string;
-    /** Project name */
-    projectName: string;
+    /** Episode identifier */
+    episodeId: string;
+    /** Episode name */
+    episodeName: string;
     /** Total duration in seconds */
     totalDuration: number;
     /** Output settings */
@@ -173,11 +173,11 @@ export interface RenderSpec {
 /**
  * Create an empty RenderSpec
  */
-export function createEmptyRenderSpec(projectId: string, projectName: string): RenderSpec {
+export function createEmptyRenderSpec(episodeId: string, episodeName: string): RenderSpec {
     return {
         version: '1.0',
-        projectId,
-        projectName,
+        episodeId,
+        episodeName,
         totalDuration: 0,
         timeline: {
             tracks: [

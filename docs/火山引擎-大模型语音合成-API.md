@@ -218,7 +218,7 @@ cd volcengine_binary_demo
 > `<voice_type>`替换为您预期使用的音色ID，例如`zh_female_cancan_mars_bigtts`。
 
 ```bash
-dotnet run --project Volcengine/Binary/Volcengine.Speech.Binary.csproj -- --appid <appid> --access_token <access_token> --voice_type <voice_type> --text "**你好**，这是一个测试文本。我们正在测试文本转语音功能。"
+dotnet run --episode Volcengine/Binary/Volcengine.Speech.Binary.csproj -- --appid <appid> --access_token <access_token> --voice_type <voice_type> --text "**你好**，这是一个测试文本。我们正在测试文本转语音功能。"
 ```
 
 ### TypeScript调用示例

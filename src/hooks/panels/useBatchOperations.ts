@@ -17,7 +17,7 @@ interface UseBatchOperationsProps {
     skipConsistencyCheck: boolean;
     panels: Panel[];
     setPanels: React.Dispatch<React.SetStateAction<Panel[]>>;
-    setProject: React.Dispatch<React.SetStateAction<unknown>>;
+    setEpisode: React.Dispatch<React.SetStateAction<unknown>>;
     videoConfigs: Map<string, VideoConfig>;
     setIsGenerating: React.Dispatch<React.SetStateAction<boolean>>;
     setCurrentGeneratingPanelOrder: React.Dispatch<React.SetStateAction<number | null>>;
@@ -31,7 +31,7 @@ export function useBatchOperations({
     skipConsistencyCheck,
     panels,
     setPanels,
-    // setProject,
+    // setEpisode,
     // videoConfigs,
     // setIsGenerating,
     // setCurrentGeneratingPanelOrder,

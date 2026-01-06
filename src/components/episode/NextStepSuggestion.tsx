@@ -7,57 +7,57 @@ import { ArrowRight, Lightbulb } from "lucide-react";
 import Link from "next/link";
 
 interface NextStepSuggestionProps {
-    projectId: string;
-    project: {
+    episodeId: string;
+    episode: {
         story?: { scenes?: unknown[] } | null;
         characters?: Array<{ referenceImage?: { isConfirmed: boolean } | null }>;
         panels?: Array<{ imageUrl?: string | null }>;
     } | null;
 }
 
-export function NextStepSuggestion({ projectId, project }: NextStepSuggestionProps) {
+export function NextStepSuggestion({ episodeId, episode }: NextStepSuggestionProps) {
     const suggestion = useMemo(() => {
-        if (!project) return null;
+        if (!episode) return null;
 
-        const hasStory = !!project.story;
-        const hasConfirmedRefs = project.characters?.some((c) => c.referenceImage?.isConfirmed) ?? false;
-        const hasPanels = (project.panels?.length ?? 0) > 0;
-        const hasGeneratedPanels = project.panels?.some((p) => p.imageUrl) ?? false;
+        const hasStory = !!episode.story;
+        const hasConfirmedRefs = episode.characters?.some((c) => c.referenceImage?.isConfirmed) ?? false;
+        const hasPanels = (episode.panels?.length ?? 0) > 0;
+        const hasGeneratedPanels = episode.panels?.some((p) => p.imageUrl) ?? false;
 
         if (!hasStory) {
             return {
                 message: "开始创建你的故事，输入故事文本后系统会自动解析为分镜",
                 action: "输入故事",
-                href: `/episodes/${projectId}/story`,
+                href: `/episodes/${episodeId}/story`,
             };
         } else if (!hasConfirmedRefs) {
             return {
                 message: "故事已解析完成，现在需要生成并确认角色母图以确保一致性",
                 action: "管理角色",
-                href: `/episodes/${projectId}/characters`,
+                href: `/episodes/${episodeId}/characters`,
             };
         } else if (!hasPanels) {
             return {
                 message: "角色已确认，现在可以编辑分镜并开始生成漫画格",
                 action: "编辑分镜",
-                href: `/episodes/${projectId}/panels`,
+                href: `/episodes/${episodeId}/panels`,
             };
         } else if (!hasGeneratedPanels) {
             return {
                 message: "分镜已准备就绪，可以开始生成漫画格了",
                 action: "开始生成",
-                href: `/episodes/${projectId}/panels`,
+                href: `/episodes/${episodeId}/panels`,
             };
         } else {
             return {
                 message: "漫画格已生成完成，可以导出你的作品了",
                 action: "导出作品",
-                href: `/episodes/${projectId}/export`,
+                href: `/episodes/${episodeId}/export`,
             };
         }
-    }, [projectId, project]);
+    }, [episodeId, episode]);
 
-    if (!project || !suggestion) return null;
+    if (!episode || !suggestion) return null;
 
     return (
         <Card className="border-primary/20 bg-primary/5">

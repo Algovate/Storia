@@ -32,11 +32,11 @@ export async function POST(
     try {
         const episodeId = await getEpisodeId(params);
 
-        const project = await prisma.episode.findUnique({
+        const episode = await prisma.episode.findUnique({
             where: { id: episodeId },
         });
 
-        if (!project) {
+        if (!episode) {
             return notFoundResponse("Episode");
         }
 
@@ -54,7 +54,7 @@ export async function POST(
         const arrayBuffer = await file.arrayBuffer();
         const base64Data = Buffer.from(arrayBuffer).toString("base64");
 
-        await safeDeleteThumbnailFile(project.thumbnailUrl);
+        await safeDeleteThumbnailFile(episode.thumbnailUrl);
 
         const thumbnailUrl = await generateThumbnail(
             base64Data,
@@ -85,11 +85,11 @@ export async function PATCH(
         const body = await request.json();
         const { panelId } = setThumbnailFromPanelSchema.parse(body);
 
-        const project = await prisma.episode.findUnique({
+        const episode = await prisma.episode.findUnique({
             where: { id: episodeId },
         });
 
-        if (!project) {
+        if (!episode) {
             return notFoundResponse("Episode");
         }
 
@@ -106,7 +106,7 @@ export async function PATCH(
             return errorResponse("Failed to load panel image", 500);
         }
 
-        await safeDeleteThumbnailFile(project.thumbnailUrl);
+        await safeDeleteThumbnailFile(episode.thumbnailUrl);
 
         const thumbnailUrl = await generateThumbnail(
             panelImageData,
@@ -135,15 +135,15 @@ export async function DELETE(
     try {
         const episodeId = await getEpisodeId(params);
 
-        const project = await prisma.episode.findUnique({
+        const episode = await prisma.episode.findUnique({
             where: { id: episodeId },
         });
 
-        if (!project) {
+        if (!episode) {
             return notFoundResponse("Episode");
         }
 
-        await safeDeleteThumbnailFile(project.thumbnailUrl);
+        await safeDeleteThumbnailFile(episode.thumbnailUrl);
 
         await prisma.episode.update({
             where: { id: episodeId },

@@ -15,7 +15,7 @@ interface AssetSyncMetadata {
 
 /**
  * Handle Asset Sync Bulk Task
- * Syncs project characters to their linked series character templates
+ * Syncs episode characters to their linked series character templates
  */
 export async function handleAssetSyncBulkTask(task: AsyncTask) {
     if (task.status !== "PENDING" && task.status !== "RUNNING") return null;
@@ -60,7 +60,7 @@ export async function handleAssetSyncBulkTask(task: AsyncTask) {
                 }
 
                 if (direction === "to-series") {
-                    // Sync project character data to series character
+                    // Sync episode character data to series character
                     await prisma.seriesCharacter.update({
                         where: { id: character.seriesCharacterId },
                         data: {

@@ -478,8 +478,8 @@
    COMPONENT-SPECIFIC STYLES
    ============================================ */
 
-/* Project Card Image Overlay */
-.project-card-overlay {
+/* Episode Card Image Overlay */
+.episode-card-overlay {
   background: linear-gradient(180deg,
       transparent 0%,
       hsl(var(--background) / 0.3) 50%,

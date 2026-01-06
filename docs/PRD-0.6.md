@@ -36,7 +36,7 @@
 
 ```json
 {
-  "project_id": "proj_001",
+  "episode_id": "proj_001",
   "shots": [
     {
       "id": "shot_01",
@@ -70,7 +70,7 @@
 
 ```json
 {
-  "project_id": "proj_001",
+  "episode_id": "proj_001",
   "fps": 30,
   "total_duration": 120.5,
   "tracks": [
@@ -148,8 +148,8 @@
     *   扩展 `Panel` 表，增加 `shotSpec` 字段（JSON），存储动作指令。
     *   `Panel` 表中现有的 `cameraMotion` 等字段视为 ShotSpec 的一种“简易 UI 映射”。
 2.  **API**：
-    *   新增 `POST /api/projects/:id/shots/generate`：用于触发 AI 视频生成（消费 ShotSpec）。
-    *   更新 `POST /api/projects/:id/export`：支持分别导出 ShotSpec (JSON) 和 RenderSpec (JSON)。
+    *   新增 `POST /api/episodes/:id/shots/generate`：用于触发 AI 视频生成（消费 ShotSpec）。
+    *   更新 `POST /api/episodes/:id/export`：支持分别导出 ShotSpec (JSON) 和 RenderSpec (JSON)。
 3.  **UI**：
     *   分镜详情页拆分为“画面设定”（Image）和“动态设定”（Motion）。
 

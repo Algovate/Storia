@@ -45,7 +45,7 @@ export async function POST(
             },
         });
 
-        // Update project status based on all panels
+        // Update episode status based on all panels
         await updateEpisodeStatusFromPanels(episodeId);
 
         const updatedPanel = await prisma.panel.findUnique({

@@ -1,14 +1,14 @@
 import { notFound, redirect } from "next/navigation";
 import prisma from "@/lib/db";
 
-interface ProjectPageProps {
+interface EpisodePageProps {
     params: Promise<{ id: string }>;
 }
 
-export default async function ProjectPage({ params }: ProjectPageProps) {
+export default async function EpisodePage({ params }: EpisodePageProps) {
     const { id } = await params;
 
-    const project = await prisma.episode.findUnique({
+    const episode = await prisma.episode.findUnique({
         where: { id },
         include: {
             story: {
@@ -22,14 +22,14 @@ export default async function ProjectPage({ params }: ProjectPageProps) {
         },
     });
 
-    if (!project) {
+    if (!episode) {
         notFound();
     }
 
     // Strict Redirection Logic
     // If story has sufficient content or scenes, go to Creation Workshop
     // Otherwise, go to Story Workshop
-    const hasStory = (project.story?.rawText?.length || 0) > 10 || (project.story?.scenes?.length || 0) > 0;
+    const hasStory = (episode.story?.rawText?.length || 0) > 10 || (episode.story?.scenes?.length || 0) > 0;
 
     if (!hasStory) {
         redirect(`/episodes/${id}/story`);

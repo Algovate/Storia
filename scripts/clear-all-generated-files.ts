@@ -15,7 +15,7 @@ const DIRECTORIES_TO_CLEAN = [
     "audio",           // Generated audio files (TTS, narration)
     "video",           // Generated video files
     "images",          // Generated images (panels, characters, scenes)
-    "exports",         // Exported projects
+    "exports",         // Exported episodes
 ];
 
 // Directories/files to preserve
@@ -134,7 +134,7 @@ async function main() {
     console.log("  - Generated audio files (TTS, narration)");
     console.log("  - Generated video files");
     console.log("  - Generated images (panels, characters, scenes)");
-    console.log("  - Exported projects");
+    console.log("  - Exported episodes");
     console.log("  - Generated music files (bgm_*.mp3, sfx_*.mp3)");
     console.log("\nThis will preserve:");
     console.log("  - Library music files (BGM/SFX library)");

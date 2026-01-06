@@ -1,7 +1,7 @@
 import { Badge, Card, CardContent } from "@/components/ui";
 import { MapPin, Home, Trees, Building2, Ticket, Tent, Globe, Zap, Box } from "lucide-react";
 import Image from "next/image";
-import type { SeriesLocation, AssetUsage } from "@/types/project";
+import type { SeriesLocation, AssetUsage } from "@/types/episode";
 import { SeriesAssetHeader, SeriesAssetUsageCard } from "@/components/series/SharedComponents";
 import { cn } from "@/lib/utils";
 

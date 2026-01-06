@@ -36,7 +36,7 @@ interface SceneData {
 interface AssetCompareDialogProps {
     open: boolean;
     onClose: () => void;
-    projectId: string;
+    episodeId: string;
     assetType: "character" | "scene";
     assetId: string;
     assetName: string;
@@ -71,7 +71,7 @@ const SCENE_FIELD_LABELS: Record<string, string> = {
 export function AssetCompareDialog({
     open,
     onClose,
-    projectId,
+    episodeId,
     assetType,
     assetId,
     assetName,
@@ -83,7 +83,7 @@ export function AssetCompareDialog({
     const toast = useToast();
     const [isLoading, setIsLoading] = useState(true);
     const [isSyncing, setIsSyncing] = useState(false);
-    const [projectAsset, setProjectAsset] = useState<CharacterData | SceneData | null>(null);
+    const [episodeAsset, setEpisodeAsset] = useState<CharacterData | SceneData | null>(null);
     const [seriesAsset, setSeriesAsset] = useState<CharacterData | SceneData | null>(null);
 
     // Local state for direction, initialized from prop but mutable
@@ -100,24 +100,24 @@ export function AssetCompareDialog({
         async function fetchAssets() {
             setIsLoading(true);
             try {
-                // Fetch project asset
-                const projectRes = await fetch(`/api/episodes/${projectId}`);
-                if (!projectRes.ok) throw new Error("Failed to fetch project");
-                const project = await projectRes.json();
+                // Fetch episode asset
+                const episodeRes = await fetch(`/api/episodes/${episodeId}`);
+                if (!episodeRes.ok) throw new Error("Failed to fetch episode");
+                const episode = await episodeRes.json();
 
                 if (assetType === "character") {
-                    const char = project.characters?.find((c: any) => c.id === assetId);
+                    const char = episode.characters?.find((c: any) => c.id === assetId);
                     if (char) {
-                        setProjectAsset({
+                        setEpisodeAsset({
                             ...char,
                             imageUrl: char.referenceImage?.imageUrl || char.imageUrl,
                             thumbnailUrl: char.referenceImage?.thumbnailUrl || char.thumbnailUrl
                         });
                     }
                 } else {
-                    const scene = project.story?.scenes?.find((s: any) => s.id === assetId);
+                    const scene = episode.story?.scenes?.find((s: any) => s.id === assetId);
                     if (scene) {
-                        setProjectAsset({
+                        setEpisodeAsset({
                             ...scene,
                             imageUrl: scene.referenceImage?.imageUrl || scene.imageUrl,
                             thumbnailUrl: scene.referenceImage?.thumbnailUrl || scene.thumbnailUrl
@@ -142,14 +142,14 @@ export function AssetCompareDialog({
         }
 
         fetchAssets();
-    }, [open, projectId, assetId, assetType, seriesId, seriesAssetId, toast]);
+    }, [open, episodeId, assetId, assetType, seriesId, seriesAssetId, toast]);
 
     async function handleSync() {
         setIsSyncing(true);
         try {
             const endpoint = assetType === "character"
-                ? `/api/episodes/${projectId}/characters/${assetId}/sync-${currentDirection}`
-                : `/api/episodes/${projectId}/scenes/${assetId}/sync-${currentDirection}`;
+                ? `/api/episodes/${episodeId}/characters/${assetId}/sync-${currentDirection}`
+                : `/api/episodes/${episodeId}/scenes/${assetId}/sync-${currentDirection}`;
 
             const res = await fetch(endpoint, { method: "POST" });
             if (!res.ok) {
@@ -170,8 +170,8 @@ export function AssetCompareDialog({
     const fieldLabels = assetType === "character" ? CHAR_FIELD_LABELS : SCENE_FIELD_LABELS;
     const fields = Object.keys(fieldLabels);
 
-    const sourceAsset = currentDirection === "to-series" ? projectAsset : seriesAsset;
-    const targetAsset = currentDirection === "to-series" ? seriesAsset : projectAsset;
+    const sourceAsset = currentDirection === "to-series" ? episodeAsset : seriesAsset;
+    const targetAsset = currentDirection === "to-series" ? seriesAsset : episodeAsset;
 
     function getDiffs() {
         if (!sourceAsset || !targetAsset) return [];
@@ -315,7 +315,7 @@ export function AssetCompareDialog({
                         {/* Comparison table */}
                         <div className="space-y-2 px-1">
                             {fields.map(field => {
-                                const projectRaw = (projectAsset as unknown as Record<string, unknown>)?.[field];
+                                const episodeRaw = (episodeAsset as unknown as Record<string, unknown>)?.[field];
                                 const seriesRaw = (seriesAsset as unknown as Record<string, unknown>)?.[field];
 
                                 // Format value - handle objects (like voiceConfig) properly
@@ -343,9 +343,9 @@ export function AssetCompareDialog({
                                     return String(val);
                                 };
 
-                                const projectVal = formatValue(projectRaw, field);
+                                const episodeVal = formatValue(episodeRaw, field);
                                 const seriesVal = formatValue(seriesRaw, field);
-                                const isDiff = projectVal !== seriesVal;
+                                const isDiff = episodeVal !== seriesVal;
 
                                 return (
                                     <div key={field} className={cn(
@@ -361,7 +361,7 @@ export function AssetCompareDialog({
                                             currentDirection === "to-series" && isDiff && "text-blue-700 font-medium",
                                             currentDirection === "from-series" && isDiff && "text-muted-foreground line-through decoration-muted-foreground/50"
                                         )}>
-                                            {projectVal || <span className="text-muted-foreground/50 italic">空</span>}
+                                            {episodeVal || <span className="text-muted-foreground/50 italic">空</span>}
                                         </div>
                                         <div className={cn(
                                             "break-words",

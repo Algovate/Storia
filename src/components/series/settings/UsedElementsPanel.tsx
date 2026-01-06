@@ -12,7 +12,7 @@ interface UsedElement {
     firstUsedIn: string;
     usageCount: number;
     variations: Array<{ episodeId: string; howVaried: string }>;
-    firstUsedInProject?: {
+    firstUsedInEpisode?: {
         id: string;
         name: string;
         episodeNumber?: number | null;
@@ -290,10 +290,10 @@ export function UsedElementsPanel({ seriesId }: UsedElementsPanelProps) {
                                                 )}
                                             </div>
                                             <p className="text-sm">{element.description}</p>
-                                            {element.firstUsedInProject && (
+                                            {element.firstUsedInEpisode && (
                                                 <p className="text-xs text-muted-foreground mt-1">
-                                                    首见于：E{element.firstUsedInProject.episodeNumber || "?"}
-                                                    {element.firstUsedInProject.name}
+                                                    首见于：E{element.firstUsedInEpisode.episodeNumber || "?"}
+                                                    {element.firstUsedInEpisode.name}
                                                 </p>
                                             )}
 

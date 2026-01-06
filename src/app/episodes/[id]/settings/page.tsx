@@ -31,21 +31,21 @@ const NAV_ITEMS = [
 ];
 
 export default function SettingsPage({ params }: SettingsPageProps) {
-    const { id: projectId } = use(params);
+    const { id: episodeId } = use(params);
     const router = useRouter();
     const toast = useToast();
 
-    const { project, seriesList, linkedSeries, seriesLocks, isLoading, isSaving, isSyncing, hasChanges, formState, updateField, save, discard, syncSeries, updateSeriesLink, refreshEpisode } = useEpisodeSettings(projectId);
+    const { episode, seriesList, linkedSeries, seriesLocks, isLoading, isSaving, isSyncing, hasChanges, formState, updateField, save, discard, syncSeries, updateSeriesLink, refreshEpisode } = useEpisodeSettings(episodeId);
 
     const [activeTab, setActiveTab] = useState<SettingsTab>("general");
     const [isResetDialogOpen, setIsResetDialogOpen] = useState(false);
     const [isResetting, setIsResetting] = useState(false);
 
-    async function handleResetProject() {
+    async function handleResetEpisode() {
         setIsResetting(true);
         try {
-            const res = await fetch(`/api/episodes/${projectId}/reset`, { method: "POST" });
-            if (!res.ok) throw new Error("Failed to reset project");
+            const res = await fetch(`/api/episodes/${episodeId}/reset`, { method: "POST" });
+            if (!res.ok) throw new Error("Failed to reset episode");
             toast.success("剧集已清空");
             setIsResetDialogOpen(false);
             router.refresh();
@@ -66,16 +66,16 @@ export default function SettingsPage({ params }: SettingsPageProps) {
     }
 
     const navItems = NAV_ITEMS.filter((item) => {
-        if (item.id === "assets" && !project?.seriesId) return false;
+        if (item.id === "assets" && !episode?.seriesId) return false;
         return true;
     });
 
     return (
         <div className="h-screen w-full bg-background flex flex-col overflow-hidden">
             <EpisodeHeader
-                projectId={projectId}
-                projectName={project?.name}
-                seriesId={project?.seriesId || undefined}
+                episodeId={episodeId}
+                episodeName={episode?.name}
+                seriesId={episode?.seriesId || undefined}
                 seriesName={linkedSeries?.name}
             />
 
@@ -132,7 +132,7 @@ export default function SettingsPage({ params }: SettingsPageProps) {
                             <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-300">
                                 {activeTab === "general" && (
                                     <GeneralTab
-                                        project={project}
+                                        episode={episode}
                                         seriesList={seriesList}
                                         updateSeriesLink={updateSeriesLink}
                                         syncSeries={syncSeries}
@@ -155,15 +155,15 @@ export default function SettingsPage({ params }: SettingsPageProps) {
                                         formState={formState}
                                         seriesLocks={seriesLocks}
                                         updateField={updateField}
-                                        project={project}
+                                        episode={episode}
                                     />
                                 )}
 
-                                {activeTab === "assets" && project && project.seriesId && (
+                                {activeTab === "assets" && episode && episode.seriesId && (
                                     <AssetsTab
-                                        project={project}
+                                        episode={episode}
                                         seriesList={seriesList}
-                                        refreshProject={refreshEpisode}
+                                        refreshEpisode={refreshEpisode}
                                     />
                                 )}
 
@@ -195,7 +195,7 @@ export default function SettingsPage({ params }: SettingsPageProps) {
             <ConfirmDialog
                 open={isResetDialogOpen}
                 onClose={() => setIsResetDialogOpen(false)}
-                onConfirm={handleResetProject}
+                onConfirm={handleResetEpisode}
                 title="确认清空剧集？"
                 message="此操作将永久删除该剧集的所有分镜、生成图片、音效和视频数据。此操作无法撤销。"
                 confirmText="确认清空"

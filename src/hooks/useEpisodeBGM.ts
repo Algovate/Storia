@@ -47,7 +47,7 @@ export function useEpisodeBGM({
             const data = await res.json();
             setBgmConfig(data.bgmConfig);
             setAudioUrl(data.audioUrl);
-            setEpisodeStyle(data.projectStyle); // Assuming backend might still send projectStyle or changed
+            setEpisodeStyle(data.episodeStyle); // Assuming backend might still send episodeStyle or changed
 
             // Determine status
             if (data.generationStatus === 'PENDING' || data.generationStatus === 'RUNNING') {

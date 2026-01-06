@@ -49,7 +49,7 @@ interface SeriesSyncMetadata {
 
 /**
  * Handle Series Sync Task
- * Synchronizes series-level characters, locations, and baseline settings into a project
+ * Synchronizes series-level characters, locations, and baseline settings into a episode
  */
 export async function handleSeriesSyncTask(task: AsyncTask) {
     if (task.status !== "PENDING" && task.status !== "RUNNING") return null;

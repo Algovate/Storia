@@ -5,7 +5,7 @@ import { Film, Palette, Lock } from "lucide-react";
 import type { Episode } from "@/types/episode";
 
 interface ModelSelectorsProps {
-    project: Episode | null;
+    episode: Episode | null;
     onVideoModelChange: (model: string) => Promise<void>;
     onImageModelChange: (model: string) => Promise<void>;
 }
@@ -38,7 +38,7 @@ const IMAGE_MODELS = [
 ];
 
 export function ModelSelectors({
-    project,
+    episode,
     onVideoModelChange,
     onImageModelChange,
 }: ModelSelectorsProps) {
@@ -47,17 +47,17 @@ export function ModelSelectors({
     const [openDropdown, setOpenDropdown] = useState<'video' | 'image' | null>(null);
 
     // Parse production locks from series
-    const productionLocks = project?.series?.productionLocks
-        ? (typeof project.series.productionLocks === "string"
-            ? JSON.parse(project.series.productionLocks)
-            : project.series.productionLocks) as ProductionLocks
+    const productionLocks = episode?.series?.productionLocks
+        ? (typeof episode.series.productionLocks === "string"
+            ? JSON.parse(episode.series.productionLocks)
+            : episode.series.productionLocks) as ProductionLocks
         : null;
 
     const isVideoLocked = !!productionLocks?.videoModel;
     const isImageLocked = !!productionLocks?.imageGenModel;
 
-    const currentVideoModel = project?.videoModel || "volcengine-seedance";
-    const currentImageModel = project?.imageGenModel || "doubao";
+    const currentVideoModel = episode?.videoModel || "volcengine-seedance";
+    const currentImageModel = episode?.imageGenModel || "doubao";
 
     const selectedVideoLabel = VIDEO_MODELS.find(m => m.value === currentVideoModel)?.label || currentVideoModel;
     const selectedImageLabel = IMAGE_MODELS.find(m => m.value === currentImageModel)?.label || currentImageModel;

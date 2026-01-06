@@ -117,13 +117,13 @@ export async function generateFromSoundDesignSpec(
     }
 
     const suno = new SunoAdapter(apiKey);
-    const projectStyle = extractEpisodeAudioStyle(panel.episode as Episode);
+    const episodeStyle = extractEpisodeAudioStyle(panel.episode as Episode);
     const sceneMood = panel.scene?.mood || null;
     const tasks: GenerationTask[] = [];
 
     // Generate BGM if needed
     if (spec.bgm && spec.bgm.action === 'start' && !spec.bgm.trackId) {
-        const prompt = buildBGMPrompt(spec.bgm, projectStyle, sceneMood);
+        const prompt = buildBGMPrompt(spec.bgm, episodeStyle, sceneMood);
         const bgmTasks = await generateAudioAndCreateTasks(
             suno,
             panel,
@@ -133,7 +133,7 @@ export async function generateFromSoundDesignSpec(
                 prompt,
                 mood: spec.bgm.mood,
                 bpmRange: spec.bgm.bpmRange,
-                projectStyle,
+                episodeStyle,
                 sceneMood,
             }
         );
@@ -149,7 +149,7 @@ export async function generateFromSoundDesignSpec(
             if (sfx.trackId || (!sfx.type && !sfx.description)) continue;
 
             const trigger: SoundEffectTrigger = sfx;
-            const prompt = buildSFXPrompt(trigger, projectStyle);
+            const prompt = buildSFXPrompt(trigger, episodeStyle);
             const sfxTasks = await generateAudioAndCreateTasks(
                 suno,
                 panel,
@@ -160,7 +160,7 @@ export async function generateFromSoundDesignSpec(
                     type: trigger.type,
                     intensity: trigger.intensity,
                     triggerTime: trigger.triggerTime,
-                    projectStyle,
+                    episodeStyle,
                 }
             );
             tasks.push(...sfxTasks);

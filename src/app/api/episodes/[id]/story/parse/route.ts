@@ -23,22 +23,22 @@ export async function POST(
         const body = await request.json();
         const { rawText } = parseStorySchema.parse(body);
 
-        const project = await prisma.episode.findUnique({
+        const episode = await prisma.episode.findUnique({
             where: { id: episodeId },
         });
 
-        if (!project) {
+        if (!episode) {
             return notFoundResponse("Episode");
         }
 
-        // Determine parameters from project settings
-        const narrationPreference = (project.narrationPreference === "auto" ||
-            project.narrationPreference === "low" ||
-            project.narrationPreference === "none")
-            ? project.narrationPreference as "auto" | "low" | "none"
+        // Determine parameters from episode settings
+        const narrationPreference = (episode.narrationPreference === "auto" ||
+            episode.narrationPreference === "low" ||
+            episode.narrationPreference === "none")
+            ? episode.narrationPreference as "auto" | "low" | "none"
             : "auto";
 
-        const targetDuration = project.targetDuration || 180;
+        const targetDuration = episode.targetDuration || 180;
 
         // Create Async Task
         const task = await prisma.asyncTask.create({

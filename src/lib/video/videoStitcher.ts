@@ -2,7 +2,7 @@ import path from "path";
 import fs from "fs";
 import ffmpeg, { FfmpegCommand } from "fluent-ffmpeg";
 import { PanelData, EpisodeBGMConfig } from "@/types/episode";
-import { generateMixedAudioTrack, ProjectBGMOptions } from "@/lib/audio/audioMixer";
+import { generateMixedAudioTrack, EpisodeBGMOptions } from "@/lib/audio/audioMixer";
 import prisma from "@/lib/db";
 import {
     prepareVideoInputs,
@@ -34,18 +34,18 @@ const AUDIO_CODEC_OPTIONS = [
 // ============================================================================
 
 /**
- * Fetch project BGM configuration from database
+ * Fetch episode BGM configuration from database
  */
-async function fetchEpisodeBGMConfig(projectId: string): Promise<ProjectBGMOptions | undefined> {
-    const project = await prisma.episode.findUnique({
-        where: { id: projectId },
+async function fetchEpisodeBGMConfig(episodeId: string): Promise<EpisodeBGMOptions | undefined> {
+    const episode = await prisma.episode.findUnique({
+        where: { id: episodeId },
         select: { bgmConfig: true },
     });
 
-    if (!project?.bgmConfig) return undefined;
+    if (!episode?.bgmConfig) return undefined;
 
     try {
-        const bgmConfig = JSON.parse(project.bgmConfig) as EpisodeBGMConfig;
+        const bgmConfig = JSON.parse(episode.bgmConfig) as EpisodeBGMConfig;
 
         if (!bgmConfig.enabled || !bgmConfig.trackId) return undefined;
 
@@ -64,7 +64,7 @@ async function fetchEpisodeBGMConfig(projectId: string): Promise<ProjectBGMOptio
             };
         }
 
-        console.warn(`[Stitch] Project BGM trackId ${bgmConfig.trackId} not found or not ready`);
+        console.warn(`[Stitch] Episode BGM trackId ${bgmConfig.trackId} not found or not ready`);
         return undefined;
     } catch (parseErr) {
         console.warn('[Stitch] Failed to parse bgmConfig:', parseErr);
@@ -311,14 +311,14 @@ function executeFfmpegCommand(
  * Stitch multiple videos into one with complex audio mixing (Speech + BGM + SFX)
  * @param videoUrls List of panel video URLs
  * @param outputPath Destination file path
- * @param projectId Optional project ID for BGM/SFX mixing
+ * @param episodeId Optional episode ID for BGM/SFX mixing
  * @param panels Optional panel data for audio timing
  * @param onProgress Optional progress callback (0-100)
  */
 export async function stitchVideo(
     videoUrls: string[],
     outputPath: string,
-    projectId?: string,
+    episodeId?: string,
     panels?: PanelData[],
     onProgress?: (progress: number) => void
 ): Promise<{ downloadedVideos: Array<{ panelId: string; localPath: string }> }> {
@@ -332,16 +332,16 @@ export async function stitchVideo(
 
     // 1. Prepare video input files
     const { validInputs, tempFiles, downloadedVideos: prepDownloaded } =
-        await prepareVideoInputs(videoUrls, projectId, panels, workDir);
+        await prepareVideoInputs(videoUrls, episodeId, panels, workDir);
 
     downloadedVideos.push(...prepDownloaded);
 
-    // 2. Generate Mixed Audio Track (if project context exists)
+    // 2. Generate Mixed Audio Track (if episode context exists)
     let mixedAudioPath: string | null = null;
-    if (projectId && panels) {
+    if (episodeId && panels) {
         try {
-            const projectBGM = await fetchEpisodeBGMConfig(projectId);
-            mixedAudioPath = await generateMixedAudioTrack(panels, projectId, workDir, projectBGM);
+            const episodeBGM = await fetchEpisodeBGMConfig(episodeId);
+            mixedAudioPath = await generateMixedAudioTrack(panels, episodeId, workDir, episodeBGM);
         } catch (e) {
             console.error("[Stitch] Global mixing failed, falling back to concat:", e);
         }

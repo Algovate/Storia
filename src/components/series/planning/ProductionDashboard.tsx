@@ -152,12 +152,11 @@ export function ProductionDashboard({ seriesId }: ProductionDashboardProps) {
                         onComplete={handleProductionComplete}
                     />
 
-                    {/* Collection Export - Only show if we have videos */}
-                    {episodesWithVideo > 0 && (
-                        <div className="pt-6 border-t">
-                            <CollectionExportPanel seriesId={seriesId} episodes={exportableEpisodes} />
-                        </div>
-                    )}
+
+                    {/* Collection Export - Always show */}
+                    <div className="pt-6 border-t">
+                        <CollectionExportPanel seriesId={seriesId} episodes={exportableEpisodes} />
+                    </div>
                 </div>
 
                 {/* Quality & Insights Column (1/3) */}

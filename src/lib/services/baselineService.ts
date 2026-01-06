@@ -24,7 +24,7 @@ export interface QAChecks {
     };
 }
 
-// Effective baseline combining project + series values
+// Effective baseline combining episode + series values
 export interface EffectiveBaseline {
     // Visual
     stylePreset: string | null;
@@ -67,43 +67,43 @@ function parseJson<T>(raw: string | null | undefined): T | null {
 
 export class BaselineService {
     /**
-     * Get effective baseline for a project by merging project values with series defaults.
-     * Priority: project value > series value > null
+     * Get effective baseline for a episode by merging episode values with series defaults.
+     * Priority: episode value > series value > null
      */
-    static async getEffectiveBaseline(projectId: string): Promise<EffectiveBaseline | null> {
-        const project = await prisma.episode.findUnique({
-            where: { id: projectId },
+    static async getEffectiveBaseline(episodeId: string): Promise<EffectiveBaseline | null> {
+        const episode = await prisma.episode.findUnique({
+            where: { id: episodeId },
             include: { series: true },
         });
 
-        if (!project) return null;
+        if (!episode) return null;
 
-        const series = project.series;
+        const series = episode.series;
 
-        // Helper: use project value if non-null, otherwise series value
-        const pick = <T>(projectVal: T | null | undefined, seriesVal: T | null | undefined): T | null => {
-            return projectVal ?? seriesVal ?? null;
+        // Helper: use episode value if non-null, otherwise series value
+        const pick = <T>(episodeVal: T | null | undefined, seriesVal: T | null | undefined): T | null => {
+            return episodeVal ?? seriesVal ?? null;
         };
 
         return {
             // Visual
-            stylePreset: pick(project.stylePreset, series?.stylePreset),
-            styleDetail: pick(project.styleDetail, series?.styleDetail),
-            globalNegativePrompt: pick(project.globalNegativePrompt, series?.globalNegativePrompt),
+            stylePreset: pick(episode.stylePreset, series?.stylePreset),
+            styleDetail: pick(episode.styleDetail, series?.styleDetail),
+            globalNegativePrompt: pick(episode.globalNegativePrompt, series?.globalNegativePrompt),
             colorPalette: parseJson(series?.colorPalette),
             lightingStyle: series?.lightingStyle ?? null,
             textureStyle: series?.textureStyle ?? null,
 
             // Audio
-            narratorVoiceConfig: parseJson(pick(project.narratorVoiceConfig, series?.narratorVoiceConfig)),
-            ttsModel: pick(project.ttsModel, series?.ttsModel),
+            narratorVoiceConfig: parseJson(pick(episode.narratorVoiceConfig, series?.narratorVoiceConfig)),
+            ttsModel: pick(episode.ttsModel, series?.ttsModel),
             dialogueRules: parseJson(series?.dialogueRules),
 
             // Production
-            imageGenModel: pick(project.imageGenModel, series?.imageGenModel),
-            videoModel: pick(project.videoModel, series?.videoModel),
-            imageResolution: pick(project.imageResolution, series?.imageResolution),
-            highFidelityMode: project.highFidelityMode || (series?.highFidelityMode ?? false),
+            imageGenModel: pick(episode.imageGenModel, series?.imageGenModel),
+            videoModel: pick(episode.videoModel, series?.videoModel),
+            imageResolution: pick(episode.imageResolution, series?.imageResolution),
+            highFidelityMode: episode.highFidelityMode || (series?.highFidelityMode ?? false),
 
             // Content
             propsConfig: parseJson(series?.propsConfig),

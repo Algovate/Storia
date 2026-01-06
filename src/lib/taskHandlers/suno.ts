@@ -262,7 +262,7 @@ export async function handleSunoTaskPoll(
                 },
             });
 
-            // If completed, download audio and update soundDesignSpec (or project-level task)
+            // If completed, download audio and update soundDesignSpec (or episode-level task)
             if (newStatus === "SUCCEEDED" && resultUrl) {
                 resultUrl = await handleSunoSuccess(
                     suno,

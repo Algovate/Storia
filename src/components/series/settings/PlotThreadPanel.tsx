@@ -17,10 +17,10 @@ export interface PlotThread {
 
 export interface PlotThreadEpisode {
     id: string;
-    projectId: string;
+    episodeId: string;
     touchType: string;
     significance?: string | null;
-    project?: { id: string; name: string; episodeNumber?: number | null } | null;
+    episode?: { id: string; name: string; episodeNumber?: number | null } | null;
 }
 
 interface PlotThreadPanelProps {
@@ -262,7 +262,7 @@ export function PlotThreadPanel({
                                                                 className="flex items-center justify-between text-xs py-1 px-2 rounded bg-muted/50"
                                                             >
                                                                 <span>
-                                                                    E{ep.project?.episodeNumber ?? "?"}: {ep.project?.name || "Unknown"}
+                                                                    E{ep.episode?.episodeNumber ?? "?"}: {ep.episode?.name || "Unknown"}
                                                                 </span>
                                                                 <span className="text-muted-foreground">
                                                                     {ep.touchType === "setup" && "埋设"}

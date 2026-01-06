@@ -35,7 +35,7 @@ export async function GET(
 
         // Enrich with episode info
         const episodeIds = [...new Set(snapshots.map(s => s.episodeId))];
-        const projects = await prisma.episode.findMany({
+        const episodes = await prisma.episode.findMany({
             where: { id: { in: episodeIds } },
             select: {
                 id: true,
@@ -44,14 +44,14 @@ export async function GET(
                 seasonNumber: true,
             },
         });
-        const projectMap = new Map(projects.map(p => [p.id, p]));
+        const episodeMap = new Map(episodes.map(p => [p.id, p]));
 
         const enrichedSnapshots = snapshots.map(snap => ({
             ...snap,
             // Parse JSON fields
             knowledgeState: snap.knowledgeState ? JSON.parse(snap.knowledgeState) : null,
             relationships: snap.relationships ? JSON.parse(snap.relationships) : null,
-            project: projectMap.get(snap.episodeId) || null, // Keeping key 'project' for API compatibility
+            episode: episodeMap.get(snap.episodeId) || null, // Keeping key 'episode' for API compatibility
         }));
 
         return successResponse({

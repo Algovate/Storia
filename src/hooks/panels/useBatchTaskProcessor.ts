@@ -55,7 +55,7 @@ export interface UseBatchTaskProcessorProps {
  * 
  * @example
  * ```typescript
- * const { processTasks } = useBatchTaskProcessor({ projectId });
+ * const { processTasks } = useBatchTaskProcessor({ episodeId });
  * 
  * const results = await processTasks(data.tasks, {
  *   onProgress: (current, total) => setProgress({ current, total }),

@@ -8,7 +8,7 @@ import {
     createVideoZip,
     createCapCutZip,
     cleanupOldExports,
-    sanitizeProjectName,
+    sanitizeEpisodeName,
     generateWebtoonHtml,
 } from "@/lib/exportUtils";
 import { emitTaskUpdate, emitTaskComplete } from "@/lib/socket";
@@ -125,7 +125,7 @@ export async function handleExportTask(task: AsyncTask) {
             .map((p: { imageUrl?: string | null }) => p.imageUrl || null)
             .filter(Boolean) as string[];
 
-        const safeEpisodeName = sanitizeProjectName(episode.name);
+        const safeEpisodeName = sanitizeEpisodeName(episode.name);
         let exportUrl: string;
         let filename: string;
 

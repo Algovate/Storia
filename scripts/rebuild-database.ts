@@ -84,7 +84,7 @@ async function main() {
     console.log("=".repeat(50));
     console.log("\nYou can now:");
     console.log("  - Start the application");
-    console.log("  - Create new projects");
+    console.log("  - Create new episodes");
     console.log("  - Run 'npm run db:studio' to view the database");
 }
 

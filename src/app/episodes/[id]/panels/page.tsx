@@ -34,11 +34,11 @@ interface PanelsPageProps {
 }
 
 export default function PanelsPage({ params }: PanelsPageProps) {
-    const { id: projectId } = use(params);
+    const { id: episodeId } = use(params);
 
     // Core state
     const [isLoading, setIsLoading] = useState(true);
-    const [project, setProject] = useState<Episode | null>(null);
+    const [episode, setEpisode] = useState<Episode | null>(null);
     const [panels, setPanels] = useState<Panel[]>([]);
     const [originalPanels, setOriginalPanels] = useState<Panel[]>([]);
     const [selectedPanelIndex, setSelectedPanelIndex] = useState(0);
@@ -67,7 +67,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
         handleReorderPanels,
         handleInsertPanelFromImage,
     } = usePanelEditor({
-        projectId,
+        episodeId,
         panels,
         setPanels,
         originalPanels,
@@ -75,7 +75,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
         selectedPanel,
         selectedPanelIndex,
         setSelectedPanelIndex,
-        setProject: setProject as unknown as React.Dispatch<unknown>,
+        setEpisode: setEpisode as unknown as React.Dispatch<unknown>,
         toast,
     });
 
@@ -92,11 +92,11 @@ export default function PanelsPage({ params }: PanelsPageProps) {
         handleGenerateAudio,
         handleRetryRejectedPanels,
     } = usePanelGeneration({
-        projectId,
+        episodeId,
         panels,
         setPanels,
         setOriginalPanels,
-        setProject: setProject as unknown as React.Dispatch<unknown>,
+        setEpisode: setEpisode as unknown as React.Dispatch<unknown>,
         selectedPanel,
         toast,
         setTaskLastUpdate,
@@ -122,18 +122,18 @@ export default function PanelsPage({ params }: PanelsPageProps) {
         handleApplyVideoConfigs,
         handleAnalysisComplete,
     } = useVideoConfig({
-        episodeId: projectId,
-        episode: project,
+        episodeId: episodeId,
+        episode: episode,
         panels,
         setPanels,
         setOriginalPanels,
-        setEpisode: setProject as unknown as React.Dispatch<unknown>,
+        setEpisode: setEpisode as unknown as React.Dispatch<unknown>,
         selectedPanel,
         toast,
         setTaskLastUpdate,
     });
 
-    const skipConsistencyCheck = project?.skipConsistencyCheck ?? true;
+    const skipConsistencyCheck = episode?.skipConsistencyCheck ?? true;
 
     const {
         selectedPanelIds,
@@ -146,12 +146,12 @@ export default function PanelsPage({ params }: PanelsPageProps) {
         handleBatchGenerate,
         handleTaskUpdate: onBatchTaskUpdate, // For WebSocket-based task completion
     } = useBatchOperations({
-        episodeId: projectId,
-        episode: project,
+        episodeId: episodeId,
+        episode: episode,
         skipConsistencyCheck,
         panels,
         setPanels,
-        setProject: setProject as unknown as React.Dispatch<unknown>,
+        setEpisode: setEpisode as unknown as React.Dispatch<unknown>,
         videoConfigs,
         setIsGenerating,
         setCurrentGeneratingPanelOrder,
@@ -163,7 +163,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
         isExporting,
         handleExport,
     } = usePanelExport({
-        projectId,
+        episodeId,
         panels,
         toast,
         setTaskLastUpdate,
@@ -183,7 +183,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
     const recommendedTotalDuration = videoConfigsResult.length > 0
         ? videoConfigsResult.reduce((sum, config) => sum + config.duration, 0)
         : null;
-    const targetDuration = project?.targetDuration ?? null;
+    const targetDuration = episode?.targetDuration ?? null;
 
     // State for media playback
     const [isVideoPlaying, setIsVideoPlaying] = useState(false);
@@ -208,16 +208,16 @@ export default function PanelsPage({ params }: PanelsPageProps) {
         };
     }, []);
 
-    // Fetch project data
+    // Fetch episode data
     useEffect(() => {
-        if (!projectId) return;
+        if (!episodeId) return;
 
-        async function fetchProject() {
+        async function fetchEpisode() {
             try {
-                const res = await fetch(`/api/episodes/${projectId}`);
-                if (!res.ok) throw new Error("Failed to fetch project");
+                const res = await fetch(`/api/episodes/${episodeId}`);
+                if (!res.ok) throw new Error("Failed to fetch episode");
                 const data = await res.json();
-                setProject(data);
+                setEpisode(data);
                 const fetchedPanels = data.panels || [];
                 setPanels(fetchedPanels);
                 setOriginalPanels(JSON.parse(JSON.stringify(fetchedPanels)));
@@ -230,9 +230,9 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                 setIsLoading(false);
             }
         }
-        fetchProject();
+        fetchEpisode();
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [projectId]);
+    }, [episodeId]);
 
     const panelsRef = useRef(panels);
     useEffect(() => {
@@ -241,58 +241,58 @@ export default function PanelsPage({ params }: PanelsPageProps) {
 
     const handleTargetDurationChange = useCallback(async (value: number) => {
         try {
-            const res = await fetch(`/api/episodes/${projectId}`, {
+            const res = await fetch(`/api/episodes/${episodeId}`, {
                 method: "PATCH",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ targetDuration: value }),
             });
             if (!res.ok) throw new Error("Failed to update target duration");
             const updated = await res.json();
-            setProject(updated);
+            setEpisode(updated);
             toastRef.current.success("目标时长已更新");
         } catch (error) {
             console.error("Failed to update target duration:", error);
             toastRef.current.error("目标时长更新失败");
             throw error;
         }
-    }, [projectId]);
+    }, [episodeId]);
 
     // Model change handlers
     const handleVideoModelChange = useCallback(async (model: string) => {
         try {
-            const res = await fetch(`/api/episodes/${projectId}`, {
+            const res = await fetch(`/api/episodes/${episodeId}`, {
                 method: "PATCH",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ videoModel: model }),
             });
             if (!res.ok) throw new Error("Failed to update video model");
             const updated = await res.json();
-            setProject(updated);
+            setEpisode(updated);
             toastRef.current.success(`视频模型已切换至: ${model}`);
         } catch (error) {
             console.error("Failed to update video model:", error);
             toastRef.current.error("视频模型更新失败");
             throw error;
         }
-    }, [projectId]);
+    }, [episodeId]);
 
     const handleImageModelChange = useCallback(async (model: string) => {
         try {
-            const res = await fetch(`/api/episodes/${projectId}`, {
+            const res = await fetch(`/api/episodes/${episodeId}`, {
                 method: "PATCH",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ imageGenModel: model }),
             });
             if (!res.ok) throw new Error("Failed to update image model");
             const updated = await res.json();
-            setProject(updated);
+            setEpisode(updated);
             toastRef.current.success(`图像模型已切换至: ${model}`);
         } catch (error) {
             console.error("Failed to update image model:", error);
             toastRef.current.error("图像模型更新失败");
             throw error;
         }
-    }, [projectId]);
+    }, [episodeId]);
 
     // Track task progress for long-running tasks (like video chains)
     const [taskProgressMap, setTaskProgressMap] = useState<Record<string, number>>({});
@@ -350,7 +350,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
 
     // Initialize WebSocket connection
     const { isConnected: isSocketConnected } = useSocket({
-        episodeId: projectId,
+        episodeId: episodeId,
         onPanelUpdate: handlePanelUpdate,
         onTaskUpdate: handleTaskUpdate,
         onBatchProgress: handleBatchProgress,
@@ -373,7 +373,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
         // Poll for updates as fallback
         pollingIntervalRef.current = setInterval(async () => {
             try {
-                const response = await fetch(`/api/episodes/${projectId}?timestamp=${Date.now()}`);
+                const response = await fetch(`/api/episodes/${episodeId}?timestamp=${Date.now()}`);
                 if (response.ok) {
                     const data = await response.json();
                     const newPanels = data.panels || [];
@@ -390,7 +390,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                     }
 
                     setPanels(newPanels);
-                    setProject(data);
+                    setEpisode(data);
                     setOriginalPanels(JSON.parse(JSON.stringify(newPanels)));
 
                     if (!generatingPanel) {
@@ -408,7 +408,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                     }
                 }
             } catch (err) {
-                console.error("Failed to poll project:", err);
+                console.error("Failed to poll episode:", err);
             }
         }, 2000);
 
@@ -419,7 +419,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
             }
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [isGenerating, projectId, isSocketConnected]);
+    }, [isGenerating, episodeId, isSocketConnected]);
 
 
 
@@ -466,17 +466,17 @@ export default function PanelsPage({ params }: PanelsPageProps) {
     return (
         <div className="h-screen w-full bg-background flex flex-col overflow-hidden">
             <EpisodeHeader
-                projectId={projectId}
-                projectName={project?.name}
-                seriesId={project?.series?.id}
-                seriesName={project?.series?.name}
+                episodeId={episodeId}
+                episodeName={episode?.name}
+                seriesId={episode?.series?.id}
+                seriesName={episode?.series?.name}
             />
 
             <div className="flex flex-1 overflow-hidden min-h-0">
                 <main className="flex-1 flex flex-col h-full min-h-0 overflow-hidden">
                     {/* Page header (Redesigned Toolbar) */}
                     <TopToolbar
-                        project={project}
+                        episode={episode}
                         panels={panels}
                         generatedCount={generatedCount}
                         panelsWithAudio={panelsWithAudio}
@@ -513,7 +513,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                         onDeleteSelected={async () => {
                             if (!confirm(`确定要删除 ${selectedPanelIds.size} 个分镜吗？此操作无法撤销。`)) return;
                             try {
-                                const res = await fetch(`/api/episodes/${projectId}/panels/batch-delete`, {
+                                const res = await fetch(`/api/episodes/${episodeId}/panels/batch-delete`, {
                                     method: "POST",
                                     headers: { "Content-Type": "application/json" },
                                     body: JSON.stringify({ panelIds: Array.from(selectedPanelIds) }),
@@ -528,11 +528,11 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                             }
                             toastRef.current.success(`已删除 ${selectedPanelIds.size} 个分镜`);
                             setSelectedPanelIds(new Set());
-                            const projectRes = await fetch(`/api/episodes/${projectId}`);
-                            if (projectRes.ok) {
-                                const projectData = await projectRes.json();
-                                setProject(projectData);
-                                const updatedPanels = projectData.panels || [];
+                            const episodeRes = await fetch(`/api/episodes/${episodeId}`);
+                            if (episodeRes.ok) {
+                                const episodeData = await episodeRes.json();
+                                setEpisode(episodeData);
+                                const updatedPanels = episodeData.panels || [];
                                 setPanels(updatedPanels);
                                 setOriginalPanels(JSON.parse(JSON.stringify(updatedPanels)));
                             }
@@ -553,7 +553,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                 <p className="text-sm text-muted-foreground mb-6">
                                     请先在故事页面解析故事以生成分镜内容
                                 </p>
-                                <Link href={`/episodes/${projectId}/story`}>
+                                <Link href={`/episodes/${episodeId}/story`}>
                                     <Button>前往剧本编排</Button>
                                 </Link>
                             </div>
@@ -572,14 +572,14 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                         panel={selectedPanel}
                                         panelIndex={selectedPanelIndex}
                                         totalPanels={panels.length}
-                                        aspectRatio={project?.aspectRatio}
+                                        aspectRatio={episode?.aspectRatio}
                                         previewImageUrl={previewImageUrl}
                                         isGenerating={isGenerating}
                                         regeneratingPanel={regeneratingPanel}
                                         isVideoPlaying={isVideoPlaying}
                                         generatingAudioPanel={generatingAudioPanel}
                                         generatingVideoPanel={generatingVideoPanel}
-                                        selectedGenerationModel={project?.videoModel || 'volcengine-seedance'}
+                                        selectedGenerationModel={episode?.videoModel || 'volcengine-seedance'}
                                         onPrevPanel={() => {
                                             if (selectedPanelIndex > 0) {
                                                 setSelectedPanelIndex(Math.max(0, selectedPanelIndex - 1));
@@ -621,8 +621,8 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                         onReorder={handleReorderPanels}
                                         isBatchMode={isBatchMode}
                                         selectedPanelIds={selectedPanelIds}
-                                        audioDirectorPlan={project?.audioDirectorPlan}
-                                        videoModel={project?.videoModel || 'volcengine-seedance'}
+                                        audioDirectorPlan={episode?.audioDirectorPlan}
+                                        videoModel={episode?.videoModel || 'volcengine-seedance'}
                                         onToggleSelect={(panelId: string) => {
                                             setSelectedPanelIds((prev) => {
                                                 const newSet = new Set(prev);
@@ -644,8 +644,8 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                     {selectedPanel && (
                                         <PanelDetailTabs
                                             panel={selectedPanel}
-                                            videoModel={project?.videoModel}
-                                            characters={project?.characters || []}
+                                            videoModel={episode?.videoModel}
+                                            characters={episode?.characters || []}
                                             onPanelChange={handlePanelChange}
                                             onSavePanel={handleSavePanel}
                                             hasUnsavedChanges={hasUnsavedChanges(selectedPanel.id)}
@@ -690,7 +690,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
 
                     {/* Task Queue */}
                     <TaskQueuePanel
-                        projectId={projectId}
+                        episodeId={episodeId}
                         lastUpdate={taskLastUpdate}
                         placement="floating"
                         id="task-queue"
@@ -702,7 +702,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
 
                             // Refetch panels when a task completes
                             if (task.panel) {
-                                fetch(`/api/episodes/${projectId}`)
+                                fetch(`/api/episodes/${episodeId}`)
                                     .then(res => res.json())
                                     .then(data => {
                                         if (data.panels) setPanels(data.panels);
@@ -728,17 +728,17 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                         onClose={() => setShowVideoConfigDialog(false)}
                         panels={panels}
                         configs={videoConfigsResult}
-                        targetDuration={project?.targetDuration ?? null}
+                        targetDuration={episode?.targetDuration ?? null}
                         onApply={handleApplyVideoConfigs}
                         isApplying={isApplyingVideoConfigs}
-                        projectId={projectId}
-                        audioDirectorPlan={project?.audioDirectorPlan}
+                        episodeId={episodeId}
+                        audioDirectorPlan={episode?.audioDirectorPlan}
                     />
                     <PlanDrawer
                         isOpen={isPlanDrawerOpen}
                         onClose={() => setIsPlanDrawerOpen(false)}
-                        projectId={projectId}
-                        project={project}
+                        episodeId={episodeId}
+                        episode={episode}
                         panels={panels}
                         currentTotalDuration={currentTotalDuration}
                         targetDuration={targetDuration}

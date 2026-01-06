@@ -22,13 +22,13 @@ export async function POST(
 
         const trimmedName = characterName.trim();
 
-        // Fetch project and story text
-        const project = await prisma.episode.findUnique({
+        // Fetch episode and story text
+        const episode = await prisma.episode.findUnique({
             where: { id: episodeId },
             include: { story: true },
         });
 
-        if (!project) {
+        if (!episode) {
             return notFoundResponse("Episode");
         }
 
@@ -46,10 +46,10 @@ export async function POST(
         };
 
         // If story exists, use AI to extract character details
-        if (project.story?.rawText) {
+        if (episode.story?.rawText) {
             try {
                 console.log(`[Character Create] Analyzing character "${trimmedName}" from story...`);
-                const extracted = await analyzeCharacter(project.story.rawText, trimmedName);
+                const extracted = await analyzeCharacter(episode.story.rawText, trimmedName);
                 characterData = {
                     name: extracted.name || trimmedName,
                     description: extracted.description || "",

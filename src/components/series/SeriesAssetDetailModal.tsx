@@ -6,7 +6,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { SeriesCharacterEditForm } from "@/components/series/settings/SeriesCharacterEditForm";
 import { SeriesLocationEditForm } from "@/components/series/settings/SeriesLocationEditForm";
-import type { SeriesCharacter, SeriesLocation } from "@/types/project";
+import type { SeriesCharacter, SeriesLocation } from "@/types/episode";
 import { cn } from "@/lib/utils";
 
 interface AssetUsage {
@@ -14,8 +14,8 @@ interface AssetUsage {
     characterName?: string;
     sceneId?: string;
     sceneName?: string;
-    projectId: string;
-    projectName: string;
+    episodeId: string;
+    episodeName: string;
     episodeNumber: number | null;
 }
 
@@ -468,7 +468,7 @@ export function SeriesAssetDetailModal({
                                                     {usages.map((usage, idx) => (
                                                         <Link
                                                             key={idx}
-                                                            href={`/projects/${usage.projectId}/story`}
+                                                            href={`/episodes/${usage.episodeId}/story`}
                                                             className="flex items-center justify-between p-3 rounded-lg border bg-card hover:bg-muted/60 transition-colors"
                                                         >
                                                             <div className="flex items-center gap-3">
@@ -476,7 +476,7 @@ export function SeriesAssetDetailModal({
                                                                     E{usage.episodeNumber || "1"}
                                                                 </div>
                                                                 <div className="flex flex-col">
-                                                                    <span className="text-sm font-medium leading-tight">{usage.projectName}</span>
+                                                                    <span className="text-sm font-medium leading-tight">{usage.episodeName}</span>
                                                                     {(usage.characterName || usage.sceneName) && (
                                                                         <span className="text-[11px] text-muted-foreground">
                                                                             {usage.characterName || usage.sceneName}

@@ -82,6 +82,3 @@ export function useEpisode({ episodeId, onDataLoaded }: UseEpisodeOptions) {
         refreshEpisode,
     };
 }
-
-// Legacy export for backward compatibility
-export const useProject = useEpisode;

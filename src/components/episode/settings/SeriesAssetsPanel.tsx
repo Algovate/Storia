@@ -12,12 +12,12 @@ import { Users, MapPin, Search } from "lucide-react";
 import { Input } from "@/components/ui/Input";
 
 interface SeriesAssetsPanelProps {
-    project: Episode;
+    episode: Episode;
     series: Series; // The linked series
     onRefresh: (background?: boolean) => void;
 }
 
-export function SeriesAssetsPanel({ project, series, onRefresh }: SeriesAssetsPanelProps) {
+export function SeriesAssetsPanel({ episode, series, onRefresh }: SeriesAssetsPanelProps) {
     const toast = useToast();
     const [searchQuery, setSearchQuery] = useState("");
     const [promotingId, setPromotingId] = useState<string | null>(null);
@@ -28,28 +28,28 @@ export function SeriesAssetsPanel({ project, series, onRefresh }: SeriesAssetsPa
         direction?: "to-series" | "from-series";
     } | null>(null);
 
-    // Transform Project Characters to AssetDisplayItem
+    // Transform Episode Characters to AssetDisplayItem
     const characterAssets: AssetDisplayItem[] = useMemo(() => {
-        return (project.characters || []).map(c => ({
+        return (episode.characters || []).map(c => ({
             id: c.id,
             name: c.name,
             imageUrl: c.referenceImage?.imageUrl,
             thumbnailUrl: c.referenceImage?.thumbnailUrl,
             isLinked: !!c.seriesCharacterId,
             linkedSeriesAssetId: c.seriesCharacterId,
-            // We need to extend the Project types to include sync info if not already present
+            // We need to extend the Episode types to include sync info if not already present
             // currently casting as any for these fields based on LinkedAsset type observed previously
             lastSyncedAt: (c as any).lastSyncedAt,
             lastSyncDirection: (c as any).lastSyncDirection,
         }));
-    }, [project.characters]);
+    }, [episode.characters]);
 
-    // Transform Project Scenes to AssetDisplayItem
+    // Transform Episode Scenes to AssetDisplayItem
     const sceneAssets: AssetDisplayItem[] = useMemo(() => {
-        return (project.story?.scenes || []).map(s => {
+        return (episode.story?.scenes || []).map(s => {
             // Scene might not have a direct 'name' field in the type, check if we should use description or if type is incomplete
             // However, previous code accessed s.name. 
-            // If Scene definition in types/project.ts is strictly followed, it only has description.
+            // If Scene definition in types/episode.ts is strictly followed, it only has description.
             // But UnboundAssetsSection used s.name. Let's assume it exists on the runtime object or use description as fallback.
             // For now, casting to any for name to avoid build error if runtime object has it.
             // If purely strictly typed, we might need to use `scene.setting` or `scene.description`.
@@ -67,7 +67,7 @@ export function SeriesAssetsPanel({ project, series, onRefresh }: SeriesAssetsPa
                 lastSyncDirection: (s as any).lastSyncDirection,
             };
         });
-    }, [project.story?.scenes]);
+    }, [episode.story?.scenes]);
 
     // Filtering
     const filteredCharacters = useMemo(() =>
@@ -177,7 +177,7 @@ export function SeriesAssetsPanel({ project, series, onRefresh }: SeriesAssetsPa
                 <AssetCompareDialog
                     open={compareDialog.open}
                     onClose={() => setCompareDialog(null)}
-                    projectId={project.id}
+                    episodeId={episode.id}
                     assetType={compareDialog.type}
                     assetId={compareDialog.asset.id}
                     assetName={compareDialog.asset.name}

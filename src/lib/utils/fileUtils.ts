@@ -18,7 +18,7 @@ export async function downloadFile(url: string, destPath: string, headers?: Reco
 }
 
 /**
- * Downloads a remote project video to permanent local storage
+ * Downloads a remote episode video to permanent local storage
  * Returns the relative path for database storage (e.g. /video/generated/...)
  */
 export async function downloadEpisodeVideo(
@@ -129,9 +129,9 @@ export function cleanupOldExports(
 }
 
 /**
- * Get sanitized project name for file naming (ASCII only for cross-platform compatibility)
+ * Get sanitized episode name for file naming (ASCII only for cross-platform compatibility)
  */
-export function sanitizeProjectName(name: string): string {
+export function sanitizeEpisodeName(name: string): string {
     const sanitized = name
         .replace(/[^a-zA-Z0-9]/g, "_")
         .replace(/_+/g, "_")

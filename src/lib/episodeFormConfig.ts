@@ -1,5 +1,5 @@
 /**
- * Configuration constants for the new project form
+ * Configuration constants for the new episode form
  */
 
 export const DURATION_OPTIONS = [

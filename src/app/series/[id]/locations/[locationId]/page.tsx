@@ -6,7 +6,7 @@ import { useToast } from "@/components/ui";
 import { SeriesLocationDetail } from "@/components/series/settings/SeriesLocationDetail";
 import { SeriesLocationEditForm } from "@/components/series/settings/SeriesLocationEditForm";
 import { Loader2 } from "lucide-react";
-import type { SeriesLocation } from "@/types/project";
+import type { SeriesLocation } from "@/types/episode";
 
 interface PageProps {
     params: Promise<{

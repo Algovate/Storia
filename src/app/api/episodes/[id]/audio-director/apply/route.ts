@@ -14,7 +14,7 @@ export async function POST(
         await request.json().catch(() => ({}));
         const episodeId = await getEpisodeId(params);
 
-        const project = await prisma.episode.findUnique({
+        const episode = await prisma.episode.findUnique({
             where: { id: episodeId },
             select: {
                 audioDirectorPlan: true,
@@ -27,13 +27,13 @@ export async function POST(
             },
         });
 
-        if (!project?.audioDirectorPlan) {
+        if (!episode?.audioDirectorPlan) {
             return badRequestResponse("Audio director plan not found");
         }
 
         let plan: AudioDirectorPlan | null = null;
         try {
-            plan = JSON.parse(project.audioDirectorPlan) as AudioDirectorPlan;
+            plan = JSON.parse(episode.audioDirectorPlan) as AudioDirectorPlan;
         } catch {
             return badRequestResponse("Invalid audio director plan");
         }
@@ -49,7 +49,7 @@ export async function POST(
                 status: "PENDING",
                 metadata: JSON.stringify({
                     segments: plan.segments.length,
-                    panelCount: project.panels.length,
+                    panelCount: episode.panels.length,
                     lastProcessedIndex: 0,
                     updatedCount: 0,
                 }),

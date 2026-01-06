@@ -24,7 +24,7 @@ export async function GET(
             include: {
                 episodes: {
                     include: {
-                        // Include project basic info for display
+                        // Include episode basic info for display
                     },
                 },
             },
@@ -36,15 +36,15 @@ export async function GET(
 
         // Fetch episode info for linked episodes
         const episodeIds = plotThread.episodes.map(e => e.episodeId);
-        const projects = await prisma.episode.findMany({
+        const episodes = await prisma.episode.findMany({
             where: { id: { in: episodeIds } },
             select: { id: true, name: true, episodeNumber: true },
         });
-        const projectMap = new Map(projects.map(p => [p.id, p]));
+        const episodeMap = new Map(episodes.map(p => [p.id, p]));
 
         const enrichedEpisodes = plotThread.episodes.map(ep => ({
             ...ep,
-            project: projectMap.get(ep.episodeId) || null,
+            episode: episodeMap.get(ep.episodeId) || null,
         }));
 
         return successResponse({

@@ -11,7 +11,7 @@ const batchSyncSchema = z.object({
 
 /**
  * POST /api/episodes/[id]/characters/sync-batch
- * Batch sync project characters to/from series character templates
+ * Batch sync episode characters to/from series character templates
  */
 export async function POST(
     request: NextRequest,
@@ -19,16 +19,16 @@ export async function POST(
 ) {
     const { id: episodeId } = await params;
     try {
-        const project = await prisma.episode.findUnique({
+        const episode = await prisma.episode.findUnique({
             where: { id: episodeId },
             select: { id: true, seriesId: true },
         });
 
-        if (!project) {
+        if (!episode) {
             return errorResponse("项目未找到", 404);
         }
 
-        if (!project.seriesId) {
+        if (!episode.seriesId) {
             return errorResponse("项目未关联系列", 400);
         }
 

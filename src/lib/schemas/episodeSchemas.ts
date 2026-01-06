@@ -52,10 +52,3 @@ export const updateEpisodeSchema = z.object({
 });
 
 export type UpdateEpisodeInput = z.infer<typeof updateEpisodeSchema>;
-
-// Legacy exports for backward compatibility
-export const PROJECT_DEFAULTS = EPISODE_DEFAULTS;
-export const createProjectSchema = createEpisodeSchema;
-export const updateProjectSchema = updateEpisodeSchema;
-export type CreateProjectInput = CreateEpisodeInput;
-export type UpdateProjectInput = UpdateEpisodeInput;

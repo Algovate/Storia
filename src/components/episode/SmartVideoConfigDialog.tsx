@@ -22,7 +22,7 @@ interface SmartVideoConfigDialogProps {
     onApply: (selectedPanelIds: Set<string>) => Promise<void>;
     isApplying?: boolean;
     targetDuration?: number | null;
-    projectId?: string;
+    episodeId?: string;
     audioDirectorPlan?: AudioDirectorPlan | string | null;
 }
 
@@ -34,7 +34,7 @@ export function SmartVideoConfigDialog({
     onApply,
     isApplying = false,
     targetDuration = null,
-    projectId,
+    episodeId,
     audioDirectorPlan,
 }: SmartVideoConfigDialogProps) {
     const {
@@ -58,7 +58,7 @@ export function SmartVideoConfigDialog({
         panels,
         configs,
         audioDirectorPlan,
-        projectId,
+        episodeId,
     });
 
     if (!isOpen) return null;

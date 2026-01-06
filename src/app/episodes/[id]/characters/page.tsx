@@ -8,6 +8,6 @@ interface CharactersPageProps {
 }
 
 export default function CharactersPage({ params }: CharactersPageProps) {
-    const { id: projectId } = use(params);
-    redirect(`/episodes/${projectId}/story`);
+    const { id: episodeId } = use(params);
+    redirect(`/episodes/${episodeId}/story`);
 }

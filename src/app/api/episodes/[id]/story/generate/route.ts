@@ -23,8 +23,8 @@ export async function POST(
             if (!prompt) throw new Error("Improvement instruction is required.");
         }
 
-        // Get project for representationType
-        const project = await prisma.episode.findUnique({
+        // Get episode for representationType
+        const episode = await prisma.episode.findUnique({
             where: { id: episodeId },
         });
 
@@ -40,7 +40,7 @@ export async function POST(
                     currentText,
                     genre,
                     length,
-                    representationType: (project as any)?.representationType
+                    representationType: (episode as any)?.representationType
                 }),
 
             }
@@ -68,10 +68,10 @@ export async function POST(
         // The `useAsyncTaskWaiter` hook logic calls `tasks` endpoint periodically (if we set it up to poll) OR relies on WebSocket.
         // My `useAsyncTaskWaiter` has a `waitForTask` that polls `tasks` endpoint if socket is silent?
         // Let's check `useAsyncTaskWaiter` logic.
-        // uses `fetch(`/api/episodes/${projectId}/tasks`)` periodically?
+        // uses `fetch(`/api/episodes/${episodeId}/tasks`)` periodically?
         // No, it uses `waitForTask` which does... what?
 
-        // It triggers ONCE: `await fetch(\`/api/episodes/${projectId}/tasks\`, { method: "POST" });`
+        // It triggers ONCE: `await fetch(\`/api/episodes/${episodeId}/tasks\`, { method: "POST" });`
         // Then it waits for Socket or Timeout (which polls).
 
         // So, simply returning the taskId is enough. The client hook calls POST /tasks which triggers the worker.

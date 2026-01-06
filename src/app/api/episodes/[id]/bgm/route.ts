@@ -8,7 +8,7 @@ import { getBPMRangeForMood } from "@/lib/soundDesign";
 import { AsyncTaskType } from "@prisma/client";
 import { emitTaskUpdate } from "@/lib/socket";
 
-// Helper: Parse bgmConfig from project
+// Helper: Parse bgmConfig from episode
 function parseBGMConfig(config: string | null): EpisodeBGMConfig | null {
     if (!config) return null;
     try {
@@ -34,7 +34,7 @@ function getDefaultBGMConfig(): EpisodeBGMConfig {
 
 /**
  * GET /api/episodes/[id]/bgm
- * Get project BGM configuration and status
+ * Get episode BGM configuration and status
  */
 export async function GET(
     _request: NextRequest,
@@ -43,15 +43,15 @@ export async function GET(
     try {
         const { id: episodeId } = await params;
 
-        const project = await prisma.episode.findUnique({
+        const episode = await prisma.episode.findUnique({
             where: { id: episodeId },
         });
 
-        if (!project) {
+        if (!episode) {
             return NextResponse.json({ error: "Episode not found" }, { status: 404 });
         }
 
-        const bgmConfig = parseBGMConfig(project.bgmConfig);
+        const bgmConfig = parseBGMConfig(episode.bgmConfig);
 
         // Check generation status if there's a task ID
         let generationStatus = null;
@@ -94,10 +94,10 @@ export async function GET(
             bgmConfig: bgmConfig || getDefaultBGMConfig(),
             generationStatus,
             audioUrl,
-            projectStyle: extractEpisodeAudioStyle({
-                representationType: (project as any).representationType,
-                stylePreset: (project as any).stylePreset,
-                styleDetail: (project as any).styleDetail,
+            episodeStyle: extractEpisodeAudioStyle({
+                representationType: (episode as any).representationType,
+                stylePreset: (episode as any).stylePreset,
+                styleDetail: (episode as any).styleDetail,
             }),
         });
     } catch (error) {
@@ -108,7 +108,7 @@ export async function GET(
 
 /**
  * PUT /api/episodes/[id]/bgm
- * Update project BGM configuration
+ * Update episode BGM configuration
  */
 export async function PUT(
     request: NextRequest,
@@ -118,17 +118,17 @@ export async function PUT(
         const { id: episodeId } = await params;
         const updates = await request.json() as Partial<EpisodeBGMConfig>;
 
-        const project = await prisma.episode.findUnique({
+        const episode = await prisma.episode.findUnique({
             where: { id: episodeId },
             select: { bgmConfig: true },
         });
 
-        if (!project) {
+        if (!episode) {
             return NextResponse.json({ error: "Episode not found" }, { status: 404 });
         }
 
         // Merge with existing config
-        const existingConfig = parseBGMConfig(project.bgmConfig) || getDefaultBGMConfig();
+        const existingConfig = parseBGMConfig(episode.bgmConfig) || getDefaultBGMConfig();
         const newConfig: EpisodeBGMConfig = {
             ...existingConfig,
             ...updates,
@@ -160,11 +160,11 @@ export async function POST(
         const { id: episodeId } = await params;
         const { mood } = await request.json() as { mood?: string };
 
-        const project = await prisma.episode.findUnique({
+        const episode = await prisma.episode.findUnique({
             where: { id: episodeId },
         });
 
-        if (!project) {
+        if (!episode) {
             return NextResponse.json({ error: "Episode not found" }, { status: 404 });
         }
 
@@ -175,14 +175,14 @@ export async function POST(
         }
 
         // Parse existing config or create default
-        const existingConfig = parseBGMConfig(project.bgmConfig) || getDefaultBGMConfig();
+        const existingConfig = parseBGMConfig(episode.bgmConfig) || getDefaultBGMConfig();
         const bgmMood = mood || existingConfig.mood || 'calm';
 
         // Build prompt
-        const projectStyle = extractEpisodeAudioStyle({
-            representationType: (project as any).representationType,
-            stylePreset: (project as any).stylePreset,
-            styleDetail: (project as any).styleDetail,
+        const episodeStyle = extractEpisodeAudioStyle({
+            representationType: (episode as any).representationType,
+            stylePreset: (episode as any).stylePreset,
+            styleDetail: (episode as any).styleDetail,
         });
 
         const bgmPlan = {
@@ -190,7 +190,7 @@ export async function POST(
             bpmRange: getBPMRangeForMood(bgmMood),
         };
 
-        const prompt = buildBGMPrompt(bgmPlan, projectStyle, null);
+        const prompt = buildBGMPrompt(bgmPlan, episodeStyle, null);
 
         // Generate using Suno
         const suno = new SunoAdapter(sunoApiKey);
@@ -216,7 +216,7 @@ export async function POST(
                 metadata: JSON.stringify({
                     prompt,
                     mood: bgmMood,
-                    projectLevel: true,
+                    episodeLevel: true,
                 }),
             },
         });
@@ -229,12 +229,12 @@ export async function POST(
             progress: asyncTask.progress ?? undefined,
         });
 
-        // Update project BGM config
+        // Update episode BGM config
         const newConfig: EpisodeBGMConfig = {
             ...existingConfig,
             source: 'generated',
             mood: bgmMood,
-            style: projectStyle,
+            style: episodeStyle,
             generationTaskId: taskId,
             trackId: taskId,
         };

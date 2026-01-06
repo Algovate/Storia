@@ -29,13 +29,13 @@ export function BatchActions({
 
         setIsDeleting(true);
         try {
-            // Delete projects one by one
+            // Delete episodes one by one
             const deletePromises = Array.from(selectedIds).map(async (id) => {
                 const res = await fetch(`/api/episodes/${id}`, {
                     method: "DELETE",
                 });
                 if (!res.ok) {
-                    throw new Error(`Failed to delete project ${id}`);
+                    throw new Error(`Failed to delete episode ${id}`);
                 }
             });
 
@@ -45,7 +45,7 @@ export function BatchActions({
             onClearSelection();
             router.refresh();
         } catch (error) {
-            console.error("Failed to delete projects:", error);
+            console.error("Failed to delete episodes:", error);
             toast.error("删除剧集时出现错误");
         } finally {
             setIsDeleting(false);

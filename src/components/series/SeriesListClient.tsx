@@ -14,7 +14,7 @@ interface Series {
     name: string;
     description: string | null;
     _count?: {
-        projects?: number;
+        episodes?: number;
         characters?: number;
         locations?: number;
     };
@@ -227,7 +227,7 @@ function SeriesView({ series, viewMode, scrollContainerRef, onCreateClick, selec
                         id={s.id}
                         name={s.name}
                         description={s.description}
-                        projectCount={s._count?.projects || 0}
+                        episodeCount={s._count?.episodes || 0}
                         characterCount={s._count?.characters || 0}
                         locationCount={s._count?.locations || 0}
                         animationDelay={index * 50}
@@ -263,7 +263,7 @@ function SeriesView({ series, viewMode, scrollContainerRef, onCreateClick, selec
                         id={s.id}
                         name={s.name}
                         description={s.description}
-                        projectCount={s._count?.projects || 0}
+                        episodeCount={s._count?.episodes || 0}
                         characterCount={s._count?.characters || 0}
                         locationCount={s._count?.locations || 0}
                         animationDelay={(index + 1) * 50}
@@ -287,7 +287,7 @@ function SeriesView({ series, viewMode, scrollContainerRef, onCreateClick, selec
                         id={s.id}
                         name={s.name}
                         description={s.description}
-                        projectCount={s._count?.projects || 0}
+                        episodeCount={s._count?.episodes || 0}
                         characterCount={s._count?.characters || 0}
                         locationCount={s._count?.locations || 0}
                         animationDelay={index * 100}

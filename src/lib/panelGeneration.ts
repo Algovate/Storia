@@ -303,7 +303,7 @@ export async function generateEpisodeThumbnail(
 ): Promise<string | null> {
     try {
         // Simply generate thumbnail from the provided image
-        // The caller is responsible for checking if project already has a thumbnail
+        // The caller is responsible for checking if episode already has a thumbnail
         const imageData = await loadImageAsBase64(imageUrl);
         if (imageData) {
             const thumbnailFilename = `episode_${episodeId}.png`;
@@ -316,7 +316,7 @@ export async function generateEpisodeThumbnail(
             );
         }
     } catch (error) {
-        console.error("Failed to generate project thumbnail:", error);
+        console.error("Failed to generate episode thumbnail:", error);
     }
     return null;
 }
@@ -334,7 +334,7 @@ async function fetchGlobalAttemptOffset(panelId: string): Promise<number> {
 // Process a single panel 
 export async function processSinglePanel(
     panel: PanelWithScene,
-    projectId: string,
+    episodeId: string,
     styleContext: StyleContext,
     consistencyProfile: ConsistencyProfile,
     referenceImageData: string,
@@ -621,5 +621,5 @@ export async function processSinglePanel(
     };
 }
 
-// Update project status
+// Update episode status
 export { updateEpisodeStatusFromPanels };

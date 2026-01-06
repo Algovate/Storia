@@ -82,7 +82,7 @@ export async function handleQueuedPanelTask(task: AsyncTask) {
         const styleContext = getStyleContext(episode);
         const consistencyProfile = getConsistencyProfile(episode.stylePreset);
 
-        // Parse skipConsistencyCheck from task metadata, defaulting to project-level setting
+        // Parse skipConsistencyCheck from task metadata, defaulting to episode-level setting
         let skipConsistencyCheck = episode.skipConsistencyCheck ?? true;
         if (task.metadata) {
             try {
@@ -112,7 +112,7 @@ export async function handleQueuedPanelTask(task: AsyncTask) {
         }
         console.log(`[panelQueue] Collected ${allCharacterRefs.length} character reference(s) for multi-character consistency`);
 
-        // High-fidelity options (can be extended to read from project settings)
+        // High-fidelity options (can be extended to read from episode settings)
         // For now, enable high-fidelity mode when we have multiple character refs
         const highFidelityOptions: HighFidelityOptions | null = allCharacterRefs.length > 1
             ? { enabled: true, resolution: "2K" }

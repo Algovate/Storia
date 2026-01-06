@@ -6,15 +6,15 @@ import { SeriesAssetsPanel } from "./SeriesAssetsPanel";
 import { PlotThreadLinker } from "./PlotThreadLinker";
 
 interface AssetsTabProps {
-    project: Episode;
+    episode: Episode;
     seriesList: Series[];
-    refreshProject: (background?: boolean) => Promise<void>;
+    refreshEpisode: (background?: boolean) => Promise<void>;
 }
 
-export function AssetsTab({ project, seriesList, refreshProject }: AssetsTabProps) {
-    if (!project.seriesId) return null;
+export function AssetsTab({ episode, seriesList, refreshEpisode }: AssetsTabProps) {
+    if (!episode.seriesId) return null;
 
-    const linkedSeries = seriesList.find(s => s.id === project.seriesId);
+    const linkedSeries = seriesList.find(s => s.id === episode.seriesId);
     if (!linkedSeries) return null;
 
     return (
@@ -25,13 +25,13 @@ export function AssetsTab({ project, seriesList, refreshProject }: AssetsTabProp
             </div>
 
             <SeriesAssetsPanel
-                project={project}
+                episode={episode}
                 series={linkedSeries}
-                onRefresh={refreshProject}
+                onRefresh={refreshEpisode}
             />
 
             <div className="pt-4 border-t">
-                <PlotThreadLinker projectId={project.id} seriesId={project.seriesId} />
+                <PlotThreadLinker episodeId={episode.id} seriesId={episode.seriesId} />
             </div>
         </div>
     );

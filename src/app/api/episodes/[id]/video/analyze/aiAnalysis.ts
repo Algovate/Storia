@@ -57,7 +57,7 @@ export async function performBatchAnalysis(
     const analysisConfig = getAnalysisConfig().ai_analysis;
     const bufferSeconds = analysisConfig.duration_budget?.buffer_seconds ?? 2;
 
-    // Generate prompt with project target duration context
+    // Generate prompt with episode target duration context
     const prompt = buildAnalysisPrompt(
         analysisResults,
         targetDuration,

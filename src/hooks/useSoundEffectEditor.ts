@@ -12,7 +12,7 @@ interface UseSoundEffectEditorProps {
     videoDuration: number;
     onChange: (effects: SoundEffectTrigger[]) => void;
     panelId?: string;
-    projectId?: string;
+    episodeId?: string;
 }
 
 interface UseSoundEffectEditorReturn {
@@ -49,7 +49,7 @@ export function useSoundEffectEditor({
     videoDuration,
     onChange,
     panelId,
-    projectId,
+    episodeId,
 }: UseSoundEffectEditorProps): UseSoundEffectEditorReturn {
     const [newEffect, setNewEffect] = useState<Partial<SoundEffectTrigger>>(DEFAULT_NEW_EFFECT);
     const [browserOpen, setBrowserOpen] = useState(false);
@@ -57,7 +57,7 @@ export function useSoundEffectEditor({
     const [generatingIndex, setGeneratingIndex] = useState<number | null>(null);
 
     const { generateForPanel, isGenerating } = useSunoGeneration({
-        projectId: projectId || "",
+        episodeId: episodeId || "",
         onSuccess: (result) => {
             const sfxTask = result.tasks.find(t => t.type === 'SFX');
             if (sfxTask?.trackId && generatingIndex !== null) {
@@ -146,7 +146,7 @@ export function useSoundEffectEditor({
 
     // AI generation
     const generateSFX = useCallback(async (index: number): Promise<void> => {
-        if (!panelId || !projectId) return;
+        if (!panelId || !episodeId) return;
 
         const effect = soundEffects[index];
         if (!effect) return;
@@ -163,7 +163,7 @@ export function useSoundEffectEditor({
             console.error("Failed to generate SFX:", err);
             setGeneratingIndex(null);
         }
-    }, [panelId, projectId, soundEffects, getSfxInfo, updateEffect, generateForPanel]);
+    }, [panelId, episodeId, soundEffects, getSfxInfo, updateEffect, generateForPanel]);
 
     return {
         newEffect,

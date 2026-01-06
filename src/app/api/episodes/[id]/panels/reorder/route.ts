@@ -21,7 +21,7 @@ export async function POST(
         const body = await request.json();
         const { panelOrders } = reorderPanelsSchema.parse(body);
 
-        // Validate all panels belong to this project
+        // Validate all panels belong to this episode
         const panelIds = panelOrders.map((po) => po.panelId);
         const panels = await prisma.panel.findMany({
             where: {
@@ -31,7 +31,7 @@ export async function POST(
         });
 
         if (panels.length !== panelIds.length) {
-            return badRequestResponse("Some panels not found or don't belong to this project");
+            return badRequestResponse("Some panels not found or don't belong to this episode");
         }
 
         // Update all panel orders in a transaction

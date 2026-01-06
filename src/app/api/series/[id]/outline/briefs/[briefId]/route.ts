@@ -60,7 +60,7 @@ export async function PATCH(
             plotThreadActions,
             focusCharacters,
             status,
-            projectId,
+            episodeId,
         } = body;
 
         const brief = await prisma.episodeBrief.update({
@@ -79,7 +79,7 @@ export async function PATCH(
                     focusCharacters: focusCharacters ? JSON.stringify(focusCharacters) : null
                 }),
                 ...(status !== undefined && { status }),
-                ...(projectId !== undefined && { projectId }),
+                ...(episodeId !== undefined && { episodeId }),
             },
         });
 

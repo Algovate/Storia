@@ -9,7 +9,7 @@ const promoteCharacterSchema = z.object({
 
 /**
  * POST /api/series/[id]/characters/promote
- * Promote a project character to a series character template
+ * Promote a episode character to a series character template
  */
 export async function POST(
     request: NextRequest,
@@ -25,8 +25,8 @@ export async function POST(
         const body = await request.json();
         const { characterId } = promoteCharacterSchema.parse(body);
 
-        // Fetch the project character
-        const projectCharacter = await prisma.character.findUnique({
+        // Fetch the episode character
+        const episodeCharacter = await prisma.character.findUnique({
             where: { id: characterId },
             include: {
                 referenceImage: true,
@@ -34,53 +34,53 @@ export async function POST(
             },
         });
 
-        if (!projectCharacter) {
+        if (!episodeCharacter) {
             return notFoundResponse("Character");
         }
 
-        // Verify the character's project belongs to this series
-        if (projectCharacter.episode.seriesId !== seriesId) {
+        // Verify the character's episode belongs to this series
+        if (episodeCharacter.episode.seriesId !== seriesId) {
             return errorResponse("Character does not belong to an episode in this series", 400);
         }
 
         // Check if a series character with this name already exists
         const existing = await prisma.seriesCharacter.findFirst({
-            where: { seriesId, name: projectCharacter.name },
+            where: { seriesId, name: episodeCharacter.name },
         });
         if (existing) {
-            return errorResponse(`Series character "${projectCharacter.name}" already exists`, 400);
+            return errorResponse(`Series character "${episodeCharacter.name}" already exists`, 400);
         }
 
-        // Create the series character from project character
+        // Create the series character from episode character
         const seriesCharacter = await prisma.seriesCharacter.create({
             data: {
                 seriesId,
-                name: projectCharacter.name,
-                description: projectCharacter.description,
-                appearance: projectCharacter.appearance,
-                clothing: projectCharacter.clothing,
-                colors: projectCharacter.colors,
-                personality: projectCharacter.personality,
-                gender: projectCharacter.gender,
-                ageRange: projectCharacter.ageRange,
-                profession: projectCharacter.profession,
-                storyRole: projectCharacter.storyRole,
-                background: projectCharacter.background,
-                voiceConfig: projectCharacter.voiceConfig,
-                imageUrl: projectCharacter.referenceImage?.imageUrl,
-                thumbnailUrl: projectCharacter.referenceImage?.thumbnailUrl,
-                imageData: projectCharacter.referenceImage?.imageData,
-                isConfirmed: projectCharacter.referenceImage?.isConfirmed ?? false,
+                name: episodeCharacter.name,
+                description: episodeCharacter.description,
+                appearance: episodeCharacter.appearance,
+                clothing: episodeCharacter.clothing,
+                colors: episodeCharacter.colors,
+                personality: episodeCharacter.personality,
+                gender: episodeCharacter.gender,
+                ageRange: episodeCharacter.ageRange,
+                profession: episodeCharacter.profession,
+                storyRole: episodeCharacter.storyRole,
+                background: episodeCharacter.background,
+                voiceConfig: episodeCharacter.voiceConfig,
+                imageUrl: episodeCharacter.referenceImage?.imageUrl,
+                thumbnailUrl: episodeCharacter.referenceImage?.thumbnailUrl,
+                imageData: episodeCharacter.referenceImage?.imageData,
+                isConfirmed: episodeCharacter.referenceImage?.isConfirmed ?? false,
             },
         });
 
-        // Link the original project character back to the new series character
+        // Link the original episode character back to the new series character
         await prisma.character.update({
             where: { id: characterId },
             data: { seriesCharacterId: seriesCharacter.id },
         });
 
-        console.log(`[Series] Promoted character "${projectCharacter.name}" to series ${seriesId}`);
+        console.log(`[Series] Promoted character "${episodeCharacter.name}" to series ${seriesId}`);
 
         return successResponse({
             seriesCharacter,

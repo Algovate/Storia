@@ -6,8 +6,8 @@ import { AlignLeft, BookText, Link2, MapPin, RefreshCw, Sparkles, Users } from "
 import { cn } from "@/lib/utils";
 
 interface StoryWorkshopHeaderProps {
-    projectId: string;
-    projectName?: string;
+    episodeId: string;
+    episodeName?: string;
     seriesId?: string | null;
     seriesName?: string | null;
     episodeNumber?: number | null;
@@ -24,8 +24,8 @@ interface StoryWorkshopHeaderProps {
 }
 
 export function StoryWorkshopHeader({
-    projectId,
-    projectName,
+    episodeId,
+    episodeName,
     seriesId,
     seriesName,
     episodeNumber,
@@ -40,7 +40,7 @@ export function StoryWorkshopHeader({
     onSyncSeries,
     isSyncingSeries,
 }: StoryWorkshopHeaderProps) {
-    const isSeriesProject = Boolean(seriesId);
+    const isSeriesEpisode = Boolean(seriesId);
     const wordProgress = recommendedMax > 0 ? Math.min(100, (wordCount / recommendedMax) * 100) : 0;
     const wordTone = wordCount < recommendedMin
         ? "text-amber-600"
@@ -58,10 +58,10 @@ export function StoryWorkshopHeader({
                                 <span className="h-8 w-8 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
                                     <BookText className="h-4 w-4" />
                                 </span>
-                                <span className="text-sm font-semibold tracking-tight">{projectName || "剧本编排"}</span>
+                                <span className="text-sm font-semibold tracking-tight">{episodeName || "剧本编排"}</span>
                             </div>
-                            <Badge variant={isSeriesProject ? "secondary" : "outline"}>
-                                {isSeriesProject ? "系列剧集" : "独立剧集"}
+                            <Badge variant={isSeriesEpisode ? "secondary" : "outline"}>
+                                {isSeriesEpisode ? "系列剧集" : "独立剧集"}
                             </Badge>
                             <Badge variant={isParsing ? "warning" : hasParsed ? "success" : "warning"}>
                                 {isParsing ? "解析中" : hasParsed ? "已解析" : "待解析"}
@@ -70,7 +70,7 @@ export function StoryWorkshopHeader({
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
-                        {isSeriesProject ? (
+                        {isSeriesEpisode ? (
                             <>
                                 <Button
                                     size="sm"
@@ -92,7 +92,7 @@ export function StoryWorkshopHeader({
                             </>
                         ) : (
                             <>
-                                <Link href={`/episodes/${projectId}/settings`}>
+                                <Link href={`/episodes/${episodeId}/settings`}>
                                     <Button size="sm" variant="secondary">
                                         <Link2 className="mr-1.5 h-4 w-4" />
                                         关联系列

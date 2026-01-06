@@ -15,7 +15,7 @@ interface BGMPlanEditorProps {
     videoDuration: number;
     onChange: (bgm: BGMPlan | null) => void;
     panelId?: string;
-    projectId?: string;
+    episodeId?: string;
 }
 
 export function BGMPlanEditor({
@@ -23,12 +23,12 @@ export function BGMPlanEditor({
     videoDuration,
     onChange,
     panelId,
-    projectId,
+    episodeId,
 }: BGMPlanEditorProps) {
     const [isGeneratingBGM, setIsGeneratingBGM] = useState(false);
 
     const { generateForPanel, error: generationError } = useSunoGeneration({
-        projectId: projectId || "",
+        episodeId: episodeId || "",
         onSuccess: (result) => {
             const bgmTask = result.tasks.find(t => t.type === 'BGM');
             if (bgmTask?.trackId) {
@@ -64,7 +64,7 @@ export function BGMPlanEditor({
     };
 
     const handleGenerateBGM = async () => {
-        if (!panelId || !projectId) return;
+        if (!panelId || !episodeId) return;
 
         // Ensure mood is set before generating
         if (!currentBgm.mood) {
@@ -81,9 +81,9 @@ export function BGMPlanEditor({
         }
     };
 
-    // Can generate if: action is 'override', has panelId and projectId
+    // Can generate if: action is 'override', has panelId and episodeId
     // Mood will be set to default if not provided
-    const canGenerate = action === 'override' && !!panelId && !!projectId;
+    const canGenerate = action === 'override' && !!panelId && !!episodeId;
 
     return (
         <div className="space-y-4">
@@ -174,7 +174,7 @@ export function BGMPlanEditor({
                                     variant="outline"
                                     disabled
                                     className="h-8 px-3 text-xs gap-1.5"
-                                    title={!panelId || !projectId ? "需要 panelId 和 projectId" : action !== 'override' ? "请先选择'覆盖'" : ""}
+                                    title={!panelId || !episodeId ? "需要 panelId 和 episodeId" : action !== 'override' ? "请先选择'覆盖'" : ""}
                                 >
                                     <Sparkles className="h-3 w-3" />
                                     生成 BGM
@@ -192,7 +192,7 @@ export function BGMPlanEditor({
                         )}
                         {!canGenerate && (
                             <p className="text-xs text-muted-foreground mt-1">
-                                {action !== 'override' ? "💡 请先选择'覆盖'才能生成分镜专属 BGM" : "💡 需要 panelId 和 projectId 才能生成"}
+                                {action !== 'override' ? "💡 请先选择'覆盖'才能生成分镜专属 BGM" : "💡 需要 panelId 和 episodeId 才能生成"}
                             </p>
                         )}
                         {generationError && (

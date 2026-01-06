@@ -15,8 +15,8 @@ export function panelHasImage(panel: {
 }
 
 /**
- * Update project status based on panel approval status
- * Sets project to DONE if all panels are APPROVED, otherwise VERIFYING
+ * Update episode status based on panel approval status
+ * Sets episode to DONE if all panels are APPROVED, otherwise VERIFYING
  */
 export async function updateEpisodeStatusFromPanels(episodeId: string): Promise<void> {
     const allPanels = await prisma.panel.findMany({
@@ -91,7 +91,7 @@ export function validatePanelForManualApproval(panel: Panel): string | null {
 
 /**
  * Resolve the scene ID for a new panel.
- * Uses provided sceneId, or source panel's sceneId, or the first scene in the project.
+ * Uses provided sceneId, or source panel's sceneId, or the first scene in the episode.
  */
 export async function resolveSceneId(
     episodeId: string,

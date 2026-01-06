@@ -61,7 +61,7 @@ export async function POST(
         }
 
         // Create Task Record (PENDING)
-        // Get TTS engine from project settings
+        // Get TTS engine from episode settings
         const ttsEngine: TTSEngine = (panel.episode.ttsModel as TTSEngine) || "volcengine";
 
         const task = await prisma.asyncTask.create({

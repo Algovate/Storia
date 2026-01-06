@@ -3,7 +3,7 @@ import { Save, MapPin, Image as ImageIcon, Loader2, Home, Trees, Building2, Tick
 import { Badge, Button, Card, CardContent, ScrollArea } from "@/components/ui";
 import { Input } from "@/components/ui/Input";
 import Image from "next/image";
-import type { SeriesLocation } from "@/types/project";
+import type { SeriesLocation } from "@/types/episode";
 import { cn } from "@/lib/utils";
 
 interface SeriesLocationEditFormProps {

@@ -41,18 +41,18 @@ export async function GET(
             ],
         });
 
-        // Parse JSON fields and enrich with project info
-        const projectIds = [...new Set(elements.map(e => e.firstUsedIn))];
-        const projects = await prisma.episode.findMany({
-            where: { id: { in: projectIds } },
+        // Parse JSON fields and enrich with episode info
+        const episodeIds = [...new Set(elements.map(e => e.firstUsedIn))];
+        const episodes = await prisma.episode.findMany({
+            where: { id: { in: episodeIds } },
             select: { id: true, name: true, episodeNumber: true },
         });
-        const projectMap = new Map(projects.map(p => [p.id, p]));
+        const episodeMap = new Map(episodes.map(p => [p.id, p]));
 
         const enrichedElements = elements.map(element => ({
             ...element,
             variations: element.variations ? JSON.parse(element.variations) : [],
-            firstUsedInProject: projectMap.get(element.firstUsedIn) || null,
+            firstUsedInEpisode: episodeMap.get(element.firstUsedIn) || null,
         }));
 
         return successResponse(enrichedElements);

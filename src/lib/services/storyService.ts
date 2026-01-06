@@ -15,12 +15,12 @@ export class StoryService {
         parsedData: ParsedStoryData,
         narrationPreference: "auto" | "low" | "none" = "auto"
     ) {
-        const project = await prisma.episode.findUnique({
+        const episode = await prisma.episode.findUnique({
             where: { id: episodeId },
             select: { seriesId: true },
         });
-        const seriesCharacterMap = await SeriesService.getSeriesCharacterMap(project?.seriesId);
-        const seriesLocationMap = await SeriesService.getSeriesLocationMap(project?.seriesId);
+        const seriesCharacterMap = await SeriesService.getSeriesCharacterMap(episode?.seriesId);
+        const seriesLocationMap = await SeriesService.getSeriesLocationMap(episode?.seriesId);
         const existingCharacters = await prisma.character.findMany({
             where: { episodeId },
         });
@@ -56,7 +56,7 @@ export class StoryService {
                 narrationPreference
             );
 
-            // 5. Update project status
+            // 5. Update episode status
             await tx.episode.update({
                 where: { id: episodeId },
                 data: { status: "STORY_READY" },
@@ -88,7 +88,7 @@ export class StoryService {
         });
 
         // Detect new characters/scenes (not bound to series) for potential promotion
-        const newCharacters = project?.seriesId
+        const newCharacters = episode?.seriesId
             ? updatedCharacters.filter(c => !c.seriesCharacterId).map(c => ({
                 id: c.id,
                 name: c.name,
@@ -97,7 +97,7 @@ export class StoryService {
             }))
             : [];
 
-        const newScenes = project?.seriesId && completeStory
+        const newScenes = episode?.seriesId && completeStory
             ? completeStory.scenes.filter(s => !s.seriesLocationId).map(s => ({
                 id: s.id,
                 name: s.name,

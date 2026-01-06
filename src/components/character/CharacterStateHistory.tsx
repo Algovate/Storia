@@ -6,14 +6,14 @@ import { Loader2, History, Brain, Heart, Users, Activity } from "lucide-react";
 interface CharacterStateSnapshot {
     id: string;
     characterId: string;
-    projectId: string;
+    episodeId: string;
     episodeOrder: number;
     knowledgeState?: { knows?: string[]; doesntKnow?: string[]; suspects?: string[] } | null;
     relationships?: Array<{ targetId: string; relation: string; sentiment: string; intensity: number }> | null;
     emotionalState?: string | null;
     physicalState?: string | null;
     createdAt: string;
-    project?: {
+    episode?: {
         id: string;
         name: string;
         episodeNumber?: number | null;
@@ -97,11 +97,11 @@ export function CharacterStateHistory({ characterId, characterName }: CharacterS
                                 <div className="flex items-center justify-between mb-3">
                                     <div className="flex items-center gap-2">
                                         <span className="text-sm font-medium">
-                                            {snapshot.project?.seasonNumber && `S${snapshot.project.seasonNumber}`}
-                                            E{snapshot.project?.episodeNumber || snapshot.episodeOrder}
+                                            {snapshot.episode?.seasonNumber && `S${snapshot.episode.seasonNumber}`}
+                                            E{snapshot.episode?.episodeNumber || snapshot.episodeOrder}
                                         </span>
                                         <span className="text-xs text-muted-foreground">
-                                            {snapshot.project?.name || "未知剧集"}
+                                            {snapshot.episode?.name || "未知剧集"}
                                         </span>
                                     </div>
                                     {idx === history.length - 1 && (

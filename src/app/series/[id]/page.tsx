@@ -27,7 +27,7 @@ import {
     LayoutDashboard, BookOpen, GitBranch, Clock, Copy, ShieldCheck,
     Clapperboard
 } from "lucide-react";
-import type { SeriesCharacter, SeriesLocation } from "@/types/project";
+import type { SeriesCharacter, SeriesLocation } from "@/types/episode";
 import { useSeriesData } from "@/hooks/useSeriesData";
 import { useSeriesTemplates } from "@/hooks/useSeriesTemplates";
 import { useSeriesPlotThreads } from "@/hooks/useSeriesPlotThreads";
@@ -81,6 +81,8 @@ export default function SeriesPage({ params }: SeriesPageProps) {
     }
     const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
     const [isDeleting, setIsDeleting] = useState(false);
+
+    const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
 
     // Character/Location state (kept inline as quick operations)
     const [isAddingCharacter, setIsAddingCharacter] = useState(false);

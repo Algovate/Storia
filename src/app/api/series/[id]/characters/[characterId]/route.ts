@@ -28,7 +28,7 @@ export async function GET(
             return notFoundResponse("Series character");
         }
 
-        // Get usage info: which projects use this character
+        // Get usage info: which episodes use this character
         const usages = await prisma.character.findMany({
             where: { seriesCharacterId: characterId },
             select: {
@@ -50,8 +50,8 @@ export async function GET(
             usages: usages.map((u) => ({
                 characterId: u.id,
                 characterName: u.name,
-                projectId: u.episode.id,
-                projectName: u.episode.name,
+                episodeId: u.episode.id,
+                episodeName: u.episode.name,
                 episodeNumber: u.episode.episodeNumber,
             })),
             usageCount: usages.length,
@@ -123,12 +123,12 @@ export async function DELETE(
             return notFoundResponse("Series character");
         }
 
-        // Block delete if any project characters still reference this series character
+        // Block delete if any episode characters still reference this series character
         const linkedCount = await prisma.character.count({
             where: { seriesCharacterId: characterId },
         });
         if (linkedCount > 0) {
-            return errorResponse("Series character is referenced by existing projects", 400);
+            return errorResponse("Series character is referenced by existing episodes", 400);
         }
 
         await prisma.seriesCharacter.delete({ where: { id: characterId } });

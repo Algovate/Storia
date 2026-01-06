@@ -8,7 +8,7 @@ import { ExternalLink, Loader2, RefreshCw, ChevronDown, Layers } from "lucide-re
 import Link from "next/link";
 
 interface GeneralTabProps {
-    project: Episode | null;
+    episode: Episode | null;
     seriesList: Series[];
     updateSeriesLink: (seriesId: string | null) => Promise<void>;
     syncSeries: () => Promise<void>;
@@ -18,7 +18,7 @@ interface GeneralTabProps {
 }
 
 export function GeneralTab({
-    project,
+    episode,
     seriesList,
     updateSeriesLink,
     syncSeries,
@@ -27,9 +27,9 @@ export function GeneralTab({
     linkedSeries,
 }: GeneralTabProps) {
     const formatUpdatedAt = () => {
-        if (!project?.updatedAt) return "暂无保存记录";
+        if (!episode?.updatedAt) return "暂无保存记录";
         try {
-            return new Date(project.updatedAt).toLocaleString("zh-CN", {
+            return new Date(episode.updatedAt).toLocaleString("zh-CN", {
                 month: "numeric",
                 day: "numeric",
                 hour: "2-digit",
@@ -41,17 +41,17 @@ export function GeneralTab({
     };
 
     const renderStatusBadge = () => {
-        if (!project?.status) return "-";
+        if (!episode?.status) return "-";
         const statusColor =
-            project.status === EpisodeStatus.DONE
+            episode.status === EpisodeStatus.DONE
                 ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300"
-                : project.status === EpisodeStatus.INIT
+                : episode.status === EpisodeStatus.INIT
                     ? "bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300"
                     : "bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300";
 
         return (
             <span className={`inline-flex items-center px-3 py-0.5 rounded-full text-xs font-semibold ${statusColor}`}>
-                {project.status}
+                {episode.status}
             </span>
         );
     };
@@ -60,14 +60,14 @@ export function GeneralTab({
         {
             title: "关联系列",
             value: linkedSeries?.name || "独立剧集",
-            hint: project?.seriesId
+            hint: episode?.seriesId
                 ? "与系列共享角色、场景与调性"
                 : "在此切换系列以复用资源",
         },
         {
             title: "当前集数",
-            value: project?.episodeNumber ? `第 ${project.episodeNumber} 集` : "未设置集数",
-            hint: project?.seriesId ? "与系列排期同步" : "独立剧集可自由编号",
+            value: episode?.episodeNumber ? `第 ${episode.episodeNumber} 集` : "未设置集数",
+            hint: episode?.seriesId ? "与系列排期同步" : "独立剧集可自由编号",
         },
         {
             title: "剧集状态",
@@ -106,7 +106,7 @@ export function GeneralTab({
                     <label className="text-sm font-medium">所属系列</label>
                     <div className="relative">
                         <select
-                            value={project?.seriesId || ""}
+                            value={episode?.seriesId || ""}
                             onChange={(e) => updateSeriesLink(e.target.value || null)}
                             disabled={isSaving}
                             className="w-full h-10 px-3 pr-8 rounded-lg border border-input bg-background/50 hover:bg-background text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all appearance-none cursor-pointer"
@@ -125,7 +125,7 @@ export function GeneralTab({
                     </p>
                 </div>
 
-                {project?.seriesId && (
+                {episode?.seriesId && (
                     <div className="space-y-3 pt-2">
                         <div className="flex items-center justify-between p-3 rounded-lg bg-primary/5 border border-primary/10">
                             <div className="flex items-center gap-3">
@@ -135,14 +135,14 @@ export function GeneralTab({
                                 <div>
                                     <div className="flex items-center gap-2">
                                         <p className="text-sm font-medium">
-                                            已关联：{seriesList.find((s) => s.id === project.seriesId)?.name}
+                                            已关联：{seriesList.find((s) => s.id === episode.seriesId)?.name}
                                         </p>
-                                        <Link href={`/series/${project.seriesId}`} target="_blank">
+                                        <Link href={`/series/${episode.seriesId}`} target="_blank">
                                             <ExternalLink className="h-3 w-3 text-muted-foreground hover:text-primary transition-colors" />
                                         </Link>
                                     </div>
                                     <p className="text-xs text-muted-foreground">
-                                        剧集 {project.episodeNumber ? `#${project.episodeNumber}` : "-"}
+                                        剧集 {episode.episodeNumber ? `#${episode.episodeNumber}` : "-"}
                                     </p>
                                 </div>
                             </div>

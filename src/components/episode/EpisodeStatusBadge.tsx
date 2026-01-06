@@ -1,7 +1,7 @@
 "use client";
 
 import { EpisodeStatus } from "@prisma/client";
-import { PROJECT_STATUS_CONFIG } from "@/lib/constants";
+import { EPISODE_STATUS_CONFIG } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 
 interface EpisodeStatusBadgeProps {
@@ -17,7 +17,7 @@ export function EpisodeStatusBadge({
     size = "md",
     className,
 }: EpisodeStatusBadgeProps) {
-    const config = PROJECT_STATUS_CONFIG[status];
+    const config = EPISODE_STATUS_CONFIG[status];
 
     return (
         <div

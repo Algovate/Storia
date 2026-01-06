@@ -24,7 +24,7 @@ export async function POST(
         });
 
         if (panels.length !== panelIds.length) {
-            return badRequestResponse("Some panels not found or don't belong to this project");
+            return badRequestResponse("Some panels not found or don't belong to this episode");
         }
 
         const deleted = await prisma.panel.deleteMany({

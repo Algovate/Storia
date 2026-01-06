@@ -10,7 +10,7 @@ import {
     DropdownMenuTrigger,
     DropdownMenuSeparator
 } from "@/components/ui";
-import type { SeriesLocation } from "@/types/project";
+import type { SeriesLocation } from "@/types/episode";
 import Link from "next/link";
 
 interface SeriesLocationLibraryProps {

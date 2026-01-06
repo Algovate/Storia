@@ -6,7 +6,7 @@ import type { Episode, Panel, BatchProgress } from "@/types/episode";
 import type { ExportFormat } from "@/lib/constants";
 
 interface TopToolbarProps {
-    project: Episode | null;
+    episode: Episode | null;
     panels: Panel[];
     generatedCount: number;
     panelsWithAudio: number;
@@ -41,7 +41,7 @@ interface TopToolbarProps {
 }
 
 export function TopToolbar({
-    project,
+    episode,
     panels,
     generatedCount,
     panelsWithAudio,
@@ -88,7 +88,7 @@ export function TopToolbar({
                 {/* LEFT: Identity & Status */}
                 <div className="flex items-center gap-3">
                     <ToolbarStats
-                        project={project}
+                        episode={episode}
                         panels={panels}
                         generatedCount={generatedCount}
                         panelsWithAudio={panelsWithAudio}
@@ -98,7 +98,7 @@ export function TopToolbar({
 
                     {/* Model Selectors */}
                     <ModelSelectors
-                        project={project}
+                        episode={episode}
                         onVideoModelChange={onVideoModelChange}
                         onImageModelChange={onImageModelChange}
                     />

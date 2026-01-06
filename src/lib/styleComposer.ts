@@ -45,7 +45,7 @@ const BASE_STYLE: Record<RepresentationType, { positive: string; negative: strin
 };
 
 /**
- * Compose style prompt by merging base style, preset, project detail, and series baseline.
+ * Compose style prompt by merging base style, preset, episode detail, and series baseline.
  * Now includes colorPalette, lightingStyle, textureStyle, and globalNegativePrompt from series.
  */
 export function composeStylePrompt(style: StyleContext): { positive: string; negative: string } {
@@ -58,7 +58,7 @@ export function composeStylePrompt(style: StyleContext): { positive: string; neg
     if (preset?.prompt) positiveParts.push(preset.prompt);
     if (preset?.negativePrompt) negativeParts.push(preset.negativePrompt);
 
-    // Project-level style detail
+    // Episode-level style detail
     if (style.styleDetail) positiveParts.push(style.styleDetail);
 
     // Series baseline: color palette
@@ -95,10 +95,10 @@ export function shouldAnalyzeAction(style: StyleContext): boolean {
 }
 
 /**
- * Build StyleContext from a project object.
+ * Build StyleContext from a episode object.
  * Optionally include series baseline fields.
  */
-export function getStyleContext(project: {
+export function getStyleContext(episode: {
     representationType: RepresentationType;
     stylePreset?: string | null;
     styleDetail?: string | null;
@@ -112,22 +112,22 @@ export function getStyleContext(project: {
 }): StyleContext {
     // Parse color palette from series if available
     let colorPalette: ColorPalette | null = null;
-    if (project.series?.colorPalette) {
+    if (episode.series?.colorPalette) {
         try {
-            colorPalette = JSON.parse(project.series.colorPalette) as ColorPalette;
+            colorPalette = JSON.parse(episode.series.colorPalette) as ColorPalette;
         } catch {
             // Ignore parse errors
         }
     }
 
     return {
-        representationType: project.representationType,
-        stylePreset: project.stylePreset ?? null,
-        styleDetail: project.styleDetail ?? null,
-        // Merge project + series globalNegativePrompt
-        globalNegativePrompt: project.globalNegativePrompt ?? project.series?.globalNegativePrompt ?? null,
+        representationType: episode.representationType,
+        stylePreset: episode.stylePreset ?? null,
+        styleDetail: episode.styleDetail ?? null,
+        // Merge episode + series globalNegativePrompt
+        globalNegativePrompt: episode.globalNegativePrompt ?? episode.series?.globalNegativePrompt ?? null,
         colorPalette,
-        lightingStyle: project.series?.lightingStyle ?? null,
-        textureStyle: project.series?.textureStyle ?? null,
+        lightingStyle: episode.series?.lightingStyle ?? null,
+        textureStyle: episode.series?.textureStyle ?? null,
     };
 }

@@ -8,16 +8,16 @@ import { useEpisodeBGM } from "@/hooks/useEpisodeBGM";
 import { EpisodeBGMConfig } from "./EpisodeBGMConfig";
 
 interface EpisodeBGMButtonProps {
-    projectId: string;
+    episodeId: string;
 }
 
 /**
- * A toolbar button that opens a popover for project-level BGM configuration.
+ * A toolbar button that opens a popover for episode-level BGM configuration.
  * Shows status indicator for BGM generation state.
  */
-export function EpisodeBGMButton({ projectId }: EpisodeBGMButtonProps) {
+export function EpisodeBGMButton({ episodeId }: EpisodeBGMButtonProps) {
     const [isOpen, setIsOpen] = useState(false);
-    const { bgmStatus, audioUrl } = useEpisodeBGM({ episodeId: projectId });
+    const { bgmStatus, audioUrl } = useEpisodeBGM({ episodeId: episodeId });
 
     const isReady = bgmStatus === 'ready' && audioUrl;
     const isGenerating = bgmStatus === 'generating';
@@ -57,7 +57,7 @@ export function EpisodeBGMButton({ projectId }: EpisodeBGMButtonProps) {
                     {/* Panel */}
                     <div className="absolute top-full right-0 mt-2 w-[340px] bg-popover/95 backdrop-blur-xl rounded-xl shadow-xl shadow-black/10 border border-border/50 z-50 animate-in fade-in-0 zoom-in-95 duration-200">
                         <EpisodeBGMConfig
-                            projectId={projectId}
+                            episodeId={episodeId}
                             onClose={() => setIsOpen(false)}
                         />
                     </div>

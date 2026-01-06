@@ -37,9 +37,6 @@ export const EPISODE_STATUS_CONFIG: Record<
     },
 };
 
-// Legacy export for backward compatibility
-export const PROJECT_STATUS_CONFIG = EPISODE_STATUS_CONFIG;
-
 // Panel status display configuration
 export const PANEL_STATUS_CONFIG: Record<
     PanelStatus,

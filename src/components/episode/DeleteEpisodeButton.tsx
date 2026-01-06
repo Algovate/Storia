@@ -52,7 +52,7 @@ export function DeleteEpisodeButton({
                 router.refresh();
             }
         } catch (err) {
-            console.error("Failed to delete project:", err);
+            console.error("Failed to delete episode:", err);
             toast.error(err instanceof Error ? err.message : "删除剧集时出现错误");
         } finally {
             setIsDeleting(false);

@@ -26,7 +26,7 @@ interface TaskWithPanel {
 
 /**
  * GET /api/episodes/:id/tasks
- * Get all async tasks for a project, optionally filtered by status or type
+ * Get all async tasks for a episode, optionally filtered by status or type
  */
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
     try {
@@ -501,7 +501,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
 /**
  * DELETE /api/episodes/:id/tasks
- * Clear all tasks for a project (dangerous operation - requires confirmation)
+ * Clear all tasks for a episode (dangerous operation - requires confirmation)
  * 
  * Query parameters:
  * - confirm: "true" (required) - confirmation flag

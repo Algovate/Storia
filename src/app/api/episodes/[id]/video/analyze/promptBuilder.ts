@@ -107,7 +107,7 @@ export function buildPanelPromptSection(
 }
 
 /**
- * Build duration context section for AI prompt based on project target duration
+ * Build duration context section for AI prompt based on episode target duration
  */
 export function buildDurationContext(
     targetDuration: number,

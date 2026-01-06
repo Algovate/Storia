@@ -19,7 +19,7 @@ interface EpisodeBrief {
     id: string;
     seriesId: string;
     outlineId: string;
-    projectId?: string | null;
+    episodeId?: string | null;
     episodeNumber: number;
     title?: string | null;
     synopsis: string;

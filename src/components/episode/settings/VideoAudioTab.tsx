@@ -13,7 +13,7 @@ interface VideoAudioTabProps {
     formState: SettingsFormState;
     seriesLocks: any;
     updateField: <K extends keyof SettingsFormState>(field: K, value: SettingsFormState[K]) => void;
-    project: Episode | null;
+    episode: Episode | null;
 }
 
 // Model options - moved from page.tsx
@@ -48,7 +48,7 @@ const NARRATOR_VOICES = VOLCENGINE_VOICES.filter(v =>
     v.category === "narrator" || ["vc_shenyeboke_emo", "vc_yuanboxiaoshu", "vc_zhixingnvsheng"].includes(v.id)
 );
 
-export function VideoAudioTab({ formState, seriesLocks, updateField, project }: VideoAudioTabProps) {
+export function VideoAudioTab({ formState, seriesLocks, updateField, episode }: VideoAudioTabProps) {
     const toast = useToast();
     const [showAllVoices, setShowAllVoices] = useState(false);
     const [isRecommendingNarrator, setIsRecommendingNarrator] = useState(false);
@@ -74,7 +74,7 @@ export function VideoAudioTab({ formState, seriesLocks, updateField, project }: 
                     representationType: formState.representationType,
                     stylePreset: formState.stylePreset,
                     styleDetail: formState.styleDetail,
-                    description: project?.description || ""
+                    description: episode?.description || ""
                 }),
             });
             if (res.ok) {

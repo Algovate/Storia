@@ -13,12 +13,12 @@ import { generateCapCutDraft, generateCapCutDraftInfo, generateCapCutDraftJson }
 export async function createPanelsZip(
     panelUrls: string[],
     outputPath: string,
-    projectName: string,
+    episodeName: string,
     panels: PanelData[] = [],
     _width: number = 1024,
     _height: number = 1024,
-    projectId?: string,
-    projectDetails?: { description?: string | null; thumbnailUrl?: string | null }
+    episodeId?: string,
+    episodeDetails?: { description?: string | null; thumbnailUrl?: string | null }
 ): Promise<void> {
     return new Promise((resolve, reject) => {
         const output = fs.createWriteStream(outputPath);
@@ -33,22 +33,22 @@ export async function createPanelsZip(
         archive.pipe(output);
 
         // Add panel images
-        addPanelImages(archive, panelUrls, projectName)
+        addPanelImages(archive, panelUrls, episodeName)
             .then(() => {
                 // Add metadata/subtitles if panels provided
                 if (panels && panels.length > 0) {
-                    addSubtitleFiles(archive, panels, projectName);
+                    addSubtitleFiles(archive, panels, episodeName);
 
                     // Add metadata.json
                     const metadata = {
-                        project: projectName,
-                        description: projectDetails?.description || "",
-                        thumbnail: projectDetails?.thumbnailUrl ? path.basename(projectDetails.thumbnailUrl) : null,
+                        episode: episodeName,
+                        description: episodeDetails?.description || "",
+                        thumbnail: episodeDetails?.thumbnailUrl ? path.basename(episodeDetails.thumbnailUrl) : null,
                         panels: panels.map(p => ({
                             id: p.id,
                             order: p.order,
                             text: p.dialogue || p.narration || "",
-                            image: `${projectName}_panel_${String(p.order).padStart(3, '0')}.jpg`
+                            image: `${episodeName}_panel_${String(p.order).padStart(3, '0')}.jpg`
                         }))
                     };
                     archive.append(JSON.stringify(metadata, null, 2), { name: "metadata.json" });
@@ -63,11 +63,11 @@ export async function createPanelsZip(
 async function addPanelImages(
     archive: archiver.Archiver,
     panelUrls: string[],
-    projectName: string
+    episodeName: string
 ): Promise<number> {
     const fetchPromises = panelUrls.map(async (url, index) => {
         try {
-            const filename = `${projectName}_panel_${String(index + 1).padStart(3, "0")}.jpg`;
+            const filename = `${episodeName}_panel_${String(index + 1).padStart(3, "0")}.jpg`;
 
             // Handle relative URLs (local files in public folder)
             if (url.startsWith('/')) {
@@ -104,7 +104,7 @@ async function addPanelImages(
 export async function createAudioZip(
     audioPanels: { order: number; url: string }[],
     outputPath: string,
-    projectName: string
+    episodeName: string
 ): Promise<void> {
     return new Promise((resolve, reject) => {
         const output = fs.createWriteStream(outputPath);
@@ -119,7 +119,7 @@ export async function createAudioZip(
                 const res = await fetch(p.url);
                 if (res.ok) {
                     const buf = Buffer.from(await res.arrayBuffer());
-                    const name = `${projectName}_audio_${String(p.order).padStart(3, "0")}.mp3`;
+                    const name = `${episodeName}_audio_${String(p.order).padStart(3, "0")}.mp3`;
                     archive.append(buf, { name });
                 }
             } catch (e) {
@@ -135,7 +135,7 @@ export async function createAudioZip(
 export async function createVideoZip(
     videoPanels: { order: number; url: string }[],
     outputPath: string,
-    projectName: string
+    episodeName: string
 ): Promise<void> {
     return new Promise((resolve, reject) => {
         const output = fs.createWriteStream(outputPath);
@@ -150,7 +150,7 @@ export async function createVideoZip(
                 const res = await fetch(p.url);
                 if (res.ok) {
                     const buf = Buffer.from(await res.arrayBuffer());
-                    const name = `${projectName}_video_${String(p.order).padStart(3, "0")}.mp4`;
+                    const name = `${episodeName}_video_${String(p.order).padStart(3, "0")}.mp4`;
                     archive.append(buf, { name });
                 }
             } catch (e) {
@@ -165,21 +165,21 @@ export async function createVideoZip(
 function addSubtitleFiles(
     archive: archiver.Archiver,
     panels: PanelData[],
-    projectName: string
+    episodeName: string
 ): void {
     // SRT
     const srtContent = generateSrtContent(panels);
-    archive.append(srtContent, { name: `${projectName}.srt` });
+    archive.append(srtContent, { name: `${episodeName}.srt` });
 
     // TXT Script
     const txtContent = generateTextSubtitles(panels);
-    archive.append(txtContent, { name: `${projectName}_script.txt` });
+    archive.append(txtContent, { name: `${episodeName}_script.txt` });
 }
 
 // Create a ZIP file for CapCut Draft Import
 export async function createCapCutZip(
     exportPath: string,
-    projectName: string,
+    episodeName: string,
     panels: PanelData[],
     options: { width: number; height: number; fps?: number }
 ): Promise<void> {
@@ -194,7 +194,7 @@ export async function createCapCutZip(
         // 1. Generate JSONs
         try {
             const draftContent = generateCapCutDraft(panels, {
-                projectName,
+                episodeName,
                 width: options.width,
                 height: options.height,
                 fps: options.fps,
@@ -214,7 +214,7 @@ export async function createCapCutZip(
 
             // Generate draft.json (Essential)
             const draftJson = generateCapCutDraftJson({
-                projectName,
+                episodeName,
                 width: options.width,
                 height: options.height,
                 fps: options.fps,
@@ -225,7 +225,7 @@ export async function createCapCutZip(
             draftJsonObj.duration = durationMicro;
 
             // Generate draft_info.json (Optional/Legacy but good)
-            const draftInfo = generateCapCutDraftInfo(projectName, draftId);
+            const draftInfo = generateCapCutDraftInfo(episodeName, draftId);
 
             // Append to Zip with Root Folder
             archive.append(JSON.stringify(draftJsonObj, null, 2), { name: `${rootFolder}draft.json` });
@@ -235,7 +235,7 @@ export async function createCapCutZip(
             // 1.2 Add subtitle files (optional extras, can put in root or separate)
             // Let's put them in the draft folder for convenience
             const srtContent = generateSrtContent(panels);
-            archive.append(srtContent, { name: `${rootFolder}${projectName}.srt` });
+            archive.append(srtContent, { name: `${rootFolder}${episodeName}.srt` });
 
             // 2. Add Media Files
             const promises: Promise<void>[] = [];

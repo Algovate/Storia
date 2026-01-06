@@ -28,8 +28,8 @@ export async function POST(
         const body = await request.json();
         const { panelId, panelIds } = analyzeSchema.parse(body);
 
-        // Get project with characters and scenes
-        const project = await prisma.episode.findUnique({
+        // Get episode with characters and scenes
+        const episode = await prisma.episode.findUnique({
             where: { id: episodeId },
             include: {
                 characters: true,
@@ -42,12 +42,12 @@ export async function POST(
             },
         });
 
-        if (!project) {
+        if (!episode) {
             return badRequestResponse("Episode not found");
         }
 
         // Determine which panels to analyze
-        let targetPanels = project.panels;
+        let targetPanels = episode.panels;
         if (panelId) {
             targetPanels = targetPanels.filter((p) => p.id === panelId);
         } else if (panelIds && panelIds.length > 0) {
@@ -72,7 +72,7 @@ export async function POST(
                 if (!match) return null;
 
                 const speakerName = match[1].trim();
-                const prismaCharacter = project.characters.find((c) => c.name === speakerName);
+                const prismaCharacter = episode.characters.find((c) => c.name === speakerName);
                 if (!prismaCharacter) return null;
 
                 // Transform Prisma character to Character type (parse voiceConfig)
@@ -127,8 +127,8 @@ export async function POST(
                         },
                         character || undefined,
                         panel.scene?.mood || undefined,
-                        (project as any).styleDetail || null,
-                        (project as any).stylePreset || null
+                        (episode as any).styleDetail || null,
+                        (episode as any).stylePreset || null
                     );
 
                     const mergedSpec = mergeSoundDesignSpecs(existingSpec, newSpec);

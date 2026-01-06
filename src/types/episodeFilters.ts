@@ -12,7 +12,3 @@ export type EpisodeWithCounts = Episode & {
     characterCount?: number;
     sceneCount?: number;
 };
-
-// Legacy export for backward compatibility
-export type ProjectWithCounts = EpisodeWithCounts;
-

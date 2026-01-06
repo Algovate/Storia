@@ -10,16 +10,16 @@ import type { Episode, Panel } from "@/types/episode";
 import { cn } from "@/lib/utils";
 
 interface EpisodeThumbnailManagerProps {
-    projectId: string;
-    project: Episode | null;
+    episodeId: string;
+    episode: Episode | null;
     panels?: Panel[];
     onThumbnailUpdated?: () => void;
     readOnly?: boolean;
 }
 
 export function EpisodeThumbnailManager({
-    projectId,
-    project,
+    episodeId,
+    episode,
     panels = [],
     onThumbnailUpdated,
     readOnly = false,
@@ -34,7 +34,7 @@ export function EpisodeThumbnailManager({
     function handleUpdate() {
         onThumbnailUpdated?.();
         // Refresh server component data to get updated thumbnail
-        // This is necessary for server component pages like project overview
+        // This is necessary for server component pages like episode overview
         router.refresh();
     }
 
@@ -54,7 +54,7 @@ export function EpisodeThumbnailManager({
             const formData = new FormData();
             formData.append("file", file);
 
-            const res = await fetch(`/api/episodes/${projectId}/thumbnail`, {
+            const res = await fetch(`/api/episodes/${episodeId}/thumbnail`, {
                 method: "POST",
                 body: formData,
             });
@@ -79,7 +79,7 @@ export function EpisodeThumbnailManager({
     async function handleSetFromPanel(panelId: string) {
         setIsSettingFromPanel(panelId);
         try {
-            const res = await fetch(`/api/episodes/${projectId}/thumbnail`, {
+            const res = await fetch(`/api/episodes/${episodeId}/thumbnail`, {
                 method: "PATCH",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ panelId }),
@@ -104,7 +104,7 @@ export function EpisodeThumbnailManager({
 
         setIsDeleting(true);
         try {
-            const res = await fetch(`/api/episodes/${projectId}/thumbnail`, {
+            const res = await fetch(`/api/episodes/${episodeId}/thumbnail`, {
                 method: "DELETE",
             });
 
@@ -130,10 +130,10 @@ export function EpisodeThumbnailManager({
                     <CardTitle className="text-base">剧集缩略图</CardTitle>
                 </CardHeader>
                 <CardContent className="pt-0">
-                    {project?.thumbnailUrl ? (
+                    {episode?.thumbnailUrl ? (
                         <div className="relative w-[120px] h-[90px] rounded-lg overflow-hidden border bg-muted">
                             <Image
-                                src={project.thumbnailUrl}
+                                src={episode.thumbnailUrl}
                                 alt="剧集缩略图"
                                 fill
                                 className="object-cover"
@@ -163,10 +163,10 @@ export function EpisodeThumbnailManager({
                 {/* Current thumbnail preview and main actions */}
                 <div className="flex items-start gap-4">
                     {/* Thumbnail preview - small size */}
-                    {project?.thumbnailUrl ? (
+                    {episode?.thumbnailUrl ? (
                         <div className="relative w-[120px] h-[90px] rounded-lg overflow-hidden border bg-muted flex-shrink-0">
                             <Image
-                                src={project.thumbnailUrl}
+                                src={episode.thumbnailUrl}
                                 alt="剧集缩略图"
                                 fill
                                 className="object-cover"
@@ -208,14 +208,14 @@ export function EpisodeThumbnailManager({
                                 ) : (
                                     <>
                                         <Upload className="mr-2 h-3 w-3" />
-                                        {project?.thumbnailUrl ? "替换" : "上传"}
+                                        {episode?.thumbnailUrl ? "替换" : "上传"}
                                     </>
                                 )}
                             </Button>
                         </div>
 
                         {/* Delete button */}
-                        {project?.thumbnailUrl && (
+                        {episode?.thumbnailUrl && (
                             <Button
                                 variant="outline"
                                 onClick={handleDelete}

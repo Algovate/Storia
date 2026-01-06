@@ -10,13 +10,13 @@
 
 ```mermaid
 graph TD
-    Series["Series (系列)"] --> Project["Project (剧集/剧集)"]
+    Series["Series (系列)"] --> Episode["Episode (剧集/剧集)"]
     Series --> SeriesCharacter["SeriesCharacter (角色模板)"]
     Series --> SeriesLocation["SeriesLocation (场景模板)"]
     Series --> SeriesStoryTemplate["SeriesStoryTemplate (故事模板)"]
     
-    Project --> Character["Character (剧集角色)"]
-    Project --> Story["Story (故事)"]
+    Episode --> Character["Character (剧集角色)"]
+    Episode --> Story["Story (故事)"]
     Story --> Scene["Scene (场景)"]
     Scene --> Panel["Panel (分镜)"]
     
@@ -173,14 +173,14 @@ model PlotThreadEpisode {
   id           String   @id @default(cuid())
   plotThreadId String
   plotThread   PlotThread @relation(fields: [plotThreadId], references: [id], onDelete: Cascade)
-  projectId    String
+  episodeId    String
   
   touchType    String   // "setup" | "advance" | "payoff" | "reference"
   significance String?  // "minor" | "moderate" | "major"
   notes        String?
   
-  @@unique([plotThreadId, projectId])
-  @@index([projectId])
+  @@unique([plotThreadId, episodeId])
+  @@index([episodeId])
 }
 
 // 角色弧线 - 跨剧集角色发展
@@ -207,7 +207,7 @@ model CharacterArc {
 model CharacterStateSnapshot {
   id           String   @id @default(cuid())
   characterId  String
-  projectId    String   // 对应剧集
+  episodeId    String   // 对应剧集
   episodeOrder Int      // 剧集顺序，用于排序
   
   // 知识状态
@@ -227,8 +227,8 @@ model CharacterStateSnapshot {
   
   createdAt    DateTime @default(now())
   
-  @@unique([characterId, projectId])
-  @@index([projectId])
+  @@unique([characterId, episodeId])
+  @@index([episodeId])
 }
 
 // 已使用元素 - 防重复
@@ -257,7 +257,7 @@ model TimelineEvent {
   seriesId     String
   series       Series   @relation(fields: [seriesId], references: [id], onDelete: Cascade)
   
-  projectId    String?  // 关联剧集（可选，系列级事件可为空）
+  episodeId    String?  // 关联剧集（可选，系列级事件可为空）
   sceneId      String?  // 关联场景（可选）
   
   eventTime    String   // 事件时间（故事内时间，如 "Day 1 - Morning"）
@@ -277,11 +277,11 @@ model TimelineEvent {
   updatedAt    DateTime @updatedAt
 
   @@index([seriesId, sortOrder])
-  @@index([projectId])
+  @@index([episodeId])
 }
 ```
 
-### 3.2 Series 与 Project 模型扩展
+### 3.2 Series 与 Episode 模型扩展
 
 ```prisma
 model Series {
@@ -303,7 +303,7 @@ model Series {
   seasonConfigs        String?  // JSON: { 1: { theme: "起源", targetEpisodes: 6 }, 2: { ... } }
 }
 
-model Project {
+model Episode {
   // ... 现有字段 ...
   
   // 新增可选字段（用于虚拟分组）
@@ -351,7 +351,7 @@ model SeriesStoryTemplate {
   // 以下字段可移除或合并到其他模型：
   // requiredCharacters → 移到 EpisodeBrief.focusCharacters
   // forbiddenElements  → 移到 SeriesBible.narrativeRules
-  // lengthGuidance     → 由 Project.targetDuration 控制
+  // lengthGuidance     → 由 Episode.targetDuration 控制
   // examplePrompt      → 实际使用率低，可删除
 }
 ```
@@ -498,11 +498,11 @@ DELETE /api/series/{id}/plot-threads/{tid}    // 删除剧情线
 
 // 剧情线-剧集关联
 POST   /api/plot-threads/{tid}/episodes       // 关联剧集
-GET    /api/projects/{id}/plot-threads        // 获取剧集涉及的剧情线
+GET    /api/episodes/{id}/plot-threads        // 获取剧集涉及的剧情线
 
 // 角色状态
 GET    /api/characters/{id}/state-history     // 获取角色状态历史
-POST   /api/projects/{id}/snapshot-states     // 为剧集创建状态快照
+POST   /api/episodes/{id}/snapshot-states     // 为剧集创建状态快照
 
 // 时间线
 GET    /api/series/{id}/timeline              // 获取系列时间线
@@ -546,7 +546,7 @@ graph TD
 3. 定义主要角色（SeriesCharacter）
 4. 定义主要场景（SeriesLocation）
 5. 规划主线剧情（PlotThread）
-6. 创建第一集（Project）
+6. 创建第一集（Episode）
    └── 自动继承系列资产和设置
 ```
 
@@ -596,7 +596,7 @@ graph TD
 | **连贯性** | 剧情线管理 + 时间线验证 + 连贯性检查器 |
 | **避免重复** | 已使用元素库 + 相似度检测 + 变奏建议 |
 
-这些功能将与现有的 Series/Project 架构无缝集成，渐进式增强 Storia 的长篇故事创作能力。
+这些功能将与现有的 Series/Episode 架构无缝集成，渐进式增强 Storia 的长篇故事创作能力。
 
 ---
 
@@ -638,7 +638,7 @@ model SeriesOutline {
 model EpisodeBrief {
   id           String   @id @default(cuid())
   seriesId     String
-  projectId    String?  // 关联的实际剧集
+  episodeId    String?  // 关联的实际剧集
   
   episodeNumber Int
   title        String?
@@ -688,7 +688,7 @@ model EpisodeBrief {
 └──────────────────────────────────────┘
        │
        ▼
-用户审核 → 批量生成 Projects
+用户审核 → 批量生成 Episodes
 ```
 
 **阶段二：从剧集梗概到完整故事**

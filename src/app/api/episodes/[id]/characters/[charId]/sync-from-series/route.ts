@@ -3,14 +3,14 @@ import prisma from "@/lib/db";
 import { handleApiError, notFoundResponse, successResponse, errorResponse } from "@/lib/apiUtils";
 
 // POST /api/episodes/[id]/characters/[charId]/sync-from-series
-// Updates this project character with the linked series character's data
+// Updates this episode character with the linked series character's data
 export async function POST(
     _request: NextRequest,
     { params }: { params: Promise<{ id: string; charId: string }> }
 ) {
     const { id: episodeId, charId } = await params;
     try {
-        // Get the project character with its series link
+        // Get the episode character with its series link
         const character = await prisma.character.findFirst({
             where: { id: charId, episodeId },
             include: {
@@ -27,7 +27,7 @@ export async function POST(
 
         const sc = character.seriesCharacter;
 
-        // Update the project character with series character data
+        // Update the episode character with series character data
         await prisma.character.update({
             where: { id: charId },
             data: {
@@ -82,7 +82,7 @@ export async function POST(
         });
 
         return successResponse({
-            message: "Project character updated from series character",
+            message: "Episode character updated from series character",
             character: updated,
             imageSynced,
         });

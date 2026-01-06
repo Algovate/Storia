@@ -26,7 +26,7 @@ export async function handleAudioDirectorApplyTask(task: {
         const lastProcessedIndex = metadata.lastProcessedIndex ?? 0;
         const previousUpdatedCount = metadata.updatedCount ?? 0;
 
-        const project = await prisma.episode.findUnique({
+        const episode = await prisma.episode.findUnique({
             where: { id: task.episodeId },
             select: {
                 audioDirectorPlan: true,
@@ -47,13 +47,13 @@ export async function handleAudioDirectorApplyTask(task: {
             },
         });
 
-        if (!project?.audioDirectorPlan) {
+        if (!episode?.audioDirectorPlan) {
             throw new Error("Audio director plan not found");
         }
 
         let plan: AudioDirectorPlan | null = null;
         try {
-            plan = JSON.parse(project.audioDirectorPlan) as AudioDirectorPlan;
+            plan = JSON.parse(episode.audioDirectorPlan) as AudioDirectorPlan;
         } catch {
             throw new Error("Invalid audio director plan");
         }
@@ -62,7 +62,7 @@ export async function handleAudioDirectorApplyTask(task: {
             throw new Error("Audio director plan has no segments");
         }
 
-        const directorPanels = project.panels.map(panel => ({
+        const directorPanels = episode.panels.map(panel => ({
             id: panel.id,
             order: panel.order,
             sceneId: panel.sceneId,

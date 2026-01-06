@@ -36,11 +36,11 @@ export async function downloadToTempFile(url: string, outputDir: string): Promis
 }
 
 /**
- * Prepare video inputs for a Project context (downloads from panel IDs)
+ * Prepare video inputs for a Episode context (downloads from panel IDs)
  */
-async function prepareProjectInputs(
+async function prepareEpisodeInputs(
     videoUrls: string[],
-    projectId: string,
+    episodeId: string,
     panels: PanelData[]
 ): Promise<{ validInputs: string[]; downloadedVideos: Array<{ panelId: string; localPath: string }> }> {
     const validInputs: string[] = [];
@@ -52,7 +52,7 @@ async function prepareProjectInputs(
 
         if (url.startsWith('http://') || url.startsWith('https://')) {
             try {
-                const localPath = await downloadEpisodeVideo(url, projectId, panel.id);
+                const localPath = await downloadEpisodeVideo(url, episodeId, panel.id);
                 if (localPath) {
                     const absPath = path.join(process.cwd(), 'public', localPath);
                     validInputs.push(absPath);
@@ -125,7 +125,7 @@ async function prepareSimpleInputs(
  */
 export async function prepareVideoInputs(
     videoUrls: string[],
-    projectId?: string,
+    episodeId?: string,
     panels?: PanelData[],
     workDir?: string
 ): Promise<{
@@ -138,8 +138,8 @@ export async function prepareVideoInputs(
     let downloadedVideos: Array<{ panelId: string; localPath: string }> = [];
 
     // If we have panel context, use detailed download logic
-    if (projectId && panels && panels.length === videoUrls.length && workDir) {
-        const result = await prepareProjectInputs(videoUrls, projectId, panels);
+    if (episodeId && panels && panels.length === videoUrls.length && workDir) {
+        const result = await prepareEpisodeInputs(videoUrls, episodeId, panels);
         validInputs = result.validInputs;
         downloadedVideos = result.downloadedVideos;
     } else {

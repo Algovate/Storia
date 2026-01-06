@@ -80,14 +80,14 @@ npm run dev
 src/
 ├── app/                      # Next.js App Router
 │   ├── api/                  # API 路由
-│   │   └── projects/
+│   │   └── episodes/
 │   │       └── [id]/
 │   │           ├── story/parse/      # 故事解析
 │   │           ├── panels/generate/  # 分镜生成
 │   │           ├── export/           # 导出功能
 │   │           └── ...
-│   └── projects/             # 项目页面
-│       ├── new/              # 创建项目
+│   └── episodes/             # 剧集页面
+│       ├── new/              # 创建剧集
 │       └── [id]/
 │           ├── story/        # 故事输入
 │           ├── characters/   # 角色管理
@@ -96,7 +96,7 @@ src/
 ├── components/               # React 组件
 │   ├── ui/                  # 基础 UI 组件
 │   ├── layout/              # 布局组件
-│   └── project/             # 项目相关组件
+│   └── episode/             # 剧集相关组件
 ├── lib/                      # 工具函数和核心逻辑
 │   ├── gemini.ts            # Gemini API 封装
 │   ├── actionPlanner.ts     # 动作语义分析
@@ -110,10 +110,10 @@ src/
 
 ## 🎯 功能模块
 
-### 项目管理
-- ✅ 创建、删除项目
-- ✅ 项目状态跟踪
-- ✅ 项目概览和导航
+### 剧集管理
+- ✅ 创建、删除剧集
+- ✅ 剧集状态跟踪
+- ✅ 剧集概览和导航
 
 ### 故事解析
 - ✅ 自然语言故事输入

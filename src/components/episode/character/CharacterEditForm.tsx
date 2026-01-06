@@ -20,7 +20,7 @@ interface CharacterEditFormProps {
     onEditDataChange: (data: CharacterEditFormProps["editData"]) => void;
     onSave: () => void;
     onCancel: () => void;
-    projectId?: string;
+    episodeId?: string;
     ttsModel?: string; // 'volcengine' or 'gemini'
 }
 

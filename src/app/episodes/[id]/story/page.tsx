@@ -14,7 +14,7 @@ import { NewAssetsPromotionPanel } from "@/components/episode/NewAssetsPromotion
 import { useStoryEditor } from "@/hooks/useStoryEditor";
 import { useCharacters } from "@/hooks/useCharacters";
 import { useScenes } from "@/hooks/useScenes";
-import { useProject } from "@/hooks/useEpisode";
+import { useEpisode } from "@/hooks/useEpisode";
 import { useParseResultSync } from "@/hooks/useParseResultSync";
 import { useCollapsibleSidebars } from "@/hooks/useCollapsibleSidebars";
 
@@ -25,7 +25,7 @@ interface StoryPageProps {
 
 export default function StoryPage({ params }: StoryPageProps) {
     const router = useRouter();
-    const { id: projectId } = use(params);
+    const { id: episodeId } = use(params);
     const toast = useToast();
 
     const [expandedImage, setExpandedImage] = useState<string | null>(null);
@@ -39,7 +39,7 @@ export default function StoryPage({ params }: StoryPageProps) {
         setIsLeftOpen: setIsCharacterSidebarOpen,
         isRightOpen: isSceneSidebarOpen,
         setIsRightOpen: setIsSceneSidebarOpen,
-    } = useCollapsibleSidebars({ episodeId: projectId });
+    } = useCollapsibleSidebars({ episodeId: episodeId });
 
     // New assets from parsing (for promotion to series)
     interface NewAsset { id: string; name: string; description?: string | null; }
@@ -47,19 +47,19 @@ export default function StoryPage({ params }: StoryPageProps) {
     const [newScenes, setNewScenes] = useState<NewAsset[]>([]);
     const [showNewAssetsPanel, setShowNewAssetsPanel] = useState(false);
 
-    const { episode: project, isLoading, refreshEpisode: refreshProject } = useProject({ episodeId: projectId });
+    const { episode: episode, isLoading, refreshEpisode: refreshEpisode } = useEpisode({ episodeId: episodeId });
 
     const characters = useCharacters({
-        episodeId: projectId,
-        initialCharacters: project?.characters || [],
-        onUpdate: refreshProject,
+        episodeId: episodeId,
+        initialCharacters: episode?.characters || [],
+        onUpdate: refreshEpisode,
         setTaskLastUpdate,
     });
 
     const scenes = useScenes({
-        episodeId: projectId,
-        initialScenes: project?.story?.scenes || [],
-        onUpdate: refreshProject,
+        episodeId: episodeId,
+        initialScenes: episode?.story?.scenes || [],
+        onUpdate: refreshEpisode,
         setTaskLastUpdate,
     });
 
@@ -69,18 +69,18 @@ export default function StoryPage({ params }: StoryPageProps) {
     });
 
     useEffect(() => {
-        if (project && (project.characters?.length || project.story?.scenes?.length)) {
+        if (episode && (episode.characters?.length || episode.story?.scenes?.length)) {
             setParseResult({
-                characters: project.characters,
-                story: { scenes: project.story?.scenes }
+                characters: episode.characters,
+                story: { scenes: episode.story?.scenes }
             });
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [project]);
+    }, [episode]);
 
     const storyEditor = useStoryEditor({
-        episodeId: projectId,
-        initialText: project?.story?.rawText || "",
+        episodeId: episodeId,
+        initialText: episode?.story?.rawText || "",
         onParseSuccess: (data) => {
             setParseResult({
                 characters: data.characters,
@@ -96,14 +96,14 @@ export default function StoryPage({ params }: StoryPageProps) {
     });
 
     const handleSyncSeries = async () => {
-        if (!project?.seriesId) {
+        if (!episode?.seriesId) {
             toast.error("剧集未关联系列");
             return;
         }
 
         setIsSyncingSeries(true);
         try {
-            const res = await fetch(`/api/episodes/${projectId}/sync-series`, {
+            const res = await fetch(`/api/episodes/${episodeId}/sync-series`, {
                 method: "POST",
             });
 
@@ -116,7 +116,7 @@ export default function StoryPage({ params }: StoryPageProps) {
             const syncedCount = (data.charactersCreated || 0) + (data.charactersLinked || 0);
             const baselineCount = data.baselinesSynced?.length || 0;
             toast.success(`同步完成：${syncedCount} 个角色，${baselineCount} 项设置`);
-            refreshProject();
+            refreshEpisode();
         } catch (error) {
             const msg = error instanceof Error ? error.message : "同步失败";
             toast.error(msg);
@@ -137,10 +137,10 @@ export default function StoryPage({ params }: StoryPageProps) {
         <div className="h-screen w-full bg-background flex flex-col overflow-hidden">
             <ToastContainer toasts={toast.toasts} onClose={toast.removeToast} />
             <EpisodeHeader
-                projectId={projectId}
-                projectName={project?.name}
-                seriesId={project?.series?.id}
-                seriesName={project?.series?.name}
+                episodeId={episodeId}
+                episodeName={episode?.name}
+                seriesId={episode?.series?.id}
+                seriesName={episode?.series?.name}
             />
 
             <main className="flex-1 flex overflow-hidden relative">
@@ -149,7 +149,7 @@ export default function StoryPage({ params }: StoryPageProps) {
                         characters={characters}
                         hasParsed={hasParsed}
                         onImageClick={setExpandedImage}
-                        ttsModel={project?.ttsModel}
+                        ttsModel={episode?.ttsModel}
                         onCollapse={() => setIsCharacterSidebarOpen(false)}
                     />
                 ) : (
@@ -163,11 +163,11 @@ export default function StoryPage({ params }: StoryPageProps) {
                 <StoryEditor
                     storyEditor={storyEditor}
                     hasParsed={hasParsed}
-                    projectId={projectId}
-                    projectName={project?.name}
-                    seriesId={project?.seriesId || null}
-                    seriesName={project?.series?.name}
-                    episodeNumber={project?.episodeNumber || null}
+                    episodeId={episodeId}
+                    episodeName={episode?.name}
+                    seriesId={episode?.seriesId || null}
+                    seriesName={episode?.series?.name}
+                    episodeNumber={episode?.episodeNumber || null}
                     characterCount={characters.characters.length}
                     sceneCount={scenes.scenes.length}
                     onSyncSeries={handleSyncSeries}
@@ -194,14 +194,14 @@ export default function StoryPage({ params }: StoryPageProps) {
 
             {/* Task Queue */}
             <TaskQueuePanel
-                projectId={projectId}
+                episodeId={episodeId}
                 lastUpdate={taskLastUpdate}
                 placement="floating"
                 id="story-task-queue"
                 onTaskComplete={(task) => {
-                    // Refresh project data when a task completes (e.g., character reference image)
+                    // Refresh episode data when a task completes (e.g., character reference image)
                     if (task.status === 'SUCCEEDED') {
-                        refreshProject();
+                        refreshEpisode();
                     }
                 }}
             />
@@ -223,11 +223,11 @@ export default function StoryPage({ params }: StoryPageProps) {
             {/* New Assets Promotion Panel */}
             {showNewAssetsPanel && (
                 <NewAssetsPromotionPanel
-                    seriesId={project?.seriesId || null}
+                    seriesId={episode?.seriesId || null}
                     newCharacters={newCharacters}
                     newScenes={newScenes}
                     onDismiss={() => setShowNewAssetsPanel(false)}
-                    onPromoteComplete={refreshProject}
+                    onPromoteComplete={refreshEpisode}
                 />
             )}
         </div>

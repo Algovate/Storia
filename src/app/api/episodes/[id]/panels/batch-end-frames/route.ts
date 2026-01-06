@@ -12,8 +12,8 @@ export async function POST(
     try {
         const episodeId = await getEpisodeId(params);
 
-        // Get project with panels that need end frames
-        const project = await prisma.episode.findUnique({
+        // Get episode with panels that need end frames
+        const episode = await prisma.episode.findUnique({
             where: { id: episodeId },
             include: {
                 characters: { include: { referenceImage: true } },
@@ -29,11 +29,11 @@ export async function POST(
             }
         });
 
-        if (!project) {
+        if (!episode) {
             return notFoundResponse("Episode");
         }
 
-        const panelsToProcess = project.panels;
+        const panelsToProcess = episode.panels;
         if (panelsToProcess.length === 0) {
             return successResponse({
                 message: "No panels need end frame generation",
@@ -43,7 +43,7 @@ export async function POST(
         }
 
         // Get main character for reference
-        const mainCharacter = project.characters.find(c => c.isMain);
+        const mainCharacter = episode.characters.find(c => c.isMain);
         const characterDescription = mainCharacter
             ? `${mainCharacter.name}: ${mainCharacter.appearance}, ${mainCharacter.clothing}`
             : "Character matching reference";
@@ -65,8 +65,8 @@ export async function POST(
                         action: panel.action,
                         cameraMotion: panel.cameraMotion,
                         characterDescription,
-                        aspectRatio: project.aspectRatio || "16:9",
-                        imageGenModel: (project as { imageGenModel?: string }).imageGenModel,
+                        aspectRatio: episode.aspectRatio || "16:9",
+                        imageGenModel: (episode as { imageGenModel?: string }).imageGenModel,
                     }),
                 },
             });

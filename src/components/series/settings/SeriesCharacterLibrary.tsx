@@ -9,7 +9,7 @@ import {
     DropdownMenuTrigger,
     DropdownMenuSeparator
 } from "@/components/ui";
-import type { SeriesCharacter } from "@/types/project";
+import type { SeriesCharacter } from "@/types/episode";
 import Link from "next/link";
 import Image from "next/image";
 

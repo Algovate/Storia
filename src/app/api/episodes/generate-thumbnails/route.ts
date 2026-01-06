@@ -3,32 +3,32 @@ import { AsyncTaskType } from "@prisma/client";
 import { handleApiError, successResponse } from "@/lib/apiUtils";
 import { getAppConfig } from "@/lib/config/server";
 
-// POST /api/episodes/generate-thumbnails - Generate thumbnails for projects without one
+// POST /api/episodes/generate-thumbnails - Generate thumbnails for episodes without one
 export async function POST(req: Request) {
     try {
-        const projectsWithoutThumbnails = await prisma.episode.findMany({
+        const episodesWithoutThumbnails = await prisma.episode.findMany({
             where: { thumbnailUrl: null },
         });
 
-        const projectIds = projectsWithoutThumbnails.map((p) => p.id);
+        const episodeIds = episodesWithoutThumbnails.map((p) => p.id);
         const existingTasks = await prisma.asyncTask.findMany({
             where: {
-                episodeId: { in: projectIds },
+                episodeId: { in: episodeIds },
                 type: AsyncTaskType.THUMBNAIL_GENERATION,
                 status: { in: ["PENDING", "RUNNING"] },
             },
             select: { episodeId: true },
         });
 
-        const existingProjectIds = new Set(existingTasks.map((t) => t.episodeId));
+        const existingEpisodeIds = new Set(existingTasks.map((t) => t.episodeId));
         const createdTasks = [];
-        const skippedProjects = [];
+        const skippedEpisodes = [];
 
-        for (const project of projectsWithoutThumbnails) {
-            if (existingProjectIds.has(project.id)) {
-                skippedProjects.push({
-                    episodeId: project.id,
-                    projectName: project.name,
+        for (const episode of episodesWithoutThumbnails) {
+            if (existingEpisodeIds.has(episode.id)) {
+                skippedEpisodes.push({
+                    episodeId: episode.id,
+                    episodeName: episode.name,
                     reason: "Task already pending",
                 });
                 continue;
@@ -36,7 +36,7 @@ export async function POST(req: Request) {
 
             const task = await prisma.asyncTask.create({
                 data: {
-                    episodeId: project.id,
+                    episodeId: episode.id,
                     type: AsyncTaskType.THUMBNAIL_GENERATION,
                     status: "PENDING",
                     metadata: JSON.stringify({ source: "batch" }),
@@ -44,8 +44,8 @@ export async function POST(req: Request) {
             });
 
             createdTasks.push({
-                episodeId: project.id,
-                projectName: project.name,
+                episodeId: episode.id,
+                episodeName: episode.name,
                 taskId: task.id,
             });
         }
@@ -61,7 +61,7 @@ export async function POST(req: Request) {
             for (const task of createdTasks) {
                 const url = `${protocol}://${host}/api/episodes/${task.episodeId}/tasks`;
                 fetch(url, { method: "POST" }).catch((error) => {
-                    console.error(`[Thumbnail Task] Failed to trigger worker for project ${task.episodeId}:`, error);
+                    console.error(`[Thumbnail Task] Failed to trigger worker for episode ${task.episodeId}:`, error);
                 });
             }
         } else {
@@ -70,11 +70,11 @@ export async function POST(req: Request) {
 
         return successResponse({
             message: `Queued ${createdTasks.length} thumbnail tasks`,
-            totalProjects: projectsWithoutThumbnails.length,
+            totalEpisodes: episodesWithoutThumbnails.length,
             queued: createdTasks.length,
-            skipped: skippedProjects.length,
+            skipped: skippedEpisodes.length,
             tasks: createdTasks,
-            skippedProjects,
+            skippedEpisodes,
             triggerHost: host || null,
         }, 202);
     } catch (error) {
@@ -82,10 +82,10 @@ export async function POST(req: Request) {
     }
 }
 
-// GET /api/episodes/generate-thumbnails - Get statistics about projects without thumbnails
+// GET /api/episodes/generate-thumbnails - Get statistics about episodes without thumbnails
 export async function GET() {
     try {
-        const projectsWithoutThumbnails = await prisma.episode.findMany({
+        const episodesWithoutThumbnails = await prisma.episode.findMany({
             where: { thumbnailUrl: null },
             include: {
                 _count: {
@@ -96,13 +96,13 @@ export async function GET() {
             },
         });
 
-        const projectsWithPanels = projectsWithoutThumbnails.filter((p: { _count: { panels: number } }) => p._count.panels > 0);
+        const episodesWithPanels = episodesWithoutThumbnails.filter((p: { _count: { panels: number } }) => p._count.panels > 0);
 
         return successResponse({
-            totalProjectsWithoutThumbnails: projectsWithoutThumbnails.length,
-            projectsWithApprovedPanels: projectsWithPanels.length,
-            projectsWithoutPanels: projectsWithoutThumbnails.length - projectsWithPanels.length,
-            projects: projectsWithoutThumbnails.map((p: { id: string; name: string; _count: { panels: number } }) => ({
+            totalEpisodesWithoutThumbnails: episodesWithoutThumbnails.length,
+            episodesWithApprovedPanels: episodesWithPanels.length,
+            episodesWithoutPanels: episodesWithoutThumbnails.length - episodesWithPanels.length,
+            episodes: episodesWithoutThumbnails.map((p: { id: string; name: string; _count: { panels: number } }) => ({
                 id: p.id,
                 name: p.name,
                 hasApprovedPanels: p._count.panels > 0,

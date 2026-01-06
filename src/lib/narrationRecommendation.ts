@@ -31,7 +31,7 @@ const NARRATION_STYLE_PROMPTS: Record<NarrationStyle, string> = {
 // ============================================================================
 
 /**
- * Recommend voiceName for narration based on project style
+ * Recommend voiceName for narration based on episode style
  * Default: neutral voice (Puck)
  */
 export function recommendNarrationVoiceName(

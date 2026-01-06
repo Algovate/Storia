@@ -10,7 +10,7 @@ import type { SoundEffectTrigger } from "@/types/episode";
  * Returns the URL of the mixed video.
  */
 export async function mixVideoForPanel(
-    projectId: string,
+    episodeId: string,
     panelId: string,
     rawVideoUrl: string
 ): Promise<string> {
@@ -85,7 +85,7 @@ export async function mixVideoForPanel(
 
         // 3. Mix Audio
         const filename = `video_${panel.id}_${Date.now()}.mp4`;
-        const outputDir = path.join("public", "video", projectId);
+        const outputDir = path.join("public", "video", episodeId);
 
         const mixedVideoUrl = await mixAudioWithVideo(
             rawVideoUrl,

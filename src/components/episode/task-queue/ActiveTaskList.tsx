@@ -15,7 +15,7 @@ export function ActiveTaskList({ tasks }: ActiveTaskListProps) {
         if (!task) return;
 
         try {
-            const res = await fetch(`/api/episodes/${task.projectId}/tasks/${taskId}/cancel`, {
+            const res = await fetch(`/api/episodes/${task.episodeId}/tasks/${taskId}/cancel`, {
                 method: "POST"
             });
 

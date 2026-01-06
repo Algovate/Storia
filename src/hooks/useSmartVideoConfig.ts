@@ -63,14 +63,14 @@ interface UseSmartVideoConfigOptions {
     panels: Panel[];
     configs: VideoDirectorConfig[];
     audioDirectorPlan?: AudioDirectorPlan | string | null;
-    projectId?: string;
+    episodeId?: string;
 }
 
 export function useSmartVideoConfig({
     panels,
     configs,
     audioDirectorPlan,
-    projectId,
+    episodeId,
 }: UseSmartVideoConfigOptions) {
     const toast = useToast();
 
@@ -184,10 +184,10 @@ export function useSmartVideoConfig({
     }, []);
 
     const handleApplyAudioPlan = useCallback(async () => {
-        if (!projectId) return;
+        if (!episodeId) return;
         setIsApplyingAudioPlan(true);
         try {
-            const res = await fetch(`/api/episodes/${projectId}/audio-director/apply`, {
+            const res = await fetch(`/api/episodes/${episodeId}/audio-director/apply`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({}),
@@ -203,13 +203,13 @@ export function useSmartVideoConfig({
         } finally {
             setIsApplyingAudioPlan(false);
         }
-    }, [projectId, toast]);
+    }, [episodeId, toast]);
 
     const handleGenerateAudioBgm = useCallback(async () => {
-        if (!projectId || segmentStartPanelIds.length === 0) return;
+        if (!episodeId || segmentStartPanelIds.length === 0) return;
         setIsGeneratingAudioBgm(true);
         try {
-            const res = await fetch(`/api/episodes/${projectId}/sound-design/generate`, {
+            const res = await fetch(`/api/episodes/${episodeId}/sound-design/generate`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
@@ -229,7 +229,7 @@ export function useSmartVideoConfig({
         } finally {
             setIsGeneratingAudioBgm(false);
         }
-    }, [projectId, segmentStartPanelIds, toast]);
+    }, [episodeId, segmentStartPanelIds, toast]);
 
     return {
         // State

@@ -4,7 +4,7 @@ import { handleApiError, notFoundResponse, successResponse, noContentResponse, e
 import { z } from "zod";
 
 const linkEpisodeSchema = z.object({
-    projectId: z.string().min(1),
+    episodeId: z.string().min(1),
     touchType: z.enum(["setup", "advance", "payoff", "reference"]),
     significance: z.enum(["minor", "moderate", "major"]).optional(),
     notes: z.string().max(500).optional().nullable(),
@@ -31,15 +31,15 @@ export async function GET(
 
         // Enrich with episode info
         const episodeIds = links.map(l => l.episodeId);
-        const projects = await prisma.episode.findMany({
+        const episodes = await prisma.episode.findMany({
             where: { id: { in: episodeIds } },
             select: { id: true, name: true, episodeNumber: true, seasonNumber: true },
         });
-        const projectMap = new Map(projects.map(p => [p.id, p]));
+        const episodeMap = new Map(episodes.map(p => [p.id, p]));
 
         const enrichedLinks = links.map(link => ({
             ...link,
-            project: projectMap.get(link.episodeId) || null,
+            episode: episodeMap.get(link.episodeId) || null,
         }));
 
         return successResponse(enrichedLinks);
@@ -65,15 +65,15 @@ export async function POST(
         const body = await request.json();
         const data = linkEpisodeSchema.parse(body);
 
-        // Verify project exists and belongs to this series
-        const project = await prisma.episode.findUnique({
-            where: { id: data.projectId },
+        // Verify episode exists and belongs to this series
+        const episode = await prisma.episode.findUnique({
+            where: { id: data.episodeId },
         });
-        if (!project) {
-            return errorResponse("Project not found", 404);
+        if (!episode) {
+            return errorResponse("Episode not found", 404);
         }
-        if (project.seriesId !== seriesId) {
-            return errorResponse("Project does not belong to this series", 400);
+        if (episode.seriesId !== seriesId) {
+            return errorResponse("Episode does not belong to this series", 400);
         }
 
         // Check if link already exists
@@ -81,7 +81,7 @@ export async function POST(
             where: {
                 plotThreadId_episodeId: {
                     plotThreadId: threadId,
-                    episodeId: data.projectId, // Using data.projectId as source
+                    episodeId: data.episodeId, // Using data.episodeId as source
                 },
             },
         });
@@ -103,7 +103,7 @@ export async function POST(
         const link = await prisma.plotThreadEpisode.create({
             data: {
                 plotThreadId: threadId,
-                episodeId: data.projectId,
+                episodeId: data.episodeId,
                 touchType: data.touchType,
                 significance: data.significance,
                 notes: data.notes,
@@ -130,19 +130,19 @@ export async function DELETE(
             return notFoundResponse("PlotThread");
         }
 
-        // Get projectId from query params
+        // Get episodeId from query params
         const url = new URL(request.url);
-        const projectId = url.searchParams.get("projectId");
+        const episodeId = url.searchParams.get("episodeId");
 
-        if (!projectId) {
-            return errorResponse("projectId query parameter is required", 400);
+        if (!episodeId) {
+            return errorResponse("episodeId query parameter is required", 400);
         }
 
         const existing = await prisma.plotThreadEpisode.findUnique({
             where: {
                 plotThreadId_episodeId: {
                     plotThreadId: threadId,
-                    episodeId: projectId,
+                    episodeId: episodeId,
                 },
             },
         });

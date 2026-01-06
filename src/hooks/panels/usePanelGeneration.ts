@@ -2,22 +2,22 @@ import { useState, useCallback, useRef, useEffect } from "react";
 import type { Panel } from "@/types/episode";
 
 interface UsePanelGenerationProps {
-    projectId: string;
+    episodeId: string;
     panels: Panel[];
     setPanels: React.Dispatch<React.SetStateAction<Panel[]>>;
     setOriginalPanels: React.Dispatch<React.SetStateAction<Panel[]>>;
-    setProject: React.Dispatch<React.SetStateAction<unknown>>;
+    setEpisode: React.Dispatch<React.SetStateAction<unknown>>;
     selectedPanel: Panel | undefined;
     toast: { success: (msg: string) => void; error: (msg: string) => void; info: (msg: string) => void };
     setTaskLastUpdate: React.Dispatch<React.SetStateAction<number>>;
 }
 
 export function usePanelGeneration({
-    projectId,
+    episodeId,
     panels,
     setPanels,
     setOriginalPanels,
-    setProject,
+    setEpisode,
     selectedPanel,
     toast,
     setTaskLastUpdate,
@@ -42,7 +42,7 @@ export function usePanelGeneration({
 
         setRegeneratingPanel(selectedPanel.id);
         try {
-            const res = await fetch(`/api/episodes/${projectId}/panels/generate`, {
+            const res = await fetch(`/api/episodes/${episodeId}/panels/generate`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ panelId: selectedPanel.id }),
@@ -65,7 +65,7 @@ export function usePanelGeneration({
         } finally {
             setRegeneratingPanel(null);
         }
-    }, [selectedPanel, projectId, setTaskLastUpdate]);
+    }, [selectedPanel, episodeId, setTaskLastUpdate]);
 
     // Approve panel
     const handleApprovePanel = useCallback(async () => {
@@ -73,7 +73,7 @@ export function usePanelGeneration({
 
         setApprovingPanel(selectedPanel.id);
         try {
-            const res = await fetch(`/api/episodes/${projectId}/panels/${selectedPanel.id}/approve`, {
+            const res = await fetch(`/api/episodes/${episodeId}/panels/${selectedPanel.id}/approve`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
             });
@@ -86,13 +86,13 @@ export function usePanelGeneration({
 
             await res.json();
 
-            // Refresh project data
-            const projectRes = await fetch(`/api/episodes/${projectId}`);
-            if (projectRes.ok) {
-                const projectData = await projectRes.json();
-                setProject(projectData);
-                setPanels(projectData.panels || []);
-                setOriginalPanels(JSON.parse(JSON.stringify(projectData.panels || [])));
+            // Refresh episode data
+            const episodeRes = await fetch(`/api/episodes/${episodeId}`);
+            if (episodeRes.ok) {
+                const episodeData = await episodeRes.json();
+                setEpisode(episodeData);
+                setPanels(episodeData.panels || []);
+                setOriginalPanels(JSON.parse(JSON.stringify(episodeData.panels || [])));
             }
 
             toastRef.current.success("分镜已手动批准通过");
@@ -102,14 +102,14 @@ export function usePanelGeneration({
         } finally {
             setApprovingPanel(null);
         }
-    }, [selectedPanel, projectId, setProject, setPanels, setOriginalPanels]);
+    }, [selectedPanel, episodeId, setEpisode, setPanels, setOriginalPanels]);
 
     // Generate audio for panel
     const handleGenerateAudio = useCallback(async () => {
         if (!selectedPanel) return;
         setGeneratingAudioPanel(selectedPanel.id);
         try {
-            const res = await fetch(`/api/episodes/${projectId}/audio/generate`, {
+            const res = await fetch(`/api/episodes/${episodeId}/audio/generate`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ panelId: selectedPanel.id }),
@@ -145,7 +145,7 @@ export function usePanelGeneration({
         } finally {
             setGeneratingAudioPanel(null);
         }
-    }, [selectedPanel, projectId, setPanels, setTaskLastUpdate]);
+    }, [selectedPanel, episodeId, setPanels, setTaskLastUpdate]);
 
     // Retry all rejected panels
     const handleRetryRejectedPanels = useCallback(async () => {
@@ -156,7 +156,7 @@ export function usePanelGeneration({
         try {
             let failedToQueue = 0;
             for (const panel of rejectedPanels) {
-                const res = await fetch(`/api/episodes/${projectId}/panels/generate`, {
+                const res = await fetch(`/api/episodes/${episodeId}/panels/generate`, {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({ panelId: panel.id }),
@@ -183,12 +183,12 @@ export function usePanelGeneration({
             }
             setTaskLastUpdate(Date.now());
 
-            // Refresh project data
-            const projectRes = await fetch(`/api/episodes/${projectId}`);
-            if (projectRes.ok) {
-                const projectData = await projectRes.json();
-                setProject(projectData);
-                setPanels(projectData.panels || []);
+            // Refresh episode data
+            const episodeRes = await fetch(`/api/episodes/${episodeId}`);
+            if (episodeRes.ok) {
+                const episodeData = await episodeRes.json();
+                setEpisode(episodeData);
+                setPanels(episodeData.panels || []);
             }
         } catch (error) {
             const errorMessage = error instanceof Error ? error.message : "重试失败";
@@ -196,7 +196,7 @@ export function usePanelGeneration({
         } finally {
             setIsGenerating(false);
         }
-    }, [panels, projectId, setProject, setPanels, setTaskLastUpdate]);
+    }, [panels, episodeId, setEpisode, setPanels, setTaskLastUpdate]);
 
     return {
         // State

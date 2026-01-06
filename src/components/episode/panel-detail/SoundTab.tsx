@@ -32,7 +32,7 @@ export function SoundTab({
     }, [panel.soundDesignSpec]);
 
     const { generateForPanel, isGenerating: isSunoGenerating } = useSunoGeneration({
-        projectId: panel.episodeId,
+        episodeId: panel.episodeId,
         onSuccess: () => {
             setIsBatchGenerating(false);
         },
@@ -111,7 +111,7 @@ export function SoundTab({
                         });
                     }}
                     panelId={panel.id}
-                    projectId={panel.episodeId}
+                    episodeId={panel.episodeId}
                 />
             </div>
 
@@ -140,7 +140,7 @@ export function SoundTab({
                         });
                     }}
                     panelId={panel.id}
-                    projectId={panel.episodeId}
+                    episodeId={panel.episodeId}
                 />
             </div>
         </div>

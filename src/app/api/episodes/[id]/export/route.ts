@@ -6,7 +6,7 @@ import { AsyncTaskType } from "@prisma/client";
 import {
   stitchVideo,
   cleanupOldExports,
-  sanitizeProjectName,
+  sanitizeEpisodeName,
 } from "@/lib/exportUtils";
 import { type PanelData } from "@/types/episode";
 import {
@@ -38,8 +38,8 @@ export async function POST(
       }
       : { imageUrl: { not: null } };
 
-    // Get project with panels (include sound design spec)
-    const project = await prisma.episode.findUnique({
+    // Get episode with panels (include sound design spec)
+    const episode = await prisma.episode.findUnique({
       where: { id: episodeId },
       include: {
         story: true,
@@ -63,11 +63,11 @@ export async function POST(
       },
     });
 
-    if (!project) {
+    if (!episode) {
       return notFoundResponse("Episode");
     }
 
-    if (project.panels.length === 0) {
+    if (episode.panels.length === 0) {
       return badRequestResponse("No panels to export");
     }
 
@@ -109,7 +109,7 @@ export async function POST(
     switch (format) {
       case "video-full": {
         // Extract video URLs in order with panel info
-        const panelsWithVideo = project.panels.filter((p) => p.videoUrl || p.aiVideoUrl);
+        const panelsWithVideo = episode.panels.filter((p) => p.videoUrl || p.aiVideoUrl);
         const movieUrls = panelsWithVideo.map((p) => (p.videoUrl ?? p.aiVideoUrl) as string);
 
         if (movieUrls.length === 0) {
@@ -125,7 +125,7 @@ export async function POST(
             progress: 0,
             metadata: JSON.stringify({
               videoCount: movieUrls.length,
-              projectName: project.name,
+              episodeName: episode.name,
             }),
           },
         });
@@ -133,8 +133,8 @@ export async function POST(
         // Process in background (non-blocking)
         (async () => {
           try {
-            const safeProjectNameAsync = sanitizeProjectName(project.name);
-            const filenameAsync = `${safeProjectNameAsync}_full_movie.mp4`;
+            const safeEpisodeNameAsync = sanitizeEpisodeName(episode.name);
+            const filenameAsync = `${safeEpisodeNameAsync}_full_movie.mp4`;
             const moviePathAsync = path.join(exportDir, filenameAsync);
 
             // Update progress: starting
@@ -200,7 +200,7 @@ export async function POST(
 
             const exportUrlAsync = `/exports/${episodeId}/${filenameAsync}`;
 
-            // Update project with full movie URL
+            // Update episode with full movie URL
             await prisma.episode.update({
               where: { id: episodeId },
               data: { fullMovieUrl: exportUrlAsync },

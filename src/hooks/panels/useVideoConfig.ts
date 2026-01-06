@@ -83,7 +83,7 @@ export function useVideoConfig({
             const soundSpec = parseSoundDesignSpec(p.soundDesignSpec) || {};
             const bgmMood = getBgmMoodFromPanel(p) || "calm";
 
-            // Check for explicit panel setting first, then project default, then false
+            // Check for explicit panel setting first, then episode default, then false
             const enableModelAudio = soundSpec.enableModelAudio !== undefined
                 ? soundSpec.enableModelAudio
                 : (episodeConfig?.enableModelAudio ?? true);
@@ -360,13 +360,13 @@ export function useVideoConfig({
                 const metadata = typeof task.metadata === 'string' ? JSON.parse(task.metadata) : task.metadata;
                 if (metadata?.target === "audio_director") {
                     toastRef.current.success("AI配乐分析完成");
-                    const projectRes = await fetch(`/api/episodes/${episodeId}`);
-                    if (projectRes.ok) {
-                        const projectData = await projectRes.json();
-                        setEpisode(projectData);
-                        setPanels(projectData.panels || []);
-                        setOriginalPanels(JSON.parse(JSON.stringify(projectData.panels || [])));
-                        initializeConfigs(projectData.panels);
+                    const episodeRes = await fetch(`/api/episodes/${episodeId}`);
+                    if (episodeRes.ok) {
+                        const episodeData = await episodeRes.json();
+                        setEpisode(episodeData);
+                        setPanels(episodeData.panels || []);
+                        setOriginalPanels(JSON.parse(JSON.stringify(episodeData.panels || [])));
+                        initializeConfigs(episodeData.panels);
                     }
                     return;
                 }
@@ -407,14 +407,14 @@ export function useVideoConfig({
                 throw new Error(errorData.error || "应用失败");
             }
 
-            // Refresh project data
-            const projectRes = await fetch(`/api/episodes/${episodeId}`);
-            if (projectRes.ok) {
-                const projectData = await projectRes.json();
-                setEpisode(projectData);
-                setPanels(projectData.panels || []);
-                setOriginalPanels(JSON.parse(JSON.stringify(projectData.panels || [])));
-                initializeConfigs(projectData.panels);
+            // Refresh episode data
+            const episodeRes = await fetch(`/api/episodes/${episodeId}`);
+            if (episodeRes.ok) {
+                const episodeData = await episodeRes.json();
+                setEpisode(episodeData);
+                setPanels(episodeData.panels || []);
+                setOriginalPanels(JSON.parse(JSON.stringify(episodeData.panels || [])));
+                initializeConfigs(episodeData.panels);
             }
 
             setShowVideoConfigDialog(false);

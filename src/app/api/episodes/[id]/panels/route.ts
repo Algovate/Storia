@@ -36,7 +36,7 @@ export async function POST(
         const sceneId = await resolveSceneId(episodeId, validated.sceneId, sourcePanel?.sceneId);
 
         if (!sceneId) {
-            return badRequestResponse("No scenes found in project. Please create a scene first.");
+            return badRequestResponse("No scenes found in episode. Please create a scene first.");
         }
 
         // 3. Shift panels with order >= newOrder

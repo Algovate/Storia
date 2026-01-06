@@ -20,11 +20,11 @@ import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 
 interface EpisodeBGMConfigProps {
-    projectId: string;
+    episodeId: string;
     onClose?: () => void;
 }
 
-export function EpisodeBGMConfig({ projectId, onClose }: EpisodeBGMConfigProps) {
+export function EpisodeBGMConfig({ episodeId, onClose }: EpisodeBGMConfigProps) {
     const {
         bgmConfig,
         bgmStatus,
@@ -34,7 +34,7 @@ export function EpisodeBGMConfig({ projectId, onClose }: EpisodeBGMConfigProps) 
         error: hookError,
         generateBGM,
         updateConfig
-    } = useEpisodeBGM({ episodeId: projectId });
+    } = useEpisodeBGM({ episodeId: episodeId });
 
     const [selectedMood, setSelectedMood] = useState<string | null>(null);
 

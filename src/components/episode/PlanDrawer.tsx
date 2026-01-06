@@ -25,8 +25,8 @@ function buildSegmentAudioUrl(trackId: string) {
 interface PlanDrawerProps {
     isOpen: boolean;
     onClose: () => void;
-    projectId: string;
-    project?: Episode | null;
+    episodeId: string;
+    episode?: Episode | null;
     panels: Panel[];
     currentTotalDuration?: number | null;
     targetDuration?: number | null;
@@ -39,8 +39,8 @@ interface PlanDrawerProps {
 export function PlanDrawer({
     isOpen,
     onClose,
-    projectId,
-    project,
+    episodeId,
+    episode,
     panels,
     currentTotalDuration,
     targetDuration,
@@ -63,7 +63,7 @@ export function PlanDrawer({
     );
 
     const audioPlan = useMemo(() => {
-        const raw = project?.audioDirectorPlan;
+        const raw = episode?.audioDirectorPlan;
         if (!raw) return null;
         if (typeof raw === "string") {
             try {
@@ -73,7 +73,7 @@ export function PlanDrawer({
             }
         }
         return raw as AudioDirectorPlan;
-    }, [project?.audioDirectorPlan]);
+    }, [episode?.audioDirectorPlan]);
 
     const audioSegments = audioPlan?.segments || [];
     const segmentStartPanelIds = useMemo(
@@ -118,7 +118,7 @@ export function PlanDrawer({
         let stopped = false;
         const fetchTask = async () => {
             try {
-                const res = await fetch(`/api/episodes/${projectId}/tasks?type=AUDIO_DIRECTOR_APPLY`);
+                const res = await fetch(`/api/episodes/${episodeId}/tasks?type=AUDIO_DIRECTOR_APPLY`);
                 if (!res.ok) return;
                 const data = await res.json();
                 const task = Array.isArray(data?.tasks) ? data.tasks[0] as AsyncTask : null;
@@ -150,14 +150,14 @@ export function PlanDrawer({
         return () => {
             if (timer) clearTimeout(timer);
         };
-    }, [isOpen, projectId]);
+    }, [isOpen, episodeId]);
 
     if (!isOpen) return null;
 
     const handleApplyAudioPlan = async () => {
         setIsApplyingAudioPlan(true);
         try {
-            const res = await fetch(`/api/episodes/${projectId}/audio-director/apply`, {
+            const res = await fetch(`/api/episodes/${episodeId}/audio-director/apply`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({}),
@@ -171,7 +171,7 @@ export function PlanDrawer({
                 toast.success("已提交音频计划应用任务");
                 const nextTask: AsyncTask = {
                     id: data.taskId,
-                    projectId,
+                    episodeId,
                     type: "AUDIO_DIRECTOR_APPLY",
                     status: data.status || "PENDING",
                     model: null,
@@ -199,7 +199,7 @@ export function PlanDrawer({
         if (segmentStartPanelIds.length === 0) return;
         setIsGeneratingAudioBgm(true);
         try {
-            const res = await fetch(`/api/episodes/${projectId}/sound-design/generate`, {
+            const res = await fetch(`/api/episodes/${episodeId}/sound-design/generate`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
@@ -224,7 +224,7 @@ export function PlanDrawer({
     const handleCancelApplyTask = async () => {
         if (!applyTask?.id) return;
         try {
-            const res = await fetch(`/api/episodes/${projectId}/tasks/${applyTask.id}/cancel`, {
+            const res = await fetch(`/api/episodes/${episodeId}/tasks/${applyTask.id}/cancel`, {
                 method: "POST",
             });
             if (res.ok) {

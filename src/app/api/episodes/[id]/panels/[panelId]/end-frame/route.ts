@@ -12,15 +12,15 @@ export async function POST(
     try {
         const { id: episodeId, panelId } = await params;
 
-        // 1. Get Panel & Project
-        const project = await prisma.episode.findUnique({
+        // 1. Get Panel & Episode
+        const episode = await prisma.episode.findUnique({
             where: { id: episodeId },
             include: {
                 characters: { include: { referenceImage: true } },
             }
         });
 
-        if (!project) return notFoundResponse("Episode");
+        if (!episode) return notFoundResponse("Episode");
 
         const panel = await prisma.panel.findUnique({
             where: { id: panelId, episodeId },
@@ -38,7 +38,7 @@ export async function POST(
         // We need to pass the imageUrl to the worker, not the data (to keep payload small)
 
         // 3. Prepare Context
-        const mainCharacter = project.characters.find(c => c.isMain);
+        const mainCharacter = episode.characters.find(c => c.isMain);
         const characterDescription = mainCharacter
             ? `${mainCharacter.name}: ${mainCharacter.appearance}, ${mainCharacter.clothing}`
             : "Character matching reference";
@@ -59,7 +59,7 @@ export async function POST(
                     action: panel.action,
                     cameraMotion: panel.cameraMotion,
                     characterDescription: characterDescription,
-                    aspectRatio: project.aspectRatio || "16:9"
+                    aspectRatio: episode.aspectRatio || "16:9"
                 })
             }
         });

@@ -10,11 +10,11 @@ import type { EpisodeWithCounts } from "@/types/episodeFilters";
 import type { SeriesWithCounts } from "@/lib/dashboard";
 
 interface EpisodesListProps {
-    projects: EpisodeWithCounts[];
+    episodes: EpisodeWithCounts[];
     seriesList?: SeriesWithCounts[];
 }
 
-export function EpisodesList({ projects, seriesList = [] }: EpisodesListProps) {
+export function EpisodesList({ episodes, seriesList = [] }: EpisodesListProps) {
     const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
     const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
     const [isBatchMode, setIsBatchMode] = useState(false);
@@ -28,7 +28,7 @@ export function EpisodesList({ projects, seriesList = [] }: EpisodesListProps) {
         updateSeriesId,
         updateSort,
         resetFilters,
-    } = useEpisodeFilters(projects);
+    } = useEpisodeFilters(episodes);
 
     const seriesOptions = useMemo(() => {
         const options = [{ value: "all", label: "全部系列" }];
@@ -58,10 +58,10 @@ export function EpisodesList({ projects, seriesList = [] }: EpisodesListProps) {
     }, []);
 
     const emptyStateMessage = useMemo(() => {
-        return projects.length === 0
+        return episodes.length === 0
             ? "还没有剧集，创建第一个剧集开始吧"
             : "没有找到匹配的剧集";
-    }, [projects.length]);
+    }, [episodes.length]);
 
     return (
         <div className="space-y-6">
@@ -78,7 +78,7 @@ export function EpisodesList({ projects, seriesList = [] }: EpisodesListProps) {
                 onViewModeChange={setViewMode}
                 onResetFilters={resetFilters}
                 resultCount={filteredEpisodes.length}
-                totalCount={projects.length}
+                totalCount={episodes.length}
             />
 
             {/* Batch Actions */}
@@ -91,7 +91,7 @@ export function EpisodesList({ projects, seriesList = [] }: EpisodesListProps) {
                 />
             )}
 
-            {/* Projects List */}
+            {/* Episodes List */}
             {filteredEpisodes.length === 0 ? (
                 <div className="text-center py-12">
                     <p className="text-muted-foreground">

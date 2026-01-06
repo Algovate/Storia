@@ -3,7 +3,7 @@ import type { Panel } from "@/types/episode";
 import type { ExportFormat } from "@/lib/constants";
 
 interface UsePanelExportProps {
-    projectId: string;
+    episodeId: string;
     panels: Panel[];
     toast: {
         success: (msg: string) => void;
@@ -15,7 +15,7 @@ interface UsePanelExportProps {
 }
 
 export function usePanelExport({
-    projectId,
+    episodeId,
     panels,
     toast,
     setTaskLastUpdate,
@@ -38,7 +38,7 @@ export function usePanelExport({
 
         setIsExporting(true);
         try {
-            const res = await fetch(`/api/episodes/${projectId}/export`, {
+            const res = await fetch(`/api/episodes/${episodeId}/export`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
@@ -79,7 +79,7 @@ export function usePanelExport({
         } finally {
             setIsExporting(false);
         }
-    }, [projectId, panels.length, setTaskLastUpdate]);
+    }, [episodeId, panels.length, setTaskLastUpdate]);
 
     return {
         isExporting,

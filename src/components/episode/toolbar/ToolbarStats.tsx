@@ -9,7 +9,7 @@ import { getStylePreset } from "@/lib/styleProfiles";
 import { calculateEpisodeTimeline, formatTime, getTotalDuration } from "@/lib/timelineConfig";
 
 export interface ToolbarStatsProps {
-    project: Episode | null;
+    episode: Episode | null;
     panels: Panel[];
     generatedCount: number;
     panelsWithAudio: number;
@@ -18,15 +18,15 @@ export interface ToolbarStatsProps {
 }
 
 export function ToolbarStats({
-    project,
+    episode,
     panels,
     generatedCount,
     panelsWithAudio,
     panelsWithSfx,
     panelsWithVideo,
 }: ToolbarStatsProps) {
-    const styleLabel = project?.representationType
-        ? (getStylePreset(project.representationType, project.stylePreset)?.label || (project.styleDetail ? "自定义风格" : null))
+    const styleLabel = episode?.representationType
+        ? (getStylePreset(episode.representationType, episode.stylePreset)?.label || (episode.styleDetail ? "自定义风格" : null))
         : null;
     const totalDuration = getTotalDuration(
         calculateEpisodeTimeline(
@@ -37,7 +37,7 @@ export function ToolbarStats({
             }))
         )
     );
-    const targetDuration = project?.targetDuration ?? 180;
+    const targetDuration = episode?.targetDuration ?? 180;
     const deltaSeconds = totalDuration - targetDuration;
     const deltaAbs = Math.abs(deltaSeconds);
     const deltaLabel = deltaAbs < 1 ? "对齐" : `${deltaSeconds > 0 ? "+" : "-"}${formatTime(deltaAbs)}`;
@@ -48,14 +48,14 @@ export function ToolbarStats({
             : "text-amber-600";
     return (
         <div className="flex items-center gap-2 min-w-0">
-            {project && (
+            {episode && (
                 <>
-                    <RepresentationTypeBadge representationType={project.representationType} size="sm" />
+                    <RepresentationTypeBadge representationType={episode.representationType} size="sm" />
                     {styleLabel && (
                         <Badge
                             variant="outline"
                             className="h-6 font-normal text-xs px-2 truncate max-w-[100px]"
-                            title={project.styleDetail || undefined}
+                            title={episode.styleDetail || undefined}
                         >
                             {styleLabel}
                         </Badge>

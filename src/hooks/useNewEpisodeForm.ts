@@ -13,12 +13,12 @@ interface Series {
     imageGenModel?: string | null;
 }
 
-interface UseNewProjectFormOptions {
-    onSuccess?: (projectId: string) => void;
+interface UseNewEpisodeFormOptions {
+    onSuccess?: (episodeId: string) => void;
     initialSeriesId?: string;
 }
 
-export function useNewEpisodeForm(options?: UseNewProjectFormOptions) {
+export function useNewEpisodeForm(options?: UseNewEpisodeFormOptions) {
     const router = useRouter();
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -85,7 +85,7 @@ export function useNewEpisodeForm(options?: UseNewProjectFormOptions) {
 
     const handleSeriesChange = useCallback((newSeriesId: string | null) => {
         setSeriesId(newSeriesId);
-        // Auto-suggest episode number based on series project count
+        // Auto-suggest episode number based on series episode count
         if (newSeriesId) {
             const series = seriesList.find(s => s.id === newSeriesId);
             if (series) {
@@ -140,8 +140,8 @@ export function useNewEpisodeForm(options?: UseNewProjectFormOptions) {
                 if (!response.ok) return;
                 const data = await response.json();
                 if (!isActive) return;
-                const numbers = (data.projects || [])
-                    .map((project: { episodeNumber?: number | null }) => project.episodeNumber)
+                const numbers = (data.episodes || [])
+                    .map((episode: { episodeNumber?: number | null }) => episode.episodeNumber)
                     .filter((value: number | null) => typeof value === "number") as number[];
                 setEpisodeNumbers(numbers);
                 if (!hasCustomEpisode) {
@@ -222,12 +222,12 @@ export function useNewEpisodeForm(options?: UseNewProjectFormOptions) {
                 throw new Error(data.error || "创建项目失败");
             }
 
-            const project = await response.json();
+            const episode = await response.json();
 
             // If linked to series, trigger sync
             if (seriesId) {
                 try {
-                    await fetch(`/api/episodes/${project.id}/sync-series`, {
+                    await fetch(`/api/episodes/${episode.id}/sync-series`, {
                         method: "POST",
                     });
                 } catch (syncErr) {
@@ -236,9 +236,9 @@ export function useNewEpisodeForm(options?: UseNewProjectFormOptions) {
             }
 
             if (options?.onSuccess) {
-                options.onSuccess(project.id);
+                options.onSuccess(episode.id);
             } else {
-                router.push(`/episodes/${project.id}`);
+                router.push(`/episodes/${episode.id}`);
             }
         } catch (err) {
             setError(err instanceof Error ? err.message : "创建项目失败");

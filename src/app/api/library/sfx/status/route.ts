@@ -11,7 +11,7 @@ import { AsyncTaskType, AsyncTask } from "@prisma/client";
 // Constants
 // =============================================================================
 
-const LIBRARY_PROJECT_ID = "LIBRARY_SYSTEM";
+const LIBRARY_EPISODE_ID = "LIBRARY_SYSTEM";
 
 type SfxStatus = "present" | "missing" | "generating";
 
@@ -29,7 +29,7 @@ type SfxStatusEntry = EnhancedSoundEffect & {
 async function fetchActiveTasks(): Promise<AsyncTask[]> {
     return prisma.asyncTask.findMany({
         where: {
-            episodeId: LIBRARY_PROJECT_ID,
+            episodeId: LIBRARY_EPISODE_ID,
             status: { in: ["PENDING", "RUNNING"] },
             type: AsyncTaskType.SFX_GENERATION
         }
@@ -51,7 +51,7 @@ async function pollTasksForUpdates(tasks: AsyncTask[]): Promise<void> {
             episodeId: task.episodeId,
             status: task.status,
             metadata: task.metadata
-        }, LIBRARY_PROJECT_ID)
+        }, LIBRARY_EPISODE_ID)
     ));
 }
 

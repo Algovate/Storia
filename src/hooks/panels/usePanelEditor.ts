@@ -2,7 +2,7 @@ import { useState, useCallback, useRef, useEffect } from "react";
 import type { Panel } from "@/types/episode";
 
 interface UsePanelEditorProps {
-    projectId: string;
+    episodeId: string;
     panels: Panel[];
     setPanels: React.Dispatch<React.SetStateAction<Panel[]>>;
     originalPanels: Panel[];
@@ -10,12 +10,12 @@ interface UsePanelEditorProps {
     selectedPanel: Panel | undefined;
     selectedPanelIndex: number;
     setSelectedPanelIndex: React.Dispatch<React.SetStateAction<number>>;
-    setProject: React.Dispatch<React.SetStateAction<unknown>>;
+    setEpisode: React.Dispatch<React.SetStateAction<unknown>>;
     toast: { success: (msg: string) => void; error: (msg: string) => void };
 }
 
 export function usePanelEditor({
-    projectId,
+    episodeId,
     panels,
     setPanels,
     originalPanels,
@@ -23,7 +23,7 @@ export function usePanelEditor({
     selectedPanel,
     selectedPanelIndex,
     setSelectedPanelIndex,
-    setProject,
+    setEpisode,
     toast,
 }: UsePanelEditorProps) {
     const [savingPanel, setSavingPanel] = useState<string | null>(null);
@@ -65,7 +65,7 @@ export function usePanelEditor({
         if (!selectedPanel) return;
         setSavingPanel(selectedPanel.id);
         try {
-            const res = await fetch(`/api/episodes/${projectId}/panels/${selectedPanel.id}`, {
+            const res = await fetch(`/api/episodes/${episodeId}/panels/${selectedPanel.id}`, {
                 method: "PATCH",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
@@ -90,7 +90,7 @@ export function usePanelEditor({
         } finally {
             setSavingPanel(null);
         }
-    }, [selectedPanel, projectId, setOriginalPanels]);
+    }, [selectedPanel, episodeId, setOriginalPanels]);
 
     // Auto-save effect
     useEffect(() => {
@@ -111,7 +111,7 @@ export function usePanelEditor({
         if (!selectedPanel) return;
         setDeletingPanel(selectedPanel.id);
         try {
-            const res = await fetch(`/api/episodes/${projectId}/panels/${selectedPanel.id}`, {
+            const res = await fetch(`/api/episodes/${episodeId}/panels/${selectedPanel.id}`, {
                 method: "DELETE",
             });
             if (!res.ok) {
@@ -120,12 +120,12 @@ export function usePanelEditor({
             }
             toastRef.current.success("分镜已删除");
 
-            // Refresh project data
-            const projectRes = await fetch(`/api/episodes/${projectId}`);
-            if (projectRes.ok) {
-                const projectData = await projectRes.json();
-                setProject(projectData);
-                const updatedPanels = projectData.panels || [];
+            // Refresh episode data
+            const episodeRes = await fetch(`/api/episodes/${episodeId}`);
+            if (episodeRes.ok) {
+                const episodeData = await episodeRes.json();
+                setEpisode(episodeData);
+                const updatedPanels = episodeData.panels || [];
                 setPanels(updatedPanels);
                 setOriginalPanels(JSON.parse(JSON.stringify(updatedPanels)));
 
@@ -140,7 +140,7 @@ export function usePanelEditor({
         } finally {
             setDeletingPanel(null);
         }
-    }, [selectedPanel, projectId, selectedPanelIndex, setPanels, setOriginalPanels, setProject, setSelectedPanelIndex]);
+    }, [selectedPanel, episodeId, selectedPanelIndex, setPanels, setOriginalPanels, setEpisode, setSelectedPanelIndex]);
 
     // Reorder panels
     const handleReorderPanels = useCallback(async (newOrder: Panel[]) => {
@@ -150,7 +150,7 @@ export function usePanelEditor({
                 order: index,
             }));
 
-            const res = await fetch(`/api/episodes/${projectId}/panels/reorder`, {
+            const res = await fetch(`/api/episodes/${episodeId}/panels/reorder`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ panelOrders }),
@@ -179,13 +179,13 @@ export function usePanelEditor({
             const errorMessage = error instanceof Error ? error.message : "重新排序失败";
             toastRef.current.error(`重新排序失败: ${errorMessage}`);
             // Refresh to get correct order
-            const projectRes = await fetch(`/api/episodes/${projectId}`);
-            if (projectRes.ok) {
-                const projectData = await projectRes.json();
-                setPanels(projectData.panels || []);
+            const episodeRes = await fetch(`/api/episodes/${episodeId}`);
+            if (episodeRes.ok) {
+                const episodeData = await episodeRes.json();
+                setPanels(episodeData.panels || []);
             }
         }
-    }, [projectId, selectedPanel?.id, setPanels, setOriginalPanels, setSelectedPanelIndex]);
+    }, [episodeId, selectedPanel?.id, setPanels, setOriginalPanels, setSelectedPanelIndex]);
 
     // Insert new panel from image (typically using previous panel's end frame as new panel's start frame)
     const handleInsertPanelFromImage = useCallback(async (imageUrl: string, targetOrder: number, sourcePanelId?: string) => {
@@ -195,7 +195,7 @@ export function usePanelEditor({
             const nextPanel = panels.find(p => p.order === targetOrder);
             const sceneId = prevPanel?.sceneId || nextPanel?.sceneId;
 
-            const res = await fetch(`/api/episodes/${projectId}/panels`, {
+            const res = await fetch(`/api/episodes/${episodeId}/panels`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
@@ -213,14 +213,14 @@ export function usePanelEditor({
             toastRef.current.success("已创建新分镜");
 
             // Refresh all panels to get correct orders
-            const projectRes = await fetch(`/api/episodes/${projectId}`);
-            if (projectRes.ok) {
-                const projectData = await projectRes.json();
-                setPanels(projectData.panels || []);
-                setOriginalPanels(JSON.parse(JSON.stringify(projectData.panels || [])));
+            const episodeRes = await fetch(`/api/episodes/${episodeId}`);
+            if (episodeRes.ok) {
+                const episodeData = await episodeRes.json();
+                setPanels(episodeData.panels || []);
+                setOriginalPanels(JSON.parse(JSON.stringify(episodeData.panels || [])));
 
                 // Select the new panel
-                const newIndex = (projectData.panels || []).findIndex((p: Panel) => p.id === newPanel.id);
+                const newIndex = (episodeData.panels || []).findIndex((p: Panel) => p.id === newPanel.id);
                 if (newIndex >= 0) setSelectedPanelIndex(newIndex);
             }
 
@@ -228,7 +228,7 @@ export function usePanelEditor({
             console.error("Insert panel error:", error);
             toastRef.current.error("创建新分镜失败");
         }
-    }, [projectId, panels, setPanels, setOriginalPanels, setSelectedPanelIndex]);
+    }, [episodeId, panels, setPanels, setOriginalPanels, setSelectedPanelIndex]);
 
 
     return {

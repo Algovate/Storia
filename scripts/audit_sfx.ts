@@ -3,7 +3,7 @@ import fs from 'fs';
 import path from 'path';
 
 // Adjust path to point to the correct location of sfxData.json
-// relative to where this script will be run (project root)
+// relative to where this script will be run (episode root)
 const SFX_DATA_PATH = path.join(process.cwd(), 'src/lib/audio/data/sfxData.json');
 const PUBLIC_SFX_PATH = path.join(process.cwd(), 'public/sfx');
 

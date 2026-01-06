@@ -1,7 +1,7 @@
 /**
  * CapCut Export Utility
  *
- * Generates CapCut-compatible draft_content.json for importing projects into CapCut/剪映.
+ * Generates CapCut-compatible draft_content.json for importing episodes into CapCut/剪映.
  * Based on reverse-engineered CapCut draft format.
  */
 
@@ -87,7 +87,7 @@ function microsecondsFromSeconds(seconds: number): number {
 // =============================================================================
 
 export interface CapCutExportOptions {
-    projectName: string;
+    episodeName: string;
     width?: number;
     height?: number;
     fps?: number;
@@ -100,7 +100,7 @@ export function generateCapCutDraft(
     panels: ExportPanelData[],
     options: CapCutExportOptions
 ): string {
-    const { projectName, width = 1920, height = 1080 } = options;
+    const { episodeName, width = 1920, height = 1080 } = options;
     const now = Date.now();
 
     // Calculate total duration
@@ -258,7 +258,7 @@ export function generateCapCutDraft(
     // Build the complete draft content
     const draftContent: CapCutDraftContent = {
         id: generateId(),
-        name: projectName,
+        name: episodeName,
         type: 'draft_content',
         create_time: now,
         update_time: now,
@@ -281,7 +281,7 @@ export function generateCapCutDraft(
 }
 
 /**
- * Generate draft.json (Engineering Grade Project Config)
+ * Generate draft.json (Engineering Grade Episode Config)
  */
 export function generateCapCutDraftJson(
     options: CapCutExportOptions,
@@ -293,7 +293,7 @@ export function generateCapCutDraftJson(
     // 1710000000 seconds = 2024-03-09. 
     // Javascript Date.now() is ms (e.g. 1766... from file view).
     // The user example 1710000000 is likely seconds. 
-    // However, the readable file `project.json` showed `create_time: 1766719472527650` (microseconds? 16 digits).
+    // However, the readable file `episode.json` showed `create_time: 1766719472527650` (microseconds? 16 digits).
     // User Guide Section IV sample: "create_time": 1710000000. This is 10 digits. Seconds.
     // I will use seconds for draft.json as per usage guide, or match what I see. 
     // Let's use standard JS Date.now() / 1000 for safety if it looks like seconds.
@@ -334,14 +334,14 @@ export function generateCapCutDraftJson(
  * Kept for legacy or extra metadata support
  */
 export function generateCapCutDraftInfo(
-    projectName: string,
+    episodeName: string,
     draftContentId: string
 ): string {
     const now = Date.now(); // This one usually takes ms in other contexts
 
     const draftInfo = {
         draft_id: draftContentId,
-        draft_name: projectName,
+        draft_name: episodeName,
         draft_root_path: "",
         create_time: now,
         update_time: now,

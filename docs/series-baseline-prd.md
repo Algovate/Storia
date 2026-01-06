@@ -19,16 +19,16 @@
   - 术语/文案：`terminology`(JSON: {glossary:[], bannedWords:[], names:[]}), `toneGuideline`(string)
   - 生产锁：`productionLocks`(JSON: {imageGenModel?, videoModel?, resolution?, highFidelityMode?, thresholds:{similarity,color,continuity}, defaultAspectRatio?})
   - QA 检查：`qaChecks`(JSON: {mustCheck: ["color","logo"], thresholds:{color:0.8,...}})
-- Project：已有 `seriesId/episodeNumber`；可选存继承快照 `inheritedConfig`（对比用）。
+- Episode：已有 `seriesId/episodeNumber`；可选存继承快照 `inheritedConfig`（对比用）。
 - Scene：`seriesLocationId` 已有；Character：`seriesCharacterId` 已有。
 - 可选表：`SeriesProp`（道具结构化）若 JSON 不够用。
 
 ## API 规格
 - `POST/GET/PATCH /api/series`：接受/返回上述字段；`DELETE` 需无剧集/资产引用。
-- `GET /api/series/{id}`：含 characters/locations、projects 列表及基线字段。
-- `POST /api/projects`：接收 `seriesId`，创建时默认写入系列基线（可存快照）。
-- `PATCH /api/projects/{id}`：允许覆盖继承字段；若被系列锁定则拒绝或提示。
-- `POST /api/projects/{id}/sync-series`：补全缺失角色+基线空值，不覆盖已有值。
+- `GET /api/series/{id}`：含 characters/locations、episodes 列表及基线字段。
+- `POST /api/episodes`：接收 `seriesId`，创建时默认写入系列基线（可存快照）。
+- `PATCH /api/episodes/{id}`：允许覆盖继承字段；若被系列锁定则拒绝或提示。
+- `POST /api/episodes/{id}/sync-series`：补全缺失角色+基线空值，不覆盖已有值。
 - 生成/解析 handler：按继承规则合并参数输出给 prompt/TTS/视频/QA。
 
 ## 继承与锁定规则

@@ -17,7 +17,7 @@ export async function GET(
             return notFoundResponse("Series location");
         }
 
-        // Get usage info: which scenes (projects) use this location
+        // Get usage info: which scenes (episodes) use this location
         const usages = await prisma.scene.findMany({
             where: { seriesLocationId: locationId },
             select: {
@@ -43,8 +43,8 @@ export async function GET(
             usages: usages.map((s) => ({
                 sceneId: s.id,
                 sceneName: s.name,
-                projectId: s.story.episode.id,
-                projectName: s.story.episode.name,
+                episodeId: s.story.episode.id,
+                episodeName: s.story.episode.name,
                 episodeNumber: s.story.episode.episodeNumber,
             })),
             usageCount: usages.length,
@@ -113,7 +113,7 @@ export async function DELETE(
             where: { seriesLocationId: locationId },
         });
         if (linkedCount > 0) {
-            return errorResponse("Series location is referenced by existing projects", 400);
+            return errorResponse("Series location is referenced by existing episodes", 400);
         }
 
         await prisma.seriesLocation.delete({ where: { id: locationId } });

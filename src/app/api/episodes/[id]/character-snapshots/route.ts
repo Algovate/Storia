@@ -16,18 +16,18 @@ const bulkSnapshotSchema = z.object({
     snapshots: z.array(snapshotSchema),
 });
 
-// GET /api/episodes/[id]/character-snapshots - Get all character snapshots for a project
+// GET /api/episodes/[id]/character-snapshots - Get all character snapshots for a episode
 export async function GET(
     _request: NextRequest,
     { params }: { params: Promise<{ id: string }> }
 ) {
     const { id: episodeId } = await params;
     try {
-        const project = await prisma.episode.findUnique({
+        const episode = await prisma.episode.findUnique({
             where: { id: episodeId },
             select: { id: true, episodeNumber: true },
         });
-        if (!project) {
+        if (!episode) {
             return errorResponse("Episode not found", 404);
         }
 
@@ -63,11 +63,11 @@ export async function POST(
 ) {
     const { id: episodeId } = await params;
     try {
-        const project = await prisma.episode.findUnique({
+        const episode = await prisma.episode.findUnique({
             where: { id: episodeId },
             select: { id: true, episodeNumber: true },
         });
-        if (!project) {
+        if (!episode) {
             return errorResponse("Episode not found", 404);
         }
 
@@ -82,7 +82,7 @@ export async function POST(
             const results = await prisma.$transaction(async (tx) => {
                 const created = [];
                 for (const snap of snapshots) {
-                    // Check if character exists in this project
+                    // Check if character exists in this episode
                     const character = await tx.character.findFirst({
                         where: { id: snap.characterId, episodeId },
                     });
@@ -100,7 +100,7 @@ export async function POST(
                         create: {
                             characterId: snap.characterId,
                             episodeId,
-                            episodeOrder: project.episodeNumber ?? 1,
+                            episodeOrder: episode.episodeNumber ?? 1,
                             knowledgeState: snap.knowledgeState ? JSON.stringify(snap.knowledgeState) : null,
                             relationships: snap.relationships ? JSON.stringify(snap.relationships) : null,
                             emotionalState: snap.emotionalState,

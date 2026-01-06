@@ -9,7 +9,7 @@ const promoteLocationSchema = z.object({
 
 /**
  * POST /api/series/[id]/locations/promote
- * Promote a project scene to a series location template
+ * Promote a episode scene to a series location template
  */
 export async function POST(
     request: NextRequest,
@@ -25,7 +25,7 @@ export async function POST(
         const body = await request.json();
         const { sceneId } = promoteLocationSchema.parse(body);
 
-        // Fetch the project scene with its reference image
+        // Fetch the episode scene with its reference image
         const scene = await prisma.scene.findUnique({
             where: { id: sceneId },
             include: {
@@ -42,7 +42,7 @@ export async function POST(
             return notFoundResponse("Scene");
         }
 
-        // Verify the scene's project belongs to this series
+        // Verify the scene's episode belongs to this series
         if (scene.story.episode.seriesId !== seriesId) {
             return errorResponse("Scene does not belong to an episode in this series", 400);
         }
@@ -56,7 +56,7 @@ export async function POST(
             return errorResponse(`Series location "${locationName}" already exists`, 400);
         }
 
-        // Create the series location from project scene
+        // Create the series location from episode scene
         const seriesLocation = await prisma.seriesLocation.create({
             data: {
                 seriesId,

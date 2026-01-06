@@ -11,7 +11,7 @@ interface TimelineEvent {
     title: string;
     description?: string | null;
     sortOrder: number;
-    projectId?: string | null;
+    episodeId?: string | null;
     locationId?: string | null;
     characterIds: string[];
     isFlashback: boolean;

@@ -1,7 +1,7 @@
 "use client";
 
 import { EpisodeStatus } from "@prisma/client";
-import { PROJECT_STATUS_CONFIG } from "@/lib/constants";
+import { EPISODE_STATUS_CONFIG } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 import { Check } from "lucide-react";
 
@@ -26,7 +26,7 @@ export function WorkflowStepper({ currentStatus, className }: WorkflowStepperPro
         <div className={cn("w-full", className)}>
             <div className="flex items-center justify-between">
                 {WORKFLOW_STEPS.map((status, index) => {
-                    const config = PROJECT_STATUS_CONFIG[status];
+                    const config = EPISODE_STATUS_CONFIG[status];
                     const isCompleted = index < currentIndex;
                     const isCurrent = index === currentIndex;
                     const isLast = index === WORKFLOW_STEPS.length - 1;
@@ -68,7 +68,7 @@ export function WorkflowStepper({ currentStatus, className }: WorkflowStepperPro
             {/* Labels */}
             <div className="flex justify-between mt-4">
                 {WORKFLOW_STEPS.map((status, index) => {
-                    const config = PROJECT_STATUS_CONFIG[status];
+                    const config = EPISODE_STATUS_CONFIG[status];
                     const isCurrent = index === currentIndex;
 
                     return (

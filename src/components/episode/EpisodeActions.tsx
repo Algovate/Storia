@@ -5,11 +5,11 @@ import { DeleteEpisodeButton } from "./DeleteEpisodeButton";
 import { Settings } from "lucide-react";
 
 interface EpisodeActionsProps {
-    projectId: string;
-    projectName: string;
+    episodeId: string;
+    episodeName: string;
 }
 
-export function EpisodeActions({ projectId, projectName }: EpisodeActionsProps) {
+export function EpisodeActions({ episodeId, episodeName }: EpisodeActionsProps) {
     const toast = useToast();
 
     return (
@@ -17,8 +17,8 @@ export function EpisodeActions({ projectId, projectName }: EpisodeActionsProps) 
             <ToastContainer toasts={toast.toasts} onClose={toast.removeToast} />
             <div className="flex items-center gap-2">
                 <DeleteEpisodeButton
-                    episodeId={projectId}
-                    episodeName={projectName}
+                    episodeId={episodeId}
+                    episodeName={episodeName}
                     variant="ghost"
                     size="icon"
                     className="hidden sm:flex"

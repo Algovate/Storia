@@ -8,7 +8,7 @@ interface SeriesCardProps {
     id: string;
     name: string;
     description: string | null;
-    projectCount: number;
+    episodeCount: number;
     characterCount: number;
     locationCount: number;
     animationDelay?: number;
@@ -21,7 +21,7 @@ export function SeriesCard({
     id,
     name,
     description,
-    projectCount,
+    episodeCount,
     characterCount,
     locationCount,
     animationDelay = 0,
@@ -62,7 +62,7 @@ export function SeriesCard({
 
                 {/* Stats */}
                 <div className="flex items-center gap-4 mt-4 pt-4 border-t border-border/50">
-                    <SeriesCardStat value={projectCount} label="剧集" highlight={isSelected} />
+                    <SeriesCardStat value={episodeCount} label="剧集" highlight={isSelected} />
                     <SeriesCardStat value={characterCount} label="角色" />
                     <SeriesCardStat value={locationCount} label="场景" />
                 </div>

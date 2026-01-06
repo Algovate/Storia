@@ -207,7 +207,6 @@ export function usePanelsPageData({
         // Core state
         isLoading,
         episode,
-        project: episode, // Legacy support
         setEpisode,
         panels,
         setPanels,

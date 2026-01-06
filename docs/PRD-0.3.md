@@ -131,7 +131,7 @@
 
 ---
 
-## 7.1 剧集管理模块（Project Management）
+## 7.1 剧集管理模块（Episode Management）
 
 ### 功能说明
 

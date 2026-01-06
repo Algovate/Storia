@@ -80,7 +80,7 @@ export async function POST(
             tasks: result.tasks,
             bgmCount: result.bgmCount,
             sfxCount: result.sfxCount,
-            message: `Generated ${result.bgmCount} BGM and ${result.sfxCount} SFX tasks for project`,
+            message: `Generated ${result.bgmCount} BGM and ${result.sfxCount} SFX tasks for episode`,
         });
 
     } catch (error) {

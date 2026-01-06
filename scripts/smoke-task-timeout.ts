@@ -2,7 +2,7 @@ import prisma from "../src/lib/db";
 import { AsyncTaskType, AsyncTaskStatus } from "@prisma/client";
 
 type Args = {
-    projectId?: string;
+    episodeId?: string;
     panelId?: string;
     url?: string;
     includeImage?: boolean;
@@ -15,7 +15,7 @@ function parseArgs(argv: string[]): Args {
     for (let i = 0; i < argv.length; i += 1) {
         const arg = argv[i];
         if (arg === "--episode") {
-            args.projectId = argv[i + 1]; // Keep internal variable for now or rename? args.projectId is defined in types
+            args.episodeId = argv[i + 1]; // Keep internal variable for now or rename? args.episodeId is defined in types
             i += 1;
         } else if (arg === "--panel") {
             args.panelId = argv[i + 1];
@@ -36,21 +36,21 @@ function parseArgs(argv: string[]): Args {
 
 async function main() {
     const args = parseArgs(process.argv.slice(2));
-    const project = args.projectId
-        ? await prisma.episode.findUnique({ where: { id: args.projectId } })
+    const episode = args.episodeId
+        ? await prisma.episode.findUnique({ where: { id: args.episodeId } })
         : await prisma.episode.findFirst();
 
-    if (!project) {
-        console.error("No project found. Pass --project <id>.");
+    if (!episode) {
+        console.error("No episode found. Pass --episode <id>.");
         process.exit(1);
     }
 
     const panel = args.panelId
         ? await prisma.panel.findUnique({ where: { id: args.panelId } })
-        : await prisma.panel.findFirst({ where: { episodeId: project.id } });
+        : await prisma.panel.findFirst({ where: { episodeId: episode.id } });
 
     if (!panel) {
-        console.error("No panel found for project. Pass --panel <id>.");
+        console.error("No panel found for episode. Pass --panel <id>.");
         process.exit(1);
     }
 
@@ -59,7 +59,7 @@ async function main() {
     const createdTasks = await prisma.asyncTask.createMany({
         data: [
             {
-                episodeId: project.id,
+                episodeId: episode.id,
                 type: AsyncTaskType.STORY_GENERATION,
                 status: AsyncTaskStatus.RUNNING,
                 metadata: JSON.stringify({
@@ -68,7 +68,7 @@ async function main() {
                 }),
             },
             {
-                episodeId: project.id,
+                episodeId: episode.id,
                 type: AsyncTaskType.STORY_PARSING,
                 status: AsyncTaskStatus.RUNNING,
                 metadata: JSON.stringify({
@@ -78,7 +78,7 @@ async function main() {
                 }),
             },
             {
-                episodeId: project.id,
+                episodeId: episode.id,
                 panelId: panel.id,
                 type: AsyncTaskType.AUDIO_GENERATION,
                 status: AsyncTaskStatus.RUNNING,
@@ -89,7 +89,7 @@ async function main() {
 
     const created = await prisma.asyncTask.findMany({
         where: {
-            episodeId: project.id,
+            episodeId: episode.id,
             status: AsyncTaskStatus.RUNNING,
         },
         orderBy: { createdAt: "desc" },
@@ -99,11 +99,11 @@ async function main() {
     let taskIds = created.map(task => task.id);
 
     if (args.includeImage) {
-        const scene = await prisma.scene.findFirst({ where: { story: { episodeId: project.id } } });
+        const scene = await prisma.scene.findFirst({ where: { story: { episodeId: episode.id } } });
         if (scene) {
             const imageTask = await prisma.asyncTask.create({
                 data: {
-                    episodeId: project.id,
+                    episodeId: episode.id,
                     type: AsyncTaskType.IMAGE_GENERATION,
                     status: AsyncTaskStatus.RUNNING,
                     metadata: JSON.stringify({
@@ -123,7 +123,7 @@ async function main() {
     if (args.includePanel) {
         const panelTask = await prisma.asyncTask.create({
             data: {
-                episodeId: project.id,
+                episodeId: episode.id,
                 panelId: panel.id,
                 type: AsyncTaskType.PANEL_GENERATION,
                 status: AsyncTaskStatus.RUNNING,
@@ -147,7 +147,7 @@ async function main() {
     }
 
     if (args.url) {
-        const tasksUrl = `${args.url}/api/projects/${project.id}/tasks`;
+        const tasksUrl = `${args.url}/api/episodes/${episode.id}/tasks`;
         console.log(`Triggering task processor: ${tasksUrl}`);
         try {
             const res = await fetch(tasksUrl, { method: "POST" });
@@ -156,7 +156,7 @@ async function main() {
             console.error("Failed to call /tasks:", error);
         }
     } else {
-        console.log(`Run: curl -X POST http://localhost:3000/api/projects/${project.id}/tasks`);
+        console.log(`Run: curl -X POST http://localhost:3000/api/episodes/${episode.id}/tasks`);
     }
 
     if (!args.keep && !args.url) {

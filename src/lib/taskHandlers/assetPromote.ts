@@ -16,7 +16,7 @@ interface AssetPromoteMetadata {
 
 /**
  * Handle Asset Promote Bulk Task
- * Promotes project characters to series character templates in batch
+ * Promotes episode characters to series character templates in batch
  */
 export async function handleAssetPromoteBulkTask(task: AsyncTask) {
     if (task.status !== "PENDING" && task.status !== "RUNNING") return null;
@@ -66,7 +66,7 @@ export async function handleAssetPromoteBulkTask(task: AsyncTask) {
 
         for (const characterId of characterIds) {
             try {
-                // Fetch the project character
+                // Fetch the episode character
                 const projChar = await prisma.character.findUnique({
                     where: { id: characterId },
                     include: {
@@ -186,7 +186,7 @@ export async function handleAssetPromoteBulkTask(task: AsyncTask) {
             metadata: result
         });
 
-        console.log(`[AssetPromote] Completed for project ${task.episodeId}: ${promoted} promoted, ${skipped} skipped`);
+        console.log(`[AssetPromote] Completed for episode ${task.episodeId}: ${promoted} promoted, ${skipped} skipped`);
 
         return { taskId: task.id, status: "SUCCEEDED", updated: true };
 

@@ -9,7 +9,7 @@ import { HistoryTaskList } from "./task-queue/HistoryTaskList";
 import { typeConfig } from "@/config/task";
 
 interface TaskQueuePanelProps {
-    projectId: string;
+    episodeId: string;
     onTaskComplete?: (task: AsyncTask) => void;
     onTaskClick?: (task: AsyncTask) => void;
     pollInterval?: number; // in ms, default 5000
@@ -18,7 +18,7 @@ interface TaskQueuePanelProps {
     placement?: "inline" | "floating";
 }
 
-export function TaskQueuePanel({ projectId, onTaskComplete, onTaskClick, pollInterval = 5000, lastUpdate, id, placement = "inline" }: TaskQueuePanelProps) {
+export function TaskQueuePanel({ episodeId, onTaskComplete, onTaskClick, pollInterval = 5000, lastUpdate, id, placement = "inline" }: TaskQueuePanelProps) {
     const {
         tasks,
         stats,
@@ -28,7 +28,7 @@ export function TaskQueuePanel({ projectId, onTaskComplete, onTaskClick, pollInt
         fetchTasks,
         activeTasks
     } = useTaskQueue({
-        episodeId: projectId,
+        episodeId: episodeId,
         pollInterval,
         onTaskComplete,
         lastUpdate
@@ -59,7 +59,7 @@ export function TaskQueuePanel({ projectId, onTaskComplete, onTaskClick, pollInt
     const handleClearTasks = async () => {
         setIsClearing(true);
         try {
-            const res = await fetch(`/api/episodes/${projectId}/tasks?confirm=true`, {
+            const res = await fetch(`/api/episodes/${episodeId}/tasks?confirm=true`, {
                 method: "DELETE",
             });
 

@@ -64,7 +64,7 @@ export function useEpisodeSettings(episodeId: string) {
 
     const hasChanges = JSON.stringify(formState) !== JSON.stringify(originalValues);
 
-    // Fetch project data and series list
+    // Fetch episode data and series list
     const refreshEpisode = useCallback(async (background = false) => {
         if (!background) setIsLoading(true);
         try {
@@ -140,7 +140,7 @@ export function useEpisodeSettings(episodeId: string) {
 
             const result = await res.json();
 
-            // Refresh project data
+            // Refresh episode data
             const episodeRes = await fetch(`/api/episodes/${episodeId}`);
             if (episodeRes.ok) {
                 const updatedEpisode = await episodeRes.json();
@@ -267,7 +267,7 @@ export function useEpisodeSettings(episodeId: string) {
 
     return {
         episode,
-        project: episode, // Legacy support
+
         seriesList,
         linkedSeries,
         seriesLocks,

@@ -10,34 +10,34 @@ const linkThreadSchema = z.object({
     notes: z.string().max(500).optional().nullable(),
 });
 
-// GET /api/episodes/[id]/plot-threads - Get all plot threads linked to this project
+// GET /api/episodes/[id]/plot-threads - Get all plot threads linked to this episode
 export async function GET(
     _request: NextRequest,
     { params }: { params: Promise<{ id: string }> }
 ) {
     const { id: episodeId } = await params;
     try {
-        const project = await prisma.episode.findUnique({
+        const episode = await prisma.episode.findUnique({
             where: { id: episodeId },
             select: { id: true, seriesId: true },
         });
 
-        if (!project) {
+        if (!episode) {
             return notFoundResponse("Episode");
         }
 
-        if (!project.seriesId) {
-            // Project not linked to series - return empty
+        if (!episode.seriesId) {
+            // Episode not linked to series - return empty
             return successResponse({ linked: [], available: [] });
         }
 
         // Get all plot threads for this series
         const allThreads = await prisma.plotThread.findMany({
-            where: { seriesId: project.seriesId },
+            where: { seriesId: episode.seriesId },
             orderBy: [{ priority: "desc" }, { createdAt: "asc" }],
         });
 
-        // Get linked threads for this project
+        // Get linked threads for this episode
         const links = await prisma.plotThreadEpisode.findMany({
             where: { episodeId },
         });
@@ -70,24 +70,24 @@ export async function GET(
     }
 }
 
-// POST /api/episodes/[id]/plot-threads - Link a plot thread to this project
+// POST /api/episodes/[id]/plot-threads - Link a plot thread to this episode
 export async function POST(
     request: NextRequest,
     { params }: { params: Promise<{ id: string }> }
 ) {
     const { id: episodeId } = await params;
     try {
-        const project = await prisma.episode.findUnique({
+        const episode = await prisma.episode.findUnique({
             where: { id: episodeId },
             select: { id: true, seriesId: true },
         });
 
-        if (!project) {
+        if (!episode) {
             return notFoundResponse("Episode");
         }
 
-        if (!project.seriesId) {
-            return errorResponse("Project is not linked to a series", 400);
+        if (!episode.seriesId) {
+            return errorResponse("Episode is not linked to a series", 400);
         }
 
         const body = await request.json();
@@ -95,7 +95,7 @@ export async function POST(
 
         // Verify thread belongs to same series
         const thread = await prisma.plotThread.findFirst({
-            where: { id: data.threadId, seriesId: project.seriesId },
+            where: { id: data.threadId, seriesId: episode.seriesId },
         });
 
         if (!thread) {
@@ -138,7 +138,7 @@ export async function POST(
 
         return successResponse(link, 201);
     } catch (error) {
-        return handleApiError(error, "link plot thread to project");
+        return handleApiError(error, "link plot thread to episode");
     }
 }
 
@@ -172,6 +172,6 @@ export async function DELETE(
         await prisma.plotThreadEpisode.delete({ where: { id: link.id } });
         return noContentResponse();
     } catch (error) {
-        return handleApiError(error, "unlink plot thread from project");
+        return handleApiError(error, "unlink plot thread from episode");
     }
 }

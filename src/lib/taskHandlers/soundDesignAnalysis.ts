@@ -46,8 +46,8 @@ export async function handleSoundDesignAnalysisTask(task: AsyncTask) {
         const metadata = JSON.parse(task.metadata || "{}") as SoundDesignAnalysisMetadata;
         const { panelIds } = metadata;
 
-        // Get project with characters and scenes
-        const project = await prisma.episode.findUnique({
+        // Get episode with characters and scenes
+        const episode = await prisma.episode.findUnique({
             where: { id: task.episodeId },
             include: {
                 characters: true,
@@ -60,8 +60,8 @@ export async function handleSoundDesignAnalysisTask(task: AsyncTask) {
             },
         });
 
-        if (!project) {
-            throw new Error("Project not found");
+        if (!episode) {
+            throw new Error("Episode not found");
         }
 
         // Update progress
@@ -77,7 +77,7 @@ export async function handleSoundDesignAnalysisTask(task: AsyncTask) {
         });
 
         // Determine which panels to analyze
-        let targetPanels = project.panels;
+        let targetPanels = episode.panels;
         if (panelIds && panelIds.length > 0) {
             targetPanels = targetPanels.filter((p) => panelIds.includes(p.id));
         }
@@ -94,7 +94,7 @@ export async function handleSoundDesignAnalysisTask(task: AsyncTask) {
             if (!match) return null;
 
             const speakerName = match[1].trim();
-            const prismaCharacter = project.characters.find((c) => c.name === speakerName);
+            const prismaCharacter = episode.characters.find((c) => c.name === speakerName);
             if (!prismaCharacter) return null;
 
             // Transform Prisma character to Character type (parse voiceConfig)
@@ -152,8 +152,8 @@ export async function handleSoundDesignAnalysisTask(task: AsyncTask) {
                 },
                 character || undefined,
                 panel.scene?.mood || undefined,
-                (project.styleDetail || null) as string | null,
-                (project.stylePreset || null) as string | null
+                (episode.styleDetail || null) as string | null,
+                (episode.stylePreset || null) as string | null
             );
 
             const mergedSpec = mergeSoundDesignSpecs(existingSpec, newSpec);
@@ -212,7 +212,7 @@ export async function handleSoundDesignAnalysisTask(task: AsyncTask) {
             metadata: result
         });
 
-        console.log(`[SoundDesignAnalysis] Completed for project ${task.episodeId}: ${results.length} panels analyzed`);
+        console.log(`[SoundDesignAnalysis] Completed for episode ${task.episodeId}: ${results.length} panels analyzed`);
 
         return { taskId: task.id, status: "SUCCEEDED", updated: true };
 

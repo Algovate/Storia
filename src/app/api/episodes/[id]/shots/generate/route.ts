@@ -48,7 +48,7 @@ export async function POST(
         // Get panel IDs to process
         const targetPanelIds = panelIds || (panelId ? [panelId] : []);
 
-        // Fetch panels with project validation
+        // Fetch panels with episode validation
         const panels = await prisma.panel.findMany({
             where: {
                 id: { in: targetPanelIds },
@@ -69,12 +69,12 @@ export async function POST(
             );
         }
 
-        // Get project's configured video model as default
-        const project = await prisma.episode.findUnique({
+        // Get episode's configured video model as default
+        const episode = await prisma.episode.findUnique({
             where: { id: episodeId },
             select: { videoModel: true }
         });
-        const selectedModel = model || project?.videoModel || 'local-ffmpeg';
+        const selectedModel = model || episode?.videoModel || 'local-ffmpeg';
 
         // Create batch identifier for grouping child tasks
         const { generateBatchId } = await import("@/lib/taskHandlers/batchUtils");

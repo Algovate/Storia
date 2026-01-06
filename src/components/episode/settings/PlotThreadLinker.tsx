@@ -20,7 +20,7 @@ interface PlotThread {
 }
 
 interface PlotThreadLinkerProps {
-    projectId: string;
+    episodeId: string;
     seriesId: string | null;
 }
 
@@ -44,7 +44,7 @@ const SIGNIFICANCE = [
     { value: "major", label: "重要" },
 ];
 
-export function PlotThreadLinker({ projectId, seriesId }: PlotThreadLinkerProps) {
+export function PlotThreadLinker({ episodeId, seriesId }: PlotThreadLinkerProps) {
     const toast = useToast();
     const [isLoading, setIsLoading] = useState(true);
     const [linkedThreads, setLinkedThreads] = useState<PlotThread[]>([]);
@@ -65,11 +65,11 @@ export function PlotThreadLinker({ projectId, seriesId }: PlotThreadLinkerProps)
             return;
         }
         fetchThreads();
-    }, [projectId, seriesId]);
+    }, [episodeId, seriesId]);
 
     async function fetchThreads() {
         try {
-            const res = await fetch(`/api/episodes/${projectId}/plot-threads`);
+            const res = await fetch(`/api/episodes/${episodeId}/plot-threads`);
             if (res.ok) {
                 const data = await res.json();
                 setLinkedThreads(data.linked || []);
@@ -86,7 +86,7 @@ export function PlotThreadLinker({ projectId, seriesId }: PlotThreadLinkerProps)
         if (!linkForm.threadId) return;
         setIsLinking(true);
         try {
-            const res = await fetch(`/api/episodes/${projectId}/plot-threads`, {
+            const res = await fetch(`/api/episodes/${episodeId}/plot-threads`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify(linkForm),
@@ -106,7 +106,7 @@ export function PlotThreadLinker({ projectId, seriesId }: PlotThreadLinkerProps)
     async function handleUnlink(threadId: string) {
         setIsUnlinking(threadId);
         try {
-            const res = await fetch(`/api/episodes/${projectId}/plot-threads?threadId=${threadId}`, {
+            const res = await fetch(`/api/episodes/${episodeId}/plot-threads?threadId=${threadId}`, {
                 method: "DELETE",
             });
             if (!res.ok) throw new Error("Failed to unlink");

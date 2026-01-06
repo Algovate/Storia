@@ -140,9 +140,8 @@ export function CollectionExportPanel({ seriesId, episodes }: CollectionExportPa
         }
     };
 
-    if (episodesWithVideo.length === 0) {
-        return null; // Don't show if no episodes have videos
-    }
+
+    // Removed early return to always show panel
 
     if (!isExpanded) {
         return (
@@ -189,33 +188,51 @@ export function CollectionExportPanel({ seriesId, episodes }: CollectionExportPa
                         <div className="h-6 w-6 rounded-full bg-blue-500/10 flex items-center justify-center text-xs font-bold text-blue-600">1</div>
                         <h4 className="font-medium">选择合成剧集</h4>
                     </div>
-                    <Button variant="ghost" size="sm" onClick={handleSelectAll} className="h-8">
-                        {selectedEpisodes.size === episodesWithVideo.length ? "取消全选" : "全选所有"}
+                    <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={handleSelectAll}
+                        className="h-8"
+                        disabled={episodesWithVideo.length === 0}
+                    >
+                        {selectedEpisodes.size === episodesWithVideo.length && episodesWithVideo.length > 0 ? "取消全选" : "全选所有"}
                     </Button>
                 </div>
 
-                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 max-h-[200px] overflow-y-auto pr-2 custom-scrollbar">
-                    {episodesWithVideo.map(ep => (
-                        <label
-                            key={ep.id}
-                            className={`relative group flex items-center gap-3 p-3 rounded-xl border cursor-pointer transition-all ${selectedEpisodes.has(ep.id)
-                                ? "border-blue-500 bg-blue-50 dark:bg-blue-900/10 shadow-sm"
-                                : "hover:bg-muted/50"
-                                }`}
-                        >
-                            <input
-                                type="checkbox"
-                                checked={selectedEpisodes.has(ep.id)}
-                                onChange={() => handleToggleEpisode(ep.id)}
-                                className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
-                            />
-                            <div className="w-8 h-8 rounded-lg bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center flex-shrink-0">
-                                <Film className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-                            </div>
-                            <span className="text-sm font-medium line-clamp-1">{ep.name}</span>
-                        </label>
-                    ))}
-                </div>
+                {episodesWithVideo.length === 0 ? (
+                    <div className="flex flex-col items-center justify-center py-8 text-center bg-muted/30 rounded-xl border border-dashed">
+                        <div className="w-10 h-10 rounded-full bg-muted flex items-center justify-center mb-3">
+                            <Film className="h-5 w-5 text-muted-foreground" />
+                        </div>
+                        <p className="text-sm font-medium text-muted-foreground">暂无可用视频</p>
+                        <p className="text-xs text-muted-foreground/70 mt-1 max-w-xs">
+                            请先在通过批量生产或进入单集生成完整视频
+                        </p>
+                    </div>
+                ) : (
+                    <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 max-h-[200px] overflow-y-auto pr-2 custom-scrollbar">
+                        {episodesWithVideo.map(ep => (
+                            <label
+                                key={ep.id}
+                                className={`relative group flex items-center gap-3 p-3 rounded-xl border cursor-pointer transition-all ${selectedEpisodes.has(ep.id)
+                                    ? "border-blue-500 bg-blue-50 dark:bg-blue-900/10 shadow-sm"
+                                    : "hover:bg-muted/50"
+                                    }`}
+                            >
+                                <input
+                                    type="checkbox"
+                                    checked={selectedEpisodes.has(ep.id)}
+                                    onChange={() => handleToggleEpisode(ep.id)}
+                                    className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                                />
+                                <div className="w-8 h-8 rounded-lg bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center flex-shrink-0">
+                                    <Film className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+                                </div>
+                                <span className="text-sm font-medium line-clamp-1">{ep.name}</span>
+                            </label>
+                        ))}
+                    </div>
+                )}
             </div>
 
             {/* BGM Configuration */}

@@ -60,14 +60,6 @@ export class SeriesService {
 
     /**
      * Build a name->SeriesCharacter map for quick lookups when binding episodes to series assets.
-     * @deprecated Use cloneSeriesAssetsToEpisode instead
-     */
-    static async cloneSeriesAssetsToProject(seriesId: string, episodeId: string) {
-        return this.cloneSeriesAssetsToEpisode(seriesId, episodeId);
-    }
-
-    /**
-     * Build a name->SeriesCharacter map for quick lookups when binding episodes to series assets.
      */
     static async getSeriesCharacterMap(seriesId?: string | null): Promise<Map<string, SeriesCharacter>> {
         if (!seriesId) {

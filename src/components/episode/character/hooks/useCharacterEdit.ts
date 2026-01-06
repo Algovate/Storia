@@ -1,5 +1,5 @@
 import { useState, useRef } from "react";
-import type { VoiceConfig } from "@/types/project";
+import type { VoiceConfig } from "@/types/episode";
 
 export interface VoiceRecommendation {
     voiceId: string;

@@ -8,35 +8,35 @@ import { useEffect } from "react";
 import { UnifiedTopBar, TopBarDivider, Branding } from "@/components/layout";
 
 interface EpisodeHeaderProps {
-    projectId: string;
-    projectName?: string;
+    episodeId: string;
+    episodeName?: string;
     seriesId?: string;
     seriesName?: string;
     className?: string;
 }
 
-export function EpisodeHeader({ projectId, projectName, seriesId, seriesName, className }: EpisodeHeaderProps) {
+export function EpisodeHeader({ episodeId, episodeName, seriesId, seriesName, className }: EpisodeHeaderProps) {
     const pathname = usePathname();
 
     const tabs = [
         {
             id: "story",
             label: "剧本编排",
-            href: `/episodes/${projectId}/story`,
+            href: `/episodes/${episodeId}/story`,
             icon: BookText,
             active: pathname.includes("/story"),
         },
         {
             id: "panels",
             label: "分镜制作",
-            href: `/episodes/${projectId}/panels`,
+            href: `/episodes/${episodeId}/panels`,
             icon: LayoutGrid,
             active: pathname.includes("/panels"),
         },
         {
             id: "settings",
             label: "设置",
-            href: `/episodes/${projectId}/settings`,
+            href: `/episodes/${episodeId}/settings`,
             icon: Settings,
             active: pathname.includes("/settings"),
         },
@@ -68,7 +68,7 @@ export function EpisodeHeader({ projectId, projectName, seriesId, seriesName, cl
 
                 <TopBarDivider />
                 <span className="font-medium text-sm truncate max-w-[200px] text-foreground">
-                    {projectName || "剧集"}
+                    {episodeName || "剧集"}
                 </span>
             </div>
 
@@ -93,7 +93,7 @@ export function EpisodeHeader({ projectId, projectName, seriesId, seriesName, cl
     );
 
     const rightContent = (
-        // Placeholder for future global project actions
+        // Placeholder for future global episode actions
         <div className="flex items-center space-x-2">
 
         </div>

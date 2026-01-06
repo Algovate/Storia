@@ -1,5 +1,5 @@
 import { BookOpen, Users, MapPin } from "lucide-react";
-import type { Series, SeriesCharacter, SeriesLocation } from "@/types/project";
+import type { Series, SeriesCharacter, SeriesLocation } from "@/types/episode";
 
 interface SeriesOverviewProps {
     series: Series | null;

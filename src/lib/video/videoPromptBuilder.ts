@@ -215,7 +215,7 @@ export function buildVideoPrompt(config: VideoPromptConfig): string {
  */
 export function buildVideoPromptFromPanel(
     panel: Panel,
-    projectStyle?: string | null
+    episodeStyle?: string | null
 ): string {
     // Parse additional constraints if available
     let additionalPrompts: string[] = [];
@@ -237,7 +237,7 @@ export function buildVideoPromptFromPanel(
         cameraMotion: panel.cameraMotion,
         cameraAngle: panel.cameraAngle,
         emotion: panel.emotion,
-        style: projectStyle || undefined,
+        style: episodeStyle || undefined,
         rhythmTag: panel.rhythmTag,
         duration: panel.videoDuration || 5,
         additionalPrompts,

@@ -71,14 +71,6 @@ export async function getEpisodeId(params: Promise<{ id: string }>): Promise<str
 }
 
 /**
- * @deprecated Use getEpisodeId instead
- * Extract project ID from route params (legacy compatibility)
- */
-export async function getProjectId(params: Promise<{ id: string }>): Promise<string> {
-    return getEpisodeId(params);
-}
-
-/**
  * Extract multiple route params
  */
 export async function getRouteParams<T extends Record<string, string>>(

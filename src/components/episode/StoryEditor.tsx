@@ -15,8 +15,8 @@ import type { useStoryEditor } from "@/hooks/useStoryEditor";
 interface StoryEditorProps {
     storyEditor: ReturnType<typeof useStoryEditor>;
     hasParsed: boolean;
-    projectId: string;
-    projectName?: string;
+    episodeId: string;
+    episodeName?: string;
     seriesId?: string | null;
     seriesName?: string | null;
     episodeNumber?: number | null;
@@ -30,8 +30,8 @@ interface StoryEditorProps {
 export function StoryEditor({
     storyEditor,
     hasParsed,
-    projectId,
-    projectName,
+    episodeId,
+    episodeName,
     seriesId,
     seriesName,
     episodeNumber,
@@ -71,8 +71,8 @@ export function StoryEditor({
             storyEditor.isFullscreen && "fixed inset-0 z-50"
         )}>
             <StoryWorkshopHeader
-                projectId={projectId}
-                projectName={projectName}
+                episodeId={episodeId}
+                episodeName={episodeName}
                 seriesId={seriesId}
                 seriesName={seriesName}
                 episodeNumber={episodeNumber}

@@ -384,9 +384,9 @@ export async function generateShotSpecFromPanel(
 }
 
 /**
- * Generate ShotSpecs for all panels in a project
+ * Generate ShotSpecs for all panels in a episode
  */
-export async function generateShotSpecsForProject(
+export async function generateShotSpecsForEpisode(
     panels: PanelInput[],
     options: ShotSpecOptions = {}
 ): Promise<VideoShotSpec[]> {

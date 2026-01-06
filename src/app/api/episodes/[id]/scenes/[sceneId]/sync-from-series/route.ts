@@ -3,7 +3,7 @@ import prisma from "@/lib/db";
 import { handleApiError, notFoundResponse, successResponse, errorResponse } from "@/lib/apiUtils";
 
 // POST /api/episodes/[id]/scenes/[sceneId]/sync-from-series
-// Updates this project scene with the linked series location's data
+// Updates this episode scene with the linked series location's data
 export async function POST(
     _request: NextRequest,
     { params }: { params: Promise<{ id: string; sceneId: string }> }
@@ -77,7 +77,7 @@ export async function POST(
         });
 
         return successResponse({
-            message: "Project scene updated from series location",
+            message: "Episode scene updated from series location",
             scene: updated,
             imageSynced,
         });

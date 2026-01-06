@@ -19,7 +19,7 @@ export interface GenerationResult {
 }
 
 export interface UseSunoGenerationOptions {
-    projectId: string;
+    episodeId: string;
     onSuccess?: (result: GenerationResult) => void;
     onError?: (error: Error) => void;
 }
@@ -33,10 +33,10 @@ export interface GenerationOptions {
  * Helper: Make API request for sound design generation
  */
 async function makeGenerationRequest(
-    projectId: string,
+    episodeId: string,
     body: { panelId?: string; generateBGM?: boolean; generateSFX?: boolean }
 ): Promise<GenerationResult> {
-    const response = await fetch(`/api/episodes/${projectId}/sound-design/generate`, {
+    const response = await fetch(`/api/episodes/${episodeId}/sound-design/generate`, {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
@@ -56,7 +56,7 @@ async function makeGenerationRequest(
     return await response.json();
 }
 
-export function useSunoGeneration({ projectId, onSuccess, onError }: UseSunoGenerationOptions) {
+export function useSunoGeneration({ episodeId, onSuccess, onError }: UseSunoGenerationOptions) {
     const [isGenerating, setIsGenerating] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
@@ -67,7 +67,7 @@ export function useSunoGeneration({ projectId, onSuccess, onError }: UseSunoGene
         setError(null);
 
         try {
-            const result = await makeGenerationRequest(projectId, body);
+            const result = await makeGenerationRequest(episodeId, body);
             
             if (onSuccess) {
                 onSuccess(result);
@@ -84,19 +84,19 @@ export function useSunoGeneration({ projectId, onSuccess, onError }: UseSunoGene
         } finally {
             setIsGenerating(false);
         }
-    }, [projectId, onSuccess, onError]);
+    }, [episodeId, onSuccess, onError]);
 
     const generateForPanel = useCallback(async (panelId: string, options?: GenerationOptions) => {
         return handleGeneration({ panelId, ...options });
     }, [handleGeneration]);
 
-    const generateForProject = useCallback(async (options?: GenerationOptions) => {
+    const generateForEpisode = useCallback(async (options?: GenerationOptions) => {
         return handleGeneration(options || {});
     }, [handleGeneration]);
 
     return {
         generateForPanel,
-        generateForProject,
+        generateForEpisode,
         isGenerating,
         error,
     };

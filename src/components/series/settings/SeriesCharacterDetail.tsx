@@ -2,7 +2,7 @@ import { Badge, Card, CardContent } from "@/components/ui";
 import { Users, Star, Swords, UserCircle2 } from "lucide-react";
 import Image from "next/image";
 import { cn } from "@/lib/utils";
-import type { SeriesCharacter, AssetUsage } from "@/types/project";
+import type { SeriesCharacter, AssetUsage } from "@/types/episode";
 import { InfoTile, SeriesAssetHeader, SeriesAssetUsageCard } from "@/components/series/SharedComponents";
 
 interface SeriesCharacterDetailData extends SeriesCharacter {

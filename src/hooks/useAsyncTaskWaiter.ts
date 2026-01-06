@@ -23,9 +23,9 @@ interface UseAsyncTaskWaiterOptions<T> {
  * with timeout fallback.
  * 
  * Usage:
- * - useAsyncTaskWaiter({ projectId }) - returns void on success
- * - useAsyncTaskWaiter({ projectId, resolveResult: (p) => p.resultUrl }) - returns resultUrl
- * - useAsyncTaskWaiter({ projectId, resolveResult: (p) => p }) - returns full payload
+ * - useAsyncTaskWaiter({ episodeId }) - returns void on success
+ * - useAsyncTaskWaiter({ episodeId, resolveResult: (p) => p.resultUrl }) - returns resultUrl
+ * - useAsyncTaskWaiter({ episodeId, resolveResult: (p) => p }) - returns full payload
  */
 export function useAsyncTaskWaiter<T = void>(options: UseAsyncTaskWaiterOptions<T>) {
     const { episodeId, resolveResult, timeoutMs = 120000, enabled = true } = options;

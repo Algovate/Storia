@@ -33,22 +33,22 @@ function parseProductionLocks(raw: string | null | undefined): ProductionLocks |
 }
 
 // POST /api/episodes/[id]/sync-series
-// Purpose: sync series-level characters AND baseline settings into a project (episode) without overwriting local edits.
+// Purpose: sync series-level characters AND baseline settings into a episode (episode) without overwriting local edits.
 export async function POST(
     _request: NextRequest,
     { params }: { params: Promise<{ id: string }> }
 ) {
     try {
         const episodeId = await getEpisodeId(params);
-        const project = await prisma.episode.findUnique({
+        const episode = await prisma.episode.findUnique({
             where: { id: episodeId },
         });
 
-        if (!project) {
+        if (!episode) {
             return notFoundResponse("Episode");
         }
-        if (!project.seriesId) {
-            return errorResponse("Project is not linked to a series", 400);
+        if (!episode.seriesId) {
+            return errorResponse("Episode is not linked to a series", 400);
         }
 
         // Create Async Task for series sync

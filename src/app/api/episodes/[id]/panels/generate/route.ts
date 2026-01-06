@@ -37,15 +37,15 @@ export async function POST(
             generateAll = parsed.generateAll;
             skipConsistencyCheck = parsed.skipConsistencyCheck;
         } catch (validationError) {
-            console.error(`[panels/generate] Validation error for project ${episodeId}:`, validationError);
+            console.error(`[panels/generate] Validation error for episode ${episodeId}:`, validationError);
             if (validationError instanceof z.ZodError) {
                 return badRequestResponse(`Invalid request: ${validationError.errors.map(e => `${e.path.join('.')}: ${e.message}`).join(', ')}`);
             }
             throw validationError;
         }
 
-        // Get project with characters and panels
-        const project = await prisma.episode.findUnique({
+        // Get episode with characters and panels
+        const episode = await prisma.episode.findUnique({
             where: { id: episodeId },
             include: {
                 characters: {
@@ -62,12 +62,12 @@ export async function POST(
             },
         });
 
-        if (!project) {
+        if (!episode) {
             return notFoundResponse("Episode");
         }
 
         // Validate main character and reference image
-        const mainCharacter = (project.characters as CharacterWithRef[]).find((c) => c.isMain);
+        const mainCharacter = (episode.characters as CharacterWithRef[]).find((c) => c.isMain);
 
         if (!mainCharacter) {
             return badRequestResponse("未找到主角。请先设置一个主角。");
@@ -86,27 +86,27 @@ export async function POST(
         }
 
         // Determine panels to generate
-        const allPanels = project.panels as PanelWithScene[];
+        const allPanels = episode.panels as PanelWithScene[];
         const panelsToGenerate = determinePanelsToGenerate(allPanels, panelId, generateAll);
 
         if (panelsToGenerate.length === 0) {
-            return badRequestResponse(buildNoPanelsMessage(project.panels as Panel[], panelId, generateAll));
+            return badRequestResponse(buildNoPanelsMessage(episode.panels as Panel[], panelId, generateAll));
         }
 
-        // Update project status
+        // Update episode status
         await prisma.episode.update({
             where: { id: episodeId },
             data: { status: "GENERATING" },
         });
 
-        const projectSkipConsistencyCheck = (project as typeof project & { skipConsistencyCheck?: boolean }).skipConsistencyCheck;
-        const resolvedSkipConsistencyCheck = skipConsistencyCheck ?? projectSkipConsistencyCheck ?? true;
+        const episodeSkipConsistencyCheck = (episode as typeof episode & { skipConsistencyCheck?: boolean }).skipConsistencyCheck;
+        const resolvedSkipConsistencyCheck = skipConsistencyCheck ?? episodeSkipConsistencyCheck ?? true;
 
         // Create tasks for each panel
         const taskResults = [];
         let createdCount = 0;
 
-        console.log(`[panels/generate] Queuing async generation for project ${episodeId}: ${panelsToGenerate.length} panel(s)`);
+        console.log(`[panels/generate] Queuing async generation for episode ${episodeId}: ${panelsToGenerate.length} panel(s)`);
 
         for (let i = 0; i < panelsToGenerate.length; i++) {
             const panel = panelsToGenerate[i];

@@ -22,7 +22,7 @@ export async function POST(
     try {
         const { id: episodeId, sceneId } = await getRouteParams(params);
 
-        // Find the scene with its story and project
+        // Find the scene with its story and episode
         const scene = await prisma.scene.findFirst({
             where: { id: sceneId },
             include: {
@@ -43,7 +43,7 @@ export async function POST(
             return notFoundResponse("Scene");
         }
 
-        const project = scene.story.episode;
+        const episode = scene.story.episode;
 
         // Create async task for image generation
         const task = await prisma.asyncTask.create({
@@ -56,8 +56,8 @@ export async function POST(
                     description: scene.description,
                     setting: scene.setting,
                     mood: scene.mood,
-                    imageGenModel: project.imageGenModel,
-                    aspectRatio: project.aspectRatio,
+                    imageGenModel: episode.imageGenModel,
+                    aspectRatio: episode.aspectRatio,
                 }),
             },
         });

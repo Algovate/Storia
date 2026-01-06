@@ -10,7 +10,7 @@ const batchPromoteSchema = z.object({
 
 /**
  * POST /api/series/[id]/characters/promote-batch
- * Batch promote project characters to series character templates
+ * Batch promote episode characters to series character templates
  */
 export async function POST(
     request: NextRequest,
@@ -27,7 +27,7 @@ export async function POST(
         const { characterIds } = batchPromoteSchema.parse(body);
 
         // For batch operations, always use async task
-        // Get project ID from first character
+        // Get episode ID from first character
         const firstChar = await prisma.character.findUnique({
             where: { id: characterIds[0] },
             select: { episodeId: true },
