@@ -623,7 +623,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                         selectedPanelIds={selectedPanelIds}
                                         audioDirectorPlan={project?.audioDirectorPlan}
                                         videoModel={project?.videoModel || 'volcengine-seedance'}
-                                        onToggleSelect={(panelId) => {
+                                        onToggleSelect={(panelId: string) => {
                                             setSelectedPanelIds((prev) => {
                                                 const newSet = new Set(prev);
                                                 if (newSet.has(panelId)) {

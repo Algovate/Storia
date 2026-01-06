@@ -1,10 +1,15 @@
 "use client";
 
-import { useRef, useEffect, useMemo, Fragment } from "react";
+import { useRef, useEffect, useMemo, Fragment, useState } from "react";
 import { cn } from "@/lib/utils";
 import type { Panel } from "@/types/episode";
 import type { AudioDirectorPlan } from "@/types/audioDirectorPlan";
 import { calculatePanelTimeline } from "@/lib/timelineConfig";
+import { TimelineItem } from "@/components/episode/unified-timeline/TimelineItem";
+import { TimelineConnector } from "@/components/episode/unified-timeline/TimelineConnector";
+import { BGM_LIBRARY } from "@/lib/musicLibrary";
+import { parseSoundDesignSpec } from "@/lib/soundDesign";
+import { Play, Square, Volume2 } from "lucide-react";
 
 const MIN_PANEL_WIDTH = 64;
 const MIN_SEGMENT_WIDTH = 12;
@@ -43,10 +48,6 @@ interface UnifiedTimelineProps {
     audioDirectorPlan?: AudioDirectorPlan | string | null;
     videoModel?: string;
 }
-
-import { TimelineItem } from "@/components/episode/unified-timeline/TimelineItem";
-import { TimelineConnector } from "@/components/episode/unified-timeline/TimelineConnector";
-
 export function UnifiedTimeline({
     panels,
     selectedIndex,
@@ -66,6 +67,97 @@ export function UnifiedTimeline({
     const dragStartIndex = useRef<number | null>(null);
     const dragOverIndex = useRef<number | null>(null);
 
+    // Audio preview state
+    const [playingSegmentId, setPlayingSegmentId] = useState<string | null>(null);
+    const audioRef = useRef<HTMLAudioElement | null>(null);
+
+    // Stop audio on unmount
+    useEffect(() => {
+        return () => {
+            if (audioRef.current) {
+                audioRef.current.pause();
+                audioRef.current = null;
+            }
+        };
+    }, []);
+
+    const handlePlayPreview = (segment: any, e: React.MouseEvent) => {
+        e.stopPropagation();
+
+        // If playing this segment, stop it
+        if (playingSegmentId === segment.segmentId) {
+            handleStopPreview(e);
+            return;
+        }
+
+        // Stop current
+        if (audioRef.current) {
+            audioRef.current.pause();
+            audioRef.current = null;
+        }
+
+        // Resolve BGM track
+        // 1. Check start panel for explicit BGM
+        const startPanel = panels[segment.startIndex];
+        let trackUrl = "";
+
+        if (startPanel?.soundDesignSpec) {
+            try {
+                const spec = typeof startPanel.soundDesignSpec === 'string'
+                    ? JSON.parse(startPanel.soundDesignSpec)
+                    : startPanel.soundDesignSpec;
+
+                if (spec.bgm?.trackId && spec.bgm.action === 'start') {
+                    const track = BGM_LIBRARY.find(t => t.id === spec.bgm.trackId);
+                    if (track?.filename) {
+                        trackUrl = `/music/${track.filename}`;
+                    }
+                }
+            } catch (e) { console.error("Failed to parse sound spec", e); }
+        }
+
+        // 2. Fallback to mood-based track if no explicit BGM or track not found
+        if (!trackUrl) {
+            // Map segment mood (soundDesign) to library mood (musicLibrary)
+            const moodMapping: Record<string, string> = {
+                'tense': 'action',
+                'epic': 'action',
+                'mysterious': 'suspense',
+                'happpy': 'happy', // typos handling just in case
+                // calm and sad match directly
+            };
+
+            const targetMood = moodMapping[segment.mood] || segment.mood;
+            const moodTrack = BGM_LIBRARY.find(t => t.mood === targetMood);
+
+            if (moodTrack?.filename) {
+                trackUrl = `/music/${moodTrack.filename}`;
+            } else {
+                console.log(`[UnifiedTimeline] No track found for mood: ${segment.mood} (mapped to: ${targetMood})`);
+            }
+        }
+
+        if (trackUrl) {
+            const audio = new Audio(trackUrl);
+            audio.volume = 0.5; // Preview volume
+            audio.loop = true;
+            audio.play().catch(e => console.error("Playback failed", e));
+            audioRef.current = audio;
+            setPlayingSegmentId(segment.segmentId);
+        } else {
+            console.warn("No BGM track found for preview");
+        }
+    };
+
+    const handleStopPreview = (e?: React.MouseEvent) => {
+        e?.stopPropagation();
+        if (audioRef.current) {
+            audioRef.current.pause();
+            audioRef.current = null;
+        }
+        setPlayingSegmentId(null);
+    };
+
     // Auto-scroll to selected item
     useEffect(() => {
         if (selectedItemRef.current && containerRef.current) {
@@ -80,13 +172,11 @@ export function UnifiedTimeline({
         }
     }, [selectedIndex]);
 
-    if (panels.length === 0) {
-        return (
-            <div className={cn("flex items-center justify-center p-8 text-muted-foreground/50", className)}>
-                <p className="text-xs font-medium">暂无分镜</p>
-            </div>
-        );
-    }
+    // Hooks are called unconditionally above, safe to return early inside the render or handle empty panels there.
+    // However, to respect Rules of Hooks, we must not return before hooks. 
+    // The previous implementation returned early on line 128, which was AFTER some hooks (useRef, useState, useEffect) but BEFORE others (useMemo further down).
+    // Wait, line 128 is inside the component. useMemo (line 136) is AFTER it. That is the violation.
+    // We will remove the early return and handle the empty state in the final return.
 
     const panelTimelines = useMemo(() => {
         let previousEnd = 0;
@@ -162,11 +252,11 @@ export function UnifiedTimeline({
     })();
 
     const moodColors: Record<string, string> = {
-        tense: "bg-rose-200/80 text-rose-700",
-        epic: "bg-amber-200/80 text-amber-700",
-        calm: "bg-blue-200/80 text-blue-700",
-        sad: "bg-slate-200/80 text-slate-700",
-        mysterious: "bg-zinc-200/80 text-zinc-700",
+        tense: "bg-rose-200/80 text-rose-700 hover:bg-rose-300",
+        epic: "bg-amber-200/80 text-amber-700 hover:bg-amber-300",
+        calm: "bg-blue-200/80 text-blue-700 hover:bg-blue-300",
+        sad: "bg-slate-200/80 text-slate-700 hover:bg-slate-300",
+        mysterious: "bg-zinc-200/80 text-zinc-700 hover:bg-zinc-300",
     };
 
     return (
@@ -184,18 +274,44 @@ export function UnifiedTimeline({
                             const startPx = timeToPixels(segment.startTime);
                             const endPx = timeToPixels(segment.endTime);
                             const widthPx = Math.max(MIN_SEGMENT_WIDTH, endPx - startPx);
+                            const isPlaying = playingSegmentId === segment.segmentId;
+
                             return (
                                 <div
                                     key={segment.segmentId}
                                     className={cn(
-                                        "absolute top-0 bottom-0 rounded-md px-2 py-0.5 text-[10px] font-medium whitespace-nowrap cursor-pointer hover:opacity-80 transition-opacity group",
-                                        moodColors[segment.mood] || "bg-muted/60 text-muted-foreground"
+                                        "absolute top-0 bottom-0 rounded-md px-2 py-0.5 text-[10px] font-medium whitespace-nowrap cursor-pointer transition-all group flex items-center gap-1.5",
+                                        moodColors[segment.mood] || "bg-muted/60 text-muted-foreground",
+                                        isPlaying && "ring-2 ring-primary ring-offset-1 z-20 shadow-md"
                                     )}
                                     style={{ left: startPx, width: widthPx }}
                                     onClick={() => onSelect(segment.startIndex)}
                                     aria-label={`跳转到分段起点 #${segment.startIndex + 1}`}
                                 >
-                                    {MOOD_LABELS[segment.mood]?.label ?? segment.mood}
+                                    {/* Playback Control (Only visible on hover or when playing) */}
+                                    <button
+                                        onClick={(e) => handlePlayPreview(segment, e)}
+                                        className={cn(
+                                            "w-4 h-4 rounded-full bg-black/10 hover:bg-black/20 flex items-center justify-center transition-opacity",
+                                            isPlaying ? "opacity-100" : "opacity-0 group-hover:opacity-100"
+                                        )}
+                                        title={isPlaying ? "停止试听" : "试听配乐"}
+                                    >
+                                        {isPlaying ? (
+                                            <Square className="w-2 h-2 fill-current" />
+                                        ) : (
+                                            <Play className="w-2 h-2 fill-current ml-0.5" />
+                                        )}
+                                    </button>
+
+                                    <span className="truncate">
+                                        {MOOD_LABELS[segment.mood]?.label ?? segment.mood}
+                                    </span>
+
+                                    {isPlaying && (
+                                        <Volume2 className="w-3 h-3 animate-pulse opacity-50 ml-auto" />
+                                    )}
+
                                     <div className="pointer-events-none absolute left-0 top-full mt-1 hidden w-max max-w-[200px] rounded-md border bg-background px-2 py-1 text-[10px] text-foreground shadow-lg group-hover:block z-30">
                                         <div className="font-medium">{MOOD_LABELS[segment.mood]?.tooltip ?? segment.mood}</div>
                                         <div className="text-muted-foreground">#${segment.startIndex + 1} - #{segment.endIndex + 1}</div>

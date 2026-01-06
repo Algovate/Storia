@@ -298,36 +298,65 @@ export function PanelDetailTabs({
             </div>
 
             {/* Global Save Button */}
-            {hasUnsavedChanges && (
-                <div className="shrink-0 border-t bg-background/95 px-3 py-2 animate-in slide-in-from-bottom-2 fade-in duration-300">
+            {/* Global Save Button - Persistent in Edit mode for Auto-save feedback */}
+            {(hasUnsavedChanges || isSaving || activeTab === "edit") && (
+                <div className="shrink-0 border-t bg-background/95 px-3 py-2">
                     <Button
                         onClick={onSavePanel}
-                        disabled={isSaving}
+                        disabled={isSaving || !hasUnsavedChanges}
                         size="sm"
-                        className="w-full shadow-sm bg-green-600 hover:bg-green-700 text-white rounded-md h-8"
+                        variant={hasUnsavedChanges ? "default" : "secondary"}
+                        className={cn(
+                            "w-full h-8 shadow-sm transition-all",
+                            hasUnsavedChanges
+                                ? "bg-green-600 hover:bg-green-700 text-white"
+                                : "bg-muted text-muted-foreground hover:bg-muted"
+                        )}
                     >
                         {isSaving ? (
-                            <Loader2 className="h-3 w-3 mr-2 animate-spin" />
+                            <>
+                                <Loader2 className="h-3 w-3 mr-2 animate-spin" />
+                                保存中...
+                            </>
+                        ) : hasUnsavedChanges ? (
+                            <>
+                                <svg
+                                    xmlns="http://www.w3.org/2000/svg"
+                                    width="16"
+                                    height="16"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    strokeWidth="2"
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    className="mr-2"
+                                >
+                                    <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
+                                    <polyline points="17 21 17 13 7 13 7 21" />
+                                    <polyline points="7 3 7 8 15 8" />
+                                </svg>
+                                保存更改
+                            </>
                         ) : (
-                            // Use a simple Save icon or text
-                            <svg
-                                xmlns="http://www.w3.org/2000/svg"
-                                width="16"
-                                height="16"
-                                viewBox="0 0 24 24"
-                                fill="none"
-                                stroke="currentColor"
-                                strokeWidth="2"
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                                className="mr-2"
-                            >
-                                <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
-                                <polyline points="17 21 17 13 7 13 7 21" />
-                                <polyline points="7 3 7 8 15 8" />
-                            </svg>
+                            <>
+                                <svg
+                                    xmlns="http://www.w3.org/2000/svg"
+                                    width="16"
+                                    height="16"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    strokeWidth="2"
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    className="mr-2 opacity-50"
+                                >
+                                    <polyline points="20 6 9 17 4 12" />
+                                </svg>
+                                已自动保存
+                            </>
                         )}
-                        保存更改
                     </Button>
                 </div>
             )}

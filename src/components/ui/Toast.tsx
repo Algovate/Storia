@@ -71,7 +71,7 @@ function ToastComponent({ toast, onClose }: ToastProps) {
 
 export function ToastContainer({ toasts, onClose }: { toasts: Toast[]; onClose: (id: string) => void }) {
     return (
-        <div className="fixed top-20 right-4 z-50 flex flex-col gap-2 pointer-events-none">
+        <div className="fixed top-6 left-1/2 -translate-x-1/2 z-[100] flex flex-col gap-2 pointer-events-none items-center">
             {toasts.map((toast) => (
                 <div key={toast.id} className="pointer-events-auto">
                     <ToastComponent toast={toast} onClose={onClose} />

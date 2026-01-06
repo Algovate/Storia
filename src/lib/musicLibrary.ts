@@ -8,21 +8,21 @@ export interface MusicTrack {
 
 export const BGM_LIBRARY: MusicTrack[] = [
     // Action / Epic
-    { id: 'epic_01', name: 'Epic Battle', mood: 'action', filename: 'epic_01.mp3', description: 'Intense orchestral battle music' },
-    { id: 'epic_02', name: 'Heroic Rise', mood: 'action', filename: 'epic_02.mp3', description: 'Uplifting heroic theme' },
+    { id: 'epic_01', name: 'Epic Battle', mood: 'action', filename: 'bgm_1144b46493ef064756b970dad7527622.mp3', description: 'Intense orchestral battle music' },
+    { id: 'epic_02', name: 'Heroic Rise', mood: 'action', filename: 'bgm_c6398ee85bc08f70090287b52684870d.mp3', description: 'Uplifting heroic theme' },
 
     // Sad / Emotional
-    { id: 'sad_01', name: 'Melancholy', mood: 'sad', filename: 'sad_01.mp3', description: 'Slow piano and strings' },
-    { id: 'sad_02', name: 'Tears', mood: 'sad', filename: 'sad_02.mp3', description: 'Emotional violin solo' },
+    { id: 'sad_01', name: 'Melancholy', mood: 'sad', filename: 'bgm_65d51d08837c0e5185804db171848fe6.mp3', description: 'Slow piano and strings' },
+    { id: 'sad_02', name: 'Tears', mood: 'sad', filename: 'bgm_65d51d08837c0e5185804db171848fe6.mp3', description: 'Emotional violin solo' },
 
     // Suspense / Mystery
-    { id: 'suspense_01', name: 'Dark Shadows', mood: 'suspense', filename: 'suspense_01.mp3', description: 'Eerie atmospheric drone' },
+    { id: 'suspense_01', name: 'Dark Shadows', mood: 'suspense', filename: 'bgm_c6398ee85bc08f70090287b52684870d.mp3', description: 'Eerie atmospheric drone' },
 
     // Happy / Daily
-    { id: 'daily_01', name: 'Sunny Day', mood: 'happy', filename: 'daily_01.mp3', description: 'Lighthearted acoustic guitar' },
+    { id: 'daily_01', name: 'Sunny Day', mood: 'happy', filename: 'bgm_1144b46493ef064756b970dad7527622.mp3', description: 'Lighthearted acoustic guitar' },
 
     // Calm
-    { id: 'calm_01', name: 'Peaceful', mood: 'calm', filename: 'calm_01.mp3', description: 'Gentle ambient texture' },
+    { id: 'calm_01', name: 'Peaceful', mood: 'calm', filename: 'bgm_65d51d08837c0e5185804db171848fe6.mp3', description: 'Gentle ambient texture' },
 ];
 
 export function getBgmById(id: string): MusicTrack | undefined {
@@ -51,26 +51,26 @@ export const SFX_LIBRARY: SoundEffect[] = [
     { id: 'impact_thud', name: 'Thud', category: 'impact', filename: 'sfx_thud.mp3' },
     { id: 'impact_crash', name: 'Crash', category: 'impact', filename: 'sfx_crash.mp3' },
     { id: 'impact_bang', name: 'Bang', category: 'impact', filename: 'sfx_bang.mp3' },
-    
+
     // Explosion
     { id: 'explosion_01', name: 'Explosion', category: 'impact', filename: 'sfx_explosion.mp3' },
-    
+
     // Movement sounds
     { id: 'whoosh_01', name: 'Whoosh', category: 'foley', filename: 'sfx_whoosh.mp3' },
     { id: 'swoosh_01', name: 'Swoosh', category: 'foley', filename: 'sfx_swoosh.mp3' },
-    
+
     // Foley sounds
     { id: 'foley_footsteps', name: 'Footsteps', category: 'foley', filename: 'sfx_footsteps.mp3' },
     { id: 'foley_door', name: 'Door Open/Close', category: 'foley', filename: 'sfx_door.mp3' },
-    
+
     // Material sounds
     { id: 'material_glass', name: 'Glass Breaking', category: 'impact', filename: 'sfx_glass.mp3' },
     { id: 'material_metal', name: 'Metal Clang', category: 'impact', filename: 'sfx_metal.mp3' },
-    
+
     // Quick sounds
     { id: 'quick_pop', name: 'Pop', category: 'foley', filename: 'sfx_pop.mp3' },
     { id: 'quick_click', name: 'Click', category: 'foley', filename: 'sfx_click.mp3' },
-    
+
     // Ambient sounds
     { id: 'ambient_rain', name: 'Rain', category: 'ambient', filename: 'sfx_rain.mp3' },
     { id: 'ambient_wind', name: 'Wind', category: 'ambient', filename: 'sfx_wind.mp3' },
@@ -90,7 +90,7 @@ export function getSfxById(id: string): SoundEffect | undefined {
  */
 export function getDefaultSFXByType(type: string): SoundEffect | undefined {
     const typeLower = type.toLowerCase();
-    
+
     // Map type to library ID
     const typeMap: Record<string, string> = {
         'impact': 'impact_hit',
@@ -112,10 +112,10 @@ export function getDefaultSFXByType(type: string): SoundEffect | undefined {
         'water': 'ambient_water',
         'electric': 'ambient_electric',
     };
-    
+
     const libraryId = typeMap[typeLower];
     if (!libraryId) return undefined;
-    
+
     return getSfxById(libraryId);
 }
 
@@ -139,7 +139,7 @@ export function registerGeneratedBGM(
         filename,
         description: `AI-generated background music (${mood})`,
     };
-    
+
     // Note: In a production system, you might want to persist this to a database
     // For now, we'll just return it - the caller can handle storage
     return track;
@@ -154,17 +154,17 @@ export function registerGeneratedSFX(
     filename: string,
     name?: string
 ): SoundEffect {
-    const category = type.includes('impact') ? 'impact' : 
-                     type.includes('ambient') ? 'ambient' : 
-                     'foley';
-    
+    const category = type.includes('impact') ? 'impact' :
+        type.includes('ambient') ? 'ambient' :
+            'foley';
+
     const sfx: SoundEffect = {
         id: trackId,
         name: name || `Generated SFX - ${type}`,
         category: category as 'impact' | 'ambient' | 'foley',
         filename,
     };
-    
+
     // Note: In a production system, you might want to persist this to a database
     // For now, we'll just return it - the caller can handle storage
     return sfx;

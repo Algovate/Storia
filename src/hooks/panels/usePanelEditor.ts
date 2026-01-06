@@ -83,13 +83,28 @@ export function usePanelEditor({
             });
             if (!res.ok) throw new Error("保存失败");
             setOriginalPanels((prev) => prev.map((p) => (p.id === selectedPanel.id ? { ...selectedPanel } : p)));
-            toastRef.current.success("分镜已保存");
+            // Toast is too noisy for auto-save
+            // toastRef.current.success("分镜已保存"); 
         } catch {
             toastRef.current.error("保存分镜失败");
         } finally {
             setSavingPanel(null);
         }
     }, [selectedPanel, projectId, setOriginalPanels]);
+
+    // Auto-save effect
+    useEffect(() => {
+        if (!selectedPanel) return;
+
+        const isDirty = hasUnsavedChanges(selectedPanel.id);
+        if (!isDirty) return;
+
+        const timer = setTimeout(() => {
+            handleSavePanel();
+        }, 1000); // 1 second debounce
+
+        return () => clearTimeout(timer);
+    }, [selectedPanel, hasUnsavedChanges, handleSavePanel]);
 
     // Delete panel
     const handleDeletePanel = useCallback(async () => {
