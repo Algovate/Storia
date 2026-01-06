@@ -185,53 +185,64 @@ export function CollectionExportPanel({ seriesId, episodes }: CollectionExportPa
             {/* Episode Selection */}
             <div className="space-y-4">
                 <div className="flex items-center justify-between">
-                    <h4 className="font-medium">选择剧集</h4>
-                    <Button variant="outline" size="sm" onClick={handleSelectAll}>
-                        {selectedEpisodes.size === episodesWithVideo.length ? "取消全选" : "全选"}
+                    <div className="flex items-center gap-2">
+                        <div className="h-6 w-6 rounded-full bg-blue-500/10 flex items-center justify-center text-xs font-bold text-blue-600">1</div>
+                        <h4 className="font-medium">选择合成剧集</h4>
+                    </div>
+                    <Button variant="ghost" size="sm" onClick={handleSelectAll} className="h-8">
+                        {selectedEpisodes.size === episodesWithVideo.length ? "取消全选" : "全选所有"}
                     </Button>
                 </div>
-                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2 max-h-[200px] overflow-y-auto">
+
+                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 max-h-[200px] overflow-y-auto pr-2 custom-scrollbar">
                     {episodesWithVideo.map(ep => (
                         <label
                             key={ep.id}
-                            className={`flex items-center gap-2 p-2 rounded-lg border cursor-pointer transition-colors ${selectedEpisodes.has(ep.id)
-                                    ? "border-primary bg-primary/5"
-                                    : "hover:bg-muted/50"
+                            className={`relative group flex items-center gap-3 p-3 rounded-xl border cursor-pointer transition-all ${selectedEpisodes.has(ep.id)
+                                ? "border-blue-500 bg-blue-50 dark:bg-blue-900/10 shadow-sm"
+                                : "hover:bg-muted/50"
                                 }`}
                         >
                             <input
                                 type="checkbox"
                                 checked={selectedEpisodes.has(ep.id)}
                                 onChange={() => handleToggleEpisode(ep.id)}
-                                className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary"
+                                className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
                             />
-                            <Film className="h-4 w-4 text-muted-foreground" />
-                            <span className="text-sm truncate">{ep.name}</span>
+                            <div className="w-8 h-8 rounded-lg bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center flex-shrink-0">
+                                <Film className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+                            </div>
+                            <span className="text-sm font-medium line-clamp-1">{ep.name}</span>
                         </label>
                     ))}
                 </div>
             </div>
 
             {/* BGM Configuration */}
-            <div className="space-y-4">
-                <h4 className="font-medium">背景音乐（可选）</h4>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="space-y-4 pt-4 border-t">
+                <div className="flex items-center gap-2 mb-2">
+                    <div className="h-6 w-6 rounded-full bg-blue-500/10 flex items-center justify-center text-xs font-bold text-blue-600">2</div>
+                    <h4 className="font-medium">背景音乐配置</h4>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 p-4 bg-muted/30 rounded-xl border border-dashed">
                     <div>
-                        <label className="text-sm text-muted-foreground block mb-1">
-                            BGM URL
+                        <label className="text-xs font-semibold uppercase text-muted-foreground mb-2 block">
+                            背景音乐链接 (MP3/WAV)
                         </label>
                         <input
                             type="url"
                             value={bgmUrl}
                             onChange={(e) => setBgmUrl(e.target.value)}
                             placeholder="https://example.com/bgm.mp3"
-                            className="w-full px-3 py-2 border rounded-lg text-sm"
+                            className="w-full px-3 py-2 bg-background border rounded-lg text-sm focus:ring-2 focus:ring-blue-500/20 outline-none transition-all"
                             disabled={isExporting}
                         />
                     </div>
                     <div>
-                        <label className="text-sm text-muted-foreground block mb-1">
-                            BGM 音量: {Math.round(bgmVolume * 100)}%
+                        <label className="text-xs font-semibold uppercase text-muted-foreground mb-2 flex justify-between">
+                            <span>混音音量</span>
+                            <span>{Math.round(bgmVolume * 100)}%</span>
                         </label>
                         <input
                             type="range"
@@ -240,7 +251,7 @@ export function CollectionExportPanel({ seriesId, episodes }: CollectionExportPa
                             step="0.1"
                             value={bgmVolume}
                             onChange={(e) => setBgmVolume(parseFloat(e.target.value))}
-                            className="w-full"
+                            className="w-full accent-blue-600 h-2 bg-muted rounded-full appearance-none cursor-pointer"
                             disabled={isExporting}
                         />
                     </div>

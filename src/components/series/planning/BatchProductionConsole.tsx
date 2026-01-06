@@ -155,12 +155,17 @@ export function BatchProductionConsole({ seriesId, episodes, onComplete }: Batch
     return (
         <div className="border rounded-xl p-6 bg-card space-y-6">
             {/* Header */}
-            <div className="flex justify-between items-start">
-                <div>
-                    <h3 className="font-medium text-lg mb-1">批量生产控制台</h3>
-                    <p className="text-sm text-muted-foreground">
-                        {isRunning ? "生产进行中..." : "选择剧集和步骤，批量执行生产任务"}
-                    </p>
+            <div className="flex justify-between items-center mb-6">
+                <div className="flex items-center gap-3">
+                    <div className="p-2 bg-primary/10 rounded-lg">
+                        <Play className="h-5 w-5 text-primary" />
+                    </div>
+                    <div>
+                        <h3 className="font-semibold text-lg">批量生产任务</h3>
+                        <p className="text-xs text-muted-foreground">
+                            {isRunning ? "正在执行生产任务..." : "配置并启动自动化生产流程"}
+                        </p>
+                    </div>
                 </div>
                 <Button variant="ghost" size="sm" onClick={() => setIsExpanded(false)}>
                     <ChevronUp className="h-4 w-4" />
@@ -194,56 +199,83 @@ export function BatchProductionConsole({ seriesId, episodes, onComplete }: Batch
             {!isRunning && (
                 <div className="space-y-4">
                     <div className="flex items-center justify-between">
-                        <h4 className="font-medium">选择剧集</h4>
-                        <Button variant="outline" size="sm" onClick={handleSelectAll}>
-                            {selectedEpisodes.size === episodes.length ? "取消全选" : "全选"}
+                        <div className="flex items-center gap-2">
+                            <div className="h-6 w-6 rounded-full bg-primary/10 flex items-center justify-center text-xs font-bold text-primary">1</div>
+                            <h4 className="font-medium">选择剧集</h4>
+                        </div>
+                        <Button variant="ghost" size="sm" onClick={handleSelectAll} className="h-8">
+                            {selectedEpisodes.size === episodes.length ? "取消全选" : "全选所有"}
                         </Button>
                     </div>
-                    <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2 max-h-[200px] overflow-y-auto">
+
+                    <div className="grid grid-cols-2 lg:grid-cols-4 xl:grid-cols-5 gap-3 max-h-[300px] overflow-y-auto pr-2 custom-scrollbar">
                         {episodes.map(ep => (
                             <label
                                 key={ep.id}
-                                className={`flex items-center gap-2 p-2 rounded-lg border cursor-pointer transition-colors ${selectedEpisodes.has(ep.id)
-                                    ? "border-primary bg-primary/5"
-                                    : "hover:bg-muted/50"
+                                className={`relative group flex flex-col p-3 rounded-xl border cursor-pointer transition-all duration-200 ${selectedEpisodes.has(ep.id)
+                                    ? "border-primary bg-primary/5 shadow-sm ring-1 ring-primary/20"
+                                    : "hover:bg-muted/50 hover:border-primary/30"
                                     }`}
                             >
-                                <input
-                                    type="checkbox"
-                                    checked={selectedEpisodes.has(ep.id)}
-                                    onChange={() => handleToggleEpisode(ep.id)}
-                                    className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary"
-                                />
-                                <span className="text-sm truncate">{ep.name}</span>
+                                <div className="flex items-start justify-between mb-2">
+                                    <input
+                                        type="checkbox"
+                                        checked={selectedEpisodes.has(ep.id)}
+                                        onChange={() => handleToggleEpisode(ep.id)}
+                                        className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary mt-0.5"
+                                    />
+                                    {ep.panelCount && ep.panelCount > 0 && (
+                                        <span className="text-[10px] bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300 px-1.5 py-0.5 rounded-full font-medium">
+                                            {ep.panelCount} 分镜
+                                        </span>
+                                    )}
+                                </div>
+                                <span className="text-sm font-medium line-clamp-2 leading-relaxed text-foreground/90 group-hover:text-primary transition-colors">
+                                    {ep.name}
+                                </span>
                             </label>
                         ))}
                     </div>
                 </div>
             )}
 
-            {/* Step Selection */}
+            {/* Step Selection - Visual Stepper */}
             {!isRunning && (
-                <div className="space-y-4">
-                    <h4 className="font-medium">选择步骤</h4>
-                    <div className="flex flex-wrap gap-2">
-                        {STEP_OPTIONS.map(step => (
+                <div className="space-y-4 pt-4 border-t">
+                    <div className="flex items-center gap-2 mb-4">
+                        <div className="h-6 w-6 rounded-full bg-primary/10 flex items-center justify-center text-xs font-bold text-primary">2</div>
+                        <h4 className="font-medium">生产步骤配置</h4>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                        {STEP_OPTIONS.map((step, index) => (
                             <label
                                 key={step.value}
-                                className={`flex items-center gap-2 px-4 py-2 rounded-lg border cursor-pointer transition-colors ${selectedSteps.has(step.value)
-                                    ? "border-primary bg-primary/5"
-                                    : "hover:bg-muted/50"
+                                className={`relative flex items-start gap-3 p-4 rounded-xl border cursor-pointer transition-all ${selectedSteps.has(step.value)
+                                    ? "border-primary bg-primary/5 shadow-sm"
+                                    : "hover:bg-muted/50 opacity-70 hover:opacity-100"
                                     }`}
                             >
-                                <input
-                                    type="checkbox"
-                                    checked={selectedSteps.has(step.value)}
-                                    onChange={() => handleToggleStep(step.value)}
-                                    className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary"
-                                />
-                                <div>
-                                    <span className="text-sm font-medium">{step.label}</span>
-                                    <p className="text-xs text-muted-foreground">{step.description}</p>
+                                <div className={`mt-0.5 p-1.5 rounded-full border ${selectedSteps.has(step.value) ? "bg-primary border-primary text-primary-foreground" : "bg-transparent border-muted-foreground/30"}`}>
+                                    {selectedSteps.has(step.value) && <CheckCircle2 className="h-3 w-3" />}
+                                    <input
+                                        type="checkbox"
+                                        checked={selectedSteps.has(step.value)}
+                                        onChange={() => handleToggleStep(step.value)}
+                                        className="sr-only"
+                                    />
                                 </div>
+                                <div>
+                                    <div className="font-semibold text-sm mb-1">{step.label}</div>
+                                    <div className="text-xs text-muted-foreground leading-snug">{step.description}</div>
+                                </div>
+
+                                {/* Connector Line (Visual only) */}
+                                {index < STEP_OPTIONS.length - 1 && (
+                                    <div className="absolute top-1/2 -right-2 transform -translate-y-1/2 hidden lg:block text-muted-foreground/20">
+                                        <ChevronDown className="h-4 w-4 -rotate-90" />
+                                    </div>
+                                )}
                             </label>
                         ))}
                     </div>

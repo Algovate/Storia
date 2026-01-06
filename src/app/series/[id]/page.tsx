@@ -16,6 +16,7 @@ import { SeriesDangerZone } from "@/components/series/settings/SeriesDangerZone"
 import { PlotThreadPanel } from "@/components/series/settings/PlotThreadPanel";
 import { SeriesBiblePanel } from "@/components/series/settings/SeriesBiblePanel";
 import { SeriesPlanningTab } from "@/components/series/planning/SeriesPlanningTab";
+import { ProductionDashboard } from "@/components/series/planning/ProductionDashboard";
 import { TimelinePanel } from "@/components/series/settings/TimelinePanel";
 import { UsedElementsPanel } from "@/components/series/settings/UsedElementsPanel";
 import { ConsistencyPanel } from "@/components/series/settings/ConsistencyPanel";
@@ -23,7 +24,8 @@ import { SeriesHeader, SeriesMode } from "@/components/series/SeriesHeader";
 import {
     Loader2, Save, Palette, Users, MapPin,
     ArrowLeft, AlertTriangle, Lock, FileText,
-    LayoutDashboard, BookOpen, GitBranch, Clock, Copy, ShieldCheck
+    LayoutDashboard, BookOpen, GitBranch, Clock, Copy, ShieldCheck,
+    Clapperboard
 } from "lucide-react";
 import type { SeriesCharacter, SeriesLocation } from "@/types/project";
 import { useSeriesData } from "@/hooks/useSeriesData";
@@ -34,13 +36,13 @@ interface SeriesPageProps {
     params: Promise<{ id: string }>;
 }
 
-type SettingsTab = "overview" | "style" | "production" | "characters" | "locations" | "plotthreads" | "bible" | "outline" | "timeline" | "used-elements" | "consistency" | "templates" | "danger";
+type SettingsTab = "overview" | "style" | "production" | "characters" | "locations" | "plotthreads" | "bible" | "outline" | "timeline" | "used-elements" | "consistency" | "templates" | "danger" | "production-tools";
 
 // ... (SeriesPageProps interface and SettingsTab type remain same)
 
 // Nav Items Grouped by Mode
 const NAV_GROUPS: Record<SeriesMode, string[]> = {
-    planning: ["outline", "plotthreads", "bible", "timeline", "consistency"],
+    planning: ["outline", "production-tools", "plotthreads", "bible", "timeline", "consistency"],
     assets: ["characters", "locations", "used-elements", "templates"],
     settings: ["overview", "style", "production", "danger"],
 };
@@ -59,6 +61,7 @@ const NAV_ITEMS_MAP = {
     consistency: { label: "一致性检查", icon: ShieldCheck, description: "自动检测漏洞与冲突" },
     templates: { label: "故事模板", icon: FileText, description: "剧本结构与基调模板" },
     danger: { label: "危险区域", icon: AlertTriangle, description: "删除系列" },
+    "production-tools": { label: "生产控制台", icon: Clapperboard, description: "批量生产与导出" },
 };
 
 export default function SeriesPage({ params }: SeriesPageProps) {
@@ -195,55 +198,51 @@ export default function SeriesPage({ params }: SeriesPageProps) {
 
             <div className="flex-1 flex overflow-hidden">
                 {/* Sidebar Navigation */}
-                <aside className="w-64 border-r bg-muted/10 flex flex-col overflow-y-auto">
-                    <div className="p-6">
-                        <div className="flex items-center gap-2 mb-1">
-                            <Link href="/">
-                                <Button variant="ghost" size="icon" className="h-6 w-6 -ml-2 text-muted-foreground hover:text-foreground">
-                                    <ArrowLeft className="h-4 w-4" />
-                                </Button>
-                            </Link>
-                            <h2 className="text-lg font-semibold">
-                                {currentMode === "planning" && "规划工作台"}
-                                {currentMode === "assets" && "资源库"}
-                                {currentMode === "settings" && "系列设置"}
-                            </h2>
-                        </div>
-                        <p className="text-xs text-muted-foreground">
-                            {currentMode === "planning" && "剧情编排与一致性管理"}
-                            {currentMode === "assets" && "管理共享资产与模板"}
-                            {currentMode === "settings" && "系列配置与规范设定"}
-                        </p>
-                    </div>
-                    <nav className="flex-1 px-4 space-y-1">
-                        {currentNavItems.map((itemId) => {
-                            const config = NAV_ITEMS_MAP[itemId as keyof typeof NAV_ITEMS_MAP];
-                            const Icon = config.icon;
-                            const isActive = activeTab === itemId;
+                <aside
+                    className={`border-r bg-muted/10 flex flex-col overflow-y-auto hidden md:flex transition-all duration-300 ease-in-out ${isSidebarCollapsed ? "w-[70px]" : "w-64"
+                        }`}
+                >
+                    <nav className="flex-1 px-4 space-y-1 py-6">
+                        {NAV_GROUPS[currentMode].map((key) => {
+                            const item = NAV_ITEMS_MAP[key as keyof typeof NAV_ITEMS_MAP];
+                            const isActive = activeTab === key;
+
                             return (
                                 <button
-                                    key={itemId}
-                                    onClick={() => setActiveTab(itemId as SettingsTab)}
-                                    className={`w-full flex items-start gap-3 p-3 rounded-xl transition-all text-left group ${isActive
-                                        ? "bg-primary/10 text-primary shadow-sm ring-1 ring-primary/20"
-                                        : "hover:bg-muted/50 text-muted-foreground hover:text-foreground"
-                                        }`}
+                                    key={key}
+                                    onClick={() => setActiveTab(key as SettingsTab)}
+                                    title={isSidebarCollapsed ? item.label : undefined}
+                                    className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-all group ${isActive
+                                        ? "bg-primary text-primary-foreground shadow-md"
+                                        : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                                        } ${isSidebarCollapsed ? "justify-center px-0" : ""}`}
                                 >
-                                    <div className={`p-2 rounded-lg ${isActive ? "bg-primary text-primary-foreground" : "bg-muted group-hover:bg-background border"}`}>
-                                        <Icon className="h-4 w-4" />
-                                    </div>
-                                    <div className="flex-1 min-w-0">
-                                        <div className={`text-sm font-medium ${isActive ? "text-primary" : "text-foreground"}`}>
-                                            {config.label}
-                                        </div>
-                                        {/* <div className="text-[10px] text-muted-foreground mt-0.5 truncate">
-                                            {config.description}
-                                        </div> */}
-                                    </div>
+                                    <item.icon className="h-4 w-4 shrink-0" />
+                                    {!isSidebarCollapsed && (
+                                        <span className="whitespace-nowrap overflow-hidden transition-all duration-300 animate-in fade-in">
+                                            {item.label}
+                                        </span>
+                                    )}
                                 </button>
                             );
                         })}
                     </nav>
+
+                    {/* Toggle Button */}
+                    <div className={`p-4 border-t flex ${isSidebarCollapsed ? "justify-center" : "justify-end"}`}>
+                        <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-8 w-8 p-0"
+                            onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
+                        >
+                            {isSidebarCollapsed ? (
+                                <ArrowLeft className="h-4 w-4 rotate-180 transition-transform" />
+                            ) : (
+                                <ArrowLeft className="h-4 w-4 transition-transform" />
+                            )}
+                        </Button>
+                    </div>
                 </aside>
 
                 {/* Main Content Area */}
@@ -325,6 +324,11 @@ export default function SeriesPage({ params }: SeriesPageProps) {
                                 <TimelinePanel seriesId={seriesId} />
                             )}
 
+                            {/* Production Tools Tab */}
+                            {activeTab === "production-tools" && (
+                                <ProductionDashboard seriesId={seriesId} />
+                            )}
+
                             {/* Used Elements Tab */}
                             {activeTab === "used-elements" && (
                                 <UsedElementsPanel seriesId={seriesId} />
@@ -350,14 +354,13 @@ export default function SeriesPage({ params }: SeriesPageProps) {
                             {activeTab === "danger" && (
                                 <SeriesDangerZone onDelete={() => setIsDeleteDialogOpen(true)} />
                             )}
-
                         </div>
                     </div>
                 </main>
             </div>
 
             {/* Floating Save Bar */}
-            <div className="fixed bottom-6 right-8">
+            < div className="fixed bottom-6 right-8" >
                 <div className={`flex items-center gap-3 p-2 pl-4 rounded-full shadow-lg border backdrop-blur-md transition-all duration-300 ${hasChanges ? "bg-background/90 translate-y-0 opacity-100" : "bg-transparent border-transparent translate-y-10 opacity-0 pointer-events-none"}`}>
                     <span className="text-xs font-medium text-amber-600 flex items-center gap-1.5 whitespace-nowrap">
                         <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
@@ -371,7 +374,7 @@ export default function SeriesPage({ params }: SeriesPageProps) {
                         {isSaving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <><Save className="h-3.5 w-3.5 mr-1" />保存</>}
                     </Button>
                 </div>
-            </div>
+            </div >
 
             <ConfirmDialog
                 open={isDeleteDialogOpen}
@@ -384,6 +387,6 @@ export default function SeriesPage({ params }: SeriesPageProps) {
                 variant="destructive"
                 isLoading={isDeleting}
             />
-        </div>
+        </div >
     );
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Loader2, Clapperboard, ShieldCheck, FolderDown, RefreshCw } from "lucide-react";
+import { Loader2, Clapperboard, ShieldCheck, FolderDown, RefreshCw, Film } from "lucide-react";
 import { Button } from "@/components/ui";
 import { BatchProductionConsole } from "./BatchProductionConsole";
 import { ConsistencyReportPanel } from "./ConsistencyReportPanel";
@@ -91,71 +91,96 @@ export function ProductionDashboard({ seriesId }: ProductionDashboardProps) {
     const episodesWithVideo = episodes.filter((ep) => ep.fullMovieUrl).length;
 
     return (
-        <div className="space-y-8">
+        <div className="space-y-8 animate-in fade-in duration-500">
             {/* Header Stats */}
             <div className="flex items-center justify-between">
                 <div>
-                    <h2 className="text-xl font-semibold flex items-center gap-2">
-                        <Clapperboard className="h-5 w-5 text-primary" />
+                    <h2 className="text-2xl font-bold tracking-tight flex items-center gap-2">
+                        <Clapperboard className="h-6 w-6 text-primary" />
                         生产控制台
                     </h2>
-                    <p className="text-sm text-muted-foreground mt-1">
-                        批量生产、质量检查和内容导出
+                    <p className="text-muted-foreground mt-1">
+                        一站式管理剧集生产、质量检查与成品导出
                     </p>
                 </div>
-                <Button variant="outline" size="sm" onClick={fetchEpisodes} disabled={isLoading}>
-                    <RefreshCw className={`h-4 w-4 mr-2 ${isLoading ? "animate-spin" : ""}`} />
-                    刷新
+                <Button variant="outline" onClick={fetchEpisodes} disabled={isLoading} className="gap-2">
+                    <RefreshCw className={`h-4 w-4 ${isLoading ? "animate-spin" : ""}`} />
+                    刷新数据
                 </Button>
             </div>
 
-            {/* Quick Stats */}
-            <div className="grid grid-cols-3 gap-4">
-                <div className="p-4 rounded-lg border bg-card">
-                    <div className="text-2xl font-bold text-primary">{totalEpisodes}</div>
-                    <div className="text-sm text-muted-foreground">总剧集数</div>
+            {/* Quick Stats Cards */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div className="p-6 rounded-xl border bg-gradient-to-br from-card to-muted/50 shadow-sm relative overflow-hidden group">
+                    <div className="relative z-10">
+                        <div className="text-3xl font-bold text-foreground mb-1">{totalEpisodes}</div>
+                        <div className="text-sm font-medium text-muted-foreground">总剧集数</div>
+                    </div>
+                    <Clapperboard className="absolute right-4 bottom-4 h-12 w-12 text-primary/5 group-hover:text-primary/10 transition-colors" />
                 </div>
-                <div className="p-4 rounded-lg border bg-card">
-                    <div className="text-2xl font-bold text-green-600">{episodesWithPanels}</div>
-                    <div className="text-sm text-muted-foreground">已有分镜</div>
+                <div className="p-6 rounded-xl border bg-gradient-to-br from-card to-muted/50 shadow-sm relative overflow-hidden group">
+                    <div className="relative z-10">
+                        <div className="text-3xl font-bold text-green-600 mb-1">{episodesWithPanels}</div>
+                        <div className="text-sm font-medium text-muted-foreground">已有分镜</div>
+                    </div>
+                    <div className="absolute right-4 bottom-4 h-12 w-12 text-green-500/5 group-hover:text-green-500/10 transition-colors">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-full h-full"><rect width="18" height="18" x="3" y="3" rx="2" /><path d="M3 9h18" /><path d="M9 21V9" /></svg>
+                    </div>
                 </div>
-                <div className="p-4 rounded-lg border bg-card">
-                    <div className="text-2xl font-bold text-blue-600">{episodesWithVideo}</div>
-                    <div className="text-sm text-muted-foreground">已生成视频</div>
+                <div className="p-6 rounded-xl border bg-gradient-to-br from-card to-muted/50 shadow-sm relative overflow-hidden group">
+                    <div className="relative z-10">
+                        <div className="text-3xl font-bold text-blue-600 mb-1">{episodesWithVideo}</div>
+                        <div className="text-sm font-medium text-muted-foreground">已生成视频</div>
+                    </div>
+                    <Film className="absolute right-4 bottom-4 h-12 w-12 text-blue-500/5 group-hover:text-blue-500/10 transition-colors" />
                 </div>
             </div>
 
-            {/* Batch Production Console - Full Width */}
-            <div className="space-y-4">
-                <h3 className="font-medium flex items-center gap-2 text-muted-foreground">
-                    <Clapperboard className="h-4 w-4" />
-                    批量生产
-                </h3>
-                <BatchProductionConsole
-                    seriesId={seriesId}
-                    episodes={consoleEpisodes}
-                    onComplete={handleProductionComplete}
-                />
-            </div>
+            <div className="grid grid-cols-1 xl:grid-cols-3 gap-8 items-start">
 
-            {/* Two Column Grid */}
-            <div className="grid grid-cols-1 xl:grid-cols-2 gap-8">
-                {/* Consistency Check */}
-                <div className="space-y-4">
-                    <h3 className="font-medium flex items-center gap-2 text-muted-foreground">
-                        <ShieldCheck className="h-4 w-4" />
-                        一致性检查
-                    </h3>
+                {/* Main Pipeline Column (2/3) */}
+                <div className="xl:col-span-2 space-y-6">
+                    <div className="flex items-center gap-2 mb-2">
+                        <div className="h-6 w-1 rounded-full bg-primary" />
+                        <h3 className="font-semibold text-lg">生产流水线</h3>
+                    </div>
+
+                    {/* Batch Production */}
+                    <BatchProductionConsole
+                        seriesId={seriesId}
+                        episodes={consoleEpisodes}
+                        onComplete={handleProductionComplete}
+                    />
+
+                    {/* Collection Export - Only show if we have videos */}
+                    {episodesWithVideo > 0 && (
+                        <div className="pt-6 border-t">
+                            <CollectionExportPanel seriesId={seriesId} episodes={exportableEpisodes} />
+                        </div>
+                    )}
+                </div>
+
+                {/* Quality & Insights Column (1/3) */}
+                <div className="space-y-6">
+                    <div className="flex items-center gap-2 mb-2">
+                        <div className="h-6 w-1 rounded-full bg-green-500" />
+                        <h3 className="font-semibold text-lg">质量监控</h3>
+                    </div>
+
                     <ConsistencyReportPanel seriesId={seriesId} />
-                </div>
 
-                {/* Collection Export */}
-                <div className="space-y-4">
-                    <h3 className="font-medium flex items-center gap-2 text-muted-foreground">
-                        <FolderDown className="h-4 w-4" />
-                        集合导出
-                    </h3>
-                    <CollectionExportPanel seriesId={seriesId} episodes={exportableEpisodes} />
+                    {/* Tips Card */}
+                    <div className="p-5 rounded-xl border bg-blue-50/50 dark:bg-blue-950/20 border-blue-100 dark:border-blue-900/50">
+                        <h4 className="font-medium text-blue-800 dark:text-blue-300 mb-2 flex items-center gap-2">
+                            <ShieldCheck className="h-4 w-4" />
+                            生产建议
+                        </h4>
+                        <ul className="text-sm text-muted-foreground space-y-2 list-disc list-inside">
+                            <li>建议在批量生产前先进行一致性检查</li>
+                            <li>导出合集前请确保所有剧集视频已生成</li>
+                            <li>批量生产过程可能较长，可以随时离开页面</li>
+                        </ul>
+                    </div>
                 </div>
             </div>
         </div>
