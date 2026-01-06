@@ -6,3 +6,5 @@ export { EpisodeBriefEditModal } from "./EpisodeBriefEditModal";
 export { AutoSplitModal } from "./AutoSplitModal";
 export { ProductionDashboard } from "./ProductionDashboard";
 export { PlanningToolbar } from "./PlanningToolbar";
+export { FloatingActionBar } from "./FloatingActionBar";
+export { DragDropProvider } from "./DragDropProvider";

@@ -161,6 +161,68 @@ export function useEpisodeBriefs({ seriesId }: UseEpisodeBriefsOptions) {
         }
     }, [seriesId, fetchBriefs]);
 
+    const createEpisodeFromBrief = useCallback(async (briefId: string): Promise<boolean> => {
+        try {
+            const res = await fetch(`/api/series/${seriesId}/episodes/batch-create`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ briefIds: [briefId] }),
+            });
+
+            if (res.ok) {
+                const result: BatchCreateResult = await res.json();
+                await fetchBriefs();
+
+                if (result.createdEpisodes.length > 0) {
+                    toastRef.current.success("剧集已创建");
+                    return true;
+                } else if (result.failed.length > 0) {
+                    toastRef.current.error(result.failed[0].error || "创建剧集失败");
+                    return false;
+                }
+            } else {
+                const error = await res.json();
+                toastRef.current.error(error.error || "创建剧集失败");
+                return false;
+            }
+        } catch (error) {
+            console.error("Failed to create episode:", error);
+            toastRef.current.error("创建剧集失败");
+            return false;
+        }
+        return false;
+    }, [seriesId, fetchBriefs]);
+
+    const reorderBriefs = useCallback(async (briefIds: string[]): Promise<boolean> => {
+        try {
+            // Optimistically update UI
+            const reorderedBriefs = briefIds.map(id => briefs.find(b => b.id === id)!).filter(Boolean);
+            setBriefs(reorderedBriefs);
+
+            const res = await fetch(`/api/series/${seriesId}/briefs/reorder`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ briefIds }),
+            });
+
+            if (res.ok) {
+                // Refresh to get server state with updated episode numbers
+                await fetchBriefs();
+                return true;
+            } else {
+                // Revert on error
+                await fetchBriefs();
+                toastRef.current.error("分集排序失败");
+                return false;
+            }
+        } catch (error) {
+            console.error("Failed to reorder briefs:", error);
+            await fetchBriefs();
+            toastRef.current.error("分集排序失败");
+            return false;
+        }
+    }, [seriesId, briefs, fetchBriefs]);
+
     return {
         briefs,
         isLoading,
@@ -168,6 +230,8 @@ export function useEpisodeBriefs({ seriesId }: UseEpisodeBriefsOptions) {
         updateBrief,
         deleteBrief,
         batchCreateEpisodes,
+        createEpisodeFromBrief,
+        reorderBriefs,
         refreshBriefs: fetchBriefs,
     };
 }

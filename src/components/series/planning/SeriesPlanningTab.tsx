@@ -1,13 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { Loader2, FileText, Clapperboard } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { SeriesOutlinePanel } from "./SeriesOutlinePanel";
 import { EpisodeBriefGrid } from "./EpisodeBriefGrid";
 import { EpisodeBriefEditModal } from "./EpisodeBriefEditModal";
 import { AutoSplitModal } from "./AutoSplitModal";
-import { ProductionDashboard } from "./ProductionDashboard";
 import { PlanningToolbar } from "./PlanningToolbar";
+import { FloatingActionBar } from "./FloatingActionBar";
 import { useSeriesOutline } from "@/hooks/useSeriesOutline";
 import { useEpisodeBriefs } from "@/hooks/useEpisodeBriefs";
 import type { EpisodeBrief } from "@/types/planning";
@@ -15,8 +15,6 @@ import type { EpisodeBrief } from "@/types/planning";
 interface SeriesPlanningTabProps {
     seriesId: string;
 }
-
-type PlanningView = "planning" | "production";
 
 export function SeriesPlanningTab({ seriesId }: SeriesPlanningTabProps) {
     // Data hooks
@@ -26,7 +24,8 @@ export function SeriesPlanningTab({ seriesId }: SeriesPlanningTabProps) {
         addBrief,
         updateBrief,
         deleteBrief,
-        batchCreateEpisodes,
+        reorderBriefs,
+        createEpisodeFromBrief,
         refreshBriefs,
     } = useEpisodeBriefs({ seriesId });
 
@@ -39,31 +38,13 @@ export function SeriesPlanningTab({ seriesId }: SeriesPlanningTabProps) {
     } = useSeriesOutline({ seriesId });
 
     // View state
-    const [activeView, setActiveView] = useState<PlanningView>("planning");
-    const [viewMode, setViewMode] = useState<"split" | "full">("split");
+    const [isOutlineVisible, setIsOutlineVisible] = useState(true);
 
     // Modal state
     const [isAutoSplitOpen, setIsAutoSplitOpen] = useState(false);
     const [editingBrief, setEditingBrief] = useState<EpisodeBrief | null>(null);
 
-    // Selection state for batch operations
-    const [selectedBriefIds, setSelectedBriefIds] = useState<Set<string>>(new Set());
-
     // Handlers
-    const handleSelectionChange = (id: string, selected: boolean) => {
-        const newSet = new Set(selectedBriefIds);
-        if (selected) newSet.add(id);
-        else newSet.delete(id);
-        setSelectedBriefIds(newSet);
-    };
-
-    const handleBatchCreate = async () => {
-        if (selectedBriefIds.size === 0) return;
-        await batchCreateEpisodes(Array.from(selectedBriefIds));
-        setSelectedBriefIds(new Set());
-        refreshBriefs();
-    };
-
     const handleEditBrief = (brief: EpisodeBrief) => {
         setEditingBrief(brief);
     };
@@ -75,6 +56,15 @@ export function SeriesPlanningTab({ seriesId }: SeriesPlanningTabProps) {
     const handleBriefsGenerated = () => {
         refreshBriefs();
         setIsAutoSplitOpen(false);
+    };
+
+    const handleReorder = async (briefIds: string[]) => {
+        await reorderBriefs(briefIds);
+    };
+
+    const handleCreateEpisode = async (brief: EpisodeBrief) => {
+        await createEpisodeFromBrief(brief.id);
+        refreshBriefs();
     };
 
     const isLoading = isBriefsLoading || isOutlineLoading;
@@ -89,63 +79,46 @@ export function SeriesPlanningTab({ seriesId }: SeriesPlanningTabProps) {
 
     return (
         <div className="flex flex-col h-[calc(100vh-140px)] -m-6 lg:-m-10">
-            {/* Toolbar with View Tabs */}
+            {/* Toolbar */}
             <PlanningToolbar
                 onSave={saveOutline}
                 isSaving={isOutlineSaving}
                 onAutoSplit={() => setIsAutoSplitOpen(true)}
-                onBatchCreate={handleBatchCreate}
-                canBatchCreate={selectedBriefIds.size > 0}
-                isCreatingEpisodes={false}
-                viewMode={viewMode}
-                onViewModeChange={setViewMode}
                 onAddBrief={addBrief}
-                hasSelection={selectedBriefIds.size > 0}
-                selectionCount={selectedBriefIds.size}
-                activeView={activeView}
-                onViewChange={setActiveView}
+                isOutlineVisible={isOutlineVisible}
+                onToggleOutline={() => setIsOutlineVisible(!isOutlineVisible)}
             />
 
-            {/* Main Content Area */}
-            {activeView === "planning" ? (
-                <div className="flex-1 flex overflow-hidden">
-                    {/* Left Column: Outline (Visible in split mode) */}
-                    {viewMode === "split" && (
-                        <div className="w-full lg:w-[400px] xl:w-[480px] border-r bg-muted/10 overflow-y-auto custom-scrollbar flex flex-col">
-                            <div className="p-6">
-                                <SeriesOutlinePanel
-                                    outline={outline}
-                                    onChange={updateOutline}
-                                    isSaving={isOutlineSaving}
-                                />
-                            </div>
-                        </div>
-                    )}
-
-                    {/* Right Column: Episode Grid */}
-                    <div className="flex-1 overflow-y-auto bg-background p-6 custom-scrollbar">
-                        <div className="max-w-[1600px] mx-auto">
-                            <EpisodeBriefGrid
-                                briefs={briefs}
-                                seriesId={seriesId}
-                                onAddBrief={addBrief}
-                                onEditBrief={handleEditBrief}
-                                onDeleteBrief={deleteBrief}
-                                selectedIds={selectedBriefIds}
-                                onSelectionChange={handleSelectionChange}
-                                onBatchCreate={batchCreateEpisodes}
+            {/* Main Content Area - 2 Panel Layout */}
+            <div className="flex-1 flex overflow-hidden">
+                {/* Left Panel: Outline (Collapsible) */}
+                {isOutlineVisible && (
+                    <div className="w-full lg:w-[400px] xl:w-[480px] border-r bg-muted/10 overflow-y-auto custom-scrollbar flex flex-col">
+                        <div className="p-6">
+                            <SeriesOutlinePanel
+                                outline={outline}
+                                onChange={updateOutline}
+                                isSaving={isOutlineSaving}
                             />
                         </div>
                     </div>
-                </div>
-            ) : (
-                /* Production Dashboard View */
-                <div className="flex-1 overflow-y-auto bg-background p-6 lg:p-10 custom-scrollbar">
+                )}
+
+                {/* Right Panel: Episode Grid (Always Visible) */}
+                <div className="flex-1 overflow-y-auto bg-background p-6 custom-scrollbar">
                     <div className="max-w-[1600px] mx-auto">
-                        <ProductionDashboard seriesId={seriesId} />
+                        <EpisodeBriefGrid
+                            briefs={briefs}
+                            seriesId={seriesId}
+                            onAddBrief={addBrief}
+                            onEditBrief={handleEditBrief}
+                            onDeleteBrief={deleteBrief}
+                            onReorder={handleReorder}
+                            onCreateEpisode={handleCreateEpisode}
+                        />
                     </div>
                 </div>
-            )}
+            </div>
 
             {/* Modals */}
             <EpisodeBriefEditModal
@@ -161,6 +134,12 @@ export function SeriesPlanningTab({ seriesId }: SeriesPlanningTabProps) {
                 onClose={() => setIsAutoSplitOpen(false)}
                 onBriefsGenerated={handleBriefsGenerated}
                 initialText={outline.rawOutline}
+            />
+
+            {/* Mobile FAB */}
+            <FloatingActionBar
+                onAddBrief={addBrief}
+                onAutoSplit={() => setIsAutoSplitOpen(true)}
             />
         </div>
     );

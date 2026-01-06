@@ -14,6 +14,9 @@
         "smoke:tasks": "npx tsx scripts/smoke-task-timeout.ts"
     },
     "dependencies": {
+        "@dnd-kit/core": "^6.3.1",
+        "@dnd-kit/sortable": "^10.0.0",
+        "@dnd-kit/utilities": "^3.2.2",
         "@ffmpeg-installer/ffmpeg": "^1.1.0",
         "@google/genai": "^1.34.0",
         "@prisma/client": "^6.19.1",
@@ -40,6 +43,7 @@
         "socket.io-client": "^4.8.3",
         "tailwind-merge": "^3.4.0",
         "tailwindcss-animate": "^1.0.7",
+        "use-debounce": "^10.0.6",
         "zod": "^3.24.1",
         "zustand": "^5.0.2"
     },

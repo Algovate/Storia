@@ -6,12 +6,9 @@ import type { EpisodeBrief } from "@/types/planning";
 
 interface EpisodeBriefCardProps {
     brief: EpisodeBrief;
-    isSelected?: boolean;
-    onSelect?: (id: string, selected: boolean) => void;
     onEdit: (brief: EpisodeBrief) => void;
     onDelete: (id: string) => void;
-    onCreateEpisode?: (brief: EpisodeBrief) => void;
-    isSelectionMode?: boolean;
+    onCreateEpisode?: () => void;
 }
 
 const STATUS_STYLES: Record<string, { bg: string; badge: string; label: string }> = {
@@ -34,55 +31,29 @@ const STATUS_STYLES: Record<string, { bg: string; badge: string; label: string }
 
 export function EpisodeBriefCard({
     brief,
-    isSelected,
-    onSelect,
     onEdit,
     onDelete,
     onCreateEpisode,
-    isSelectionMode,
 }: EpisodeBriefCardProps) {
     const statusStyle = STATUS_STYLES[brief.status] || STATUS_STYLES.draft;
     const hasEpisode = !!brief.episodeId;
 
     const handleCardClick = () => {
-        if (isSelectionMode && onSelect && !hasEpisode) {
-            onSelect(brief.id, !isSelected);
-        } else {
-            onEdit(brief);
-        }
+        onEdit(brief);
     };
 
     return (
         <div
             onClick={handleCardClick}
-            className={`group relative p-4 rounded-xl border transition-all cursor-pointer ${statusStyle.bg} ${isSelected
-                    ? "border-primary ring-2 ring-primary/20 shadow-md"
-                    : "hover:border-primary/50 hover:shadow-sm"
-                }`}
+            className={`group relative p-4 rounded-xl border transition-all cursor-pointer ${statusStyle.bg} hover:border-primary/50 hover:shadow-sm`}
         >
-            {/* Selection Checkbox (visible in selection mode) */}
-            {isSelectionMode && onSelect && !hasEpisode && (
-                <div className="absolute top-3 left-3 z-10">
-                    <input
-                        type="checkbox"
-                        checked={isSelected}
-                        onChange={(e) => {
-                            e.stopPropagation();
-                            onSelect(brief.id, e.target.checked);
-                        }}
-                        onClick={(e) => e.stopPropagation()}
-                        className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary cursor-pointer"
-                    />
-                </div>
-            )}
-
-            {/* Drag Handle (for future DnD) */}
+            {/* Drag Handle (for future DnD) - Only visual for now */}
             <div className="absolute top-3 right-3 opacity-0 group-hover:opacity-50 transition-opacity cursor-grab">
                 <GripVertical className="h-4 w-4 text-muted-foreground" />
             </div>
 
             {/* Header */}
-            <div className={`flex items-start gap-3 mb-3 ${isSelectionMode && !hasEpisode ? "pl-6" : ""}`}>
+            <div className="flex items-start gap-3 mb-3">
                 {/* Episode Number */}
                 <div className="shrink-0 w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center">
                     <span className="text-sm font-bold text-primary">
@@ -148,7 +119,7 @@ export function EpisodeBriefCard({
                         className="h-7 text-xs"
                         onClick={(e) => {
                             e.stopPropagation();
-                            onCreateEpisode(brief);
+                            onCreateEpisode();
                         }}
                     >
                         <Play className="h-3 w-3 mr-1" />
