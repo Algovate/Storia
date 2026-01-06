@@ -1,23 +1,23 @@
 # 多集长故事视频生产 PRD（细化版）
 
-> 目标：在现有系列/剧集架构基础上，建立“长故事分集规划 → 批量生产 → 连贯性治理 → 发布/合集”的可执行闭环。
+> 目标：在现有系列/分集架构基础上，建立“长故事分集规划 → 批量生产 → 连贯性治理 → 发布/合集”的可执行闭环。
 
 ---
 
 ## 1. 背景与现状
 
 ### 1.1 背景
-当前应用已支持系列与剧集（Project）组织、故事解析、分镜生成与视频合成。但对“长故事、多集视频生产”的支持仍是手动方式：用户需自行拆分故事、逐集创建剧集、逐集生成。
+当前应用已支持系列与分集（Episode）组织、故事解析、分镜生成与视频合成。但对“长故事、多集视频生产”的支持仍是手动方式：用户需自行拆分故事、逐集创建分集、逐集生成。
 
 ### 1.2 现状能力
-- 系列基础：Series/Project 关系、系列资产继承、剧集编号
+- 系列基础：Series/Episode 关系、系列资产继承、分集编号
 - 规划模块：Series Outline + Episode Briefs（已有 UI/接口，但流程未闭环）
 - 一致性能力：Plot Threads / Timeline / Used Elements 及 Consistency 检查
-- 生产模块：单剧集故事解析、分镜生成、视频生成
+- 生产模块：单分集故事解析、分镜生成、视频生成
 
 ### 1.3 关键缺口
 - 缺少长故事自动分集能力
-- 缺少“EpisodeBrief → Project”联动与批量创建
+- 缺少“EpisodeBrief → Episode”联动与批量创建
 - 缺少多集批量生产与任务编排
 - 连续性治理未深度嵌入生产链路
 
@@ -27,13 +27,13 @@
 
 ### 2.1 目标
 1) 支持长故事自动切分为多集，生成可编辑的 Episode Briefs。
-2) 支持从 Episode Briefs 批量创建剧集并绑定剧集编号。
+2) 支持从 Episode Briefs 批量创建分集并绑定分集编号。
 3) 提供多集批量生产控制台（故事解析/分镜/视频生成）。
 4) 将一致性检测“前置化 + 流程化”。
 5) 支持多集合集导出（统一片头/片尾/BGM）。
 
 ### 2.2 非目标
-- 不引入 Season 实体层级（保持“Series + Episode/Project”两层架构）。
+- 不引入 Season 实体层级（保持“Series + Episode”两层架构）。
 - 不更换现有视频生成引擎，仅扩展生产流程与编排。
 
 ---
@@ -47,7 +47,7 @@
 
 ### 3.2 核心场景
 - 输入长故事全文或总纲 → 自动拆分 → 生成 Episode Briefs。
-- 确认分集后 → 批量生成剧集 → 一键批量生产视频。
+- 确认分集后 → 批量生成分集 → 一键批量生产视频。
 - 多集连贯性冲突报告 → 定位并修复。
 
 ---
@@ -55,7 +55,7 @@
 ## 4. 用户故事（User Stories）
 
 1) 作为编剧，我希望自动切分长故事并生成分集摘要，以减少拆分成本。
-2) 作为制片，我希望批量生成多集剧集并统一继承系列风格。
+2) 作为制片，我希望批量生成多集分集并统一继承系列风格。
 3) 作为运营，我希望看到多集生产队列与失败重试机制。
 4) 作为创作者，我希望系统提示连贯性问题并给出修复建议。
 5) 作为发布者，我希望将多集视频导出为合集。
@@ -100,13 +100,13 @@
 
 ---
 
-### 6.2 Episode Brief → Project 批量创建
-**目标：**从 Episode Briefs 批量创建剧集剧集，并建立绑定关系。
+### 6.2 Episode Brief → Episode 批量创建
+**目标：**从 Episode Briefs 批量创建分集，并建立绑定关系。
 
 **规则：**
-- project.episodeNumber = brief.episodeNumber
-- project.seriesId = seriesId
-- brief.projectId 绑定生成的 projectId
+- episode.episodeNumber = brief.episodeNumber
+- episode.seriesId = seriesId
+- brief.episodeId 绑定生成的 episodeId
 - 继承系列基线配置（现有机制）
 
 **状态：**
@@ -124,7 +124,7 @@
 
 **规则：**
 - 对每集可单独暂停/重试
-- 失败不影响其他剧集执行
+- 失败不影响其他分集执行
 
 ---
 
@@ -160,7 +160,7 @@
   - splitMethod（算法/规则）
   - splitConfidence（自动分集置信度）
 
-### 7.2 Project 增强
+### 7.2 Episode 增强
 - seriesId/episodeNumber 已存在，可补充：
   - episodeTitle（默认映射 brief.title）
 
@@ -173,14 +173,14 @@
   - body: { rawText, targetLength?, targetDuration?, splitStrategy? }
   - return: EpisodeBrief[]
 
-### 8.2 批量剧集创建
+### 8.2 批量分集创建
 - `POST /api/series/{id}/episodes/batch-create`
   - body: { briefIds: string[] }
-  - return: { createdProjects, failed } 
+  - return: { createdEpisodes, failed } 
 
 ### 8.3 批量生产
 - `POST /api/series/{id}/episodes/batch-generate`
-  - body: { projectIds: string[], steps: ["parse", "panels", "video"] }
+  - body: { episodeIds: string[], steps: ["parse", "panels", "video"] }
   - return: { taskIds }
 
 ### 8.4 连贯性报告
@@ -192,7 +192,7 @@
 
 1) 用户进入系列规划页 → 输入长故事/大纲
 2) 系统生成分集 → 用户调整确认
-3) 一键创建剧集剧集 → EpisodeBrief 绑定 Project
+3) 一键创建分集 → EpisodeBrief 绑定 Episode
 4) 选择集数范围 → 批量执行故事解析/分镜/视频
 5) 系统输出连贯性报告 → 用户修复/重试
 6) 一键导出合集
@@ -202,7 +202,7 @@
 ## 10. 成功指标（KPI）
 
 - 自动分集可用率 ≥ 90%
-- 批量剧集生成成功率 ≥ 95%
+- 批量分集生成成功率 ≥ 95%
 - 多集视频生成成功率 ≥ 90%
 - 用户平均制作时间降低 ≥ 40%
 - 连贯性冲突率下降 ≥ 60%
@@ -227,7 +227,7 @@
 
 ## 12. 版本规划
 
-- **M1**：分集生成 + 批量创建剧集
+- **M1**：分集生成 + 批量创建分集
 - **M2**：批量生产控制台 + 基础进度
 - **M3**：连贯性报告中心
 - **M4**：合集导出
@@ -237,7 +237,7 @@
 ## 13. 验收标准
 
 - 可从长故事生成不少于 3 集的 Episode Briefs
-- 可一键批量生成对应剧集并绑定
+- 可一键批量生成对应分集并绑定
 - 可批量启动生产并追踪进度
 - 连贯性报告可返回并展示关键冲突
 - 合集导出可按顺序拼接成功
