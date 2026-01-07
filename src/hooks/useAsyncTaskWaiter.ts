@@ -32,14 +32,17 @@ export function useAsyncTaskWaiter<T = void>(options: UseAsyncTaskWaiterOptions<
 
     const pendingTasksRef = useRef<Map<string, PendingTask<T>>>(new Map());
 
-    const isTerminalStatus = (status: string) =>
-        status === "SUCCEEDED" || status === "FAILED" || status === "CANCELLED";
-
     // WebSocket handler for task completion (accept both update and complete events)
     const handleTaskEvent = useCallback((payload: TaskUpdatePayload) => {
         const pendingTask = pendingTasksRef.current.get(payload.taskId);
         if (!pendingTask) return;
-        if (!isTerminalStatus(payload.status)) return;
+        if (
+            payload.status !== "SUCCEEDED" &&
+            payload.status !== "FAILED" &&
+            payload.status !== "CANCELLED"
+        ) {
+            return;
+        }
 
         pendingTasksRef.current.delete(payload.taskId);
 
@@ -127,5 +130,5 @@ export function useAsyncTaskWaiter<T = void>(options: UseAsyncTaskWaiterOptions<
         });
     }, [episodeId, timeoutMs, resolveResult]);
 
-    return { waitForTask, handleTaskComplete };
+    return { waitForTask, handleTaskComplete: handleTaskEvent };
 }

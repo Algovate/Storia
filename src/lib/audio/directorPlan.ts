@@ -102,7 +102,8 @@ export async function generateAudioDirectorPlan(
 ): Promise<AudioDirectorPlan> {
     const prompt = buildPrompt(panels, targetDuration);
     try {
-        const contents = buildContentArray(prompt);
+        const parts = buildContentArray(prompt);
+        const contents = [{ parts }];
         const response = await unifiedAI.models.generateContent({
             model: getEffectiveModel("audio_director", "text"),
             contents,

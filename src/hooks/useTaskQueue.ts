@@ -95,9 +95,6 @@ export function useTaskQueue({ episodeId, pollInterval = 5000, onTaskComplete, l
         taskIdsRef.current = new Set(tasks.map(t => t.id));
     }, [tasks]);
 
-    const isTerminalStatus = (status: string) =>
-        status === "SUCCEEDED" || status === "FAILED" || status === "CANCELLED";
-
     const handleTaskComplete = useCallback((payload: TaskUpdatePayload) => {
         // Fetch fresh task data to ensure we have complete info
         fetchTasks().then(freshTasks => {
@@ -112,7 +109,10 @@ export function useTaskQueue({ episodeId, pollInterval = 5000, onTaskComplete, l
 
     // WebSocket handlers for real-time updates
     const handleTaskUpdate = useCallback((payload: TaskUpdatePayload) => {
-        const isTerminal = isTerminalStatus(payload.status);
+        const isTerminal =
+            payload.status === "SUCCEEDED" ||
+            payload.status === "FAILED" ||
+            payload.status === "CANCELLED";
 
         // If we receive an update for a task we don't have, fetch all tasks
         // This ensures new tasks (like Redraw) appear immediately
