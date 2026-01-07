@@ -10,6 +10,19 @@ import { isContinuationChain } from "@/lib/panels/chain";
 import { getAnalysisConfig } from "@/lib/config/server";
 
 /**
+ * Infer MIME type from image URL extension
+ */
+function inferMimeTypeFromUrl(imageUrl: string): string {
+    const url = imageUrl.toLowerCase();
+    if (url.endsWith(".jpg") || url.endsWith(".jpeg")) return "image/jpeg";
+    if (url.endsWith(".png")) return "image/png";
+    if (url.endsWith(".webp")) return "image/webp";
+    if (url.endsWith(".gif")) return "image/gif";
+    // Default to PNG if extension is unknown
+    return "image/png";
+}
+
+/**
  * Load episode data and transform into PanelAnalysisInput format
  */
 export async function loadPanelDataForAnalysis(
@@ -67,10 +80,18 @@ export async function loadPanelDataForAnalysis(
                     imageData = processed.data;
                     imageMimeType = processed.mimeType;
                 } else {
+                    // Fallback: load without transform and infer mime type from URL
                     imageData = (await loadImageAsBase64(p.imageUrl)) || null;
+                    if (imageData) {
+                        imageMimeType = inferMimeTypeFromUrl(p.imageUrl);
+                    }
                 }
             } else {
+                // Load without transform and infer mime type from URL
                 imageData = (await loadImageAsBase64(p.imageUrl)) || null;
+                if (imageData) {
+                    imageMimeType = inferMimeTypeFromUrl(p.imageUrl);
+                }
             }
         }
 
