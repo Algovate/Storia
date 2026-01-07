@@ -14,6 +14,8 @@ import {
 } from '../tts/promptBuilder';
 import { getVoiceNameForCharacter } from '../voice/recommendation';
 import { isValidVoiceId } from '../voice/utils';
+import { recommendNarrationVoiceConfig } from '../voice/narrationRecommendation';
+import { findCharacterFromDialogue } from './soundDesign';
 
 // Set ffmpeg path
 ffmpeg.setFfmpegPath(ffmpegInstaller.path);
@@ -429,8 +431,52 @@ export async function generatePanelSpeech(
     const outputDir = `public/audio/${panel.id.substring(0, 8)}`;
     const outputFilename = `panel_${panel.id}_${Date.now()}.mp3`;
 
-    // Use default voice for now - can be extended with character voice logic
-    const voiceId = DEFAULT_VOICE;
+    const characters = panel.episode?.characters || [];
+    
+    // Determine voice based on narration vs dialogue and character settings
+    let voiceId: string;
+    let characterForSpeech: Character | undefined;
+    
+    if (isNarration) {
+        // For narration, use narrator voice recommendation
+        const narrationVoiceConfig = recommendNarrationVoiceConfig(
+            undefined, // styleDetail - could be extracted from episode/series if needed
+            undefined  // stylePreset - could be extracted from episode/series if needed
+        );
+        voiceId = narrationVoiceConfig.voiceId || DEFAULT_VOICE;
+    } else {
+        // For dialogue, find the character speaking
+        // findCharacterFromDialogue expects Prisma CharacterWithReferenceImage type
+        const foundCharacter = characters.length > 0 
+            ? findCharacterFromDialogue(textToSpeak, characters as any)
+            : null;
+        
+        characterForSpeech = foundCharacter ? (foundCharacter as unknown as Character) : undefined;
+        
+        if (characterForSpeech) {
+            // Use character's voice configuration
+            if (characterForSpeech.voiceConfig) {
+                // Parse voiceConfig if it's a JSON string
+                let voiceConfig: VoiceConfig;
+                if (typeof characterForSpeech.voiceConfig === 'string') {
+                    try {
+                        voiceConfig = JSON.parse(characterForSpeech.voiceConfig);
+                    } catch {
+                        voiceConfig = { voiceId: getVoiceNameForCharacter(characterForSpeech) };
+                    }
+                } else {
+                    voiceConfig = characterForSpeech.voiceConfig;
+                }
+                voiceId = voiceConfig.voiceId || getVoiceNameForCharacter(characterForSpeech);
+            } else {
+                // Fallback to voice recommendation based on character attributes
+                voiceId = getVoiceNameForCharacter(characterForSpeech);
+            }
+        } else {
+            // No character found in dialogue, use default voice
+            voiceId = DEFAULT_VOICE;
+        }
+    }
 
     const audioUrl = await generateSpeech(
         textToSpeak,
@@ -439,8 +485,8 @@ export async function generatePanelSpeech(
         outputDir,
         panel.emotion,
         undefined, // multiSpeakerConfig
-        panel.episode?.characters as Character[] | undefined,  // Cast to expected type
-        undefined, // character
+        characters.length > 0 ? (characters as Character[]) : undefined,
+        characterForSpeech,
         panel.scene?.mood,
         isNarration
     );
