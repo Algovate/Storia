@@ -18,6 +18,15 @@ export const VOICES = [
 export type VoiceId = typeof VOICES[number]["id"];
 
 /**
+ * Type guard to check if a string is a valid Gemini VoiceId
+ * @param voiceId The voice ID to validate
+ * @returns true if the voice ID is a valid Gemini voice, with type narrowing
+ */
+export function isValidVoiceId(voiceId: string): voiceId is VoiceId {
+    return VOICES.some(v => v.id === voiceId);
+}
+
+/**
  * Mapping from legacy voice IDs to new Google Gemini voices
  */
 export const VOICE_MAPPING: Record<string, string> = {

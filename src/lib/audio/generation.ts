@@ -13,7 +13,7 @@ import {
     type SpeakerInfo
 } from '../tts/promptBuilder';
 import { getVoiceNameForCharacter } from '../voice/recommendation';
-import { isValidVoiceId } from '../voice/utils';
+import { isValidVoiceIdForAnyEngine } from '../voice/utils';
 import { recommendNarrationVoiceConfig } from '../voice/narrationRecommendation';
 import { findCharacterFromDialogue } from './soundDesign';
 
@@ -122,7 +122,7 @@ export async function generateSpeechWithDuration(
     }
 
     // Auto-recommend voiceName if not specified and character is available
-    if ((!voiceId || !isValidVoiceId(voiceId)) && character) {
+    if ((!voiceId || !isValidVoiceIdForAnyEngine(voiceId)) && character) {
         voiceId = getVoiceNameForCharacter(character);
     }
 
@@ -248,7 +248,7 @@ export async function generateSpeech(
  */
 function resolveVoiceId(voiceId: string): string {
     const mapped = VOICE_MAPPING[voiceId] || voiceId;
-    if (isValidVoiceId(mapped)) {
+    if (isValidVoiceIdForAnyEngine(mapped)) {
         return mapped;
     }
     return DEFAULT_VOICE;

@@ -6,14 +6,7 @@
  */
 
 import { Character } from "@/types/episode";
-import { VOICES, VoiceId } from './constants';
-
-/**
- * Type guard to check if a string is a valid VoiceId
- */
-export function isValidVoiceId(voiceId: string): voiceId is VoiceId {
-    return VOICES.some(v => v.id === voiceId);
-}
+import { VoiceId, isValidVoiceId } from './constants';
 
 /**
  * Recommend voiceName based on character gender and ageRange
