@@ -1,7 +1,8 @@
 import { useState, useRef } from "react";
 import Image from "next/image";
-import { Upload, X, Loader2, Wand2, ArrowRight, AlertTriangle } from "lucide-react";
+import { Upload, X, Loader2, Wand2, ArrowRight, AlertTriangle, Lock } from "lucide-react";
 import type { Panel } from "@/types/episode";
+import { supportsEndFrame } from "@/lib/video/modelCapabilities";
 
 interface KeyframeSectionProps {
     panel: Panel;
@@ -163,7 +164,12 @@ export function KeyframeSection({
                 {/* End Frame */}
                 <div className="space-y-1.5">
                     <span className="text-[10px] text-muted-foreground pl-1">结束帧 (可选)</span>
-                    {!endFrameUrl ? (
+                    {!supportsEndFrame(videoModel) ? (
+                        <div className="relative aspect-video rounded-md border border-dashed bg-muted/20 flex flex-col items-center justify-center gap-2 p-4 text-center">
+                            <Lock className="h-4 w-4 text-muted-foreground/50" />
+                            <span className="text-[10px] text-muted-foreground/70">当前模型不支持结束帧</span>
+                        </div>
+                    ) : !endFrameUrl ? (
                         <div className="relative aspect-video rounded-md border border-dashed bg-muted/40 overflow-hidden">
                             <div className="absolute inset-0 flex gap-1.5 p-1.5">
                                 <input
@@ -227,16 +233,7 @@ export function KeyframeSection({
                 </div>
             </div>
 
-            {/* Warning for unsupported model */}
-            {endFrameUrl && videoModel?.includes("pro-fast") && (
-                <div className="flex items-start gap-2 p-2 bg-amber-50 rounded-md border border-amber-200 text-amber-700 mt-2">
-                    <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
-                    <div className="text-xs">
-                        <p className="font-medium">当前模型不支持结束帧</p>
-                        <p className="opacity-90">Seedance Pro FAST 模型会忽略结束帧。如需使用，请切换到标准版 Pro 模型。</p>
-                    </div>
-                </div>
-            )}
+
         </div>
     );
 }

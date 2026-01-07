@@ -183,7 +183,7 @@ video_models:
       - "720p"
       - "1080p"
       - "4k"
-    supports_audio: true
+    supports_audio: false
     supported_aspect_ratios: null
 
 # ------------------------------------------------------------------------------

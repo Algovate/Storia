@@ -1,6 +1,6 @@
 import { Separator, Switch } from "@/components/ui";
 import type { Panel } from "@/types/episode";
-import { getMaxDuration } from "@/lib/video/modelCapabilities";
+import { getMaxDuration, supportsAudio } from "@/lib/video/modelCapabilities";
 
 // Import sub-components
 import { DurationSlider } from "./DurationSlider";
@@ -101,21 +101,24 @@ export function VideoTab({
                 onChange={(value) => onVideoConfigChange?.("transitionType", value)}
             />
 
-            <Separator />
-
             {/* Model Audio Toggle */}
-            <div className="flex items-center justify-between space-x-2">
-                <div className="flex flex-col space-y-1">
-                    <span className="text-sm font-medium leading-none">环境音效</span>
-                    <span className="text-[10px] text-muted-foreground">
-                        仅支持 Seedance 1.5 Pro 模型
-                    </span>
-                </div>
-                <Switch
-                    checked={videoConfig?.enableModelAudio || false}
-                    onCheckedChange={(checked) => onVideoConfigChange?.("enableModelAudio", checked)}
-                />
-            </div>
+            {supportsAudio(videoModel) && (
+                <>
+                    <Separator />
+                    <div className="flex items-center justify-between space-x-2">
+                        <div className="flex flex-col space-y-1">
+                            <span className="text-sm font-medium leading-none">环境音效</span>
+                            <span className="text-[10px] text-muted-foreground">
+                                由 Seedance 模型生成画面音效
+                            </span>
+                        </div>
+                        <Switch
+                            checked={videoConfig?.enableModelAudio || false}
+                            onCheckedChange={(checked) => onVideoConfigChange?.("enableModelAudio", checked)}
+                        />
+                    </div>
+                </>
+            )}
         </div>
     );
 }

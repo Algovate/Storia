@@ -40,7 +40,7 @@ const MODEL_MAX_DURATIONS: Record<string, number> = {
 const END_FRAME_SUPPORTED_MODELS = [
     'volcengine-seedance',
     'volcengine-seedance-1-5-pro',
-    'volcengine-seedance-pro-fast',
+    'local-ffmpeg',
 ] as const;
 
 /**
@@ -49,6 +49,22 @@ const END_FRAME_SUPPORTED_MODELS = [
 export function supportsEndFrame(model: string | null | undefined): boolean {
     if (!model) return false;
     return (END_FRAME_SUPPORTED_MODELS as readonly string[]).includes(model);
+}
+
+/**
+ * Models that support audio generation
+ */
+const AUDIO_SUPPORTED_MODELS = [
+    'volcengine-seedance',
+    'volcengine-seedance-1-5-pro',
+] as const;
+
+/**
+ * Check if a video model supports audio generation
+ */
+export function supportsAudio(model: string | null | undefined): boolean {
+    if (!model) return false;
+    return (AUDIO_SUPPORTED_MODELS as readonly string[]).includes(model);
 }
 
 /**

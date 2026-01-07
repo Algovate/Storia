@@ -1,4 +1,4 @@
-"use client";
+import { supportsAudio } from "@/lib/video/modelCapabilities";
 
 import { useState } from "react";
 import { Button, CompactSelect, SwitchRow, ChipSelector, Separator, LockedBadge, useToast } from "@/components/ui";
@@ -166,7 +166,7 @@ export function VideoAudioTab({ formState, seriesLocks, updateField, episode }: 
                             disabled={!!seriesLocks.videoModel}
                         />
                     </div>
-                    {formState.videoModel.includes("seedance") && (
+                    {supportsAudio(formState.videoModel) && (
                         <SwitchRow
                             icon={Volume2}
                             label="生成环境音效"
