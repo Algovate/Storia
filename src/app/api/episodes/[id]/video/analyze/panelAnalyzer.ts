@@ -175,7 +175,8 @@ export async function analyzePanelBatch(
     // Ideally `panels` here should be related panels.
     const chainContexts = panels.map(p => {
         // Construct a partial object compatible with getContinuationChainContext
-        // We only need id, previousPanelId, chainType, action, and duration estimate
+        // We need id, previousPanelId, chainType, action, duration estimate, imageUrl, and endImageUrl
+        // imageUrl and endImageUrl are required for isContinuationChain to validate chain relationships
         return getContinuationChainContext({
             id: p.id,
             previousPanelId: p.previousPanelId,
@@ -183,6 +184,8 @@ export async function analyzePanelBatch(
             action: p.action,
             targetVideoDuration: p.currentConfig?.duration || 5, // fallback
             order: p.order,
+            imageUrl: p.imageUrl || null,
+            endImageUrl: p.endImageUrl || null,
         } as any, panels.map(pp => ({
             id: pp.id,
             previousPanelId: pp.previousPanelId,
@@ -190,6 +193,8 @@ export async function analyzePanelBatch(
             action: pp.action,
             targetVideoDuration: pp.currentConfig?.duration || 5,
             order: pp.order,
+            imageUrl: pp.imageUrl || null,
+            endImageUrl: pp.endImageUrl || null,
         }) as any));
     });
 

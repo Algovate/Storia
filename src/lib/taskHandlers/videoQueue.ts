@@ -8,6 +8,7 @@ import { getVideoDuration } from "@/lib/video";
 import { VideoShotSpec } from "@/types/shotSpec";
 import { GenerationResult } from "@/lib/videoAdapters";
 import { parseBatchMetadata, updateBatchProgress } from "./batchUtils";
+import { getContinuationChainContext } from "@/lib/panels/chainCalculation";
 import '@/lib/videoAdapters/localAdapter';
 import '@/lib/videoAdapters/volcengineAdapter';
 import '@/lib/videoAdapters/sora2Adapter';
@@ -75,11 +76,16 @@ interface ExtendedPanel extends Panel {
     visualEnrichment?: string;
 }
 
-function toPanelInput(panel: Panel, model: string, episodeConfig?: { enableModelAudio?: boolean }) {
+function toPanelInput(panel: Panel, model: string, episodeConfig?: { enableModelAudio?: boolean }, allPanels?: Panel[]) {
     const soundSpec = panel.soundDesignSpec ? JSON.parse(panel.soundDesignSpec as string) : {};
     const enableModelAudio = soundSpec.enableModelAudio !== undefined
         ? soundSpec.enableModelAudio
         : (episodeConfig?.enableModelAudio ?? true);
+
+    // Compute chain context if allPanels is provided
+    const chainContext = allPanels && allPanels.length > 0
+        ? getContinuationChainContext(panel, allPanels)
+        : null;
 
     return {
         id: panel.id,
@@ -93,6 +99,7 @@ function toPanelInput(panel: Panel, model: string, episodeConfig?: { enableModel
         endImageUrl: panel.endImageUrl || null,
         enableModelAudio,
         visualEnrichment: (panel as ExtendedPanel).visualEnrichment ? JSON.parse((panel as ExtendedPanel).visualEnrichment!) : null,
+        chainContext,
     };
 }
 
@@ -236,6 +243,12 @@ export async function handleQueuedVideoTask(task: {
             ? JSON.parse(episode.videoGenerationConfig as string)
             : null;
 
+        // Fetch all panels for chain context computation
+        const allPanels = await prisma.panel.findMany({
+            where: { episodeId: panel.episodeId },
+            orderBy: { order: 'asc' },
+        });
+
         // Resolve character consistency reference
         let characterReferenceUrl: string | undefined;
         try {
@@ -263,7 +276,7 @@ export async function handleQueuedVideoTask(task: {
         const capabilities = adapter.getCapabilities(selectedModel);
 
         const panelInput = {
-            ...toPanelInput(panel, selectedModel, episodeVideoConfig),
+            ...toPanelInput(panel, selectedModel, episodeVideoConfig, allPanels),
             characterReferenceUrl,
         };
         const isTransitionEnabled = ['fade', 'dissolve', 'wipe'].includes(panel.transitionType || 'cut');

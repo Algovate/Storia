@@ -71,6 +71,17 @@ export interface PanelInput {
     characterReferenceUrl?: string | null;
     // Scene consistency for chain generation
     sceneDescription?: string | null;
+    // Chain context for continuation chains
+    chainContext?: {
+        isInChain: boolean;
+        isChainHead: boolean;
+        positionInChain: number;
+        chainLength: number;
+        chainTotalDuration: number;
+        startTimeInChain?: number;
+        chainHeadAction?: string | null;
+        progressRatio: number;
+    } | null;
 }
 
 // =============================================================================
@@ -328,6 +339,7 @@ export async function generateShotSpecFromPanel(
                 rhythmTag: panel.rhythmTag,
                 duration: baseDuration,
                 enrichmentContext: panel.visualEnrichment,
+                chainContext: panel.chainContext,
             });
 
             finalPrompt = aiResult.prompt;
@@ -344,6 +356,7 @@ export async function generateShotSpecFromPanel(
                 emotion: panel.emotion,
                 rhythmTag: panel.rhythmTag,
                 duration: baseDuration,
+                chainContext: panel.chainContext,
             });
         }
     }
@@ -356,6 +369,28 @@ export async function generateShotSpecFromPanel(
     }
     if (panel.sceneDescription) {
         contextPrompts.push(`Setting: ${panel.sceneDescription}`);
+    }
+
+    // Add chain context for continuation chains
+    if (panel.chainContext?.isInChain) {
+        const { isChainHead, positionInChain, chainLength, progressRatio, chainHeadAction } = panel.chainContext;
+
+        if (isChainHead) {
+            // Chain head: emphasize this is the beginning of a continuous action
+            contextPrompts.push('beginning of continuous motion sequence');
+        } else {
+            // Chain member: emphasize continuity from previous shot
+            const phaseDesc = progressRatio < 0.3 ? 'early phase'
+                : progressRatio < 0.7 ? 'mid phase'
+                    : 'completing phase';
+            contextPrompts.push(`${phaseDesc} of continuous motion (${positionInChain + 1}/${chainLength})`);
+            contextPrompts.push('seamlessly continuing from previous shot');
+
+            // Reference chain head action for consistency
+            if (chainHeadAction && chainHeadAction !== panel.action) {
+                contextPrompts.push(`part of: ${chainHeadAction}`);
+            }
+        }
     }
 
     if (contextPrompts.length > 0) {

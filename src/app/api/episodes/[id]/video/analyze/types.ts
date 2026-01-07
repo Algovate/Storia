@@ -77,6 +77,7 @@ export interface PanelAnalysisInput {
     imageUrl: string | null;
     imageData?: string | null; // Base64 encoded image data
     imageMimeType?: string | null;
+    endImageUrl?: string | null; // End frame image URL (for chain validation)
     characters?: CharacterForAnalysis[]; // Characters for voice parameter recommendation
     prevPanel: {
         action: string;

@@ -129,6 +129,7 @@ export async function loadPanelDataForAnalysis(
             imageUrl: p.imageUrl,
             imageData,
             imageMimeType,
+            endImageUrl: p.endImageUrl || null,
             characters,
             prevPanel: prevPanel ? {
                 action: prevPanel.action,
