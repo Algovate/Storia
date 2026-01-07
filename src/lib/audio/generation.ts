@@ -4,7 +4,8 @@ import ffmpeg from 'fluent-ffmpeg';
 import ffmpegInstaller from '@ffmpeg-installer/ffmpeg';
 import { Readable } from 'stream';
 import { GenerateContentConfig } from '@google/genai';
-import { genAI, MODEL_CONFIG } from '../geminiConfig';
+import { genAI } from '../geminiConfig';
+import { getEffectiveModel } from "@/lib/config/server";
 import { VoiceConfig, Character } from "@/types/episode";
 import {
     buildTTSPrompt,
@@ -172,7 +173,7 @@ export async function generateSpeechWithDuration(
 
         // Use the prompt text (with style instructions) instead of raw text
         const response = await genAI.models.generateContent({
-            model: MODEL_CONFIG.tts,
+            model: getEffectiveModel("tts", "text"),
             contents: [{ role: 'user', parts: [{ text: promptText }] }],
             config
         });
@@ -433,11 +434,11 @@ export async function generatePanelSpeech(
     const outputFilename = `panel_${panel.id}_${Date.now()}.mp3`;
 
     const characters = panel.episode?.characters || [];
-    
+
     // Determine voice based on narration vs dialogue and character settings
     let voiceId: string;
     let characterForSpeech: Character | undefined;
-    
+
     if (isNarration) {
         // For narration, use narrator voice recommendation
         const narrationVoiceConfig = recommendNarrationVoiceConfig(
@@ -448,12 +449,12 @@ export async function generatePanelSpeech(
     } else {
         // For dialogue, find the character speaking
         // findCharacterFromDialogue expects Prisma CharacterWithReferenceImage type
-        const foundCharacter = characters.length > 0 
+        const foundCharacter = characters.length > 0
             ? findCharacterFromDialogue(textToSpeak, characters as any)
             : null;
-        
+
         characterForSpeech = foundCharacter ? (foundCharacter as unknown as Character) : undefined;
-        
+
         if (characterForSpeech) {
             // Use character's voice configuration
             if (characterForSpeech.voiceConfig) {

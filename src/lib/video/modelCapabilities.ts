@@ -1,6 +1,6 @@
 /**
- * Video Model Capabilities for Chain Generation Detection
- * Determines when a panel will require chain generation due to duration limits
+ * Video Model Capabilities for Segment Chain Generation Detection
+ * Determines when a panel will require segment chain generation due to duration limits
  * 
  * Note: This module is client-safe and doesn't import server-only dependencies
  */
@@ -95,17 +95,17 @@ export function getMaxDuration(model: string | null | undefined): number {
 
 /**
  * Determine if a panel will trigger chain generation
- * Chain generation is triggered when panel duration exceeds model's max duration
+ * Segment chain generation is triggered when panel duration exceeds model's max duration
  * 
  * @param panel - The panel to check
  * @param videoModel - The video model to use
- * @returns true if chain generation will be triggered
+ * @returns true if segment chain generation will be triggered
  */
 export function willTriggerChainGeneration(
     panel: Panel,
     videoModel: string | null | undefined
 ): boolean {
-    // Check if model supports end-frame (required for chain generation)
+    // Check if model supports end-frame (required for segment chain generation)
     if (!supportsEndFrame(videoModel)) {
         return false;
     }
@@ -116,12 +116,12 @@ export function willTriggerChainGeneration(
     // Get model's max duration
     const maxDuration = getMaxDuration(videoModel);
 
-    // Chain generation is needed if panel duration exceeds model's max
+    // Segment chain generation is needed if panel duration exceeds model's max
     return panelDuration > maxDuration;
 }
 
 /**
- * Get chain generation tooltip text
+ * Get segment chain generation tooltip text
  */
 export function getChainGenerationTooltip(
     panel: Panel,
@@ -130,5 +130,5 @@ export function getChainGenerationTooltip(
     const panelDuration = panel.videoDuration ?? 5;
     const maxDuration = getMaxDuration(videoModel);
 
-    return `🔗 链式生成\n时长 ${panelDuration}s 超过模型上限 ${maxDuration}s\n将拆分为多段生成`;
+    return `🔗 分段生成链\n时长 ${panelDuration}s 超过模型上限 ${maxDuration}s\n将拆分为多段生成`;
 }

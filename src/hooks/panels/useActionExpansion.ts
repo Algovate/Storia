@@ -22,7 +22,10 @@ export function useActionExpansion({ episodeId, panelId, onSuccess }: UseActionE
 
             if (!response.ok) {
                 const errorData = await response.json();
-                throw new Error(errorData.message || "Failed to expand action");
+                // apiUtils returns { error: string }, but generic error handlers might return { message: string }
+                // We check both to be safe
+                const serverErrorMessage = errorData.error || errorData.message;
+                throw new Error(serverErrorMessage || "Failed to expand action");
             }
 
             const data = await response.json();
@@ -32,7 +35,20 @@ export function useActionExpansion({ episodeId, panelId, onSuccess }: UseActionE
             }
         } catch (error) {
             console.error("Action expansion failed:", error);
-            errorToast(`扩写失败: ${error instanceof Error ? error.message : "未知错误"}`);
+            let errorMessage = "扩写失败，请稍后重试";
+
+            if (error instanceof Error) {
+                // Handle specific error cases if needed
+                if (error.message.includes("429")) {
+                    errorMessage = "请求过于频繁，请稍后重试";
+                } else if (error.message.includes("500")) {
+                    errorMessage = "服务器内部错误，请联系管理员";
+                } else {
+                    errorMessage = `扩写失败: ${error.message}`;
+                }
+            }
+
+            errorToast(errorMessage);
         } finally {
             setIsExpanding(false);
         }

@@ -1,5 +1,6 @@
 import { HarmCategory, HarmBlockThreshold } from "@google/genai";
-import { genAI, buildContentArray, MODEL_CONFIG } from "../geminiConfig";
+import { genAI, buildContentArray } from "../geminiConfig";
+import { getEffectiveModel } from "../config/server";
 
 /**
  * Sanitizes story content to be safe for general audiences while preserving the narrative.
@@ -30,7 +31,7 @@ export async function sanitizeContent(text: string): Promise<string> {
         const contents = buildContentArray(SANITIZER_SYSTEM_PROMPT + "\n\nCONTENT TO SANITIZE:\n" + text);
 
         // Use the configured sanitizer model (defaults to flash for speed)
-        const model = MODEL_CONFIG.contentSanitizer;
+        const model = getEffectiveModel("content_sanitizer", "text");
 
         const response = await genAI.models.generateContent({
             model,

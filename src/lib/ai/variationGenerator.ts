@@ -1,4 +1,5 @@
-import { genAI, MODEL_CONFIG, buildContentArray } from "../geminiConfig";
+import { genAI, buildContentArray } from "../geminiConfig";
+import { getEffectiveModel } from "@/lib/config/server";
 
 export interface VariationSuggestion {
     title: string;
@@ -34,7 +35,7 @@ export async function generateVariations(
 
     try {
         const response = await genAI.models.generateContent({
-            model: MODEL_CONFIG.storyGeneration, // Using story generation model for creativity
+            model: getEffectiveModel("story_generation", "text"), // Using story generation model for creativity
             contents,
             config: {
                 responseMimeType: "application/json",

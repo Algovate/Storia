@@ -1,8 +1,8 @@
 import {
   genAI,
-  MODEL_CONFIG,
   buildContentArray,
 } from "../geminiConfig";
+import { getEffectiveModel } from "@/lib/config/server";
 import { HarmCategory, HarmBlockThreshold } from "@google/genai";
 import { sanitizeContent } from "./contentSanitizer";
 import { getRepresentationTypeLabel, type RepresentationType } from "@/lib/style/profiles";
@@ -161,7 +161,7 @@ export async function parseStory(
 
   try {
     const response = await genAI.models.generateContent({
-      model: MODEL_CONFIG.storyParse,
+      model: getEffectiveModel("story_parse", "text"),
       contents,
       config: {
         responseMimeType: "application/json",
@@ -186,7 +186,7 @@ export async function parseStory(
     const text = response.text || "";
     if (!text.trim()) {
       console.error("[parseStory] Empty response from AI:", {
-        model: MODEL_CONFIG.storyParse,
+        model: getEffectiveModel("story_parse", "text"),
         hasResponse: !!response,
         candidatesLength: response.candidates?.length,
         firstCandidate: response.candidates?.[0],
@@ -212,7 +212,7 @@ export async function parseStory(
         const retryContents = buildContentArray(sanitizedPrompt);
 
         const retryResponse = await genAI.models.generateContent({
-          model: MODEL_CONFIG.storyParse,
+          model: getEffectiveModel("story_parse", "text"),
           contents: retryContents,
           config: {
             responseMimeType: "application/json",
@@ -285,7 +285,7 @@ export async function generateStory(
   const contents = buildContentArray(systemPrompt);
 
   const response = await genAI.models.generateContent({
-    model: MODEL_CONFIG.storyGeneration,
+    model: getEffectiveModel("story_generation", "text"),
     contents,
     config: {
       safetySettings: [
@@ -328,7 +328,7 @@ export async function improveStory(
   const contents = buildContentArray(systemPrompt);
 
   const response = await genAI.models.generateContent({
-    model: MODEL_CONFIG.storyImprovement,
+    model: getEffectiveModel("story_improvement", "text"),
     contents,
     config: {
       safetySettings: [
@@ -383,23 +383,28 @@ export async function expandPanelAction(
 
   const contents = buildContentArray(systemPrompt);
 
-  const response = await genAI.models.generateContent({
-    model: MODEL_CONFIG.storyImprovement,
-    contents,
-    config: {
-      safetySettings: [
-        { category: HarmCategory.HARM_CATEGORY_HATE_SPEECH, threshold: HarmBlockThreshold.BLOCK_NONE },
-        { category: HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT, threshold: HarmBlockThreshold.BLOCK_NONE },
-        { category: HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT, threshold: HarmBlockThreshold.BLOCK_NONE },
-        { category: HarmCategory.HARM_CATEGORY_HARASSMENT, threshold: HarmBlockThreshold.BLOCK_NONE },
-      ],
+  try {
+    const response = await genAI.models.generateContent({
+      model: getEffectiveModel("story_improvement", "text"),
+      contents,
+      config: {
+        safetySettings: [
+          { category: HarmCategory.HARM_CATEGORY_HATE_SPEECH, threshold: HarmBlockThreshold.BLOCK_NONE },
+          { category: HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT, threshold: HarmBlockThreshold.BLOCK_NONE },
+          { category: HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT, threshold: HarmBlockThreshold.BLOCK_NONE },
+          { category: HarmCategory.HARM_CATEGORY_HARASSMENT, threshold: HarmBlockThreshold.BLOCK_NONE },
+        ],
+      }
+    });
+
+    const text = response.text || "";
+    if (!text.trim()) {
+      throw new Error("Failed to expand action: Empty response");
     }
-  });
 
-  const text = response.text || "";
-  if (!text.trim()) {
-    throw new Error("Failed to expand action: Empty response");
+    return text.trim();
+  } catch (error) {
+    console.error("[expandPanelAction] Error calling Gemini API:", error);
+    throw error;
   }
-
-  return text.trim();
 }

@@ -286,6 +286,8 @@ export interface BGMPlan {
     };
 }
 
+export type PanelChainType = "CONTINUATION" | "SEGMENTED";
+
 export interface Panel {
     id: string;
     episodeId: string;
@@ -308,6 +310,7 @@ export interface Panel {
     status: PanelStatus;
     errorMessage?: string | null; // Error message when generation fails
     previousPanelId: string | null;
+    chainType?: PanelChainType | null;
     // Action Comic Mode fields (optional)
     actionSemantic?: string | null; // JSON string
     fxConfig?: string | null; // JSON string

@@ -30,6 +30,11 @@ enum PanelStatus {
   FAILED     // Generation failed (different from REJECTED which is consistency check failure)
 }
 
+enum PanelChainType {
+  CONTINUATION
+  SEGMENTED
+}
+
 // Visual representation type (media/visual paradigm)
 enum RepresentationType {
   comic
@@ -493,6 +498,7 @@ model Panel {
   status          PanelStatus @default(PENDING)
   errorMessage    String?     // Error message when generation fails
   previousPanelId String?
+  chainType       PanelChainType?
   // Action Comic Mode fields (optional, only used in Action Mode)
   actionSemantic  String?     // JSON: { category, phase, intensity, camera, fx_profile }
   fxConfig        String?     // JSON: [{ type, strength, direction }]

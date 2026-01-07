@@ -3,9 +3,9 @@
  * Analyzes panel images to recommend video and audio parameters
  */
 
-import { getGeminiClient, MODEL_CONFIG, buildContentArray } from "../geminiConfig";
-import { parseAIResponse, clamp, isValidEnum } from "./aiResponseParser";
+import { getGeminiClient, buildContentArray } from "../geminiConfig";
 import { getEffectiveModel } from "@/lib/config/server";
+import { parseAIResponse, clamp, isValidEnum } from "./aiResponseParser";
 
 export interface VisualVideoParams {
     cameraMotion?: string;
@@ -81,11 +81,7 @@ function normalizeVisualAudioParams(parsed: Partial<VisualAudioParams>): VisualA
 }
 
 function getVideoAnalysisModel(): string {
-    try {
-        return getEffectiveModel("video_analysis", "text") || MODEL_CONFIG.videoAnalysis;
-    } catch {
-        return MODEL_CONFIG.videoAnalysis;
-    }
+    return getEffectiveModel("video_analysis", "text");
 }
 
 /**

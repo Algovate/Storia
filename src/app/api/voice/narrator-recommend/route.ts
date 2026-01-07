@@ -4,7 +4,8 @@
  */
 
 import { NextRequest, NextResponse } from "next/server";
-import { genAI, MODEL_CONFIG, buildContentArray } from "@/lib/gemini";
+import { genAI, buildContentArray } from "@/lib/gemini";
+import { getEffectiveModel } from "@/lib/config/server";
 import { VOLCENGINE_VOICES, VOICE_CATEGORY_LABELS } from "@/lib/ttsAdapters/volcengineVoices";
 
 export interface NarratorRecommendRequest {
@@ -117,7 +118,7 @@ ${JSON.stringify(voiceDescriptions, null, 2)}
 
         const contents = buildContentArray(prompt);
         const response = await genAI.models.generateContent({
-            model: MODEL_CONFIG.actionAnalysis, // Use a fast model
+            model: getEffectiveModel("action_analysis", "text"), // Use a fast model
             contents,
             config: {
                 responseMimeType: "application/json",

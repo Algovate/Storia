@@ -79,6 +79,7 @@ export async function POST(
                 soundDesignSpec: sourcePanel?.soundDesignSpec || null,
                 bgmMood: sourcePanel?.bgmMood || null,
                 previousPanelId: validated.sourcePanelId || null,
+                chainType: validated.sourcePanelId ? "CONTINUATION" : null,
             }
         });
 

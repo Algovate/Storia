@@ -1,0 +1,7 @@
+# Project Rules for AI Coding Agent
+
+## Configuration Management
+- **Minimize Environment Variables**: Do not use environment variables for general configuration logic choices (e.g., model selection, feature flags).
+- **Sensitive Data Only**: Environment variables (`.env`) should be strictly reserved for sensitive credentials (API keys, secrets, database URLs).
+- **Use Config Files**: Use structured configuration files (e.g., `config/ai.yaml`, `config/app.yaml`) for logic, model names, timeouts, and behavioral settings.
+- **Server-Side Loading**: Configuration files should typically be loaded server-side using the unified loader (`src/lib/config/server.ts`).

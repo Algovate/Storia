@@ -11,10 +11,10 @@
 # - 文本/图像模型: 使用 "models/" 前缀 (例: models/gemini-3-pro-preview)
 # - TTS 模型: 不使用前缀 (例: gemini-2.5-pro-preview-tts)
 defaults:
-  text: models/gemini-3-flash-preview
-  image: models/gemini-3-flash-preview
-  high_fidelity_image: models/gemini-3-pro-image-preview
-  tts: gemini-2.5-flash-preview-tts
+  text: models/gemini-2.0-flash-exp
+  image: models/gemini-2.0-flash-exp
+  high_fidelity_image: models/gemini-2.0-flash-exp
+  tts: gemini-2.0-flash-exp
 
 # ------------------------------------------------------------------------------
 # 功能专用模型（覆盖默认值）
@@ -22,49 +22,49 @@ defaults:
 # ------------------------------------------------------------------------------
 models:
   # 故事解析 - 将自然语言故事解析为场景和分镜
-  # 推荐：models/gemini-3-pro-preview（更准确）
-  story_parse: models/gemini-3-pro-preview
+  # 推荐：models/gemini-2.0-flash-exp（更准确）
+  story_parse: models/gemini-2.0-flash-exp
   
   # 故事生成 - 根据用户想法生成完整故事
-  # 推荐：models/gemini-3-pro-preview（更高质量、更有创意）
-  story_generation: models/gemini-3-pro-preview
+  # 推荐：models/gemini-2.0-flash-exp（更高质量、更有创意）
+  story_generation: models/gemini-2.0-flash-exp
   
   # 故事优化 - 优化和改进现有故事文本
-  # 推荐：models/gemini-3-pro-preview（更好的语言润色能力）
-  story_improvement: models/gemini-3-pro-preview
+  # 推荐：models/gemini-2.0-flash-exp（更好的语言润色能力）
+  story_improvement: models/gemini-2.0-flash-exp
   
   # 动作分析 - 分析动作语义（类别、阶段、强度、镜头、特效等）
-  # 推荐：models/gemini-3-pro-preview（更准确的分析）
-  action_analysis: models/gemini-3-pro-preview
+  # 推荐：models/gemini-2.0-flash-exp（更准确的分析）
+  action_analysis: models/gemini-2.0-flash-exp
   
   # 图像生成 - 生成角色参考图、场景图和分镜图像
-  # 推荐：models/gemini-3-pro-image-preview（专门优化）
-  image_generation: models/gemini-3-pro-image-preview
+  # 推荐：models/gemini-2.0-flash-exp（专门优化）
+  image_generation: models/gemini-2.0-flash-exp
   
   # 高保真图像生成 - 多角色场景，强角色一致性
   high_fidelity_image_generation: null
   
   # 相似度检查 - 检查生成图像与参考图像的一致性
-  # 推荐：models/gemini-3-flash-preview（快速检查）
-  similarity_check: models/gemini-3-flash-preview
+  # 推荐：models/gemini-2.0-flash-exp（快速检查）
+  similarity_check: models/gemini-2.0-flash-exp
   
   # 漫画模式检测 - 自动检测故事类型
-  # 推荐：models/gemini-3-flash-preview（快速检测）
-  comic_mode_detection: models/gemini-3-flash-preview
+  # 推荐：models/gemini-2.0-flash-exp（快速检测）
+  comic_mode_detection: models/gemini-2.0-flash-exp
   
   # 视频分析 - 分析分镜并优化视频参数
-  # 推荐：models/gemini-3-pro-preview（更好的分析和推理能力）
-  video_analysis: models/gemini-3-pro-preview
+  # 推荐：models/gemini-2.0-flash-exp（更好的分析和推理能力）
+  video_analysis: models/gemini-2.0-flash-exp
   
   # 视频 Prompt 生成 - 为 Sora 等视频模型优化动态描述
   # 将中文场景描述转换为英文动态 prompt
-  # 推荐：models/gemini-3-pro-preview（更准确的运动描述）
-  video_prompt_generation: models/gemini-3-pro-preview
+  # 推荐：models/gemini-2.0-flash-exp（更准确的运动描述）
+  video_prompt_generation: models/gemini-2.0-flash-exp
   
   # TTS 语音合成
   # 注意：TTS 模型不使用 "models/" 前缀
-  # 推荐：gemini-2.5-pro-preview-tts（更高质量）
-  tts: gemini-2.5-pro-preview-tts
+  # 推荐：gemini-2.0-flash-exp（更高质量）
+  tts: gemini-2.0-flash-exp
   
   # 内容审核
   content_sanitizer: null

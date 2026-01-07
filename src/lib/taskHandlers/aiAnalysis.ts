@@ -6,6 +6,7 @@ import { loadPanelDataForAnalysis, performBatchAnalysis } from "@/app/api/episod
 import { claimAsyncTask } from "@/lib/taskHandlers/taskClaim";
 import { buildDurationBudget } from "@/lib/video/durationBudget";
 import { getAnalysisConfig } from "@/lib/config/server";
+import { isContinuationChain } from "@/lib/panels/chain";
 import {
     applyAudioDirectorPlanToPanels,
     generateAudioDirectorPlan,
@@ -153,7 +154,7 @@ export async function handleAIAnalysisTask(task: AsyncTask) {
                         id: panel.id,
                         order: panel.order,
                         rhythmTag: panel.rhythmTag,
-                        isExtension: !!panel.previousPanelId,
+                        isExtension: isContinuationChain(panel),
                         isSceneStart: !prevPanel || prevPanel.sceneId !== panel.sceneId,
                         isSceneEnd: !nextPanel || nextPanel.sceneId !== panel.sceneId,
                         currentConfig: {

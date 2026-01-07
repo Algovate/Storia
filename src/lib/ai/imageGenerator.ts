@@ -1,8 +1,8 @@
 import {
-    MODEL_CONFIG,
     IMAGE_GENERATION_CONFIG,
     ImageGenerationResult,
 } from "../geminiConfig";
+import { getEffectiveModel } from "@/lib/config/server";
 import { composeStylePrompt, type StyleContext } from "@/lib/style/composer";
 import { getImageAdapter, type ImageAdapter } from "@/lib/imageAdapters";
 
@@ -359,7 +359,7 @@ Avoid: ${style.negative}.`;
     let finalModelOverride = specifiedModel;
 
     if (highFidelityOptions?.enabled && !finalModelOverride) {
-        finalModelOverride = MODEL_CONFIG.highFidelityImageGeneration;
+        finalModelOverride = getEffectiveModel("high_fidelity_image_generation", "high_fidelity_image");
     }
 
     const result = await adapter.generate({

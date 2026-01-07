@@ -1,5 +1,6 @@
 import { Panel } from "@/types/episode";
 import { Link2, GitBranch, ArrowRight } from "lucide-react";
+import { isContinuationChain } from "@/lib/panels/chain";
 
 interface TimelineConnectorProps {
     panel: Panel;
@@ -19,9 +20,9 @@ export function TimelineConnector({ panel, nextPanel }: TimelineConnectorProps) 
     }
 
     // Priority 2: Extension (Explicit Continuity)
-    if (nextPanel.previousPanelId === panel.id) {
+    if (nextPanel.previousPanelId === panel.id && isContinuationChain(nextPanel)) {
         return (
-            <div className="flex items-center justify-center w-4 -ml-1 -mr-1 z-10 text-orange-400" title="延伸镜头（分割）">
+            <div className="flex items-center justify-center w-4 -ml-1 -mr-1 z-10 text-orange-400" title="延续分镜链">
                 <GitBranch className="w-3.5 h-3.5 rotate-90" />
             </div>
         );

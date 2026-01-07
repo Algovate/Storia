@@ -4,7 +4,7 @@ import { loadPublicImageAsBase64 } from "@/lib/image/operations";
 import { analyzeActionSemantic } from "@/lib/story/actionPlanner";
 import { FXConfig, FXType } from "@/lib/style/comicFxEngine";
 import { type ConsistencyProfile } from "@/lib/style/consistencyProfiles";
-import { AI_CONFIG } from "@/lib/geminiConfig";
+import { getAIConfig } from "@/lib/config/server";
 import { type StyleContext, shouldAnalyzeAction } from "@/lib/style/composer";
 import type { Character, ReferenceImage, Panel, Scene } from "@prisma/client";
 import { updateEpisodeStatusFromPanels } from "@/lib/panels/utils";
@@ -85,7 +85,7 @@ function parseStringArray(raw: string | null | undefined): string[] {
 }
 
 // Use environment variable configuration for max retries
-const MAX_RETRIES = AI_CONFIG.panelGenerationMaxRetries;
+const MAX_RETRIES = getAIConfig().retry.panel_generation_max_retries;
 
 // Helper to load image as base64 from URL
 export async function loadImageAsBase64(imageUrl: string): Promise<string | undefined> {

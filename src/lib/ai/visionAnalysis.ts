@@ -1,9 +1,9 @@
 import {
     genAI,
-    MODEL_CONFIG,
     buildContentArray
 } from "../geminiConfig";
 import { calculateColorSimilarity } from "../image/analysis";
+import { getEffectiveModel } from "@/lib/config/server";
 
 // ============================================================================
 // Error Handling Utilities (Duplicated or Shared? Let's keep local if small)
@@ -93,7 +93,7 @@ export async function calculateImageSimilarity(
 
     try {
         const response = await genAI.models.generateContent({
-            model: MODEL_CONFIG.similarityCheck,
+            model: getEffectiveModel("similarity_check", "image"),
             contents,
         });
 

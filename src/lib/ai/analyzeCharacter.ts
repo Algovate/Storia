@@ -1,4 +1,5 @@
-import { genAI, MODEL_CONFIG, buildContentArray } from "../geminiConfig";
+import { genAI, buildContentArray } from "../geminiConfig";
+import { getEffectiveModel } from "@/lib/config/server";
 
 export interface ExtractedCharacter {
     name: string;
@@ -48,7 +49,7 @@ ${storyText}
 
     const contents = buildContentArray(prompt);
     const response = await genAI.models.generateContent({
-        model: MODEL_CONFIG.storyParse,
+        model: getEffectiveModel("story_parse", "text"),
         contents,
         config: { responseMimeType: "application/json" },
     });

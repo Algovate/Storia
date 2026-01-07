@@ -9,11 +9,6 @@
 // Re-export config, types, and utilities
 export {
   genAI,
-  MODEL_CONFIG,
-  TEXT_MODEL,
-  IMAGE_MODEL,
-  DEFAULT_SIMILARITY_SCORE,
-  type ModelConfig,
   type ImageGenerationResult,
   extractImageFromResponse,
   buildContentArray,

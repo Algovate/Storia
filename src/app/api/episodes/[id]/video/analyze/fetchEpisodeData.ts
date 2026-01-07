@@ -5,6 +5,8 @@
 import prisma from "@/lib/db";
 import { loadImageAsBase64 } from "@/lib/panels/generation";
 import type { CharacterForAnalysis, PanelAnalysisInput } from "./types";
+import type { PanelChainType } from "@/types/episode";
+import { isContinuationChain } from "@/lib/panels/chain";
 
 /**
  * Raw panel data from database
@@ -27,6 +29,7 @@ interface RawPanelData {
     transitionType: string | null;
     soundDesignSpec: string | null;
     previousPanelId: string | null;
+    chainType: PanelChainType | null;
 }
 
 /**
@@ -91,6 +94,7 @@ export async function fetchEpisodeWithPanels(episodeId: string): Promise<Episode
                     transitionType: true,
                     soundDesignSpec: true,
                     previousPanelId: true,
+                    chainType: true,
                 }
             },
             characters: {
@@ -230,9 +234,10 @@ export async function buildPanelAnalysisInputs(
             soundDesignSpec: p.soundDesignSpec,
             // Extension and scene relationship fields
             previousPanelId: p.previousPanelId,
+            chainType: p.chainType,
             isSceneStart: !prevPanel || prevPanel.sceneId !== p.sceneId,
             isSceneEnd: !nextPanel || nextPanel.sceneId !== p.sceneId,
-            isExtension: !!p.previousPanelId,
+            isExtension: isContinuationChain(p),
         };
     }));
 }

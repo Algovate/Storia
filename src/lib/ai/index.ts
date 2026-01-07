@@ -28,11 +28,6 @@ export {
 // Re-export configuration and utilities
 export {
     genAI,
-    MODEL_CONFIG,
-    TEXT_MODEL,
-    IMAGE_MODEL,
-    DEFAULT_SIMILARITY_SCORE,
-    type ModelConfig,
     type ImageGenerationResult,
     type SimilarityResult,
 } from "../gemini";

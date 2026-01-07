@@ -50,10 +50,10 @@ export function isDoubaoConfigured(): boolean {
 }
 
 /**
- * Get the Doubao model name from environment or use default
+ * Get the Doubao model name from configuration
  */
 function getDoubaoModel(): string {
-    return process.env.DOUBAO_IMAGE_MODEL || DEFAULT_MODEL;
+    return DEFAULT_MODEL;
 }
 
 /**

@@ -11,6 +11,7 @@ import {
 import { useState, useRef } from "react";
 import type { Panel } from "@/types/episode";
 import { willTriggerChainGeneration, getChainGenerationTooltip } from "@/lib/video/modelCapabilities";
+import { isContinuationChain } from "@/lib/panels/chain";
 
 interface PanelPreviewCardProps {
     // Panel data
@@ -81,6 +82,13 @@ export function PanelPreviewCard({
     const isEndFramePreview = !!previewImageUrl;
     const normalizedAspectRatio = aspectRatio?.includes(":") ? aspectRatio.replace(":", "/") : aspectRatio;
     const previewAspectRatio = normalizedAspectRatio || "16/9";
+    const isContinuation = panel ? isContinuationChain(panel) : false;
+    const willSegmentChain = panel && selectedGenerationModel
+        ? willTriggerChainGeneration(panel, selectedGenerationModel)
+        : false;
+    const segmentChainTooltip = panel && selectedGenerationModel
+        ? getChainGenerationTooltip(panel, selectedGenerationModel)
+        : "";
 
     // Calculate SFX presence
     const hasSfx = (() => {
@@ -211,14 +219,25 @@ export function PanelPreviewCard({
                     </Badge>
 
                     {/* Extension Badge */}
-                    {panel.previousPanelId && (
+                    {isContinuation && panel.previousPanelId && (
                         <Badge
                             variant="secondary"
                             className="bg-orange-600/80 text-white border-orange-400/30 hover:bg-orange-600/90 gap-1 px-1.5"
-                            title="延续分镜"
+                            title="延续分镜链"
                         >
                             <GitBranch className="h-3 w-3 rotate-90" />
                             <span className="text-[10px]">延</span>
+                        </Badge>
+                    )}
+
+                    {willSegmentChain && (
+                        <Badge
+                            variant="secondary"
+                            className="bg-cyan-600/80 text-white border-cyan-400/30 hover:bg-cyan-600/90 gap-1 px-1.5"
+                            title={segmentChainTooltip}
+                        >
+                            <Link className="h-3 w-3" />
+                            <span className="text-[10px]">段</span>
                         </Badge>
                     )}
 

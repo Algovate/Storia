@@ -3,7 +3,8 @@
  * Extracted from gemini.ts for better modularity
  */
 
-import { genAI, MODEL_CONFIG, buildContentArray } from "../geminiConfig";
+import { genAI, buildContentArray } from "../geminiConfig";
+import { getEffectiveModel } from "@/lib/config/server";
 
 // ============================================================================
 // Story Parsing
@@ -58,7 +59,7 @@ ${storyText}
 
     const contents = buildContentArray(prompt);
     const response = await genAI.models.generateContent({
-        model: MODEL_CONFIG.storyParse,
+        model: getEffectiveModel("story_parse", "text"),
         contents,
         config: {
             responseMimeType: "application/json",
@@ -101,7 +102,7 @@ export async function generateStory(
 
     const contents = buildContentArray(systemPrompt);
     const response = await genAI.models.generateContent({
-        model: MODEL_CONFIG.storyGeneration,
+        model: getEffectiveModel("story_generation", "text"),
         contents,
     });
 
@@ -136,7 +137,7 @@ ${currentText}
 
     const contents = buildContentArray(systemPrompt);
     const response = await genAI.models.generateContent({
-        model: MODEL_CONFIG.storyImprovement,
+        model: getEffectiveModel("story_improvement", "text"),
         contents,
     });
 

@@ -11,7 +11,8 @@ import ffmpeg from "fluent-ffmpeg";
 import ffmpegInstaller from "@ffmpeg-installer/ffmpeg";
 import { Readable } from "stream";
 import { GenerateContentConfig } from "@google/genai";
-import { genAI, MODEL_CONFIG } from "../geminiConfig";
+import { genAI } from "../geminiConfig";
+import { getEffectiveModel } from "@/lib/config/server";
 import type { TTSAdapter, TTSRequest, TTSResult, TTSVoice } from "./types";
 import { VOICES, DEFAULT_VOICE, VOICE_MAPPING, isValidVoiceId } from "../voice/constants";
 import { buildTTSPrompt } from "../tts/promptBuilder";
@@ -86,7 +87,7 @@ export class GeminiAdapter implements TTSAdapter {
             };
 
             const response = await genAI.models.generateContent({
-                model: MODEL_CONFIG.tts,
+                model: getEffectiveModel("tts", "text"),
                 contents: [{ role: "user", parts: [{ text: promptText }] }],
                 config,
             });

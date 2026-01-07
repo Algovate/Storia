@@ -3,7 +3,7 @@
  * Generate richer shot/camera/staging/audio hints from textual panel context.
  */
 
-import { getGeminiClient, buildContentArray, MODEL_CONFIG } from "../geminiConfig";
+import { getGeminiClient, buildContentArray } from "../geminiConfig";
 import { parseAIResponse, clamp } from "./aiResponseParser";
 import { getAnalysisConfig, getEffectiveModel } from "@/lib/config/server";
 
@@ -128,7 +128,7 @@ function getEnrichmentModel(): string {
     try {
         return getEffectiveModel("video_analysis", "text");
     } catch {
-        return MODEL_CONFIG.videoAnalysis;
+        return "gemini-1.5-flash"; // Safe fallback
     }
 }
 

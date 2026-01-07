@@ -6,6 +6,7 @@ import type { Character, Episode, Panel } from "@/types/episode";
 import type { PanelAnalysisInput, CharacterForAnalysis, VideoDirectorConfig } from "./types";
 import { loadImageAsBase64 } from "@/lib/panels/generation";
 import { buildDefaultVideoConfig } from "@/lib/ai/videoConfigBuilder";
+import { isContinuationChain } from "@/lib/panels/chain";
 
 /**
  * Load episode data and transform into PanelAnalysisInput format
@@ -93,9 +94,10 @@ export async function loadPanelDataForAnalysis(
                 : (p.soundDesignSpec ? JSON.stringify(p.soundDesignSpec) : null),
             // Extension and scene relationship fields
             previousPanelId: p.previousPanelId,
+            chainType: p.chainType || null,
             isSceneStart: !prevPanel || prevPanel.sceneId !== p.sceneId,
             isSceneEnd: !nextPanel || nextPanel.sceneId !== p.sceneId,
-            isExtension: !!p.previousPanelId,
+            isExtension: isContinuationChain(p),
         };
     }));
 }

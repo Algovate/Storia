@@ -1,4 +1,5 @@
-import { genAI, MODEL_CONFIG, buildContentArray } from "../geminiConfig";
+import { genAI, buildContentArray } from "../geminiConfig";
+import { getEffectiveModel } from "@/lib/config/server";
 
 /**
  * Comic Mode Detection Result
@@ -40,7 +41,7 @@ ${storyText}
   try {
     const contents = buildContentArray(prompt);
     const response = await genAI.models.generateContent({
-      model: MODEL_CONFIG.comicModeDetection,
+      model: getEffectiveModel("comic_mode_detection", "text"),
       contents,
       config: {
         responseMimeType: "application/json",

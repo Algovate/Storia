@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Panel } from "@/types/episode";
-import { willTriggerChainGeneration } from "@/lib/video/modelCapabilities";
+import { willTriggerChainGeneration, getChainGenerationTooltip } from "@/lib/video/modelCapabilities";
 
 interface TimelineItemProps {
     panel: Panel;
@@ -175,7 +175,7 @@ export function TimelineItem({
                         {willChain && (
                             <div
                                 className="h-3.5 w-3.5 rounded-full bg-cyan-600/90 flex items-center justify-center shadow-sm border border-white/20"
-                                title={`链式生成\n时长 ${panel.videoDuration || 5}s 超过模型上限`}
+                                title={videoModel ? getChainGenerationTooltip(panel, videoModel) : "分段生成链"}
                             >
                                 <Link className="h-2 w-2 text-white" />
                             </div>

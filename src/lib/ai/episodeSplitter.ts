@@ -5,9 +5,9 @@
 
 import {
     genAI,
-    MODEL_CONFIG,
     buildContentArray,
 } from "../geminiConfig";
+import { getEffectiveModel } from "@/lib/config/server";
 import { HarmCategory, HarmBlockThreshold } from "@google/genai";
 
 export type SplitStrategy = 'plot_points' | 'even' | 'hybrid';
@@ -114,7 +114,7 @@ ${storyText}`;
     const contents = buildContentArray(prompt);
 
     const response = await genAI.models.generateContent({
-        model: MODEL_CONFIG.storyParse,
+        model: getEffectiveModel("story_parse", "text"),
         contents,
         config: {
             responseMimeType: "application/json",

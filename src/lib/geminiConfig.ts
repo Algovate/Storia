@@ -12,29 +12,7 @@ import { GoogleGenAI, GenerateContentResponse } from "@google/genai";
 // Types and Interfaces
 // ============================================================================
 
-export interface ModelConfig {
-    storyParse: string;
-    storyGeneration: string;
-    storyImprovement: string;
-    actionAnalysis: string;
-    imageGeneration: string;
-    highFidelityImageGeneration: string;  // Nano Banana Pro for high-fidelity consistency
-    similarityCheck: string;
-    comicModeDetection: string;
-    videoAnalysis: string;
-    videoPromptGeneration: string;  // AI prompt optimization for video generation (Sora)
-    tts: string;
-    contentSanitizer: string;
-}
 
-export interface AIConfig {
-    models: ModelConfig;
-    maxRetries: number;
-    retryBaseDelayMs: number;
-    panelGenerationMaxRetries: number;
-    temperature?: number;
-    maxTokens?: number;
-}
 
 export interface ImageGenerationResult {
     imageData: string;
@@ -64,17 +42,12 @@ export interface ContentPart {
  * - Or edit config/ai.yaml for server-side modules
  */
 // Default model values (used as fallback when env vars are not set)
-const DEFAULT_TEXT_MODEL = "models/gemini-3-flash-preview";
-const DEFAULT_IMAGE_MODEL = "models/gemini-3-pro-image-preview";
-const DEFAULT_HIGH_FIDELITY_IMAGE_MODEL = "models/gemini-3-pro-image-preview";
-const DEFAULT_TTS_MODEL = "gemini-2.5-flash-preview-tts";
+
 
 // Default parameter values
 const DEFAULT_MAX_RETRIES = 3;
 const DEFAULT_RETRY_BASE_DELAY_MS = 1000;
 const DEFAULT_PANEL_GENERATION_MAX_RETRIES = 3;
-
-export const DEFAULT_SIMILARITY_SCORE = 0.75;
 
 /**
  * Parse integer from environment variable with fallback
@@ -98,46 +71,7 @@ function parseFloatEnv(envVar: string | undefined, defaultValue?: number): numbe
  * Model configuration - each function can use a different model
  * Configured via environment variables with hardcoded fallbacks.
  */
-export const MODEL_CONFIG: ModelConfig = {
-    storyParse: process.env.STORY_PARSE_MODEL || DEFAULT_TEXT_MODEL,
-    storyGeneration: process.env.STORY_GENERATION_MODEL || DEFAULT_TEXT_MODEL,
-    storyImprovement: process.env.STORY_IMPROVEMENT_MODEL || DEFAULT_TEXT_MODEL,
-    actionAnalysis: process.env.ACTION_ANALYSIS_MODEL || DEFAULT_TEXT_MODEL,
-    imageGeneration: process.env.IMAGE_GEN_MODEL || DEFAULT_IMAGE_MODEL,
-    highFidelityImageGeneration: process.env.HIGH_FIDELITY_IMAGE_MODEL || DEFAULT_HIGH_FIDELITY_IMAGE_MODEL,
-    similarityCheck: process.env.SIMILARITY_MODEL || DEFAULT_TEXT_MODEL,
-    comicModeDetection: process.env.COMIC_MODE_DETECTION_MODEL || DEFAULT_TEXT_MODEL,
-    videoAnalysis: process.env.VIDEO_ANALYSIS_MODEL || DEFAULT_TEXT_MODEL,
-    videoPromptGeneration: process.env.VIDEO_PROMPT_MODEL || DEFAULT_TEXT_MODEL,
-    tts: process.env.TTS_MODEL || DEFAULT_TTS_MODEL,
-    contentSanitizer: process.env.CONTENT_SANITIZER_MODEL || DEFAULT_TEXT_MODEL,
-};
 
-/**
- * Complete AI configuration including models and parameters
- */
-export const AI_CONFIG: AIConfig = {
-    models: MODEL_CONFIG,
-    maxRetries: parseIntEnv(process.env.AI_MAX_RETRIES, DEFAULT_MAX_RETRIES),
-    retryBaseDelayMs: parseIntEnv(process.env.AI_RETRY_BASE_DELAY_MS, DEFAULT_RETRY_BASE_DELAY_MS),
-    panelGenerationMaxRetries: parseIntEnv(process.env.AI_PANEL_GENERATION_MAX_RETRIES, DEFAULT_PANEL_GENERATION_MAX_RETRIES),
-    temperature: parseFloatEnv(process.env.AI_TEMPERATURE),
-    maxTokens: (() => {
-        const envValue = process.env.AI_MAX_TOKENS;
-        if (!envValue) return undefined;
-        const parsed = parseInt(envValue, 10);
-        return isNaN(parsed) ? undefined : parsed;
-    })(),
-};
-
-// Validate configuration on startup (server-side only)
-if (typeof window === "undefined" && process.env.NODE_ENV !== "test" && !process.env.LLM_API_KEY) {
-    console.warn("⚠️  Warning: LLM_API_KEY is not set. API calls will fail.");
-}
-
-// Legacy exports for backward compatibility
-export const TEXT_MODEL = MODEL_CONFIG.storyParse;
-export const IMAGE_MODEL = MODEL_CONFIG.imageGeneration;
 
 // Image generation configuration for consistent output dimensions
 export const IMAGE_GENERATION_CONFIG = {
@@ -214,8 +148,8 @@ export async function withRetry<T>(
     baseDelayMs?: number
 ): Promise<T> {
     // Use environment variable config if parameters not provided
-    const effectiveMaxRetries = maxRetries ?? AI_CONFIG.maxRetries;
-    const effectiveBaseDelayMs = baseDelayMs ?? AI_CONFIG.retryBaseDelayMs;
+    const effectiveMaxRetries = maxRetries ?? parseIntEnv(process.env.AI_MAX_RETRIES, DEFAULT_MAX_RETRIES);
+    const effectiveBaseDelayMs = baseDelayMs ?? parseIntEnv(process.env.AI_RETRY_BASE_DELAY_MS, DEFAULT_RETRY_BASE_DELAY_MS);
 
     let lastError: Error | undefined;
     for (let attempt = 0; attempt < effectiveMaxRetries; attempt++) {

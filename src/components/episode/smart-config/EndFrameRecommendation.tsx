@@ -14,7 +14,7 @@ export function EndFrameRecommendation({
     if (!show) return null;
 
     const reason = isExtension
-        ? "延续分镜"
+        ? "延续分镜链"
         : duration && duration >= 30
             ? "长镜头"
             : "AI推荐";

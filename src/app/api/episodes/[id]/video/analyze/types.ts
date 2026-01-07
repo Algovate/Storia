@@ -4,6 +4,7 @@
 
 import type { SoundDesignSpec, VoiceConfig } from "@/types/episode";
 import type { PanelEnrichment } from "@/lib/ai/panelEnricher";
+import type { PanelChainType } from "@/types/episode";
 
 /**
  * Video director configuration for a panel
@@ -96,10 +97,11 @@ export interface PanelAnalysisInput {
     durationLocked?: boolean | null;
     soundDesignSpec?: string | null; // Current sound design spec
     // Extension and scene relationship fields
-    previousPanelId: string | null;  // Extension relationship
+    previousPanelId: string | null;  // Continuation relationship
+    chainType: PanelChainType | null;
     isSceneStart: boolean;           // Is first panel in scene
     isSceneEnd: boolean;             // Is last panel in scene
-    isExtension: boolean;            // Is extension of previous panel
+    isExtension: boolean;            // Is in continuation chain
 }
 
 /**

@@ -5,7 +5,8 @@
  * Infers motion, camera movements, and prompts from static images and metadata.
  */
 
-import { genAI, MODEL_CONFIG, buildContentArray } from '../geminiConfig';
+import { genAI, buildContentArray } from '../geminiConfig';
+import { getEffectiveModel } from "@/lib/config/server";
 import {
     VideoShotSpec,
     createDefaultVideoShotSpec,
@@ -151,7 +152,7 @@ export async function inferMotionFromAction(
     try {
         const contents = buildContentArray(prompt);
         const response = await genAI.models.generateContent({
-            model: MODEL_CONFIG.actionAnalysis,
+            model: getEffectiveModel("action_analysis", "text"),
             contents,
             config: {
                 responseMimeType: 'application/json',

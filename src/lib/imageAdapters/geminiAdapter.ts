@@ -8,7 +8,8 @@
  */
 
 import { ImageAdapter, ImageGenEngine, ImageGenerationInput, ImageGenerationOutput } from "./types";
-import { genAI, MODEL_CONFIG, extractImageFromResponse, buildContentArray } from "../geminiConfig";
+import { genAI, extractImageFromResponse, buildContentArray } from "../geminiConfig";
+import { getEffectiveModel } from "@/lib/config/server";
 import { getImageModelCapabilities } from "@/lib/modelCapabilities";
 
 
@@ -35,21 +36,20 @@ export class GeminiImageAdapter implements ImageAdapter {
             return input.modelOverride;
         }
 
-        // For high-fidelity requests (resolution > 1K), use high-fidelity model
         if (input.resolution && input.resolution !== "1K") {
-            return MODEL_CONFIG.highFidelityImageGeneration;
+            return getEffectiveModel("high_fidelity_image_generation", "high_fidelity_image");
         }
 
         // Default model based on usage context
         switch (input.usageContext) {
             case "character_reference":
                 // Character references prioritize consistency, use pro-image model
-                return MODEL_CONFIG.imageGeneration;
+                return getEffectiveModel("image_generation", "image");
             case "panel":
             case "scene_reference":
             case "end_frame":
             default:
-                return MODEL_CONFIG.imageGeneration;
+                return getEffectiveModel("image_generation", "image");
         }
     }
 

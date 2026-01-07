@@ -42,7 +42,7 @@ export function buildPanelPromptSection(
 - **声音设计**: ${p.soundDesignSpec ? "已配置" : "未配置"}
 - **场景开头**: ${p.isSceneStart ? "是" : "否"}
 - **场景结尾**: ${p.isSceneEnd ? "是" : "否"}
-- **延续分镜**: ${p.isExtension ? `是 (延续自 ID: ${p.previousPanelId})` : "否"}`;
+- **延续分镜链**: ${p.isExtension ? `是 (延续自 ID: ${p.previousPanelId})` : "否"}`;
 
     // Panel enrichment (text-based expansion)
     if (visualEnrichment) {
@@ -122,12 +122,12 @@ export function buildDurationContext(
     if (targetDuration >= 300) {
         longShotGuidance = `
 - **强烈建议使用长分镜**：至少 30% 的分镜应为 30-90 秒
-- 延续分镜必须使用 30-60 秒
+- 延续分镜链必须使用 30-60 秒
 - 环境/建立镜头建议 45-90 秒`;
     } else if (targetDuration >= 180) {
         longShotGuidance = `
 - **建议使用长分镜**：包含 2-3 个 30-60 秒的长镜头
-- 延续分镜应使用 25-45 秒
+- 延续分镜链应使用 25-45 秒
 - 情感/转场镜头可用 20-40 秒`;
     } else if (targetDuration >= 60) {
         longShotGuidance = `
@@ -196,7 +196,7 @@ ${durationContext}
    - 场景开头建立镜头 (isSceneStart=true): 10-20秒
    
    **长时长（30-120秒）- 主动使用以增强视觉效果**:
-   - 延续分镜 (isExtension=true): **30-60秒**（必须使用长时长！）
+   - 延续分镜链 (isExtension=true): **30-60秒**（必须使用长时长！）
    - 场景转换 + fade/dissolve 转场: 20-40秒
    - 情感高潮/情绪爆发场景: 15-30秒
    - 环境空镜/建立镜头 (wide + static): 30-90秒
@@ -205,7 +205,7 @@ ${durationContext}
    - 战斗序列（多动作连续）: 20-45秒
    
    **触发长时长的条件（满足任一即建议 30+ 秒）**:
-   - isExtension=true（延续分镜）
+   - isExtension=true（延续分镜链）
    - rhythmTag="slow" 或 "dramatic"
    - 场景氛围 (sceneMood) 为"回忆"、"悲伤"、"神秘"、"史诗"
    - 动作描述包含"缓慢"、"渐渐"、"慢慢"、"持续"
@@ -258,16 +258,16 @@ ${durationContext}
    - **同场景内**: 使用 cut 保持流畅
 
 8. **延续关系 (Extension)** - 必须使用长时长:
-   - **延续分镜 (isExtension=true)**: 
+   - **延续分镜链 (isExtension=true)**: 
      - 使用 cut 转场保持连续性
      - 镜头运动保持与前一分镜一致或渐变
-     - **强制使用长时长：30-60 秒（这是延续分镜的核心价值！）**
+    - **强制使用长时长：30-60 秒（这是延续分镜链的核心价值！）**
      - 适合展现连续动作、情绪渐变、环境变化
 
 9. **结束帧判断 (useEndFrame)** - 建议何时使用首尾帧控制:
    - **必须使用 (true)**：
      - 时长 ≥ 30 秒的分镜
-     - 延续分镜 (isExtension=true)
+     - 延续分镜链 (isExtension=true)
      - 动作描述包含"渐变"、"过渡"、"持续"、"缓慢"等词汇
      - 情绪从 A 变化到 B（如从悲伤到释然）
    - **建议使用 (true)**：

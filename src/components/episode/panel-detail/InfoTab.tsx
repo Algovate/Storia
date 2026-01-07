@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import { PANEL_STATUS_CONFIG } from "@/lib/constants";
 import type { Panel, GenerationHistory } from "@/types/episode";
 import type { PanelStatus } from "@prisma/client";
+import { isContinuationChain } from "@/lib/panels/chain";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -214,6 +215,10 @@ function GenerationHistoryCard({ generations }: { generations: GenerationHistory
 }
 
 function MetadataCard({ panel }: { panel: Panel }) {
+    const chainLabel = panel.chainType === "SEGMENTED"
+        ? "分段生成链"
+        : (isContinuationChain(panel) ? "延续分镜链" : null);
+
     return (
         <Card className="border shadow-sm">
             <CardContent className="p-3">
@@ -241,6 +246,12 @@ function MetadataCard({ panel }: { panel: Panel }) {
                         <div className="flex justify-between">
                             <span className="text-muted-foreground">前一分镜:</span>
                             <span className="font-mono text-xs">{panel.previousPanelId.slice(0, 8)}...</span>
+                        </div>
+                    )}
+                    {chainLabel && (
+                        <div className="flex justify-between">
+                            <span className="text-muted-foreground">链类型:</span>
+                            <span>{chainLabel}</span>
                         </div>
                     )}
                 </div>
