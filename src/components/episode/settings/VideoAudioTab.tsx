@@ -1,3 +1,5 @@
+"use client";
+
 import { supportsAudio } from "@/lib/video/modelCapabilities";
 
 import { useState } from "react";

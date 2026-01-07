@@ -26,7 +26,8 @@ export class GoogleProvider implements AIProvider {
             mimeType: img.mimeType || "image/png",
         }));
 
-        const contents = buildContentArray(prompt, images);
+        const parts = buildContentArray(prompt, images);
+        const contents = [{ parts }];
 
         // Select model and get its capabilities
         const modelToUse = this.selectModel(input);
