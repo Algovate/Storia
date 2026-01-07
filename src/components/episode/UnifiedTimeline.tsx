@@ -200,6 +200,7 @@ export function UnifiedTimeline({
             };
         });
     }, [panels]);
+    const panelById = useMemo(() => new Map(panels.map(panel => [panel.id, panel])), [panels]);
 
     const totalDuration = panelTimelines.length > 0 ? panelTimelines[panelTimelines.length - 1].end : 0;
     const pixelsPerSecond = totalDuration > 0
@@ -333,6 +334,7 @@ export function UnifiedTimeline({
                         const widthPx = Math.max(MIN_PANEL_WIDTH, timeToPixels(timeline.duration));
                         const nextPanel = panels[index + 1];
                         const nextTimeline = panelTimelines[index + 1];
+                        const previousPanel = panel.previousPanelId ? panelById.get(panel.previousPanelId) : null;
 
                         return (
                             <Fragment key={panel.id}>
@@ -343,6 +345,7 @@ export function UnifiedTimeline({
                                     <TimelineItem
                                         dragRef={isSelected ? selectedItemRef : undefined}
                                         panel={panel}
+                                        previousPanel={previousPanel}
                                         index={index}
                                         isSelected={isSelected}
                                         isGenerating={isGenerating}

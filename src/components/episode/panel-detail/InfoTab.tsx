@@ -17,6 +17,7 @@ interface InfoTabProps {
     canManuallyApprove: boolean;
     onApprove?: () => Promise<void>;
     isApproving?: boolean;
+    previousPanel?: Panel | null;
 }
 
 type StatusMessageVariant = "error" | "warning" | "success";
@@ -214,10 +215,10 @@ function GenerationHistoryCard({ generations }: { generations: GenerationHistory
     );
 }
 
-function MetadataCard({ panel }: { panel: Panel }) {
+function MetadataCard({ panel, previousPanel }: { panel: Panel; previousPanel?: Panel | null }) {
     const chainLabel = panel.chainType === "SEGMENTED"
         ? "分段生成链"
-        : (isContinuationChain(panel) ? "延续分镜链" : null);
+        : (isContinuationChain(panel, previousPanel || undefined) ? "延续分镜链" : null);
 
     return (
         <Card className="border shadow-sm">
@@ -331,6 +332,7 @@ function AIGenerationDetailsCard({ panel }: { panel: Panel }) {
 
 export function InfoTab({
     panel,
+    previousPanel,
     canManuallyApprove,
     onApprove,
     isApproving = false,
@@ -350,7 +352,7 @@ export function InfoTab({
                 <GenerationHistoryCard generations={panel.generations} />
             )}
 
-            <MetadataCard panel={panel} />
+            <MetadataCard panel={panel} previousPanel={previousPanel} />
         </div>
     );
 }

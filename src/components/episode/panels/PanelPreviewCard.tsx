@@ -16,6 +16,7 @@ import { isContinuationChain } from "@/lib/panels/chain";
 interface PanelPreviewCardProps {
     // Panel data
     panel: Panel | undefined;
+    previousPanel?: Panel | null;
     panelIndex: number;
     totalPanels: number;
     aspectRatio?: string;
@@ -48,6 +49,7 @@ interface PanelPreviewCardProps {
 
 export function PanelPreviewCard({
     panel,
+    previousPanel,
     panelIndex,
     totalPanels,
     aspectRatio,
@@ -82,7 +84,7 @@ export function PanelPreviewCard({
     const isEndFramePreview = !!previewImageUrl;
     const normalizedAspectRatio = aspectRatio?.includes(":") ? aspectRatio.replace(":", "/") : aspectRatio;
     const previewAspectRatio = normalizedAspectRatio || "16/9";
-    const isContinuation = panel ? isContinuationChain(panel) : false;
+    const isContinuation = panel ? isContinuationChain(panel, previousPanel || undefined) : false;
     const willSegmentChain = panel && selectedGenerationModel
         ? willTriggerChainGeneration(panel, selectedGenerationModel)
         : false;

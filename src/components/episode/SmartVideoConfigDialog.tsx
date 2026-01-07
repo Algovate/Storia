@@ -170,11 +170,13 @@ export function SmartVideoConfigDialog({
 
                                 const currentBgmMood = getBgmMoodFromPanel(panel);
                                 const hasChanges = stats.changedIds.has(config.panelId);
+                                const previousPanel = panel.previousPanelId ? panelMap.get(panel.previousPanelId) : null;
 
                                 return (
                                     <ConfigPanelCard
                                         key={config.panelId}
                                         panel={panel}
+                                        previousPanel={previousPanel}
                                         config={{
                                             duration: config.duration,
                                             cameraMotion: config.cameraMotion,

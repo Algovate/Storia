@@ -19,6 +19,7 @@ import { isContinuationChain } from "@/lib/panels/chain";
 
 interface TimelineItemProps {
     panel: Panel;
+    previousPanel?: Panel | null;
     index: number;
     isSelected: boolean;
     isGenerating?: boolean;
@@ -39,6 +40,7 @@ interface TimelineItemProps {
 
 export function TimelineItem({
     panel,
+    previousPanel,
     index,
     isSelected,
     isGenerating,
@@ -70,7 +72,7 @@ export function TimelineItem({
     const willChain = videoModel ? willTriggerChainGeneration(panel, videoModel) : false;
 
     // Continuation chain check
-    const isInContinuationChain = isContinuationChain(panel);
+    const isInContinuationChain = isContinuationChain(panel, previousPanel || undefined);
 
     return (
         <div

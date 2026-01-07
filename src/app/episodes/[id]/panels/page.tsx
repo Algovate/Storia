@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef, useCallback, use } from "react";
+import { useState, useEffect, useRef, useCallback, useMemo, use } from "react";
 import Link from "next/link";
 import { Button, useToast } from "@/components/ui";
 
@@ -56,6 +56,10 @@ export default function PanelsPage({ params }: PanelsPageProps) {
 
     // Derived state
     const selectedPanel = panels[selectedPanelIndex];
+    const panelById = useMemo(() => new Map(panels.map(panel => [panel.id, panel])), [panels]);
+    const selectedPreviousPanel = selectedPanel?.previousPanelId
+        ? panelById.get(selectedPanel.previousPanelId) ?? null
+        : null;
 
     // Hooks
     const {
@@ -555,6 +559,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                 <div className="flex-1 relative flex items-center justify-center p-0 overflow-hidden min-h-0">
                                     <PanelPreviewCard
                                         panel={selectedPanel}
+                                        previousPanel={selectedPreviousPanel}
                                         panelIndex={selectedPanelIndex}
                                         totalPanels={panels.length}
                                         aspectRatio={episode?.aspectRatio}
@@ -629,6 +634,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                     {selectedPanel && (
                                         <PanelDetailTabs
                                             panel={selectedPanel}
+                                            previousPanel={selectedPreviousPanel}
                                             videoModel={episode?.videoModel}
                                             characters={episode?.characters || []}
                                             onPanelChange={handlePanelChange}

@@ -615,7 +615,6 @@ export async function processSinglePanel(
         data: {
             imageUrl,
             status: finalStatus,
-            previousPanelId: previousPanel?.id,
             errorMessage: uiErrorMessage,
             ...(lastPrompt ? { imagePrompt: lastPrompt } : {}),
         },

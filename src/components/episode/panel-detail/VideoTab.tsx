@@ -24,6 +24,7 @@ interface VideoConfig {
 
 interface VideoTabProps {
     panel: Panel;
+    previousPanel?: Panel | null;
     videoConfig?: VideoConfig;
     videoModel?: string | null;
     characters?: Character[];
@@ -42,6 +43,7 @@ interface VideoTabProps {
 
 export function VideoTab({
     panel,
+    previousPanel,
     videoConfig,
     videoModel,
     characters = [],
@@ -63,7 +65,7 @@ export function VideoTab({
     return (
         <div className="space-y-4">
             {/* Continuation Chain Indicator */}
-            {isContinuationChain(panel) && (
+            {isContinuationChain(panel, previousPanel || undefined) && (
                 <div className="bg-orange-50 dark:bg-orange-950/30 border border-orange-200 dark:border-orange-800 rounded-lg p-3">
                     <div className="flex items-center gap-2 text-orange-600 dark:text-orange-400 text-sm font-medium">
                         <GitBranch className="h-4 w-4" />
@@ -93,6 +95,7 @@ export function VideoTab({
             {/* Keyframes (Start/End) */}
             <KeyframeSection
                 panel={panel}
+                previousPanel={previousPanel}
                 endFrameUrl={endFrameUrl}
                 videoModel={videoModel}
                 onStartFrameChange={onStartFrameChange}

@@ -53,11 +53,14 @@ export async function loadPanelDataForAnalysis(
         : undefined;
     const perceptionEnabled = overrideEnabled ?? perceptionConfig.enabled;
 
+    const allPanels = episode.panels || [];
+    const panelById = new Map(allPanels.map(panel => [panel.id, panel]));
+
     return Promise.all(panelsToProcess.map(async (p) => {
-        const allPanels = episode.panels || [];
         const panelIndex = allPanels.findIndex(panel => panel.id === p.id);
         const prevPanel = panelIndex > 0 ? allPanels[panelIndex - 1] : null;
         const nextPanel = panelIndex < allPanels.length - 1 ? allPanels[panelIndex + 1] : null;
+        const previousPanelForChain = p.previousPanelId ? panelById.get(p.previousPanelId) : null;
 
         // Find scene for this panel
         const scene = episode.story?.scenes?.find(s => s.id === p.sceneId) || episode.story?.scenes?.[0];
@@ -153,7 +156,7 @@ export async function loadPanelDataForAnalysis(
             chainType: p.chainType || null,
             isSceneStart: !prevPanel || prevPanel.sceneId !== p.sceneId,
             isSceneEnd: !nextPanel || nextPanel.sceneId !== p.sceneId,
-            isExtension: isContinuationChain(p),
+            isExtension: isContinuationChain(p, previousPanelForChain || undefined),
         };
     }));
 }

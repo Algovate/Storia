@@ -55,6 +55,8 @@ export async function POST(
             orderBy: { order: "asc" },
             select: {
                 id: true,
+                imageUrl: true,
+                endImageUrl: true,
                 previousPanelId: true,
                 chainType: true,
                 action: true,

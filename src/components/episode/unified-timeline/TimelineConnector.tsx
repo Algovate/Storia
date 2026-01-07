@@ -19,16 +19,7 @@ export function TimelineConnector({ panel, nextPanel }: TimelineConnectorProps) 
         );
     }
 
-    // Priority 2: Extension (Explicit Continuity)
-    if (nextPanel.previousPanelId === panel.id && isContinuationChain(nextPanel)) {
-        return (
-            <div className="flex items-center justify-center w-4 -ml-1 -mr-1 z-10 text-orange-400" title="延续分镜链">
-                <GitBranch className="w-3.5 h-3.5 rotate-90" />
-            </div>
-        );
-    }
-
-    // Priority 3: Transition (Visual Transition)
+    // Priority 2: Transition (Visual Transition)
     if (panel.transitionType && ['fade', 'dissolve', 'wipe'].includes(panel.transitionType)) {
         return (
             <div className="flex items-center justify-center w-4 -ml-1 -mr-1 z-10 text-indigo-400" title={`转场: ${panel.transitionType}`}>

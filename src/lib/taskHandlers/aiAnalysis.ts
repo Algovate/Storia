@@ -143,6 +143,7 @@ export async function handleAIAnalysisTask(task: AsyncTask) {
 
         const targetDuration = episode.targetDuration || analysisConfig.duration_budget?.default_target_seconds || 180;
         const panelIndexById = new Map(episode.panels.map((panel, index) => [panel.id, index]));
+        const panelById = new Map(episode.panels.map(panel => [panel.id, panel]));
         const durationBudgetByPanelId = metadata.durationBudgetByPanelId
             || buildDurationBudget(
                 panelsToProcess.map(panel => {
@@ -151,11 +152,12 @@ export async function handleAIAnalysisTask(task: AsyncTask) {
                     const nextPanel = panelIndex >= 0 && panelIndex < episode.panels.length - 1
                         ? episode.panels[panelIndex + 1]
                         : null;
+                    const previousPanelForChain = panel.previousPanelId ? panelById.get(panel.previousPanelId) : null;
                     return {
                         id: panel.id,
                         order: panel.order,
                         rhythmTag: panel.rhythmTag,
-                        isExtension: isContinuationChain(panel),
+                        isExtension: isContinuationChain(panel, previousPanelForChain || undefined),
                         isSceneStart: !prevPanel || prevPanel.sceneId !== panel.sceneId,
                         isSceneEnd: !nextPanel || nextPanel.sceneId !== panel.sceneId,
                         currentConfig: {

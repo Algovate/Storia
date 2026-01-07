@@ -1,16 +1,20 @@
 import type { PanelChainType } from "@/types/episode";
 
-export function isContinuationChain(panel: {
-    chainType?: PanelChainType | null;
-    previousPanelId?: string | null;
-}): boolean {
-    // Explicitly check chainType first
-    if (panel.chainType === "CONTINUATION") {
-        return true;
+export function isContinuationChain(
+    panel: {
+        chainType?: PanelChainType | null;
+        previousPanelId?: string | null;
+        imageUrl?: string | null;
+    },
+    previousPanel?: {
+        id?: string | null;
+        endImageUrl?: string | null;
     }
-    if (panel.chainType === "SEGMENTED") {
-        return false; // Segmented chains are not continuation chains
-    }
-    // Fallback to previousPanelId check when chainType is null/undefined
-    return !!panel.previousPanelId;
+): boolean {
+    if (panel.chainType !== "CONTINUATION") return false;
+    if (!panel.previousPanelId) return false;
+    if (!previousPanel) return false;
+    if (previousPanel.id && previousPanel.id !== panel.previousPanelId) return false;
+    if (!previousPanel.endImageUrl || !panel.imageUrl) return false;
+    return previousPanel.endImageUrl === panel.imageUrl;
 }

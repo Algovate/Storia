@@ -17,6 +17,7 @@ import { Button } from "@/components/ui";
 
 interface PanelDetailTabsProps {
     panel: Panel;
+    previousPanel?: Panel | null;
     videoModel?: string | null;
     characters?: Character[]; // For sound design
     // Edit
@@ -77,6 +78,7 @@ const PANEL_STATUS_STYLES: Record<string, string> = {
 
 export function PanelDetailTabs({
     panel,
+    previousPanel,
     characters,
     videoModel,
 
@@ -252,6 +254,7 @@ export function PanelDetailTabs({
                     <div className="animate-in fade-in slide-in-from-bottom-2 duration-300">
                         <VideoTab
                             panel={panel}
+                            previousPanel={previousPanel}
                             videoConfig={videoConfig}
                             videoModel={videoModel}
                             onVideoConfigChange={onVideoConfigChange}
@@ -284,6 +287,7 @@ export function PanelDetailTabs({
                     <div className="animate-in fade-in slide-in-from-bottom-2 duration-300">
                         <InfoTab
                             panel={panel}
+                            previousPanel={previousPanel}
                             canManuallyApprove={canManuallyApprove}
                             onApprove={onApprove}
                             isApproving={isApproving}

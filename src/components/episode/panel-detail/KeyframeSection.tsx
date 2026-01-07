@@ -7,6 +7,7 @@ import { isContinuationChain } from "@/lib/panels/chain";
 
 interface KeyframeSectionProps {
     panel: Panel;
+    previousPanel?: Panel | null;
     endFrameUrl?: string | null;
     videoModel?: string | null;
     onStartFrameChange?: (url: string | null) => void;
@@ -19,6 +20,7 @@ interface KeyframeSectionProps {
 
 export function KeyframeSection({
     panel,
+    previousPanel,
     endFrameUrl,
     videoModel,
     onStartFrameChange,
@@ -235,7 +237,7 @@ export function KeyframeSection({
             </div>
 
             {/* Chain End Frame Missing Warning */}
-            {isContinuationChain(panel) && panel.useEndFrame && !endFrameUrl && supportsEndFrame(videoModel) && (
+            {isContinuationChain(panel, previousPanel || undefined) && panel.useEndFrame && !endFrameUrl && supportsEndFrame(videoModel) && (
                 <div className="flex items-center gap-2 px-2 py-1.5 bg-orange-50 dark:bg-orange-950/30 rounded-md border border-orange-200 dark:border-orange-800">
                     <GitBranch className="h-3.5 w-3.5 text-orange-500 flex-shrink-0" />
                     <span className="text-xs text-orange-600 dark:text-orange-400">

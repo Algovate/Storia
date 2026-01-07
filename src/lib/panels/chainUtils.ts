@@ -56,7 +56,7 @@ export function getChainPanels<T extends {
     while (head.previousPanelId && panelMap.has(head.previousPanelId)) {
         const prev = panelMap.get(head.previousPanelId)!;
         // Stop if the previous panel is not a continuation relationship
-        if (!isContinuationChain(head)) break;
+        if (!isContinuationChain(head, prev)) break;
         head = prev;
     }
 
@@ -67,10 +67,13 @@ export function getChainPanels<T extends {
     // Build a reverse lookup: previousPanelId -> panels that reference it
     const nextPanelsMap = new Map<string, T[]>();
     for (const p of allPanels) {
-        if (p.previousPanelId && isContinuationChain(p)) {
-            const existing = nextPanelsMap.get(p.previousPanelId) || [];
-            existing.push(p);
-            nextPanelsMap.set(p.previousPanelId, existing);
+        if (p.previousPanelId) {
+            const prev = panelMap.get(p.previousPanelId);
+            if (isContinuationChain(p, prev)) {
+                const existing = nextPanelsMap.get(p.previousPanelId) || [];
+                existing.push(p);
+                nextPanelsMap.set(p.previousPanelId, existing);
+            }
         }
     }
 
@@ -103,8 +106,9 @@ export function getContinuationChainContext<T extends {
     panel: T,
     allPanels: T[]
 ): ContinuationChainContext {
-    const isInChain = isContinuationChain(panel) ||
-        allPanels.some(p => p.previousPanelId === panel.id && isContinuationChain(p));
+    const panelMap = new Map(allPanels.map(p => [p.id, p]));
+    const isInChain = isContinuationChain(panel, panelMap.get(panel.previousPanelId || "")) ||
+        allPanels.some(p => p.previousPanelId === panel.id && isContinuationChain(p, panel));
 
     if (!isInChain) {
         const duration = panel.targetVideoDuration || panel.videoDuration || 5;

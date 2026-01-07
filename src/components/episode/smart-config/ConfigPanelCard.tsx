@@ -12,6 +12,7 @@ import { EndFrameRecommendation } from "./EndFrameRecommendation";
 
 interface ConfigPanelCardProps {
     panel: Panel;
+    previousPanel?: Panel | null;
     config: {
         duration: number;
         cameraMotion: string;
@@ -28,6 +29,7 @@ interface ConfigPanelCardProps {
 
 export function ConfigPanelCard({
     panel,
+    previousPanel,
     config,
     currentBgmMood,
     isSelected,
@@ -110,7 +112,7 @@ export function ConfigPanelCard({
                         <EndFrameRecommendation
                             show={!!config.useEndFrame}
                             duration={config.duration}
-                            isExtension={isContinuationChain(panel)}
+                            isExtension={isContinuationChain(panel, previousPanel || undefined)}
                         />
 
                         {/* Reasoning Toggle */}
