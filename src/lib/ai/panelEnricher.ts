@@ -4,7 +4,7 @@
  */
 
 import { parseAIResponse, clamp } from "./aiResponseParser";
-import { getAnalysisConfig, getEffectiveModel } from "@/lib/config/server";
+import { getAnalysisConfig, getEffectiveModel, getAIConfig } from "@/lib/config/server";
 import { unifiedAI } from "./unifiedClient";
 
 export interface PanelEnrichment {
@@ -126,9 +126,10 @@ function getEnrichmentModel(): string {
     const configModel = getAnalysisConfig().ai_analysis.enrich_panel.model;
     if (configModel) return configModel;
     try {
-        return getEffectiveModel("video_analysis", "text");
+        return getEffectiveModel("video_perception", "text");
     } catch {
-        return "gemini-1.5-flash"; // Safe fallback
+        // Fallback to default text model from config
+        return getAIConfig().defaults.text;
     }
 }
 

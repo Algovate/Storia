@@ -62,7 +62,7 @@ ${dialogue}
 
     try {
         const response = await unifiedAI.models.generateContent({
-            model: getEffectiveModel("video_analysis", "text"),
+            model: getEffectiveModel("video_perception", "text"),
             contents: [{ parts: [{ text: prompt }] }],
             config: {
                 temperature: 0.3,

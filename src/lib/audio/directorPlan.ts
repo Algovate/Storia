@@ -1,4 +1,5 @@
-import { getGeminiClient, buildContentArray } from "@/lib/geminiConfig";
+import { unifiedAI } from "@/lib/ai/unifiedClient";
+import { buildContentArray } from "@/lib/geminiConfig";
 import { getEffectiveModel } from "@/lib/config/server";
 import { getBPMRangeForMood } from "@/lib/audio/soundDesign";
 import { parseSoundDesignSpec, serializeSoundDesignSpec } from "@/lib/audio/soundDesign";
@@ -101,10 +102,9 @@ export async function generateAudioDirectorPlan(
 ): Promise<AudioDirectorPlan> {
     const prompt = buildPrompt(panels, targetDuration);
     try {
-        const client = getGeminiClient();
         const contents = buildContentArray(prompt);
-        const response = await client.models.generateContent({
-            model: getEffectiveModel("video_analysis", "text"),
+        const response = await unifiedAI.models.generateContent({
+            model: getEffectiveModel("audio_director", "text"),
             contents,
             config: {
                 temperature: 0.4,

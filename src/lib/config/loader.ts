@@ -128,7 +128,9 @@ export interface AIModels {
     high_fidelity_image_generation: string | null;
     similarity_check: string | null;
     comic_mode_detection: string | null;
-    video_analysis: string | null;
+    video_perception: string | null;
+    video_director: string | null;
+    audio_director: string | null;
     video_prompt_generation: string | null;
     tts: string | null;
     content_sanitizer: string | null;

@@ -52,9 +52,17 @@ models:
   # 推荐：doubao-1-8
   comic_mode_detection: doubao-1-8
 
-  # 视频分析 - 分析分镜并优化视频参数
-  # 推荐：doubao-1-8
-  video_analysis: doubao-1-8
+  # 视频感知 - 视觉与语音参数分析（快模型）
+  # 推荐：gemini-2.5-flash
+  video_perception: gemini-2.5-flash
+
+  # 视频导演 - 运镜与蒙太奇规划（强模型）
+  # 推荐：gemini-1.5-pro
+  video_director: gemini-1.5-pro
+
+  # 音频导演 - BGM与音效编排（强模型）
+  # 推荐：gemini-1.5-pro
+  audio_director: gemini-1.5-pro
 
   # 视频 Prompt 生成 - 为 Sora 等视频模型优化动态描述
   # 将中文场景描述转换为英文动态 prompt

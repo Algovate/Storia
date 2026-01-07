@@ -22,7 +22,7 @@ ai_analysis:
   enrich_panel:
     enabled: true
     min_action_len: 12
-    model: gemini-3-pro
+    model: doubao-1-8
     temperature: 0.3
     response_mime_type: application/json
 

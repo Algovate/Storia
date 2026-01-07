@@ -75,8 +75,8 @@ function normalizeVisualAudioParams(parsed: Partial<VisualAudioParams>): VisualA
     };
 }
 
-function getVideoAnalysisModel(): string {
-    return getEffectiveModel("video_analysis", "text");
+function getVideoPerceptionModel(): string {
+    return getEffectiveModel("video_perception", "text");
 }
 
 /**
@@ -86,7 +86,7 @@ export async function analyzeImageForVideoParams(
     imageData: string,
     panelContext: PanelContext
 ): Promise<VisualVideoParams> {
-    const modelName = getVideoAnalysisModel();
+    const modelName = getVideoPerceptionModel();
 
     const prompt = `你是一位专业的动态漫画视频导演。分析这张分镜画面，推荐视频参数。
 
@@ -179,7 +179,7 @@ export async function analyzeImageForAudioParams(
     imageData: string,
     panelContext: PanelContext
 ): Promise<VisualAudioParams> {
-    const modelName = getVideoAnalysisModel();
+    const modelName = getVideoPerceptionModel();
 
     const prompt = `你是一位专业的动态漫画音频设计师。分析这张分镜画面，推荐音频参数。
 
@@ -268,7 +268,7 @@ export async function analyzeImageForVideoAndAudioParams(
     imageData: string,
     panelContext: PanelContext
 ): Promise<CombinedVisualParams> {
-    const modelName = getVideoAnalysisModel();
+    const modelName = getVideoPerceptionModel();
 
     const prompt = `你是一位专业的动态漫画视频导演兼音频设计师。分析这张分镜画面，分别给出视频与音频参数。
 

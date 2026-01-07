@@ -28,11 +28,11 @@ export { parseAIBatchConfigs } from "@/lib/ai/videoConfigBuilder";
 /**
  * Call AI model to generate video configurations
  */
-export async function callVideoAnalysisAI(prompt: string): Promise<string> {
+export async function callVideoDirectorAI(prompt: string): Promise<string> {
     const contents = buildContentArray(prompt);
 
     const response = await unifiedAI.models.generateContent({
-        model: getEffectiveModel("video_analysis", "text"),
+        model: getEffectiveModel("video_director", "text"),
         contents,
         config: {
             temperature: 0.3,
@@ -67,7 +67,7 @@ export async function performBatchAnalysis(
 
     // Call AI
     try {
-        const aiResponseText = await callVideoAnalysisAI(prompt);
+        const aiResponseText = await callVideoDirectorAI(prompt);
         const batchConfigs = parseAIBatchConfigs(aiResponseText);
 
         const configs: VideoDirectorConfig[] = [];

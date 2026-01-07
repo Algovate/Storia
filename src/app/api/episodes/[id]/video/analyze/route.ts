@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import prisma from "@/lib/db";
 import { getEpisodeId, handleApiError, successResponse, notFoundResponse } from "@/lib/apiUtils";
-import { loadPanelDataForAnalysis } from "@/app/api/episodes/[id]/video/analyze/aiAnalysis";
+import { loadPanelDataForAnalysis, callVideoDirectorAI } from "@/app/api/episodes/[id]/video/analyze/aiAnalysis";
 import { parseAIBatchConfigs } from "@/lib/ai/videoConfigBuilder";
 import type { VideoDirectorConfig } from "@/lib/ai/configBuilder";
 import { serializeSoundDesignSpec, type BGMMood } from "@/lib/audio/soundDesign";
