@@ -45,6 +45,13 @@ export async function GET(
 
         const episode = await prisma.episode.findUnique({
             where: { id: episodeId },
+            select: {
+                id: true,
+                bgmConfig: true,
+                representationType: true,
+                stylePreset: true,
+                styleDetail: true,
+            },
         });
 
         if (!episode) {
@@ -95,9 +102,9 @@ export async function GET(
             generationStatus,
             audioUrl,
             episodeStyle: extractEpisodeAudioStyle({
-                representationType: (episode as any).representationType,
-                stylePreset: (episode as any).stylePreset,
-                styleDetail: (episode as any).styleDetail,
+                representationType: episode.representationType,
+                stylePreset: episode.stylePreset,
+                styleDetail: episode.styleDetail,
             }),
         });
     } catch (error) {
@@ -162,6 +169,13 @@ export async function POST(
 
         const episode = await prisma.episode.findUnique({
             where: { id: episodeId },
+            select: {
+                id: true,
+                bgmConfig: true,
+                representationType: true,
+                stylePreset: true,
+                styleDetail: true,
+            },
         });
 
         if (!episode) {
@@ -180,9 +194,9 @@ export async function POST(
 
         // Build prompt
         const episodeStyle = extractEpisodeAudioStyle({
-            representationType: (episode as any).representationType,
-            stylePreset: (episode as any).stylePreset,
-            styleDetail: (episode as any).styleDetail,
+            representationType: episode.representationType,
+            stylePreset: episode.stylePreset,
+            styleDetail: episode.styleDetail,
         });
 
         const bgmPlan = {

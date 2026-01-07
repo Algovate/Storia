@@ -25,7 +25,15 @@ export async function GET(
 
         const panel = await prisma.panel.findUnique({
             where: { id: panelId },
-            include: { episode: true },
+            include: {
+                episode: {
+                    select: {
+                        id: true,
+                        representationType: true,
+                        stylePreset: true,
+                    }
+                }
+            },
         });
 
         if (!panel || panel.episodeId !== episodeId) {
@@ -52,7 +60,15 @@ export async function POST(
 
         const panel = await prisma.panel.findUnique({
             where: { id: panelId },
-            include: { episode: true },
+            include: {
+                episode: {
+                    select: {
+                        id: true,
+                        representationType: true,
+                        stylePreset: true,
+                    }
+                }
+            },
         });
 
         if (!panel || panel.episodeId !== episodeId) {
@@ -60,8 +76,8 @@ export async function POST(
         }
 
         const isActionStyle = isActionComicStyle(
-            (panel.episode as any).representationType,
-            (panel.episode as any).stylePreset
+            panel.episode.representationType,
+            panel.episode.stylePreset
         );
         if (!isActionStyle) {
             return badRequestResponse("Action semantic is only available for Action Comic preset");

@@ -26,6 +26,10 @@ export async function POST(
         // Get episode for representationType
         const episode = await prisma.episode.findUnique({
             where: { id: episodeId },
+            select: {
+                id: true,
+                representationType: true,
+            },
         });
 
         // Create Async Task
@@ -40,7 +44,7 @@ export async function POST(
                     currentText,
                     genre,
                     length,
-                    representationType: (episode as any)?.representationType
+                    representationType: episode?.representationType
                 }),
 
             }
