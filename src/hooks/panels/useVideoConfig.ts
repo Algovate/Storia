@@ -22,6 +22,7 @@ export interface VideoConfig {
     durationLocked?: boolean;
     actualDuration?: number;
     targetDuration: number | null;
+    characterId?: string;
 }
 
 export interface AnalysisTaskUpdate {
@@ -88,6 +89,8 @@ export function useVideoConfig({
                 ? soundSpec.enableModelAudio
                 : (episodeConfig?.enableModelAudio ?? true);
 
+            const characterConstraints = p.characterConstraints ? JSON.parse(p.characterConstraints) : {};
+
             configs.set(p.id, {
                 duration: p.targetVideoDuration ?? p.videoDuration ?? 5,
                 cameraMotion: p.cameraMotion || "static",
@@ -98,6 +101,7 @@ export function useVideoConfig({
                 durationLocked: p.durationLocked ?? false,
                 actualDuration: p.videoDuration || undefined,
                 targetDuration: p.targetVideoDuration ?? null,
+                characterId: characterConstraints.characterReferenceId,
             });
         });
         setVideoConfigs(configs);
@@ -249,6 +253,72 @@ export function useVideoConfig({
                 ...currentSpec,
                 enableModelAudio: value as boolean,
             }));
+            return;
+        }
+
+        // Handle characterId specially (persisted in characterConstraints)
+        if (field === "characterId") {
+            const characterId = value as string;
+
+            // Update local state and optimistically update panel
+            setVideoConfigs((prev) => {
+                const newConfigs = new Map(prev);
+                const current = newConfigs.get(selectedPanel.id) || {
+                    duration: selectedPanel.targetVideoDuration ?? selectedPanel.videoDuration ?? 5,
+                    cameraMotion: selectedPanel.cameraMotion || "static",
+                    transitionType: selectedPanel.transitionType || "cut",
+                    bgmMood: getBgmMoodFromPanel(selectedPanel) || "calm",
+                    endImage: selectedPanel.endImageUrl,
+                    enableModelAudio: true,
+                    actualDuration: selectedPanel.videoDuration || undefined,
+                    targetDuration: selectedPanel.targetVideoDuration ?? null,
+                };
+                newConfigs.set(selectedPanel.id, { ...current, characterId });
+                return newConfigs;
+            });
+
+            // Parse existing constraints
+            let constraints: Record<string, any> = {};
+            try {
+                if (selectedPanel.characterConstraints) {
+                    constraints = JSON.parse(selectedPanel.characterConstraints);
+                }
+            } catch (e) {
+                // Ignore parse error
+            }
+
+            // Update constraints
+            if (characterId) {
+                constraints.characterReferenceId = characterId;
+            } else {
+                delete constraints.characterReferenceId;
+            }
+
+            const constraintsJson = JSON.stringify(constraints);
+
+            // Optimistic update
+            setPanels((prev) => prev.map((p) => {
+                if (p.id === selectedPanel.id) {
+                    return { ...p, characterConstraints: constraintsJson };
+                }
+                return p;
+            }));
+
+            // Save to DB
+            try {
+                const res = await fetch(`/api/episodes/${episodeId}/panels/${selectedPanel.id}`, {
+                    method: "PATCH",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ characterConstraints: constraintsJson }),
+                });
+                if (!res.ok) {
+                    console.error("Failed to save character reference");
+                    toastRef.current.error("保存角色参考失败");
+                }
+            } catch (error) {
+                console.error("Failed to save character reference:", error);
+                toastRef.current.error("保存角色参考失败");
+            }
             return;
         }
 

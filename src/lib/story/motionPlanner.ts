@@ -67,6 +67,7 @@ export interface PanelInput {
     // Character consistency for chain generation
     charactersOnScreen?: string | null;
     characterConstraints?: string | null;
+    characterReferenceUrl?: string | null;
     // Scene consistency for chain generation
     sceneDescription?: string | null;
 }
@@ -379,6 +380,11 @@ export async function generateShotSpecFromPanel(
 
     // Set negative prompt
     spec.inputs.negativePrompt = finalNegativePrompt;
+
+    // Set character reference URL
+    if (panel.characterReferenceUrl) {
+        spec.inputs.characterReferenceUrl = panel.characterReferenceUrl;
+    }
 
     return spec;
 }

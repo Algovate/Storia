@@ -40,7 +40,7 @@ export async function generateReverse(
     }
 
     // Character consistency: If we have a character reference video/image
-    const characterUrl = (spec as unknown as Record<string, unknown>)?.characterReferenceUrl as string | undefined;
+    const characterUrl = spec?.inputs?.characterReferenceUrl || (spec as unknown as Record<string, unknown>)?.characterReferenceUrl as string | undefined;
     if (characterUrl) {
         payload.character_url = characterUrl;
         console.log(`[${config.logPrefix}] Using character reference:`, characterUrl);

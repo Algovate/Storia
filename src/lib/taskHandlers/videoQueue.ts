@@ -220,17 +220,48 @@ export async function handleQueuedVideoTask(task: {
 
         const episode = await prisma.episode.findUnique({
             where: { id: panel.episodeId },
-            select: { videoGenerationConfig: true }
+            select: {
+                videoGenerationConfig: true,
+                characters: {
+                    include: {
+                        referenceImage: true,
+                        seriesCharacter: true
+                    }
+                }
+            }
         });
 
         const episodeVideoConfig = episode?.videoGenerationConfig
             ? JSON.parse(episode.videoGenerationConfig as string)
             : null;
 
+        // Resolve character consistency reference
+        let characterReferenceUrl: string | undefined;
+        try {
+            if (panel.characterConstraints) {
+                const constraints = JSON.parse(panel.characterConstraints);
+                const charId = constraints.characterReferenceId;
+                if (charId && episode?.characters) {
+                    const character = episode.characters.find(c => c.id === charId);
+                    if (character) {
+                        characterReferenceUrl = character.referenceImage?.imageUrl || character.seriesCharacter?.imageUrl || undefined;
+                        if (characterReferenceUrl) {
+                            console.log(`[VideoQueue] Resolved character reference for ${charId}: ${characterReferenceUrl}`);
+                        }
+                    }
+                }
+            }
+        } catch (e) {
+            console.warn("[VideoQueue] Failed to parse character constraints:", e);
+        }
+
         const adapter = getVideoAdapter(selectedModel);
         const capabilities = adapter.getCapabilities(selectedModel);
 
-        const panelInput = toPanelInput(panel, selectedModel, episodeVideoConfig);
+        const panelInput = {
+            ...toPanelInput(panel, selectedModel, episodeVideoConfig),
+            characterReferenceUrl,
+        };
         const isTransitionEnabled = ['fade', 'dissolve', 'wipe'].includes(panel.transitionType || 'cut');
 
         const nextPanel = await prisma.panel.findFirst({

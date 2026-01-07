@@ -52,6 +52,8 @@ export interface VideoInputs {
     positivePrompt: string;
     /** Negative prompt to avoid unwanted elements */
     negativePrompt?: string;
+    /** Character reference image URL for consistency */
+    characterReferenceUrl?: string;
 }
 
 /**
