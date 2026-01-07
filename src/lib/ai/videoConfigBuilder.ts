@@ -4,7 +4,7 @@
  */
 
 import type { SoundDesignSpec, SoundEffectTrigger, VoiceConfig } from "@/types/episode";
-import { isValidBGMMood, SOUND_EFFECT_TYPES, type BGMMood, type SoundEffectType } from "@/lib/soundDesign";
+import { isValidBGMMood, SOUND_EFFECT_TYPES, type BGMMood, type SoundEffectType } from "@/lib/audio/soundDesign";
 import { parseAIResponse, isValidEnum, clamp } from "./aiResponseParser";
 
 // Valid enum values

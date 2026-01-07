@@ -4,7 +4,7 @@
  */
 
 import { NextResponse } from "next/server";
-import { recommendVoices, VoiceRecommendParams, VoiceRecommendation, VoiceRecommendResult } from "@/lib/voiceRecommender";
+import { recommendVoices, VoiceRecommendParams, VoiceRecommendation, VoiceRecommendResult } from "@/lib/voice/recommender";
 
 // Re-export types for API consumers
 export type { VoiceRecommendParams as VoiceRecommendRequest, VoiceRecommendation, VoiceRecommendResult as VoiceRecommendResponse };

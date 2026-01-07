@@ -22,7 +22,7 @@ export {
     getRhythmConfig,
     suggestRhythmFromEmotion,
     getRhythmDisplayInfo,
-} from "../rhythmConfig";
+} from "./rhythm";
 
 // Camera configuration (PRD 6.2 - 构图信息)
 export {
@@ -39,7 +39,7 @@ export {
     buildCameraPromptDescription,
     suggestCameraAngle,
     getCameraDisplayInfo,
-} from "../cameraConfig";
+} from "./camera";
 
 // Timeline configuration (PRD 6.2 - 时间轴控制)
 export {
@@ -53,7 +53,7 @@ export {
     validateSubtitleTiming,
     formatTime,
     parseTime,
-} from "../timelineConfig";
+} from "./timeline";
 
 // Consistency profiles
 export {
@@ -62,7 +62,7 @@ export {
     ACTION_COMIC_PROFILE,
     PROFILES,
     getConsistencyProfile,
-} from "../consistencyProfiles";
+} from "../style/consistencyProfiles";
 
 // Comic mode configuration
 export {
@@ -70,4 +70,4 @@ export {
     type ComicMode,
     detectComicMode,
     type ComicModeDetectionResult,
-} from "../comicModeDetector";
+} from "../style/comicModeDetector";

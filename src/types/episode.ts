@@ -1,5 +1,5 @@
 import { EpisodeStatus, PanelStatus } from "@prisma/client";
-import type { RepresentationType } from "@/lib/styleProfiles";
+import type { RepresentationType } from "@/lib/style/profiles";
 import type { AudioDirectorPlan } from "@/types/audioDirectorPlan";
 
 // BGM Track Specification

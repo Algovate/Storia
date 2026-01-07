@@ -8,7 +8,7 @@ import {
     loadImageAsBase64,
     type CharacterWithRef,
     type PanelWithScene,
-} from "@/lib/panelGeneration";
+} from "@/lib/panels/generation";
 import { emitBatchProgress } from "@/lib/socket";
 
 const generatePanelSchema = z.object({

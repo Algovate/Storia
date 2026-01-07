@@ -1,7 +1,7 @@
 import prisma from "@/lib/db";
 import { AsyncTask, AsyncTaskStatus } from "@prisma/client";
-import { analyzeActionSemantic } from "@/lib/actionPlanner";
-import { isActionComicStyle, type RepresentationType } from "@/lib/styleProfiles";
+import { analyzeActionSemantic } from "@/lib/story/actionPlanner";
+import { isActionComicStyle, type RepresentationType } from "@/lib/style/profiles";
 import { emitTaskComplete } from "@/lib/socket";
 import { claimAsyncTask } from "@/lib/taskHandlers/taskClaim";
 

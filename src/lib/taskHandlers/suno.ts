@@ -1,7 +1,7 @@
 import prisma from "@/lib/db";
 import { emitTaskUpdate, emitTaskComplete } from "@/lib/socket";
 import { SunoAdapter } from "@/lib/musicAdapters/sunoAdapter";
-import { parseSoundDesignSpec, serializeSoundDesignSpec } from "@/lib/soundDesign";
+import { parseSoundDesignSpec, serializeSoundDesignSpec } from "@/lib/audio/soundDesign";
 import { AsyncTaskType } from "@prisma/client";
 import { SoundEffectTrigger } from "@/types/episode";
 import path from "path";

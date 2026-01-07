@@ -2,9 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/db";
 import { EpisodeBGMConfig } from "@/types/episode";
 import { SunoAdapter } from "@/lib/musicAdapters/sunoAdapter";
-import { buildBGMPrompt } from "@/lib/sunoPromptBuilder";
-import { extractEpisodeAudioStyle } from "@/lib/sunoPromptBuilder";
-import { getBPMRangeForMood } from "@/lib/soundDesign";
+import { buildBGMPrompt } from "@/lib/audio/sunoPromptBuilder";
+import { extractEpisodeAudioStyle } from "@/lib/audio/sunoPromptBuilder";
+import { getBPMRangeForMood } from "@/lib/audio/soundDesign";
 import { AsyncTaskType } from "@prisma/client";
 import { emitTaskUpdate } from "@/lib/socket";
 

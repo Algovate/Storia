@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { useToast } from "@/components/ui";
 import type { Episode, VoiceConfig, Series } from "@/types/episode";
-import type { RepresentationType } from "@/lib/styleProfiles";
+import type { RepresentationType } from "@/lib/style/profiles";
 
 export interface SettingsFormState {
     aspectRatio: string;

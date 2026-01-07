@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 import { useState, useRef } from "react";
 import type { Panel } from "@/types/episode";
-import { willTriggerChainGeneration, getChainGenerationTooltip } from "@/lib/videoModelCapabilities";
+import { willTriggerChainGeneration, getChainGenerationTooltip } from "@/lib/video/modelCapabilities";
 
 interface PanelPreviewCardProps {
     // Panel data

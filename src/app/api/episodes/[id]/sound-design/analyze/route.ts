@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import prisma from "@/lib/db";
 import { getEpisodeId, handleApiError, successResponse, badRequestResponse } from "@/lib/apiUtils";
 import { AsyncTaskType } from "@prisma/client";
-import { analyzePanelsSynchronously } from "@/lib/soundDesignAnalysis";
+import { analyzePanelsSynchronously } from "@/lib/audio/soundDesignAnalysis";
 import { z } from "zod";
 
 const analyzeSchema = z.object({

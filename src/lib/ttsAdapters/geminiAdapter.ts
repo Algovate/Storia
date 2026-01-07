@@ -13,11 +13,11 @@ import { Readable } from "stream";
 import { GenerateContentConfig } from "@google/genai";
 import { genAI, MODEL_CONFIG } from "../geminiConfig";
 import type { TTSAdapter, TTSRequest, TTSResult, TTSVoice } from "./types";
-import { VOICES, DEFAULT_VOICE, VOICE_MAPPING } from "../voiceConstants";
-import { isValidVoiceId } from "../voiceRecommendation";
-import { buildTTSPrompt } from "../ttsPromptBuilder";
+import { VOICES, DEFAULT_VOICE, VOICE_MAPPING } from "../voice/constants";
+import { isValidVoiceId } from "../voice/recommendation";
+import { buildTTSPrompt } from "../tts/promptBuilder";
 import type { VoiceConfig } from "@/types/episode";
-import { sanitizeTextForTTS } from "../ttsUtils";
+import { sanitizeTextForTTS } from "../tts/utils";
 
 // Set ffmpeg path
 ffmpeg.setFfmpegPath(ffmpegInstaller.path);

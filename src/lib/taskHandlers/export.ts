@@ -10,7 +10,7 @@ import {
     cleanupOldExports,
     sanitizeEpisodeName,
     generateWebtoonHtml,
-} from "@/lib/exportUtils";
+} from "@/lib/export/utils";
 import { emitTaskUpdate, emitTaskComplete } from "@/lib/socket";
 import type { PanelData } from "@/types/episode";
 import { claimAsyncTask } from "@/lib/taskHandlers/taskClaim";

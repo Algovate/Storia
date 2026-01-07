@@ -3,7 +3,7 @@
  */
 
 import { analyzeImageForVideoAndAudioParams } from "@/lib/ai/visualParameterAnalysis";
-import { analyzeDialogueForVoiceParams } from "@/lib/voiceParameterRecommendation";
+import { analyzeDialogueForVoiceParams } from "@/lib/voice/parameterRecommendation";
 import type { Character } from "@/types/episode";
 import type { PanelAnalysisInput, PanelAnalysisResult } from "./types";
 import { getAnalysisConfig } from "@/lib/config/server";

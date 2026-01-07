@@ -1,6 +1,6 @@
 import prisma from "@/lib/db";
 import { AsyncTaskStatus } from "@prisma/client";
-import { applyAudioDirectorPlanToPanels } from "@/lib/audioDirectorPlan";
+import { applyAudioDirectorPlanToPanels } from "@/lib/audio/directorPlan";
 import { claimAsyncTask } from "@/lib/taskHandlers/taskClaim";
 import type { SoundDesignSpec } from "@/types/episode";
 import type { AudioDirectorPlan } from "@/types/audioDirectorPlan";

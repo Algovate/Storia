@@ -4,16 +4,16 @@ import { emitTaskUpdate, emitTaskComplete } from "@/lib/socket";
 import { type VideoDirectorConfig } from "@/lib/ai/configBuilder";
 import { loadPanelDataForAnalysis, performBatchAnalysis } from "@/app/api/episodes/[id]/video/analyze/aiAnalysis";
 import { claimAsyncTask } from "@/lib/taskHandlers/taskClaim";
-import { buildDurationBudget } from "@/lib/videoDurationBudget";
+import { buildDurationBudget } from "@/lib/video/durationBudget";
 import { getAnalysisConfig } from "@/lib/config/server";
 import {
     applyAudioDirectorPlanToPanels,
     generateAudioDirectorPlan,
     type AudioDirectorInputPanel,
-} from "@/lib/audioDirectorPlan";
+} from "@/lib/audio/directorPlan";
 import type { AudioDirectorPlan } from "@/types/audioDirectorPlan";
 import type { SoundDesignSpec } from "@/types/episode";
-import { generateBatchFromEpisode } from "@/lib/sunoSoundDesignGenerator";
+import { generateBatchFromEpisode } from "@/lib/audio/sunoSoundDesignGenerator";
 
 interface AnalysisTaskMetadata {
     target: string;

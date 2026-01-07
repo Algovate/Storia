@@ -13,7 +13,7 @@ import {
     X
 } from "lucide-react";
 import { useEpisodeBGM } from "@/hooks/useEpisodeBGM";
-import { BGM_MOODS } from "@/lib/soundDesign";
+import { BGM_MOODS } from "@/lib/audio/soundDesign";
 import { BGMMoodSelector } from "./BGMMoodSelector";
 import { BGMPlayer } from "./BGMPlayer";
 import { Switch } from "@/components/ui/switch";

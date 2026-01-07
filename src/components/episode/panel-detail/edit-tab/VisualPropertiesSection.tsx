@@ -2,8 +2,8 @@
 
 import { cn } from "@/lib/utils";
 import { CAMERA_TYPES, EMOTIONS } from "@/lib/constants";
-import { RHYTHM_TAGS } from "@/lib/rhythmConfig";
-import { CAMERA_ANGLES } from "@/lib/cameraConfig";
+import { RHYTHM_TAGS } from "@/lib/config/rhythm";
+import { CAMERA_ANGLES } from "@/lib/config/camera";
 import type { Panel } from "@/types/episode";
 
 interface VisualPropertiesSectionProps {

@@ -2,9 +2,9 @@
 import prisma from "@/lib/db";
 import { AsyncTask } from "@prisma/client";
 import { generateSceneImage, saveImageToFile, generateThumbnail, generateEndFrameImage } from "@/lib/gemini";
-import { loadImageAsBase64 } from "@/lib/panelGeneration";
+import { loadImageAsBase64 } from "@/lib/panels/generation";
 import { claimAsyncTask } from "@/lib/taskHandlers/taskClaim";
-import { getStyleContext } from "@/lib/styleComposer";
+import { getStyleContext } from "@/lib/style/composer";
 
 /**
  * Handle execution of queued image generation tasks
@@ -226,7 +226,7 @@ async function processCharacterRefTask(task: AsyncTask, metadata: ImageTaskMetad
     // Load style reference if available
     let styleReferenceImageData: string | undefined;
     if (styleReferenceImageUrl) {
-        const { loadPublicImageAsBase64 } = await import("@/lib/imageOperations");
+        const { loadPublicImageAsBase64 } = await import("@/lib/image/operations");
         styleReferenceImageData = await loadPublicImageAsBase64(styleReferenceImageUrl as string);
     }
 

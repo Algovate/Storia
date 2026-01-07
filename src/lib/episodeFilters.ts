@@ -5,7 +5,7 @@
 
 import type { Episode } from "@/types/episode";
 import type { EpisodeStatus } from "@prisma/client";
-import type { RepresentationType } from "@/lib/styleProfiles";
+import type { RepresentationType } from "@/lib/style/profiles";
 import { EPISODE_STATUS_CONFIG } from "./constants";
 
 export type SortOption =

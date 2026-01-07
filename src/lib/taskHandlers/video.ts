@@ -5,12 +5,12 @@ import "@/lib/videoAdapters/volcengineAdapter";
 import "@/lib/videoAdapters/sora2Adapter";
 import "@/lib/videoAdapters/gptproto";
 import { emitTaskUpdate, emitTaskComplete, emitPanelUpdate } from "@/lib/socket";
-import { downloadEpisodeVideo } from "@/lib/exportUtils";
-import { mixVideoForPanel } from "@/lib/videoMixing";
+import { downloadEpisodeVideo } from "@/lib/export/utils";
+import { mixVideoForPanel } from "@/lib/video/mixing";
 import { getVideoDuration } from "@/lib/video";
 import { extractFrame, stitchVideos } from "@/lib/video";
 import path from "path";
-import { generateShotSpecFromPanel } from "@/lib/motionPlanner";
+import { generateShotSpecFromPanel } from "@/lib/story/motionPlanner";
 import { parseBatchMetadata, updateBatchProgress as updateBatchProgressUtil } from "./batchUtils";
 
 // Time to wait for file system/server to sync new files before next chain segment

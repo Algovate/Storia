@@ -5,7 +5,7 @@ import {
 } from "../geminiConfig";
 import { HarmCategory, HarmBlockThreshold } from "@google/genai";
 import { sanitizeContent } from "./contentSanitizer";
-import { getRepresentationTypeLabel, type RepresentationType } from "@/lib/styleProfiles";
+import { getRepresentationTypeLabel, type RepresentationType } from "@/lib/style/profiles";
 
 type NarrationPreference = "auto" | "low" | "none";
 
@@ -260,7 +260,7 @@ function buildPanelCountGuidance(targetDuration: number): string {
 
 
 
-import { buildEnhancedPrompt } from "@/lib/storyTemplates";
+import { buildEnhancedPrompt } from "@/lib/story/templates";
 
 export interface SeriesTemplateConstraints {
   structure?: string | null; // JSON string of scene structure

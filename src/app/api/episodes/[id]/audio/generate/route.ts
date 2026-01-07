@@ -1,9 +1,8 @@
 import { NextRequest } from "next/server";
 import prisma from "@/lib/db";
-import { getEpisodeId, handleApiError, successResponse, notFoundResponse, badRequestResponse } from "@/lib/apiUtils";
-import { validateSpeakableText } from "@/lib/ttsUtils";
+import { getEpisodeId, handleApiError, successResponse, notFoundResponse } from "@/lib/apiUtils";
+import { validateSpeakableText } from "@/lib/tts/utils";
 import { type TTSEngine } from "@/lib/ttsAdapters";
-import { generatePanelSpeech } from "@/lib/audioGeneration";
 import { z } from "zod";
 
 const generateAudioSchema = z.object({

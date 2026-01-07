@@ -1,6 +1,6 @@
 import { Badge } from "@/components/ui";
 import { BarChart3, RefreshCw, Target, Clock } from "lucide-react";
-import { formatTime } from "@/lib/timelineConfig";
+import { formatTime } from "@/lib/config/timeline";
 
 interface ConfigSummaryBarProps {
     totalCount: number;

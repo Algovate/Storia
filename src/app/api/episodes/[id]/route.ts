@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import prisma from "@/lib/db";
 import { z } from "zod";
-import { deletePublicFile } from "@/lib/imageOperations";
+import { deletePublicFile } from "@/lib/image/operations";
 import {
     getEpisodeId,
     handleApiError,
@@ -10,7 +10,7 @@ import {
     noContentResponse,
     errorResponse,
 } from "@/lib/apiUtils";
-import { transformCharacters } from "@/lib/characterUtils";
+import { transformCharacters } from "@/lib/characters/utils";
 
 // VoiceConfig schema for narrator voice configuration
 const voiceConfigSchema = z.object({

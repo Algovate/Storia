@@ -21,7 +21,7 @@ export {
 } from "./geminiConfig";
 
 // Re-export image operations
-export { saveImageToFile, generateThumbnail } from "./imageOperations";
+export { saveImageToFile, generateThumbnail } from "./image/operations";
 
 // Re-export Feature Modules
 export * from "./ai/storyEngine";

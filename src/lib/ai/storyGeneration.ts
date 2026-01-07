@@ -82,7 +82,7 @@ ${storyText}
 // Story Generation & Improvement
 // ============================================================================
 
-import { buildEnhancedPrompt } from "@/lib/storyTemplates";
+import { buildEnhancedPrompt } from "@/lib/story/templates";
 
 export interface StoryGenerationOptions {
     genre?: string;

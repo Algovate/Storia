@@ -1,9 +1,9 @@
 import prisma from "@/lib/db";
 import { AsyncTaskStatus, AsyncTaskType, Panel } from "@prisma/client";
 import { emitTaskUpdate } from "@/lib/socket";
-import { generateShotSpecFromPanel } from "@/lib/motionPlanner";
+import { generateShotSpecFromPanel } from "@/lib/story/motionPlanner";
 import { getVideoAdapter, updateSpecStatus } from "@/lib/videoAdapters";
-import { mixVideoForPanel } from "@/lib/videoMixing";
+import { mixVideoForPanel } from "@/lib/video/mixing";
 import { getVideoDuration } from "@/lib/video";
 import { VideoShotSpec } from "@/types/shotSpec";
 import { GenerationResult } from "@/lib/videoAdapters";

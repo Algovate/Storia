@@ -5,7 +5,7 @@ import { Input, Label, Button } from "@/components/ui";
 import { Music, Loader2, Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { BGMPlan } from "@/types/episode";
-import { getBPMRangeForMood } from "@/lib/soundDesign";
+import { getBPMRangeForMood } from "@/lib/audio/soundDesign";
 import { BGM_LIBRARY } from "@/lib/musicLibrary";
 import { useSunoGeneration } from "@/hooks/useSunoGeneration";
 import { BGMMoodSelector } from "./bgm/BGMMoodSelector";

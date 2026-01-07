@@ -7,7 +7,7 @@ import type { TTSAdapter, TTSEngine, TTSVoice } from "./types";
 import { VolcengineAdapter, isVolcengineConfigured } from "./volcengineAdapter";
 import { GeminiAdapter, isGeminiConfigured } from "./geminiAdapter";
 import { VOLCENGINE_VOICES, DEFAULT_VOLCENGINE_VOICE } from "./volcengineVoices";
-import { VOICES as GEMINI_VOICES, DEFAULT_VOICE as DEFAULT_GEMINI_VOICE } from "../voiceConstants";
+import { VOICES as GEMINI_VOICES, DEFAULT_VOICE as DEFAULT_GEMINI_VOICE } from "../voice/constants";
 
 // Adapter instances (cached)
 let volcengineAdapter: VolcengineAdapter | null = null;

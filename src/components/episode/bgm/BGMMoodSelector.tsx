@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/utils";
-import { BGM_MOODS } from "@/lib/soundDesign";
+import { BGM_MOODS } from "@/lib/audio/soundDesign";
 import { Label } from "@/components/ui";
 
 interface BGMMoodSelectorProps {

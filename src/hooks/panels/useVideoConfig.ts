@@ -1,6 +1,6 @@
 import { useState, useCallback, useRef, useEffect } from "react";
 import type { Panel, SoundDesignSpec, EpisodeVideoGenerationConfig, Episode } from "@/types/episode";
-import { parseSoundDesignSpec, serializeSoundDesignSpec, getBgmMoodFromPanel, getBPMRangeForMood } from "@/lib/soundDesign";
+import { parseSoundDesignSpec, serializeSoundDesignSpec, getBgmMoodFromPanel, getBPMRangeForMood } from "@/lib/audio/soundDesign";
 import type { VideoDirectorConfig } from "@/components/episode/SmartVideoConfigDialog";
 import { useAsyncTaskWaiter } from "@/hooks/useAsyncTaskWaiter";
 

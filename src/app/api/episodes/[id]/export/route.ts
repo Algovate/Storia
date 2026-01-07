@@ -7,7 +7,7 @@ import {
   stitchVideo,
   cleanupOldExports,
   sanitizeEpisodeName,
-} from "@/lib/exportUtils";
+} from "@/lib/export/utils";
 import { type PanelData } from "@/types/episode";
 import {
   getEpisodeId,

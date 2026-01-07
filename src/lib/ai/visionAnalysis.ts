@@ -3,7 +3,7 @@ import {
     MODEL_CONFIG,
     buildContentArray
 } from "../geminiConfig";
-import { calculateColorSimilarity } from "../imageAnalysis";
+import { calculateColorSimilarity } from "../image/analysis";
 
 // ============================================================================
 // Error Handling Utilities (Duplicated or Shared? Let's keep local if small)

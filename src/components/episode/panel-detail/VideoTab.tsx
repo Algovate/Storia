@@ -1,6 +1,6 @@
 import { Separator, Switch } from "@/components/ui";
 import type { Panel } from "@/types/episode";
-import { getMaxDuration } from "@/lib/videoModelCapabilities";
+import { getMaxDuration } from "@/lib/video/modelCapabilities";
 
 // Import sub-components
 import { DurationSlider } from "./DurationSlider";

@@ -1,7 +1,7 @@
 import { useState, useCallback, useRef, useEffect } from "react";
 import type { Panel, Episode } from "@/types/episode";
 import type { TaskUpdatePayload } from "@/types/socket";
-import { isSpeakableText } from "@/lib/ttsUtils";
+import { isSpeakableText } from "@/lib/tts/utils";
 import { useAsyncTaskWaiter } from "@/hooks/useAsyncTaskWaiter";
 
 interface VideoConfig {

@@ -3,7 +3,7 @@ import {
     IMAGE_GENERATION_CONFIG,
     ImageGenerationResult,
 } from "../geminiConfig";
-import { composeStylePrompt, type StyleContext } from "@/lib/styleComposer";
+import { composeStylePrompt, type StyleContext } from "@/lib/style/composer";
 import { getImageAdapter, type ImageAdapter } from "@/lib/imageAdapters";
 
 

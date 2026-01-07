@@ -1,6 +1,6 @@
 import { Wand2 } from "lucide-react";
 import { ChipSelector, Separator } from "@/components/ui";
-import { REPRESENTATION_TYPES, STYLE_PRESET_CATALOG, type RepresentationType } from "@/lib/styleProfiles";
+import { REPRESENTATION_TYPES, STYLE_PRESET_CATALOG, type RepresentationType } from "@/lib/style/profiles";
 
 interface SeriesStyleSettingsProps {
     formState: {

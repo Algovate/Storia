@@ -2,7 +2,7 @@
 
 import { CompactSelect, SwitchRow, ChipSelector, Separator, LockedBadge } from "@/components/ui";
 import { Wand2, ShieldCheck, ShieldOff } from "lucide-react";
-import { REPRESENTATION_TYPES, STYLE_PRESET_CATALOG, type RepresentationType } from "@/lib/styleProfiles";
+import { REPRESENTATION_TYPES, STYLE_PRESET_CATALOG, type RepresentationType } from "@/lib/style/profiles";
 import { IMAGE_GEN_MODELS } from "@/lib/constants";
 
 import { SettingsFormState } from "@/hooks/useEpisodeSettings";

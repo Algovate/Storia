@@ -1,6 +1,6 @@
 import { useState, useCallback, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import type { RepresentationType } from "@/lib/styleProfiles";
+import type { RepresentationType } from "@/lib/style/profiles";
 
 interface Series {
     id: string;

@@ -1,0 +1,625 @@
+import prisma from "@/lib/db";
+import { generatePanelImage, saveImageToFile, calculateImageSimilarity, generateThumbnail, type SimilarityResult, type CharacterReferenceInput, type HighFidelityOptions } from "@/lib/gemini";
+import { loadPublicImageAsBase64 } from "@/lib/image/operations";
+import { analyzeActionSemantic } from "@/lib/story/actionPlanner";
+import { FXConfig, FXType } from "@/lib/style/comicFxEngine";
+import { type ConsistencyProfile } from "@/lib/style/consistencyProfiles";
+import { AI_CONFIG } from "@/lib/geminiConfig";
+import { type StyleContext, shouldAnalyzeAction } from "@/lib/style/composer";
+import type { Character, ReferenceImage, Panel, Scene } from "@prisma/client";
+import { updateEpisodeStatusFromPanels } from "@/lib/panels/utils";
+
+// Types
+export type CharacterWithRef = Character & { referenceImage: ReferenceImage | null };
+
+// Scene reference image type (matches Prisma SceneReferenceImage model)
+interface SceneRefImage {
+    id: string;
+    sceneId: string;
+    imageUrl: string;
+    thumbnailUrl: string | null;
+    imageData: Uint8Array | null;
+    isConfirmed: boolean;
+    createdAt: Date;
+}
+
+export type PanelWithScene = Panel & {
+    scene: (Scene & { referenceImage: SceneRefImage | null }) | null;
+};
+
+export interface PanelGenerationResult {
+    panelId: string;
+    imageUrl: string | null;
+    attempts: number;
+    similarityScore: number;
+    status: string;
+    errorMessage?: string;
+}
+
+export interface ConsistencyCheckResult {
+    passed: boolean;
+    characterPass: boolean;
+    colorPass: boolean;
+    continuityPass: boolean;
+    rejectionReason: string | null;
+    needsManualReview: boolean;
+    successInfo: string | null;
+    similarityResult: SimilarityResult;
+    continuitySimilarityResult: SimilarityResult | null;
+}
+
+type CharacterConstraints = {
+    includeOnly?: string[];
+    exclude?: string[];
+};
+
+type PromptConstraints = {
+    positive?: string[];
+    negative?: string[];
+};
+
+function parseJsonObject<T>(raw: string | null | undefined): T | null {
+    if (!raw) return null;
+    try {
+        return JSON.parse(raw) as T;
+    } catch {
+        return null;
+    }
+}
+
+function parseStringArray(raw: string | null | undefined): string[] {
+    if (!raw) return [];
+    try {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+            return parsed.map((item) => String(item).trim()).filter(Boolean);
+        }
+    } catch {
+        // Fall back to loose parsing below.
+    }
+    return raw
+        .split(/[\n,]/)
+        .map((item) => item.trim())
+        .filter(Boolean);
+}
+
+// Use environment variable configuration for max retries
+const MAX_RETRIES = AI_CONFIG.panelGenerationMaxRetries;
+
+// Helper to load image as base64 from URL
+export async function loadImageAsBase64(imageUrl: string): Promise<string | undefined> {
+    return loadPublicImageAsBase64(imageUrl);
+}
+
+// Helper function to derive FX configuration from action semantic
+export function deriveFXFromSemantic(actionSemantic: { fx_profile: string; intensity: string }): FXConfig[] {
+    const fxConfigs: FXConfig[] = [];
+
+    const fxProfileMap: Record<string, FXType> = {
+        "impact_heavy": "impact_burst",
+        "speed_light": "speed_lines",
+        "explosion_large": "explosion",
+        "energy_glow": "energy_glow",
+    };
+
+    const fxType = fxProfileMap[actionSemantic.fx_profile] || "impact_burst";
+
+    const strengthMap: Record<string, number> = {
+        "low": 0.4,
+        "medium": 0.7,
+        "high": 1.0,
+    };
+    const strength = strengthMap[actionSemantic.intensity] || 0.7;
+
+    fxConfigs.push({ type: fxType, strength });
+
+    if (actionSemantic.intensity === "high" && fxType !== "speed_lines") {
+        fxConfigs.push({
+            type: "speed_lines",
+            strength: 0.5,
+            direction: "forward",
+        });
+    }
+
+    return fxConfigs;
+}
+
+// Check consistency between reference/previous panel and generated image
+export async function checkConsistency(
+    referenceImageData: string,
+    generatedImageData: string,
+    previousPanelData: string | undefined,
+    panelOrder: number,
+    consistencyProfile: ConsistencyProfile,
+    panelId: string,
+    attempt: number
+): Promise<ConsistencyCheckResult> {
+    let referenceSimilarityResult: SimilarityResult;
+    let continuitySimilarityResult: SimilarityResult | null = null;
+    let needsManualReview = false;
+
+    // Check 1: Reference image similarity
+    try {
+        console.log(`[panels/generate] Calculating reference similarity for panel ${panelId}, attempt ${attempt}`);
+        referenceSimilarityResult = await calculateImageSimilarity(referenceImageData, generatedImageData);
+        console.log(`[panels/generate] Reference similarity: vision=${referenceSimilarityResult.vision.toFixed(3)}, color=${referenceSimilarityResult.color.toFixed(3)}`);
+    } catch (error) {
+        console.error(`[panels/generate] Reference similarity calculation failed:`, error);
+        referenceSimilarityResult = { vision: 0.0, color: 0.0, combined: 0.0 };
+    }
+
+    // Check 2: Continuity with previous panel
+    if (previousPanelData && panelOrder > 0) {
+        try {
+            console.log(`[panels/generate] Calculating continuity similarity for panel ${panelId}, attempt ${attempt}`);
+            continuitySimilarityResult = await calculateImageSimilarity(previousPanelData, generatedImageData);
+            console.log(`[panels/generate] Continuity similarity: vision=${continuitySimilarityResult.vision.toFixed(3)}, color=${continuitySimilarityResult.color.toFixed(3)}`);
+        } catch (error) {
+            console.error(`[panels/generate] Continuity similarity calculation failed:`, error);
+            continuitySimilarityResult = { vision: 0.0, color: 0.0, combined: 0.0 };
+        }
+    }
+
+    // Check for quota exceeded
+    const referenceVisionQuotaExceeded = referenceSimilarityResult.visionError?.type === "quota_exceeded";
+    const continuityVisionQuotaExceeded = continuitySimilarityResult?.visionError?.type === "quota_exceeded";
+
+    // Thresholds
+    const characterThreshold = consistencyProfile.character_similarity_threshold;
+    const colorThreshold = consistencyProfile.color_similarity_threshold;
+
+    // Evaluate reference check
+    let characterPass: boolean;
+    let colorPass: boolean;
+
+    if (referenceVisionQuotaExceeded) {
+        const relaxedColorThreshold = colorThreshold * 0.7;
+        colorPass = referenceSimilarityResult.color >= relaxedColorThreshold;
+        characterPass = true;
+        needsManualReview = true;
+        console.warn(`[panels/generate] Vision API quota exceeded, using color-only fallback`);
+    } else {
+        characterPass = referenceSimilarityResult.vision >= characterThreshold;
+        colorPass = referenceSimilarityResult.color >= colorThreshold;
+    }
+
+    // Evaluate continuity check
+    let continuityPass = true;
+    if (previousPanelData && panelOrder > 0 && continuitySimilarityResult) {
+        const continuityVisionThreshold = 0.7;
+        const continuityColorThreshold = 0.5;
+
+        if (continuityVisionQuotaExceeded) {
+            const relaxedThreshold = continuityColorThreshold * 0.7;
+            continuityPass = continuitySimilarityResult.color >= relaxedThreshold;
+            needsManualReview = true;
+        } else {
+            continuityPass =
+                continuitySimilarityResult.vision >= continuityVisionThreshold &&
+                continuitySimilarityResult.color >= continuityColorThreshold;
+        }
+    }
+
+    const passed = characterPass && colorPass && continuityPass;
+
+    // Build rejection reason if failed
+    let rejectionReason: string | null = null;
+    let successInfo: string | null = null;
+
+    if (passed) {
+        if (needsManualReview) {
+            successInfo = `一致性检测已通过（降级模式：仅颜色检查，建议人工审核） (Color: ${referenceSimilarityResult.color.toFixed(2)})`;
+        } else {
+            successInfo = `一致性检测已通过 (Vision: ${referenceSimilarityResult.vision.toFixed(2)}, Color: ${referenceSimilarityResult.color.toFixed(2)})`;
+        }
+    } else {
+        rejectionReason = buildRejectionReason(
+            characterPass, colorPass, continuityPass,
+            referenceSimilarityResult, continuitySimilarityResult,
+            characterThreshold, colorThreshold,
+            referenceVisionQuotaExceeded, continuityVisionQuotaExceeded
+        );
+    }
+
+    return {
+        passed,
+        characterPass,
+        colorPass,
+        continuityPass,
+        rejectionReason,
+        needsManualReview,
+        successInfo,
+        similarityResult: referenceSimilarityResult,
+        continuitySimilarityResult,
+    };
+}
+
+// Build detailed rejection reason message
+function buildRejectionReason(
+    characterPass: boolean,
+    colorPass: boolean,
+    continuityPass: boolean,
+    similarityResult: SimilarityResult,
+    continuitySimilarityResult: SimilarityResult | null,
+    characterThreshold: number,
+    colorThreshold: number,
+    referenceVisionQuotaExceeded: boolean,
+    continuityVisionQuotaExceeded: boolean
+): string {
+    const failures: string[] = [];
+
+    if (referenceVisionQuotaExceeded) {
+        failures.push(`Vision API 配额超限，使用降级模式（仅颜色检查）`);
+    }
+    if (continuityVisionQuotaExceeded) {
+        failures.push(`连续性检查 Vision API 配额超限，使用降级模式`);
+    }
+
+    if (!characterPass) {
+        if (referenceVisionQuotaExceeded) {
+            failures.push(`角色一致性检查跳过（Vision API 不可用）`);
+        } else {
+            failures.push(`角色一致性未达标 (当前: ${similarityResult.vision.toFixed(2)}, 阈值: ${characterThreshold})`);
+        }
+    }
+
+    if (!colorPass) {
+        const effectiveThreshold = referenceVisionQuotaExceeded ? (colorThreshold * 0.7) : colorThreshold;
+        failures.push(`色彩风格未达标 (当前: ${similarityResult.color.toFixed(2)}, 阈值: ${effectiveThreshold.toFixed(2)})`);
+    }
+
+    if (!continuityPass && continuitySimilarityResult) {
+        const continuityFailures: string[] = [];
+        const continuityVisionThreshold = 0.7;
+        const continuityColorThreshold = 0.5;
+
+        if (continuityVisionQuotaExceeded) {
+            continuityFailures.push(`连续性视觉检查跳过（Vision API 不可用）`);
+        } else if (continuitySimilarityResult.vision < continuityVisionThreshold) {
+            continuityFailures.push(`视觉连续性 (当前: ${continuitySimilarityResult.vision.toFixed(2)}, 阈值: ${continuityVisionThreshold})`);
+        }
+
+        const effectiveContinuityColorThreshold = continuityVisionQuotaExceeded
+            ? (continuityColorThreshold * 0.7)
+            : continuityColorThreshold;
+        if (continuitySimilarityResult.color < effectiveContinuityColorThreshold) {
+            continuityFailures.push(`色彩连续性 (当前: ${continuitySimilarityResult.color.toFixed(2)}, 阈值: ${effectiveContinuityColorThreshold.toFixed(2)})`);
+        }
+
+        if (continuityFailures.length > 0) {
+            failures.push(`与前一帧连续性不足: ${continuityFailures.join(", ")}`);
+        }
+    }
+
+    return failures.join("；");
+}
+
+// NOTE: Action Mode FX processing removed - all panels use single imageUrl
+
+// Generate thumbnail from an approved panel image
+export async function generateEpisodeThumbnail(
+    episodeId: string,
+    imageUrl: string
+): Promise<string | null> {
+    try {
+        // Simply generate thumbnail from the provided image
+        // The caller is responsible for checking if episode already has a thumbnail
+        const imageData = await loadImageAsBase64(imageUrl);
+        if (imageData) {
+            const thumbnailFilename = `episode_${episodeId}.png`;
+            return await generateThumbnail(
+                imageData,
+                thumbnailFilename,
+                "public/images",
+                400,
+                300
+            );
+        }
+    } catch (error) {
+        console.error("Failed to generate episode thumbnail:", error);
+    }
+    return null;
+}
+
+// Helper: Fetch global attempt offset
+async function fetchGlobalAttemptOffset(panelId: string): Promise<number> {
+    const lastHistory = await prisma.generationHistory.findFirst({
+        where: { panelId },
+        orderBy: { attemptNumber: "desc" },
+        select: { attemptNumber: true }
+    });
+    return lastHistory?.attemptNumber || 0;
+}
+
+// Process a single panel 
+export async function processSinglePanel(
+    panel: PanelWithScene,
+    episodeId: string,
+    styleContext: StyleContext,
+    consistencyProfile: ConsistencyProfile,
+    referenceImageData: string,
+    characterDescription: string,
+    aspectRatio: string,
+    previousPanelData: string | undefined,
+    allPanels: Panel[],
+    globalNegativePrompt?: string | null,
+    skipConsistencyCheck?: boolean,
+    allCharacterRefs?: CharacterReferenceInput[] | null,
+    highFidelityOptions?: HighFidelityOptions | null,
+    imageGenModel?: string
+): Promise<{ result: PanelGenerationResult; newPreviousPanelData: string | undefined }> {
+    console.log(`[panels/generate] Processing panel ${panel.id} (order: ${panel.order})`);
+
+    // Update status to GENERATING
+    await prisma.panel.update({
+        where: { id: panel.id },
+        data: { status: "GENERATING" },
+    });
+
+    // Get previous panel for continuity
+    const previousPanel = allPanels.find((p: Panel) => p.order === panel.order - 1);
+    if (previousPanel?.imageUrl && !previousPanelData) {
+        previousPanelData = await loadImageAsBase64(previousPanel.imageUrl);
+    }
+
+    // Analyze action semantic for Action Mode
+    let actionSemantic = null;
+    if (shouldAnalyzeAction(styleContext)) {
+        actionSemantic = await analyzeActionSemantic(panel.action, styleContext.stylePreset);
+        if (actionSemantic) {
+            await prisma.panel.update({
+                where: { id: panel.id },
+                data: { actionSemantic: JSON.stringify(actionSemantic) },
+            });
+        }
+    }
+
+    // Get scene reference
+    let sceneReferenceImageData: string | undefined;
+    if (panel.scene?.referenceImage?.imageUrl && panel.scene.referenceImage.isConfirmed) {
+        sceneReferenceImageData = await loadImageAsBase64(panel.scene.referenceImage.imageUrl);
+    }
+
+    const charactersOnScreen = parseStringArray(panel.charactersOnScreen);
+
+    // Parse and normalize CharacterConstraints
+    const characterConstraints = parseJsonObject<CharacterConstraints>(panel.characterConstraints);
+    if (characterConstraints) {
+        if (characterConstraints.includeOnly && !Array.isArray(characterConstraints.includeOnly)) {
+            characterConstraints.includeOnly = typeof characterConstraints.includeOnly === 'string' ? [characterConstraints.includeOnly] : [];
+        }
+        if (characterConstraints.exclude && !Array.isArray(characterConstraints.exclude)) {
+            characterConstraints.exclude = typeof characterConstraints.exclude === 'string' ? [characterConstraints.exclude] : [];
+        }
+    }
+
+    // Parse and normalize PromptConstraints
+    const promptConstraints = parseJsonObject<PromptConstraints>(panel.promptConstraints);
+    if (promptConstraints) {
+        if (promptConstraints.positive && !Array.isArray(promptConstraints.positive)) {
+            promptConstraints.positive = typeof promptConstraints.positive === 'string' ? [promptConstraints.positive] : [];
+        }
+        if (promptConstraints.negative && !Array.isArray(promptConstraints.negative)) {
+            promptConstraints.negative = typeof promptConstraints.negative === 'string' ? [promptConstraints.negative] : [];
+        }
+    }
+
+    let imageUrl: string | null = null;
+    let similarityScore = 0;
+    let attempts = 0;
+    let status = "PENDING";
+    let rejectionReason: string | null = null;
+    let successInfo: string | null = null;
+    let needsManualReview = false;
+
+    // Generate image behavior: Safe Retry setup
+    const originalStatus = panel.status;
+    const originalImageUrl = panel.imageUrl;
+    const hasValidOriginal = originalStatus === "APPROVED" && originalImageUrl && !originalImageUrl.includes("placeholder");
+
+    // Fetch previous maximum attempt number
+    const globalAttemptOffset = await fetchGlobalAttemptOffset(panel.id);
+
+    // Retry loop
+    while (attempts < MAX_RETRIES && status !== "APPROVED") {
+        attempts++;
+        const currentGlobalAttempt = globalAttemptOffset + attempts;
+
+        // Exponential backoff
+        if (attempts > 1) {
+            const delay = Math.min(2000 * Math.pow(2, attempts - 2), 30000);
+            console.log(`[panels/generate] Waiting ${delay}ms before retry ${attempts} (Global: ${currentGlobalAttempt})`);
+            await new Promise(resolve => setTimeout(resolve, delay));
+        }
+
+        try {
+            const usePreviousPanel = attempts < 3;
+
+            // Generate image
+            const result = await generatePanelImage(
+                panel.action,
+                panel.emotion,
+                panel.cameraType,
+                panel.cameraAngle,
+                panel.dialogue,
+                characterDescription,
+                referenceImageData,
+                sceneReferenceImageData,
+                previousPanelData,
+                actionSemantic,
+                styleContext,
+                attempts,
+                usePreviousPanel,
+                aspectRatio,
+                panel.narration,
+                globalNegativePrompt,
+                promptConstraints,
+                characterConstraints,
+                charactersOnScreen,
+                allCharacterRefs,
+                highFidelityOptions,
+                imageGenModel
+            );
+
+            // Save image
+            const filename = `panel_${panel.id}_${Date.now()}.png`;
+            imageUrl = await saveImageToFile(result.imageData, filename);
+
+            // Update to CHECKING
+            await prisma.panel.update({
+                where: { id: panel.id },
+                data: { status: "CHECKING" },
+            });
+
+            // Consistency check - skip if skipConsistencyCheck is enabled
+            if (skipConsistencyCheck) {
+                // Skip consistency check, immediately approve
+                console.log(`[panels/generate] Panel ${panel.id}: Skipping consistency check (user opted out)`);
+
+                // Record in history with a note that check was skipped
+                await prisma.generationHistory.create({
+                    data: {
+                        panelId: panel.id,
+                        attemptNumber: currentGlobalAttempt,
+                        imageUrl,
+                        similarityScore: 1.0, // Placeholder
+                        status: "SUCCESS",
+                        errorMessage: "一致性检测已跳过",
+                    },
+                });
+
+                status = "APPROVED";
+                rejectionReason = null;
+                successInfo = "✅ 一致性检测已跳过（用户选择）";
+            } else {
+                // Normal consistency check
+                const consistencyResult = await checkConsistency(
+                    referenceImageData,
+                    result.imageData,
+                    previousPanelData,
+                    panel.order,
+                    consistencyProfile,
+                    panel.id,
+                    attempts
+                );
+
+                similarityScore = consistencyResult.similarityResult.combined;
+                needsManualReview = consistencyResult.needsManualReview;
+
+                // Record in history
+                await prisma.generationHistory.create({
+                    data: {
+                        panelId: panel.id,
+                        attemptNumber: currentGlobalAttempt,
+                        imageUrl,
+                        similarityScore,
+                        status: consistencyResult.passed ? "SUCCESS" : "RETRY",
+                        errorMessage: consistencyResult.passed ? null : consistencyResult.rejectionReason,
+                    },
+                });
+
+                if (consistencyResult.passed) {
+                    status = "APPROVED";
+                    rejectionReason = null;
+                    successInfo = consistencyResult.successInfo;
+                } else {
+                    rejectionReason = consistencyResult.rejectionReason;
+                    console.warn(`[panels/generate] Panel ${panel.id}, attempt ${attempts} (Global: ${currentGlobalAttempt}): ${rejectionReason}`);
+
+                    if (consistencyResult.needsManualReview && attempts === MAX_RETRIES) {
+                        status = "APPROVED";
+                        needsManualReview = true;
+                        rejectionReason = `API 配额超限，已通过降级检查，建议人工审核：${rejectionReason}`;
+                    }
+                }
+            }
+        } catch (genError) {
+            const errorMessage = genError instanceof Error ? genError.message : "Unknown error";
+            console.error(`[panels/generate] Panel ${panel.id} generation attempt ${attempts} failed:`, errorMessage);
+
+            await prisma.generationHistory.create({
+                data: {
+                    panelId: panel.id,
+                    attemptNumber: globalAttemptOffset + attempts,
+                    status: "FAILED",
+                    errorMessage,
+                },
+            });
+
+            // If this was the last attempt and it failed with exception, Record it.
+            // Safe retry logic will kick in after the loop if needed.
+            if (attempts >= MAX_RETRIES) {
+                status = "FAILED";
+                await prisma.panel.update({
+                    where: { id: panel.id },
+                    data: { errorMessage: `生成失败（已重试 ${MAX_RETRIES} 次）: ${errorMessage}` },
+                });
+            }
+        }
+    }
+
+    // Final status check & Safe Retry Logic
+    if (status === "PENDING") {
+        status = "REJECTED";
+    }
+
+    // Consolidated Safe Retry: Restore if failed and had valid original
+    if ((status === "REJECTED" || status === "FAILED") && hasValidOriginal && originalImageUrl) {
+        console.log(`[panels/generate] Final status ${status} but restoring original valid image for panel ${panel.id}`);
+        imageUrl = originalImageUrl;
+        status = "APPROVED";
+
+        const failureNote = rejectionReason || "生成过程中断";
+        successInfo = `新生成尝试未通过 (${failureNote})，已保留原图片`;
+
+        rejectionReason = null;
+        needsManualReview = true;
+    }
+
+    const finalStatus = status === "APPROVED" ? "APPROVED" : (status === "FAILED" ? "FAILED" : "REJECTED");
+
+    // Construct final error message for UI
+    let uiErrorMessage: string | null = null;
+    if (finalStatus === "APPROVED") {
+        uiErrorMessage = successInfo || "一致性检测已通过";
+        if (needsManualReview) {
+            uiErrorMessage = `✅ ${uiErrorMessage} ⚠️ (Safe Retry)`;
+        }
+    } else if (finalStatus === "REJECTED") {
+        uiErrorMessage = rejectionReason || "未通过一致性检测";
+    } else {
+        uiErrorMessage = uiErrorMessage || panel.errorMessage || "生成出现未知错误";
+    }
+
+    // Update panel with final result
+    await prisma.panel.update({
+        where: { id: panel.id },
+        data: {
+            imageUrl,
+            status: finalStatus,
+            previousPanelId: previousPanel?.id,
+            errorMessage: uiErrorMessage,
+        },
+    });
+
+    // Update previous panel data for next iteration
+    let newPreviousPanelData: string | undefined;
+    if (imageUrl) {
+        newPreviousPanelData = await loadImageAsBase64(imageUrl);
+    }
+
+    return {
+        result: {
+            panelId: panel.id,
+            imageUrl,
+            attempts,
+            similarityScore,
+            status: finalStatus,
+            errorMessage: uiErrorMessage || undefined,
+        },
+        newPreviousPanelData,
+    };
+}
+
+// Update episode status
+export { updateEpisodeStatusFromPanels };

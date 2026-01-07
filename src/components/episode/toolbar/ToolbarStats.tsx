@@ -5,8 +5,8 @@ import { Badge, Separator, DropdownMenu, DropdownMenuTrigger, DropdownMenuConten
 import { RepresentationTypeBadge } from "@/components/episode";
 import { Clock, Image as ImageIcon, Mic, Volume2, Video, BarChart2 } from "lucide-react";
 import type { Episode, Panel } from "@/types/episode";
-import { getStylePreset } from "@/lib/styleProfiles";
-import { calculateEpisodeTimeline, formatTime, getTotalDuration } from "@/lib/timelineConfig";
+import { getStylePreset } from "@/lib/style/profiles";
+import { calculateEpisodeTimeline, formatTime, getTotalDuration } from "@/lib/config/timeline";
 
 export interface ToolbarStatsProps {
     episode: Episode | null;

@@ -4,7 +4,7 @@
  */
 
 import type { SoundDesignSpec, SoundEffectTrigger, BGMPlan, VoiceConfig } from "@/types/episode";
-import { isValidBGMMood, getBPMRangeForMood, type BGMMood } from "@/lib/soundDesign";
+import { isValidBGMMood, getBPMRangeForMood, type BGMMood } from "@/lib/audio/soundDesign";
 import type { VisualVideoParams, VisualAudioParams } from "./visualParameterAnalysis";
 import type { PanelEnrichment } from "./panelEnricher";
 import {

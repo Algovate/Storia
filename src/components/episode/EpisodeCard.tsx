@@ -4,7 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import type { Episode } from "@/types/episode";
-import type { RepresentationType } from "@/lib/styleProfiles";
+import type { RepresentationType } from "@/lib/style/profiles";
 import { Card, CardHeader, CardTitle, CardDescription, CardFooter, RelativeTime } from "@/components/ui";
 import { EpisodeStatusBadge } from "./EpisodeStatusBadge";
 import { RepresentationTypeBadge } from "./ComicModeBadge";

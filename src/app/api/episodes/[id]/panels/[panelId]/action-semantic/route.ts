@@ -9,7 +9,7 @@ import {
     badRequestResponse,
 } from "@/lib/apiUtils";
 import { AsyncTaskType } from "@prisma/client";
-import { isActionComicStyle } from "@/lib/styleProfiles";
+import { isActionComicStyle } from "@/lib/style/profiles";
 
 const updateActionSemanticSchema = z.object({
     action: z.string().optional(),

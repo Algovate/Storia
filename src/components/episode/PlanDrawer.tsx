@@ -7,8 +7,8 @@ import type { Episode, Panel } from "@/types/episode";
 import type { AudioDirectorPlan } from "@/types/audioDirectorPlan";
 import type { AsyncTask } from "@/types/task";
 import type { AudioSegmentStrategy } from "@/hooks/panels/useVideoConfig";
-import { formatTime } from "@/lib/timelineConfig";
-import { parseSoundDesignSpec } from "@/lib/soundDesign";
+import { formatTime } from "@/lib/config/timeline";
+import { parseSoundDesignSpec } from "@/lib/audio/soundDesign";
 import { BGMPlayer } from "@/components/episode/bgm/BGMPlayer";
 
 function isGeneratedTrackId(trackId: string) {

@@ -1,7 +1,7 @@
 import { useState, useMemo, useCallback } from "react";
 import type { Panel, SoundDesignSpec } from "@/types/episode";
 import type { AudioDirectorPlan, AudioDirectorSegment } from "@/types/audioDirectorPlan";
-import { getBgmMoodFromPanel } from "@/lib/soundDesign";
+import { getBgmMoodFromPanel } from "@/lib/audio/soundDesign";
 import { useToast } from "@/components/ui";
 
 export interface VideoDirectorConfig {

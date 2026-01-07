@@ -1,10 +1,10 @@
 import { NextRequest } from "next/server";
 import prisma from "@/lib/db";
-import { transformCharacter } from "@/lib/characterUtils";
+import { transformCharacter } from "@/lib/characters/utils";
 import { handleApiError, successResponse, getRouteParams, notFoundResponse } from "@/lib/apiUtils";
 import { analyzeCharacter } from "@/lib/gemini";
-import { recommendVoicesBatch, VoiceRecommendParams } from "@/lib/voiceRecommender";
-import { voiceIdToVoiceConfig } from "@/lib/characterUtils";
+import { recommendVoicesBatch, VoiceRecommendParams } from "@/lib/voice/recommender";
+import { voiceIdToVoiceConfig } from "@/lib/characters/utils";
 
 // POST /api/episodes/[id]/characters - Create a new character with AI extraction
 export async function POST(

@@ -4,7 +4,7 @@ import { getEpisodeId, handleApiError, successResponse, notFoundResponse } from 
 import { loadPanelDataForAnalysis } from "@/app/api/episodes/[id]/video/analyze/aiAnalysis";
 import { parseAIBatchConfigs } from "@/lib/ai/videoConfigBuilder";
 import type { VideoDirectorConfig } from "@/lib/ai/configBuilder";
-import { serializeSoundDesignSpec, type BGMMood } from "@/lib/soundDesign";
+import { serializeSoundDesignSpec, type BGMMood } from "@/lib/audio/soundDesign";
 import type { SoundDesignSpec, VoiceConfig, Character } from "@/types/episode";
 
 type SegmentStrategy = "auto" | "single" | { mode: "fixed"; count: number };

@@ -1,7 +1,7 @@
 import prisma from "@/lib/db";
 import { Prisma, Character, SeriesCharacter, SeriesLocation } from "@prisma/client";
-import { transformCharacters, voiceIdToVoiceConfig } from "@/lib/characterUtils";
-import { recommendVoicesBatch, VoiceRecommendParams } from "@/lib/voiceRecommender";
+import { transformCharacters, voiceIdToVoiceConfig } from "@/lib/characters/utils";
+import { recommendVoicesBatch, VoiceRecommendParams } from "@/lib/voice/recommender";
 import { ParsedStoryData, ParsedCharacter, ParsedScene } from "@/lib/types/story";
 import { SeriesService } from "@/lib/services/seriesService";
 

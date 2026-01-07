@@ -3,7 +3,7 @@
 import { useState, useMemo } from "react";
 import { Volume2, Zap, Loader2 } from "lucide-react";
 import type { Panel, SoundDesignSpec } from "@/types/episode";
-import { parseSoundDesignSpec, serializeSoundDesignSpec } from "@/lib/soundDesign";
+import { parseSoundDesignSpec, serializeSoundDesignSpec } from "@/lib/audio/soundDesign";
 import { SoundEffectEditor } from "../SoundEffectEditor";
 import { BGMPlanEditor } from "../BGMPlanEditor";
 import { Button, Separator } from "@/components/ui";

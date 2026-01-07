@@ -6,10 +6,10 @@ import {
     generateEpisodeThumbnail,
     type CharacterWithRef,
     type PanelWithScene
-} from "@/lib/panelGeneration";
+} from "@/lib/panels/generation";
 import { type CharacterReferenceInput, type HighFidelityOptions } from "@/lib/gemini";
-import { getConsistencyProfile } from "@/lib/consistencyProfiles";
-import { getStyleContext } from "@/lib/styleComposer";
+import { getConsistencyProfile } from "@/lib/style/consistencyProfiles";
+import { getStyleContext } from "@/lib/style/composer";
 import { emitTaskUpdate, emitPanelUpdate } from "@/lib/socket";
 import { claimAsyncTask } from "@/lib/taskHandlers/taskClaim";
 

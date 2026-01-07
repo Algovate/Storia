@@ -9,7 +9,7 @@
 import { v4 as uuidv4 } from "uuid";
 import type { TTSAdapter, TTSRequest, TTSResult, TTSVoice } from "./types";
 import { VOLCENGINE_VOICES, DEFAULT_VOLCENGINE_VOICE, getVolcengineVoice } from "./volcengineVoices";
-import { sanitizeTextForTTS } from "../ttsUtils";
+import { sanitizeTextForTTS } from "../tts/utils";
 import { getServicesConfig } from "@/lib/config/server";
 
 /**

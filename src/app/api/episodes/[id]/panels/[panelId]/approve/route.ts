@@ -11,7 +11,7 @@ import {
     validatePanelForManualApproval,
     buildManualApprovalMessage,
     updateEpisodeStatusFromPanels,
-} from "@/lib/panelUtils";
+} from "@/lib/panels/utils";
 
 // POST /api/episodes/[id]/panels/[panelId]/approve - Manually approve a panel
 export async function POST(

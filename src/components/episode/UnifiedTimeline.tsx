@@ -4,11 +4,11 @@ import { useRef, useEffect, useMemo, Fragment, useState } from "react";
 import { cn } from "@/lib/utils";
 import type { Panel } from "@/types/episode";
 import type { AudioDirectorPlan } from "@/types/audioDirectorPlan";
-import { calculatePanelTimeline } from "@/lib/timelineConfig";
+import { calculatePanelTimeline } from "@/lib/config/timeline";
 import { TimelineItem } from "@/components/episode/unified-timeline/TimelineItem";
 import { TimelineConnector } from "@/components/episode/unified-timeline/TimelineConnector";
 import { BGM_LIBRARY } from "@/lib/musicLibrary";
-import { parseSoundDesignSpec } from "@/lib/soundDesign";
+import { parseSoundDesignSpec } from "@/lib/audio/soundDesign";
 import { Play, Square, Volume2 } from "lucide-react";
 
 const MIN_PANEL_WIDTH = 64;

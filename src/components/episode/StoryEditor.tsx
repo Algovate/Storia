@@ -9,7 +9,7 @@ import { StoryWorkshopHeader } from "./StoryWorkshopHeader";
 import { InlineSceneMarker } from "./InlineSceneMarker";
 import { cn } from "@/lib/utils";
 import { STORY_EDITOR_PLACEHOLDER } from "@/constants/storyEditor";
-import { detectSceneBoundaries, getLineOffset } from "@/lib/sceneDetection";
+import { detectSceneBoundaries, getLineOffset } from "@/lib/story/sceneDetection";
 import type { useStoryEditor } from "@/hooks/useStoryEditor";
 
 interface StoryEditorProps {

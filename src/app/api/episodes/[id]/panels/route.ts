@@ -2,7 +2,7 @@
 import { NextRequest } from "next/server";
 import prisma from "@/lib/db";
 import { getEpisodeId, handleApiError, successResponse, badRequestResponse } from "@/lib/apiUtils";
-import { resequencePanelOrders, resolveSceneId, shiftPanelOrders } from "@/lib/panelUtils";
+import { resequencePanelOrders, resolveSceneId, shiftPanelOrders } from "@/lib/panels/utils";
 import { z } from "zod";
 
 const createPanelSchema = z.object({
@@ -84,7 +84,7 @@ export async function POST(
 
         // 5. Smart Dialogue Splitting (Post-Creation Adjustment)
         if (sourcePanel && panel) {
-            const { splitDialogueForContinuation } = await import("@/lib/dialogueSplitter");
+            const { splitDialogueForContinuation } = await import("@/lib/story/dialogueSplitter");
             await splitDialogueForContinuation(sourcePanel, panel);
         }
 

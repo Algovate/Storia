@@ -3,7 +3,7 @@
  */
 
 import prisma from "@/lib/db";
-import { loadImageAsBase64 } from "@/lib/panelGeneration";
+import { loadImageAsBase64 } from "@/lib/panels/generation";
 import type { CharacterForAnalysis, PanelAnalysisInput } from "./types";
 
 /**

@@ -4,8 +4,8 @@ import { useState, useMemo } from "react";
 import { cn } from "@/lib/utils";
 import { ChevronRight, Edit2, Video, Info, Volume2, Loader2, AlertTriangle } from "lucide-react";
 import type { Panel, Character } from "@/types/episode";
-import { parseSoundDesignSpec } from "@/lib/soundDesign";
-import { formatTime } from "@/lib/timelineConfig";
+import { parseSoundDesignSpec } from "@/lib/audio/soundDesign";
+import { formatTime } from "@/lib/config/timeline";
 
 // Sub-components
 import { EditTab } from "./panel-detail/EditTab";

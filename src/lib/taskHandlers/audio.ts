@@ -1,7 +1,7 @@
 import prisma from "@/lib/db";
 import { AsyncTaskType, AsyncTaskStatus } from "@prisma/client";
-import { generatePanelSpeech } from "@/lib/audioGeneration";
-import { generateFromSoundDesignSpec } from "@/lib/sunoSoundDesignGenerator";
+import { generatePanelSpeech } from "@/lib/audio/generation";
+import { generateFromSoundDesignSpec } from "@/lib/audio/sunoSoundDesignGenerator";
 import { emitTaskUpdate } from "@/lib/socket";
 import { parseBatchMetadata, updateBatchProgress } from "./batchUtils";
 import { claimAsyncTask } from "@/lib/taskHandlers/taskClaim";

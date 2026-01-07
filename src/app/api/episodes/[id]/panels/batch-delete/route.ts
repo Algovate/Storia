@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import prisma from "@/lib/db";
 import { getEpisodeId, handleApiError, successResponse, badRequestResponse } from "@/lib/apiUtils";
-import { resequencePanelOrders } from "@/lib/panelUtils";
+import { resequencePanelOrders } from "@/lib/panels/utils";
 import { z } from "zod";
 
 const batchDeleteSchema = z.object({

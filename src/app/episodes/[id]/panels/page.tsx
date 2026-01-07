@@ -18,7 +18,7 @@ import { ChevronLeft, Loader2, LayoutGrid } from "lucide-react";
 import type { Episode, Panel } from "@/types/episode";
 import { useSocket } from "@/hooks/useSocket";
 import type { PanelUpdatePayload, BatchProgressPayload, TaskUpdatePayload } from "@/types/socket";
-import { calculateEpisodeTimeline, getTotalDuration } from "@/lib/timelineConfig";
+import { calculateEpisodeTimeline, getTotalDuration } from "@/lib/config/timeline";
 import {
     usePanelEditor,
     usePanelGeneration,

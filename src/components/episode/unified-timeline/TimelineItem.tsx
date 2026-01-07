@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Panel } from "@/types/episode";
-import { willTriggerChainGeneration } from "@/lib/videoModelCapabilities";
+import { willTriggerChainGeneration } from "@/lib/video/modelCapabilities";
 
 interface TimelineItemProps {
     panel: Panel;

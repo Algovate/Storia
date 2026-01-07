@@ -8,7 +8,7 @@ import {
     notFoundResponse,
     noContentResponse,
 } from "@/lib/apiUtils";
-import { resequencePanelOrders } from "@/lib/panelUtils";
+import { resequencePanelOrders } from "@/lib/panels/utils";
 
 
 

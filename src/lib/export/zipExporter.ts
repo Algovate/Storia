@@ -3,7 +3,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { PanelData } from "@/types/episode";
 import { generateSrtContent, generateTextSubtitles } from "./subtitleUtils";
-import { generateCapCutDraft, generateCapCutDraftInfo, generateCapCutDraftJson } from "../capcutExport";
+import { generateCapCutDraft, generateCapCutDraftInfo, generateCapCutDraftJson } from "./capcut";
 
 // ============================================================================
 // ZIP Export Functions

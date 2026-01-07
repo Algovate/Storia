@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import prisma from "@/lib/db";
-import { loadPublicImageAsBase64 } from "@/lib/imageOperations";
+import { loadPublicImageAsBase64 } from "@/lib/image/operations";
 import { z } from "zod";
 import type { Character, ReferenceImage } from "@prisma/client";
 import { AsyncTaskType } from "@prisma/client";

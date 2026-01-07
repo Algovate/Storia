@@ -4,10 +4,10 @@ import {
     generateSubtitleLayerPNG,
     generateSubtitleLayerJSON,
     generateSubtitleLayerSVG,
-} from "@/lib/subtitleLayerGenerator";
-import { DialogueConfig, SFXConfig } from "@/lib/textDrawing";
+} from "@/lib/subtitles/layerGenerator";
+import { DialogueConfig, SFXConfig } from "@/lib/subtitles/textDrawing";
 import { loadImage } from "canvas";
-import { loadPublicImageAsBase64 } from "@/lib/imageOperations";
+import { loadPublicImageAsBase64 } from "@/lib/image/operations";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import {
