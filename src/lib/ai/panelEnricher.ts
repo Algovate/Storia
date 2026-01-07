@@ -3,9 +3,9 @@
  * Generate richer shot/camera/staging/audio hints from textual panel context.
  */
 
-import { getGeminiClient, buildContentArray } from "../geminiConfig";
 import { parseAIResponse, clamp } from "./aiResponseParser";
 import { getAnalysisConfig, getEffectiveModel } from "@/lib/config/server";
+import { unifiedAI } from "./unifiedClient";
 
 export interface PanelEnrichment {
     shot?: {
@@ -134,7 +134,6 @@ function getEnrichmentModel(): string {
 
 export async function enrichPanel(context: PanelContext): Promise<PanelEnrichment> {
     const cfg = getAnalysisConfig().ai_analysis.enrich_panel;
-    const client = getGeminiClient();
     const modelName = getEnrichmentModel();
     const temperature = typeof cfg.temperature === "number" ? cfg.temperature : 0.3;
     const responseMimeType = cfg.response_mime_type || "application/json";
@@ -169,10 +168,9 @@ export async function enrichPanel(context: PanelContext): Promise<PanelEnrichmen
 只返回 JSON，不要其他文字。`;
 
     try {
-        const contents = buildContentArray(prompt);
-        const response = await client.models.generateContent({
+        const response = await unifiedAI.models.generateContent({
             model: modelName,
-            contents,
+            contents: [{ parts: [{ text: prompt }] }],
             config: {
                 temperature,
                 responseMimeType,

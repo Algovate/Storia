@@ -1,3 +1,4 @@
+
 import {
     IMAGE_GENERATION_CONFIG,
     ImageGenerationResult,
@@ -5,32 +6,18 @@ import {
 import { getEffectiveModel } from "@/lib/config/server";
 import { DEFAULT_IMAGE_MODEL } from "@/lib/constants";
 import { composeStylePrompt, type StyleContext } from "@/lib/style/composer";
-import { getImageAdapter, type ImageAdapter } from "@/lib/imageAdapters";
 import type { EndFrameEnrichment, EndFrameChainContext } from "@/types/chain";
+import { unifiedAI } from "./unifiedClient";
+import { ImageUsageContext } from "@/lib/ai/providers/types";
 
 
 /**
- * Helper to determine adapter and model override from input string
+ * Helper to determine model override from input string
  */
-function getAdapterAndModel(imageGenModel?: string): { adapter: ImageAdapter, modelOverride?: string } {
+function getTargetModel(imageGenModel?: string): string {
     // Use provided model or default
     const targetModel = imageGenModel || DEFAULT_IMAGE_MODEL;
-
-    // Check for Doubao (engine name or model name containing doubao)
-    if (targetModel === "doubao" || targetModel.includes("doubao")) {
-        return { adapter: getImageAdapter("doubao") };
-    }
-
-    // Otherwise assume Gemini engine
-    const adapter = getImageAdapter("gemini");
-
-    // If it is exactly "gemini", no override
-    if (targetModel === "gemini") {
-        return { adapter };
-    }
-
-    // Otherwise treating it as a specific model name override
-    return { adapter, modelOverride: targetModel };
+    return targetModel;
 }
 
 
@@ -72,14 +59,13 @@ Front-facing portrait, white background, professional character sheet.`;
         ? [{ data: styleReferenceImageData, mimeType: "image/png", label: "style_ref" }]
         : undefined;
 
-    // Use unified adapter pattern
-    const { adapter, modelOverride } = getAdapterAndModel(imageGenModel);
+    const targetModel = getTargetModel(imageGenModel);
 
-    const result = await adapter.generate({
+    const result = await unifiedAI.models.generateImage({
         prompt,
         referenceImages,
         usageContext: "character_reference",
-        modelOverride
+        modelOverride: targetModel
         // Note: aspectRatio not specified - adapter will use model defaults
         // Character references are typically square by default
     });
@@ -121,14 +107,12 @@ Requirements:
 - Professional quality background art suitable for story panels`;
 
     const targetAspectRatio = aspectRatio || IMAGE_GENERATION_CONFIG.aspectRatio;
+    const targetModel = getTargetModel(imageGenModel);
 
-    // Use unified adapter pattern
-    const { adapter, modelOverride } = getAdapterAndModel(imageGenModel);
-
-    const result = await adapter.generate({
+    const result = await unifiedAI.models.generateImage({
         prompt,
         usageContext: "scene_reference",
-        modelOverride,
+        modelOverride: targetModel,
         aspectRatio: targetAspectRatio
     });
 
@@ -162,19 +146,12 @@ export type PromptConstraints = {
     negative?: string[];
 };
 
-/**
- * Character reference input for multi-character consistency
- * Nano Banana Pro supports up to 5 human reference images
- */
 export interface CharacterReferenceInput {
     name: string;
     referenceImageData: string;
     isMain: boolean;
 }
 
-/**
- * High-fidelity generation options using Nano Banana Pro
- */
 export interface HighFidelityOptions {
     enabled: boolean;
     resolution?: "1K" | "2K" | "4K";
@@ -325,7 +302,6 @@ Avoid: ${style.negative}.`;
             });
         });
 
-        // Add reference image labeling to prompt
         if (visibleCharRefs.length > 0) {
             prompt += `\n\n[CHARACTER REFERENCE IMAGES]: `;
             visibleCharRefs.forEach((charRef, idx) => {
@@ -334,44 +310,40 @@ Avoid: ${style.negative}.`;
             prompt += `\n\nIMPORTANT: Each character MUST look identical to their respective reference image. Maintain strict visual consistency.`;
         }
     } else {
-        // Fallback to single reference image (legacy behavior)
         if (referenceImageData) {
             images.push({ data: referenceImageData, mimeType: "image/png", label: "ref_main" });
         }
     }
 
-    // Scene reference image
     if (sceneReferenceImageData) {
         images.push({ data: sceneReferenceImageData, mimeType: "image/png", label: "ref_scene" });
     }
 
-    // Previous panel for continuity
     if (shouldUsePreviousPanel && previousPanelData) {
         images.push({ data: previousPanelData, mimeType: "image/png", label: "ref_prev_panel" });
     }
 
     const targetAspectRatio = aspectRatio || IMAGE_GENERATION_CONFIG.aspectRatio;
 
-    // Resolve unified adapter
-    const { adapter, modelOverride: specifiedModel } = getAdapterAndModel(imageGenModel);
+    let targetModel = getTargetModel(imageGenModel);
 
-    // Determine final model override including High Fidelity logic
-    // High Fidelity option takes precedence if enabled, unless a specific model override is already provided?
-    // In legacy code, HiFi replaced the default. Here we treat it as an override if 'imageGenModel' wasn't specific.
-    let finalModelOverride = specifiedModel;
-
-    if (highFidelityOptions?.enabled && !finalModelOverride) {
-        finalModelOverride = getEffectiveModel("high_fidelity_image_generation", "high_fidelity_image");
+    // Determines final model override including High Fidelity logic
+    if (highFidelityOptions?.enabled) {
+        // Could call getEffectiveModel("high_fidelity_image_generation") logic if unifiedClient doesn't do it.
+        // For now, let's look up the model ID for HiFi
+        const hifiModel = getEffectiveModel("high_fidelity_image_generation", "high_fidelity_image");
+        if (hifiModel) {
+            targetModel = hifiModel;
+        }
     }
 
-    const result = await adapter.generate({
+    const result = await unifiedAI.models.generateImage({
         prompt,
         referenceImages: images.length > 0 ? images : undefined,
         usageContext: "panel",
-        // If HiFi is enabled, we pass the specific resolution requested; adapter uses it to check capabilities
         resolution: highFidelityOptions?.enabled ? highFidelityOptions.resolution : undefined,
         aspectRatio: targetAspectRatio,
-        modelOverride: finalModelOverride
+        modelOverride: targetModel
     });
 
     return {
@@ -404,7 +376,6 @@ export async function generateEndFrameImage(
 
     const motionHint = cameraMotion ? motionPromptMap[cameraMotion] || cameraMotion : "Subtle natural movement";
 
-    // Determine change intensity based on duration
     let changeIntensity = "moderate";
     let changeDescription = "noticeable visual changes";
     if (duration && duration >= 30) {
@@ -418,17 +389,14 @@ export async function generateEndFrameImage(
         changeDescription = "subtle but perceptible changes";
     }
 
-    // Use enriched action description if available
     const actionDescription = enrichment?.reasoning || action;
 
-    // Build action semantic context
     let semanticHint = "";
     if (enrichment?.actionSemantic) {
         const { intensity, category, phase } = enrichment.actionSemantic;
         semanticHint = `\nAction Semantics: ${category} action at ${intensity} intensity, currently in ${phase} phase.`;
     }
 
-    // Chain context affects action phase representation
     let chainPhaseHint = "";
     if (chainContext?.isInChain && chainContext.progressRatio !== undefined) {
         const ratio = chainContext.progressRatio;
@@ -444,7 +412,6 @@ export async function generateEndFrameImage(
         }
     }
 
-    // Build staging changes hint
     let stagingHint = "";
     if (enrichment?.staging) {
         const { foreground, midground, background } = enrichment.staging;
@@ -483,19 +450,17 @@ Key Requirements:
         prompt += `\n\nStyle: ${style.positive}.\nAvoid: ${style.negative}.`;
     }
 
-    // Label the start frame
     const images = [{ data: startFrameData, mimeType: "image/png", label: "start_frame" }];
 
     const aspect = aspectRatio || IMAGE_GENERATION_CONFIG.aspectRatio;
 
-    // Use unified adapter pattern
-    const { adapter, modelOverride } = getAdapterAndModel(imageGenModel);
+    const targetModel = getTargetModel(imageGenModel);
 
-    const result = await adapter.generate({
+    const result = await unifiedAI.models.generateImage({
         prompt,
         referenceImages: images,
         usageContext: "end_frame",
-        modelOverride,
+        modelOverride: targetModel,
         aspectRatio: aspect
     });
 

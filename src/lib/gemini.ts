@@ -8,12 +8,12 @@
 
 // Re-export config, types, and utilities
 export {
-  genAI,
   type ImageGenerationResult,
   extractImageFromResponse,
   buildContentArray,
   withRetry,
 } from "./geminiConfig";
+export { unifiedAI as genAI } from "./ai/unifiedClient";
 
 // Re-export image operations
 export { saveImageToFile, generateThumbnail } from "./image/operations";

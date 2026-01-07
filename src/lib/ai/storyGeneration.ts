@@ -3,7 +3,8 @@
  * Extracted from gemini.ts for better modularity
  */
 
-import { genAI, buildContentArray } from "../geminiConfig";
+import { buildContentArray } from "../geminiConfig";
+import { unifiedAI as genAI } from "./unifiedClient";
 import { getEffectiveModel } from "@/lib/config/server";
 
 // ============================================================================

@@ -4,9 +4,9 @@
  */
 
 import {
-    genAI,
     buildContentArray,
 } from "../geminiConfig";
+import { unifiedAI as genAI } from "./unifiedClient";
 import { getEffectiveModel } from "@/lib/config/server";
 import { HarmCategory, HarmBlockThreshold } from "@google/genai";
 
