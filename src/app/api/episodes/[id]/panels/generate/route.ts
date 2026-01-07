@@ -49,7 +49,7 @@ export async function POST(
             where: { id: episodeId },
             include: {
                 characters: {
-                    include: { referenceImage: true },
+                    include: { referenceImages: true },
                 },
                 panels: {
                     orderBy: { order: "asc" },
@@ -72,15 +72,20 @@ export async function POST(
         if (!mainCharacter) {
             return badRequestResponse("未找到主角。请先设置一个主角。");
         }
-        if (!mainCharacter.referenceImage) {
-            return badRequestResponse("主角参考图未上传。请先上传并确认参考图。");
-        }
-        if (!mainCharacter.referenceImage.isConfirmed) {
+
+        // Find confirmed reference image (prioritize portrait, then sheet, then any confirmed)
+        const confirmedImages = mainCharacter.referenceImages?.filter(img => img.isConfirmed) || [];
+        const selectedImage =
+            confirmedImages.find(img => img.imageType === "portrait") ||
+            confirmedImages.find(img => img.imageType === "sheet") ||
+            confirmedImages[0];
+
+        if (!selectedImage) {
             return badRequestResponse("主角参考图未确认。请先确认参考图再生成分镜。");
         }
 
         // Load reference image (Fast validation check before creating tasks)
-        const referenceImageData = await loadImageAsBase64(mainCharacter.referenceImage.imageUrl);
+        const referenceImageData = await loadImageAsBase64(selectedImage.imageUrl);
         if (!referenceImageData) {
             return badRequestResponse("加载主角参考图失败。请检查图片文件是否存在。");
         }

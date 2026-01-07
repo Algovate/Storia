@@ -29,7 +29,7 @@ export async function POST(
         const episodeCharacter = await prisma.character.findUnique({
             where: { id: characterId },
             include: {
-                referenceImage: true,
+                referenceImages: true,
                 episode: { select: { seriesId: true } }
             },
         });
@@ -51,6 +51,12 @@ export async function POST(
             return errorResponse(`Series character "${episodeCharacter.name}" already exists`, 400);
         }
 
+        // Select primary image (Portrait > Sheet > First)
+        const displayImage =
+            episodeCharacter.referenceImages.find(img => img.isConfirmed && img.imageType === "portrait") ||
+            episodeCharacter.referenceImages.find(img => img.isConfirmed) ||
+            episodeCharacter.referenceImages[0];
+
         // Create the series character from episode character
         const seriesCharacter = await prisma.seriesCharacter.create({
             data: {
@@ -67,10 +73,10 @@ export async function POST(
                 storyRole: episodeCharacter.storyRole,
                 background: episodeCharacter.background,
                 voiceConfig: episodeCharacter.voiceConfig,
-                imageUrl: episodeCharacter.referenceImage?.imageUrl,
-                thumbnailUrl: episodeCharacter.referenceImage?.thumbnailUrl,
-                imageData: episodeCharacter.referenceImage?.imageData,
-                isConfirmed: episodeCharacter.referenceImage?.isConfirmed ?? false,
+                imageUrl: displayImage?.imageUrl,
+                thumbnailUrl: displayImage?.thumbnailUrl,
+                imageData: displayImage?.imageData,
+                isConfirmed: displayImage?.isConfirmed ?? false,
             },
         });
 

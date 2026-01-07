@@ -14,7 +14,7 @@ export async function POST(
         const character = await prisma.character.findFirst({
             where: { id: charId, episodeId },
             include: {
-                referenceImage: true,
+                referenceImages: true,
             },
         });
         if (!character) {
@@ -23,6 +23,12 @@ export async function POST(
         if (!character.seriesCharacterId) {
             return errorResponse("Character is not linked to a series character", 400);
         }
+
+        // Select best image to sync (Portrait > Sheet > First)
+        const displayImage =
+            character.referenceImages.find(img => img.isConfirmed && img.imageType === "portrait") ||
+            character.referenceImages.find(img => img.isConfirmed) ||
+            character.referenceImages[0];
 
         // Update the series character with episode character data
         const updated = await prisma.seriesCharacter.update({
@@ -40,9 +46,9 @@ export async function POST(
                 storyRole: character.storyRole,
                 background: character.background,
                 voiceConfig: character.voiceConfig,
-                // Sync image from referenceImage
-                imageUrl: character.referenceImage?.imageUrl || undefined,
-                thumbnailUrl: character.referenceImage?.thumbnailUrl || undefined,
+                // Sync image from best reference image
+                imageUrl: displayImage?.imageUrl || undefined,
+                thumbnailUrl: displayImage?.thumbnailUrl || undefined,
             },
         });
 
@@ -58,7 +64,7 @@ export async function POST(
         return successResponse({
             message: "Series character updated from episode character",
             seriesCharacter: updated,
-            imagesSynced: !!character.referenceImage?.imageUrl,
+            imagesSynced: !!displayImage?.imageUrl,
         });
     } catch (error) {
         return handleApiError(error, "sync character to series");

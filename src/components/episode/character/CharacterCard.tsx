@@ -100,8 +100,16 @@ export function CharacterCard({
         voiceConfig: initialVoiceConfig,
     });
 
-    const hasImage = !!character.referenceImage?.imageUrl;
-    const isConfirmed = character.referenceImage?.isConfirmed;
+    const confirmedImages = character.referenceImages?.filter(img => img.isConfirmed) || [];
+    const hasImage = (character.referenceImages && character.referenceImages.length > 0) || false;
+    const isConfirmed = confirmedImages.length > 0;
+
+    // Select display image: Priority to confirmed "portrait", then "sheet", then any confirmed, then just first available
+    const displayImage =
+        confirmedImages.find(img => img.imageType === "portrait") ||
+        confirmedImages.find(img => img.imageType === "sheet") ||
+        confirmedImages[0] ||
+        (character.referenceImages && character.referenceImages[0]);
 
     const handleSave = () => {
         // Convert voiceConfig to the format expected by API
@@ -152,9 +160,9 @@ export function CharacterCard({
             >
                 {/* Thumbnail */}
                 <div className="relative h-14 w-14 rounded-full overflow-hidden shrink-0 border bg-muted/50 shadow-sm ring-2 ring-background group-hover:scale-105 transition-transform duration-300">
-                    {hasImage && character.referenceImage?.thumbnailUrl ? (
+                    {displayImage && displayImage.thumbnailUrl ? (
                         <Image
-                            src={character.referenceImage.thumbnailUrl}
+                            src={displayImage.thumbnailUrl}
                             alt={character.name}
                             fill
                             className="object-cover"
@@ -263,13 +271,13 @@ export function CharacterCard({
             {isExpanded && (
                 <div className="border-t p-4 space-y-6 animate-in slide-in-from-top-2 duration-300 bg-muted/10">
                     {/* Full Reference Image (Large) */}
-                    {hasImage && character.referenceImage?.imageUrl && (
+                    {displayImage && displayImage.imageUrl && (
                         <div
                             className="relative w-full aspect-video rounded-xl overflow-hidden bg-muted cursor-zoom-in group/image shadow-sm ring-1 ring-border/50"
                             onClick={onImageClick}
                         >
                             <Image
-                                src={character.referenceImage.imageUrl}
+                                src={displayImage.imageUrl}
                                 alt={character.name}
                                 fill
                                 className="object-cover group-hover/image:scale-105 transition-transform duration-700"

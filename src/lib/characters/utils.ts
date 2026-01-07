@@ -3,7 +3,7 @@ import type { Prisma } from "@prisma/client";
 
 // Character from Prisma with related data (as returned from prisma queries with include)
 type CharacterWithReferenceImage = Prisma.CharacterGetPayload<{
-    include: { referenceImage: true }
+    include: { referenceImages: true }
 }>;
 
 /**

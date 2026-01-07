@@ -22,7 +22,12 @@ export function CharacterImageModal({
     const hasPrev = currentIndex > 0;
     const hasNext = currentIndex < characters.length - 1;
 
-    if (!currentCharacter?.referenceImage?.imageUrl) return null;
+    const displayImage =
+        currentCharacter?.referenceImages?.find(img => img.isConfirmed && img.imageType === "portrait") ||
+        currentCharacter?.referenceImages?.find(img => img.isConfirmed) ||
+        (currentCharacter?.referenceImages && currentCharacter.referenceImages[0]);
+
+    if (!displayImage?.imageUrl) return null;
 
     return (
         <div
@@ -37,7 +42,7 @@ export function CharacterImageModal({
             </button>
             <div className="relative w-full max-w-5xl h-[80vh]">
                 <Image
-                    src={currentCharacter.referenceImage.imageUrl}
+                    src={displayImage.imageUrl}
                     alt={currentCharacter.name}
                     fill
                     className="object-contain rounded-lg shadow-2xl"

@@ -85,7 +85,7 @@ export async function POST(
                 profession: characterData.profession,
             },
             include: {
-                referenceImage: true,
+                referenceImages: true,
             },
         });
 
@@ -121,7 +121,7 @@ export async function POST(
         // Fetch updated character
         const updatedCharacter = await prisma.character.findUnique({
             where: { id: character.id },
-            include: { referenceImage: true },
+            include: { referenceImages: true },
         });
 
         return successResponse(transformCharacter(updatedCharacter!));

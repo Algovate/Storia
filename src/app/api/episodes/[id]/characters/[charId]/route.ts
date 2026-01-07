@@ -63,7 +63,7 @@ export async function PATCH(
             where: { id: charId },
             data: updateData,
             include: {
-                referenceImage: true,
+                referenceImages: true,
             },
         });
 
@@ -84,7 +84,7 @@ export async function GET(
         const character = await prisma.character.findUnique({
             where: { id: charId },
             include: {
-                referenceImage: true,
+                referenceImages: true,
             },
         });
 

@@ -15,7 +15,7 @@ import type { Character, ReferenceImage, Panel, Scene } from "@prisma/client";
 import { updateEpisodeStatusFromPanels } from "@/lib/panels/utils";
 
 // Types
-export type CharacterWithRef = Character & { referenceImage: ReferenceImage | null };
+export type CharacterWithRef = Character & { referenceImages: ReferenceImage[] };
 
 // Scene reference image type (matches Prisma SceneReferenceImage model)
 interface SceneRefImage {

@@ -84,7 +84,7 @@ export class StoryService {
         // Re-fetch characters to get the updated voice configs
         const updatedCharacters = await prisma.character.findMany({
             where: { episodeId },
-            include: { referenceImage: true },
+            include: { referenceImages: true },
         });
 
         // Detect new characters/scenes (not bound to series) for potential promotion

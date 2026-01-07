@@ -15,7 +15,7 @@ export async function POST(
             where: { id: charId, episodeId },
             include: {
                 seriesCharacter: true,
-                referenceImage: true,
+                referenceImages: true,
             },
         });
         if (!character) {
@@ -49,16 +49,20 @@ export async function POST(
             },
         });
 
-        // Sync image: update or create referenceImage
+        // Sync image: update or create referenceImage (prioritize "sheet")
         let imageSynced = false;
         if (sc.imageUrl) {
-            if (character.referenceImage) {
+            const existingSheet = character.referenceImages.find(img => img.imageType === "sheet") ||
+                character.referenceImages[0];
+
+            if (existingSheet) {
                 // Update existing referenceImage
                 await prisma.referenceImage.update({
-                    where: { id: character.referenceImage.id },
+                    where: { id: existingSheet.id },
                     data: {
                         imageUrl: sc.imageUrl,
                         thumbnailUrl: sc.thumbnailUrl,
+                        isConfirmed: true, // Auto-confirm if syncing from series
                     },
                 });
             } else {
@@ -69,6 +73,7 @@ export async function POST(
                         imageUrl: sc.imageUrl,
                         thumbnailUrl: sc.thumbnailUrl,
                         isConfirmed: true,
+                        imageType: "sheet",
                     },
                 });
             }
@@ -78,7 +83,7 @@ export async function POST(
         // Fetch updated character
         const updated = await prisma.character.findUnique({
             where: { id: charId },
-            include: { referenceImage: true },
+            include: { referenceImages: true },
         });
 
         return successResponse({

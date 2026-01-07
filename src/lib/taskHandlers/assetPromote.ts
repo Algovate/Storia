@@ -70,7 +70,7 @@ export async function handleAssetPromoteBulkTask(task: AsyncTask) {
                 const projChar = await prisma.character.findUnique({
                     where: { id: characterId },
                     include: {
-                        referenceImage: true,
+                        referenceImages: true,
                         episode: { select: { seriesId: true } }
                     },
                 });
@@ -118,10 +118,10 @@ export async function handleAssetPromoteBulkTask(task: AsyncTask) {
                         storyRole: projChar.storyRole,
                         background: projChar.background,
                         voiceConfig: projChar.voiceConfig,
-                        imageUrl: projChar.referenceImage?.imageUrl,
-                        thumbnailUrl: projChar.referenceImage?.thumbnailUrl,
-                        imageData: projChar.referenceImage?.imageData,
-                        isConfirmed: projChar.referenceImage?.isConfirmed ?? false,
+                        imageUrl: projChar.referenceImages?.[0]?.imageUrl,
+                        thumbnailUrl: projChar.referenceImages?.[0]?.thumbnailUrl,
+                        imageData: projChar.referenceImages?.[0]?.imageData,
+                        isConfirmed: projChar.referenceImages?.[0]?.isConfirmed ?? false,
                     },
                 });
 

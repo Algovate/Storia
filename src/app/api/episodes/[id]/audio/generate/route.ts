@@ -34,7 +34,7 @@ export async function POST(
                     include: {
                         characters: {
                             include: {
-                                referenceImage: true
+                                referenceImages: true
                             }
                         }
                     }

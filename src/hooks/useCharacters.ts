@@ -74,7 +74,7 @@ export function useCharacters({ episodeId, initialCharacters = [], onUpdate, set
     }, [episodeId, toast, onUpdate]);
 
     const handleBatchGenerate = useCallback(async () => {
-        const needsGeneration = characters.filter((c) => !c.referenceImage?.imageUrl);
+        const needsGeneration = characters.filter((c) => !c.referenceImages || c.referenceImages.length === 0);
 
         if (needsGeneration.length === 0) {
             toast.info("所有角色都已生成母图");
@@ -120,7 +120,11 @@ export function useCharacters({ episodeId, initialCharacters = [], onUpdate, set
     }, [characters, episodeId, toast, onUpdate, waitForTask, setTaskLastUpdate]);
 
     const handleBatchConfirm = useCallback(async () => {
-        const needsConfirm = characters.filter((c) => c.referenceImage?.imageUrl && !c.referenceImage?.isConfirmed);
+        const needsConfirm = characters.filter((c) =>
+            c.referenceImages &&
+            c.referenceImages.length > 0 &&
+            !c.referenceImages.some(img => img.isConfirmed)
+        );
 
         if (needsConfirm.length === 0) {
             toast.info("所有角色都已确认");
@@ -204,8 +208,8 @@ export function useCharacters({ episodeId, initialCharacters = [], onUpdate, set
         }
     }, [episodeId, toast, onUpdate]);
 
-    const allConfirmed = characters.length > 0 && characters.every((c) => c.referenceImage?.isConfirmed);
-    const confirmedCount = characters.filter((c) => c.referenceImage?.isConfirmed).length;
+    const allConfirmed = characters.length > 0 && characters.every((c) => c.referenceImages?.some(img => img.isConfirmed));
+    const confirmedCount = characters.filter((c) => c.referenceImages?.some(img => img.isConfirmed)).length;
     const badge = characters.length > 0 ? `${confirmedCount}/${characters.length}` : undefined;
 
     return {

@@ -150,7 +150,7 @@ export async function GET(
                     },
                 },
                 characters: {
-                    include: { referenceImage: true, seriesCharacter: true },
+                    include: { referenceImages: true, seriesCharacter: true },
                 },
                 panels: {
                     orderBy: { order: "asc" },
@@ -297,7 +297,7 @@ export async function PATCH(
                     },
                 },
                 characters: {
-                    include: { referenceImage: true },
+                    include: { referenceImages: true },
                 },
                 panels: {
                     orderBy: { order: "asc" },

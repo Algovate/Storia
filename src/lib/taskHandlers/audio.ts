@@ -81,7 +81,7 @@ export async function handleAudioTaskExecution(task: {
                 scene: true,
                 episode: {
                     include: {
-                        characters: { include: { referenceImage: true } }
+                        characters: { include: { referenceImages: true } }
                     }
                 }
             }

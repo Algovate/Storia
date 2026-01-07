@@ -40,15 +40,16 @@ export class SeriesService {
                         voiceConfig: char.voiceConfig,
                         isMain: index === 0,
                         seriesCharacterId: char.id,
-                        referenceImage: char.imageUrl
+                        referenceImages: char.imageUrl
                             ? {
-                                  create: {
-                                      imageUrl: char.imageUrl,
-                                      thumbnailUrl: char.thumbnailUrl || undefined,
-                                      imageData: char.imageData || undefined,
-                                      isConfirmed: char.isConfirmed,
-                                  },
-                              }
+                                create: {
+                                    imageUrl: char.imageUrl,
+                                    thumbnailUrl: char.thumbnailUrl || undefined,
+                                    imageData: char.imageData || undefined,
+                                    isConfirmed: char.isConfirmed,
+                                    imageType: "sheet" // Default to sheet for migrated data
+                                },
+                            }
                             : undefined,
                     },
                 });

@@ -21,11 +21,11 @@ export function CharacterSidebar({ characters, hasParsed, onImageClick, ttsModel
     const [newCharacterName, setNewCharacterName] = useState("");
     const [isAddingCharacter, setIsAddingCharacter] = useState(false);
 
-    const confirmedCount = characters.characters.filter((c) => c.referenceImage?.isConfirmed).length;
+    const confirmedCount = characters.characters.filter((c) => c.referenceImages?.some(img => img.isConfirmed)).length;
     const allConfirmed = characters.characters.length > 0
-        && characters.characters.every((c) => c.referenceImage?.isConfirmed);
-    const hasAnyImage = characters.characters.some((c) => c.referenceImage?.imageUrl);
-    const allHaveImages = characters.characters.every((c) => c.referenceImage?.imageUrl);
+        && characters.characters.every((c) => c.referenceImages?.some(img => img.isConfirmed));
+    const hasAnyImage = characters.characters.some((c) => (c.referenceImages?.length ?? 0) > 0);
+    const allHaveImages = characters.characters.every((c) => (c.referenceImages?.length ?? 0) > 0);
 
     const handleOpenNameInput = () => {
         setNewCharacterName("");

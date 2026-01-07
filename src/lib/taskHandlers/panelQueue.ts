@@ -4,7 +4,6 @@ import {
     processSinglePanel,
     loadImageAsBase64,
     generateEpisodeThumbnail,
-    type CharacterWithRef,
     type PanelWithScene
 } from "@/lib/panels/generation";
 import { type CharacterReferenceInput, type HighFidelityOptions } from "@/lib/gemini";
@@ -42,7 +41,7 @@ export async function handleQueuedPanelTask(task: AsyncTask) {
                         globalNegativePrompt: true,
                     },
                 },
-                characters: { include: { referenceImage: true } },
+                characters: { include: { referenceImages: true } },
                 panels: {
                     orderBy: { order: "asc" },
                     include: { scene: { include: { referenceImage: true } } }
@@ -109,12 +108,18 @@ export async function handleQueuedPanelTask(task: AsyncTask) {
         }
 
         // Validate Main Character (Context Logic duplicated from original route for self-contained handler)
-        const mainCharacter = (episode.characters as CharacterWithRef[]).find((c) => c.isMain);
-        if (!mainCharacter?.referenceImage?.isConfirmed) {
+        // Update: support multiple images
+        const mainCharacter = (episode.characters as any[]).find((c) => c.isMain);
+        const mainCharConfirmedImages = mainCharacter?.referenceImages?.filter((img: any) => img.isConfirmed) || [];
+
+        if (!mainCharacter || mainCharConfirmedImages.length === 0) {
             throw new Error("Main character reference image missing or unconfirmed");
         }
 
-        const referenceImageData = await loadImageAsBase64(mainCharacter.referenceImage.imageUrl);
+        // Use the first confirmed image as primary for consistency check (preferably portrait or 1st one)
+        const primaryImage = mainCharConfirmedImages.find((img: any) => img.imageType === "portrait") || mainCharConfirmedImages[0];
+        const referenceImageData = await loadImageAsBase64(primaryImage.imageUrl);
+
         if (!referenceImageData) {
             throw new Error("Failed to load reference image");
         }
@@ -147,13 +152,26 @@ export async function handleQueuedPanelTask(task: AsyncTask) {
         // Collect all character reference images for multi-character consistency
         // Nano Banana Pro supports up to 5 human reference images
         const allCharacterRefs: CharacterReferenceInput[] = [];
-        for (const char of episode.characters as CharacterWithRef[]) {
-            if (char.referenceImage?.isConfirmed && char.referenceImage.imageUrl) {
-                const charImageData = await loadImageAsBase64(char.referenceImage.imageUrl);
-                if (charImageData) {
+        for (const char of episode.characters as any[]) {
+            const confirmedImages = char.referenceImages?.filter((img: any) => img.isConfirmed && img.imageUrl) || [];
+
+            if (confirmedImages.length > 0) {
+                const imagesData: { data: string; type: string }[] = [];
+
+                for (const img of confirmedImages) {
+                    const data = await loadImageAsBase64(img.imageUrl);
+                    if (data) {
+                        imagesData.push({
+                            data,
+                            type: img.imageType || "sheet" // Default to sheet if unspecified
+                        });
+                    }
+                }
+
+                if (imagesData.length > 0) {
                     allCharacterRefs.push({
                         name: char.name,
-                        referenceImageData: charImageData,
+                        referenceImages: imagesData,
                         isMain: char.isMain,
                     });
                 }

@@ -17,7 +17,7 @@ export async function POST(
         const episode = await prisma.episode.findUnique({
             where: { id: episodeId },
             include: {
-                characters: { include: { referenceImage: true } },
+                characters: { include: { referenceImages: true } },
                 panels: {
                     where: {
                         useEndFrame: true,

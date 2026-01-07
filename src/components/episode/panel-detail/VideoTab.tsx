@@ -144,7 +144,10 @@ export function VideoTab({
                             </button>
 
                             {characters.map(char => {
-                                const imageUrl = char.referenceImage?.imageUrl || char.seriesCharacter?.imageUrl;
+                                const refImage = char.referenceImages?.find(img => img.isConfirmed && img.imageType === 'portrait')
+                                    || char.referenceImages?.find(img => img.isConfirmed)
+                                    || char.referenceImages?.[0];
+                                const imageUrl = refImage?.imageUrl || char.seriesCharacter?.imageUrl;
                                 return (
                                     <button
                                         key={char.id}

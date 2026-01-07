@@ -33,8 +33,8 @@ export function SeriesAssetsPanel({ episode, series, onRefresh }: SeriesAssetsPa
         return (episode.characters || []).map(c => ({
             id: c.id,
             name: c.name,
-            imageUrl: c.referenceImage?.imageUrl,
-            thumbnailUrl: c.referenceImage?.thumbnailUrl,
+            imageUrl: c.referenceImages?.[0]?.imageUrl,
+            thumbnailUrl: c.referenceImages?.[0]?.thumbnailUrl,
             isLinked: !!c.seriesCharacterId,
             linkedSeriesAssetId: c.seriesCharacterId,
             // We need to extend the Episode types to include sync info if not already present

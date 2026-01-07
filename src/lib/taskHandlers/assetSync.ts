@@ -42,7 +42,7 @@ export async function handleAssetSyncBulkTask(task: AsyncTask) {
             try {
                 const character = await prisma.character.findUnique({
                     where: { id: characterId },
-                    include: { referenceImage: true },
+                    include: { referenceImages: true },
                 });
 
                 if (!character) {
@@ -75,10 +75,10 @@ export async function handleAssetSyncBulkTask(task: AsyncTask) {
                             storyRole: character.storyRole,
                             background: character.background,
                             voiceConfig: character.voiceConfig,
-                            imageUrl: character.referenceImage?.imageUrl,
-                            thumbnailUrl: character.referenceImage?.thumbnailUrl,
-                            imageData: character.referenceImage?.imageData,
-                            isConfirmed: character.referenceImage?.isConfirmed ?? false,
+                            imageUrl: character.referenceImages?.[0]?.imageUrl,
+                            thumbnailUrl: character.referenceImages?.[0]?.thumbnailUrl,
+                            imageData: character.referenceImages?.[0]?.imageData,
+                            isConfirmed: character.referenceImages?.[0]?.isConfirmed ?? false,
                         },
                     });
 

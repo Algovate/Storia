@@ -295,18 +295,15 @@ async function processCharacterRefTask(task: AsyncTask, metadata: ImageTaskMetad
     }
 
     // Create or update reference image
-    await prisma.referenceImage.upsert({
-        where: { characterId },
-        update: {
-            imageUrl: savedImageUrl,
-            ...(thumbnailUrl && { thumbnailUrl }),
-            isConfirmed: false
-        },
-        create: {
+    // Create new reference image
+    const imageType = (metadata as any).imageType || "sheet";
+    await prisma.referenceImage.create({
+        data: {
             characterId: characterId as string,
             imageUrl: savedImageUrl,
             ...(thumbnailUrl && { thumbnailUrl }),
-            isConfirmed: false
+            isConfirmed: false,
+            imageType
         },
     });
 

@@ -174,7 +174,7 @@ export interface Character {
     voiceConfig?: VoiceConfig | null; // JSON parsed VoiceConfig
     seriesCharacterId?: string | null;
     seriesCharacter?: SeriesCharacter | null;
-    referenceImage?: ReferenceImage | null;
+    referenceImages?: ReferenceImage[];
 }
 
 export interface ReferenceImage {
@@ -182,6 +182,7 @@ export interface ReferenceImage {
     characterId: string;
     imageUrl: string;
     thumbnailUrl: string | null;
+    imageType: string; // "portrait" | "sheet" | "other"
     isConfirmed: boolean;
 }
 

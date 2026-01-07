@@ -225,7 +225,7 @@ export async function handleQueuedVideoTask(task: {
                 videoGenerationConfig: true,
                 characters: {
                     include: {
-                        referenceImage: true,
+                        referenceImages: true,
                         seriesCharacter: true
                     }
                 }
@@ -245,7 +245,10 @@ export async function handleQueuedVideoTask(task: {
                 if (charId && episode?.characters) {
                     const character = episode.characters.find(c => c.id === charId);
                     if (character) {
-                        characterReferenceUrl = character.referenceImage?.imageUrl || character.seriesCharacter?.imageUrl || undefined;
+                        const bestImage = character.referenceImages?.find(img => img.isConfirmed && img.imageType === 'portrait')
+                            || character.referenceImages?.find(img => img.isConfirmed)
+                            || character.referenceImages?.[0];
+                        characterReferenceUrl = bestImage?.imageUrl || character.seriesCharacter?.imageUrl || undefined;
                         if (characterReferenceUrl) {
                             console.log(`[VideoQueue] Resolved character reference for ${charId}: ${characterReferenceUrl}`);
                         }

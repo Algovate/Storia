@@ -99,7 +99,7 @@ export async function handleSeriesSyncTask(task: AsyncTask) {
             prisma.seriesCharacter.findMany({ where: { seriesId: episode.seriesId } }),
             prisma.character.findMany({
                 where: { episodeId: task.episodeId },
-                include: { referenceImage: true },
+                include: { referenceImages: true },
             }),
         ]);
 
@@ -250,13 +250,14 @@ export async function handleSeriesSyncTask(task: AsyncTask) {
                         voiceConfig: sc.voiceConfig,
                         isMain: episodeCharacters.length === 0 && createdNames.length === 0,
                         seriesCharacterId: sc.id,
-                        referenceImage: sc.imageUrl
+                        referenceImages: sc.imageUrl
                             ? {
                                 create: {
                                     imageUrl: sc.imageUrl,
                                     thumbnailUrl: sc.thumbnailUrl || undefined,
                                     imageData: sc.imageData || undefined,
                                     isConfirmed: sc.isConfirmed,
+                                    imageType: "sheet" // Default to sheet or portrait? Given it's a series template, maybe sheet or let default (sheet) handle it.
                                 },
                             }
                             : undefined,

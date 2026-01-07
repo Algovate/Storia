@@ -453,7 +453,7 @@ model Character {
   lastSyncedAt   DateTime? // When last synced with series
   lastSyncDirection String? // "to-series" or "from-series"
 
-  referenceImage ReferenceImage?
+  referenceImages ReferenceImage[]
   seriesCharacter SeriesCharacter? @relation(fields: [seriesCharacterId], references: [id])
   seriesCharacterId String?
 
@@ -464,11 +464,12 @@ model Character {
 // Reference image - the "母图" anchor for consistency
 model ReferenceImage {
   id           String    @id @default(cuid())
-  characterId  String    @unique
+  characterId  String    // Changed from @unique to allow multiple images per character
   character    Character @relation(fields: [characterId], references: [id], onDelete: Cascade)
   imageUrl     String
   thumbnailUrl String?   // Thumbnail version for card display
   imageData    Bytes?    // Store image data directly
+  imageType    String    @default("sheet") // "portrait", "sheet", "other"
   isConfirmed  Boolean   @default(false)
   createdAt    DateTime  @default(now())
 }

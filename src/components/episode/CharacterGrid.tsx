@@ -32,9 +32,9 @@ export function CharacterGrid(props: CharacterGridProps) {
     } = props;
     const [expandedId, setExpandedId] = useState<string | null>(null);
 
-    const confirmedCount = characters.filter((c) => c.referenceImage?.isConfirmed).length;
-    const allConfirmed = characters.length > 0 && characters.every((c) => c.referenceImage?.isConfirmed);
-    const hasAnyImage = characters.some((c) => c.referenceImage?.imageUrl);
+    const confirmedCount = characters.filter((c) => c.referenceImages?.some(img => img.isConfirmed)).length;
+    const allConfirmed = characters.length > 0 && characters.every((c) => c.referenceImages?.some(img => img.isConfirmed));
+    const hasAnyImage = characters.some((c) => (c.referenceImages?.length ?? 0) > 0);
 
     // Show empty state only if no characters AND no add handler (if we allow adding, we shouldn't show pure empty state without add button potentially)
     // But usually EmptyState has a CTA. Let's keep it simple: if list is empty, user sees EmptyState.

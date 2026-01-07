@@ -148,7 +148,11 @@ export type PromptConstraints = {
 
 export interface CharacterReferenceInput {
     name: string;
-    referenceImageData: string;
+    // referenceImageData: string; // DEPRECATED in favor of images array
+    referenceImages: {
+        data: string;
+        type: string; // "portrait" | "sheet" | "other"
+    }[];
     isMain: boolean;
 }
 
@@ -156,6 +160,89 @@ export interface HighFidelityOptions {
     enabled: boolean;
     resolution?: "1K" | "2K" | "4K";
 }
+
+function calculateCameraPrompt(
+    actionSemantic: { camera: string } | null | undefined,
+    cameraType: string | null,
+    cameraAngle: string | null
+): string {
+    const effectiveCamera = actionSemantic?.camera || cameraType;
+    const cameraAngleDescriptions: Record<string, string> = {
+        "eye-level": "eye level shot",
+        "high-angle": "high angle shot (looking down)",
+        "low-angle": "low angle shot (looking up, character appears powerful)",
+        "dutch": "dutch angle (tilted, creates tension)",
+        "bird-eye": "bird's eye view (looking straight down)",
+        "worm-eye": "worm's eye view (extreme low angle)",
+    };
+
+    let cameraPrompt = "";
+    if (effectiveCamera) {
+        cameraPrompt = `Camera: ${effectiveCamera}`;
+    }
+    if (cameraAngle && cameraAngle !== "eye-level") {
+        const angleDesc = cameraAngleDescriptions[cameraAngle] || cameraAngle;
+        cameraPrompt += cameraPrompt ? `, ${angleDesc}` : `Camera angle: ${angleDesc}`;
+    }
+    return cameraPrompt;
+}
+
+function selectCharacterReferenceImages(
+    allCharacterRefs: CharacterReferenceInput[] | null | undefined,
+    charactersOnScreen: string[] | null | undefined,
+    cameraType: string | null | undefined,
+    dialogue: string | null | undefined
+): { images: Array<{ data: string; mimeType: string; label: string }>; promptSuffix: string } {
+    if (!allCharacterRefs || allCharacterRefs.length === 0 || !charactersOnScreen || charactersOnScreen.length === 0) {
+        return { images: [], promptSuffix: "" };
+    }
+
+    const images: Array<{ data: string; mimeType: string; label: string }> = [];
+    let promptSuffix = "";
+
+    // Context clues
+    const isCloseUp = cameraType?.toLowerCase().includes("close") || cameraType?.toLowerCase().includes("bust");
+    const preferredType = (isCloseUp || dialogue) ? "portrait" : "sheet";
+
+    const visibleCharRefs = allCharacterRefs
+        .filter(c => charactersOnScreen.includes(c.name))
+        .slice(0, 5); // Nano Banana Pro limit: 5 human refs
+
+    visibleCharRefs.forEach((charRef, idx) => {
+        // Select the best image from the array
+        let selectedImage = charRef.referenceImages.find(img => img.type === preferredType);
+
+        // Fallback: If preferred not found, use "sheet"
+        if (!selectedImage) {
+            selectedImage = charRef.referenceImages.find(img => img.type === "sheet");
+        }
+
+        // Fallback: Use ANY image
+        if (!selectedImage && charRef.referenceImages.length > 0) {
+            selectedImage = charRef.referenceImages[0];
+        }
+
+        if (selectedImage) {
+            images.push({
+                data: selectedImage.data,
+                mimeType: "image/png",
+                label: `ref_char_${idx}`
+            });
+        }
+    });
+
+    if (visibleCharRefs.length > 0) {
+        promptSuffix += `\n\n[CHARACTER REFERENCE IMAGES]: `;
+        visibleCharRefs.forEach((charRef, idx) => {
+            promptSuffix += `\n - Reference Image ${idx + 1}: "${charRef.name}" - Use this as the definitive visual reference for ${charRef.name}'s appearance, outfit, and features.`;
+        });
+        promptSuffix += `\n\nIMPORTANT: Each character MUST look identical to their respective reference image. Maintain strict visual consistency.`;
+    }
+
+    return { images, promptSuffix };
+}
+
+
 
 export async function generatePanelImage(
     action: string,
@@ -209,24 +296,9 @@ Character: ${characterDescription}`;
     if (emotion) prompt += `\nEmotion: ${emotion}`;
 
     // Build camera description with shot type and angle
+    // Build camera description with shot type and angle
     const effectiveCamera = actionSemantic?.camera || cameraType;
-    const cameraAngleDescriptions: Record<string, string> = {
-        "eye-level": "eye level shot",
-        "high-angle": "high angle shot (looking down)",
-        "low-angle": "low angle shot (looking up, character appears powerful)",
-        "dutch": "dutch angle (tilted, creates tension)",
-        "bird-eye": "bird's eye view (looking straight down)",
-        "worm-eye": "worm's eye view (extreme low angle)",
-    };
-
-    let cameraPrompt = "";
-    if (effectiveCamera) {
-        cameraPrompt = `Camera: ${effectiveCamera}`;
-    }
-    if (cameraAngle && cameraAngle !== "eye-level") {
-        const angleDesc = cameraAngleDescriptions[cameraAngle] || cameraAngle;
-        cameraPrompt += cameraPrompt ? `, ${angleDesc}` : `Camera angle: ${angleDesc}`;
-    }
+    const cameraPrompt = calculateCameraPrompt(actionSemantic, cameraType, cameraAngle);
     if (cameraPrompt) prompt += `\n${cameraPrompt}`;
 
     // Handle dialogue or narration
@@ -288,28 +360,21 @@ Avoid: ${style.negative}.`;
 
     const images: Array<{ data: string; mimeType?: string; label?: string }> = [];
 
-    // Multi-character reference support: inject all visible characters' reference images
-    if (allCharacterRefs && allCharacterRefs.length > 0 && charactersOnScreen && charactersOnScreen.length > 0) {
-        const visibleCharRefs = allCharacterRefs
-            .filter(c => charactersOnScreen.includes(c.name))
-            .slice(0, 5); // Nano Banana Pro limit: 5 human refs
+    // Select reference images
+    if (charactersOnScreen && charactersOnScreen.length > 0) {
+        const selectedRefs = selectCharacterReferenceImages(
+            allCharacterRefs,
+            charactersOnScreen,
+            effectiveCamera,
+            dialogue
+        );
+        images.push(...selectedRefs.images);
 
-        visibleCharRefs.forEach((charRef, idx) => {
-            images.push({
-                data: charRef.referenceImageData,
-                mimeType: "image/png",
-                label: `ref_char_${idx}`
-            });
-        });
-
-        if (visibleCharRefs.length > 0) {
-            prompt += `\n\n[CHARACTER REFERENCE IMAGES]: `;
-            visibleCharRefs.forEach((charRef, idx) => {
-                prompt += `\n - Reference Image ${idx + 1}: "${charRef.name}" - Use this as the definitive visual reference for ${charRef.name}'s appearance, outfit, and features.`;
-            });
-            prompt += `\n\nIMPORTANT: Each character MUST look identical to their respective reference image. Maintain strict visual consistency.`;
+        if (selectedRefs.promptSuffix) {
+            prompt += selectedRefs.promptSuffix;
         }
     } else {
+        // Legacy/Single Main Character flow (fallback)
         if (referenceImageData) {
             images.push({ data: referenceImageData, mimeType: "image/png", label: "ref_main" });
         }
