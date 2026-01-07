@@ -1,9 +1,9 @@
 
-import { Button, Separator, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui";
+import { Button, Separator, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui";
 import { BatchGenerateDropdown } from "./BatchGenerateDropdown";
 import {
     Loader2, Wand2, Image as ImageIcon, ImagePlus,
-    Video, RotateCcw,
+    Video, RotateCcw, Check,
     CheckSquare, Square, Trash2 as TrashIcon,
     Volume2, Mic, Download, ChevronDown, ClipboardList,
     FileArchive, FileVideo, FileAudio, Globe
@@ -36,6 +36,8 @@ export interface ToolbarActionsProps {
     onSelectAll: () => void;
     handleBatchGenerate: (type: 'image' | 'audio' | 'video' | 'sfx' | 'endframe', mode: 'fill' | 'force') => void;
     onSmartVideoAdjust: (scope?: "all" | "video" | "audio") => void;
+    perceptionCompressionEnabled: boolean;
+    onPerceptionCompressionChange: (enabled: boolean) => void;
     onOpenPlan: () => void;
     onRetryRejected: () => void;
     onDeleteSelected: () => void;
@@ -60,6 +62,8 @@ export function ToolbarActions({
     onSelectAll,
     handleBatchGenerate,
     onSmartVideoAdjust,
+    perceptionCompressionEnabled,
+    onPerceptionCompressionChange,
     onOpenPlan,
     onRetryRejected,
     onDeleteSelected,
@@ -244,6 +248,19 @@ export function ToolbarActions({
                             </DropdownMenuItem>
                             <DropdownMenuItem onClick={() => onSmartVideoAdjust("audio")}>
                                 仅音频（配音/配乐/音效）
+                            </DropdownMenuItem>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem
+                                onClick={() => onPerceptionCompressionChange(!perceptionCompressionEnabled)}
+                                className="gap-2"
+                            >
+                                <span className="flex h-4 w-4 items-center justify-center">
+                                    {perceptionCompressionEnabled ? <Check className="h-3.5 w-3.5 text-primary" /> : null}
+                                </span>
+                                <div className="flex flex-col">
+                                    <span>压缩感知图片</span>
+                                    <span className="text-[10px] text-muted-foreground">更快，细节略降</span>
+                                </div>
                             </DropdownMenuItem>
                         </DropdownMenuContent>
                     </DropdownMenu>

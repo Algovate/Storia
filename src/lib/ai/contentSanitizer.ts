@@ -29,7 +29,8 @@ export async function sanitizeContent(text: string): Promise<string> {
     console.log(`[sanitizeContent] Sanitizing text of length ${text.length}...`);
 
     try {
-        const contents = buildContentArray(SANITIZER_SYSTEM_PROMPT + "\n\nCONTENT TO SANITIZE:\n" + text);
+        const parts = buildContentArray(SANITIZER_SYSTEM_PROMPT + "\n\nCONTENT TO SANITIZE:\n" + text);
+        const contents = [{ parts }];
 
         // Use the configured sanitizer model (defaults to flash for speed)
         const model = getEffectiveModel("content_sanitizer", "text");

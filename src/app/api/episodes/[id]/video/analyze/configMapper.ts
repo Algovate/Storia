@@ -4,9 +4,10 @@
 
 import type { Character, Episode, Panel } from "@/types/episode";
 import type { PanelAnalysisInput, CharacterForAnalysis, VideoDirectorConfig } from "./types";
-import { loadImageAsBase64 } from "@/lib/panels/generation";
+import { loadImageAsBase64, loadImageAsBase64ForPerception } from "@/lib/panels/generation";
 import { buildDefaultVideoConfig } from "@/lib/ai/videoConfigBuilder";
 import { isContinuationChain } from "@/lib/panels/chain";
+import { getAnalysisConfig } from "@/lib/config/server";
 
 /**
  * Load episode data and transform into PanelAnalysisInput format
@@ -23,8 +24,22 @@ export async function loadPanelDataForAnalysis(
             }[];
         } | null;
     },
-    panelsToProcess: Panel[]
+    panelsToProcess: Panel[],
+    options?: { perceptionImage?: { enabled?: boolean } }
 ): Promise<PanelAnalysisInput[]> {
+    const analysisConfig = getAnalysisConfig().ai_analysis;
+    const perceptionConfig = analysisConfig.perception_image || {
+        enabled: false,
+        max_width: 768,
+        max_height: 768,
+        format: "jpeg",
+        quality: 65,
+    };
+    const overrideEnabled = typeof options?.perceptionImage?.enabled === "boolean"
+        ? options.perceptionImage.enabled
+        : undefined;
+    const perceptionEnabled = overrideEnabled ?? perceptionConfig.enabled;
+
     return Promise.all(panelsToProcess.map(async (p) => {
         const allPanels = episode.panels || [];
         const panelIndex = allPanels.findIndex(panel => panel.id === p.id);
@@ -36,8 +51,27 @@ export async function loadPanelDataForAnalysis(
 
         // Load image data if imageUrl exists
         let imageData: string | null = null;
+        let imageMimeType: string | null = null;
         if (p.imageUrl) {
-            imageData = (await loadImageAsBase64(p.imageUrl)) || null;
+            if (perceptionEnabled) {
+                const processed = await loadImageAsBase64ForPerception(
+                    p.imageUrl,
+                    {
+                        maxWidth: perceptionConfig.max_width,
+                        maxHeight: perceptionConfig.max_height,
+                        format: perceptionConfig.format === "png" ? "png" : "jpeg",
+                        quality: perceptionConfig.quality,
+                    }
+                );
+                if (processed) {
+                    imageData = processed.data;
+                    imageMimeType = processed.mimeType;
+                } else {
+                    imageData = (await loadImageAsBase64(p.imageUrl)) || null;
+                }
+            } else {
+                imageData = (await loadImageAsBase64(p.imageUrl)) || null;
+            }
         }
 
         // Find characters for this panel (if dialogue exists)
@@ -70,6 +104,7 @@ export async function loadPanelDataForAnalysis(
             sceneSetting: scene?.setting || null,
             imageUrl: p.imageUrl,
             imageData,
+            imageMimeType,
             characters,
             prevPanel: prevPanel ? {
                 action: prevPanel.action,

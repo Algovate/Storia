@@ -223,6 +223,14 @@ export interface EnrichPanelConfig {
     response_mime_type: string;
 }
 
+export interface PerceptionImageConfig {
+    enabled: boolean;
+    max_width: number;
+    max_height: number;
+    format: string;
+    quality: number;
+}
+
 export interface DurationBudgetConfig {
     buffer_seconds: number;
     default_target_seconds: number;
@@ -234,6 +242,7 @@ export interface AIAnalysisConfig {
     skip_dialogue: boolean;
     min_dialogue_len: number;
     enrich_panel: EnrichPanelConfig;
+    perception_image: PerceptionImageConfig;
     duration_budget: DurationBudgetConfig;
 }
 
@@ -333,6 +342,16 @@ export function getAnalysisConfig(): AnalysisConfig {
         }
         if (envMinDialogue && !isNaN(Number(envMinDialogue))) {
             cfg.min_dialogue_len = Math.max(1, Math.floor(Number(envMinDialogue)));
+        }
+
+        if (!cfg.perception_image) {
+            cfg.perception_image = {
+                enabled: false,
+                max_width: 768,
+                max_height: 768,
+                format: "jpeg",
+                quality: 65,
+            };
         }
     }
     return _analysisConfig;

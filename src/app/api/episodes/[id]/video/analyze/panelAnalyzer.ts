@@ -55,14 +55,18 @@ export async function analyzePanel(
 
     // Combined visual analysis (single model call)
     if (panel.imageData && (scope === "all" || scope === "video" || scope === "audio")) {
-        const combined = await analyzeImageForVideoAndAudioParams(panel.imageData, {
-            action: panel.action,
-            emotion: panel.emotion,
-            dialogue: panel.dialogue,
-            cameraType: panel.cameraType,
-            sceneMood: panel.sceneMood,
-            sceneSetting: panel.sceneSetting,
-        }).catch(err => {
+        const combined = await analyzeImageForVideoAndAudioParams(
+            panel.imageData,
+            {
+                action: panel.action,
+                emotion: panel.emotion,
+                dialogue: panel.dialogue,
+                cameraType: panel.cameraType,
+                sceneMood: panel.sceneMood,
+                sceneSetting: panel.sceneSetting,
+            },
+            panel.imageMimeType || undefined
+        ).catch(err => {
             console.error(`Visual analysis failed for panel ${panel.id}:`, err);
             return null;
         });

@@ -7,6 +7,18 @@ import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import sharp from "sharp";
 
+export interface ImageTransformOptions {
+    maxWidth?: number;
+    maxHeight?: number;
+    format?: "jpeg" | "png";
+    quality?: number;
+}
+
+export interface Base64ImageResult {
+    data: string;
+    mimeType: string;
+}
+
 function resolvePublicPath(publicUrl: string): string | null {
     const publicRoot = path.resolve(process.cwd(), "public");
     const resolvedPath = path.resolve(publicRoot, publicUrl.replace(/^\/+/, ""));
@@ -19,6 +31,14 @@ function resolvePublicPath(publicUrl: string): string | null {
     return resolvedPath;
 }
 
+function inferMimeType(filePath: string): string {
+    const ext = path.extname(filePath).toLowerCase();
+    if (ext === ".jpg" || ext === ".jpeg") return "image/jpeg";
+    if (ext === ".png") return "image/png";
+    if (ext === ".webp") return "image/webp";
+    return "image/png";
+}
+
 /**
  * Load a public image URL as base64.
  */
@@ -29,6 +49,57 @@ export async function loadPublicImageAsBase64(imageUrl: string): Promise<string 
         if (!filePath) return undefined;
         const data = await fs.readFile(filePath);
         return data.toString("base64");
+    } catch {
+        return undefined;
+    }
+}
+
+/**
+ * Load a public image URL as base64 with optional resize/format conversion.
+ */
+export async function loadPublicImageAsBase64WithTransform(
+    imageUrl: string,
+    options?: ImageTransformOptions
+): Promise<Base64ImageResult | undefined> {
+    if (!imageUrl?.startsWith("/")) return undefined;
+    try {
+        const filePath = resolvePublicPath(imageUrl);
+        if (!filePath) return undefined;
+        const buffer = await fs.readFile(filePath);
+        const baseResult: Base64ImageResult = {
+            data: buffer.toString("base64"),
+            mimeType: inferMimeType(filePath),
+        };
+
+        const hasResize = Boolean(options?.maxWidth || options?.maxHeight);
+        const format = options?.format;
+        if (!hasResize && !format) {
+            return baseResult;
+        }
+
+        let pipeline = sharp(buffer);
+        if (hasResize) {
+            pipeline = pipeline.resize({
+                width: options?.maxWidth,
+                height: options?.maxHeight,
+                fit: "inside",
+                withoutEnlargement: true,
+            });
+        }
+
+        if (format === "jpeg") {
+            const quality = typeof options?.quality === "number" ? options.quality : 75;
+            const output = await pipeline.jpeg({ quality, mozjpeg: true }).toBuffer();
+            return { data: output.toString("base64"), mimeType: "image/jpeg" };
+        }
+
+        if (format === "png") {
+            const output = await pipeline.png().toBuffer();
+            return { data: output.toString("base64"), mimeType: "image/png" };
+        }
+
+        const output = await pipeline.toBuffer();
+        return { data: output.toString("base64"), mimeType: baseResult.mimeType };
     } catch {
         return undefined;
     }

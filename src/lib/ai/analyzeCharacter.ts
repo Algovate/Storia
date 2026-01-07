@@ -48,7 +48,8 @@ ${storyText}
 3. 如果故事中完全没有提及该角色，返回基本默认值
 4. 只输出 JSON，不要其他解释`;
 
-    const contents = buildContentArray(prompt);
+    const parts = buildContentArray(prompt);
+    const contents = [{ parts }];
     const response = await genAI.models.generateContent({
         model: getEffectiveModel("story_parse", "text"),
         contents,

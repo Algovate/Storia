@@ -76,6 +76,7 @@ export interface PanelAnalysisInput {
     sceneSetting: string | null;
     imageUrl: string | null;
     imageData?: string | null; // Base64 encoded image data
+    imageMimeType?: string | null;
     characters?: CharacterForAnalysis[]; // Characters for voice parameter recommendation
     prevPanel: {
         action: string;

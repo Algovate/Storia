@@ -39,7 +39,7 @@ Colors: ${colors}
 
 Style: ${style.positive}.
 Avoid: ${style.negative}.
-Front-facing portrait, white background, professional character sheet.`;
+Create a professional character design sheet including three views: Front view, Side view, and Back view. Full body character reference.`;
 
     if (styleReferenceImageData) {
         prompt = `Create a character reference sheet.
@@ -52,7 +52,7 @@ IMPORTANT: Match the exact art style, line quality, coloring technique, and visu
 
 Style: ${style.positive}.
 Avoid: ${style.negative}.
-Front-facing portrait, white background, professional character sheet.`;
+Create a professional character design sheet including three views: Front view, Side view, and Back view. Full body character reference.`;
     }
 
     const referenceImages = styleReferenceImageData

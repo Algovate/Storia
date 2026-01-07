@@ -111,7 +111,8 @@ ${strategyInstruction}
 
 ${storyText}`;
 
-    const contents = buildContentArray(prompt);
+    const parts = buildContentArray(prompt);
+    const contents = [{ parts }];
 
     const response = await genAI.models.generateContent({
         model: getEffectiveModel("story_parse", "text"),

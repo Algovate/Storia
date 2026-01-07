@@ -63,6 +63,7 @@ export function useVideoConfig({
     const [videoConfigsResult, setVideoConfigsResult] = useState<VideoDirectorConfig[]>([]);
     const [audioSegmentStrategy, setAudioSegmentStrategy] = useState<AudioSegmentStrategy>("auto");
     const [isApplyingVideoConfigs, setIsApplyingVideoConfigs] = useState(false);
+    const [perceptionCompressionEnabled, setPerceptionCompressionEnabled] = useState(true);
 
     // Refs
     const toastRef = useRef(toast);
@@ -404,6 +405,7 @@ export function useVideoConfig({
                     target,
                     scope: target === "video_director" ? scope : "audio",
                     segmentStrategy,
+                    perceptionImage: { enabled: perceptionCompressionEnabled },
                 }),
             });
 
@@ -431,7 +433,7 @@ export function useVideoConfig({
             toastRef.current.error(`智能调整失败: ${errorMessage} `);
             setIsAnalyzingVideo(false);
         }
-    }, [audioSegmentStrategy, panels.length, episodeId, setTaskLastUpdate]);
+    }, [audioSegmentStrategy, panels.length, episodeId, perceptionCompressionEnabled, setTaskLastUpdate]);
 
     // Handle analysis completion (called by external task queue listener)
     const handleAnalysisComplete = useCallback(async (task: AnalysisTaskUpdate) => {
@@ -601,6 +603,8 @@ export function useVideoConfig({
         isGeneratingEndFrame,
         audioSegmentStrategy,
         setAudioSegmentStrategy,
+        perceptionCompressionEnabled,
+        setPerceptionCompressionEnabled,
 
         // Methods
         initializeConfigs,

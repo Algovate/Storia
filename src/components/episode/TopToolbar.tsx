@@ -31,6 +31,8 @@ interface TopToolbarProps {
     onRetryRejected: () => void;
     handleBatchGenerate: (type: 'image' | 'audio' | 'video' | 'sfx' | 'endframe', mode: 'fill' | 'force') => void;
     onSmartVideoAdjust: (scope?: "all" | "video" | "audio") => void;
+    perceptionCompressionEnabled: boolean;
+    onPerceptionCompressionChange: (enabled: boolean) => void;
     onOpenPlan: () => void;
     onDeleteSelected: () => void;
     onExport: (format: ExportFormat) => Promise<void>;
@@ -60,6 +62,8 @@ export function TopToolbar({
     onRetryRejected,
     handleBatchGenerate,
     onSmartVideoAdjust,
+    perceptionCompressionEnabled,
+    onPerceptionCompressionChange,
     onOpenPlan,
     onDeleteSelected,
     onExport,
@@ -123,6 +127,8 @@ export function TopToolbar({
                         onSelectAll={onSelectAll}
                         handleBatchGenerate={handleBatchGenerate}
                         onSmartVideoAdjust={onSmartVideoAdjust}
+                        perceptionCompressionEnabled={perceptionCompressionEnabled}
+                        onPerceptionCompressionChange={onPerceptionCompressionChange}
                         onOpenPlan={onOpenPlan}
                         onRetryRejected={onRetryRejected}
                         onDeleteSelected={onDeleteSelected}

@@ -1,6 +1,11 @@
 import prisma from "@/lib/db";
 import { generatePanelImage, saveImageToFile, calculateImageSimilarity, generateThumbnail, type SimilarityResult, type CharacterReferenceInput, type HighFidelityOptions } from "@/lib/gemini";
-import { loadPublicImageAsBase64 } from "@/lib/image/operations";
+import {
+    loadPublicImageAsBase64,
+    loadPublicImageAsBase64WithTransform,
+    type ImageTransformOptions,
+    type Base64ImageResult,
+} from "@/lib/image/operations";
 import { analyzeActionSemantic } from "@/lib/story/actionPlanner";
 import { FXConfig, FXType } from "@/lib/style/comicFxEngine";
 import { type ConsistencyProfile } from "@/lib/style/consistencyProfiles";
@@ -90,6 +95,14 @@ const MAX_RETRIES = getAIConfig().retry.panel_generation_max_retries;
 // Helper to load image as base64 from URL
 export async function loadImageAsBase64(imageUrl: string): Promise<string | undefined> {
     return loadPublicImageAsBase64(imageUrl);
+}
+
+// Used by perception analysis to reduce payload size when configured.
+export async function loadImageAsBase64ForPerception(
+    imageUrl: string,
+    options?: ImageTransformOptions
+): Promise<Base64ImageResult | undefined> {
+    return loadPublicImageAsBase64WithTransform(imageUrl, options);
 }
 
 // Helper function to derive FX configuration from action semantic

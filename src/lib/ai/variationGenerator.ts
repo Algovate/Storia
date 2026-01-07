@@ -32,7 +32,8 @@ export async function generateVariations(
 
     只输出 JSON，不要其他解释。`;
 
-    const contents = buildContentArray(prompt);
+    const parts = buildContentArray(prompt);
+    const contents = [{ parts }];
 
     try {
         const response = await genAI.models.generateContent({

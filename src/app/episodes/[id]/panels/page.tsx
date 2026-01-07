@@ -114,6 +114,8 @@ export default function PanelsPage({ params }: PanelsPageProps) {
         isApplyingVideoConfigs,
         audioSegmentStrategy,
         setAudioSegmentStrategy,
+        perceptionCompressionEnabled,
+        setPerceptionCompressionEnabled,
         initializeConfigs,
         handleGenerateVideo,
         handleGenerateEndFrame,
@@ -490,6 +492,8 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                         onRetryRejected={handleRetryRejectedPanels}
                         handleBatchGenerate={handleBatchGenerate}
                         onSmartVideoAdjust={handleSmartVideoAdjust}
+                        perceptionCompressionEnabled={perceptionCompressionEnabled}
+                        onPerceptionCompressionChange={setPerceptionCompressionEnabled}
                         onOpenPlan={() => setIsPlanDrawerOpen(true)}
                         onDeleteSelected={async () => {
                             if (!confirm(`确定要删除 ${selectedPanelIds.size} 个分镜吗？此操作无法撤销。`)) return;

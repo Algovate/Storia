@@ -80,10 +80,11 @@ export async function calculateImageSimilarity(
   
   Return ONLY a number between 0.0 and 1.0 representing the character similarity score.`;
 
-    const contents = buildContentArray(visionPrompt, [
+    const parts = buildContentArray(visionPrompt, [
         { data: image1Data, mimeType: "image/png" },
         { data: image2Data, mimeType: "image/png" },
     ]);
+    const contents = [{ parts }];
 
     // Use conservative fallback (below lowest threshold of 0.75) to avoid false positives
     // If vision calculation fails, we want to fail the check rather than approve incorrectly

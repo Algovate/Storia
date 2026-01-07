@@ -84,7 +84,8 @@ function getVideoPerceptionModel(): string {
  */
 export async function analyzeImageForVideoParams(
     imageData: string,
-    panelContext: PanelContext
+    panelContext: PanelContext,
+    imageMimeType?: string
 ): Promise<VisualVideoParams> {
     const modelName = getVideoPerceptionModel();
 
@@ -142,7 +143,7 @@ export async function analyzeImageForVideoParams(
                     { text: prompt },
                     {
                         inlineData: {
-                            mimeType: "image/png",
+                            mimeType: imageMimeType || "image/png",
                             data: imageData
                         }
                     }
@@ -177,7 +178,8 @@ export async function analyzeImageForVideoParams(
  */
 export async function analyzeImageForAudioParams(
     imageData: string,
-    panelContext: PanelContext
+    panelContext: PanelContext,
+    imageMimeType?: string
 ): Promise<VisualAudioParams> {
     const modelName = getVideoPerceptionModel();
 
@@ -231,7 +233,7 @@ export async function analyzeImageForAudioParams(
                     { text: prompt },
                     {
                         inlineData: {
-                            mimeType: "image/png",
+                            mimeType: imageMimeType || "image/png",
                             data: imageData
                         }
                     }
@@ -266,7 +268,8 @@ export async function analyzeImageForAudioParams(
  */
 export async function analyzeImageForVideoAndAudioParams(
     imageData: string,
-    panelContext: PanelContext
+    panelContext: PanelContext,
+    imageMimeType?: string
 ): Promise<CombinedVisualParams> {
     const modelName = getVideoPerceptionModel();
 
@@ -310,7 +313,7 @@ export async function analyzeImageForVideoAndAudioParams(
                     { text: prompt },
                     {
                         inlineData: {
-                            mimeType: "image/png",
+                            mimeType: imageMimeType || "image/png",
                             data: imageData
                         }
                     }

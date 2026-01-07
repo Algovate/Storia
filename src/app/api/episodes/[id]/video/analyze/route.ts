@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import prisma from "@/lib/db";
 import { getEpisodeId, handleApiError, successResponse, notFoundResponse } from "@/lib/apiUtils";
-import { loadPanelDataForAnalysis, callVideoDirectorAI } from "@/app/api/episodes/[id]/video/analyze/aiAnalysis";
+import { callVideoDirectorAI } from "@/app/api/episodes/[id]/video/analyze/aiAnalysis";
 import { parseAIBatchConfigs } from "@/lib/ai/videoConfigBuilder";
 import type { VideoDirectorConfig } from "@/lib/ai/configBuilder";
 import { serializeSoundDesignSpec, type BGMMood } from "@/lib/audio/soundDesign";
@@ -37,6 +37,7 @@ export async function POST(
             sceneIds?: string[];
             target?: "video_director" | "audio_director";
             segmentStrategy?: SegmentStrategy;
+            perceptionImage?: { enabled?: boolean };
         } = {};
 
         try {
@@ -53,6 +54,9 @@ export async function POST(
         const filterSceneIds = requestBody.sceneIds;
         const segmentStrategy = target === "audio_director"
             ? normalizeSegmentStrategy(requestBody.segmentStrategy)
+            : undefined;
+        const perceptionImage = typeof requestBody.perceptionImage?.enabled === "boolean"
+            ? { enabled: requestBody.perceptionImage.enabled }
             : undefined;
 
         // Fetch episode to validate and count panels
@@ -94,6 +98,7 @@ export async function POST(
             configs: [],
             panelIds: (filterPanelIds || filterSceneIds) ? panelsToAnalyze.map(p => p.id) : undefined,
             segmentStrategy,
+            perceptionImage,
         };
 
         const task = await prisma.asyncTask.create({

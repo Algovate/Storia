@@ -25,6 +25,7 @@ interface AnalysisTaskMetadata {
     error?: string;
     durationBudgetByPanelId?: Record<string, number>;
     audioDirectorPlan?: AudioDirectorPlan;
+    perceptionImage?: { enabled: boolean };
 }
 
 export async function handleAIAnalysisTask(task: AsyncTask) {
@@ -221,7 +222,11 @@ export async function handleAIAnalysisTask(task: AsyncTask) {
 
         // Prepare data for analysis
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const panelsData = await loadPanelDataForAnalysis(episode as any, currentBatchPanels as any[]);
+        const panelsData = await loadPanelDataForAnalysis(
+            episode as any,
+            currentBatchPanels as any[],
+            { perceptionImage: metadata.perceptionImage }
+        );
 
         // Run Analysis with episode's target duration context
         const newConfigs = await performBatchAnalysis(panelsData, scope, episodeId, targetDuration, durationBudgetByPanelId);

@@ -58,7 +58,8 @@ ${storyText}
 4. 对话需要是角色说的具体话语
 5. 只输出 JSON，不要其他解释`;
 
-    const contents = buildContentArray(prompt);
+    const parts = buildContentArray(prompt);
+    const contents = [{ parts }];
     const response = await genAI.models.generateContent({
         model: getEffectiveModel("story_parse", "text"),
         contents,
@@ -101,7 +102,8 @@ export async function generateStory(
 ): Promise<string> {
     const { systemPrompt } = buildEnhancedPrompt(prompt, options);
 
-    const contents = buildContentArray(systemPrompt);
+    const parts = buildContentArray(systemPrompt);
+    const contents = [{ parts }];
     const response = await genAI.models.generateContent({
         model: getEffectiveModel("story_generation", "text"),
         contents,
@@ -136,7 +138,8 @@ ${currentText}
 3. 增强语言感染力和画面感。
 4. 直接输出优化后的故事内容，不要其他解释。`;
 
-    const contents = buildContentArray(systemPrompt);
+    const parts = buildContentArray(systemPrompt);
+    const contents = [{ parts }];
     const response = await genAI.models.generateContent({
         model: getEffectiveModel("story_improvement", "text"),
         contents,
