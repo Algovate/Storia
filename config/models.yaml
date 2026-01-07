@@ -25,10 +25,10 @@ image_models:
       - "1:1"
     min_pixels: 3686400  # 最小像素要求 (~1920x1920)
 
-  # Gemini 3 Flash - 通用模型，支持完整参数
-  gemini-3-flash-preview:
+  # Gemini 2.5 Flash Image - 高速图像生成模型
+  gemini-2-5-flash-image:
     provider: "google"
-    # model_id matches key
+    model_id: "models/gemini-2.5-flash-image"
     supports_aspect_ratio: true
     supports_resolution: true
     supports_reference_images: true
@@ -41,16 +41,15 @@ image_models:
       - "9:16"
       - "16:9"
 
-  # Gemini 3 Pro Image - 专业图像模型，不支持 aspectRatio/resolution 参数
+  # Gemini 3 Pro Image - 专业图像模型
   gemini-3-pro-image-preview:
     provider: "google"
-    # model_id matches key
-    supports_aspect_ratio: false
-    supports_resolution: false
+    model_id: "models/gemini-3-pro-image-preview"
+    supports_aspect_ratio: true
+    supports_resolution: true
     supports_reference_images: true
     max_reference_images: 5
     default_aspect_ratio: "1:1"
-    # 注意: 此模型不支持自定义纵横比，始终生成 1:1 正方形图像
 
 
 # ------------------------------------------------------------------------------
@@ -90,9 +89,6 @@ image_edit_models:
       - "游戏开发"
       - "电商平台"
       - "影视制作"
-
-
-
 
 # ------------------------------------------------------------------------------
 # 视频生成模型
@@ -310,8 +306,8 @@ video_models:
 # TTS 语音合成模型
 # ------------------------------------------------------------------------------
 tts_models:
-  # 火山引擎豆包语音大模型
-  volcengine:
+  # Volcengine Doubao TTS
+  doubao-tts:
     provider: "volcengine"
     max_text_length: 5000  # 单次最大字符数
     supported_languages:
@@ -327,8 +323,8 @@ tts_models:
     max_voices: 300  # 可用音色数量
     default_sample_rate: 24000
 
-  # Google Gemini TTS
-  gemini:
+  # Gemini 2.5 Flash TTS
+  gemini-2-5-flash-tts:
     provider: "google"
     max_text_length: 5000
     supported_languages:
@@ -365,9 +361,10 @@ text_models:
     default_temperature: 0.7
     pricing_tier: "standard"
 
-  # Gemini 2.0 Flash - 快速通用模型
-  gemini-2.0-flash:
+  # Gemini 3 Flash - Fast preview model
+  gemini-3-flash:
     provider: "google"
+    model_id: "models/gemini-3-flash-preview"
     context_window: 1000000  # 1M tokens
     max_output_tokens: 8192
     supports_vision: true
@@ -377,9 +374,10 @@ text_models:
     default_temperature: 1.0
     pricing_tier: "standard"
 
-  # Gemini 1.5 Pro - 高质量模型
-  gemini-1.5-pro:
+  # Gemini 3 Pro - High quality preview model
+  gemini-3-pro:
     provider: "google"
+    model_id: "models/gemini-3-pro-preview"
     context_window: 2000000  # 2M tokens
     max_output_tokens: 8192
     supports_vision: true
@@ -418,20 +416,21 @@ aliases:
   # Image model aliases
   doubao: doubao
   doubao-seedream-4-5: doubao
-  "models/gemini-3-flash-preview": gemini-3-flash-preview
+  "models/gemini-3-flash-preview": gemini-3-flash
   "models/gemini-3-pro-image-preview": gemini-3-pro-image-preview
   "models/gemini-2.0-flash-preview-image-generation": gemini-2.0-flash-preview-image-generation
-  
+
   # Image edit model aliases
   seededit: doubao-seededit-3-0-i2i
   doubao-seededit: doubao-seededit-3-0-i2i
   doubao-seededit-3-0-i2i-250628: doubao-seededit-3-0-i2i
 
   # Text model aliases
+  "models/gemini-3-pro-preview": gemini-3-pro
 
   doubao-1-8: doubao-1-8
   doubao-seed-1-8-251228: doubao-1-8
-  
+
   # Video model aliases
   volcengine-seedance: seedance-1-5-pro
   volcengine-seedance-1-5-pro: seedance-1-5-pro
@@ -442,3 +441,8 @@ aliases:
   gptproto-sora2-v3: gptproto-sora-2
   gptproto-sora2-reverse: gptproto-sora-2-reverse
   gptproto-sora2-pro-reverse: gptproto-sora-2-pro-reverse
+
+  # TTS model aliases
+  volcengine: doubao-tts
+  gemini: gemini-2-5-flash-tts
+  gemini-tts: gemini-2-5-flash-tts

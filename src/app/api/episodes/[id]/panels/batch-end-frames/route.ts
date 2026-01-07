@@ -56,6 +56,7 @@ export async function POST(
             select: {
                 id: true,
                 previousPanelId: true,
+                chainType: true,
                 action: true,
                 targetVideoDuration: true,
                 videoDuration: true,

@@ -12,7 +12,7 @@ volcengine:
   tts:
     api_url: https://openspeech.bytedance.com/api/v1/tts
     default_cluster: volcano_tts
-  
+
   # 视频生成 (Seedance)
   # 注意：模型能力定义在 models.yaml
   video:
@@ -20,7 +20,7 @@ volcengine:
     models:
       seedance_1_5_pro: ep-20251231120504-vds7m
       seedance_pro_fast: doubao-seedance-1-0-pro-fast-251015
-  
+
   # 图像生成 (Doubao/Seedream)
   image:
     api_url: https://ark.cn-beijing.volces.com

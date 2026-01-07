@@ -7,7 +7,8 @@
  * - Config mapping (configMapper.ts)
  */
 
-import { getGeminiClient, buildContentArray } from "@/lib/geminiConfig";
+import { buildContentArray } from "@/lib/geminiConfig";
+import { unifiedAI } from "@/lib/ai/unifiedClient";
 import type { PanelAnalysisInput, VideoDirectorConfig } from "./types";
 import { buildVideoDirectorConfig } from "@/lib/ai/configBuilder";
 import { parseAIBatchConfigs } from "@/lib/ai/videoConfigBuilder";
@@ -28,10 +29,9 @@ export { parseAIBatchConfigs } from "@/lib/ai/videoConfigBuilder";
  * Call AI model to generate video configurations
  */
 export async function callVideoAnalysisAI(prompt: string): Promise<string> {
-    const client = getGeminiClient();
     const contents = buildContentArray(prompt);
 
-    const response = await client.models.generateContent({
+    const response = await unifiedAI.models.generateContent({
         model: getEffectiveModel("video_analysis", "text"),
         contents,
         config: {

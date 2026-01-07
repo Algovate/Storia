@@ -1,9 +1,4 @@
-/**
- * Visual Parameter Analysis
- * Analyzes panel images to recommend video and audio parameters
- */
-
-import { getGeminiClient, buildContentArray } from "../geminiConfig";
+import { unifiedAI } from "./unifiedClient";
 import { getEffectiveModel } from "@/lib/config/server";
 import { parseAIResponse, clamp, isValidEnum } from "./aiResponseParser";
 
@@ -91,7 +86,6 @@ export async function analyzeImageForVideoParams(
     imageData: string,
     panelContext: PanelContext
 ): Promise<VisualVideoParams> {
-    const client = getGeminiClient();
     const modelName = getVideoAnalysisModel();
 
     const prompt = `你是一位专业的动态漫画视频导演。分析这张分镜画面，推荐视频参数。
@@ -141,13 +135,19 @@ export async function analyzeImageForVideoParams(
 只返回 JSON，不要其他文字。`;
 
     try {
-        const contents = buildContentArray(prompt, [
-            { data: imageData, mimeType: "image/png" }
-        ]);
-
-        const response = await client.models.generateContent({
+        const response = await unifiedAI.models.generateContent({
             model: modelName,
-            contents,
+            contents: [{
+                parts: [
+                    { text: prompt },
+                    {
+                        inlineData: {
+                            mimeType: "image/png",
+                            data: imageData
+                        }
+                    }
+                ]
+            }],
             config: {
                 temperature: 0.3,
                 responseMimeType: "application/json"
@@ -179,7 +179,6 @@ export async function analyzeImageForAudioParams(
     imageData: string,
     panelContext: PanelContext
 ): Promise<VisualAudioParams> {
-    const client = getGeminiClient();
     const modelName = getVideoAnalysisModel();
 
     const prompt = `你是一位专业的动态漫画音频设计师。分析这张分镜画面，推荐音频参数。
@@ -225,13 +224,19 @@ export async function analyzeImageForAudioParams(
 只返回 JSON，不要其他文字。`;
 
     try {
-        const contents = buildContentArray(prompt, [
-            { data: imageData, mimeType: "image/png" }
-        ]);
-
-        const response = await client.models.generateContent({
+        const response = await unifiedAI.models.generateContent({
             model: modelName,
-            contents,
+            contents: [{
+                parts: [
+                    { text: prompt },
+                    {
+                        inlineData: {
+                            mimeType: "image/png",
+                            data: imageData
+                        }
+                    }
+                ]
+            }],
             config: {
                 temperature: 0.3,
                 responseMimeType: "application/json"
@@ -263,7 +268,6 @@ export async function analyzeImageForVideoAndAudioParams(
     imageData: string,
     panelContext: PanelContext
 ): Promise<CombinedVisualParams> {
-    const client = getGeminiClient();
     const modelName = getVideoAnalysisModel();
 
     const prompt = `你是一位专业的动态漫画视频导演兼音频设计师。分析这张分镜画面，分别给出视频与音频参数。
@@ -299,13 +303,19 @@ export async function analyzeImageForVideoAndAudioParams(
 只返回 JSON，不要其他文字。`;
 
     try {
-        const contents = buildContentArray(prompt, [
-            { data: imageData, mimeType: "image/png" }
-        ]);
-
-        const response = await client.models.generateContent({
+        const response = await unifiedAI.models.generateContent({
             model: modelName,
-            contents,
+            contents: [{
+                parts: [
+                    { text: prompt },
+                    {
+                        inlineData: {
+                            mimeType: "image/png",
+                            data: imageData
+                        }
+                    }
+                ]
+            }],
             config: {
                 temperature: 0.3,
                 responseMimeType: "application/json"

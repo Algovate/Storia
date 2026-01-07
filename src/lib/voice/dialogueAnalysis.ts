@@ -1,10 +1,6 @@
-/**
- * Dialogue Analysis for Voice Parameters (Server Side)
- */
-
 import { Character, VoiceConfig } from "@/types/episode";
 import { parseAIResponse, clamp, isValidEnum } from '../ai/aiResponseParser';
-import { getGeminiClient, buildContentArray } from "@/lib/geminiConfig";
+import { unifiedAI } from "@/lib/ai/unifiedClient";
 import { getEffectiveModel } from "@/lib/config/server";
 
 /**
@@ -65,11 +61,9 @@ ${dialogue}
 只返回 JSON，不要其他文字。`;
 
     try {
-        const client = getGeminiClient();
-        const contents = buildContentArray(prompt);
-        const response = await client.models.generateContent({
+        const response = await unifiedAI.models.generateContent({
             model: getEffectiveModel("video_analysis", "text"),
-            contents,
+            contents: [{ parts: [{ text: prompt }] }],
             config: {
                 temperature: 0.3,
                 responseMimeType: "application/json"

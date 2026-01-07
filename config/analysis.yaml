@@ -22,7 +22,7 @@ ai_analysis:
   enrich_panel:
     enabled: true
     min_action_len: 12
-    model: gemini-1.5-pro
+    model: gemini-3-pro
     temperature: 0.3
     response_mime_type: application/json
 

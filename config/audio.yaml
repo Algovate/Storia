@@ -19,7 +19,7 @@ mix:
 tts:
   # Gemini TTS 默认声音
   default_voice: Puck
-  
+
   # 火山引擎 TTS
   volcengine:
     default_voice: vc_cancan

@@ -89,7 +89,16 @@ export function useVideoConfig({
                 ? soundSpec.enableModelAudio
                 : (episodeConfig?.enableModelAudio ?? true);
 
-            const characterConstraints = p.characterConstraints ? JSON.parse(p.characterConstraints) : {};
+            // Parse character constraints with error handling
+            let characterConstraints: Record<string, unknown> = {};
+            try {
+                if (p.characterConstraints) {
+                    characterConstraints = JSON.parse(p.characterConstraints);
+                }
+            } catch (error) {
+                // Ignore parse error - use empty object as fallback
+                console.warn(`Failed to parse characterConstraints for panel ${p.id}:`, error);
+            }
 
             configs.set(p.id, {
                 duration: p.targetVideoDuration ?? p.videoDuration ?? 5,
@@ -101,7 +110,9 @@ export function useVideoConfig({
                 durationLocked: p.durationLocked ?? false,
                 actualDuration: p.videoDuration || undefined,
                 targetDuration: p.targetVideoDuration ?? null,
-                characterId: characterConstraints.characterReferenceId,
+                characterId: typeof characterConstraints.characterReferenceId === "string"
+                    ? characterConstraints.characterReferenceId
+                    : undefined,
             });
         });
         setVideoConfigs(configs);
@@ -278,12 +289,12 @@ export function useVideoConfig({
             });
 
             // Parse existing constraints
-            let constraints: Record<string, any> = {};
+            let constraints: Record<string, unknown> = {};
             try {
                 if (selectedPanel.characterConstraints) {
                     constraints = JSON.parse(selectedPanel.characterConstraints);
                 }
-            } catch (e) {
+            } catch {
                 // Ignore parse error
             }
 
@@ -440,7 +451,7 @@ export function useVideoConfig({
                     }
                     return;
                 }
-                if (metadata && metadata.configs) {
+                if (metadata?.configs) {
                     setVideoConfigsResult(metadata.configs);
                     setShowVideoConfigDialog(true);
                     toastRef.current.success("AI分析完成");
