@@ -1,0 +1,46 @@
+
+import { NextRequest } from "next/server";
+import prisma from "@/lib/db";
+import { getEpisodeId, handleApiError, successResponse, notFoundResponse } from "@/lib/apiUtils";
+import { z } from "zod";
+
+const updateStorySchema = z.object({
+    rawText: z.string(),
+});
+
+export async function PATCH(
+    request: NextRequest,
+    { params }: { params: Promise<{ id: string }> }
+) {
+    try {
+        const episodeId = await getEpisodeId(params);
+        const body = await request.json();
+        const { rawText } = updateStorySchema.parse(body);
+
+        const episode = await prisma.episode.findUnique({
+            where: { id: episodeId },
+            include: { story: true },
+        });
+
+        if (!episode) return notFoundResponse("Episode");
+
+        let story;
+        if (episode.story) {
+            story = await prisma.story.update({
+                where: { id: episode.story.id },
+                data: { rawText },
+            });
+        } else {
+            story = await prisma.story.create({
+                data: {
+                    episodeId,
+                    rawText,
+                },
+            });
+        }
+
+        return successResponse(story);
+    } catch (error) {
+        return handleApiError(error, "update story");
+    }
+}

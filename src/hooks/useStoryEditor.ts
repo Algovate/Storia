@@ -1,5 +1,6 @@
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 import { useToast } from "@/components/ui";
+import { useDebounce } from "@/hooks/useDebounce";
 import type { Character, Scene } from "@/types/episode";
 import { useAsyncTaskWaiter } from "@/hooks/useAsyncTaskWaiter";
 import type { TaskUpdatePayload } from "@/types/socket";
@@ -59,8 +60,54 @@ export function useStoryEditor({ episodeId, initialText = "", onParseSuccess }: 
     useEffect(() => {
         if (initialText) {
             setStoryText(initialText);
+            setLastSavedText(initialText);
         }
     }, [initialText]);
+
+    // Save functionality
+    const [isSaving, setIsSaving] = useState(false);
+    const [lastSavedText, setLastSavedText] = useState(initialText);
+    const isDirty = storyText !== lastSavedText;
+
+    // Debounced text for auto-save
+    const debouncedStoryText = useDebounce(storyText, 2000);
+
+    const handleSave = useCallback(async (manual = false) => {
+        if (!isDirty && manual) {
+            toast.info("当前没有更改需要保存");
+            return;
+        }
+        if (!isDirty && !manual) return;
+
+        setIsSaving(true);
+        try {
+            const res = await fetch(`/api/episodes/${episodeId}/story`, {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ rawText: storyText }),
+            });
+
+            if (!res.ok) throw new Error("保存失败");
+
+            setLastSavedText(storyText);
+
+            if (manual) {
+                toast.success("剧本已保存");
+            }
+        } catch (error) {
+            toast.error("保存剧本失败");
+            console.error(error);
+        } finally {
+            setIsSaving(false);
+        }
+    }, [storyText, isDirty, episodeId, toast]);
+
+    // Auto-save effect
+    useEffect(() => {
+        if (debouncedStoryText !== lastSavedText) {
+            handleSave(false);
+        }
+    }, [debouncedStoryText, lastSavedText, handleSave]);
 
     // ... states ...
     const [isParsing, setIsParsing] = useState(false);
@@ -248,6 +295,9 @@ export function useStoryEditor({ episodeId, initialText = "", onParseSuccess }: 
         paragraphCount,
         handleParse,
         handleSmartGenerate,
+        handleSave,
+        isSaving,
+        isDirty,
     };
 }
 

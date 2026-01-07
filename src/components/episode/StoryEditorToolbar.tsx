@@ -23,6 +23,9 @@ interface StoryEditorToolbarProps {
         storyText: string;
         wordCount: number;
         paragraphCount: number;
+        handleSave: (manual?: boolean) => Promise<void>;
+        isSaving: boolean;
+        isDirty: boolean;
     };
     hasParsed: boolean;
     characterCount: number;
@@ -48,6 +51,9 @@ export function StoryEditorToolbar({
         storyText,
         wordCount,
         paragraphCount,
+        handleSave,
+        isSaving,
+        isDirty,
     } = storyEditor;
     return (
         <div className="h-11 border-b flex items-center justify-between px-4 bg-background/80 backdrop-blur z-20">
@@ -63,6 +69,28 @@ export function StoryEditorToolbar({
                             <QuickSeriesModelSelector seriesId={seriesId} />
                         </>
                     )}
+                </div>
+
+                {/* Save Status - Auto save indicator or Manual Save */}
+                <div className="flex items-center">
+                    <Button
+                        variant={isDirty ? "default" : "ghost"}
+                        size="sm"
+                        className={cn("h-7 px-2 text-xs gap-1.5", !isDirty && "text-muted-foreground font-normal")}
+                        onClick={() => handleSave(true)}
+                        disabled={isSaving || !isDirty}
+                    >
+                        {isSaving ? (
+                            <>
+                                <Loader2 className="h-3 w-3 animate-spin" />
+                                保存中...
+                            </>
+                        ) : isDirty ? (
+                            "保存更改"
+                        ) : (
+                            "已自动保存"
+                        )}
+                    </Button>
                 </div>
 
                 {/* Stats */}
