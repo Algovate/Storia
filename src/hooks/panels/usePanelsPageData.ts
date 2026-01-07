@@ -135,6 +135,7 @@ export function usePanelsPageData({
         episodeId,
         onPanelUpdate: handlePanelUpdate,
         onTaskUpdate: handleTaskUpdate,
+        onTaskComplete: handleTaskUpdate,
         onBatchProgress: handleBatchProgress,
         enabled: true,
     });

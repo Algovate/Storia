@@ -32,10 +32,14 @@ export function useAsyncTaskWaiter<T = void>(options: UseAsyncTaskWaiterOptions<
 
     const pendingTasksRef = useRef<Map<string, PendingTask<T>>>(new Map());
 
-    // WebSocket handler for task completion
-    const handleTaskComplete = useCallback((payload: TaskUpdatePayload) => {
+    const isTerminalStatus = (status: string) =>
+        status === "SUCCEEDED" || status === "FAILED" || status === "CANCELLED";
+
+    // WebSocket handler for task completion (accept both update and complete events)
+    const handleTaskEvent = useCallback((payload: TaskUpdatePayload) => {
         const pendingTask = pendingTasksRef.current.get(payload.taskId);
         if (!pendingTask) return;
+        if (!isTerminalStatus(payload.status)) return;
 
         pendingTasksRef.current.delete(payload.taskId);
 
@@ -44,15 +48,19 @@ export function useAsyncTaskWaiter<T = void>(options: UseAsyncTaskWaiterOptions<
                 ? resolveResult(payload)
                 : (undefined as unknown as T);
             pendingTask.resolve(result);
-        } else if (payload.status === "FAILED") {
-            pendingTask.reject(new Error(payload.error || "任务失败"));
+        } else {
+            const message = payload.status === "CANCELLED"
+                ? "任务已取消"
+                : (payload.error || "任务失败");
+            pendingTask.reject(new Error(message));
         }
     }, [resolveResult]);
 
     // Connect to WebSocket for real-time task updates
     useSocket({
         episodeId,
-        onTaskComplete: handleTaskComplete,
+        onTaskUpdate: handleTaskEvent,
+        onTaskComplete: handleTaskEvent,
         enabled,
     });
 
@@ -91,6 +99,8 @@ export function useAsyncTaskWaiter<T = void>(options: UseAsyncTaskWaiterOptions<
                                 resolve(result);
                             } else if (task?.status === "FAILED") {
                                 reject(new Error(task.error || "任务失败"));
+                            } else if (task?.status === "CANCELLED") {
+                                reject(new Error("任务已取消"));
                             } else {
                                 reject(new Error("任务超时"));
                             }
