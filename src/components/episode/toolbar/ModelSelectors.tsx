@@ -33,8 +33,10 @@ const VIDEO_MODELS = [
 ];
 
 const IMAGE_MODELS = [
-    { value: "doubao", label: "豆包" },
-    { value: "gemini", label: "Gemini" },
+    { value: "doubao", label: "豆包 (Doubao)" },
+    { value: "gemini", label: "Gemini (Auto)" },
+    { value: "models/gemini-3-flash-preview", label: "Gemini 3 Flash (Preview)" },
+    { value: "models/gemini-3-pro-image-preview", label: "Gemini 3 Pro Image (Preview)" },
 ];
 
 export function ModelSelectors({

@@ -304,6 +304,7 @@ export interface Panel {
     rhythmTag: string | null;  // 节奏标签: slow | normal | fast | dramatic | pause (PRD 6.2)
     dialogue: string | null;
     imageUrl: string | null;
+    imagePrompt?: string | null;
     status: PanelStatus;
     errorMessage?: string | null; // Error message when generation fails
     previousPanelId: string | null;
@@ -315,6 +316,7 @@ export interface Panel {
 
     // Audio/Video Generation
     audioUrl?: string | null;
+    audioPrompt?: string | null;
     videoUrl?: string | null;
     narration?: string | null;
 
@@ -355,7 +357,9 @@ export interface PanelData {
     id: string;
     order: number;
     imageUrl?: string | null;
+    imagePrompt?: string | null;
     audioUrl?: string | null;
+    audioPrompt?: string | null;
     videoUrl?: string | null;
     aiVideoUrl?: string | null;
     dialogue?: string | null;

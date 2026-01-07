@@ -2,7 +2,9 @@
 
 import { useState, useEffect, use } from "react";
 import { useRouter } from "next/navigation";
-import { ToastContainer, useToast, LoadingSpinner, CollapsedSidebarToggle } from "@/components/ui";
+import Link from "next/link";
+import { useToast, LoadingSpinner, CollapsedSidebarToggle, Button } from "@/components/ui";
+import { RefreshCw, Sparkles } from "lucide-react";
 import { EpisodeHeader } from "@/components/episode";
 import { TaskQueuePanel } from "@/components/episode/TaskQueuePanel";
 import { StoryEditor } from "@/components/episode/StoryEditor";
@@ -135,13 +137,33 @@ export default function StoryPage({ params }: StoryPageProps) {
 
     return (
         <div className="h-screen w-full bg-background flex flex-col overflow-hidden">
-            <ToastContainer toasts={toast.toasts} onClose={toast.removeToast} />
             <EpisodeHeader
                 episodeId={episodeId}
                 episodeName={episode?.name}
                 seriesId={episode?.series?.id}
                 seriesName={episode?.series?.name}
-            />
+            >
+                {/* Series Actions (moved from Workshop Header) */}
+                {episode?.seriesId && (
+                    <>
+                        <Button
+                            size="sm"
+                            variant="secondary"
+                            onClick={handleSyncSeries}
+                            disabled={isSyncingSeries}
+                        >
+                            <RefreshCw className="mr-1.5 h-4 w-4" />
+                            同步系列
+                        </Button>
+                        <Link href={`/series/${episode.seriesId}`}>
+                            <Button size="sm" variant="outline">
+                                <Sparkles className="mr-1.5 h-4 w-4" />
+                                系列设定
+                            </Button>
+                        </Link>
+                    </>
+                )}
+            </EpisodeHeader>
 
             <main className="flex-1 flex overflow-hidden relative">
                 {isCharacterSidebarOpen ? (
@@ -170,8 +192,6 @@ export default function StoryPage({ params }: StoryPageProps) {
                     episodeNumber={episode?.episodeNumber || null}
                     characterCount={characters.characters.length}
                     sceneCount={scenes.scenes.length}
-                    onSyncSeries={handleSyncSeries}
-                    isSyncingSeries={isSyncingSeries}
                     scenes={scenes.scenes}
                 />
 

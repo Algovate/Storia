@@ -5,7 +5,7 @@ import { Textarea } from "@/components/ui";
 import { StoryEditorToolbar } from "./StoryEditorToolbar";
 import { SmartAssistant } from "./SmartAssistant";
 import { StoryPreview } from "./StoryPreview";
-import { StoryWorkshopHeader } from "./StoryWorkshopHeader";
+// import { StoryWorkshopHeader } from "./StoryWorkshopHeader"; // Deprecated
 import { InlineSceneMarker } from "./InlineSceneMarker";
 import { cn } from "@/lib/utils";
 import { STORY_EDITOR_PLACEHOLDER } from "@/constants/storyEditor";
@@ -70,26 +70,13 @@ export function StoryEditor({
             "story-editor-container",
             storyEditor.isFullscreen && "fixed inset-0 z-50"
         )}>
-            <StoryWorkshopHeader
-                episodeId={episodeId}
-                episodeName={episodeName}
-                seriesId={seriesId}
-                seriesName={seriesName}
-                episodeNumber={episodeNumber}
-                characterCount={characterCount}
-                sceneCount={sceneCount}
-                wordCount={storyEditor.wordCount}
-                paragraphCount={storyEditor.paragraphCount}
-                recommendedMin={storyEditor.recommendedMin}
-                recommendedMax={storyEditor.recommendedMax}
-                hasParsed={hasParsed}
-                isParsing={storyEditor.isParsing}
-                onSyncSeries={onSyncSeries}
-                isSyncingSeries={isSyncingSeries}
-            />
+            {/* Removed redundant StoryWorkshopHeader */}
             <StoryEditorToolbar
                 storyEditor={storyEditor}
                 hasParsed={hasParsed}
+                seriesId={seriesId}
+                characterCount={characterCount}
+                sceneCount={sceneCount}
             />
 
             {/* Editor Canvas */}

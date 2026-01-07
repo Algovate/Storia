@@ -7,7 +7,10 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
+import { QuickSeriesModelSelector } from "@/components/series/planning/QuickSeriesModelSelector";
+
 interface StoryEditorToolbarProps {
+    seriesId?: string | null;
     storyEditor: {
         isPreviewMode: boolean;
         setIsPreviewMode: (mode: boolean) => void;
@@ -18,13 +21,20 @@ interface StoryEditorToolbarProps {
         isParsing: boolean;
         handleParse: () => void;
         storyText: string;
+        wordCount: number;
+        paragraphCount: number;
     };
     hasParsed: boolean;
+    characterCount: number;
+    sceneCount: number;
 }
 
 export function StoryEditorToolbar({
+    seriesId,
     storyEditor,
     hasParsed,
+    characterCount,
+    sceneCount,
 }: StoryEditorToolbarProps) {
     const {
         isPreviewMode,
@@ -36,14 +46,35 @@ export function StoryEditorToolbar({
         isParsing,
         handleParse,
         storyText,
+        wordCount,
+        paragraphCount,
     } = storyEditor;
     return (
         <div className="h-11 border-b flex items-center justify-between px-4 bg-background/80 backdrop-blur z-20">
-            <div className="flex items-center gap-3">
-                <span className="font-semibold text-sm flex items-center text-muted-foreground">
-                    <FileText className="h-4 w-4 mr-2" />
-                    剧本正文
-                </span>
+            <div className="flex items-center gap-4">
+                <div className="flex items-center gap-3">
+                    <span className="font-semibold text-sm flex items-center text-muted-foreground hidden md:flex">
+                        <FileText className="h-4 w-4 mr-2" />
+                        剧本正文
+                    </span>
+                    {seriesId && (
+                        <>
+                            <div className="h-3 w-[1px] bg-border/50 hidden md:block" />
+                            <QuickSeriesModelSelector seriesId={seriesId} />
+                        </>
+                    )}
+                </div>
+
+                {/* Stats */}
+                <div className="flex items-center gap-3 text-xs text-muted-foreground/80 pl-2 border-l border-border/40">
+                    <span title="字数">{wordCount} 字</span>
+                    <span className="opacity-30">|</span>
+                    <span title="段落">{paragraphCount} 段</span>
+                    <span className="opacity-30">|</span>
+                    <span title="角色">{characterCount} 角</span>
+                    <span className="opacity-30">|</span>
+                    <span title="场景">{sceneCount} 场</span>
+                </div>
             </div>
 
             <div className="flex items-center gap-1.5">

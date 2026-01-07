@@ -1,13 +1,11 @@
 import { BookOpen, Users, MapPin } from "lucide-react";
 import type { Series, SeriesCharacter, SeriesLocation } from "@/types/episode";
+import type { SeriesFormState } from "@/types/series";
 
 interface SeriesOverviewProps {
     series: Series | null;
-    formState: {
-        name: string;
-        description: string;
-    };
-    updateField: (key: string, value: unknown) => void;
+    formState: SeriesFormState;
+    updateField: <K extends keyof SeriesFormState>(key: K, value: SeriesFormState[K]) => void;
     characters: SeriesCharacter[];
     locations: SeriesLocation[];
 }

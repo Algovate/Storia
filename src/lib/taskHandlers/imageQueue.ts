@@ -155,12 +155,14 @@ async function processEndFrameTask(task: AsyncTask, metadata: ImageTaskMetadata)
     });
 
     // Update Task
+    const endFrameMetadata = result.prompt ? { ...metadata, prompt: result.prompt } : metadata;
     await prisma.asyncTask.update({
         where: { id: task.id },
         data: {
             status: "SUCCEEDED",
             progress: 100,
             resultUrl: imageUrl,
+            metadata: JSON.stringify(endFrameMetadata),
         },
     });
 
@@ -283,12 +285,14 @@ async function processCharacterRefTask(task: AsyncTask, metadata: ImageTaskMetad
     }
 
     // Update Task
+    const characterMetadata = result.prompt ? { ...metadata, prompt: result.prompt } : metadata;
     await prisma.asyncTask.update({
         where: { id: task.id },
         data: {
             status: "SUCCEEDED",
             progress: 100,
             resultUrl: savedImageUrl,
+            metadata: JSON.stringify(characterMetadata),
         },
     });
 
@@ -413,12 +417,14 @@ async function processSceneGenerationTask(task: AsyncTask, metadata: ImageTaskMe
     }
 
     // 4. Update Task Status
+    const sceneMetadata = result.prompt ? { ...metadata, prompt: result.prompt } : metadata;
     await prisma.asyncTask.update({
         where: { id: task.id },
         data: {
             status: "SUCCEEDED",
             progress: 100,
             resultUrl: savedImageUrl,
+            metadata: JSON.stringify(sceneMetadata),
         },
     });
 

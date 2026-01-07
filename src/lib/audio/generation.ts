@@ -109,7 +109,7 @@ export async function generateSpeechWithDuration(
     character?: Character | null,
     sceneMood?: string | null,
     isNarration?: boolean
-): Promise<{ audioUrl: string; durationMs?: number }> {
+): Promise<{ audioUrl: string; durationMs?: number; promptText: string }> {
     const fullPath = path.join(process.cwd(), outputDir, outputFilename);
     const audioUrl = `/${path.relative(path.join(process.cwd(), 'public'), fullPath)}`;
 
@@ -204,7 +204,7 @@ export async function generateSpeechWithDuration(
         const durationMs = Math.round((audioData.length / 2 / 24000) * 1000);
         await convertAudioToMP3(audioData, fullPath);
 
-        return { audioUrl, durationMs };
+        return { audioUrl, durationMs, promptText };
 
     } catch (error) {
         console.error("Gemini TTS Error:", error);
@@ -420,6 +420,7 @@ export async function generatePanelSpeech(
     textToSpeak?: string;
     isNarration?: boolean;
     voiceId?: string;
+    promptText?: string;
 }> {
     const isNarration = !panel.dialogue && !!panel.narration;
     const textToSpeak = (panel.dialogue || panel.narration || "").trim();
@@ -478,7 +479,7 @@ export async function generatePanelSpeech(
         }
     }
 
-    const audioUrl = await generateSpeech(
+    const { audioUrl, promptText } = await generateSpeechWithDuration(
         textToSpeak,
         voiceId,
         outputFilename,
@@ -496,6 +497,6 @@ export async function generatePanelSpeech(
         textToSpeak,
         isNarration,
         voiceId,
+        promptText,
     };
 }
-

@@ -1,6 +1,6 @@
 "use client";
 
-import { Save, Wand2, Plus, Eye, EyeOff, Loader2 } from "lucide-react";
+import { Save, Wand2, Eye, EyeOff, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui";
 
 interface PlanningToolbarProps {
@@ -22,10 +22,8 @@ export function PlanningToolbar({
 }: PlanningToolbarProps) {
     return (
         <div className="sticky top-0 z-10 w-full h-14 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 flex items-center justify-between px-4">
-            {/* Left: Title & Outline Toggle */}
+            {/* Left: Outline Toggle */}
             <div className="flex items-center gap-3">
-                <h2 className="text-sm font-medium hidden md:block">剧本编排</h2>
-                <div className="hidden lg:block h-4 w-px bg-border" />
                 <Button
                     variant="ghost"
                     size="sm"
@@ -57,15 +55,6 @@ export function PlanningToolbar({
                 >
                     <Wand2 className="h-4 w-4 mr-2 text-purple-500" />
                     AI 智能分集
-                </Button>
-                <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={onAddBrief}
-                    className="hidden md:flex"
-                >
-                    <Plus className="h-4 w-4 mr-2" />
-                    手动添加
                 </Button>
 
                 <div className="h-6 w-px bg-border mx-2 hidden md:block" />

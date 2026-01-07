@@ -489,6 +489,7 @@ model Panel {
   dialogue        String?     // Speech bubble content
   imageUrl        String?     // Backward compatibility: main image URL
   imageData       Bytes?      // Store image data directly
+  imagePrompt     String?     // Prompt used for panel image generation
   status          PanelStatus @default(PENDING)
   errorMessage    String?     // Error message when generation fails
   previousPanelId String?
@@ -500,6 +501,7 @@ model Panel {
   
   // Audio/Video Generation
   audioUrl        String?     // URL to the generated narration/dialogue audio
+  audioPrompt     String?     // Prompt used for TTS generation
   videoUrl        String?     // URL to the generated motion comic video (Mixed with audio)
   aiVideoUrl      String?     // URL to the raw AI-generated video (Silent / Visual only)
   narration       String?     // Optional narration text if different from dialogue

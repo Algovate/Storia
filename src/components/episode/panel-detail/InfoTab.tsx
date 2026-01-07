@@ -258,7 +258,7 @@ function MetadataCard({ panel }: { panel: Panel }) {
 // ---------------------------------------------------------------------------
 
 function AIGenerationDetailsCard({ panel }: { panel: Panel }) {
-    if (!panel.motionPrompt && !panel.shotSpecJson) return null;
+    if (!panel.motionPrompt && !panel.shotSpecJson && !panel.imagePrompt && !panel.audioPrompt) return null;
 
     return (
         <Card className="border shadow-sm">
@@ -287,6 +287,28 @@ function AIGenerationDetailsCard({ panel }: { panel: Panel }) {
                             </span>
                             <div className="bg-muted/30 rounded border p-2 text-[10px] font-mono text-muted-foreground select-all">
                                 {panel.negativePrompt}
+                            </div>
+                        </div>
+                    )}
+
+                    {panel.imagePrompt && (
+                        <div>
+                            <span className="text-[10px] text-muted-foreground block mb-1">
+                                画面提示词 (Image Prompt)
+                            </span>
+                            <div className="bg-muted/30 rounded border p-2 text-[10px] font-mono whitespace-pre-wrap select-all">
+                                {panel.imagePrompt}
+                            </div>
+                        </div>
+                    )}
+
+                    {panel.audioPrompt && (
+                        <div>
+                            <span className="text-[10px] text-muted-foreground block mb-1">
+                                配音提示词 (Audio Prompt)
+                            </span>
+                            <div className="bg-muted/30 rounded border p-2 text-[10px] font-mono whitespace-pre-wrap select-all">
+                                {panel.audioPrompt}
                             </div>
                         </div>
                     )}

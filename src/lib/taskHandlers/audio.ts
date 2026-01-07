@@ -72,6 +72,7 @@ export async function handleAudioTaskExecution(task: {
     });
 
     let audioUrl: string | null = null;
+    let speechResult: Awaited<ReturnType<typeof generatePanelSpeech>> | null = null;
 
     try {
         const panel = await prisma.panel.findUnique({
@@ -94,7 +95,7 @@ export async function handleAudioTaskExecution(task: {
         const shouldGenerateSpeech = hasSpeechContent && (!metadata.skipExisting || !panel.audioUrl);
 
         if (shouldGenerateSpeech) {
-            const speechResult = await generatePanelSpeech(panel, {});
+            speechResult = await generatePanelSpeech(panel, {});
             audioUrl = speechResult.audioUrl;
 
             // Update metadata with actual generation info
@@ -102,7 +103,8 @@ export async function handleAudioTaskExecution(task: {
                 ...metadata,
                 text: speechResult.textToSpeak?.substring(0, 100),
                 isNarration: speechResult.isNarration,
-                voiceId: speechResult.voiceId
+                voiceId: speechResult.voiceId,
+                prompt: speechResult.promptText,
             });
 
             await prisma.asyncTask.update({
@@ -136,7 +138,10 @@ export async function handleAudioTaskExecution(task: {
         if (audioUrl && shouldGenerateSpeech) {
             await prisma.panel.update({
                 where: { id: task.panelId },
-                data: { audioUrl }
+                data: {
+                    audioUrl,
+                    audioPrompt: speechResult?.promptText ?? null
+                }
             });
             console.log(`[AudioTask] Updated panel ${task.panelId} audioUrl: ${audioUrl}`);
         }

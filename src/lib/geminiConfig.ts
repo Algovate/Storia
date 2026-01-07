@@ -39,6 +39,7 @@ export interface AIConfig {
 export interface ImageGenerationResult {
     imageData: string;
     mimeType: string;
+    prompt?: string;
 }
 
 export interface ContentPart {
@@ -64,7 +65,7 @@ export interface ContentPart {
  */
 // Default model values (used as fallback when env vars are not set)
 const DEFAULT_TEXT_MODEL = "models/gemini-3-flash-preview";
-const DEFAULT_IMAGE_MODEL = "models/gemini-3-flash-preview";
+const DEFAULT_IMAGE_MODEL = "models/gemini-3-pro-image-preview";
 const DEFAULT_HIGH_FIDELITY_IMAGE_MODEL = "models/gemini-3-pro-image-preview";
 const DEFAULT_TTS_MODEL = "gemini-2.5-flash-preview-tts";
 

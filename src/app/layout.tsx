@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Inter, Noto_Serif_SC } from "next/font/google";
 import "./globals.css";
+import { ToastProvider } from "@/components/ui/Toast";
 
 const inter = Inter({
     subsets: ["latin"],
@@ -36,7 +37,9 @@ export default function RootLayout({
                 suppressHydrationWarning
             >
                 <div className="relative flex min-h-screen flex-col">
-                    {children}
+                    <ToastProvider>
+                        {children}
+                    </ToastProvider>
                 </div>
             </body>
         </html>

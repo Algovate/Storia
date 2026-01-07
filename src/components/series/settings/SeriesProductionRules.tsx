@@ -1,44 +1,18 @@
 import { Lock, Cog } from "lucide-react";
 import { CompactSelect, SwitchRow } from "@/components/ui";
+import type { SeriesFormState } from "@/types/series";
+import {
+    VIDEO_MODELS,
+    TTS_MODELS,
+    IMAGE_GEN_MODELS,
+    IMAGE_RESOLUTIONS
+} from "@/lib/constants";
 
-// Re-using constants from the main page or defining them here. 
-// Ideally these should be in constants.ts
-const VIDEO_MODELS = [
-    { value: "local-ffmpeg", label: "镜头动效", badge: "快速", description: "基于镜头运动参数生成" },
-    { value: "volcengine-seedance", label: "豆包 Seedance 1.5", badge: "推荐", description: "最高品质，首尾帧约束" },
-    { value: "gptproto-sora2", label: "Sora 2 智能", badge: "4-25s", description: "自动选择最优 API 格式" },
-];
 
-const TTS_MODELS = [
-    { value: "volcengine", label: "火山引擎", badge: "推荐", description: "豆包语音大模型" },
-    { value: "gemini", label: "Gemini", badge: "备选", description: "Google Gemini TTS" },
-];
-
-const IMAGE_GEN_MODELS = [
-    { value: "gemini", label: "Gemini 3 Pro Image", badge: "推荐", description: "多模态理解，高一致性" },
-    { value: "doubao", label: "豆包·即梦", badge: "火山引擎", description: "风格化能力强" },
-];
-
-const IMAGE_RESOLUTIONS = [
-    { value: "1K", label: "1K", badge: "标准" },
-    { value: "2K", label: "2K", badge: "高清" },
-    { value: "4K", label: "4K", badge: "超高清" },
-];
 
 interface SeriesProductionRulesProps {
-    formState: {
-        imageGenModel: string;
-        videoModel: string;
-        imageResolution: string;
-        highFidelityMode: boolean;
-        ttsModel: string;
-        toneGuideline: string;
-        lockImageGenModel: boolean;
-        lockVideoModel: boolean;
-        lockImageResolution: boolean;
-        lockHighFidelityMode: boolean;
-    };
-    updateField: (key: string, value: unknown) => void;
+    formState: SeriesFormState;
+    updateField: <K extends keyof SeriesFormState>(key: K, value: SeriesFormState[K]) => void;
 }
 
 export function SeriesProductionRules({ formState, updateField }: SeriesProductionRulesProps) {

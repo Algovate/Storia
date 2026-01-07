@@ -90,15 +90,54 @@ export class GeminiImageAdapter implements ImageAdapter {
             config.imageConfig = imageConfig;
         }
 
-        const response = await genAI.models.generateContent({
-            model: modelToUse,
-            contents,
-            config,
-        });
+        let response;
+        try {
+            response = await genAI.models.generateContent({
+                model: modelToUse,
+                contents,
+                config,
+            });
+        } catch (error: any) {
+            console.error("Gemini API Call Failed", error);
+
+            // Handle common error cases with friendly messages
+            if (error.status === 404 || error.message?.includes("not found")) {
+                throw new Error(`模型不可用 (${modelToUse})。请在设置中切换为通过验证的模型 (如 Gemini 3 Pro Image)。`);
+            }
+            if (error.status === 429 || error.message?.includes("quota")) {
+                throw new Error("请求过于频繁或配额不足，请稍后重试。");
+            }
+            if (error.status === 503 || error.message?.includes("overloaded")) {
+                throw new Error("Gemini 服务繁忙，请稍后重试。");
+            }
+            // Permission denied or API key issues
+            if (error.status === 403) {
+                throw new Error("API 密钥无效或无权限使用该模型。");
+            }
+
+            throw error;
+        }
 
         const imageResult = extractImageFromResponse(response);
         if (!imageResult) {
-            throw new Error("No image generated in Gemini response");
+            const candidate = response.candidates?.[0];
+            const finishReason = candidate?.finishReason;
+            const safetyRatings = candidate?.safetyRatings;
+
+            console.error("Gemini Image Generation Failed", JSON.stringify({
+                finishReason,
+                safetyRatings,
+                responseId: response.responseId,
+                model: modelToUse,
+                candidatesCount: response.candidates?.length,
+                firstCandidateContent: response.candidates?.[0]?.content
+            }, null, 2));
+
+            if (finishReason === 'SAFETY') {
+                throw new Error("图像生成失败：内容触发了安全过滤器");
+            } else {
+                throw new Error(`图像生成失败：无图像数据 (Reason: ${finishReason || 'Unknown'})`);
+            }
         }
 
         return {

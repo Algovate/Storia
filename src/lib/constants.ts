@@ -144,6 +144,25 @@ export const STYLE_PRESETS = [
 ] as const;
 
 export const IMAGE_GEN_MODELS = [
-    { value: "gemini", label: "Gemini 3 Pro Image", badge: "推荐", description: "多模态理解，高一致性" },
+    { value: "gemini", label: "Gemini (Auto)", badge: "默认", description: "自动选择最佳 Gemini 模型" },
+    { value: "models/gemini-3-flash-preview", label: "Gemini 3 Flash", badge: "快速", description: "快速生成，预览版" },
+    { value: "models/gemini-3-pro-image-preview", label: "Gemini 3 Pro Image", badge: "高质量", description: "高保真专业图像模型" },
     { value: "doubao", label: "豆包·即梦", badge: "火山引擎", description: "风格化能力强" },
+];
+
+export const VIDEO_MODELS = [
+    { value: "local-ffmpeg", label: "镜头动效", badge: "快速", description: "基于镜头运动参数生成" },
+    { value: "volcengine-seedance", label: "豆包 Seedance 1.5", badge: "推荐", description: "最高品质，首尾帧约束" },
+    { value: "gptproto-sora2", label: "Sora 2 智能", badge: "4-25s", description: "自动选择最优 API 格式" },
+];
+
+export const TTS_MODELS = [
+    { value: "volcengine", label: "火山引擎", badge: "推荐", description: "豆包语音大模型" },
+    { value: "gemini", label: "Gemini", badge: "备选", description: "Google Gemini TTS" },
+];
+
+export const IMAGE_RESOLUTIONS = [
+    { value: "1K", label: "1K", badge: "标准" },
+    { value: "2K", label: "2K", badge: "高清" },
+    { value: "4K", label: "4K", badge: "超高清" },
 ];

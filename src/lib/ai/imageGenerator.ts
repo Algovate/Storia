@@ -85,6 +85,7 @@ Front-facing portrait, white background, professional character sheet.`;
     return {
         imageData: result.imageData,
         mimeType: result.mimeType,
+        prompt,
     };
 }
 
@@ -132,6 +133,7 @@ Requirements:
     return {
         imageData: result.imageData,
         mimeType: result.mimeType,
+        prompt,
     };
 }
 
@@ -373,6 +375,7 @@ Avoid: ${style.negative}.`;
     return {
         imageData: result.imageData,
         mimeType: result.mimeType,
+        prompt,
     };
 }
 
@@ -437,6 +440,6 @@ Requirements:
     return {
         imageData: result.imageData,
         mimeType: result.mimeType,
+        prompt,
     };
 }
-

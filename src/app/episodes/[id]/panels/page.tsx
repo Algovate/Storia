@@ -554,7 +554,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                     请先在故事页面解析故事以生成分镜内容
                                 </p>
                                 <Link href={`/episodes/${episodeId}/story`}>
-                                    <Button>前往剧本编排</Button>
+                                    <Button>前往剧本编辑</Button>
                                 </Link>
                             </div>
                         </div>

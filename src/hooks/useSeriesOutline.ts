@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, useEffect, useCallback, useRef } from "react";
-import { useToast } from "@/components/ui";
+import { useState, useEffect, useCallback } from "react";
+// import { useToast } from "@/components/ui"; // Removed as toast is handled in component
 import type { SeriesOutlineFormState } from "@/types/planning";
 
 interface UseSeriesOutlineOptions {
@@ -17,16 +17,9 @@ const DEFAULT_OUTLINE: SeriesOutlineFormState = {
 };
 
 export function useSeriesOutline({ seriesId }: UseSeriesOutlineOptions) {
-    const toast = useToast();
-    const toastRef = useRef(toast);
-
     const [outline, setOutline] = useState<SeriesOutlineFormState>(DEFAULT_OUTLINE);
     const [isLoading, setIsLoading] = useState(true);
     const [isSaving, setIsSaving] = useState(false);
-
-    useEffect(() => {
-        toastRef.current = toast;
-    }, [toast]);
 
     const fetchOutline = useCallback(async () => {
         try {
@@ -45,7 +38,6 @@ export function useSeriesOutline({ seriesId }: UseSeriesOutlineOptions) {
             }
         } catch (error) {
             console.error("Failed to fetch outline:", error);
-            toastRef.current.error("Failed to load outline");
         } finally {
             setIsLoading(false);
         }
@@ -62,10 +54,10 @@ export function useSeriesOutline({ seriesId }: UseSeriesOutlineOptions) {
         setOutline(prev => ({ ...prev, [field]: value }));
     }, []);
 
-    const saveOutline = useCallback(async (): Promise<boolean> => {
-        if (!outline.logline) {
-            toastRef.current.error("Logline is required");
-            return false;
+    const saveOutline = useCallback(async (): Promise<{ success: boolean; message?: string }> => {
+        // Validation
+        if (!outline.logline?.trim() && !outline.rawOutline?.trim()) {
+            return { success: false, message: "请填写梗概或大纲内容" };
         }
 
         setIsSaving(true);
@@ -85,16 +77,13 @@ export function useSeriesOutline({ seriesId }: UseSeriesOutlineOptions) {
                     targetLength: updated.targetLength,
                     rawOutline: updated.rawOutline || "",
                 });
-                toastRef.current.success("Outline saved");
-                return true;
+                return { success: true };
             } else {
-                toastRef.current.error("Failed to save outline");
-                return false;
+                return { success: false, message: "保存大纲失败" };
             }
         } catch (error) {
             console.error("Failed to save outline:", error);
-            toastRef.current.error("Failed to save outline");
-            return false;
+            return { success: false, message: "保存大纲失败" };
         } finally {
             setIsSaving(false);
         }

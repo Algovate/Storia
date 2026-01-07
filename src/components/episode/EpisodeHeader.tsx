@@ -13,15 +13,16 @@ interface EpisodeHeaderProps {
     seriesId?: string;
     seriesName?: string;
     className?: string;
+    children?: React.ReactNode;
 }
 
-export function EpisodeHeader({ episodeId, episodeName, seriesId, seriesName, className }: EpisodeHeaderProps) {
+export function EpisodeHeader({ episodeId, episodeName, seriesId, seriesName, className, children }: EpisodeHeaderProps) {
     const pathname = usePathname();
 
     const tabs = [
         {
             id: "story",
-            label: "剧本编排",
+            label: "剧本编辑",
             href: `/episodes/${episodeId}/story`,
             icon: BookText,
             active: pathname.includes("/story"),
@@ -93,9 +94,8 @@ export function EpisodeHeader({ episodeId, episodeName, seriesId, seriesName, cl
     );
 
     const rightContent = (
-        // Placeholder for future global episode actions
         <div className="flex items-center space-x-2">
-
+            {children}
         </div>
     );
 

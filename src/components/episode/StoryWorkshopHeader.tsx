@@ -58,7 +58,7 @@ export function StoryWorkshopHeader({
                                 <span className="h-8 w-8 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
                                     <BookText className="h-4 w-4" />
                                 </span>
-                                <span className="text-sm font-semibold tracking-tight">{episodeName || "剧本编排"}</span>
+                                <span className="text-sm font-semibold tracking-tight">{episodeName || "剧本编辑"}</span>
                             </div>
                             <Badge variant={isSeriesEpisode ? "secondary" : "outline"}>
                                 {isSeriesEpisode ? "系列剧集" : "独立剧集"}

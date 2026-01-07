@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback, useMemo } from "react";
+import { createContext, useContext, useEffect, useState, useCallback, useMemo } from "react";
 import { CheckCircle2, XCircle, AlertCircle, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -11,6 +11,18 @@ export interface Toast {
     message: string;
     type: ToastType;
 }
+
+interface ToastContextType {
+    toasts: Toast[];
+    showToast: (message: string, type?: ToastType) => void;
+    removeToast: (id: string) => void;
+    success: (message: string) => void;
+    error: (message: string) => void;
+    info: (message: string) => void;
+    warning: (message: string) => void;
+}
+
+const ToastContext = createContext<ToastContextType | undefined>(undefined);
 
 interface ToastProps {
     toast: Toast;
@@ -69,6 +81,7 @@ function ToastComponent({ toast, onClose }: ToastProps) {
     );
 }
 
+// Export for backward compatibility if needed, but Provider handles it
 export function ToastContainer({ toasts, onClose }: { toasts: Toast[]; onClose: (id: string) => void }) {
     return (
         <div className="fixed top-6 left-1/2 -translate-x-1/2 z-[100] flex flex-col gap-2 pointer-events-none items-center">
@@ -83,7 +96,7 @@ export function ToastContainer({ toasts, onClose }: { toasts: Toast[]; onClose: 
 
 let toastIdCounter = 0;
 
-export function useToast() {
+export function ToastProvider({ children }: { children: React.ReactNode }) {
     const [toasts, setToasts] = useState<Toast[]>([]);
 
     const showToast = useCallback((message: string, type: ToastType = "info") => {
@@ -100,8 +113,7 @@ export function useToast() {
     const info = useCallback((message: string) => showToast(message, "info"), [showToast]);
     const warning = useCallback((message: string) => showToast(message, "warning"), [showToast]);
 
-    // Return a stable object reference to prevent infinite loops when used in dependency arrays
-    return useMemo(() => ({
+    const contextValue = useMemo(() => ({
         toasts,
         showToast,
         removeToast,
@@ -110,5 +122,19 @@ export function useToast() {
         info,
         warning,
     }), [toasts, showToast, removeToast, success, error, info, warning]);
+
+    return (
+        <ToastContext.Provider value={contextValue}>
+            {children}
+            <ToastContainer toasts={toasts} onClose={removeToast} />
+        </ToastContext.Provider>
+    );
 }
 
+export function useToast() {
+    const context = useContext(ToastContext);
+    if (!context) {
+        throw new Error("useToast must be used within a ToastProvider");
+    }
+    return context;
+}

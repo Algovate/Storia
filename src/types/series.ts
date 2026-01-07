@@ -1,0 +1,23 @@
+import type { RepresentationType } from "@/lib/style/profiles";
+
+export interface SeriesFormState {
+    name: string;
+    description: string;
+    representationType: RepresentationType | null;
+    stylePreset: string | null;
+    styleDetail: string;
+    globalNegativePrompt: string;
+    colorPalette: string;
+    lightingStyle: string;
+    textureStyle: string;
+    ttsModel: string;
+    toneGuideline: string;
+    imageGenModel: string;
+    videoModel: string;
+    imageResolution: string;
+    highFidelityMode: boolean;
+    lockImageGenModel: boolean;
+    lockVideoModel: boolean;
+    lockImageResolution: boolean;
+    lockHighFidelityMode: boolean;
+}

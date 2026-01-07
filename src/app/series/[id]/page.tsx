@@ -177,6 +177,15 @@ export default function SeriesPage({ params }: SeriesPageProps) {
         }
     }
 
+    const handleSave = async () => {
+        const result = await save();
+        if (result.success) {
+            toast.success(result.message || "系列设置已保存");
+        } else {
+            toast.error(result.message || "保存失败");
+        }
+    };
+
     if (isLoading) {
         return (
             <div className="min-h-screen flex items-center justify-center bg-background">
@@ -256,7 +265,7 @@ export default function SeriesPage({ params }: SeriesPageProps) {
                                 <SeriesOverview
                                     series={series}
                                     formState={formState}
-                                    updateField={updateField as any}
+                                    updateField={updateField}
                                     characters={characters}
                                     locations={locations}
                                 />
@@ -266,7 +275,7 @@ export default function SeriesPage({ params }: SeriesPageProps) {
                             {activeTab === "style" && (
                                 <SeriesStyleSettings
                                     formState={formState}
-                                    updateField={updateField as any}
+                                    updateField={updateField}
                                 />
                             )}
 
@@ -274,7 +283,7 @@ export default function SeriesPage({ params }: SeriesPageProps) {
                             {activeTab === "production" && (
                                 <SeriesProductionRules
                                     formState={formState}
-                                    updateField={updateField as any}
+                                    updateField={updateField}
                                 />
                             )}
 
@@ -362,7 +371,7 @@ export default function SeriesPage({ params }: SeriesPageProps) {
             </div>
 
             {/* Floating Save Bar */}
-            < div className="fixed bottom-6 right-8" >
+            <div className="fixed bottom-6 right-8 z-50">
                 <div className={`flex items-center gap-3 p-2 pl-4 rounded-full shadow-lg border backdrop-blur-md transition-all duration-300 ${hasChanges ? "bg-background/90 translate-y-0 opacity-100" : "bg-transparent border-transparent translate-y-10 opacity-0 pointer-events-none"}`}>
                     <span className="text-xs font-medium text-amber-600 flex items-center gap-1.5 whitespace-nowrap">
                         <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
@@ -372,11 +381,11 @@ export default function SeriesPage({ params }: SeriesPageProps) {
                     <Button variant="ghost" size="sm" onClick={discardChanges} className="h-8 text-muted-foreground hover:text-foreground rounded-full px-3">
                         放弃
                     </Button>
-                    <Button onClick={save} disabled={isSaving} size="sm" className="h-8 rounded-full px-4 shadow-sm">
+                    <Button onClick={handleSave} disabled={isSaving} size="sm" className="h-8 rounded-full px-4 shadow-sm">
                         {isSaving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <><Save className="h-3.5 w-3.5 mr-1" />保存</>}
                     </Button>
                 </div>
-            </div >
+            </div>
 
             <ConfirmDialog
                 open={isDeleteDialogOpen}

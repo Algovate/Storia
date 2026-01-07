@@ -34,6 +34,7 @@ export interface PanelGenerationResult {
     similarityScore: number;
     status: string;
     errorMessage?: string;
+    imagePrompt?: string | null;
 }
 
 export interface ConsistencyCheckResult {
@@ -411,6 +412,7 @@ export async function processSinglePanel(
     let rejectionReason: string | null = null;
     let successInfo: string | null = null;
     let needsManualReview = false;
+    let lastPrompt: string | null = null;
 
     // Generate image behavior: Safe Retry setup
     const originalStatus = panel.status;
@@ -460,6 +462,9 @@ export async function processSinglePanel(
                 highFidelityOptions,
                 imageGenModel
             );
+            if (result.prompt) {
+                lastPrompt = result.prompt;
+            }
 
             // Save image
             const filename = `panel_${panel.id}_${Date.now()}.png`;
@@ -599,6 +604,7 @@ export async function processSinglePanel(
             status: finalStatus,
             previousPanelId: previousPanel?.id,
             errorMessage: uiErrorMessage,
+            ...(lastPrompt ? { imagePrompt: lastPrompt } : {}),
         },
     });
 
@@ -616,6 +622,7 @@ export async function processSinglePanel(
             similarityScore,
             status: finalStatus,
             errorMessage: uiErrorMessage || undefined,
+            imagePrompt: lastPrompt,
         },
         newPreviousPanelData,
     };

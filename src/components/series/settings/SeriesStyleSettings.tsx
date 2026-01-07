@@ -2,17 +2,11 @@ import { Wand2 } from "lucide-react";
 import { ChipSelector, Separator } from "@/components/ui";
 import { REPRESENTATION_TYPES, STYLE_PRESET_CATALOG, type RepresentationType } from "@/lib/style/profiles";
 
+import type { SeriesFormState } from "@/types/series";
+
 interface SeriesStyleSettingsProps {
-    formState: {
-        representationType: RepresentationType | null;
-        stylePreset: string | null;
-        styleDetail: string;
-        colorPalette: string;
-        lightingStyle: string;
-        textureStyle: string;
-        globalNegativePrompt: string;
-    };
-    updateField: (key: string, value: unknown) => void;
+    formState: SeriesFormState;
+    updateField: <K extends keyof SeriesFormState>(key: K, value: SeriesFormState[K]) => void;
 }
 
 export function SeriesStyleSettings({ formState, updateField }: SeriesStyleSettingsProps) {

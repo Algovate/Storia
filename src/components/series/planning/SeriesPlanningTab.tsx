@@ -9,6 +9,7 @@ import { AutoSplitModal } from "./AutoSplitModal";
 import { PlanningToolbar } from "./PlanningToolbar";
 import { FloatingActionBar } from "./FloatingActionBar";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { useToast } from "@/components/ui";
 import { useSeriesOutline } from "@/hooks/useSeriesOutline";
 import { useEpisodeBriefs } from "@/hooks/useEpisodeBriefs";
 import type { EpisodeBrief } from "@/types/planning";
@@ -18,6 +19,8 @@ interface SeriesPlanningTabProps {
 }
 
 export function SeriesPlanningTab({ seriesId }: SeriesPlanningTabProps) {
+    const toast = useToast();
+
     // Data hooks
     const {
         briefs,
@@ -48,6 +51,15 @@ export function SeriesPlanningTab({ seriesId }: SeriesPlanningTabProps) {
     const [isDeleting, setIsDeleting] = useState(false);
 
     // Handlers
+    const handleSaveOutline = async () => {
+        const result = await saveOutline();
+        if (result.success) {
+            toast.success("大纲已保存");
+        } else if (result.message) {
+            toast.error(result.message);
+        }
+    };
+
     const handleEditBrief = (brief: EpisodeBrief) => {
         setEditingBrief(brief);
     };
@@ -100,7 +112,7 @@ export function SeriesPlanningTab({ seriesId }: SeriesPlanningTabProps) {
         <div className="flex flex-col h-[calc(100vh-140px)] -m-6 lg:-m-10">
             {/* Toolbar */}
             <PlanningToolbar
-                onSave={saveOutline}
+                onSave={handleSaveOutline}
                 isSaving={isOutlineSaving}
                 onAutoSplit={() => setIsAutoSplitOpen(true)}
                 onAddBrief={addBrief}

@@ -2,34 +2,12 @@
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { useToast } from "@/components/ui";
+import { useToast } from "@/components/ui/Toast"; // Updated import to use named export if needed, or default
 import type { Series } from "@/types/episode";
-import type { RepresentationType } from "@/lib/style/profiles";
+import type { SeriesFormState } from "@/types/series";
 
 interface UseSeriesDataOptions {
     seriesId: string;
-}
-
-interface SeriesFormState {
-    name: string;
-    description: string;
-    representationType: RepresentationType | null;
-    stylePreset: string | null;
-    styleDetail: string;
-    globalNegativePrompt: string;
-    colorPalette: string;
-    lightingStyle: string;
-    textureStyle: string;
-    ttsModel: string;
-    toneGuideline: string;
-    imageGenModel: string;
-    videoModel: string;
-    imageResolution: string;
-    highFidelityMode: boolean;
-    lockImageGenModel: boolean;
-    lockVideoModel: boolean;
-    lockImageResolution: boolean;
-    lockHighFidelityMode: boolean;
 }
 
 const DEFAULT_FORM_STATE: SeriesFormState = {
@@ -138,20 +116,22 @@ export function useSeriesData({ seriesId }: UseSeriesDataOptions) {
         setHasChanges(true);
     }, []);
 
-    const save = useCallback(async (): Promise<boolean> => {
+    const save = useCallback(async (override?: Partial<SeriesFormState>): Promise<{ success: boolean; message?: string }> => {
         setIsSaving(true);
+        const stateToSave = { ...formState, ...override };
+
         try {
             // Build production locks object
             const productionLocks: Record<string, string | boolean | undefined> = {};
-            if (formState.lockImageGenModel) productionLocks.imageGenModel = formState.imageGenModel;
-            if (formState.lockVideoModel) productionLocks.videoModel = formState.videoModel;
-            if (formState.lockImageResolution) productionLocks.imageResolution = formState.imageResolution;
-            if (formState.lockHighFidelityMode) productionLocks.highFidelityMode = formState.highFidelityMode;
+            if (stateToSave.lockImageGenModel) productionLocks.imageGenModel = stateToSave.imageGenModel;
+            if (stateToSave.lockVideoModel) productionLocks.videoModel = stateToSave.videoModel;
+            if (stateToSave.lockImageResolution) productionLocks.imageResolution = stateToSave.imageResolution;
+            if (stateToSave.lockHighFidelityMode) productionLocks.highFidelityMode = stateToSave.highFidelityMode;
 
             // Build color palette object
             let colorPalette = null;
-            if (formState.colorPalette.trim()) {
-                const hexColors = formState.colorPalette.split(",").map(c => c.trim()).filter(Boolean);
+            if (stateToSave.colorPalette.trim()) {
+                const hexColors = stateToSave.colorPalette.split(",").map(c => c.trim()).filter(Boolean);
                 colorPalette = { hex: hexColors };
             }
 
@@ -159,33 +139,36 @@ export function useSeriesData({ seriesId }: UseSeriesDataOptions) {
                 method: "PATCH",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
-                    name: formState.name,
-                    description: formState.description || null,
-                    representationType: formState.representationType,
-                    stylePreset: formState.stylePreset,
-                    styleDetail: formState.styleDetail || null,
-                    globalNegativePrompt: formState.globalNegativePrompt || null,
+                    name: stateToSave.name,
+                    description: stateToSave.description || null,
+                    representationType: stateToSave.representationType,
+                    stylePreset: stateToSave.stylePreset,
+                    styleDetail: stateToSave.styleDetail || null,
+                    globalNegativePrompt: stateToSave.globalNegativePrompt || null,
                     colorPalette,
-                    lightingStyle: formState.lightingStyle || null,
-                    textureStyle: formState.textureStyle || null,
-                    ttsModel: formState.ttsModel,
-                    toneGuideline: formState.toneGuideline || null,
-                    imageGenModel: formState.imageGenModel,
-                    videoModel: formState.videoModel,
-                    imageResolution: formState.imageResolution,
-                    highFidelityMode: formState.highFidelityMode,
+                    lightingStyle: stateToSave.lightingStyle || null,
+                    textureStyle: stateToSave.textureStyle || null,
+                    ttsModel: stateToSave.ttsModel,
+                    toneGuideline: stateToSave.toneGuideline || null,
+                    imageGenModel: stateToSave.imageGenModel,
+                    videoModel: stateToSave.videoModel,
+                    imageResolution: stateToSave.imageResolution,
+                    highFidelityMode: stateToSave.highFidelityMode,
                     productionLocks: Object.keys(productionLocks).length > 0 ? productionLocks : null,
                 }),
             });
 
             if (!res.ok) throw new Error("Failed to save");
-            toastRef.current.success("系列设置已保存");
+
+            if (override) {
+                setFormState(prev => ({ ...prev, ...override }));
+            }
+
             setHasChanges(false);
             router.refresh();
-            return true;
+            return { success: true, message: "系列设置已保存" };
         } catch {
-            toastRef.current.error("保存失败");
-            return false;
+            return { success: false, message: "保存失败" };
         } finally {
             setIsSaving(false);
         }
