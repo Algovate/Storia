@@ -12,6 +12,7 @@ import ffmpegInstaller from "@ffmpeg-installer/ffmpeg";
 import { Readable } from "stream";
 import { GenerateContentConfig } from "@google/genai";
 import { genAI } from "../geminiConfig";
+import { getEffectiveModel } from "@/lib/config/server";
 import type { TTSAdapter, TTSRequest, TTSResult, TTSVoice } from "./types";
 import { VOICES, DEFAULT_VOICE, VOICE_MAPPING, isValidVoiceId } from "../voice/constants";
 import { buildTTSPrompt } from "../tts/promptBuilder";
@@ -85,9 +86,15 @@ export class GeminiAdapter implements TTSAdapter {
                 speechConfig,
             };
 
+            // Use configured model if it's a Gemini model, otherwise fallback to default
+            // This handles case where "tts" config is set to "doubao-tts" (Volcengine)
+            const configuredModel = getEffectiveModel("tts");
+            const model = (configuredModel && configuredModel.includes("gemini"))
+                ? configuredModel
+                : "models/gemini-2.5-flash-preview-tts";
+
             const response = await genAI.models.generateContent({
-                // Use Gemini native TTS model - DO NOT read from config as it may be set to Volcengine
-                model: "models/gemini-2.5-flash-preview-tts",
+                model,
                 contents: [{ role: "user", parts: [{ text: promptText }] }],
                 config,
             });

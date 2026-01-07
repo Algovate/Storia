@@ -6,6 +6,7 @@ import { Readable } from 'stream';
 import { GenerateContentConfig } from '@google/genai';
 import { genAI } from '../geminiConfig';
 import { getEffectiveModel } from "@/lib/config/server";
+import { getTTSAdapter } from "../ttsAdapters";
 import { VoiceConfig, Character } from "@/types/episode";
 import {
     buildTTSPrompt,
@@ -86,7 +87,8 @@ export { VOICES };
 export type { VoiceId };
 
 /**
- * Generates speech from text using Gemini AI with natural language prompts for style control.
+ * Generates speech from text.
+ * Dispatches to the appropriate engine (Volcengine vs Gemini) based on configuration.
  * 
  * @param text - Text to convert to speech
  * @param voiceConfigOrId - VoiceConfig object or legacy voiceId string
@@ -113,8 +115,14 @@ export async function generateSpeechWithDuration(
 ): Promise<{ audioUrl: string; durationMs?: number; promptText: string }> {
     const fullPath = path.join(process.cwd(), outputDir, outputFilename);
     const audioUrl = `/${path.relative(path.join(process.cwd(), 'public'), fullPath)}`;
+    const outputDirAbsolute = path.join(process.cwd(), outputDir);
 
-    // Extract voiceId from VoiceConfig or use string directly (backward compatibility)
+    // Create directory if not exists
+    if (!fs.existsSync(outputDirAbsolute)) {
+        fs.mkdirSync(outputDirAbsolute, { recursive: true });
+    }
+
+    // Extract voiceId
     let voiceId: string;
     if (typeof voiceConfigOrId === 'string') {
         voiceId = voiceConfigOrId;
@@ -122,12 +130,55 @@ export async function generateSpeechWithDuration(
         voiceId = voiceConfigOrId.voiceId;
     }
 
-    // Auto-recommend voiceName if not specified and character is available
+    // Auto-recommend voiceName if not specified
     if ((!voiceId || !isValidVoiceIdForAnyEngine(voiceId)) && character) {
         voiceId = getVoiceNameForCharacter(character);
     }
 
-    // Resolve voice ID (handle legacy or default)
+    // Determine which model/engine to use
+    const ttsModel = getEffectiveModel("tts");
+    const isVolcengine = ttsModel?.includes("doubao") || ttsModel?.includes("volcengine");
+
+    // -------------------------------------------------------------------------
+    // Path A: Volcengine TTS (Standard TTS)
+    // -------------------------------------------------------------------------
+    if (isVolcengine) {
+        if (multiSpeakerConfig) {
+            console.warn("[TTS] Volcengine does not support multi-speaker prompt. Falling back to single speaker.");
+        }
+
+        const adapter = getTTSAdapter("volcengine");
+
+        // Resolve voice ID (adapter handles Volcengine/Gemini mapping internally usually, 
+        // but here we pass the ID directly. Volcengine adapter expects Volcengine IDs or legacy IDs)
+        // We use the raw voiceId here, letting the adapter map it.
+
+        try {
+            const result = await adapter.generateSpeech({
+                text,
+                voiceId: voiceId, // Adapter will resolve `vc_` etc.
+                emotion: emotion || undefined,
+            });
+
+            // Write audio file
+            fs.writeFileSync(fullPath, result.audioData);
+
+            return {
+                audioUrl,
+                durationMs: result.duration,
+                promptText: text // Volcengine prompt is just the text
+            };
+        } catch (error) {
+            console.error("[TTS] Volcengine generation failed:", error);
+            throw error;
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // Path B: Gemini TTS (LLM-based)
+    // -------------------------------------------------------------------------
+
+    // Resolve voice ID (handle legacy or default) for Gemini
     const selectedVoice = resolveVoiceId(voiceId);
 
     // Get full VoiceConfig object
@@ -160,25 +211,24 @@ export async function generateSpeechWithDuration(
         ({ promptText, speechConfig } = buildSingleSpeakerConfig(voiceConfig, text, emotion, selectedVoice, character, sceneMood, isNarration));
     }
 
-    // Create directory if not exists
-    if (!fs.existsSync(path.join(process.cwd(), outputDir))) {
-        fs.mkdirSync(path.join(process.cwd(), outputDir), { recursive: true });
-    }
-
     try {
         const config: GenerateContentConfig & { speechConfig: SpeechConfigType } = {
             responseModalities: ["Audio"],
             speechConfig,
         };
 
-        // Use the prompt text (with style instructions) instead of raw text
+        // Use the Gemini model (either from config if it's not doubao, or a safe default)
+        // If we reached here, ttsModel is NOT volcengine.
+        const modelToUse = ttsModel && !ttsModel.includes("doubao")
+            ? ttsModel
+            : "models/gemini-2.5-flash-preview-tts";
+
         const response = await genAI.models.generateContent({
-            model: getEffectiveModel("tts", "text"),
+            model: modelToUse,
             contents: [{ role: 'user', parts: [{ text: promptText }] }],
             config
         });
 
-        // Extract audio data from response
         // Extract audio data from response
         const audioData = extractAudioData(response);
         if (!audioData) {
@@ -246,12 +296,25 @@ export async function generateSpeech(
 
 /**
  * Resolve voice ID, handling legacy mappings and validation
+ * NOTE: This file uses Gemini TTS API, so only Gemini voices are valid.
+ * Volcengine voices (starting with vc_ or containing _bigtts) will be mapped to default.
  */
 function resolveVoiceId(voiceId: string): string {
+    // Check legacy mappings first
     const mapped = VOICE_MAPPING[voiceId] || voiceId;
-    if (isValidVoiceIdForAnyEngine(mapped)) {
-        return mapped;
+
+    // For Gemini TTS, we need a valid Gemini voice name
+    // Volcengine voices (vc_xxx, BVxxx, xxx_bigtts) should fallback to default
+    if (mapped.startsWith('vc_') || mapped.startsWith('BV') || mapped.includes('_bigtts')) {
+        return DEFAULT_VOICE;
     }
+
+    // Validate it's a proper Gemini voice (case-insensitive check)
+    const geminiVoice = VOICES.find(v => v.id.toLowerCase() === mapped.toLowerCase());
+    if (geminiVoice) {
+        return geminiVoice.id;
+    }
+
     return DEFAULT_VOICE;
 }
 
