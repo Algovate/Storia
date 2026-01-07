@@ -1,7 +1,8 @@
 
 import { resolveModelProvider } from "./modelRegistry";
 import { getProvider } from "./providers";
-import { GenerateContentParams, UnifiedResponse, ImageGenerationInput, ImageGenerationOutput } from "./providers/types";
+import type { GenerateContentParams, UnifiedResponse, ImageGenerationInput, ImageGenerationOutput } from "./providers/types";
+import { DEFAULT_IMAGE_MODEL } from "@/lib/constants";
 
 export class UnifiedAIClient {
     public models = {
@@ -19,7 +20,7 @@ export class UnifiedAIClient {
 
         generateImage: async (input: ImageGenerationInput): Promise<ImageGenerationOutput> => {
             // Determine model to use
-            const requestedModel = input.modelOverride || "image"; // pseudo default
+            const requestedModel = input.modelOverride || DEFAULT_IMAGE_MODEL;
             const { providerId, realModelId } = resolveModelProvider(requestedModel);
 
             const provider = getProvider(providerId);
