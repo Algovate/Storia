@@ -61,7 +61,7 @@ export function usePanelEditor({
     }, [selectedPanel, setPanels]);
 
     // Save panel
-    const handleSavePanel = useCallback(async () => {
+    const handleSavePanel = useCallback(async (manual = false) => {
         if (!selectedPanel) return;
         setSavingPanel(selectedPanel.id);
         try {
@@ -83,8 +83,10 @@ export function usePanelEditor({
             });
             if (!res.ok) throw new Error("保存失败");
             setOriginalPanels((prev) => prev.map((p) => (p.id === selectedPanel.id ? { ...selectedPanel } : p)));
-            // Toast is too noisy for auto-save
-            // toastRef.current.success("分镜已保存"); 
+
+            if (manual) {
+                toastRef.current.success("分镜已保存");
+            }
         } catch {
             toastRef.current.error("保存分镜失败");
         } finally {

@@ -159,7 +159,14 @@ export function useBatchOperations({
         });
 
         await Promise.all(promises);
-        toastRef.current.success(`已完成 ${successCount} 个分镜图片的生成`);
+
+        if (successCount === targetPanels.length) {
+            toastRef.current.success(`全部 ${successCount} 个图片生成成功`);
+        } else if (successCount > 0) {
+            toastRef.current.warning(`生成完成：成功 ${successCount} 个，失败 ${targetPanels.length - successCount} 个`);
+        } else {
+            toastRef.current.error("图片生成全部失败");
+        }
     }, [episodeId, skipConsistencyCheck, setPanels, setTaskLastUpdate, waitForTask]);
 
     // 2. Video Generation
@@ -203,7 +210,13 @@ export function useBatchOperations({
                     });
 
                     await Promise.all(promises);
-                    toastRef.current.success(`已完成 ${successCount} 个视频生成任务`);
+                    if (successCount === targetPanels.length) {
+                        toastRef.current.success(`全部 ${successCount} 个视频生成任务完成`);
+                    } else if (successCount > 0) {
+                        toastRef.current.warning(`视频生成完成：成功 ${successCount} 个，失败 ${targetPanels.length - successCount} 个`);
+                    } else {
+                        toastRef.current.error("视频生成全部失败");
+                    }
 
                 } else {
                     // Fallback for legacy behavior
@@ -258,7 +271,13 @@ export function useBatchOperations({
                         }
                     });
                     await Promise.all(promises);
-                    if (successCount > 0) toastRef.current.success(`已完成 ${successCount} 个配音生成任务`);
+                    if (successCount === data.tasks.length) {
+                        toastRef.current.success(`全部 ${successCount} 个配音生成任务完成`);
+                    } else if (successCount > 0) {
+                        toastRef.current.warning(`配音生成完成：成功 ${successCount} 个，失败 ${data.tasks.length - successCount} 个`);
+                    } else if (data.tasks.length > 0) {
+                        toastRef.current.error("配音生成全部失败");
+                    }
 
                 } else {
                     // Fallback
@@ -310,7 +329,13 @@ export function useBatchOperations({
                         }
                     });
                     await Promise.all(promises);
-                    toastRef.current.success(`已完成 ${successCount} 个音效生成任务`);
+                    if (successCount === data.tasks.length) {
+                        toastRef.current.success(`全部 ${successCount} 个音效生成任务完成`);
+                    } else if (successCount > 0) {
+                        toastRef.current.warning(`音效生成完成：成功 ${successCount} 个，失败 ${data.tasks.length - successCount} 个`);
+                    } else {
+                        toastRef.current.error("音效生成全部失败");
+                    }
 
                 } else {
                     if (setTaskLastUpdate) setTaskLastUpdate(Date.now());
@@ -351,7 +376,13 @@ export function useBatchOperations({
                         }
                     });
                     await Promise.all(promises);
-                    toastRef.current.success(`已完成 ${successCount} 个结束帧生成任务`);
+                    if (successCount === data.taskIds.length) {
+                        toastRef.current.success(`全部 ${successCount} 个结束帧生成任务完成`);
+                    } else if (successCount > 0) {
+                        toastRef.current.warning(`结束帧生成完成：成功 ${successCount} 个，失败 ${data.taskIds.length - successCount} 个`);
+                    } else {
+                        toastRef.current.error("结束帧生成全部失败");
+                    }
                 } else {
                     if (setTaskLastUpdate) setTaskLastUpdate(Date.now());
                     toastRef.current.success(`已提交 ${data.total || 0} 个结束帧生成任务`);

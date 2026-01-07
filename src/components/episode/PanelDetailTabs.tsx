@@ -21,7 +21,7 @@ interface PanelDetailTabsProps {
     characters?: Character[]; // For sound design
     // Edit
     onPanelChange: (field: string, value: string) => void;
-    onSavePanel: () => Promise<void>;
+    onSavePanel: (manual?: boolean) => Promise<void>;
     hasUnsavedChanges: boolean;
     isSaving: boolean;
     // Manual approval
@@ -296,7 +296,7 @@ export function PanelDetailTabs({
             {(hasUnsavedChanges || isSaving || activeTab === "edit") && (
                 <div className="shrink-0 border-t bg-background/95 px-3 py-2">
                     <Button
-                        onClick={onSavePanel}
+                        onClick={() => onSavePanel(true)}
                         disabled={isSaving || !hasUnsavedChanges}
                         size="sm"
                         variant={hasUnsavedChanges ? "default" : "secondary"}
