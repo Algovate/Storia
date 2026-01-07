@@ -8,21 +8,89 @@
 # 图像生成模型
 # ------------------------------------------------------------------------------
 image_models:
-  # Gemini 3 Flash - 通用模型，支持完整参数
-  gemini-3-flash-preview:
+  # Doubao Seedream 4.5 - 火山引擎豆包即梦模型
+  doubao:
+    provider: "volcengine"
+    model_id: "doubao-seedream-4-5-250828"
     supports_aspect_ratio: true
     supports_resolution: true
     supports_reference_images: true
     max_reference_images: 5
     default_aspect_ratio: "1:1"
+    supported_aspect_ratios:
+      - "16:9"
+      - "9:16"
+      - "4:3"
+      - "3:4"
+      - "1:1"
+    min_pixels: 3686400  # 最小像素要求 (~1920x1920)
+
+  # Gemini 3 Flash - 通用模型，支持完整参数
+  gemini-3-flash-preview:
+    provider: "google"
+    # model_id matches key
+    supports_aspect_ratio: true
+    supports_resolution: true
+    supports_reference_images: true
+    max_reference_images: 5
+    default_aspect_ratio: "1:1"
+    supported_aspect_ratios:
+      - "1:1"
+      - "3:4"
+      - "4:3"
+      - "9:16"
+      - "16:9"
 
   # Gemini 3 Pro Image - 专业图像模型，不支持 aspectRatio/resolution 参数
   gemini-3-pro-image-preview:
+    provider: "google"
+    # model_id matches key
     supports_aspect_ratio: false
     supports_resolution: false
     supports_reference_images: true
     max_reference_images: 5
     default_aspect_ratio: "1:1"
+    # 注意: 此模型不支持自定义纵横比，始终生成 1:1 正方形图像
+
+
+# ------------------------------------------------------------------------------
+# 图像编辑模型
+# ------------------------------------------------------------------------------
+image_edit_models:
+  # SeedEdit 3.0 - 火山引擎图像编辑模型
+  doubao-seededit-3-0-i2i:
+    provider: "volcengine"
+    model_id: "doubao-seededit-3-0-i2i-250628"
+    supports_prompt: true
+    supports_source_image: true
+    max_prompt_length: 500
+    supported_sizes:
+      - "adaptive"  # 自适应原图尺寸
+      - "1024x1024"
+      - "1280x720"
+      - "720x1280"
+    default_size: "adaptive"
+    supports_seed: true
+    supports_guidance_scale: true
+    default_guidance_scale: 5.5
+    guidance_scale_range:
+      min: 1.0
+      max: 10.0
+    supports_watermark: true
+    default_watermark: true
+    rate_limit_ipm: 500  # 每分钟500张
+    capabilities:
+      - "人像编辑"
+      - "背景更改"
+      - "视角转换"
+      - "光线调整"
+      - "物体替换"
+    use_cases:
+      - "广告设计"
+      - "游戏开发"
+      - "电商平台"
+      - "影视制作"
+
 
 
 
@@ -32,51 +100,73 @@ image_models:
 video_models:
   # Volcengine Seedance 1.5 Pro - 完整功能
   seedance-1-5-pro:
+    provider: "volcengine"
+    model_id: "seedance-1-5-pro"
     supports_start_frame: true
     supports_end_frame: true
+    supports_character_ref: false
     min_duration: 4
     max_duration: 12
+    default_duration: 5
     supported_durations: null  # null 表示连续值
     async_generation: true
     resolutions:
       - "720p"
       - "1080p"
+    default_resolution: "720p"
     supports_audio: true
-    supported_aspect_ratios: null
+    supported_aspect_ratios: null  # null = 支持所有常见比例
+    default_aspect_ratio: "16:9"
 
   # Volcengine Seedance 1.0 Pro
   seedance-1-0-pro:
+    provider: "volcengine"
+    model_id: "seedance-1-0-pro"
     supports_start_frame: true
     supports_end_frame: true
+    supports_character_ref: false
     min_duration: 4
     max_duration: 10
+    default_duration: 5
     supported_durations: null
     async_generation: true
     resolutions:
       - "720p"
       - "1080p"
+    default_resolution: "720p"
     supports_audio: false
     supported_aspect_ratios: null
+    default_aspect_ratio: "16:9"
 
   # Volcengine Seedance Pro Fast - 不支持结束帧
   seedance-pro-fast:
+    provider: "volcengine"
+    model_id: "seedance-pro-fast"
     supports_start_frame: true
     supports_end_frame: false
+    supports_character_ref: false
     min_duration: 4
     max_duration: 6
+    default_duration: 5
     supported_durations: null
     async_generation: true
     resolutions:
       - "720p"
+    default_resolution: "720p"
     supports_audio: false
     supported_aspect_ratios: null
+    default_aspect_ratio: "16:9"
 
   # OpenAI Sora 2 - 只支持离散时长
   sora-2:
+    provider: "openai"
+    model_id: "sora-2"
     supports_start_frame: true
     supports_end_frame: false
+    supports_character_ref: false
     min_duration: 4
     max_duration: 12
+    default_duration: 8
     supported_durations:
       - 4
       - 8
@@ -85,18 +175,24 @@ video_models:
     resolutions:
       - "720p"
       - "1080p"
+    default_resolution: "1080p"
     supports_audio: false
     supported_aspect_ratios:
       - "16:9"
       - "9:16"
       - "1:1"
+    default_aspect_ratio: "16:9"
 
   # GPTProto Sora 2 - 同 sora-2 能力 (Updated for Reverse capability)
   gptproto-sora-2:
+    provider: "gptproto"
+    model_id: "sora-2"
     supports_start_frame: true
     supports_end_frame: false
+    supports_character_ref: false
     min_duration: 4
     max_duration: 15
+    default_duration: 8
     supported_durations:
       - 4
       - 8
@@ -106,17 +202,23 @@ video_models:
     resolutions:
       - "720p"
       - "1080p"
+    default_resolution: "1080p"
     supports_audio: false
     supported_aspect_ratios:
       - "16:9"
       - "9:16"
+    default_aspect_ratio: "16:9"
 
   # GPTProto Sora 2 Pro - 高质量版本
   gptproto-sora-2-pro:
+    provider: "gptproto"
+    model_id: "sora-2-pro"
     supports_start_frame: true
     supports_end_frame: false
+    supports_character_ref: false
     min_duration: 4
     max_duration: 25
+    default_duration: 12
     supported_durations:
       - 4
       - 8
@@ -128,36 +230,46 @@ video_models:
     resolutions:
       - "720p"
       - "1080p"
+    default_resolution: "1080p"
     supports_audio: false
     supported_aspect_ratios:
       - "16:9"
       - "9:16"
+    default_aspect_ratio: "16:9"
 
   # GPTProto Sora 2 Reverse - 长视频格式
   gptproto-sora-2-reverse:
+    provider: "gptproto"
+    model_id: "sora-2-reverse"
     supports_start_frame: true
     supports_end_frame: false
     supports_character_ref: true
     min_duration: 10
     max_duration: 15
+    default_duration: 12
     supported_durations:
       - 10
       - 15
     async_generation: true
     resolutions:
       - "720p"
+    default_resolution: "720p"
     supports_audio: false
     supported_aspect_ratios:
       - "16:9"
       - "9:16"
+    default_aspect_ratio: "16:9"
 
   # GPTProto Sora 2 Pro Reverse - 最长 25 秒
   gptproto-sora-2-pro-reverse:
+    provider: "gptproto"
+    model_id: "sora-2-pro-reverse"
     supports_start_frame: true
     supports_end_frame: false
     supports_character_ref: true
     min_duration: 10
     max_duration: 25
+    default_duration: 15
     supported_durations:
       - 10
       - 15
@@ -166,34 +278,159 @@ video_models:
     resolutions:
       - "720p"
       - "1080p"
+    default_resolution: "1080p"
     supports_audio: false
     supported_aspect_ratios:
       - "16:9"
       - "9:16"
+    default_aspect_ratio: "16:9"
 
   # Local FFmpeg (fallback)
   local-ffmpeg:
+    provider: "local"
+    model_id: "ffmpeg"
     supports_start_frame: true
     supports_end_frame: true
+    supports_character_ref: false
     min_duration: 1
     max_duration: 60
+    default_duration: 5
     supported_durations: null
     async_generation: false
     resolutions:
       - "720p"
       - "1080p"
       - "4k"
+    default_resolution: "720p"
     supports_audio: false
     supported_aspect_ratios: null
+    default_aspect_ratio: "16:9"
+
+# ------------------------------------------------------------------------------
+# TTS 语音合成模型
+# ------------------------------------------------------------------------------
+tts_models:
+  # 火山引擎豆包语音大模型
+  volcengine:
+    provider: "volcengine"
+    max_text_length: 5000  # 单次最大字符数
+    supported_languages:
+      - "zh-CN"  # 中文
+      - "en-US"  # 英语
+    supported_formats:
+      - "mp3"
+      - "wav"
+      - "pcm"
+    default_format: "mp3"
+    supports_streaming: true
+    supports_voice_cloning: false
+    max_voices: 300  # 可用音色数量
+    default_sample_rate: 24000
+
+  # Google Gemini TTS
+  gemini:
+    provider: "google"
+    max_text_length: 5000
+    supported_languages:
+      - "zh-CN"
+      - "en-US"
+      - "ja-JP"
+      - "ko-KR"
+      - "es-ES"
+      - "fr-FR"
+    supported_formats:
+      - "mp3"
+      - "linear16"
+    default_format: "mp3"
+    supports_streaming: true
+    supports_voice_cloning: false
+    default_sample_rate: 24000
+
+# ------------------------------------------------------------------------------
+# 文本生成模型 (LLM)
+# ------------------------------------------------------------------------------
+text_models:
+
+  # Doubao 1.8 - 火山引擎最新版大模型
+  doubao-1-8:
+    provider: "volcengine"
+    model_id: "doubao-seed-1-8-251228"
+    context_window: 128000
+    max_output_tokens: 4096
+    supports_vision: false
+    supports_function_calling: true
+    supports_json_mode: true
+    supports_streaming: true
+    supports_thinking: true
+    default_temperature: 0.7
+    pricing_tier: "standard"
+
+  # Gemini 2.0 Flash - 快速通用模型
+  gemini-2.0-flash:
+    provider: "google"
+    context_window: 1000000  # 1M tokens
+    max_output_tokens: 8192
+    supports_vision: true
+    supports_function_calling: true
+    supports_json_mode: true
+    supports_streaming: true
+    default_temperature: 1.0
+    pricing_tier: "standard"
+
+  # Gemini 1.5 Pro - 高质量模型
+  gemini-1.5-pro:
+    provider: "google"
+    context_window: 2000000  # 2M tokens
+    max_output_tokens: 8192
+    supports_vision: true
+    supports_function_calling: true
+    supports_json_mode: true
+    supports_streaming: true
+    default_temperature: 1.0
+    pricing_tier: "premium"
+
+# ------------------------------------------------------------------------------
+# 音乐生成模型
+# ------------------------------------------------------------------------------
+music_models:
+  # Suno AI 音乐生成
+  suno:
+    provider: "suno"
+    max_prompt_length: 200
+    supported_durations:
+      - 30  # 秒
+      - 60
+      - 120
+    default_duration: 120
+    supports_custom_lyrics: true
+    supports_instrumental: true
+    supports_style_tags: true
+    max_generations_per_request: 2
+    async_generation: true
+    output_format: "mp3"
+    default_sample_rate: 44100
+
 
 # ------------------------------------------------------------------------------
 # 模型别名映射
 # ------------------------------------------------------------------------------
 aliases:
   # Image model aliases
+  doubao: doubao
+  doubao-seedream-4-5: doubao
   "models/gemini-3-flash-preview": gemini-3-flash-preview
   "models/gemini-3-pro-image-preview": gemini-3-pro-image-preview
   "models/gemini-2.0-flash-preview-image-generation": gemini-2.0-flash-preview-image-generation
+  
+  # Image edit model aliases
+  seededit: doubao-seededit-3-0-i2i
+  doubao-seededit: doubao-seededit-3-0-i2i
+  doubao-seededit-3-0-i2i-250628: doubao-seededit-3-0-i2i
+
+  # Text model aliases
+
+  doubao-1-8: doubao-1-8
+  doubao-seed-1-8-251228: doubao-1-8
   
   # Video model aliases
   volcengine-seedance: seedance-1-5-pro

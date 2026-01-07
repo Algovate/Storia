@@ -9,11 +9,13 @@ import {
     XCircle,
     CheckSquare,
     Square,
-    Link
+    Link,
+    GitBranch
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Panel } from "@/types/episode";
 import { willTriggerChainGeneration, getChainGenerationTooltip } from "@/lib/video/modelCapabilities";
+import { isContinuationChain } from "@/lib/panels/chain";
 
 interface TimelineItemProps {
     panel: Panel;
@@ -67,6 +69,9 @@ export function TimelineItem({
     // Chain generation check
     const willChain = videoModel ? willTriggerChainGeneration(panel, videoModel) : false;
 
+    // Continuation chain check
+    const isInContinuationChain = isContinuationChain(panel);
+
     return (
         <div
             ref={dragRef}
@@ -84,10 +89,22 @@ export function TimelineItem({
             className={cn(
                 "relative flex-shrink-0 group cursor-pointer transition-all duration-300 ease-out rounded-xl",
                 draggable && "cursor-grab active:cursor-grabbing",
-                isSelected ? "scale-105 z-10" : "hover:scale-103 hover:-translate-y-1"
+                isSelected ? "scale-105 z-10" : "hover:scale-103 hover:-translate-y-1",
+                // Continuation chain background highlight
+                isInContinuationChain && !isSelected && "bg-orange-50/50 dark:bg-orange-950/20 rounded-xl"
             )}
             style={width ? { width } : undefined}
         >
+            {/* Continuation Chain Indicator */}
+            {isInContinuationChain && (
+                <div
+                    className="absolute -top-1 -left-1 z-20 w-4 h-4 rounded-full bg-orange-500 flex items-center justify-center shadow-sm border border-white/50"
+                    title="延续分镜链"
+                >
+                    <GitBranch className="w-2.5 h-2.5 text-white" />
+                </div>
+            )}
+
             {/* Main Card Container */}
             <div
                 className={cn(
@@ -103,6 +120,8 @@ export function TimelineItem({
                     !isSelected && isProcessing && "border-blue-500/50 shadow-blue-500/10",
                     !isSelected && isApproved && "border-green-500/30",
                     !isSelected && isRejected && "border-red-500/70 ring-1 ring-red-500/40",
+                    // Continuation chain border
+                    !isSelected && isInContinuationChain && "border-orange-300/50 dark:border-orange-700/50",
                 )}
             >
                 {/* Image Content */}

@@ -13,6 +13,7 @@ import '@/lib/videoAdapters/volcengineAdapter';
 import '@/lib/videoAdapters/sora2Adapter';
 import '@/lib/videoAdapters/gptproto';
 import { claimAsyncTask } from "@/lib/taskHandlers/taskClaim";
+import { DEFAULT_VIDEO_MODEL } from "@/lib/constants";
 
 interface TaskResult {
     taskId: string;
@@ -187,7 +188,7 @@ export async function handleQueuedVideoTask(task: {
         })()
     };
     const batchId = metadata.batchId;
-    const selectedModel = metadata.model || "volcengine-seedance";
+    const selectedModel = metadata.model || DEFAULT_VIDEO_MODEL;
     const batchTotal = metadata.total || 0;
 
     if (task.status === "PENDING") {

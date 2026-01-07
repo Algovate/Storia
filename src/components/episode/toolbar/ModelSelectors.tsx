@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Film, Palette, Lock } from "lucide-react";
 import type { Episode } from "@/types/episode";
+import { VIDEO_MODELS, IMAGE_GEN_MODELS as IMAGE_MODELS } from "@/lib/constants";
 
 interface ModelSelectorsProps {
     episode: Episode | null;
@@ -16,28 +17,6 @@ interface ProductionLocks {
     imageResolution?: string;
     highFidelityMode?: boolean;
 }
-
-const VIDEO_MODELS = [
-    { value: "local-ffmpeg", label: "镜头动效" },
-    { value: "volcengine-seedance", label: "豆包 Seedance 1.5" },
-    { value: "volcengine-seedance-pro-fast", label: "豆包 Seedance 1.0" },
-    { value: "sora2", label: "OpenAI Sora 2" },
-    { value: "gptproto-sora2", label: "Sora 2 智能" },
-    { value: "gptproto-sora2-pro", label: "Sora 2 Pro 智能" },
-    { value: "gptproto-sora2-official", label: "Sora 2 Official" },
-    { value: "gptproto-sora2-pro-official", label: "Sora 2 Pro Official" },
-    { value: "gptproto-sora2-v3", label: "Sora 2 V3" },
-    { value: "gptproto-sora2-pro-v3", label: "Sora 2 Pro V3" },
-    { value: "gptproto-sora2-reverse", label: "Sora 2 长视频" },
-    { value: "gptproto-sora2-pro-reverse", label: "Sora 2 Pro 长视频" },
-];
-
-const IMAGE_MODELS = [
-    { value: "doubao", label: "豆包 (Doubao)" },
-    { value: "gemini", label: "Gemini (Auto)" },
-    { value: "models/gemini-3-flash-preview", label: "Gemini 3 Flash (Preview)" },
-    { value: "models/gemini-3-pro-image-preview", label: "Gemini 3 Pro Image (Preview)" },
-];
 
 export function ModelSelectors({
     episode,

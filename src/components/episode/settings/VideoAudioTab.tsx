@@ -3,7 +3,7 @@ import { supportsAudio } from "@/lib/video/modelCapabilities";
 import { useState } from "react";
 import { Button, CompactSelect, SwitchRow, ChipSelector, Separator, LockedBadge, useToast } from "@/components/ui";
 import { Monitor, Smartphone, Square, Volume2, Mic, Sparkles, Loader2, Play } from "lucide-react";
-import { ASPECT_RATIOS } from "@/lib/constants";
+import { ASPECT_RATIOS, VIDEO_MODELS, TTS_MODELS } from "@/lib/constants";
 import type { Episode } from "@/types/episode";
 import { VOLCENGINE_VOICES } from "@/lib/ttsAdapters/volcengineVoices";
 
@@ -15,28 +15,6 @@ interface VideoAudioTabProps {
     updateField: <K extends keyof SettingsFormState>(field: K, value: SettingsFormState[K]) => void;
     episode: Episode | null;
 }
-
-// Model options - moved from page.tsx
-const VIDEO_MODELS = [
-    { value: "local-ffmpeg", label: "镜头动效", badge: "快速", description: "基于镜头运动参数生成" },
-    { value: "volcengine-seedance", label: "豆包 Seedance 1.5", badge: "推荐", description: "最高品质，首尾帧约束" },
-    { value: "volcengine-seedance-pro-fast", label: "豆包 Seedance 1.0", badge: "极速", description: "快速生成，无首尾帧" },
-    { value: "sora2", label: "OpenAI Sora 2", badge: "官方", description: "OpenAI 官方 API" },
-    // GPTProto
-    { value: "gptproto-sora2", label: "Sora 2 智能", badge: "4-25s", description: "自动选择最优 API 格式" },
-    { value: "gptproto-sora2-pro", label: "Sora 2 Pro 智能", badge: "高质量", description: "自动选择最优 API 格式" },
-    { value: "gptproto-sora2-official", label: "Sora 2 Official", badge: "4-12s", description: "FormData 上传，本地图片" },
-    { value: "gptproto-sora2-pro-official", label: "Sora 2 Pro Official", badge: "4-12s", description: "FormData 上传，高质量" },
-    { value: "gptproto-sora2-v3", label: "Sora 2 V3", badge: "4-12s", description: "JSON API，公网图片URL" },
-    { value: "gptproto-sora2-pro-v3", label: "Sora 2 Pro V3", badge: "4-12s", description: "JSON API，公网图片URL，高质量" },
-    { value: "gptproto-sora2-reverse", label: "Sora 2 长视频", badge: "10-15s", description: "长视频 + 角色一致性" },
-    { value: "gptproto-sora2-pro-reverse", label: "Sora 2 Pro 长视频", badge: "10-25s", description: "最长 25 秒 + 角色一致性" },
-];
-
-const TTS_MODELS = [
-    { value: "volcengine", label: "火山引擎", badge: "推荐", description: "豆包语音大模型" },
-    { value: "gemini", label: "Gemini", badge: "备选", description: "Google Gemini TTS" },
-];
 
 const NARRATION_PREFERENCES = [
     { value: "auto", label: "自动" },

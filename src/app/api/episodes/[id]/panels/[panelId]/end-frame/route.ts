@@ -3,6 +3,7 @@ import { NextRequest } from "next/server";
 import prisma from "@/lib/db";
 import { handleApiError, successResponse, notFoundResponse, badRequestResponse } from "@/lib/apiUtils";
 import { AsyncTaskType } from "@prisma/client";
+import { getContinuationChainContext } from "@/lib/panels/chainUtils";
 
 // POST /api/episodes/[id]/panels/[panelId]/end-frame
 export async function POST(
@@ -33,9 +34,14 @@ export async function POST(
             return badRequestResponse("Panel must have an image to generate an end frame.");
         }
 
-        // 2. Load Start Frame (Validation Only - Worker will reload)
-        // Actually, we can skip loading here and let worker do it, but verifying imageUrl exists is good.
-        // We need to pass the imageUrl to the worker, not the data (to keep payload small)
+        // Get all panels to calculate chain context
+        const allPanels = await prisma.panel.findMany({
+            where: { episodeId },
+            orderBy: { order: "asc" },
+        });
+
+        // Calculate chain context
+        const chainContext = getContinuationChainContext(panel, allPanels);
 
         // 3. Prepare Context
         const mainCharacter = episode.characters.find(c => c.isMain);
@@ -43,23 +49,32 @@ export async function POST(
             ? `${mainCharacter.name}: ${mainCharacter.appearance}, ${mainCharacter.clothing}`
             : "Character matching reference";
 
-        // 4. Create Async Task
+        // Get duration from panel
+        const duration = panel.targetVideoDuration || panel.videoDuration || undefined;
+
+        // 4. Create Async Task with enhanced parameters
         const task = await prisma.asyncTask.create({
             data: {
                 episodeId,
-                type: AsyncTaskType.IMAGE_GENERATION, // Use IMAGE_GENERATION type
+                type: AsyncTaskType.IMAGE_GENERATION,
                 status: "PENDING",
                 progress: 0,
-                // Add panelId reference if schema supports it, otherwise put in metadata
                 panelId: panelId,
                 metadata: JSON.stringify({
-                    subType: "END_FRAME", // Identify this as End Frame task
+                    subType: "END_FRAME",
                     panelId: panelId,
                     startFrameUrl: panel.imageUrl,
                     action: panel.action,
                     cameraMotion: panel.cameraMotion,
                     characterDescription: characterDescription,
-                    aspectRatio: episode.aspectRatio || "16:9"
+                    aspectRatio: episode.aspectRatio || "16:9",
+                    // 🆕 Enhanced parameters
+                    duration,
+                    chainContext: chainContext.isInChain ? {
+                        isInChain: chainContext.isInChain,
+                        progressRatio: chainContext.progressRatio,
+                        chainHeadAction: chainContext.chainHeadAction,
+                    } : undefined,
                 })
             }
         });

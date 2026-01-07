@@ -3,19 +3,21 @@ import {
     ImageGenerationResult,
 } from "../geminiConfig";
 import { getEffectiveModel } from "@/lib/config/server";
+import { DEFAULT_IMAGE_MODEL } from "@/lib/constants";
 import { composeStylePrompt, type StyleContext } from "@/lib/style/composer";
 import { getImageAdapter, type ImageAdapter } from "@/lib/imageAdapters";
+import type { EndFrameEnrichment, EndFrameChainContext } from "@/types/chain";
 
 
 /**
  * Helper to determine adapter and model override from input string
  */
 function getAdapterAndModel(imageGenModel?: string): { adapter: ImageAdapter, modelOverride?: string } {
-    // Default to Gemini if not specified
-    if (!imageGenModel) return { adapter: getImageAdapter("gemini") };
+    // Use provided model or default
+    const targetModel = imageGenModel || DEFAULT_IMAGE_MODEL;
 
     // Check for Doubao (engine name or model name containing doubao)
-    if (imageGenModel === "doubao" || imageGenModel.includes("doubao")) {
+    if (targetModel === "doubao" || targetModel.includes("doubao")) {
         return { adapter: getImageAdapter("doubao") };
     }
 
@@ -23,12 +25,12 @@ function getAdapterAndModel(imageGenModel?: string): { adapter: ImageAdapter, mo
     const adapter = getImageAdapter("gemini");
 
     // If it is exactly "gemini", no override
-    if (imageGenModel === "gemini") {
+    if (targetModel === "gemini") {
         return { adapter };
     }
 
     // Otherwise treating it as a specific model name override
-    return { adapter, modelOverride: imageGenModel };
+    return { adapter, modelOverride: targetModel };
 }
 
 
@@ -386,39 +388,99 @@ export async function generateEndFrameImage(
     characterDescription: string,
     styleContext?: StyleContext,
     aspectRatio?: string,
-    imageGenModel?: string
+    imageGenModel?: string,
+    enrichment?: EndFrameEnrichment,
+    duration?: number,
+    chainContext?: EndFrameChainContext
 ): Promise<ImageGenerationResult> {
     const motionPromptMap: Record<string, string> = {
-        "zoom_in": "The camera calculates a zoom in. The subject should appear slightly closer/larger.",
-        "zoom_out": "The camera calculates a zoom out. The subject should appear slightly further/smaller.",
-        "pan_left": "The camera pans left. The scene shifts slightly to the right.",
-        "pan_right": "The camera pans right. The scene shifts slightly to the left.",
-        "shake": "Dynamic camera shake. The angle might be slightly askew implies movement.",
-        "static": "Static shot. Very subtle movement or change in expression.",
+        "zoom_in": "The camera executes a zoom in. The subject should appear noticeably closer/larger.",
+        "zoom_out": "The camera executes a zoom out. The subject should appear noticeably further/smaller.",
+        "pan_left": "The camera pans left. The scene composition shifts to the right.",
+        "pan_right": "The camera pans right. The scene composition shifts to the left.",
+        "shake": "Dynamic camera shake effect. The angle is askew, conveying movement or impact.",
+        "static": "Static shot with subtle changes in pose, expression, or lighting.",
     };
 
-    const motionHint = cameraMotion ? motionPromptMap[cameraMotion] || cameraMotion : "Subtle movement";
+    const motionHint = cameraMotion ? motionPromptMap[cameraMotion] || cameraMotion : "Subtle natural movement";
+
+    // Determine change intensity based on duration
+    let changeIntensity = "moderate";
+    let changeDescription = "noticeable visual changes";
+    if (duration && duration >= 30) {
+        changeIntensity = "significant";
+        changeDescription = "substantial visual progression showing clear before/after difference";
+    } else if (duration && duration >= 15) {
+        changeIntensity = "moderate";
+        changeDescription = "clear visual changes in pose, expression, or composition";
+    } else if (duration && duration < 8) {
+        changeIntensity = "subtle";
+        changeDescription = "subtle but perceptible changes";
+    }
+
+    // Use enriched action description if available
+    const actionDescription = enrichment?.reasoning || action;
+
+    // Build action semantic context
+    let semanticHint = "";
+    if (enrichment?.actionSemantic) {
+        const { intensity, category, phase } = enrichment.actionSemantic;
+        semanticHint = `\nAction Semantics: ${category} action at ${intensity} intensity, currently in ${phase} phase.`;
+    }
+
+    // Chain context affects action phase representation
+    let chainPhaseHint = "";
+    if (chainContext?.isInChain && chainContext.progressRatio !== undefined) {
+        const ratio = chainContext.progressRatio;
+        if (ratio < 0.3) {
+            chainPhaseHint = "\nChain Position: EARLY - Show the beginning/buildup of the motion sequence.";
+        } else if (ratio < 0.7) {
+            chainPhaseHint = "\nChain Position: MIDDLE - Show peak intensity/action climax.";
+        } else {
+            chainPhaseHint = "\nChain Position: LATE - Show completion/resolution of the action.";
+        }
+        if (chainContext.chainHeadAction) {
+            chainPhaseHint += `\nOverall Action: ${chainContext.chainHeadAction}`;
+        }
+    }
+
+    // Build staging changes hint
+    let stagingHint = "";
+    if (enrichment?.staging) {
+        const { foreground, midground, background } = enrichment.staging;
+        const parts = [];
+        if (foreground) parts.push(`Foreground: ${foreground}`);
+        if (midground) parts.push(`Midground: ${midground}`);
+        if (background) parts.push(`Background: ${background}`);
+        if (parts.length > 0) {
+            stagingHint = `\nScene Layers: ${parts.join("; ")}`;
+        }
+    }
+
     const changeRequirement = cameraMotion === "static"
-        ? "Keep the same composition but introduce a subtle, noticeable change in pose, expression, lighting, or small object placement."
-        : "Introduce a visible change that reflects the camera movement or action; avoid returning the exact same frame.";
+        ? `Keep the same composition but introduce ${changeDescription} in pose, expression, lighting, or scene elements.`
+        : `Introduce ${changeDescription} that reflect the camera movement and action progression. The end frame must be visually distinct from the start frame.`;
 
     const style = styleContext ? composeStylePrompt(styleContext) : null;
-    let prompt = `Generate the END FRAME for a motion interpolation.
-Reference Image: Start Frame (Provided)
-Action Context: ${action}
+    let prompt = `Generate the END FRAME for video motion interpolation.
+
+Reference: Start Frame (provided image)
+Action Context: ${actionDescription}
 Camera Movement: ${motionHint}
+Change Intensity: ${changeIntensity.toUpperCase()}
+${semanticHint}${chainPhaseHint}${stagingHint}
 
 Character: ${characterDescription}
 
-Requirements:
-- Match the Start Frame's style and character details closely, but do not duplicate the image 1:1.
-- Represents the state AFTER the camera movement/action is complete.
-- ${changeRequirement}
-- This image will be used as the last keyframe for video generation.
-- High consistency is critical.`;
+Key Requirements:
+1. Match the Start Frame's art style and character appearance precisely
+2. Show the state AFTER the action/camera movement is complete
+3. ${changeRequirement}
+4. The visual difference must be clear enough for smooth video interpolation
+5. Maintain high consistency while ensuring distinct visual progression`;
 
     if (style) {
-        prompt += `\nStyle: ${style.positive}. Avoid: ${style.negative}.`;
+        prompt += `\n\nStyle: ${style.positive}.\nAvoid: ${style.negative}.`;
     }
 
     // Label the start frame

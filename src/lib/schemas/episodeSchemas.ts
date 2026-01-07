@@ -1,12 +1,13 @@
 import { z } from "zod";
+import { DEFAULT_TTS_MODEL, DEFAULT_IMAGE_MODEL, DEFAULT_VIDEO_MODEL } from "@/lib/constants";
 
 /**
  * Default values for new episode creation
  */
 export const EPISODE_DEFAULTS = {
-    ttsModel: "volcengine" as const,
-    imageGenModel: "doubao" as const,
-    videoModel: "volcengine-seedance" as const,
+    ttsModel: DEFAULT_TTS_MODEL,
+    imageGenModel: DEFAULT_IMAGE_MODEL,
+    videoModel: DEFAULT_VIDEO_MODEL,
     targetDuration: 180, // 3 minutes
     videoGenerationConfig: { enableModelAudio: true },
 } as const;
@@ -23,7 +24,11 @@ export const createEpisodeSchema = z.object({
     seriesId: z.string().cuid().optional().nullable(),
     episodeNumber: z.number().int().min(1).optional().default(1),
     ttsModel: z.enum(["volcengine", "gemini"]).optional().default(EPISODE_DEFAULTS.ttsModel),
-    imageGenModel: z.enum(["gemini", "doubao"]).optional().default(EPISODE_DEFAULTS.imageGenModel),
+    imageGenModel: z.enum([
+        "doubao",
+        "models/gemini-3-flash-preview",
+        "models/gemini-3-pro-image-preview"
+    ]).optional().default(EPISODE_DEFAULTS.imageGenModel),
     targetDuration: z.number().min(30).max(600).optional().default(EPISODE_DEFAULTS.targetDuration),
 });
 
@@ -40,7 +45,11 @@ export const updateEpisodeSchema = z.object({
     styleDetail: z.string().optional().nullable(),
     aspectRatio: z.string().optional(),
     videoModel: z.string().optional(),
-    imageGenModel: z.enum(["gemini", "doubao"]).optional(),
+    imageGenModel: z.enum([
+        "doubao",
+        "models/gemini-3-flash-preview",
+        "models/gemini-3-pro-image-preview"
+    ]).optional(),
     seriesId: z.string().cuid().optional().nullable(),
     episodeNumber: z.number().int().min(1).optional(),
     narratorVoiceId: z.string().optional(),

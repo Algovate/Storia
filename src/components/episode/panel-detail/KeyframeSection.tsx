@@ -1,8 +1,9 @@
 import { useState, useRef } from "react";
 import Image from "next/image";
-import { Upload, X, Loader2, Wand2, ArrowRight, AlertTriangle, Lock } from "lucide-react";
+import { Upload, X, Loader2, Wand2, ArrowRight, Lock, GitBranch } from "lucide-react";
 import type { Panel } from "@/types/episode";
 import { supportsEndFrame } from "@/lib/video/modelCapabilities";
+import { isContinuationChain } from "@/lib/panels/chain";
 
 interface KeyframeSectionProps {
     panel: Panel;
@@ -233,6 +234,24 @@ export function KeyframeSection({
                 </div>
             </div>
 
+            {/* Chain End Frame Missing Warning */}
+            {isContinuationChain(panel) && panel.useEndFrame && !endFrameUrl && supportsEndFrame(videoModel) && (
+                <div className="flex items-center gap-2 px-2 py-1.5 bg-orange-50 dark:bg-orange-950/30 rounded-md border border-orange-200 dark:border-orange-800">
+                    <GitBranch className="h-3.5 w-3.5 text-orange-500 flex-shrink-0" />
+                    <span className="text-xs text-orange-600 dark:text-orange-400">
+                        延续链分镜建议使用结束帧以保证视频连贯性
+                    </span>
+                    {hasImage && onGenerateEndFrame && (
+                        <button
+                            onClick={onGenerateEndFrame}
+                            disabled={isGeneratingEndFrame}
+                            className="ml-auto text-[10px] px-2 py-0.5 bg-orange-500 hover:bg-orange-600 text-white rounded transition-colors disabled:opacity-50"
+                        >
+                            {isGeneratingEndFrame ? "生成中..." : "立即生成"}
+                        </button>
+                    )}
+                </div>
+            )}
 
         </div>
     );

@@ -1,6 +1,8 @@
 import { Separator, Switch } from "@/components/ui";
 import type { Panel, Character } from "@/types/episode";
 import { getMaxDuration, supportsAudio, supportsCharacterReference } from "@/lib/video/modelCapabilities";
+import { isContinuationChain } from "@/lib/panels/chain";
+import { GitBranch } from "lucide-react";
 
 // Import sub-components
 import { DurationSlider } from "./DurationSlider";
@@ -60,6 +62,19 @@ export function VideoTab({
 
     return (
         <div className="space-y-4">
+            {/* Continuation Chain Indicator */}
+            {isContinuationChain(panel) && (
+                <div className="bg-orange-50 dark:bg-orange-950/30 border border-orange-200 dark:border-orange-800 rounded-lg p-3">
+                    <div className="flex items-center gap-2 text-orange-600 dark:text-orange-400 text-sm font-medium">
+                        <GitBranch className="h-4 w-4" />
+                        <span>延续分镜链</span>
+                    </div>
+                    <p className="text-xs text-orange-500 dark:text-orange-500/70 mt-1">
+                        此分镜延续自前一分镜，建议保持镜头运动和转场参数一致。
+                    </p>
+                </div>
+            )}
+
             {/* Duration Slider (Target + Actual + Lock) */}
             <DurationSlider
                 duration={videoConfig?.duration || 5}
@@ -135,8 +150,8 @@ export function VideoTab({
                                         key={char.id}
                                         onClick={() => onVideoConfigChange?.("characterId", char.id)}
                                         className={`flex items-center gap-2 p-2 rounded-lg border text-left transition-colors ${videoConfig?.characterId === char.id
-                                                ? "bg-primary/10 border-primary"
-                                                : "hover:bg-muted"
+                                            ? "bg-primary/10 border-primary"
+                                            : "hover:bg-muted"
                                             }`}
                                     >
                                         {imageUrl ? (

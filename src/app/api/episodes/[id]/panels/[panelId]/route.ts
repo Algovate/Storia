@@ -9,6 +9,7 @@ import {
     noContentResponse,
 } from "@/lib/apiUtils";
 import { resequencePanelOrders } from "@/lib/panels/utils";
+import { handleChainOnPanelDelete } from "@/lib/panels/chainUtils";
 
 
 
@@ -133,6 +134,9 @@ export async function DELETE(
 ) {
     try {
         const { id: episodeId, panelId } = await getRouteParams(params);
+
+        // Handle chain cascade before deletion (re-link subsequent panels)
+        await handleChainOnPanelDelete(panelId);
 
         await prisma.panel.deleteMany({
             where: { id: panelId, episodeId },

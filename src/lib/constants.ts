@@ -144,22 +144,32 @@ export const STYLE_PRESETS = [
 ] as const;
 
 export const IMAGE_GEN_MODELS = [
-    { value: "gemini", label: "Gemini (Auto)", badge: "默认", description: "自动选择最佳 Gemini 模型" },
+    { value: "doubao", label: "豆包·即梦 4.5", badge: "默认", description: "风格化能力强" },
+    { value: "seededit", label: "豆包·即梦 3.0 编辑", badge: "编辑", description: "支持指令修图 (I2I)" },
     { value: "models/gemini-3-flash-preview", label: "Gemini 3 Flash", badge: "快速", description: "快速生成，预览版" },
     { value: "models/gemini-3-pro-image-preview", label: "Gemini 3 Pro Image", badge: "高质量", description: "高保真专业图像模型" },
-    { value: "doubao", label: "豆包·即梦", badge: "火山引擎", description: "风格化能力强" },
 ];
 
 export const VIDEO_MODELS = [
-    { value: "local-ffmpeg", label: "镜头动效", badge: "快速", description: "基于镜头运动参数生成" },
     { value: "volcengine-seedance", label: "豆包 Seedance 1.5", badge: "推荐", description: "最高品质，首尾帧约束" },
-    { value: "gptproto-sora2", label: "Sora 2 智能", badge: "4-25s", description: "自动选择最优 API 格式" },
+    { value: "seedance-1-0-pro", label: "豆包 Seedance 1.0", badge: "极速", description: "快速生成" },
+    { value: "volcengine-seedance-pro-fast", label: "豆包 Seedance Fast", badge: "极速", description: "极速生成，无首尾帧" },
+    { value: "sora-2", label: "OpenAI Sora 2", badge: "4-12s", description: "官方 Sora 2" },
+    { value: "gptproto-sora2", label: "Sora 2 Pro 智能", badge: "智能", description: "Sora 2 代理服务" },
+    { value: "gptproto-sora2-pro", label: "Sora 2 Pro 智能", badge: "高质量", description: "自动选择最优 API 格式" },
+    { value: "gptproto-sora2-reverse", label: "Sora 2 Reverse", badge: "长视频", description: "支持角色参考 (10-15s)" },
+    { value: "gptproto-sora2-pro-reverse", label: "Sora 2 Pro Reverse", badge: "长视频", description: "最长 25 秒 + 角色一致性" },
+    { value: "local-ffmpeg", label: "镜头动效 (本地)", badge: "基础", description: "基于图片生成运镜" },
 ];
 
 export const TTS_MODELS = [
     { value: "volcengine", label: "火山引擎", badge: "推荐", description: "豆包语音大模型" },
-    { value: "gemini", label: "Gemini", badge: "备选", description: "Google Gemini TTS" },
+    { value: "gemini", label: "Gemini", badge: "多语言", description: "Google Gemini TTS" },
 ];
+
+export const DEFAULT_VIDEO_MODEL = "volcengine-seedance";
+export const DEFAULT_IMAGE_MODEL = "doubao";
+export const DEFAULT_TTS_MODEL = "volcengine";
 
 export const IMAGE_RESOLUTIONS = [
     { value: "1K", label: "1K", badge: "标准" },

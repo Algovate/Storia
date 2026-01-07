@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import prisma from "@/lib/db";
 import { getEpisodeId, handleApiError, successResponse, notFoundResponse } from "@/lib/apiUtils";
 import { AsyncTaskType } from "@prisma/client";
+import { getContinuationChainContext } from "@/lib/panels/chainUtils";
 
 // POST /api/episodes/[id]/panels/batch-end-frames
 // Create async tasks to generate end frames for all panels that need them
@@ -48,10 +49,27 @@ export async function POST(
             ? `${mainCharacter.name}: ${mainCharacter.appearance}, ${mainCharacter.clothing}`
             : "Character matching reference";
 
+        // Fetch all panels ONCE for chain context calculation (optimized with select)
+        const allPanels = await prisma.panel.findMany({
+            where: { episodeId },
+            orderBy: { order: "asc" },
+            select: {
+                id: true,
+                previousPanelId: true,
+                action: true,
+                targetVideoDuration: true,
+                videoDuration: true,
+            }
+        });
+
         // Create async tasks for each panel
         const taskIds: string[] = [];
 
         for (const panel of panelsToProcess) {
+            // Calculate chain context for this panel (uses in-memory allPanels)
+            const chainContext = getContinuationChainContext(panel, allPanels as any);
+            const duration = panel.targetVideoDuration || panel.videoDuration || undefined;
+
             const task = await prisma.asyncTask.create({
                 data: {
                     episodeId,
@@ -67,6 +85,13 @@ export async function POST(
                         characterDescription,
                         aspectRatio: episode.aspectRatio || "16:9",
                         imageGenModel: (episode as { imageGenModel?: string }).imageGenModel,
+                        // 🆕 Enhanced parameters
+                        duration,
+                        chainContext: chainContext.isInChain ? {
+                            isInChain: chainContext.isInChain,
+                            progressRatio: chainContext.progressRatio,
+                            chainHeadAction: chainContext.chainHeadAction,
+                        } : undefined,
                     }),
                 },
             });

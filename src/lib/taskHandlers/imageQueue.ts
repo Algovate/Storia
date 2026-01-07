@@ -83,7 +83,19 @@ export async function handleQueuedImageTask(task: AsyncTask) {
 }
 
 async function processEndFrameTask(task: AsyncTask, metadata: ImageTaskMetadata) {
-    const { panelId, startFrameUrl, action, cameraMotion, characterDescription, aspectRatio, imageGenModel } = metadata as unknown as {
+    const {
+        panelId,
+        startFrameUrl,
+        action,
+        cameraMotion,
+        characterDescription,
+        aspectRatio,
+        imageGenModel,
+        // New enhanced parameters
+        enrichment,
+        duration,
+        chainContext
+    } = metadata as unknown as {
         panelId: string;
         startFrameUrl: string;
         action?: string;
@@ -91,6 +103,25 @@ async function processEndFrameTask(task: AsyncTask, metadata: ImageTaskMetadata)
         characterDescription?: string;
         aspectRatio?: string;
         imageGenModel?: string;
+        enrichment?: {
+            reasoning?: string;
+            staging?: {
+                foreground?: string;
+                midground?: string;
+                background?: string;
+            };
+            actionSemantic?: {
+                intensity: string;
+                category: string;
+                phase: string;
+            };
+        };
+        duration?: number;
+        chainContext?: {
+            isInChain: boolean;
+            progressRatio: number;
+            chainHeadAction?: string;
+        };
     };
 
     if (!panelId || !startFrameUrl) {
@@ -129,11 +160,11 @@ async function processEndFrameTask(task: AsyncTask, metadata: ImageTaskMetadata)
     const startFrameData = await loadImageAsBase64(startFrameUrl as string);
     if (!startFrameData) throw new Error("Failed to load start frame");
 
-    // Generate
+    // Generate with enhanced parameters
     const result = await generateEndFrameImage(
         startFrameData,
         action || "",
-        cameraMotion || null, // Handle undefined -> null/string types
+        cameraMotion || null,
         characterDescription || "",
         getStyleContext({
             representationType: episode.representationType,
@@ -141,7 +172,10 @@ async function processEndFrameTask(task: AsyncTask, metadata: ImageTaskMetadata)
             styleDetail: episode.styleDetail
         }),
         aspectRatio,
-        imageGenModel
+        imageGenModel,
+        enrichment,
+        duration,
+        chainContext
     );
 
     // Save
