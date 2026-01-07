@@ -6,7 +6,6 @@ import { Card, CardContent, Badge } from "@/components/ui";
 import { CheckCircle2, ChevronDown, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Panel } from "@/types/episode";
-import { isContinuationChain } from "@/lib/panels/chain";
 import { ParamComparisonGrid } from "./ParamComparisonGrid";
 import { EndFrameRecommendation } from "./EndFrameRecommendation";
 
@@ -127,7 +126,7 @@ export function ConfigPanelCard({
                         <EndFrameRecommendation
                             show={!!config.useEndFrame}
                             duration={config.duration}
-                            isExtension={isContinuationChain(panel, previousPanel || undefined)}
+                            isExtension={chainContext?.isInChain}
                         />
 
                         {/* Reasoning Toggle */}

@@ -23,6 +23,12 @@ export function buildPanelPromptSection(
         }
     })() : null;
 
+    const chainLabel = p.isExtension
+        ? (p.chainContext?.isChainHead
+            ? "是 (链头)"
+            : (p.previousPanelId ? `是 (延续自 ID: ${p.previousPanelId})` : "是"))
+        : "否";
+
     let promptSection = `
 ### 分镜 ${p.order}
 - **动作**: ${p.action}
@@ -42,7 +48,7 @@ export function buildPanelPromptSection(
 - **声音设计**: ${p.soundDesignSpec ? "已配置" : "未配置"}
 - **场景开头**: ${p.isSceneStart ? "是" : "否"}
 - **场景结尾**: ${p.isSceneEnd ? "是" : "否"}
-- **延续分镜链**: ${p.isExtension ? `是 (延续自 ID: ${p.previousPanelId})` : "否"}`;
+- **延续分镜链**: ${chainLabel}`;
 
     // Panel enrichment (text-based expansion)
     if (visualEnrichment) {

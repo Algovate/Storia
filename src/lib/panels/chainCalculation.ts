@@ -82,10 +82,8 @@ export function getContinuationChainContext<T extends {
     const panelMap = new Map(allPanels.map(p => [p.id, p]));
     const mappedPanel = panelMap.get(panel.previousPanelId || "");
 
-    // Safety check: ensure mappedPanel conforms to the minimal type expected by isContinuationChain
-    // The previousPanel arg in isContinuationChain expects { id?: string | null; endImageUrl?: string | null; }
-    // but the generic T here might not guarantee endImageUrl presence unless asserted or checked.
-    // However, isContinuationChain internally checks fields.
+    // isContinuationChain only checks chain intent (chainType + previousPanelId),
+    // so the previous panel is used only to validate IDs when available.
     const isInChain = isContinuationChain(panel as any, mappedPanel as any) ||
         allPanels.some(p => p.previousPanelId === panel.id && isContinuationChain(p as any, panel as any));
 
