@@ -11,7 +11,7 @@ image_models:
   # Doubao Seedream 4.5 - 火山引擎豆包即梦模型
   doubao:
     provider: "volcengine"
-    model_id: "doubao-seedream-4-5-250828"
+    model_id: "doubao-seedream-4-5-251128"
     supports_aspect_ratio: true
     supports_resolution: true
     supports_reference_images: true

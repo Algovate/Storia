@@ -5,6 +5,7 @@ import { CheckCircle2, XCircle, Loader2, Wand2, Filter, Target } from "lucide-re
 import type { Panel } from "@/types/episode";
 import type { AudioDirectorPlan } from "@/types/audioDirectorPlan";
 import { getBgmMoodFromPanel } from "@/lib/audio/soundDesign";
+import { getContinuationChainContext } from "@/lib/panels/chainCalculation";
 
 import { ConfigSummaryBar } from "./smart-config/ConfigSummaryBar";
 import { ConfigPanelCard } from "./smart-config/ConfigPanelCard";
@@ -172,11 +173,14 @@ export function SmartVideoConfigDialog({
                                 const hasChanges = stats.changedIds.has(config.panelId);
                                 const previousPanel = panel.previousPanelId ? panelMap.get(panel.previousPanelId) : null;
 
+                                const chainContext = getContinuationChainContext(panel, panels);
+
                                 return (
                                     <ConfigPanelCard
                                         key={config.panelId}
                                         panel={panel}
                                         previousPanel={previousPanel}
+                                        chainContext={chainContext}
                                         config={{
                                             duration: config.duration,
                                             cameraMotion: config.cameraMotion,

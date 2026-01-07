@@ -75,6 +75,15 @@ interface PanelContext {
     cameraType?: string | null;
     cameraAngle?: string | null;
     rhythmTag?: string | null;
+    chainContext?: {
+        isInChain: boolean;
+        chainHeadIndex?: number;
+        positionInChain: number;
+        chainLength: number;
+        chainTotalDuration: number;
+        startTimeInChain?: number;
+        chainHeadAction?: string | null;
+    } | null;
 }
 
 function normalizeEnrichment(parsed: Partial<PanelEnrichment>): PanelEnrichment {
@@ -139,7 +148,21 @@ export async function enrichPanel(context: PanelContext): Promise<PanelEnrichmen
     const temperature = typeof cfg.temperature === "number" ? cfg.temperature : 0.3;
     const responseMimeType = cfg.response_mime_type || "application/json";
 
+    let chainInfo = "";
+    if (context.chainContext?.isInChain) {
+        const { chainHeadIndex, positionInChain, chainLength, chainTotalDuration, startTimeInChain, chainHeadAction } = context.chainContext;
+        chainInfo = `
+## 分镜链信息 (Actions Continuity Chain)
+本分镜属于一个连续动作镜头链。
+- 链首分镜编号: #${chainHeadIndex ?? "?"}
+- 当前位置: ${positionInChain + 1}/${chainLength}
+- 链总时长: ${chainTotalDuration}s
+- 本分镜起始时刻: ${startTimeInChain ?? 0}s
+- 链首核心动作: ${chainHeadAction || context.action}`;
+    }
+
     const prompt = `你是一名电影分镜指导，请根据以下分镜文本补充镜头细节，让画面更丰满。使用中文简述，输出 JSON。
+${chainInfo}
 
 ## 分镜信息
 - 动作描述: ${context.action}

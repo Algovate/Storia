@@ -59,7 +59,12 @@ export interface ContinuationChainContext {
     /** Progress ratio of current panel within chain timeline (0-1) */
     progressRatio: number;
     /** IDs of all panels in the chain, ordered */
+    /** IDs of all panels in the chain, ordered */
     chainPanelIds: string[];
+    /** Index of the chain head panel (from order field) */
+    chainHeadIndex?: number;
+    /** Start time of this panel relative to chain start (seconds) */
+    startTimeInChain?: number;
 }
 
 /**

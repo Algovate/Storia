@@ -103,6 +103,7 @@ export interface PanelAnalysisInput {
     isSceneStart: boolean;           // Is first panel in scene
     isSceneEnd: boolean;             // Is last panel in scene
     isExtension: boolean;            // Is in continuation chain
+    chainContext?: any;              // Full chain context (ContinuationChainContext)
 }
 
 /**

@@ -8,6 +8,7 @@ import type { Character } from "@/types/episode";
 import type { PanelAnalysisInput, PanelAnalysisResult } from "./types";
 import { getAnalysisConfig } from "@/lib/config/server";
 import { enrichPanel } from "@/lib/ai/panelEnricher";
+import { getContinuationChainContext } from "@/lib/panels/chainUtils";
 
 function hasCompleteVoiceConfig(rawVoiceConfig: string | null | undefined): boolean {
     if (!rawVoiceConfig) return false;
@@ -92,6 +93,7 @@ export async function analyzePanel(
             cameraType: panel.cameraType,
             cameraAngle: panel.cameraAngle,
             rhythmTag: panel.rhythmTag,
+            chainContext: panel.chainContext,
         }).catch(err => {
             console.error(`Panel enrichment failed for panel ${panel.id}:`, err);
             return null;
@@ -165,5 +167,36 @@ export async function analyzePanelBatch(
 ): Promise<PanelAnalysisResult[]> {
     const analysisConfig = getAnalysisConfig().ai_analysis;
     const concurrency = Math.max(1, Math.floor(analysisConfig.concurrency || 4));
-    return mapWithConcurrency(panels, concurrency, (panel) => analyzePanel(panel, scope, episodeId));
+
+    // Pre-calculate chain contexts for the batch
+    // We need the full list of panels to determine chain context accurately
+    // Note: panels array here is the batch. If chains span across batches, this might be incomplete.
+    // However, typically analyzePanelBatch is called with all panels or we assume local context is sufficient for now.
+    // Ideally `panels` here should be related panels.
+    const chainContexts = panels.map(p => {
+        // Construct a partial object compatible with getContinuationChainContext
+        // We only need id, previousPanelId, chainType, action, and duration estimate
+        return getContinuationChainContext({
+            id: p.id,
+            previousPanelId: p.previousPanelId,
+            chainType: p.chainType,
+            action: p.action,
+            targetVideoDuration: p.currentConfig?.duration || 5, // fallback
+            order: p.order,
+        } as any, panels.map(pp => ({
+            id: pp.id,
+            previousPanelId: pp.previousPanelId,
+            chainType: pp.chainType,
+            action: pp.action,
+            targetVideoDuration: pp.currentConfig?.duration || 5,
+            order: pp.order,
+        }) as any));
+    });
+
+    const panelsWithContext = panels.map((p, i) => ({
+        ...p,
+        chainContext: chainContexts[i]
+    }));
+
+    return mapWithConcurrency(panelsWithContext, concurrency, (panel) => analyzePanel(panel, scope, episodeId));
 }

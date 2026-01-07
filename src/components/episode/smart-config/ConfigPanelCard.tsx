@@ -25,6 +25,12 @@ interface ConfigPanelCardProps {
     isSelected: boolean;
     hasChanges: boolean;
     onToggle: () => void;
+    chainContext?: {
+        isInChain: boolean;
+        positionInChain: number;
+        chainLength: number;
+        chainHeadIndex?: number;
+    } | null;
 }
 
 export function ConfigPanelCard({
@@ -35,6 +41,7 @@ export function ConfigPanelCard({
     isSelected,
     hasChanges,
     onToggle,
+    chainContext,
 }: ConfigPanelCardProps) {
     const [showReasoning, setShowReasoning] = useState(false);
 
@@ -81,8 +88,16 @@ export function ConfigPanelCard({
 
                     {/* Content */}
                     <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2 mb-1">
+                        <div className="flex items-center gap-2 mb-1 flex-wrap">
                             <span className="font-medium text-sm">#{panel.order + 1}</span>
+
+                            {chainContext?.isInChain && (
+                                <Badge variant="secondary" className="text-[10px] h-5 px-1.5 gap-1 bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800">
+                                    <span className="text-[9px]">🔗</span>
+                                    {chainContext.positionInChain + 1}/{chainContext.chainLength}
+                                </Badge>
+                            )}
+
                             {hasChanges && (
                                 <Badge variant="default" className="text-[10px] bg-orange-100 dark:bg-orange-900 text-orange-700 dark:text-orange-300 border border-orange-300 dark:border-orange-700">
                                     有变更
