@@ -4,6 +4,7 @@ import { useState, useMemo } from "react";
 import { cn } from "@/lib/utils";
 import { ChevronRight, Edit2, Video, Info, Volume2, Loader2, AlertTriangle } from "lucide-react";
 import type { Panel, Character } from "@/types/episode";
+import type { ContinuationChainContext } from "@/types/chain";
 import { parseSoundDesignSpec } from "@/lib/audio/soundDesign";
 import { formatTime } from "@/lib/config/timeline";
 
@@ -21,7 +22,7 @@ interface PanelDetailTabsProps {
     videoModel?: string | null;
     characters?: Character[]; // For sound design
     // Edit
-    onPanelChange: (field: string, value: string) => void;
+    onPanelChange: (field: string, value: string, targetPanelId?: string) => void;
     onSavePanel: (manual?: boolean) => Promise<void>;
     hasUnsavedChanges: boolean;
     isSaving: boolean;
@@ -51,6 +52,7 @@ interface PanelDetailTabsProps {
     currentTotalDuration?: number;
     recommendedTotalDuration?: number | null;
     targetDuration?: number | null;
+    chainContext?: ContinuationChainContext | null;
 
 }
 
@@ -101,6 +103,7 @@ export function PanelDetailTabs({
     currentTotalDuration,
     recommendedTotalDuration,
     targetDuration,
+    chainContext,
 
 }: PanelDetailTabsProps) {
     const [activeTab, setActiveTab] = useState<TabType>("edit");
@@ -246,6 +249,7 @@ export function PanelDetailTabs({
                         <EditTab
                             panel={panel}
                             onPanelChange={onPanelChange}
+                            chainContext={chainContext}
                         />
                     </div>
                 )}
@@ -268,6 +272,7 @@ export function PanelDetailTabs({
                             onInsertPanel={onInsertPanel}
                             onPreviewImageChange={onPreviewImageChange}
                             characters={characters || []}
+                            chainContext={chainContext}
                         />
                     </div>
                 )}

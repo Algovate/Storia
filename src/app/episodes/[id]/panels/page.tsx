@@ -28,6 +28,7 @@ import {
 import { useVideoConfig } from "@/hooks/panels/useVideoConfig";
 import { PanelPreviewCard } from "@/components/episode/panels";
 import { calculatePanelStatistics } from "@/lib/panels/utils";
+import { getContinuationChainContext } from "@/lib/panels/chainCalculation";
 
 
 interface PanelsPageProps {
@@ -659,6 +660,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                             currentTotalDuration={currentTotalDuration}
                                             recommendedTotalDuration={recommendedTotalDuration}
                                             targetDuration={targetDuration}
+                                            chainContext={selectedPanel ? getContinuationChainContext(selectedPanel, panels) : null}
                                         />
                                     )}
                                 </div>

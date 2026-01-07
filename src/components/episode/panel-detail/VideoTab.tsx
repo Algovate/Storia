@@ -1,8 +1,10 @@
-import { Separator, Switch } from "@/components/ui";
+import { Separator, Switch, Badge } from "@/components/ui";
 import type { Panel, Character } from "@/types/episode";
+import type { ContinuationChainContext } from "@/types/chain";
 import { getMaxDuration, supportsAudio, supportsCharacterReference } from "@/lib/video/modelCapabilities";
 import { isContinuationChain } from "@/lib/panels/chain";
-import { GitBranch } from "lucide-react";
+import { GitBranch, Clock, PlayCircle, ArrowUpFromLine } from "lucide-react";
+import { formatTime } from "@/lib/config/timeline";
 
 // Import sub-components
 import { DurationSlider } from "./DurationSlider";
@@ -39,6 +41,7 @@ interface VideoTabProps {
     isGeneratingEndFrame?: boolean;
     onInsertPanel?: (imageUrl: string) => void;
     onPreviewImageChange?: (url: string | null) => void;
+    chainContext?: ContinuationChainContext | null;
 }
 
 export function VideoTab({
@@ -56,6 +59,7 @@ export function VideoTab({
     isGeneratingEndFrame,
     onInsertPanel,
     onPreviewImageChange,
+    chainContext,
 }: VideoTabProps) {
     // Get max duration for the current model
     const modelMaxDuration = getMaxDuration(videoModel);
@@ -65,15 +69,32 @@ export function VideoTab({
     return (
         <div className="space-y-4">
             {/* Continuation Chain Indicator */}
-            {isContinuationChain(panel, previousPanel || undefined) && (
-                <div className="bg-orange-50 dark:bg-orange-950/30 border border-orange-200 dark:border-orange-800 rounded-lg p-3">
-                    <div className="flex items-center gap-2 text-orange-600 dark:text-orange-400 text-sm font-medium">
-                        <GitBranch className="h-4 w-4" />
-                        <span>延续分镜链</span>
+            {chainContext?.isInChain && (
+                <div className="bg-indigo-50 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800 rounded-lg p-3">
+                    <div className="flex items-center justify-between mb-2">
+                        <div className="flex items-center gap-2 text-indigo-700 dark:text-indigo-400 text-sm font-medium">
+                            <GitBranch className="h-4 w-4" />
+                            <span>连续分镜链</span>
+                            <Badge variant="secondary" className="h-5 px-1.5 bg-indigo-100 dark:bg-indigo-900 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-700">
+                                {chainContext.positionInChain + 1}/{chainContext.chainLength}
+                            </Badge>
+                        </div>
                     </div>
-                    <p className="text-xs text-orange-500 dark:text-orange-500/70 mt-1">
-                        此分镜延续自前一分镜，建议保持镜头运动和转场参数一致。
-                    </p>
+
+                    <div className="grid grid-cols-3 gap-2 text-[10px] bg-indigo-100/50 dark:bg-indigo-900/20 rounded p-2">
+                        <div className="flex items-center gap-1.5 text-indigo-700 dark:text-indigo-300">
+                            <ArrowUpFromLine className="h-3 w-3 opacity-70" />
+                            <span>首镜: #{chainContext.chainHeadIndex !== undefined ? chainContext.chainHeadIndex + 1 : "?"}</span>
+                        </div>
+                        <div className="flex items-center gap-1.5 text-indigo-700 dark:text-indigo-300">
+                            <Clock className="h-3 w-3 opacity-70" />
+                            <span>总长: {formatTime(chainContext.chainTotalDuration)}</span>
+                        </div>
+                        <div className="flex items-center gap-1.5 text-indigo-700 dark:text-indigo-300">
+                            <PlayCircle className="h-3 w-3 opacity-70" />
+                            <span>起始: +{formatTime(chainContext.startTimeInChain || 0)}</span>
+                        </div>
+                    </div>
                 </div>
             )}
 
@@ -104,6 +125,7 @@ export function VideoTab({
                 isGeneratingEndFrame={isGeneratingEndFrame}
                 onInsertPanel={onInsertPanel}
                 onPreviewImageChange={onPreviewImageChange}
+                chainContext={chainContext}
             />
 
             <Separator />

@@ -55,9 +55,11 @@ export function usePanelEditor({
     }, [panels, originalPanels]);
 
     // Handle panel field change
-    const handlePanelChange = useCallback((field: string, value: string) => {
-        if (!selectedPanel) return;
-        setPanels((prev) => prev.map((p) => (p.id === selectedPanel.id ? { ...p, [field]: value } : p)));
+    const handlePanelChange = useCallback((field: string, value: string, targetPanelId?: string) => {
+        const idToUpdate = targetPanelId || selectedPanel?.id;
+        if (!idToUpdate) return;
+
+        setPanels((prev) => prev.map((p) => (p.id === idToUpdate ? { ...p, [field]: value } : p)));
     }, [selectedPanel, setPanels]);
 
     // Save panel
