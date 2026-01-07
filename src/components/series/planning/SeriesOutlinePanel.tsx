@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronDown, ChevronUp, Check, Loader2 } from "lucide-react";
+import { ChevronDown, ChevronUp, Check, Loader2, PanelLeftClose } from "lucide-react";
 import { Button } from "@/components/ui";
 import { SeriesOutlineFormState } from "@/types/planning";
 
@@ -9,38 +9,52 @@ interface SeriesOutlinePanelProps {
     outline: SeriesOutlineFormState;
     onChange: (field: keyof SeriesOutlineFormState, value: any) => void;
     isSaving?: boolean;
+    onClose?: () => void;
 }
 
-export function SeriesOutlinePanel({ outline, onChange, isSaving }: SeriesOutlinePanelProps) {
+export function SeriesOutlinePanel({ outline, onChange, isSaving, onClose }: SeriesOutlinePanelProps) {
     const [isMetaExpanded, setIsMetaExpanded] = useState(false);
 
     // Check if metadata has content
     const hasMetadata = outline.logline || outline.genre || outline.targetLength;
 
     return (
-        <div className="space-y-6">
+        <div className="space-y-6 flex flex-col h-full min-h-0">
             {/* Header with Save Status */}
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between shrink-0">
                 <h3 className="text-lg font-semibold">系列大纲</h3>
-                {isSaving !== undefined && (
-                    <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                        {isSaving ? (
-                            <>
-                                <Loader2 className="h-3 w-3 animate-spin" />
-                                <span>保存中...</span>
-                            </>
-                        ) : (
-                            <>
-                                <Check className="h-3 w-3 text-green-500" />
-                                <span>已保存</span>
-                            </>
-                        )}
-                    </div>
-                )}
+                <div className="flex items-center gap-3">
+                    {isSaving !== undefined && (
+                        <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                            {isSaving ? (
+                                <>
+                                    <Loader2 className="h-3 w-3 animate-spin" />
+                                    <span>保存中...</span>
+                                </>
+                            ) : (
+                                <>
+                                    <Check className="h-3 w-3 text-green-500" />
+                                    <span>已保存</span>
+                                </>
+                            )}
+                        </div>
+                    )}
+                    {onClose && (
+                        <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8 text-muted-foreground hover:text-foreground"
+                            onClick={onClose}
+                            title="收起大纲 (可以使用顶部工具栏重新展开)"
+                        >
+                            <PanelLeftClose className="h-4 w-4" />
+                        </Button>
+                    )}
+                </div>
             </div>
 
             {/* Collapsible Metadata Section */}
-            <div className="rounded-lg border bg-muted/30">
+            <div className="rounded-lg border bg-muted/30 shrink-0">
                 <button
                     className="w-full flex items-center justify-between p-3 text-left hover:bg-muted/50 transition-colors"
                     onClick={() => setIsMetaExpanded(!isMetaExpanded)}
@@ -108,8 +122,8 @@ export function SeriesOutlinePanel({ outline, onChange, isSaving }: SeriesOutlin
             </div>
 
             {/* Raw Outline - Main Focus */}
-            <div className="space-y-2">
-                <label className="text-sm font-medium flex justify-between">
+            <div className="space-y-2 flex-col flex flex-1 min-h-0">
+                <label className="text-sm font-medium flex justify-between shrink-0">
                     全剧大纲
                     <span className="text-xs text-muted-foreground font-normal">
                         {outline.rawOutline?.length || 0} 字
@@ -119,13 +133,13 @@ export function SeriesOutlinePanel({ outline, onChange, isSaving }: SeriesOutlin
                     placeholder="请输入详细的故事大纲。AI 将根据此内容为您拆分剧集...&#10;&#10;提示：&#10;• 包含完整的故事起承转合&#10;• 描述主要冲突和转折点&#10;• 建议至少 500 字以获得最佳分集效果"
                     value={outline.rawOutline}
                     onChange={(e) => onChange("rawOutline", e.target.value)}
-                    className="w-full p-4 rounded-lg border border-input bg-background h-[calc(100vh-500px)] min-h-[300px] font-mono text-sm leading-relaxed resize-none focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none"
+                    className="w-full p-4 rounded-lg border border-input bg-background font-mono text-sm leading-relaxed resize-none focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none flex-1 min-h-[300px]"
                     spellCheck={false}
                 />
 
                 {/* Word Count Feedback */}
                 {outline.rawOutline && outline.rawOutline.length > 0 && outline.rawOutline.length < 500 && (
-                    <p className="text-xs text-amber-500 flex items-center gap-1">
+                    <p className="text-xs text-amber-500 flex items-center gap-1 shrink-0">
                         💡 建议至少 500 字以获得更精准的 AI 分集效果
                     </p>
                 )}

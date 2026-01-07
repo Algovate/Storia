@@ -43,6 +43,37 @@ export function SeriesPlanningTab({ seriesId }: SeriesPlanningTabProps) {
 
     // View state
     const [isOutlineVisible, setIsOutlineVisible] = useState(true);
+    const [sidebarWidth, setSidebarWidth] = useState(450);
+    const [isResizing, setIsResizing] = useState(false);
+
+    // Resize handlers
+    const startResizing = (e: React.MouseEvent) => {
+        setIsResizing(true);
+        e.preventDefault();
+
+        const startX = e.clientX;
+        const startWidth = sidebarWidth;
+
+        const onMouseMove = (e: MouseEvent) => {
+            const newWidth = startWidth + (e.clientX - startX);
+            // Clamp width between 300px and 800px (or 60% of screen)
+            const maxWidth = Math.min(800, window.innerWidth * 0.6);
+            setSidebarWidth(Math.max(300, Math.min(newWidth, maxWidth)));
+        };
+
+        const onMouseUp = () => {
+            setIsResizing(false);
+            document.removeEventListener('mousemove', onMouseMove);
+            document.removeEventListener('mouseup', onMouseUp);
+            document.body.style.cursor = 'default';
+            document.body.style.userSelect = 'auto';
+        };
+
+        document.addEventListener('mousemove', onMouseMove);
+        document.addEventListener('mouseup', onMouseUp);
+        document.body.style.cursor = 'col-resize';
+        document.body.style.userSelect = 'none';
+    };
 
     // Modal state
     const [isAutoSplitOpen, setIsAutoSplitOpen] = useState(false);
@@ -51,6 +82,7 @@ export function SeriesPlanningTab({ seriesId }: SeriesPlanningTabProps) {
     const [isDeleting, setIsDeleting] = useState(false);
 
     // Handlers
+    // ... existing handlers ...
     const handleSaveOutline = async () => {
         const result = await saveOutline();
         if (result.success) {
@@ -120,23 +152,39 @@ export function SeriesPlanningTab({ seriesId }: SeriesPlanningTabProps) {
                 onToggleOutline={() => setIsOutlineVisible(!isOutlineVisible)}
             />
 
-            {/* Main Content Area - 2 Panel Layout */}
-            <div className="flex-1 flex overflow-hidden">
+            {/* Main Content Area - Resizable Split Layout */}
+            <div className="flex-1 flex overflow-hidden relative">
                 {/* Left Panel: Outline (Collapsible) */}
                 {isOutlineVisible && (
-                    <div className="w-full lg:w-[400px] xl:w-[480px] border-r bg-muted/10 overflow-y-auto custom-scrollbar flex flex-col">
-                        <div className="p-6">
-                            <SeriesOutlinePanel
-                                outline={outline}
-                                onChange={updateOutline}
-                                isSaving={isOutlineSaving}
-                            />
+                    <>
+                        <div
+                            className="shrink-0 border-r bg-muted/10 flex flex-col transition-[width] duration-0 ease-linear relative z-10"
+                            style={{ width: sidebarWidth }}
+                        >
+                            <div className="absolute inset-0 overflow-y-auto custom-scrollbar">
+                                <div className="p-6 h-full">
+                                    <SeriesOutlinePanel
+                                        outline={outline}
+                                        onChange={updateOutline}
+                                        isSaving={isOutlineSaving}
+                                        onClose={() => setIsOutlineVisible(false)}
+                                    />
+                                </div>
+                            </div>
                         </div>
-                    </div>
+
+                        {/* Drag Handle */}
+                        <div
+                            className={`w-1 hover:w-1.5 cursor-col-resize bg-border hover:bg-primary/50 transition-colors z-20 -ml-0.5 relative flex flex-col justify-center items-center group`}
+                            onMouseDown={startResizing}
+                        >
+                            <div className="h-8 w-1 rounded-full bg-border group-hover:bg-primary transition-colors" />
+                        </div>
+                    </>
                 )}
 
                 {/* Right Panel: Episode Grid (Always Visible) */}
-                <div className="flex-1 overflow-y-auto bg-background p-6 custom-scrollbar">
+                <div className="flex-1 overflow-y-auto bg-background p-6 custom-scrollbar min-w-[300px]">
                     <div className="max-w-[1600px] mx-auto">
                         <EpisodeBriefGrid
                             briefs={briefs}
