@@ -56,6 +56,7 @@ const updateEpisodeSchema = z.object({
     episodeNumber: z.number().int().min(1).optional(),
     globalNegativePrompt: z.string().optional(), // Negative prompt
     skipConsistencyCheck: z.boolean().optional(), // Episode-level quality check toggle
+    autoExpandAction: z.boolean().optional(), // Auto-expand short action text before image generation
     targetDuration: z.number().min(30).max(600).optional(), // Target video duration in seconds
     audioDirectorAutoGenerateBgm: z.boolean().optional(), // Auto-generate BGM after audio director analysis
     narratorVoiceConfig: voiceConfigSchema.optional(), // Episode narrator voice config

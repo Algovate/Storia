@@ -65,6 +65,7 @@ model Episode {
   globalNegativePrompt String?    // Negative prompt applied to all panels
   consistencyProfile String?      // JSON: consistency profile configuration
   skipConsistencyCheck Boolean    @default(true) // Episode-level quality check toggle (true = skip)
+  autoExpandAction   Boolean      @default(true) // Auto-expand short action text before image generation
   fullMovieUrl      String?       // Pre-generated full movie URL
   bgmConfig         String?       // JSON: EpisodeBGMConfig - episode-level BGM settings
   audioDirectorPlan String?       // JSON: AudioDirectorPlan - episode-level audio director plan

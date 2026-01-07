@@ -12,6 +12,9 @@ import { getConsistencyProfile } from "@/lib/style/consistencyProfiles";
 import { getStyleContext } from "@/lib/style/composer";
 import { emitTaskUpdate, emitPanelUpdate } from "@/lib/socket";
 import { claimAsyncTask } from "@/lib/taskHandlers/taskClaim";
+import { expandPanelAction } from "@/lib/ai/storyEngine";
+
+const AUTO_EXPAND_ACTION_MIN_LEN = 80;
 
 export async function handleQueuedPanelTask(task: AsyncTask) {
     if (task.status !== "PENDING" && task.status !== "RUNNING") return null;
@@ -48,7 +51,7 @@ export async function handleQueuedPanelTask(task: AsyncTask) {
         });
 
         // Type assertion to include imageGenModel and skipConsistencyCheck (added to schema)
-        const episode = episodeRaw as (Episode & typeof episodeRaw & { imageGenModel?: string; skipConsistencyCheck?: boolean });
+        const episode = episodeRaw as (Episode & typeof episodeRaw & { imageGenModel?: string; skipConsistencyCheck?: boolean; autoExpandAction?: boolean });
 
         const panel = await prisma.panel.findUnique({
             where: { id: task.panelId },
@@ -57,6 +60,52 @@ export async function handleQueuedPanelTask(task: AsyncTask) {
 
         if (!episode || !panel) {
             throw new Error("Episode or Panel not found");
+        }
+
+        let autoExpandAction = episode.autoExpandAction ?? true;
+        if (task.metadata) {
+            try {
+                const metadata = typeof task.metadata === "string" ? JSON.parse(task.metadata) : task.metadata;
+                if (metadata.autoExpandAction !== undefined) {
+                    autoExpandAction = metadata.autoExpandAction === true;
+                }
+            } catch {
+                // Ignore parse error
+            }
+        }
+        const actionText = panel.action?.trim() || "";
+        const shouldAutoExpand = autoExpandAction && actionText.length > 0 && actionText.length < AUTO_EXPAND_ACTION_MIN_LEN;
+        if (shouldAutoExpand) {
+            let characters: string[] = [];
+            try {
+                if (panel.charactersOnScreen) {
+                    const parsed = JSON.parse(panel.charactersOnScreen);
+                    if (Array.isArray(parsed)) {
+                        characters = parsed.map((item) => String(item).trim()).filter(Boolean);
+                    }
+                }
+            } catch {
+                characters = [];
+            }
+
+            const context = {
+                characters,
+                dialogue: panel.dialogue || undefined,
+                setting: panel.scene?.setting || panel.scene?.description || undefined,
+            };
+
+            try {
+                const expandedAction = await expandPanelAction(actionText, context);
+                if (expandedAction && expandedAction.trim()) {
+                    panel.action = expandedAction.trim();
+                    await prisma.panel.update({
+                        where: { id: panel.id },
+                        data: { action: panel.action },
+                    });
+                }
+            } catch (error) {
+                console.warn(`[panelQueue] Auto action expansion failed for panel ${panel.id}:`, error);
+            }
         }
 
         // Validate Main Character (Context Logic duplicated from original route for self-contained handler)

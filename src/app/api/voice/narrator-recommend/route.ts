@@ -116,7 +116,8 @@ ${JSON.stringify(voiceDescriptions, null, 2)}
 4. 返回所有可用音色的推荐排序
 5. 只输出 JSON，不要其他内容`;
 
-        const contents = buildContentArray(prompt);
+        const parts = buildContentArray(prompt);
+        const contents = [{ parts }];
         const response = await genAI.models.generateContent({
             model: getEffectiveModel("action_analysis", "text"), // Use a fast model
             contents,

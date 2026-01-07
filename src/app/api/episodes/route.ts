@@ -114,6 +114,7 @@ export async function POST(request: NextRequest) {
                 imageGenModel: data.imageGenModel ?? seriesDefaults.imageGenModel ?? EPISODE_DEFAULTS.imageGenModel,
                 highFidelityMode: seriesDefaults.highFidelityMode ?? false,
                 targetDuration: data.targetDuration,
+                autoExpandAction: data.autoExpandAction ?? EPISODE_DEFAULTS.autoExpandAction,
                 videoModel: seriesDefaults.videoModel ?? EPISODE_DEFAULTS.videoModel,
                 videoGenerationConfig: JSON.stringify(EPISODE_DEFAULTS.videoGenerationConfig),
             } as any,

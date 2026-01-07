@@ -18,6 +18,7 @@ export interface SettingsFormState {
     narrationPreference: "auto" | "low" | "none";
     imageGenModel: string;
     skipConsistencyCheck: boolean;
+    autoExpandAction: boolean;
     audioDirectorAutoGenerateBgm: boolean;
 }
 
@@ -34,6 +35,7 @@ const defaultFormState: SettingsFormState = {
     narrationPreference: "auto",
     imageGenModel: "gemini",
     skipConsistencyCheck: true,
+    autoExpandAction: true,
     audioDirectorAutoGenerateBgm: true,
 };
 
@@ -96,6 +98,7 @@ export function useEpisodeSettings(episodeId: string) {
                     ? data.narrationPreference : "auto",
                 imageGenModel: data.imageGenModel || "gemini",
                 skipConsistencyCheck: data.skipConsistencyCheck ?? true,
+                autoExpandAction: data.autoExpandAction ?? true,
                 audioDirectorAutoGenerateBgm: data.audioDirectorAutoGenerateBgm ?? true,
             };
 
@@ -161,6 +164,7 @@ export function useEpisodeSettings(episodeId: string) {
                         ? updatedEpisode.narrationPreference : "auto",
                     imageGenModel: updatedEpisode.imageGenModel || "gemini",
                     skipConsistencyCheck: updatedEpisode.skipConsistencyCheck ?? true,
+                    autoExpandAction: updatedEpisode.autoExpandAction ?? true,
                     audioDirectorAutoGenerateBgm: updatedEpisode.audioDirectorAutoGenerateBgm ?? true,
                 };
                 setFormState(values);
@@ -243,6 +247,7 @@ export function useEpisodeSettings(episodeId: string) {
                     narrationPreference: formState.narrationPreference,
                     videoGenerationConfig: { enableModelAudio: formState.enableModelAudio },
                     skipConsistencyCheck: formState.skipConsistencyCheck,
+                    autoExpandAction: formState.autoExpandAction,
                     audioDirectorAutoGenerateBgm: formState.audioDirectorAutoGenerateBgm,
                 }),
             });

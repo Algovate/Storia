@@ -101,6 +101,7 @@ export async function POST(
 
         const episodeSkipConsistencyCheck = (episode as typeof episode & { skipConsistencyCheck?: boolean }).skipConsistencyCheck;
         const resolvedSkipConsistencyCheck = skipConsistencyCheck ?? episodeSkipConsistencyCheck ?? true;
+        const resolvedAutoExpandAction = (episode as typeof episode & { autoExpandAction?: boolean }).autoExpandAction ?? true;
 
         // Create tasks for each panel
         const taskResults = [];
@@ -132,7 +133,8 @@ export async function POST(
                         metadata: JSON.stringify({
                             action: panel.action,
                             order: panel.order,
-                            skipConsistencyCheck: resolvedSkipConsistencyCheck
+                            skipConsistencyCheck: resolvedSkipConsistencyCheck,
+                            autoExpandAction: resolvedAutoExpandAction,
                         })
                     }
                 });

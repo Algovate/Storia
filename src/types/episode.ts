@@ -36,6 +36,7 @@ export interface Episode {
     imageGenModel?: string; // Image generation model: "gemini" | "doubao"
     consistencyProfile?: string | null; // JSON string
     skipConsistencyCheck?: boolean; // Episode-level quality check toggle (true = skip)
+    autoExpandAction?: boolean; // Auto-expand short action text before image generation
     fullMovieUrl?: string | null; // Pre-generated full movie
     bgmConfig?: EpisodeBGMConfig | null; // Episode-level BGM configuration
     audioDirectorPlan?: AudioDirectorPlan | null; // Episode-level audio director plan
