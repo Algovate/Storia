@@ -78,19 +78,19 @@ export function ModelSelectors({
                         }`}
                     title={isVideoLocked ? "系列锁定" : "视频生成模型"}
                 >
-                    <Film className="h-3 w-3 text-muted-foreground" />
-                    <span>{selectedVideoLabel}</span>
-                    {isVideoLocked && <Lock className="h-2.5 w-2.5 text-amber-600" />}
+                    <Film className="h-3 w-3 text-muted-foreground shrink-0" />
+                    <span className="whitespace-nowrap">{selectedVideoLabel}</span>
+                    {isVideoLocked && <Lock className="h-2.5 w-2.5 text-amber-600 shrink-0" />}
                 </button>
                 {openDropdown === 'video' && !isVideoLocked && !isUpdatingVideo && (
                     <>
                         <div className="fixed inset-0 z-40" onClick={() => setOpenDropdown(null)} />
-                        <div className="absolute z-50 mt-1 left-0 bg-popover border rounded-lg shadow-lg min-w-[140px]">
+                        <div className="absolute z-50 mt-1 left-0 bg-popover border rounded-lg shadow-lg min-w-[140px] w-max max-w-[300px]">
                             {VIDEO_MODELS.map((model) => (
                                 <button
                                     key={model.value}
                                     onClick={() => handleVideoModelChange(model.value)}
-                                    className={`w-full flex items-center justify-between px-3 py-1.5 text-xs hover:bg-muted/50 text-left ${currentVideoModel === model.value ? 'bg-primary/10' : ''
+                                    className={`w-full flex items-center justify-between px-3 py-1.5 text-xs hover:bg-muted/50 text-left whitespace-nowrap gap-4 ${currentVideoModel === model.value ? 'bg-primary/10' : ''
                                         }`}
                                 >
                                     {model.label}
@@ -112,19 +112,19 @@ export function ModelSelectors({
                         }`}
                     title={isImageLocked ? "系列锁定" : "图像生成模型"}
                 >
-                    <Palette className="h-3 w-3 text-muted-foreground" />
-                    <span>{selectedImageLabel}</span>
-                    {isImageLocked && <Lock className="h-2.5 w-2.5 text-amber-600" />}
+                    <Palette className="h-3 w-3 text-muted-foreground shrink-0" />
+                    <span className="whitespace-nowrap">{selectedImageLabel}</span>
+                    {isImageLocked && <Lock className="h-2.5 w-2.5 text-amber-600 shrink-0" />}
                 </button>
                 {openDropdown === 'image' && !isImageLocked && !isUpdatingImage && (
                     <>
                         <div className="fixed inset-0 z-40" onClick={() => setOpenDropdown(null)} />
-                        <div className="absolute z-50 mt-1 left-0 bg-popover border rounded-lg shadow-lg min-w-[120px]">
+                        <div className="absolute z-50 mt-1 left-0 bg-popover border rounded-lg shadow-lg min-w-[120px] w-max max-w-[300px]">
                             {IMAGE_MODELS.map((model) => (
                                 <button
                                     key={model.value}
                                     onClick={() => handleImageModelChange(model.value)}
-                                    className={`w-full flex items-center justify-between px-3 py-1.5 text-xs hover:bg-muted/50 text-left ${currentImageModel === model.value ? 'bg-primary/10' : ''
+                                    className={`w-full flex items-center justify-between px-3 py-1.5 text-xs hover:bg-muted/50 text-left whitespace-nowrap gap-4 ${currentImageModel === model.value ? 'bg-primary/10' : ''
                                         }`}
                                 >
                                     {model.label}
