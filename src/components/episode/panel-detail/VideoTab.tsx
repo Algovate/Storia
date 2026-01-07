@@ -1,6 +1,6 @@
 import { Separator, Switch } from "@/components/ui";
-import type { Panel } from "@/types/episode";
-import { getMaxDuration, supportsAudio } from "@/lib/video/modelCapabilities";
+import type { Panel, Character } from "@/types/episode";
+import { getMaxDuration, supportsAudio, supportsCharacterReference } from "@/lib/video/modelCapabilities";
 
 // Import sub-components
 import { DurationSlider } from "./DurationSlider";
@@ -17,12 +17,14 @@ interface VideoConfig {
     durationLocked?: boolean;
     actualDuration?: number;
     targetDuration: number | null;
+    characterId?: string; // For consistency
 }
 
 interface VideoTabProps {
     panel: Panel;
     videoConfig?: VideoConfig;
     videoModel?: string | null;
+    characters?: Character[];
     onVideoConfigChange?: (field: string, value: string | number | boolean) => void;
     onSmartVideoAdjust?: (scope?: "all" | "video" | "audio") => Promise<void>;
     isAnalyzingVideo?: boolean;
@@ -40,6 +42,7 @@ export function VideoTab({
     panel,
     videoConfig,
     videoModel,
+    characters = [],
     onVideoConfigChange,
     onStartFrameChange,
     onEndFrameChange,
@@ -100,6 +103,69 @@ export function VideoTab({
                 value={videoConfig?.transitionType}
                 onChange={(value) => onVideoConfigChange?.("transitionType", value)}
             />
+
+            {/* Character Reference (Consistency) */}
+            {supportsCharacterReference(videoModel) && (
+                <>
+                    <Separator />
+                    <div className="space-y-3">
+                        <div className="flex flex-col space-y-1">
+                            <span className="text-sm font-medium leading-none">角色一致性</span>
+                            <span className="text-[10px] text-muted-foreground">
+                                选择参考角色以保持画面人物一致
+                            </span>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-2">
+                            {/* Empty/None Option */}
+                            <button
+                                onClick={() => onVideoConfigChange?.("characterId", "")}
+                                className={`flex items-center justify-center p-2 rounded-lg border text-xs transition-colors ${!videoConfig?.characterId
+                                    ? "bg-primary/10 border-primary text-primary"
+                                    : "hover:bg-muted"
+                                    }`}
+                            >
+                                <span className={!videoConfig?.characterId ? "font-medium" : ""}>不指定</span>
+                            </button>
+
+                            {characters.map(char => {
+                                const imageUrl = char.referenceImage?.imageUrl || char.seriesCharacter?.imageUrl;
+                                return (
+                                    <button
+                                        key={char.id}
+                                        onClick={() => onVideoConfigChange?.("characterId", char.id)}
+                                        className={`flex items-center gap-2 p-2 rounded-lg border text-left transition-colors ${videoConfig?.characterId === char.id
+                                                ? "bg-primary/10 border-primary"
+                                                : "hover:bg-muted"
+                                            }`}
+                                    >
+                                        {imageUrl ? (
+                                            <div
+                                                className="w-6 h-6 rounded-full bg-cover bg-center shrink-0 border"
+                                                style={{ backgroundImage: `url(${imageUrl})` }}
+                                            />
+                                        ) : (
+                                            <div className="w-6 h-6 rounded-full bg-muted flex items-center justify-center shrink-0 text-[10px]">
+                                                {char.name.charAt(0)}
+                                            </div>
+                                        )}
+                                        <div className="min-w-0">
+                                            <div className={`text-xs truncate ${videoConfig?.characterId === char.id ? "font-medium text-primary" : ""}`}>
+                                                {char.name}
+                                            </div>
+                                        </div>
+                                    </button>
+                                );
+                            })}
+                        </div>
+                        {characters.length === 0 && (
+                            <p className="text-[10px] text-amber-600 bg-amber-50 p-2 rounded">
+                                当前剧集没有配置角色，请先在角色表中添加。
+                            </p>
+                        )}
+                    </div>
+                </>
+            )}
 
             {/* Model Audio Toggle */}
             {supportsAudio(videoModel) && (

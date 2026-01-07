@@ -72,6 +72,7 @@ export class LocalFfmpegAdapter implements VideoAdapter {
     getCapabilities(): AdapterCapabilities {
         return {
             supportsKeyframeConstraint: false, // FFmpeg doesn't interpolate between frames
+            supportsEndFrame: false, // Local FFmpeg adapter doesn't support end frames
             maxDuration: 30,
             minDuration: 1,
             asyncGeneration: false,

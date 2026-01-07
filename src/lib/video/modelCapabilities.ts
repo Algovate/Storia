@@ -36,11 +36,13 @@ const MODEL_MAX_DURATIONS: Record<string, number> = {
 
 /**
  * Models that support end-frame constraints (required for chain generation)
+ * 
+ * Note: local-ffmpeg does NOT support end frames - it only uses startImage
+ * with Ken Burns effects. Do not add it here unless the adapter is updated.
  */
 const END_FRAME_SUPPORTED_MODELS = [
     'volcengine-seedance',
     'volcengine-seedance-1-5-pro',
-    'local-ffmpeg',
 ] as const;
 
 /**
@@ -65,6 +67,22 @@ const AUDIO_SUPPORTED_MODELS = [
 export function supportsAudio(model: string | null | undefined): boolean {
     if (!model) return false;
     return (AUDIO_SUPPORTED_MODELS as readonly string[]).includes(model);
+}
+
+/**
+ * Models that support character reference (consistency)
+ */
+const CHARACTER_REF_SUPPORTED_MODELS = [
+    'gptproto-sora2-reverse',
+    'gptproto-sora2-pro-reverse',
+] as const;
+
+/**
+ * Check if a video model supports character reference
+ */
+export function supportsCharacterReference(model: string | null | undefined): boolean {
+    if (!model) return false;
+    return (CHARACTER_REF_SUPPORTED_MODELS as readonly string[]).includes(model);
 }
 
 /**

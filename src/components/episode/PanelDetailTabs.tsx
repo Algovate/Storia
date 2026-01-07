@@ -77,7 +77,7 @@ const PANEL_STATUS_STYLES: Record<string, string> = {
 
 export function PanelDetailTabs({
     panel,
-    // characters prop kept for API compatibility but not used in this component
+    characters,
     videoModel,
 
     onPanelChange,
@@ -264,6 +264,7 @@ export function PanelDetailTabs({
                             endFrameUrl={(videoConfig as any)?.endImage} // Temporary cast until interface updated
                             onInsertPanel={onInsertPanel}
                             onPreviewImageChange={onPreviewImageChange}
+                            characters={characters || []}
                         />
                     </div>
                 )}
