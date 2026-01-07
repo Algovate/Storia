@@ -274,6 +274,7 @@ export interface BGMPlan {
 
     // Planning fields
     mood: string;              // 情绪类型（现有 bgmMood）
+    stylePrompt?: string;      // 具体的风格提示词 (e.g. "orchestral, cinematic, slow build")
     bpmRange?: [number, number]; // BPM 区间 [min, max]
     entryPoint?: number;       // 进入点（秒，相对于Panel开始）
     climaxPoint?: number;      // 高潮点（秒，相对于Panel开始）

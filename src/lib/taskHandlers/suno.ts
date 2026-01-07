@@ -142,7 +142,21 @@ async function handleSunoSuccess(
 ): Promise<string> {
     try {
         if (!task.externalId) throw new Error("Missing externalId");
-        const filename = getSunoAudioFilename(task.type, task.externalId);
+
+        // Determine filename: use contentHash if available, otherwise fallback to externalId
+        let filename = getSunoAudioFilename(task.type, task.externalId);
+        if (task.metadata) {
+            try {
+                const meta = JSON.parse(task.metadata);
+                if (meta.contentHash) {
+                    const prefix = task.type === AsyncTaskType.BGM_GENERATION ? BGM_PREFIX : SFX_PREFIX;
+                    filename = `${prefix}${meta.contentHash}${AUDIO_EXTENSION}`;
+                }
+            } catch (e) {
+                // Ignore parsing error
+            }
+        }
+
         const relativePath = await downloadAudioToLocal(suno, audioUrl, filename);
 
         // specific handling for panel-related tasks

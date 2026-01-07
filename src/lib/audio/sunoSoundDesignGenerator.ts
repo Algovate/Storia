@@ -9,6 +9,14 @@ import { parseSoundDesignSpec } from "@/lib/audio/soundDesign";
 import { SoundEffectTrigger, SoundDesignSpec } from "@/types/episode";
 import { Episode, Panel, Scene, AsyncTaskType, Prisma } from "@prisma/client";
 import prisma from "@/lib/db";
+import crypto from "crypto";
+import fs from "fs";
+import path from "path";
+
+const MUSIC_DIR = 'music';
+const BGM_PREFIX = 'bgm_';
+const SFX_PREFIX = 'sfx_';
+const AUDIO_EXTENSION = '.mp3';
 
 export interface GenerationTask {
     id: string;
@@ -30,6 +38,23 @@ const SUNO_MODEL = "V4_5ALL";
 const SUNO_CUSTOM_MODE = true;
 
 /**
+ * Helper: Compute content hash for caching
+ */
+function computeContentHash(content: string): string {
+    return crypto.createHash('sha256').update(content).digest('hex');
+}
+
+/**
+ * Helper: Check if audio file exists in cache
+ */
+function checkCache(hash: string, type: 'BGM' | 'SFX'): boolean {
+    const prefix = type === 'BGM' ? BGM_PREFIX : SFX_PREFIX;
+    const filename = `${prefix}${hash}${AUDIO_EXTENSION}`;
+    const filePath = path.join(process.cwd(), 'public', MUSIC_DIR, filename);
+    return fs.existsSync(filePath);
+}
+
+/**
  * Helper: Create AsyncTask for Suno generation
  */
 async function createSunoTask(
@@ -37,25 +62,31 @@ async function createSunoTask(
     episodeId: string,
     taskType: AsyncTaskType,
     externalId: string,
-    metadata: Record<string, unknown>
+    metadata: Record<string, unknown>,
+    status: 'PENDING' | 'SUCCEEDED' = 'PENDING',
+    resultUrl?: string
 ): Promise<string> {
-    const task = await prisma.asyncTask.create({
-        data: {
-            episodeId,
-            panelId,
-            type: taskType,
-            externalId,
-            model: 'suno',
-            status: 'PENDING',
-            metadata: JSON.stringify(metadata),
-        },
-    });
+    const data = {
+        episodeId,
+        panelId,
+        type: taskType,
+        externalId,
+        model: 'suno',
+        status,
+        metadata: JSON.stringify(metadata),
+        resultUrl: undefined as string | undefined,
+        progress: undefined as number | undefined,
+    };
+
+    if (resultUrl) {
+        data.resultUrl = resultUrl;
+        data.progress = 100;
+    }
+
+    const task = await prisma.asyncTask.create({ data });
     return task.id;
 }
 
-/**
- * Helper: Generate audio and create tasks
- */
 async function generateAudioAndCreateTasks(
     suno: SunoAdapter,
     panel: Panel,
@@ -65,6 +96,49 @@ async function generateAudioAndCreateTasks(
 ): Promise<GenerationTask[]> {
     const tasks: GenerationTask[] = [];
 
+    // 1. Compute Hash
+    // We include prompt + relevant metadata in hash to ensure uniqueness for params
+    const hashContent = JSON.stringify({
+        prompt,
+        model: SUNO_MODEL,
+        customMode: SUNO_CUSTOM_MODE,
+        // Include specific params from metadata if they affect generation
+        mood: (metadata as any).mood,
+        bpmRange: (metadata as any).bpmRange,
+        intensity: (metadata as any).intensity,
+    });
+    const contentHash = computeContentHash(hashContent);
+
+    // 2. Check Cache
+    if (checkCache(contentHash, taskType)) {
+        console.log(`[SunoGenerator] Cache hit for ${taskType} (hash: ${contentHash})`);
+
+        const prefix = taskType === 'BGM' ? BGM_PREFIX : SFX_PREFIX;
+        const filename = `${prefix}${contentHash}${AUDIO_EXTENSION}`;
+        const resultUrl = `/${MUSIC_DIR}/${filename}`;
+
+        const taskId = await createSunoTask(
+            panel.id,
+            panel.episodeId,
+            taskType === 'BGM' ? AsyncTaskType.BGM_GENERATION : AsyncTaskType.SFX_GENERATION,
+            `cache-${contentHash}`, // Fake ID for cached items
+            { ...metadata, contentHash, cached: true },
+            'SUCCEEDED',
+            resultUrl
+        );
+
+        tasks.push({
+            id: taskId,
+            type: taskType,
+            panelId: panel.id,
+            status: 'complete',
+            trackId: `cache-${contentHash}`,
+        });
+
+        return tasks;
+    }
+
+    // 3. Generate if not cached
     try {
         const results = await suno.generate(prompt, true, {
             model: SUNO_MODEL,
@@ -77,7 +151,7 @@ async function generateAudioAndCreateTasks(
                 panel.episodeId,
                 taskType === 'BGM' ? AsyncTaskType.BGM_GENERATION : AsyncTaskType.SFX_GENERATION,
                 result.id,
-                metadata
+                { ...metadata, contentHash } // Pass hash to allow storage to rename it
             );
 
             tasks.push({

@@ -282,6 +282,7 @@ export function applyAudioDirectorPlanToPanels(
             const bgmSpec: Partial<BGMPlan> = {
                 action: idx === 0 ? "start" : "continue",
                 mood: segment.mood,
+                stylePrompt: plan.global?.style, // Inject global style prompt
                 bpmRange: segment.bpmRange,
                 entryPoint: 0,
                 climaxPoint: Math.round(duration * 0.6 * 100) / 100,

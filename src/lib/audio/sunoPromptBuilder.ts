@@ -84,14 +84,30 @@ export function extractEpisodeAudioStyle(episode: {
 // ============================================================================
 
 const BGM_MOOD_MAP: Record<string, string> = {
-    "tense": "tense, suspenseful, dark atmosphere",
-    "epic": "epic, heroic, uplifting, orchestral",
-    "calm": "calm, peaceful, gentle, ambient",
-    "sad": "sad, melancholic, emotional, slow",
-    "mysterious": "mysterious, eerie, atmospheric, dark",
+    "tense": "tense, suspenseful, cinematic thriller, dark atmosphere, nervous strings",
+    "epic": "epic, heroic, cinematic orchestral, uplifting, emotional, grand",
+    "calm": "calm, peaceful, gentle, ambient, lo-fi, relaxing",
+    "sad": "sad, melancholic, emotional, slow, cinematic drama",
+    "mysterious": "mysterious, eerie, atmospheric, dark, investigative",
+    "happy": "happy, upbeat, bright, positive, light",
+    "horror": "horror, terrifying, dissonant, scary, dark ambient",
+    "romantic": "romantic, emotional, soft, love theme, cinematic",
+    "action": "action, dynamic, intense, powerful percussion, cinematic",
 };
 
-const DEFAULT_MOOD_DESCRIPTION = "calm, peaceful";
+const MOOD_INSTRUMENT_MAP: Record<string, string> = {
+    "tense": "strings, synthesizer, bass drone",
+    "epic": "orchestra, brass, percussion, choir",
+    "calm": "piano, acoustic guitar, soft pads",
+    "sad": "piano, violin, cello",
+    "mysterious": "synthesizer, glockenspiel, weird textures",
+    "happy": "acoustic guitar, piano, light percussion",
+    "horror": "dissonant strings, screeching metal, sub-bass",
+    "romantic": "piano, strings, woodwinds",
+    "action": "drums, electric guitar, brass, orchestral hits",
+};
+
+const DEFAULT_MOOD_DESCRIPTION = "calm, peaceful, ambient";
 
 // ============================================================================
 // BGM Prompt Building Functions
@@ -102,6 +118,13 @@ const DEFAULT_MOOD_DESCRIPTION = "calm, peaceful";
  */
 function mapMoodToDescription(mood: string): string {
     return BGM_MOOD_MAP[mood.toLowerCase()] || DEFAULT_MOOD_DESCRIPTION;
+}
+
+/**
+ * Maps BGM mood to instrument suggestions
+ */
+function mapMoodToInstruments(mood: string): string {
+    return MOOD_INSTRUMENT_MAP[mood.toLowerCase()] || "";
 }
 
 /**
@@ -126,31 +149,40 @@ export function buildBGMPrompt(
 ): string {
     const parts: string[] = [];
 
-    // Add episode style prefix for consistency
+    // 1. Core Mood Description (Base)
+    const moodDesc = mapMoodToDescription(bgmPlan.mood);
+    parts.push(moodDesc);
+
+    // 2. Instruments (Details)
+    const instruments = mapMoodToInstruments(bgmPlan.mood);
+    if (instruments) {
+        parts.push(instruments);
+    }
+
+    // 3. Custom Style Prompt (User/Director override)
+    if (bgmPlan.stylePrompt) {
+        parts.push(bgmPlan.stylePrompt);
+    }
+
+    // 4. Episode Style (Context)
     if (episodeStyle) {
         parts.push(episodeStyle);
     }
 
-    // Add mood description
-    const moodDesc = mapMoodToDescription(bgmPlan.mood);
-    parts.push(moodDesc);
-
-    // Add BPM range
+    // 5. BPM Range (Technical)
     const bpmDesc = buildBPMDescription(bgmPlan.bpmRange);
     if (bpmDesc) {
         parts.push(bpmDesc);
     }
 
-    // Add scene mood influence if available
+    // 6. Scene Mood Influence (Context specific)
     if (sceneMood && sceneMood !== bgmPlan.mood) {
         parts.push(`scene mood: ${sceneMood}`);
     }
 
-    // Add type specification
+    // 7. General Type Specification
     parts.push("background music");
-
-    // Add consistency marker
-    parts.push("consistent style");
+    parts.push("high quality");
 
     return parts.join(", ");
 }
