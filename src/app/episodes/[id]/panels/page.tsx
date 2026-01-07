@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback, use } from "react";
 import Link from "next/link";
-import { Button, useToast, ToastContainer } from "@/components/ui";
+import { Button, useToast } from "@/components/ui";
 
 import {
     UnifiedTimeline,
@@ -27,6 +27,7 @@ import {
 } from "@/hooks/panels";
 import { useVideoConfig } from "@/hooks/panels/useVideoConfig";
 import { PanelPreviewCard } from "@/components/episode/panels";
+import { calculatePanelStatistics } from "@/lib/panels/utils";
 
 
 interface PanelsPageProps {
@@ -231,8 +232,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
             }
         }
         fetchEpisode();
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [episodeId]);
+    }, [episodeId, initializeConfigs]);
 
     const panelsRef = useRef(panels);
     useEffect(() => {
@@ -321,15 +321,15 @@ export default function PanelsPage({ params }: PanelsPageProps) {
             setCurrentGeneratingPanelOrder(null);
             toastRef.current.success("生成任务结束");
         }
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [isGenerating]);
+    }, [isGenerating, setIsGenerating, setCurrentGeneratingPanelOrder]);
 
     const handleTaskUpdate = useCallback((payload: TaskUpdatePayload) => {
         // Update progress map for UI
         if (payload.panelId && payload.progress !== undefined) {
+            const panelId = payload.panelId;
             setTaskProgressMap(prev => ({
                 ...prev,
-                [payload.panelId!]: payload.progress!
+                [panelId]: payload.progress ?? 0,
             }));
         }
         // Forward to useBatchOperations for task completion
@@ -418,32 +418,13 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                 pollingIntervalRef.current = null;
             }
         };
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [isGenerating, episodeId, isSocketConnected]);
+    }, [isGenerating, episodeId, isSocketConnected, setIsGenerating, setCurrentGeneratingPanelOrder]);
 
 
 
-    const generatedCount = panels.filter((p) => p.imageUrl || p.status === "APPROVED").length;
-    const panelsWithAudio = panels.filter((p) => p.audioUrl).length; // Speech
-    const panelsWithVideo = panels.filter((p) => p.videoUrl).length;
-    // Calculate panels with SFX (check if any sound effect has a trackId)
-    const panelsWithSfx = panels.filter((p) => {
-        try {
-            if (!p.soundDesignSpec) return false;
-            let spec;
-            if (typeof p.soundDesignSpec === 'string') {
-                spec = JSON.parse(p.soundDesignSpec);
-            } else {
-                spec = p.soundDesignSpec;
-            }
-            // Check for BGM or SFX with trackId
-            const hasBgm = spec.bgm?.trackId && spec.bgm.action === 'start';
-            const hasSfx = spec.soundEffects?.some((s: any) => s.trackId);
-            return hasBgm || hasSfx;
-        } catch {
-            return false;
-        }
-    }).length;
+    // Calculate panel statistics
+    const panelStats = calculatePanelStatistics(panels);
+    const { generatedCount, panelsWithAudio, panelsWithVideo, panelsWithSfx } = panelStats;
 
 
 
@@ -756,7 +737,6 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                     />
                 </main >
             </div >
-            <ToastContainer toasts={toast.toasts} onClose={toast.removeToast} />
         </div >
     );
 }

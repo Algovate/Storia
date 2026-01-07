@@ -10,7 +10,6 @@ import { EpisodeToolbar } from "@/components/episode/EpisodeToolbar";
 import { EpisodeCard } from "@/components/episode/EpisodeCard";
 import { EpisodeListCard } from "@/components/episode/EpisodeListCard";
 import { BatchActions } from "@/components/episode/BatchActions";
-import { DashboardToastProvider } from "@/app/DashboardToastProvider";
 import { useEpisodeFilters } from "@/hooks/useEpisodeFilters";
 import type { DashboardData } from "@/lib/dashboard";
 
@@ -62,8 +61,7 @@ export function DashboardClient({ data }: DashboardClientProps) {
     }, [episodes.length]);
 
     return (
-        <DashboardToastProvider>
-            <main className="py-8">
+        <main className="py-8">
                 <PageContainer maxWidth="full" className="space-y-8">
                     {/* Stats Overview */}
                     <section>
@@ -165,6 +163,5 @@ export function DashboardClient({ data }: DashboardClientProps) {
                     </div>
                 </PageContainer>
             </main>
-        </DashboardToastProvider>
     );
 }

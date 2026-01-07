@@ -129,3 +129,51 @@ export async function shiftPanelOrders(
         }
     });
 }
+
+/**
+ * Panel statistics for UI display
+ */
+export interface PanelStatistics {
+    generatedCount: number;
+    panelsWithAudio: number;
+    panelsWithVideo: number;
+    panelsWithSfx: number;
+}
+
+/**
+ * Calculate statistics for a list of panels
+ */
+export function calculatePanelStatistics(panels: Array<{
+    imageUrl?: string | null;
+    status?: string | null;
+    audioUrl?: string | null;
+    videoUrl?: string | null;
+    soundDesignSpec?: unknown;
+}>): PanelStatistics {
+    const generatedCount = panels.filter((p) => p.imageUrl || p.status === "APPROVED").length;
+    const panelsWithAudio = panels.filter((p) => p.audioUrl).length;
+    const panelsWithVideo = panels.filter((p) => p.videoUrl).length;
+    
+    const panelsWithSfx = panels.filter((p) => {
+        try {
+            if (!p.soundDesignSpec) return false;
+            const spec = typeof p.soundDesignSpec === 'string' 
+                ? JSON.parse(p.soundDesignSpec) 
+                : p.soundDesignSpec;
+            
+            // Check for BGM or SFX with trackId
+            const hasBgm = spec.bgm?.trackId && spec.bgm.action === 'start';
+            const hasSfx = spec.soundEffects?.some((s: { trackId?: string }) => s.trackId);
+            return hasBgm || hasSfx;
+        } catch {
+            return false;
+        }
+    }).length;
+
+    return {
+        generatedCount,
+        panelsWithAudio,
+        panelsWithVideo,
+        panelsWithSfx,
+    };
+}

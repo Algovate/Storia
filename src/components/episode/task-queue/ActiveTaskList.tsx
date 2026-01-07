@@ -1,7 +1,7 @@
 import { CheckCircle } from "lucide-react";
 import type { AsyncTask } from "@/types/task";
 import { TaskItem } from "./TaskItem";
-import { useToast, ToastContainer } from "@/components/ui/Toast";
+import { useToast } from "@/components/ui/Toast";
 
 interface ActiveTaskListProps {
     tasks: AsyncTask[];
@@ -39,7 +39,6 @@ export function ActiveTaskList({ tasks }: ActiveTaskListProps) {
                 </div>
                 <p className="text-xs font-medium">暂无进行中的任务</p>
                 <p className="text-[10px] text-muted-foreground/60 mt-0.5">新的生成任务将只出现在这里</p>
-                <ToastContainer toasts={toasts} onClose={removeToast} />
             </div>
         );
     }
@@ -49,7 +48,6 @@ export function ActiveTaskList({ tasks }: ActiveTaskListProps) {
             {tasks.map(task => (
                 <TaskItem key={task.id} task={task} onCancel={handleCancel} />
             ))}
-            <ToastContainer toasts={toasts} onClose={removeToast} />
         </div>
     );
 }
