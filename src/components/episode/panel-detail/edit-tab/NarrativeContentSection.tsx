@@ -14,13 +14,7 @@ export function NarrativeContentSection({
     onPanelChange,
 }: NarrativeContentSectionProps) {
     return (
-        <div className="space-y-2.5 pt-1">
-            <div className="flex items-center gap-2 mb-0.5">
-                <div className="h-px bg-border flex-1" />
-                <span className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">叙事内容</span>
-                <div className="h-px bg-border flex-1" />
-            </div>
-
+        <div className="space-y-3 pt-1">
             {/* Dialogue */}
             <div className="space-y-0.5">
                 <div className="flex items-center justify-between">
@@ -29,7 +23,7 @@ export function NarrativeContentSection({
                         对话
                     </label>
                     {(panel.dialogue?.length || 0) > 0 && (
-                        <Badge variant="outline" className="text-[10px] h-5 px-1.5 font-normal">
+                        <Badge variant="outline" className="text-[10px] h-4 px-1.5 font-normal">
                             {panel.dialogue?.length || 0} 字
                         </Badge>
                     )}
@@ -50,7 +44,7 @@ export function NarrativeContentSection({
                         旁白
                     </label>
                     {(panel.narration?.length || 0) > 0 && (
-                        <Badge variant="outline" className="text-[10px] h-5 px-1.5 font-normal">
+                        <Badge variant="outline" className="text-[10px] h-4 px-1.5 font-normal">
                             {panel.narration?.length || 0} 字
                         </Badge>
                     )}

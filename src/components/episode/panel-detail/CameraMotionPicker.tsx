@@ -7,7 +7,7 @@ interface CameraMotionPickerProps {
     onChange?: (value: string) => void;
 }
 
-const CAMERA_MOTIONS = [
+export const CAMERA_MOTIONS = [
     { value: "static", label: "静止", icon: "□" },
     { value: "zoom_in", label: "推进", icon: "⊕" },
     { value: "zoom_out", label: "拉远", icon: "⊖" },

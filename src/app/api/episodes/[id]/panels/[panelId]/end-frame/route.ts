@@ -31,8 +31,14 @@ export async function POST(
             return badRequestResponse("Panel must have a start image to generate keyframes");
         }
 
+        // Fetch episode to get aspectRatio setting
+        const episode = await prisma.episode.findUnique({
+            where: { id: episodeId },
+            select: { aspectRatio: true }
+        });
+
         const duration = panel.targetVideoDuration ?? panel.videoDuration ?? 5;
-        
+
         // Note: visualEnrichment is not stored on Panel model - it's generated during AI analysis
         // If enrichment is needed, it should be generated on-demand or fetched from analysis results
         // For now, we'll pass null and let the image generation task handle enrichment if needed
@@ -53,7 +59,7 @@ export async function POST(
             duration,
             enrichment,
             imageGenModel: undefined,
-            aspectRatio: undefined, // Will use default or episode settings if undefined
+            aspectRatio: episode?.aspectRatio || undefined, // Use episode's aspectRatio
             cameraMotion: panel.cameraMotion,
             paramSource: "end-frame-route"
         };

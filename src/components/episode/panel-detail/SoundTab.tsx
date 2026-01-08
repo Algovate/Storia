@@ -9,9 +9,7 @@ import { BGMPlanEditor } from "../BGMPlanEditor";
 import { NarrativeContentSection } from "./edit-tab/NarrativeContentSection";
 import { Button, Separator } from "@/components/ui";
 import { useSunoGeneration } from "@/hooks/useSunoGeneration";
-import { AudioTimelineEditor } from "@/components/episode/audio/AudioTimelineEditor";
 import { useToast } from "@/components/ui";
-
 interface SoundTabProps {
     panel: Panel;
     hasImage: boolean;
@@ -108,30 +106,7 @@ export function SoundTab({
             {/* Narrative Content: Dialogue & Narration */}
             <NarrativeContentSection panel={panel} onPanelChange={onPanelChange} />
 
-            <Separator />
 
-            {/* Speech Timeline (V2) */}
-            <div className="space-y-2.5">
-                <div className="flex items-center justify-between">
-                    <div>
-                        <h4 className="text-sm font-medium flex items-center gap-2">
-                            <div className="h-1 w-1 rounded-full bg-primary/50" />
-                            语音时间轴 <span className="text-[10px] text-muted-foreground border border-primary/20 bg-primary/5 rounded px-1">V2</span>
-                        </h4>
-                        <p className="text-xs text-muted-foreground mt-0.5">
-                            拖拽调整时序 • AI 智能规划
-                        </p>
-                    </div>
-                </div>
-                <div className="rounded-md overflow-hidden border border-border">
-                    <AudioTimelineEditor
-                        panel={panel as any}
-                        spec={soundDesignSpec}
-                        onUpdate={handleSoundDesignChange}
-                        onAIPlan={handleAIPlan}
-                    />
-                </div>
-            </div>
 
             <Separator />
 

@@ -1,28 +1,19 @@
 "use client";
 
 import { Button, Card, CardContent, Badge } from "@/components/ui";
-import { Info, Loader2, CheckCircle2, XCircle, AlertCircle, Wand2 } from "lucide-react";
+import { Info, Loader2, CheckCircle2, XCircle, AlertCircle, Wand2, ChevronDown, ChevronRight, Link as LinkIcon, Calendar } from "lucide-react";
+import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { PANEL_STATUS_CONFIG } from "@/lib/constants";
 import type { Panel, GenerationHistory } from "@/types/episode";
+import { TraceabilitySection } from "./edit-tab/TraceabilitySection";
 import type { PanelStatus } from "@prisma/client";
 
 // ---------------------------------------------------------------------------
-// Types
+// Helpers
 // ---------------------------------------------------------------------------
-
-interface InfoTabProps {
-    panel: Panel;
-    canManuallyApprove: boolean;
-    onApprove?: () => Promise<void>;
-    isApproving?: boolean;
-}
 
 type StatusMessageVariant = "error" | "warning" | "success";
-
-// ---------------------------------------------------------------------------
-// Constants
-// ---------------------------------------------------------------------------
 
 const STATUS_DESCRIPTIONS: Record<string, string> = {
     PENDING: "等待生成",
@@ -63,10 +54,6 @@ const GENERATION_STATUS_STYLES: Record<string, string> = {
     RETRY: "bg-yellow-500/10 text-yellow-600",
 };
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
 function getStatusMessageVariant(status: PanelStatus): StatusMessageVariant {
     if (status === "FAILED") return "error";
     if (status === "REJECTED") return "warning";
@@ -80,13 +67,64 @@ function shouldShowErrorMessage(panel: Panel): boolean {
     return false;
 }
 
-function formatDate(date: Date | string): string {
+function formatDate(date: Date | string | undefined | null): string {
+    if (!date) return "-";
     return new Date(date).toLocaleString("zh-CN");
 }
 
 // ---------------------------------------------------------------------------
-// Sub-components
+// Collapsible Component
 // ---------------------------------------------------------------------------
+
+interface CollapsibleCardProps {
+    title: React.ReactNode;
+    children: React.ReactNode;
+    defaultOpen?: boolean;
+    icon?: React.ReactNode;
+}
+
+function CollapsibleCard({ title, children, defaultOpen = false, icon }: CollapsibleCardProps) {
+    const [isOpen, setIsOpen] = useState(defaultOpen);
+
+    return (
+        <Card className="border shadow-sm">
+            <button
+                type="button"
+                onClick={() => setIsOpen(!isOpen)}
+                className="w-full flex items-center justify-between p-3 hover:bg-muted/50 transition-colors text-left"
+            >
+                <div className="flex items-center gap-1.5 overflow-hidden">
+                    {icon && <span className="text-muted-foreground shrink-0">{icon}</span>}
+                    <span className="text-xs font-medium text-muted-foreground truncate">{title}</span>
+                </div>
+                {isOpen ? (
+                    <ChevronDown className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                ) : (
+                    <ChevronRight className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                )}
+            </button>
+            {isOpen && (
+                <div className="border-t">
+                    <CardContent className="p-3">
+                        {children}
+                    </CardContent>
+                </div>
+            )}
+        </Card>
+    );
+}
+
+// ---------------------------------------------------------------------------
+// Sub-components as Collapsible Cards
+// ---------------------------------------------------------------------------
+
+interface InfoTabProps {
+    panel: Panel;
+    canManuallyApprove: boolean;
+    onApprove?: () => Promise<void>;
+    isApproving?: boolean;
+    onPanelChange?: (field: string, value: string) => void;
+}
 
 function StatusCard({ panel, canManuallyApprove, onApprove, isApproving }: InfoTabProps) {
     const statusConfig = PANEL_STATUS_CONFIG[panel.status];
@@ -94,64 +132,60 @@ function StatusCard({ panel, canManuallyApprove, onApprove, isApproving }: InfoT
     const styles = STATUS_MESSAGE_STYLES[variant];
 
     return (
-        <Card className="border shadow-sm">
-            <CardContent className="p-3">
-                <div className="flex items-center justify-between mb-1.5">
-                    <label className="text-xs font-medium text-muted-foreground flex items-center gap-1.5">
-                        <Info className="h-3 w-3" />
-                        状态
-                    </label>
-                    <Badge
-                        variant="secondary"
-                        className={cn(statusConfig?.color || "bg-gray-400", "text-white")}
-                    >
+        <CollapsibleCard
+            title={
+                <div className="flex items-center gap-2">
+                    <span>状态信息</span>
+                    <Badge variant="secondary" className={cn("text-[10px] h-4 px-1", statusConfig?.color || "bg-gray-400", "text-white")}>
                         {statusConfig?.label || panel.status}
                     </Badge>
                 </div>
+            }
+            icon={<Info className="h-3.5 w-3.5" />}
+            defaultOpen={true}
+        >
+            <p className="text-[11px] text-muted-foreground">
+                {STATUS_DESCRIPTIONS[panel.status] || ""}
+            </p>
 
-                <p className="text-[11px] text-muted-foreground">
-                    {STATUS_DESCRIPTIONS[panel.status] || ""}
-                </p>
+            {shouldShowErrorMessage(panel) && (
+                <div className={cn("mt-1.5 p-2 rounded-md border", styles.container)}>
+                    <p className={cn("text-[11px] font-medium mb-1", styles.title)}>
+                        {STATUS_MESSAGE_LABELS[variant]}
+                    </p>
+                    <p className={cn("text-[11px]", styles.text)}>
+                        {panel.errorMessage}
+                    </p>
+                </div>
+            )}
 
-                {shouldShowErrorMessage(panel) && (
-                    <div className={cn("mt-1.5 p-2 rounded-md border", styles.container)}>
-                        <p className={cn("text-[11px] font-medium mb-1", styles.title)}>
-                            {STATUS_MESSAGE_LABELS[variant]}
-                        </p>
-                        <p className={cn("text-[11px]", styles.text)}>
-                            {panel.errorMessage}
-                        </p>
-                    </div>
-                )}
-
-                {canManuallyApprove && (
-                    <div className="mt-1.5 pt-1.5 border-t">
-                        <Button
-                            onClick={onApprove}
-                            disabled={isApproving}
-                            variant="default"
-                            size="sm"
-                            className="w-full bg-green-600 hover:bg-green-700 text-white h-8"
-                        >
-                            {isApproving ? (
-                                <>
-                                    <Loader2 className="h-3 w-3 mr-1.5 animate-spin" />
-                                    批准中...
-                                </>
-                            ) : (
-                                <>
-                                    <CheckCircle2 className="h-3 w-3 mr-1.5" />
-                                    手动批准通过
-                                </>
-                            )}
-                        </Button>
-                        <p className="text-[10px] text-muted-foreground mt-1 text-center">
-                            手动批准将忽略一致性检查结果
-                        </p>
-                    </div>
-                )}
-            </CardContent>
-        </Card>
+            {canManuallyApprove && (
+                <div className="mt-1.5 pt-1.5 border-t">
+                    <Button
+                        onClick={onApprove}
+                        disabled={isApproving}
+                        variant="default"
+                        size="sm"
+                        className="w-full bg-green-600 hover:bg-green-700 text-white h-8"
+                    >
+                        {isApproving ? (
+                            <>
+                                <Loader2 className="h-3 w-3 mr-1.5 animate-spin" />
+                                批准中...
+                            </>
+                        ) : (
+                            <>
+                                <CheckCircle2 className="h-3 w-3 mr-1.5" />
+                                手动批准通过
+                            </>
+                        )}
+                    </Button>
+                    <p className="text-[10px] text-muted-foreground mt-1 text-center">
+                        手动批准将忽略一致性检查结果
+                    </p>
+                </div>
+            )}
+        </CollapsibleCard>
     );
 }
 
@@ -197,135 +231,118 @@ function GenerationHistoryCard({ generations }: { generations: GenerationHistory
     if (!generations.length) return null;
 
     return (
-        <Card className="border shadow-sm">
-            <CardContent className="p-3">
-                <label className="text-xs font-medium text-muted-foreground flex items-center gap-1.5 mb-1.5">
-                    <Wand2 className="h-3 w-3" />
-                    生成历史 ({generations.length} 次尝试)
-                </label>
-                <div className="space-y-1 max-h-[200px] overflow-y-auto">
-                    {generations.map((gen) => (
-                        <GenerationHistoryItem key={gen.id} gen={gen} />
-                    ))}
-                </div>
-            </CardContent>
-        </Card>
+        <CollapsibleCard
+            title={`生成历史 (${generations.length} 次尝试)`}
+            icon={<Wand2 className="h-3.5 w-3.5" />}
+        >
+            <div className="space-y-1 max-h-[200px] overflow-y-auto">
+                {generations.map((gen) => (
+                    <GenerationHistoryItem key={gen.id} gen={gen} />
+                ))}
+            </div>
+        </CollapsibleCard>
     );
 }
 
 function MetadataCard({ panel }: { panel: Panel }) {
     return (
-        <Card className="border shadow-sm">
-            <CardContent className="p-3">
-                <label className="text-xs font-medium text-muted-foreground mb-1.5 block">
-                    元数据
-                </label>
-                <div className="space-y-1 text-xs">
-                    {panel.createdAt && (
-                        <div className="flex justify-between">
-                            <span className="text-muted-foreground">创建时间:</span>
-                            <span>{formatDate(panel.createdAt)}</span>
-                        </div>
-                    )}
-                    {panel.updatedAt && (
-                        <div className="flex justify-between">
-                            <span className="text-muted-foreground">更新时间:</span>
-                            <span>{formatDate(panel.updatedAt)}</span>
-                        </div>
-                    )}
-                    <div className="flex justify-between">
-                        <span className="text-muted-foreground">分镜编号:</span>
-                        <span className="font-mono">#{panel.order + 1}</span>
-                    </div>
+        <CollapsibleCard
+            title="元数据"
+            icon={<Calendar className="h-3.5 w-3.5" />}
+        >
+            <div className="space-y-1 text-xs">
+                <div className="flex justify-between">
+                    <span className="text-muted-foreground">创建时间:</span>
+                    <span>{formatDate(panel.createdAt)}</span>
                 </div>
-            </CardContent>
-        </Card>
+                <div className="flex justify-between">
+                    <span className="text-muted-foreground">更新时间:</span>
+                    <span>{formatDate(panel.updatedAt)}</span>
+                </div>
+                <div className="flex justify-between">
+                    <span className="text-muted-foreground">分镜编号:</span>
+                    <span className="font-mono">#{panel.order + 1}</span>
+                </div>
+            </div>
+        </CollapsibleCard>
     );
 }
-
-// ---------------------------------------------------------------------------
-// Main Component
-// ---------------------------------------------------------------------------
-
-// ---------------------------------------------------------------------------
-// AI Details Card
-// ---------------------------------------------------------------------------
 
 function AIGenerationDetailsCard({ panel }: { panel: Panel }) {
     if (!panel.motionPrompt && !panel.shotSpecJson && !panel.imagePrompt && !panel.audioPrompt) return null;
 
     return (
-        <Card className="border shadow-sm">
-            <CardContent className="p-3">
-                <label className="text-xs font-medium text-muted-foreground flex items-center gap-1.5 mb-2">
-                    <Wand2 className="h-3 w-3" />
-                    AI 生成指令详情
-                </label>
-
-                <div className="space-y-3">
-                    {panel.motionPrompt && (
-                        <div>
-                            <span className="text-[10px] text-muted-foreground block mb-1">
-                                动态提示词 (Motion Prompt)
-                            </span>
-                            <div className="bg-muted/30 rounded border p-2 text-[10px] font-mono whitespace-pre-wrap select-all">
-                                {panel.motionPrompt}
-                            </div>
+        <CollapsibleCard
+            title="AI 生成指令详情"
+            icon={<Wand2 className="h-3.5 w-3.5" />}
+        >
+            <div className="space-y-3">
+                {panel.motionPrompt && (
+                    <div>
+                        <span className="text-[10px] text-muted-foreground block mb-1">
+                            动态提示词 (Motion Prompt)
+                        </span>
+                        <div className="bg-muted/30 rounded border p-2 text-[10px] font-mono whitespace-pre-wrap select-all">
+                            {panel.motionPrompt}
                         </div>
-                    )}
+                    </div>
+                )}
 
-                    {panel.negativePrompt && (
-                        <div>
-                            <span className="text-[10px] text-muted-foreground block mb-1">
-                                负面提示词 (Negative Prompt)
-                            </span>
-                            <div className="bg-muted/30 rounded border p-2 text-[10px] font-mono text-muted-foreground select-all">
-                                {panel.negativePrompt}
-                            </div>
+                {panel.negativePrompt && (
+                    <div>
+                        <span className="text-[10px] text-muted-foreground block mb-1">
+                            负面提示词 (Negative Prompt)
+                        </span>
+                        <div className="bg-muted/30 rounded border p-2 text-[10px] font-mono text-muted-foreground select-all">
+                            {panel.negativePrompt}
                         </div>
-                    )}
+                    </div>
+                )}
 
-                    {panel.imagePrompt && (
-                        <div>
-                            <span className="text-[10px] text-muted-foreground block mb-1">
-                                画面提示词 (Image Prompt)
-                            </span>
-                            <div className="bg-muted/30 rounded border p-2 text-[10px] font-mono whitespace-pre-wrap select-all">
-                                {panel.imagePrompt}
-                            </div>
+                {panel.imagePrompt && (
+                    <div>
+                        <span className="text-[10px] text-muted-foreground block mb-1">
+                            画面提示词 (Image Prompt)
+                        </span>
+                        <div className="bg-muted/30 rounded border p-2 text-[10px] font-mono whitespace-pre-wrap select-all">
+                            {panel.imagePrompt}
                         </div>
-                    )}
+                    </div>
+                )}
 
-                    {panel.audioPrompt && (
-                        <div>
-                            <span className="text-[10px] text-muted-foreground block mb-1">
-                                配音提示词 (Audio Prompt)
-                            </span>
-                            <div className="bg-muted/30 rounded border p-2 text-[10px] font-mono whitespace-pre-wrap select-all">
-                                {panel.audioPrompt}
-                            </div>
+                {panel.audioPrompt && (
+                    <div>
+                        <span className="text-[10px] text-muted-foreground block mb-1">
+                            配音提示词 (Audio Prompt)
+                        </span>
+                        <div className="bg-muted/30 rounded border p-2 text-[10px] font-mono whitespace-pre-wrap select-all">
+                            {panel.audioPrompt}
                         </div>
-                    )}
-                </div>
-            </CardContent>
-        </Card>
+                    </div>
+                )}
+            </div>
+        </CollapsibleCard>
     );
 }
 
-export function InfoTab({
-    panel,
-    canManuallyApprove,
-    onApprove,
-    isApproving = false,
-}: InfoTabProps) {
+export function InfoTab(props: InfoTabProps) {
+    const { panel, onPanelChange } = props;
+
     return (
         <div className="space-y-2.5">
-            <StatusCard
-                panel={panel}
-                canManuallyApprove={canManuallyApprove}
-                onApprove={onApprove}
-                isApproving={isApproving}
-            />
+            <StatusCard {...props} />
+
+            {onPanelChange && (
+                <CollapsibleCard
+                    title="来源与约束 (Traceability)"
+                    icon={<LinkIcon className="h-3.5 w-3.5" />}
+                    defaultOpen={true}
+                >
+                    <div className="-m-3 pt-3">
+                        <TraceabilitySection panel={panel} onPanelChange={onPanelChange} />
+                    </div>
+                </CollapsibleCard>
+            )}
 
             <AIGenerationDetailsCard panel={panel} />
 

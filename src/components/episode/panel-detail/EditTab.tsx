@@ -6,8 +6,8 @@ import type { Panel } from "@/types/episode";
 import { useActionExpansion } from "@/hooks/panels/useActionExpansion";
 
 // Extracted sub-components
-import { VisualPropertiesSection } from "./edit-tab/VisualPropertiesSection";
-import { TraceabilitySection } from "./edit-tab/TraceabilitySection";
+// Extracted sub-components
+
 
 interface EditTabProps {
     panel: Panel;
@@ -27,18 +27,17 @@ export function EditTab({
     const effectiveAction = panel.action || "";
 
     return (
-        <div className="space-y-3 pb-12">
+        <div className="flex flex-col h-full space-y-3">
             {/* Action description - Highlighted as primary input */}
-            <div className="space-y-1.5">
-                <div className="flex items-center justify-between">
+            <div className="flex flex-col flex-1 space-y-1.5 min-h-0">
+                <div className="flex items-center justify-between shrink-0">
                     <div className="flex items-center gap-3">
-                        <label className="text-xs font-semibold flex items-center gap-1.5 text-foreground">
-                            <Camera className="h-3.5 w-3.5 text-primary" />
-                            动作描述
-                            <span className="text-[10px] font-normal text-muted-foreground ml-1">
+                        <div className="flex items-center gap-2">
+                            <Camera className="h-3.5 w-3.5 text-muted-foreground" />
+                            <span className="text-[10px] font-normal text-muted-foreground font-mono">
                                 {effectiveAction.length || 0} 字
                             </span>
-                        </label>
+                        </div>
 
                     </div>
                     <Button
@@ -62,15 +61,11 @@ export function EditTab({
                     value={effectiveAction}
                     onChange={(e) => onPanelChange("action", e.target.value)}
                     placeholder="描述画面内容，例如：一个男人站在雨中，神情忧郁..."
-                    className="min-h-[160px] text-sm bg-background border-input focus:ring-1 focus:ring-primary/20 transition-all shadow-sm"
+                    className="flex-1 min-h-[160px] text-sm bg-background border-input focus:ring-1 focus:ring-primary/20 transition-all shadow-sm resize-none"
                 />
             </div>
 
-            {/* Visual Properties: Camera, Angle, Emotion, Rhythm */}
-            <VisualPropertiesSection panel={panel} onPanelChange={onPanelChange} />
 
-            {/* Traceability & Constraints */}
-            <TraceabilitySection panel={panel} onPanelChange={onPanelChange} />
         </div>
     );
 }

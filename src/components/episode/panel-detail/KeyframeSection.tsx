@@ -1,6 +1,5 @@
 import { useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
-import { Input } from "@/components/ui";
 import type { Panel } from "@/types/episode";
 import type { PanelKeyframe } from "@/types/keyframes";
 import { FrameDisplay } from "./FrameDisplay";
@@ -149,28 +148,28 @@ export function KeyframeSection({
     };
 
     return (
-        <div className="space-y-4 rounded-2xl border bg-gradient-to-br from-amber-50/60 via-background to-sky-50/40 p-4 shadow-sm dark:from-muted/30 dark:via-background dark:to-muted/10">
+        <div className="space-y-2">
             <div
-                className="flex items-center justify-between cursor-pointer select-none"
+                className="flex items-center justify-between cursor-pointer select-none rounded-md border border-border/60 bg-muted/30 px-2.5 py-1.5"
                 onClick={() => setIsExpanded(!isExpanded)}
             >
-                <h4 className="text-base font-semibold font-serif tracking-wide flex items-center gap-2">
-                    {isExpanded ? <ChevronDown className="h-4 w-4 text-muted-foreground" /> : <ChevronRight className="h-4 w-4 text-muted-foreground" />}
-                    <span className="h-1.5 w-1.5 rounded-full bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.6)]" />
+                <div className="flex items-center gap-1.5 text-[11px] font-semibold text-foreground/90">
+                    <div className="h-3 w-0.5 rounded-full bg-amber-500" />
+                    {isExpanded ? <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" /> : <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />}
                     关键帧
-                </h4>
-                <span className="text-[11px] font-medium px-2 py-0.5 rounded-full border border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-300/40 dark:bg-amber-200/10 dark:text-amber-200">
-                    已添加 {keyframes.length} 张
+                </div>
+                <span className="text-[10px] text-muted-foreground bg-background/70 border border-border/60 px-1.5 py-0.5 rounded-md">
+                    {keyframes.length} 张
                 </span>
             </div>
 
             {isExpanded && (
-                <div className="space-y-4 animate-in fade-in slide-in-from-top-2 duration-200">
-                    <div className="grid gap-4 lg:grid-cols-2">
-                        <div className="space-y-2 rounded-xl border bg-background/80 p-3 shadow-sm">
-                            <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+                <div className="space-y-3 p-2.5 rounded-md border border-border/60 bg-muted/10 animate-in fade-in slide-in-from-top-2 duration-200">
+                    <div className="grid gap-3 md:grid-cols-2">
+                        <div className="space-y-2 rounded-md border border-border/60 bg-background/70 p-2 shadow-sm">
+                            <div className="flex items-center justify-between text-[10px] text-muted-foreground">
                                 <span className="font-medium">起始帧</span>
-                                <span className="rounded-full border border-border/60 bg-background px-2 py-0.5">0%</span>
+                                <span className="rounded-md border border-border/60 bg-background px-1.5 py-0.5 text-[10px]">0%</span>
                             </div>
 
                             {panel.imageUrl ? (
@@ -190,13 +189,13 @@ export function KeyframeSection({
                             )}
                         </div>
 
-                        <div className="space-y-2 rounded-xl border bg-background/80 p-3 shadow-sm">
-                            <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+                        <div className="space-y-2 rounded-md border border-border/60 bg-background/70 p-2 shadow-sm">
+                            <div className="flex items-center justify-between text-[10px] text-muted-foreground">
                                 <span className="font-medium">新增关键帧</span>
-                                <span className="rounded-full border border-border/60 bg-background px-2 py-0.5">建议分段</span>
+                                <span className="rounded-md border border-border/60 bg-background px-1.5 py-0.5 text-[10px]">建议分段</span>
                             </div>
 
-                            <div className="flex flex-wrap gap-2">
+                            <div className="flex flex-wrap items-center gap-2">
                                 <FrameUploadButton
                                     onUpload={handleKeyframeUpload}
                                     isLoading={isUploadingKeyframe}
@@ -209,7 +208,7 @@ export function KeyframeSection({
                                         e.stopPropagation();
                                         handleAddEmptyKeyframe();
                                     }}
-                                    className="h-[34px] rounded-lg border border-border/60 bg-background/70 px-3 text-xs font-medium text-foreground transition hover:border-foreground/20 hover:bg-background shadow-sm"
+                                    className="h-8 rounded-md border border-border/60 bg-background/70 px-3 text-[11px] font-medium text-foreground transition hover:border-foreground/20 hover:bg-background shadow-sm"
                                 >
                                     + 空帧
                                 </button>
@@ -218,7 +217,7 @@ export function KeyframeSection({
                     </div>
 
                     {keyframes.length > 0 && (
-                        <div className="space-y-3">
+                        <div className="space-y-2">
                             {keyframes.map((frame, index) => (
                                 <KeyframeItem
                                     key={frame.id}

@@ -22,12 +22,13 @@ export function FrameDisplay({
     if (!imageUrl) return null;
 
     const containerClasses = isLocked
-        ? "relative aspect-video rounded-xl overflow-hidden border border-sky-200/60 dark:border-sky-700/40 bg-muted/40 cursor-pointer shadow-sm"
-        : "relative aspect-video rounded-xl overflow-hidden border border-border/70 bg-muted/40 cursor-pointer group shadow-sm transition-transform duration-200 hover:scale-[1.01]";
+        ? "relative w-full rounded-md overflow-hidden border border-sky-200/60 dark:border-sky-700/40 bg-muted/40 cursor-pointer shadow-sm"
+        : "relative w-full rounded-md overflow-hidden border border-border/70 bg-muted/40 cursor-pointer group shadow-sm transition-transform duration-200 hover:scale-[1.01]";
 
     return (
         <div
             className={containerClasses}
+            style={{ aspectRatio: '16 / 9', maxWidth: '100%' }}
             onClick={() => onPreview?.(imageUrl)}
         >
             <Image

@@ -7,7 +7,7 @@ interface TransitionPickerProps {
     onChange?: (value: string) => void;
 }
 
-const TRANSITIONS = [
+export const TRANSITIONS = [
     { value: "cut", label: "直切" },
     { value: "fade", label: "淡入" },
     { value: "dissolve", label: "溶解" },

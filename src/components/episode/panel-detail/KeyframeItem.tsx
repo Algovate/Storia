@@ -1,4 +1,5 @@
 import { Input } from "@/components/ui";
+import { Trash2 } from "lucide-react";
 import type { PanelKeyframe } from "@/types/keyframes";
 import { FrameDisplay } from "./FrameDisplay";
 import { KeyframeGenerator } from "./KeyframeGenerator";
@@ -38,30 +39,10 @@ export function KeyframeItem({
         : "--";
 
     return (
-        <div
-            className="rounded-xl border bg-background/80 p-3 shadow-sm animate-slide-up"
-        >
-            <div className="flex items-center justify-between text-[11px] text-muted-foreground">
-                <span className="font-medium text-foreground">关键帧 {index + 1}</span>
-                <div className="flex items-center gap-2">
-                    <span className="rounded-full border border-border/60 bg-background px-2 py-0.5">
-                        {ratioLabel}
-                    </span>
-                    <span className="rounded-full border border-border/60 bg-background px-2 py-0.5">
-                        {timeLabel}
-                    </span>
-                    <button
-                        type="button"
-                        onClick={() => onRemove(frame.id)}
-                        className="rounded-full border border-border/60 bg-background px-2 py-0.5 text-[10px] font-medium text-muted-foreground transition hover:text-foreground"
-                    >
-                        移除
-                    </button>
-                </div>
-            </div>
-
-            <div className="mt-3 flex flex-col gap-3 md:flex-row md:items-start">
-                <div className="w-full max-w-[220px] shrink-0">
+        <div className="rounded-lg border border-border/60 bg-background/70 p-2 shadow-sm hover:shadow transition-shadow">
+            <div className="flex gap-2">
+                {/* Left: Thumbnail */}
+                <div className="w-28 shrink-0">
                     {frame.imageUrl ? (
                         <FrameDisplay
                             imageUrl={frame.imageUrl}
@@ -70,46 +51,51 @@ export function KeyframeItem({
                             onRemove={() => onRemove(frame.id)}
                         />
                     ) : (
-                        <div className="relative aspect-video rounded-xl border border-dashed border-border/70 bg-muted/30 flex items-center justify-center text-[11px] text-muted-foreground">
-                            空帧
+                        <div className="relative aspect-video rounded-md border border-dashed border-border/60 bg-muted/20 flex items-center justify-center">
+                            <div className="text-[10px] text-muted-foreground/50">空帧</div>
                         </div>
                     )}
                 </div>
-                <div className="flex-1 grid grid-cols-2 gap-2">
-                    <div className="space-y-1">
-                        <label className="text-[10px] text-muted-foreground">比例 (0-1)</label>
-                        <Input
-                            type="number"
-                            step="0.01"
-                            min={0}
-                            max={1}
-                            value={Number.isFinite(frame.timeRatio) ? frame.timeRatio : ""}
-                            onChange={(e) => onUpdateRatio(frame.id, e.target.value)}
-                            className="h-8 text-xs bg-background/80"
-                        />
-                    </div>
-                    <div className="space-y-1">
-                        <label className="text-[10px] text-muted-foreground">秒</label>
-                        <Input
-                            type="number"
-                            step="0.1"
-                            min={0}
-                            value={Number.isFinite(frame.timeSec ?? NaN) ? frame.timeSec : ""}
-                            onChange={(e) => onUpdateTimeSec(frame.id, e.target.value)}
-                            className="h-8 text-xs bg-background/80"
-                        />
-                    </div>
-                    <div className="col-span-2 space-y-1">
-                        <label className="text-[10px] text-muted-foreground">提示词 (Action)</label>
-                        <Input
-                            value={frame.action || ""}
-                            onChange={(e) => onUpdateAction(frame.id, e.target.value)}
-                            placeholder={panelAction}
-                            className="h-8 text-xs bg-background/80"
-                        />
-                    </div>
-                    {onGenerate && (
-                        <div className="col-span-2">
+
+                {/* Right: Two rows */}
+                <div className="flex-1 flex flex-col gap-2">
+                    {/* Row 1: Title + Controls + Buttons */}
+                    <div className="flex items-center gap-3">
+                        <span className="text-xs font-semibold text-foreground">
+                            关键帧 {index + 1}
+                        </span>
+
+                        <div className="flex items-center gap-1">
+                            <label className="text-xs text-muted-foreground">比例</label>
+                            <Input
+                                type="number"
+                                step="0.01"
+                                min={0}
+                                max={1}
+                                value={Number.isFinite(frame.timeRatio) ? frame.timeRatio : ""}
+                                onChange={(e) => onUpdateRatio(frame.id, e.target.value)}
+                                placeholder="1"
+                                className="h-7 w-16 text-xs bg-background border-border/50"
+                            />
+                        </div>
+
+                        <div className="flex items-center gap-1">
+                            <label className="text-xs text-muted-foreground">秒</label>
+                            <Input
+                                type="number"
+                                step="0.1"
+                                min={0}
+                                value={Number.isFinite(frame.timeSec ?? NaN) ? frame.timeSec : ""}
+                                onChange={(e) => onUpdateTimeSec(frame.id, e.target.value)}
+                                placeholder="6"
+                                className="h-7 w-16 text-xs bg-background border-border/50"
+                            />
+                        </div>
+
+                        <div className="flex-1" />
+
+                        {/* Buttons */}
+                        {onGenerate && (
                             <KeyframeGenerator
                                 onGenerate={() => onGenerate({
                                     timeRatio: frame.timeRatio,
@@ -120,8 +106,26 @@ export function KeyframeItem({
                                 isGenerating={!!isGeneratingKeyframe}
                                 videoModel={videoModel}
                             />
-                        </div>
-                    )}
+                        )}
+                        <button
+                            type="button"
+                            onClick={() => onRemove(frame.id)}
+                            className="h-7 w-7 shrink-0 rounded-md border border-border/50 bg-background flex items-center justify-center text-muted-foreground hover:text-destructive hover:border-destructive/50 hover:bg-destructive/5 transition-colors"
+                            title="移除关键帧"
+                        >
+                            <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                    </div>
+
+                    {/* Row 2: Action Input */}
+                    <div>
+                        <Input
+                            value={frame.action || ""}
+                            onChange={(e) => onUpdateAction(frame.id, e.target.value)}
+                            placeholder={panelAction || "【全景镜头】天幕如铅块般阴沉压庄下，厚重的云层翻涌着冷硬的金属色"}
+                            className="h-7 text-xs bg-background border-border/50"
+                        />
+                    </div>
                 </div>
             </div>
         </div>

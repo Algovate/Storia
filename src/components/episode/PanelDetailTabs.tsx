@@ -12,10 +12,16 @@ import { getMaxDuration } from "@/lib/video/modelCapabilities";
 
 // Sub-components
 import { EditTab } from "./panel-detail/EditTab";
+import { VisualTab } from "./panel-detail/VisualTab";
 import { InfoTab } from "./panel-detail/InfoTab";
 import { VideoTab } from "./panel-detail/VideoTab";
 import { SoundTab } from "./panel-detail/SoundTab";
 import { DurationSlider } from "./panel-detail/DurationSlider";
+
+import { UnifiedTimelineEditor } from "@/components/episode/audio/UnifiedTimelineEditor";
+import { normalizePanelKeyframes, parsePanelKeyframes } from "@/lib/panels/keyframes";
+import { serializeSoundDesignSpec } from "@/lib/audio/soundDesign";
+import { useToast } from "@/components/ui";
 
 import { Button } from "@/components/ui";
 
@@ -54,9 +60,12 @@ interface PanelDetailTabsProps {
     currentTotalDuration?: number;
     recommendedTotalDuration?: number | null;
     targetDuration?: number | null;
+    // Playback state
+    isPlaying?: boolean;
+    onPlayChange?: (playing: boolean) => void;
 }
 
-type TabType = "edit" | "video" | "sound" | "info";
+type TabType = "edit" | "visual" | "video" | "sound" | "info";
 
 
 
@@ -102,7 +111,10 @@ export function PanelDetailTabs({
     currentTotalDuration,
     recommendedTotalDuration,
     targetDuration,
+    isPlaying,
+    onPlayChange,
 }: PanelDetailTabsProps) {
+    const { success, error } = useToast();
     const [activeTab, setActiveTab] = useState<TabType>("edit");
 
     const hasImage = !!panel.imageUrl;
@@ -122,11 +134,55 @@ export function PanelDetailTabs({
     }, [panel.soundDesignSpec]);
 
     const tabs: { id: TabType; label: string; icon: React.ElementType }[] = [
-        { id: "edit", label: "编辑", icon: Edit2 },
+        { id: "edit", label: "剧本", icon: Edit2 },
+        { id: "visual", label: "画面", icon: Video },
         { id: "video", label: "视频", icon: Video },
         { id: "sound", label: "声音", icon: Volume2 },
         { id: "info", label: "信息", icon: Info },
     ];
+
+    // Handlers for Unified Timeline
+    const handleSoundDesignChange = (spec: any) => {
+        const serialized = serializeSoundDesignSpec(spec);
+        onPanelChange("soundDesignSpec", serialized || "");
+    };
+
+    const handleAIPlan = async () => {
+        try {
+            const response = await fetch(`/api/episodes/${panel.episodeId}/audio/plan`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    panelId: panel.id,
+                    narration: panel.narration,
+                    dialogue: panel.dialogue,
+                }),
+            });
+
+            if (!response.ok) {
+                const errorData = await response.json();
+                throw new Error(errorData.error || "Failed to generate plan");
+            }
+
+            const data = await response.json();
+
+            // Merge new tracks into existing spec
+            handleSoundDesignChange({
+                ...soundDesignSpec,
+                speechTracks: data.tracks,
+            });
+
+            success("AI 音画规划完成");
+        } catch (err) {
+            console.error("AI Plan Error:", err);
+            error("音画规划失败，请重试");
+        }
+    };
+
+    // Parse keyframes for Unified Timeline
+    const keyframes = useMemo(() => {
+        return normalizePanelKeyframes(parsePanelKeyframes(panel.keyframes), videoConfig?.duration || 5);
+    }, [panel.keyframes, videoConfig?.duration]);
 
     const formatDeltaLabel = (value: number | null | undefined) => {
         if (value === null || value === undefined) return "-";
@@ -228,20 +284,37 @@ export function PanelDetailTabs({
                     />
                 </div>
 
-                <div className="grid grid-cols-4 gap-0.5 px-2 pb-1">
+                {/* Unified Timeline (Always Visible) */}
+                <div className="px-3 pb-3">
+                    <UnifiedTimelineEditor
+                        panel={panel as any}
+                        spec={soundDesignSpec}
+                        keyframes={keyframes}
+                        targetDuration={videoConfig?.duration}
+                        isPlaying={isPlaying}
+                        onPlayChange={onPlayChange}
+                        onUpdate={handleSoundDesignChange}
+                        onKeyframesChange={onKeyframesChange}
+                        onAIPlan={handleAIPlan}
+                        onPreviewImageChange={onPreviewImageChange}
+                    />
+                </div>
+
+                <div className="flex items-center gap-0.5 px-2 pb-1 overflow-x-auto scrollbar-hide">
                     {tabs.map((tab) => (
                         <button
                             key={tab.id}
                             onClick={() => setActiveTab(tab.id)}
                             className={cn(
-                                "flex items-center justify-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] font-medium transition-all",
+                                "flex-1 flex items-center justify-center gap-1 rounded-md border px-1 py-0.5 text-[10px] font-medium transition-all whitespace-nowrap min-w-0 h-6",
                                 activeTab === tab.id
                                     ? "bg-primary/10 text-primary border-primary/40"
                                     : "bg-muted/30 text-muted-foreground border-transparent hover:text-foreground hover:bg-muted/60"
                             )}
+                            title={tab.label}
                         >
-                            <tab.icon className="h-3 w-3" />
-                            {tab.label}
+                            <tab.icon className="h-3 w-3 shrink-0" />
+                            <span className="truncate">{tab.label}</span>
                         </button>
                     ))}
                 </div>
@@ -250,8 +323,17 @@ export function PanelDetailTabs({
             {/* Tab content */}
             <div className="flex-1 overflow-y-auto px-3 py-2.5 scrollbar-thin scrollbar-thumb-muted scrollbar-track-transparent">
                 {activeTab === "edit" && (
-                    <div className="animate-in fade-in slide-in-from-bottom-2 duration-300">
+                    <div className="animate-in fade-in slide-in-from-bottom-2 duration-300 h-full">
                         <EditTab
+                            panel={panel}
+                            onPanelChange={onPanelChange}
+                        />
+                    </div>
+                )}
+
+                {activeTab === "visual" && (
+                    <div className="animate-in fade-in slide-in-from-bottom-2 duration-300">
+                        <VisualTab
                             panel={panel}
                             onPanelChange={onPanelChange}
                         />
@@ -295,6 +377,7 @@ export function PanelDetailTabs({
                             canManuallyApprove={canManuallyApprove}
                             onApprove={onApprove}
                             isApproving={isApproving}
+                            onPanelChange={onPanelChange}
                         />
                     </div>
                 )}

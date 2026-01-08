@@ -668,7 +668,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
 
                             {/* Right: Detail panel */}
                             {isDetailPanelOpen ? (
-                                <div className="w-[480px] border-l bg-background flex flex-col shrink-0">
+                                <div className="w-[640px] border-l bg-background flex flex-col shrink-0">
                                     {selectedPanel && (
                                         <PanelDetailTabs
                                             panel={selectedPanel}
@@ -693,6 +693,8 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                             currentTotalDuration={currentTotalDuration}
                                             recommendedTotalDuration={recommendedTotalDuration}
                                             targetDuration={targetDuration}
+                                            isPlaying={isVideoPlaying}
+                                            onPlayChange={setIsVideoPlaying}
                                         />
                                     )}
                                 </div>
