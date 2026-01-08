@@ -166,16 +166,12 @@ export function useTaskQueue({ episodeId, pollInterval = 5000, onTaskComplete, l
         }
     }, [lastUpdate, fetchTasks]);
 
-    // Fallback polling when WebSocket is disconnected or for external API tasks
-    // Use longer interval when WebSocket is connected (30s), shorter when disconnected (5s)
+    // Fallback polling only when WebSocket is disconnected
     useEffect(() => {
+        if (isConnected) return;
         const hasRunningTasks = tasks.some(t => t.status === "PENDING" || t.status === "RUNNING");
         if (!hasRunningTasks) return;
 
-        // When WebSocket is connected, reduce polling frequency but not too much
-        // For video generation tasks, we need more frequent polling to show progress
-        // Still need some polling for external API task status updates
-        // But if there are many PENDING tasks, poll more frequently to start them quickly
         const hasManyPendingTasks = tasks.filter(t => t.status === "PENDING").length > 5;
         const hasRunningVideoTasks = tasks.some(t =>
             (t.status === "PENDING" || t.status === "RUNNING") &&
@@ -183,9 +179,11 @@ export function useTaskQueue({ episodeId, pollInterval = 5000, onTaskComplete, l
         );
 
         // More frequent polling for video tasks (10s) to show progress updates
-        const effectivePollInterval = isConnected
-            ? (hasManyPendingTasks ? 5000 : hasRunningVideoTasks ? 10000 : Math.max(pollInterval * 6, 30000))  // Poll every 10s for video tasks, 30s otherwise
-            : pollInterval;
+        const effectivePollInterval = hasManyPendingTasks
+            ? 5000
+            : hasRunningVideoTasks
+                ? 10000
+                : pollInterval;
 
         const interval = setInterval(pollTasks, effectivePollInterval);
         return () => clearInterval(interval);

@@ -17,12 +17,15 @@ import type {
 import { SocketEventType } from "../types/socket";
 import { setSocketIO } from "../lib/socket";
 import { getAppConfig, getEnvInt } from "../lib/config/server";
+import prisma from "../lib/db";
+import { processEpisodeTasks } from "../lib/taskPoller";
 
 // Load config from YAML with env var overrides
 const appConfig = getAppConfig();
 const dev = process.env.NODE_ENV !== "production";
 const hostname = process.env.HOSTNAME || appConfig.server.hostname;
 const port = getEnvInt("PORT", appConfig.server.port);
+const taskPollIntervalMs = getEnvInt("TASK_POLL_INTERVAL_MS", 5000);
 
 // Create Next.js app
 const app = next({ dev, hostname, port });
@@ -76,6 +79,30 @@ app.prepare().then(() => {
             console.log(`[Socket] Client disconnected: ${socket.id}, reason: ${reason}`);
         });
     });
+
+    let isTaskPollRunning = false;
+    const pollTasksLoop = async () => {
+        if (isTaskPollRunning) return;
+        isTaskPollRunning = true;
+        try {
+            const episodes = await prisma.asyncTask.findMany({
+                where: { status: { in: ["PENDING", "RUNNING"] } },
+                select: { episodeId: true },
+                distinct: ["episodeId"],
+            });
+
+            for (const { episodeId } of episodes) {
+                await processEpisodeTasks(episodeId);
+            }
+        } catch (error) {
+            console.error("[TaskPoll] Background poll failed:", error);
+        } finally {
+            isTaskPollRunning = false;
+        }
+    };
+
+    pollTasksLoop();
+    setInterval(pollTasksLoop, taskPollIntervalMs);
 
     // Start the server
     httpServer.listen(port, () => {

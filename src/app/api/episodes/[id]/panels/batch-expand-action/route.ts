@@ -5,6 +5,7 @@ import {
     successResponse,
     badRequestResponse
 } from "@/lib/apiUtils";
+import { AsyncTaskType } from "@prisma/client";
 import { z } from "zod";
 
 const batchExpandActionSchema = z.object({
@@ -47,13 +48,23 @@ export async function POST(
                     data: {
                         episodeId,
                         panelId,
-                        type: "EXPAND_ACTION",
+                        type: AsyncTaskType.EXPAND_ACTION,
                         status: "PENDING",
                         metadata: "{}",
                     }
                 })
             )
         );
+
+        // Trigger processing (fire-and-forget)
+        (async () => {
+            try {
+                const { processExpandActionTask } = await import("@/lib/taskHandlers/expandActionQueue");
+                await Promise.all(tasks.map(t => processExpandActionTask(t.id)));
+            } catch (err) {
+                console.error(`[AsyncTrigger] Failed to process batch expand action tasks:`, err);
+            }
+        })();
 
         return successResponse({
             message: `已创建 ${tasks.length} 个细节增强任务`,
