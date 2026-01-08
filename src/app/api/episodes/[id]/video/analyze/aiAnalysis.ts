@@ -51,7 +51,8 @@ export async function performBatchAnalysis(
     scope: "audio" | "video" | "all",
     episodeId: string,
     targetDuration: number = 180,
-    durationBudgetByPanelId?: Record<string, number>
+    durationBudgetByPanelId?: Record<string, number>,
+    videoModel?: string | null
 ): Promise<VideoDirectorConfig[]> {
     const analysisResults = await analyzePanelBatch(panelsData, scope, episodeId);
     const analysisConfig = getAnalysisConfig().ai_analysis;
@@ -62,7 +63,8 @@ export async function performBatchAnalysis(
         analysisResults,
         targetDuration,
         durationBudgetByPanelId,
-        bufferSeconds
+        bufferSeconds,
+        videoModel
     );
 
     // Call AI

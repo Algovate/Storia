@@ -230,7 +230,14 @@ export async function handleAIAnalysisTask(task: AsyncTask) {
         );
 
         // Run Analysis with episode's target duration context
-        const newConfigs = await performBatchAnalysis(panelsData, scope, episodeId, targetDuration, durationBudgetByPanelId);
+        const newConfigs = await performBatchAnalysis(
+            panelsData,
+            scope,
+            episodeId,
+            targetDuration,
+            durationBudgetByPanelId,
+            episode.videoModel
+        );
 
         // Update Metadata
         const nextIndex = lastProcessedIndex + currentBatchPanels.length;
@@ -329,6 +336,7 @@ async function applyAudioDirectorPlanForEpisode(
             dialogue: string | null;
             narration: string | null;
             soundDesignSpec: string | null;
+            keyframes?: string | null; // JSON string of PanelKeyframe[]
         }>;
         audioDirectorAutoGenerateBgm?: boolean | null;
         story?: {
@@ -355,6 +363,8 @@ async function applyAudioDirectorPlanForEpisode(
         dialogue: panel.dialogue,
         narration: panel.narration,
         soundDesignSpec: panel.soundDesignSpec as string | SoundDesignSpec | null,
+        // Parse and include keyframes for climax detection
+        keyframes: parsePanelKeyframes(panel.keyframes),
     }));
 
     const audioDirectorPlan = await generateAudioDirectorPlan(directorPanels, targetDuration);

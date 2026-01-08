@@ -237,8 +237,10 @@ export async function handleStoryParsingTask(task: AsyncTask) {
 
         const [parsedData] = await Promise.all([parseStoryPromise]);
 
-        if (!parsedData) {
-            throw new Error("Failed to parse story data");
+        // Validate parsed data has required structure
+        const typedParsedData = parsedData as { characters?: unknown[]; scenes?: unknown[] } | null | undefined;
+        if (!typedParsedData || !Array.isArray(typedParsedData.characters) || !Array.isArray(typedParsedData.scenes)) {
+            throw new Error("Failed to parse story data: invalid or incomplete response");
         }
 
         await prisma.asyncTask.update({
@@ -257,7 +259,7 @@ export async function handleStoryParsingTask(task: AsyncTask) {
         const result = await StoryService.saveParsedStory(
             task.episodeId,
             rawText,
-            parsedData,
+            parsedData as import("@/lib/types/story").ParsedStoryData,
             narrationPreference
         );
 

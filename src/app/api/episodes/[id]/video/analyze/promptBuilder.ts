@@ -3,6 +3,7 @@
  */
 
 import type { PanelAnalysisResult } from "./types";
+import { getVideoModelCapabilities, type VideoModelCapabilities } from "@/lib/modelCapabilities";
 
 /**
  * Build a panel prompt section for AI
@@ -123,10 +124,14 @@ export function buildDurationContext(
     targetDuration: number,
     panelCount: number,
     bufferSeconds: number = 2,
-    hasBudget: boolean = false
+    hasBudget: boolean = false,
+    modelCaps?: VideoModelCapabilities | null
 ): string {
     const minutes = Math.round(targetDuration / 60);
     const avgDuration = Math.round(targetDuration / panelCount);
+    const modelContext = modelCaps
+        ? `\n- **模型单段时长范围**: ${modelCaps.minDuration}-${modelCaps.maxDuration} 秒${modelCaps.supportedDurations?.length ? `（可选值：${modelCaps.supportedDurations.join(", ")}秒）` : ""}`
+        : "";
 
     let longShotGuidance = "";
     if (targetDuration >= 300) {
@@ -158,6 +163,7 @@ export function buildDurationContext(
 - **建议平均时长**: ${avgDuration} 秒/镜
 ${longShotGuidance}
 ${budgetNotice}
+${modelContext}
 
 **重要**：分配时长时，确保所有分镜时长之和接近目标总时长 ${targetDuration} 秒。`;
 }
@@ -169,19 +175,28 @@ export function buildAnalysisPrompt(
     analysisResults: PanelAnalysisResult[],
     targetDuration: number = 180,
     durationBudgetByPanelId?: Record<string, number>,
-    bufferSeconds: number = 2
+    bufferSeconds: number = 2,
+    videoModel?: string | null
 ): string {
     const panelSections = analysisResults
         .map(result => buildPanelPromptSection(result, durationBudgetByPanelId))
         .join("\n");
     const panelCount = analysisResults.length;
+    const modelCaps = videoModel ? getVideoModelCapabilities(videoModel) : null;
+    const keyframeSupportNote = modelCaps?.supportsEndFrame
+        ? "- 当前模型支持首尾帧约束，关键帧序列可用于锁定过渡节点。"
+        : "- 当前模型不支持 end frame，关键帧仅可作为分段起始参考，请避免依赖首尾锁定。";
+    const keyframeSuggestion = modelCaps?.supportsEndFrame
+        ? "- **时长 ≥ 30秒且无关键帧序列的分镜，建议设置关键帧以增强视频连贯性**"
+        : "- **时长 ≥ 30秒且无关键帧序列的分镜，建议降低时长或用节奏/运镜替代关键帧锁定**";
 
     // Build duration guidance based on target
     const durationContext = buildDurationContext(
         targetDuration,
         panelCount,
         bufferSeconds,
-        !!durationBudgetByPanelId
+        !!durationBudgetByPanelId,
+        modelCaps
     );
 
     return `你是一位专业的动态漫画视频导演。分析以下分镜序列，为每个分镜提供智能视频配置建议。
@@ -272,6 +287,7 @@ ${durationContext}
    - 镜头运动在相邻关键帧间保持一致或渐变
    - 分镜时长应覆盖关键帧之间的过渡（建议 20-60 秒）
    - 适合展现连续动作、情绪渐变、环境变化
+   ${keyframeSupportNote}
 
      - 时长 < 15 秒的快节奏镜头
      - 静态画面、对话镜头
@@ -303,6 +319,6 @@ ${panelSections}
 - 确保转场效果与前一帧连贯
 - 考虑整体节奏，避免所有分镜都用相同参数
 - 综合考虑视觉分析和对话分析的结果
-- **时长 ≥ 30秒且无关键帧序列的分镜，建议设置关键帧以增强视频连贯性**
+ ${keyframeSuggestion}
 - 只返回 JSON，不要其他文字。`;
 }

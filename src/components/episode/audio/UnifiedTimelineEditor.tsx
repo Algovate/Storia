@@ -16,6 +16,7 @@ interface UnifiedTimelineEditorProps {
     onUpdate: (newSpec: SoundDesignSpec) => void;
     onKeyframesChange?: (frames: PanelKeyframe[]) => void;
     onAIPlan?: () => void;
+    isAIPlanLoading?: boolean;
     onPreviewImageChange?: (url: string | null) => void;
     readOnly?: boolean;
 }
@@ -32,6 +33,7 @@ export function UnifiedTimelineEditor({
     onUpdate,
     onKeyframesChange,
     onAIPlan,
+    isAIPlanLoading,
     onPreviewImageChange,
     readOnly
 }: UnifiedTimelineEditorProps) {
@@ -288,8 +290,18 @@ export function UnifiedTimelineEditor({
                     </Button>
                 )}
 
-                <Button variant="ghost" size="sm" onClick={onAIPlan} disabled={!onAIPlan || readOnly}>
-                    <Wand2 className="w-4 h-4 mr-1" /> AI 智能规划
+                <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={onAIPlan}
+                    disabled={!onAIPlan || readOnly || isAIPlanLoading}
+                    className={cn(
+                        "text-slate-300 hover:text-white",
+                        isAIPlanLoading && "cursor-wait opacity-80"
+                    )}
+                >
+                    <Wand2 className={cn("w-4 h-4 mr-1", isAIPlanLoading && "animate-spin")} />
+                    {isAIPlanLoading ? "编排中..." : "AI 编排"}
                 </Button>
             </div>
 

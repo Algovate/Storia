@@ -22,6 +22,7 @@ import { UnifiedTimelineEditor } from "@/components/episode/audio/UnifiedTimelin
 import { normalizePanelKeyframes, parsePanelKeyframes } from "@/lib/panels/keyframes";
 import { serializeSoundDesignSpec } from "@/lib/audio/soundDesign";
 import { useToast } from "@/components/ui";
+import { useAIOrchestration } from "@/hooks/useAIOrchestration";
 
 import { Button } from "@/components/ui";
 
@@ -115,6 +116,7 @@ export function PanelDetailTabs({
     onPlayChange,
 }: PanelDetailTabsProps) {
     const { success, error } = useToast();
+    const { orchestrate, isLoading: isAIPlanLoading } = useAIOrchestration(panel.episodeId || "");
     const [activeTab, setActiveTab] = useState<TabType>("edit");
 
     const hasImage = !!panel.imageUrl;
@@ -148,34 +150,17 @@ export function PanelDetailTabs({
     };
 
     const handleAIPlan = async () => {
-        try {
-            const response = await fetch(`/api/episodes/${panel.episodeId}/audio/plan`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    panelId: panel.id,
-                    narration: panel.narration,
-                    dialogue: panel.dialogue,
-                }),
-            });
+        const result = await orchestrate({
+            panelId: panel.id,
+            narration: panel.narration ?? null,
+            dialogue: panel.dialogue ?? null
+        });
 
-            if (!response.ok) {
-                const errorData = await response.json();
-                throw new Error(errorData.error || "Failed to generate plan");
-            }
-
-            const data = await response.json();
-
-            // Merge new tracks into existing spec
+        if (result.success && result.tracks) {
             handleSoundDesignChange({
                 ...soundDesignSpec,
-                speechTracks: data.tracks,
+                speechTracks: result.tracks,
             });
-
-            success("AI 音画规划完成");
-        } catch (err) {
-            console.error("AI Plan Error:", err);
-            error("音画规划失败，请重试");
         }
     };
 
@@ -296,6 +281,7 @@ export function PanelDetailTabs({
                         onUpdate={handleSoundDesignChange}
                         onKeyframesChange={onKeyframesChange}
                         onAIPlan={handleAIPlan}
+                        isAIPlanLoading={isAIPlanLoading}
                         onPreviewImageChange={onPreviewImageChange}
                     />
                 </div>

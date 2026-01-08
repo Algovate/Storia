@@ -5,6 +5,7 @@ import { getBPMRangeForMood } from "@/lib/audio/soundDesign";
 import { parseSoundDesignSpec, serializeSoundDesignSpec } from "@/lib/audio/soundDesign";
 import type { AudioDirectorPlan, AudioDirectorSegment } from "@/types/audioDirectorPlan";
 import type { SoundDesignSpec, BGMPlan } from "@/types/episode";
+import type { PanelKeyframe } from "@/types/keyframes";
 
 export interface AudioDirectorInputPanel {
     id: string;
@@ -17,6 +18,8 @@ export interface AudioDirectorInputPanel {
     dialogue: string | null;
     narration: string | null;
     soundDesignSpec?: string | SoundDesignSpec | null;
+    // Keyframe data for enhanced climax/transition detection
+    keyframes?: PanelKeyframe[];
 }
 
 const DEFAULT_VERSION: AudioDirectorPlan["version"] = "1.0";
@@ -49,16 +52,39 @@ function getEnergyFromRhythm(rhythmTag?: string | null): number {
     return RHYTHM_ENERGY[rhythmTag] ?? 0.6;
 }
 
+// Extract keyframe hints for audio planning
+function extractKeyframeHints(keyframes?: PanelKeyframe[]): { labels: string[]; actions: string[]; count: number } | null {
+    if (!keyframes || keyframes.length === 0) return null;
+    const labels = keyframes.map(kf => kf.label).filter((l): l is string => !!l);
+    const actions = keyframes.map(kf => kf.action).filter((a): a is string => !!a);
+    return { labels, actions, count: keyframes.length };
+}
+
+// Detect climax hints from keyframe labels
+const CLIMAX_KEYWORDS = ['高潮', '转折', '紧张', 'climax', 'turn', 'peak', 'crisis', '危机', '爆发'];
+function hasClimaxLabel(labels: string[]): boolean {
+    return labels.some(label =>
+        CLIMAX_KEYWORDS.some(keyword => label.toLowerCase().includes(keyword.toLowerCase()))
+    );
+}
+
 function buildPrompt(panels: AudioDirectorInputPanel[], targetDuration: number): string {
-    const compactPanels = panels.map(panel => ({
-        id: panel.id,
-        order: panel.order,
-        sceneId: panel.sceneId,
-        sceneMood: panel.sceneMood,
-        emotion: panel.emotion,
-        rhythmTag: panel.rhythmTag,
-        duration: panel.videoDuration,
-    }));
+    const compactPanels = panels.map(panel => {
+        const kfHints = extractKeyframeHints(panel.keyframes);
+        return {
+            id: panel.id,
+            order: panel.order,
+            sceneId: panel.sceneId,
+            sceneMood: panel.sceneMood,
+            emotion: panel.emotion,
+            rhythmTag: panel.rhythmTag,
+            duration: panel.videoDuration,
+            // Include keyframe info for AI decision making
+            keyframeCount: kfHints?.count || 0,
+            keyframeLabels: kfHints?.labels.slice(0, 3), // Limit to avoid token bloat
+            hasClimaxMarker: kfHints ? hasClimaxLabel(kfHints.labels) : false,
+        };
+    });
 
     return `你是音频导演，请根据分镜数据规划BGM段落。
 
@@ -90,7 +116,9 @@ function buildPrompt(panels: AudioDirectorInputPanel[], targetDuration: number):
 1. 根据 sceneMood/emotion/rhythmTag 规划分段
 2. 分段尽量与场景一致，重要转折可切段
 3. energy 反映节奏强度，bpmRange 要合理
-4. 只输出 JSON，不要解释
+4. 特别注意带有 hasClimaxMarker=true 的分镜，这些是用户标记的高潮点
+5. keyframeLabels 提供了用户对关键帧的备注，用于辅助判断情绪和节奏
+6. 只输出 JSON，不要解释
 
 目标时长: ${targetDuration} 秒
 分镜数据: ${JSON.stringify(compactPanels)}`;
@@ -234,6 +262,16 @@ function pickClimaxPanelId(
                 panel.order <= getOrderById(panels, segment.endPanelId))
     );
     if (segmentPanels.length === 0) return segment.endPanelId;
+
+    // Priority 1: Check for user-marked climax labels in keyframes
+    for (const panel of segmentPanels) {
+        const kfHints = extractKeyframeHints(panel.keyframes);
+        if (kfHints && hasClimaxLabel(kfHints.labels)) {
+            return panel.id;
+        }
+    }
+
+    // Priority 2: Fall back to highest energy panel
     let maxIdx = 0;
     let maxEnergy = -1;
     for (let i = 0; i < segmentPanels.length; i += 1) {

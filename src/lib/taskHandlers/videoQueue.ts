@@ -16,6 +16,7 @@ import '@/lib/videoAdapters/sora2Adapter';
 import '@/lib/videoAdapters/gptproto';
 import { claimAsyncTask } from "@/lib/taskHandlers/taskClaim";
 import { DEFAULT_VIDEO_MODEL } from "@/lib/constants";
+import { getVideoModelCapabilities, snapDuration } from "@/lib/modelCapabilities";
 
 interface TaskResult {
     taskId: string;
@@ -237,6 +238,7 @@ export async function handleQueuedVideoTask(task: {
 
         const adapter = getVideoAdapter(selectedModel);
         const capabilities = adapter.getCapabilities(selectedModel);
+        const modelCaps = getVideoModelCapabilities(selectedModel);
 
         const panelInput = {
             ...toPanelInput(panel, selectedModel, episodeVideoConfig, allPanels),
@@ -247,19 +249,29 @@ export async function handleQueuedVideoTask(task: {
         // Cross-panel chain removed - no longer use nextPanel as endImage
         const endImageUrl = undefined;
 
-        const duration = panelInput.videoDuration || 4;
+        const targetDuration = panelInput.videoDuration || 4;
         const maxDuration = capabilities.maxDuration;
+        const durationForSegments = targetDuration > maxDuration
+            ? targetDuration
+            : snapDuration(selectedModel, targetDuration);
 
         let chainMetadata = {};
         let currentSegmentShotSpec;
 
         const keyframes = parsePanelKeyframes(panel.keyframes);
-        const keyframeSegments = capabilities.supportsKeyframeConstraint
-            ? buildKeyframeSegments(panelInput.imageUrl || null, keyframes, duration, endImageUrl ?? null)
+        let keyframeSegments = capabilities.supportsKeyframeConstraint
+            ? buildKeyframeSegments(panelInput.imageUrl || null, keyframes, durationForSegments, endImageUrl ?? null)
             : [];
+        const minSegmentDuration = Math.max(0, modelCaps.minDuration ?? capabilities.minDuration ?? 0);
+        if (minSegmentDuration > 0 && keyframeSegments.some(segment => segment.durationSec < minSegmentDuration)) {
+            console.warn(
+                `[VideoQueue] Keyframe segments too short for model ${selectedModel} (min ${minSegmentDuration}s). Falling back to non-keyframe generation.`
+            );
+            keyframeSegments = [];
+        }
         const hasKeyframeSegments = keyframeSegments.length > 0;
         const firstKeyframeSegment = hasKeyframeSegments ? keyframeSegments[0] : null;
-        const initialDuration = firstKeyframeSegment ? firstKeyframeSegment.durationSec : duration;
+        const initialDuration = firstKeyframeSegment ? firstKeyframeSegment.durationSec : durationForSegments;
         const initialEndImageUrl = firstKeyframeSegment?.endImageUrl || endImageUrl;
 
         const initialPanelInput = {
@@ -290,12 +302,12 @@ export async function handleQueuedVideoTask(task: {
                 currentSegment: 1,
                 segmentDuration: keyframeSegments[0].durationSec,
                 segmentDurations: keyframeSegments.map(segment => segment.durationSec),
-                targetDuration: duration,
+                targetDuration,
                 segments: keyframeSegments,
                 segmentUrls: []
             };
-        } else if (duration > maxDuration && capabilities.supportsKeyframeConstraint) {
-            const totalSegments = Math.ceil(duration / maxDuration);
+        } else if (targetDuration > maxDuration && capabilities.supportsKeyframeConstraint) {
+            const totalSegments = Math.ceil(targetDuration / maxDuration);
 
             if (currentSegmentShotSpec.parameters) {
                 currentSegmentShotSpec = {
@@ -317,7 +329,7 @@ export async function handleQueuedVideoTask(task: {
                 totalSegments,
                 currentSegment: 1,
                 segmentDuration: maxDuration,
-                targetDuration: duration,
+                targetDuration,
                 finalEndImageUrl: endImageUrl,
                 segmentUrls: []
             };

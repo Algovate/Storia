@@ -15,6 +15,7 @@ import {
 import { buildVideoPrompt } from '@/lib/video/videoPromptBuilder';
 import { generateSoraPromptWithAI } from '@/lib/video/aiSoraPrompt';
 import { sanitizeGenerationText } from '@/lib/ai/generationSanitizer';
+import { getVideoModelCapabilities, snapDuration } from '@/lib/modelCapabilities';
 
 // =============================================================================
 // Types
@@ -273,6 +274,8 @@ export async function generateShotSpecFromPanel(
     panel: PanelInput,
     options: ShotSpecOptions = {}
 ): Promise<VideoShotSpec> {
+    const modelName = (options.model || panel.videoModel || 'volcengine-seedance') as VideoModelParameters['model'];
+    const modelCaps = getVideoModelCapabilities(modelName);
     // Get start image
     const startImage = panel.imageUrl;
     if (!startImage) {
@@ -284,10 +287,11 @@ export async function generateShotSpecFromPanel(
     const safeSceneDescription = (await sanitizeGenerationText(panel.sceneDescription)) || panel.sceneDescription;
 
     // Determine duration from panel settings or rhythm
-    const baseDuration = panel.videoDuration
+    const requestedDuration = panel.videoDuration
         ?? (panel.rhythmTag ? RHYTHM_DURATION_MAP[panel.rhythmTag] : undefined)
         ?? options.duration
         ?? 5;
+    const baseDuration = snapDuration(modelName, requestedDuration);
 
     // Infer motion if not skipping
     let motionInference: MotionInference;
@@ -306,7 +310,6 @@ export async function generateShotSpecFromPanel(
         || motionInference.cameraMotion;
 
     // Build parameters
-    const modelName = (options.model || panel.videoModel || 'volcengine-seedance') as VideoModelParameters['model'];
     const parameters: VideoModelParameters = {
         model: modelName,
         duration: baseDuration,
@@ -372,7 +375,7 @@ export async function generateShotSpecFromPanel(
     const spec = createDefaultVideoShotSpec(panel.id, startImage, finalPrompt, parameters);
 
     // Pass audio generation flag to vendor params
-    if (panel.enableModelAudio) {
+    if (panel.enableModelAudio && modelCaps.supportsAudio) {
         spec.vendorParams = {
             ...spec.vendorParams,
             style_preset: 'with_audio',
@@ -380,7 +383,7 @@ export async function generateShotSpecFromPanel(
     }
 
     // Add end image if provided (for keyframe constraint)
-    if (options.endImageUrl || panel.endImageUrl) {
+    if (modelCaps.supportsEndFrame && (options.endImageUrl || panel.endImageUrl)) {
         spec.inputs.endImage = options.endImageUrl || panel.endImageUrl || undefined;
     }
 
@@ -407,13 +410,9 @@ export async function generateShotSpecsForEpisode(
     for (let i = 0; i < panels.length; i++) {
         const panel = panels[i];
 
-        // For keyframe constraint, use next panel's image as end image
-        const nextPanel = panels[i + 1];
-        const endImageUrl = nextPanel?.imageUrl || undefined;
-
         const spec = await generateShotSpecFromPanel(panel, {
             ...options,
-            endImageUrl: options.endImageUrl || endImageUrl,
+            endImageUrl: options.endImageUrl,
         });
 
         specs.push(spec);

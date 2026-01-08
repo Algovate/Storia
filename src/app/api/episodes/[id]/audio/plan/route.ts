@@ -8,8 +8,8 @@ import type { SpeechTrack } from "@/types/episode";
 
 const requestSchema = z.object({
     panelId: z.string(),
-    narration: z.string().optional(),
-    dialogue: z.string().optional(),
+    narration: z.string().nullable().optional(),
+    dialogue: z.string().nullable().optional(),
 });
 
 const AI_TIMELINE_PLANNING_PROMPT = `You are an Audio Director for motion comics. Analyze the following panel content and plan an optimal speech timeline.
