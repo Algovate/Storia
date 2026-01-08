@@ -4,7 +4,7 @@ import type { PanelKeyframe } from "@/types/keyframes";
 import { getMaxDuration, supportsAudio, supportsCharacterReference } from "@/lib/video/modelCapabilities";
 
 // Sub-components
-import { DurationSlider } from "./DurationSlider";
+
 import { KeyframeSection } from "./KeyframeSection";
 import { CameraMotionPicker } from "./CameraMotionPicker";
 import { TransitionPicker } from "./TransitionPicker";
@@ -55,17 +55,7 @@ export function VideoTab({
 
     return (
         <div className="space-y-4">
-            <DurationSlider
-                duration={videoConfig?.duration || 5}
-                actualDuration={videoConfig?.actualDuration}
-                disabled={!!panel.durationLocked}
-                durationLocked={!!panel.durationLocked}
-                modelMaxDuration={showThreshold}
-                onDurationChange={(value) => onVideoConfigChange?.("duration", value)}
-                onDurationLockedChange={(checked) => onVideoConfigChange?.("durationLocked", checked)}
-            />
 
-            <Separator />
 
             <KeyframeSection
                 panel={panel}

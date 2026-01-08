@@ -8,12 +8,14 @@ import type { PanelKeyframe } from "@/types/keyframes";
 import { parseSoundDesignSpec } from "@/lib/audio/soundDesign";
 import { formatTime } from "@/lib/config/timeline";
 import { resolvePanelAudioUrl } from "@/lib/panels/audioUtils";
+import { getMaxDuration } from "@/lib/video/modelCapabilities";
 
 // Sub-components
 import { EditTab } from "./panel-detail/EditTab";
 import { InfoTab } from "./panel-detail/InfoTab";
 import { VideoTab } from "./panel-detail/VideoTab";
 import { SoundTab } from "./panel-detail/SoundTab";
+import { DurationSlider } from "./panel-detail/DurationSlider";
 
 import { Button } from "@/components/ui";
 
@@ -212,6 +214,20 @@ export function PanelDetailTabs({
                         </div>
                     </div>
                 )}
+
+                {/* Global Duration Slider */}
+                <div className="px-3 pb-2 pt-1">
+                    <DurationSlider
+                        duration={videoConfig?.duration || 5}
+                        actualDuration={videoConfig?.actualDuration}
+                        disabled={!!panel.durationLocked}
+                        durationLocked={!!panel.durationLocked}
+                        modelMaxDuration={getMaxDuration(videoModel) !== Infinity ? getMaxDuration(videoModel) : undefined}
+                        onDurationChange={(value) => onVideoConfigChange?.("duration", value)}
+                        onDurationLockedChange={(checked) => onVideoConfigChange?.("durationLocked", checked)}
+                    />
+                </div>
+
                 <div className="grid grid-cols-4 gap-0.5 px-2 pb-1">
                     {tabs.map((tab) => (
                         <button

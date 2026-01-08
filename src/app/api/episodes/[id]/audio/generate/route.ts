@@ -45,15 +45,30 @@ export async function POST(
 
         const originalTracks = spec.speechTracks;
         // Determine targets:
-        // Use forced IDs if provided, otherwise find pending/failed/missing-url tracks
+        // - If trackIds provided: only process those tracks (but still respect forceRegenerate within them)
+        // - If forceRegenerate: process all matching tracks regardless of status
+        // - Otherwise: only process tracks that need generation
         const targets = originalTracks.filter(t => {
+            // If specific track IDs are provided, track must be in that list
             if (trackIds && trackIds.length > 0) {
-                return trackIds.includes(t.id);
+                if (!trackIds.includes(t.id)) {
+                    return false;
+                }
+                // Track is in the list - respect forceRegenerate if set
+                if (forceRegenerate) {
+                    return true;
+                }
+                // Otherwise, only include if it needs generation
+                const needsGen = t.status === 'pending' || t.status === 'failed' || t.status === 'generating' || !t.audioUrl;
+                return needsGen;
+            }
+            // No specific IDs provided - check forceRegenerate or needsGen
+            if (forceRegenerate) {
+                return true;
             }
             // If no specific IDs, generate tracks that lack audio or are explicitly pending
             // Also re-generate 'generating' ones if they got stuck
             const needsGen = t.status === 'pending' || t.status === 'failed' || t.status === 'generating' || !t.audioUrl;
-            if (forceRegenerate) return true;
             return needsGen;
         });
 
