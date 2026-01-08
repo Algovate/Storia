@@ -172,6 +172,47 @@ export default function PanelsPage({ params }: PanelsPageProps) {
         setTaskLastUpdate,
     });
 
+    // Batch detail enhancement handler
+    // Batch detail enhancement handler (async task queue)
+    const handleBatchEnhanceDetails = useCallback(async () => {
+        const targetPanels = isBatchMode && selectedPanelIds.size > 0
+            ? panels.filter(p => selectedPanelIds.has(p.id))
+            : panels;
+
+        if (targetPanels.length === 0) {
+            toast.error("没有可增强的分镜");
+            return;
+        }
+
+        if (isBatchOperating) {
+            toast.warning("请等待当前批量操作完成");
+            return;
+        }
+
+        try {
+            const res = await fetch(`/api/episodes/${episodeId}/panels/batch-expand-action`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    panelIds: targetPanels.map(p => p.id)
+                }),
+            });
+
+            if (!res.ok) {
+                const data = await res.json().catch(() => ({}));
+                throw new Error(data.error || "提交任务失败");
+            }
+
+            const result = await res.json();
+            toast.success(`已提交 ${result.taskCount} 个细节增强任务到队列`);
+            setTaskLastUpdate(Date.now());
+        } catch (error) {
+            const message = error instanceof Error ? error.message : "提交任务失败";
+            toast.error(`批量增强失败: ${message}`);
+        }
+    }, [episodeId, isBatchMode, selectedPanelIds, panels, toast, setTaskLastUpdate, isBatchOperating]);
+
+
     // Derived state for UI
     const selectedVideoConfig = selectedPanel ? videoConfigs.get(selectedPanel.id) : undefined;
     const currentTotalDuration = getTotalDuration(
@@ -526,6 +567,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                         onExport={handleExport}
                         onVideoModelChange={handleVideoModelChange}
                         onImageModelChange={handleImageModelChange}
+                        onBatchEnhanceDetails={handleBatchEnhanceDetails}
                     />
 
                     {/* Main content area */}

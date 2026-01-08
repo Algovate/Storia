@@ -40,6 +40,7 @@ interface TopToolbarProps {
     // Model Changes
     onVideoModelChange: (model: string) => Promise<void>;
     onImageModelChange: (model: string) => Promise<void>;
+    onBatchEnhanceDetails: () => void;
 }
 
 export function TopToolbar({
@@ -69,6 +70,7 @@ export function TopToolbar({
     onExport,
     onVideoModelChange,
     onImageModelChange,
+    onBatchEnhanceDetails,
 }: TopToolbarProps) {
     const rejectedPanelsCount = panels.filter(p => p.status === "REJECTED").length;
     const hasRejectedPanels = rejectedPanelsCount > 0;
@@ -133,6 +135,7 @@ export function TopToolbar({
                         onRetryRejected={onRetryRejected}
                         onDeleteSelected={onDeleteSelected}
                         onExport={onExport}
+                        onBatchEnhanceDetails={onBatchEnhanceDetails}
                     />
                 </div>
             </div>

@@ -1,12 +1,11 @@
 import { useMemo, useRef, useState } from "react";
-import { Input, Button } from "@/components/ui";
-import { Wand2 } from "lucide-react";
+import { Input } from "@/components/ui";
 import type { Panel } from "@/types/episode";
 import type { PanelKeyframe } from "@/types/keyframes";
 import { FrameDisplay } from "./FrameDisplay";
 import { FrameUploadButton } from "./FrameUploadButton";
+import { KeyframeGenerator } from "./KeyframeGenerator";
 import { createKeyframeId, normalizePanelKeyframes, parsePanelKeyframes } from "@/lib/panels/keyframes";
-import { supportsEndFrame } from "@/lib/video/modelCapabilities";
 
 interface KeyframeSectionProps {
     panel: Panel;
@@ -40,7 +39,8 @@ export function KeyframeSection({
         () => normalizePanelKeyframes(parsePanelKeyframes(panel.keyframes), duration),
         [panel.keyframes, duration]
     );
-    const canGenerate = !!videoModel && supportsEndFrame(videoModel);
+
+
 
     const uploadImage = async (
         file: File,
@@ -211,23 +211,17 @@ export function KeyframeSection({
                                         onChange={(e) => handleUpdateTimeSec(frame.id, e.target.value)}
                                     />
                                 </div>
-                                {onGenerateKeyframe && canGenerate && (
+                                {onGenerateKeyframe && (
                                     <div className="col-span-2">
-                                        <Button
-                                            type="button"
-                                            variant="outline"
-                                            size="sm"
-                                            className="gap-1"
-                                            onClick={() => onGenerateKeyframe({
+                                        <KeyframeGenerator
+                                            onGenerate={() => onGenerateKeyframe({
                                                 timeRatio: frame.timeRatio,
                                                 timeSec: frame.timeSec,
                                                 keyframeId: frame.id,
                                             })}
-                                            disabled={isGeneratingKeyframe}
-                                        >
-                                            <Wand2 className="h-3 w-3" />
-                                            {isGeneratingKeyframe ? "生成中..." : "生成关键帧"}
-                                        </Button>
+                                            isGenerating={!!isGeneratingKeyframe}
+                                            videoModel={videoModel}
+                                        />
                                     </div>
                                 )}
                             </div>

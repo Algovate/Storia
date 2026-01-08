@@ -588,6 +588,7 @@ enum AsyncTaskType {
   CHARACTER_SNAPSHOT_BULK // Bulk character state snapshot creation
   SOUND_DESIGN_ANALYSIS   // Batch sound design analysis for panels
   ASSET_PROMOTE_BULK      // Batch promote episode assets to series templates
+  EXPAND_ACTION        // Expand panel action details with AI
   ASSET_SYNC_BULK         // Batch sync episode assets to/from series
 }
 

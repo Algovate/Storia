@@ -83,24 +83,18 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         let updatedCount = 0;
         const results: Array<{ taskId: string; status: string; error?: string }> = [];
         const now = Date.now();
-        const staleCutoffs = {
-            audio: new Date(now - 5 * 60 * 1000),
-            story: new Date(now - 10 * 60 * 1000),
-            image: new Date(now - 5 * 60 * 1000),
-            panel: new Date(now - 10 * 60 * 1000),
-            thumbnail: new Date(now - 5 * 60 * 1000),
-            export: new Date(now - 15 * 60 * 1000),
-            action: new Date(now - 5 * 60 * 1000),
-            sfx: new Date(now - 20 * 60 * 1000),
-            audioPlan: new Date(now - 5 * 60 * 1000),
-        };
 
+        // Helper for stale cutoffs
+        const getStaleCutoff = (minutes: number) => new Date(now - minutes * 60 * 1000);
+
+        // Helper to record results (hoisted for scope availability)
         const recordResult = (result?: { taskId: string; status: string; error?: string; updated?: boolean } | null) => {
             if (!result) return;
             updatedCount += result.updated ? 1 : 0;
             results.push(result);
         };
 
+        // Helper to process tasks (hoisted for scope availability)
         const processTasks = async <T>(
             tasks: T[],
             handler: (task: T) => Promise<{ taskId: string; status: string; error?: string; updated?: boolean } | null>
@@ -111,218 +105,243 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
             }
         };
 
-        // Find AI analysis tasks (internal async processing)
-        const analysisTasks = await prisma.asyncTask.findMany({
-            where: {
-                episodeId,
-                status: { in: ["PENDING", "RUNNING"] },
-                type: "AI_ANALYSIS",
-            },
-        });
-
-        const { handleAIAnalysisTask } = await import("@/lib/taskHandlers/aiAnalysis");
-        await processTasks(analysisTasks, handleAIAnalysisTask);
-
-        // Handle Story Generation Tasks (internal async processing)
-        const storyGenTasks = await prisma.asyncTask.findMany({
-            where: {
-                episodeId,
-                type: "STORY_GENERATION",
-                OR: [
-                    { status: "PENDING" },
-                    { status: "RUNNING", updatedAt: { lt: staleCutoffs.story } },
-                ],
-            },
-        });
-
-        const { handleStoryGenerationTask } = await import("@/lib/taskHandlers/story");
-        await processTasks(storyGenTasks, handleStoryGenerationTask);
-
-        // Handle Story Parsing Tasks (internal async processing)
-        const storyParseTasks = await prisma.asyncTask.findMany({
-            where: {
-                episodeId,
-                type: "STORY_PARSING",
-                OR: [
-                    { status: "PENDING" },
-                    { status: "RUNNING", updatedAt: { lt: staleCutoffs.story } },
-                ],
-            },
-        });
-
-        const { handleStoryParsingTask } = await import("@/lib/taskHandlers/story");
-        await processTasks(storyParseTasks, handleStoryParsingTask);
-
-        // Handle thumbnail generation tasks (internal async processing)
-        const thumbnailTasks = await prisma.asyncTask.findMany({
-            where: {
-                episodeId,
-                type: AsyncTaskType.THUMBNAIL_GENERATION,
-                OR: [
-                    { status: "PENDING" },
-                    { status: "RUNNING", updatedAt: { lt: staleCutoffs.thumbnail } },
-                ],
-            },
-            take: 2,
-        });
-
-        const { handleThumbnailTask } = await import("@/lib/taskHandlers/thumbnail");
-        await processTasks(thumbnailTasks, handleThumbnailTask);
-
-        // Handle export tasks (internal async processing)
-        const exportTasks = await prisma.asyncTask.findMany({
-            where: {
-                episodeId,
-                type: AsyncTaskType.EXPORT_GENERATION,
-                OR: [
-                    { status: "PENDING" },
-                    { status: "RUNNING", updatedAt: { lt: staleCutoffs.export } },
-                ],
-            },
-            take: 1,
-        });
-
-        const { handleExportTask } = await import("@/lib/taskHandlers/export");
-        await processTasks(exportTasks, handleExportTask);
-
-        // Handle action semantic tasks (internal async processing)
-        const actionTasks = await prisma.asyncTask.findMany({
-            where: {
-                episodeId,
-                type: AsyncTaskType.ACTION_SEMANTIC,
-                OR: [
-                    { status: "PENDING" },
-                    { status: "RUNNING", updatedAt: { lt: staleCutoffs.action } },
-                ],
-            },
-            take: 3,
-        });
-
-        const { handleActionSemanticTask } = await import("@/lib/taskHandlers/actionSemantic");
-        await processTasks(actionTasks, handleActionSemanticTask);
-
-        // Handle SFX library sync/clean tasks (internal async processing)
-        const sfxLibraryTasks = await prisma.asyncTask.findMany({
-            where: {
-                episodeId,
-                type: { in: [AsyncTaskType.SFX_SYNC, AsyncTaskType.SFX_CLEAN] },
-                OR: [
-                    { status: "PENDING" },
-                    { status: "RUNNING", updatedAt: { lt: staleCutoffs.sfx } },
-                ],
-            },
-            take: 1,
-        });
-
-        const { handleSfxSyncTask, handleSfxCleanTask } = await import("@/lib/taskHandlers/sfxLibrary");
-        for (const task of sfxLibraryTasks) {
-            if (task.type === AsyncTaskType.SFX_SYNC) {
-                await processTasks([task], handleSfxSyncTask);
-            } else {
-                await processTasks([task], handleSfxCleanTask);
-            }
+        // Task Configuration Registry
+        interface TaskConfig {
+            type: AsyncTaskType | AsyncTaskType[];
+            handlerPath?: string; // Optional if providing adapter
+            handlerName?: string; // Optional if providing adapter
+            staleCutoff?: Date;
+            take?: number;
+            orderBy?: any; // For queued tasks
+            adapter?: (task: any) => Promise<{ taskId: string; status: string; updated?: boolean; error?: string } | null>;
+            customHandler?: (tasks: any[]) => Promise<void>; // For special handling loops
         }
 
-        // Handle audio director apply tasks (internal async processing)
-        const audioPlanTasks = await prisma.asyncTask.findMany({
-            where: {
-                episodeId,
+        const taskConfigs: TaskConfig[] = [
+            // --- Internal Async Processing ---
+            {
+                type: "AI_ANALYSIS",
+                handlerPath: "@/lib/taskHandlers/aiAnalysis",
+                handlerName: "handleAIAnalysisTask",
+            },
+            {
+                type: "STORY_GENERATION",
+                handlerPath: "@/lib/taskHandlers/story",
+                handlerName: "handleStoryGenerationTask",
+                staleCutoff: getStaleCutoff(10),
+            },
+            {
+                type: "STORY_PARSING",
+                handlerPath: "@/lib/taskHandlers/story",
+                handlerName: "handleStoryParsingTask",
+                staleCutoff: getStaleCutoff(10),
+            },
+            {
+                type: AsyncTaskType.THUMBNAIL_GENERATION,
+                handlerPath: "@/lib/taskHandlers/thumbnail",
+                handlerName: "handleThumbnailTask",
+                staleCutoff: getStaleCutoff(5),
+                take: 2,
+            },
+            {
+                type: AsyncTaskType.EXPORT_GENERATION,
+                handlerPath: "@/lib/taskHandlers/export",
+                handlerName: "handleExportTask",
+                staleCutoff: getStaleCutoff(15),
+                take: 1,
+            },
+            {
+                type: AsyncTaskType.ACTION_SEMANTIC,
+                handlerPath: "@/lib/taskHandlers/actionSemantic",
+                handlerName: "handleActionSemanticTask",
+                staleCutoff: getStaleCutoff(5),
+                take: 3,
+            },
+            {
+                // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                type: "EXPAND_ACTION" as any,
+                staleCutoff: getStaleCutoff(5),
+                take: 3,
+                adapter: async (task: any) => {
+                    const { processExpandActionTask } = await import("@/lib/taskHandlers/expandActionQueue");
+                    try {
+                        await processExpandActionTask(task.id);
+                        return { taskId: task.id, status: "COMPLETED", updated: true, error: undefined };
+                    } catch (error) {
+                        const message = error instanceof Error ? error.message : "Expand action failed";
+                        return { taskId: task.id, status: "FAILED", updated: true, error: message };
+                    }
+                }
+            },
+            {
+                type: [AsyncTaskType.SFX_SYNC, AsyncTaskType.SFX_CLEAN],
+                staleCutoff: getStaleCutoff(20),
+                take: 1,
+                customHandler: async (tasks) => {
+                    const { handleSfxSyncTask, handleSfxCleanTask } = await import("@/lib/taskHandlers/sfxLibrary");
+                    for (const task of tasks) {
+                        if (task.type === AsyncTaskType.SFX_SYNC) {
+                            await processTasks([task], handleSfxSyncTask);
+                        } else {
+                            await processTasks([task], handleSfxCleanTask);
+                        }
+                    }
+                }
+            },
+            {
                 type: AsyncTaskType.AUDIO_DIRECTOR_APPLY,
-                OR: [
-                    { status: "PENDING" },
-                    { status: "RUNNING", updatedAt: { lt: staleCutoffs.audioPlan } },
-                ],
+                handlerPath: "@/lib/taskHandlers/audioDirectorApply",
+                handlerName: "handleAudioDirectorApplyTask",
+                staleCutoff: getStaleCutoff(5),
+                take: 2,
             },
-            take: 2,
-        });
-
-        const { handleAudioDirectorApplyTask } = await import("@/lib/taskHandlers/audioDirectorApply");
-        await processTasks(audioPlanTasks, handleAudioDirectorApplyTask);
-
-        // Handle series sync tasks (internal async processing)
-        const seriesSyncTasks = await prisma.asyncTask.findMany({
-            where: {
-                episodeId,
+            {
                 type: AsyncTaskType.SERIES_SYNC,
-                OR: [
-                    { status: "PENDING" },
-                    { status: "RUNNING", updatedAt: { lt: new Date(now - 10 * 60 * 1000) } },
-                ],
+                handlerPath: "@/lib/taskHandlers/seriesSync",
+                handlerName: "handleSeriesSyncTask",
+                staleCutoff: getStaleCutoff(10),
+                take: 1,
             },
-            take: 1, // Process one series sync at a time
-        });
-
-        const { handleSeriesSyncTask } = await import("@/lib/taskHandlers/seriesSync");
-        await processTasks(seriesSyncTasks, handleSeriesSyncTask);
-
-
-        // Handle character snapshot bulk tasks (internal async processing)
-        const snapshotTasks = await prisma.asyncTask.findMany({
-            where: {
-                episodeId,
+            {
                 type: AsyncTaskType.CHARACTER_SNAPSHOT_BULK,
-                OR: [
-                    { status: "PENDING" },
-                    { status: "RUNNING", updatedAt: { lt: new Date(now - 5 * 60 * 1000) } },
-                ],
+                handlerPath: "@/lib/taskHandlers/characterSnapshot",
+                handlerName: "handleCharacterSnapshotBulkTask",
+                staleCutoff: getStaleCutoff(5),
+                take: 2,
             },
-            take: 2, // Process up to 2 snapshot tasks concurrently
-        });
-
-        const { handleCharacterSnapshotBulkTask } = await import("@/lib/taskHandlers/characterSnapshot");
-        await processTasks(snapshotTasks, handleCharacterSnapshotBulkTask);
-
-
-        // Handle sound design analysis tasks (internal async processing)
-        const soundDesignTasks = await prisma.asyncTask.findMany({
-            where: {
-                episodeId,
+            {
                 type: AsyncTaskType.SOUND_DESIGN_ANALYSIS,
-                OR: [
-                    { status: "PENDING" },
-                    { status: "RUNNING", updatedAt: { lt: new Date(now - 10 * 60 * 1000) } },
-                ],
+                handlerPath: "@/lib/taskHandlers/soundDesignAnalysis",
+                handlerName: "handleSoundDesignAnalysisTask",
+                staleCutoff: getStaleCutoff(10),
+                take: 1,
             },
-            take: 1, // Process one sound design task at a time (can be CPU intensive)
-        });
-
-        const { handleSoundDesignAnalysisTask } = await import("@/lib/taskHandlers/soundDesignAnalysis");
-        await processTasks(soundDesignTasks, handleSoundDesignAnalysisTask);
-
-
-        // Handle asset promote bulk tasks (internal async processing)
-        const assetPromoteTasks = await prisma.asyncTask.findMany({
-            where: {
-                episodeId,
+            {
                 type: AsyncTaskType.ASSET_PROMOTE_BULK,
-                OR: [
-                    { status: "PENDING" },
-                    { status: "RUNNING", updatedAt: { lt: new Date(now - 5 * 60 * 1000) } },
-                ],
+                handlerPath: "@/lib/taskHandlers/assetPromote",
+                handlerName: "handleAssetPromoteBulkTask",
+                staleCutoff: getStaleCutoff(5),
+                take: 1,
             },
-            take: 1, // Process one promotion task at a time
-        });
-
-        const { handleAssetPromoteBulkTask } = await import("@/lib/taskHandlers/assetPromote");
-        await processTasks(assetPromoteTasks, handleAssetPromoteBulkTask);
-
-
-        // Handle asset sync bulk tasks (internal async processing)
-        const assetSyncTasks = await prisma.asyncTask.findMany({
-            where: {
-                episodeId,
+            {
                 type: AsyncTaskType.ASSET_SYNC_BULK,
-                OR: [
-                    { status: "PENDING" },
-                    { status: "RUNNING", updatedAt: { lt: new Date(now - 5 * 60 * 1000) } },
-                ],
+                handlerPath: "@/lib/taskHandlers/assetSync",
+                handlerName: "handleAssetSyncBulkTask",
+                staleCutoff: getStaleCutoff(5),
+                take: 1,
             },
-            take: 1, // Process one sync task at a time
-        });
 
-        const { handleAssetSyncBulkTask } = await import("@/lib/taskHandlers/assetSync");
-        await processTasks(assetSyncTasks, handleAssetSyncBulkTask);
+            // --- Internal Queue Processing (New additions to config) ---
+            {
+                type: AsyncTaskType.AUDIO_GENERATION,
+                handlerPath: "@/lib/taskHandlers", // Imported from index
+                handlerName: "handleAudioTaskExecution",
+                staleCutoff: getStaleCutoff(5),
+                take: 3,
+                orderBy: { createdAt: "asc" },
+                // Use custom adapter since handler is imported from index not specific file
+                adapter: async (task) => {
+                    const { handleAudioTaskExecution } = await import("@/lib/taskHandlers");
+                    return handleAudioTaskExecution(task);
+                }
+            },
+            {
+                type: AsyncTaskType.IMAGE_GENERATION,
+                handlerPath: "@/lib/taskHandlers/imageQueue",
+                handlerName: "handleQueuedImageTask",
+                staleCutoff: getStaleCutoff(5),
+                take: 1,
+            },
+            {
+                type: AsyncTaskType.PANEL_GENERATION,
+                handlerPath: "@/lib/taskHandlers/panelQueue",
+                handlerName: "handleQueuedPanelTask",
+                staleCutoff: getStaleCutoff(10),
+                take: 1,
+            }
+        ];
 
+        // Generic processor function
+        const processTaskType = async (config: TaskConfig) => {
+            // Build query
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            const where: any = {
+                episodeId,
+            };
+
+            // Handle single or multiple types
+            if (Array.isArray(config.type)) {
+                where.type = { in: config.type };
+            } else {
+                where.type = config.type;
+            }
+
+            // Handle panelId filter for queues (implicit rule: tasks with panelId are queued)
+            // But some above tasks don't need it. The original code for audio/panel had panelId checks.
+            // For now, let's stick to the original query logic:
+            // If it's a queued task (Audio, Image, Panel), originally it might check panelId {not: null}
+            // BUT, usually these tasks always have panelId. Let's keep it simple.
+
+            if (config.type === AsyncTaskType.AUDIO_GENERATION ||
+                config.type === AsyncTaskType.VIDEO_GENERATION ||
+                config.type === AsyncTaskType.PANEL_GENERATION) {
+                // Queued tasks typically imply panel association? 
+                // Actually original audio query had panelId: { not: null }.
+            }
+
+            if (config.staleCutoff) {
+                where.OR = [
+                    { status: "PENDING" },
+                    { status: "RUNNING", updatedAt: { lt: config.staleCutoff } },
+                ];
+            } else {
+                where.status = { in: ["PENDING", "RUNNING"] };
+            }
+
+            // Special queries for some types (mimicking original logic strictly)
+            if (config.type === AsyncTaskType.AUDIO_GENERATION) {
+                where.panelId = { not: null };
+            }
+
+            const tasks = await prisma.asyncTask.findMany({
+                where,
+                take: config.take,
+                orderBy: config.orderBy,
+            });
+
+            if (tasks.length === 0) return;
+
+            // Use custom handler if provided (for complex loops like SFX)
+            if (config.customHandler) {
+                await config.customHandler(tasks);
+                return;
+            }
+
+            // Use adapter if provided
+            if (config.adapter) {
+                await processTasks(tasks, config.adapter);
+                return;
+            }
+
+            // Fallback to dynamic import
+            if (config.handlerPath && config.handlerName) {
+                const handlerModule = await import(config.handlerPath);
+                // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                const handler = (handlerModule as any)[config.handlerName];
+                if (handler) {
+                    await processTasks(tasks, handler);
+                } else {
+                    console.error(`Handler ${config.handlerName} not found in ${config.handlerPath}`);
+                }
+            }
+        };
+
+        // Execute all configured task processors
+        for (const config of taskConfigs) {
+            await processTaskType(config);
+        }
+
+        // --- External Polling & Special Queue Logic (kept separate for now) ---
 
         // Find all running tasks that have external IDs (external API polling)
         const runningTasks = await prisma.asyncTask.findMany({
@@ -334,12 +353,11 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         });
 
         for (const task of runningTasks) {
-            // Handle Suno API tasks (BGM and SFX generation)
+            // Handle Suno API tasks
             if ((task.type === AsyncTaskType.BGM_GENERATION || task.type === AsyncTaskType.SFX_GENERATION) && task.externalId && task.model === "suno") {
                 recordResult(await handleSunoTaskPoll(task, episodeId));
                 continue;
             }
-
             // Handle video generation tasks
             if (task.type === AsyncTaskType.VIDEO_GENERATION && task.externalId && task.model) {
                 recordResult(await handleVideoTaskPoll(task, episodeId));
@@ -347,27 +365,21 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
             }
         }
 
-        // Handle queued video generation tasks (internal queue)
-        // Process up to 5 tasks concurrently to improve throughput
-        // This ensures batch operations start processing quickly
-        // Filter out tasks whose panel dependencies are not yet satisfied
+        // Handle queued video generation tasks (internal queue with special dependency check)
+        // Kept separate because of `canProcessVideoTask` check
         const { canProcessVideoTask } = await import("@/lib/taskHandlers/videoQueue");
-
-        // Find queued video tasks - include both PENDING and RUNNING tasks without externalId
-        // RUNNING without externalId means the task was started but API call failed or didn't return taskId
         const queuedVideoTasks = await prisma.asyncTask.findMany({
             where: {
                 episodeId,
                 type: AsyncTaskType.VIDEO_GENERATION,
-                status: { in: ["PENDING", "RUNNING"] }, // Also check RUNNING tasks without externalId
+                status: { in: ["PENDING", "RUNNING"] },
                 externalId: null,
                 panelId: { not: null },
             },
             orderBy: { createdAt: "asc" },
-            take: 10, // Fetch more since some may be filtered out
+            take: 10,
         });
 
-        // Filter tasks to only include those with satisfied dependencies
         const processableTasks = [];
         for (const task of queuedVideoTasks) {
             if (task.panelId) {
@@ -378,65 +390,11 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
                 }
             }
         }
-
         await processTasks(processableTasks, handleQueuedVideoTask);
 
-        // Handle queued audio generation tasks (internal queue)
-        const audioTasks = await prisma.asyncTask.findMany({
-            where: {
-                episodeId,
-                type: AsyncTaskType.AUDIO_GENERATION,
-                panelId: { not: null },
-                OR: [
-                    { status: "PENDING" },
-                    { status: "RUNNING", updatedAt: { lt: staleCutoffs.audio } },
-                ],
-            },
-            orderBy: { createdAt: "asc" },
-            take: 3,
-        });
-
-        await processTasks(audioTasks, handleAudioTaskExecution);
-
-        // Handle queued image generation tasks (e.g. scene references)
-        const imageTasks = await prisma.asyncTask.findMany({
-            where: {
-                episodeId,
-                type: AsyncTaskType.IMAGE_GENERATION,
-                OR: [
-                    { status: "PENDING" },
-                    { status: "RUNNING", updatedAt: { lt: staleCutoffs.image } },
-                ],
-            },
-            take: 1, // Process only 1 image task per tick to avoid timeouts
-        });
-
-        const { handleQueuedImageTask } = await import("@/lib/taskHandlers/imageQueue");
-        await processTasks(imageTasks, handleQueuedImageTask);
-
-        // Handle queued panel generation tasks
-        const panelTasks = await prisma.asyncTask.findMany({
-            where: {
-                episodeId,
-                type: AsyncTaskType.PANEL_GENERATION,
-                OR: [
-                    { status: "PENDING" },
-                    { status: "RUNNING", updatedAt: { lt: staleCutoffs.panel } },
-                ],
-            },
-            take: 1, // Process 1 panel at a time per tick
-        });
-
-        const { handleQueuedPanelTask } = await import("@/lib/taskHandlers/panelQueue");
-        await processTasks(panelTasks, handleQueuedPanelTask);
-
-        // Handle stuck VIDEO_STITCH tasks (internal processing, no external API)
-        // Check for tasks that have been running too long
-        // Use shorter timeout for VIDEO_STITCH (10 minutes) since it's CPU-intensive and shouldn't take that long
-        // Also check if progress hasn't changed for a while (stuck indicator)
-        const STITCH_TIMEOUT_MS = 10 * 60 * 1000; // 10 minutes
-        const PROGRESS_STUCK_MS = 5 * 60 * 1000; // 5 minutes without progress change
-
+        // Handle stuck VIDEO_STITCH tasks
+        const STITCH_TIMEOUT_MS = 10 * 60 * 1000;
+        const PROGRESS_STUCK_MS = 5 * 60 * 1000;
         const stuckStitchTasks = await prisma.asyncTask.findMany({
             where: {
                 episodeId,
@@ -448,39 +406,23 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         for (const task of stuckStitchTasks) {
             const taskAge = Date.now() - task.createdAt.getTime();
             const timeSinceUpdate = Date.now() - task.updatedAt.getTime();
-
-            // Check for timeout or stuck progress (progress hasn't changed for 5 minutes and is still low)
             const isTimeout = taskAge > STITCH_TIMEOUT_MS;
-            const isProgressStuck = timeSinceUpdate > PROGRESS_STUCK_MS &&
-                task.progress !== null &&
-                task.progress < 80; // Progress should reach 80% after stitching completes
+            const isProgressStuck = timeSinceUpdate > PROGRESS_STUCK_MS && task.progress !== null && task.progress < 80;
 
             if (isTimeout || isProgressStuck) {
                 const reason = isTimeout
                     ? `任务超时 (运行时间超过 ${STITCH_TIMEOUT_MS / 1000 / 60} 分钟)`
                     : `任务卡住 (进度 ${task.progress}% 超过 ${PROGRESS_STUCK_MS / 1000 / 60} 分钟未更新)`;
 
-                console.warn(`[TaskPoll] VIDEO_STITCH task ${task.id} failed: ${reason} (age: ${Math.round(taskAge / 1000 / 60)} min, progress: ${task.progress}%, last update: ${Math.round(timeSinceUpdate / 1000 / 60)} min ago)`);
+                console.warn(`[TaskPoll] VIDEO_STITCH task ${task.id} failed: ${reason}`);
 
                 try {
                     await prisma.asyncTask.update({
                         where: { id: task.id },
-                        data: {
-                            status: "FAILED",
-                            error: reason,
-                            progress: 100,
-                        },
+                        data: { status: "FAILED", error: reason, progress: 100 },
                     });
-
                     const { emitTaskComplete } = await import("@/lib/socket");
-                    emitTaskComplete({
-                        taskId: task.id,
-                        episodeId,
-                        panelId: null,
-                        status: "FAILED",
-                        error: reason,
-                    });
-
+                    emitTaskComplete({ taskId: task.id, episodeId, panelId: null, status: "FAILED", error: reason });
                     updatedCount++;
                     results.push({ taskId: task.id, status: "FAILED", error: reason });
                 } catch (updateError) {
@@ -490,7 +432,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         }
 
         return successResponse({
-            message: `Polled ${analysisTasks.length + runningTasks.length} tasks, processed ${queuedVideoTasks.length} video tasks, processed ${audioTasks.length} audio tasks, checked ${stuckStitchTasks.length} stitch tasks, updated ${updatedCount}`,
+            message: `Polled tasks. Updated ${updatedCount}`,
             updated: updatedCount,
             results,
         });

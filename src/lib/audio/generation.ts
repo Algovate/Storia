@@ -15,7 +15,7 @@ import {
     type SpeakerInfo
 } from '../tts/promptBuilder';
 import { getVoiceNameForCharacter } from '../voice/recommendation';
-import { isValidVoiceIdForAnyEngine } from '../voice/utils';
+import { isValidVoiceIdForAnyEngine, resolveGeminiVoiceId } from '../voice/utils';
 import { recommendNarrationVoiceConfig } from '../voice/narrationRecommendation';
 import { findCharacterFromDialogue } from './soundDesign';
 
@@ -179,7 +179,7 @@ export async function generateSpeechWithDuration(
     // -------------------------------------------------------------------------
 
     // Resolve voice ID (handle legacy or default) for Gemini
-    const selectedVoice = resolveVoiceId(voiceId);
+    const selectedVoice = resolveGeminiVoiceId(voiceId);
 
     // Get full VoiceConfig object
     const voiceConfig: VoiceConfig = typeof voiceConfigOrId === 'string'
@@ -299,24 +299,7 @@ export async function generateSpeech(
  * NOTE: This file uses Gemini TTS API, so only Gemini voices are valid.
  * Volcengine voices (starting with vc_ or containing _bigtts) will be mapped to default.
  */
-function resolveVoiceId(voiceId: string): string {
-    // Check legacy mappings first
-    const mapped = VOICE_MAPPING[voiceId] || voiceId;
 
-    // For Gemini TTS, we need a valid Gemini voice name
-    // Volcengine voices (vc_xxx, BVxxx, xxx_bigtts) should fallback to default
-    if (mapped.startsWith('vc_') || mapped.startsWith('BV') || mapped.includes('_bigtts')) {
-        return DEFAULT_VOICE;
-    }
-
-    // Validate it's a proper Gemini voice (case-insensitive check)
-    const geminiVoice = VOICES.find(v => v.id.toLowerCase() === mapped.toLowerCase());
-    if (geminiVoice) {
-        return geminiVoice.id;
-    }
-
-    return DEFAULT_VOICE;
-}
 
 /**
  * Build speaker list for multi-speaker dialogue
@@ -394,7 +377,7 @@ function buildSingleSpeakerConfig(
 function buildMultiSpeakerSpeechConfig(speakers: SpeakerInfo[]): MultiSpeakerSpeechConfig {
     return {
         multi_speaker_voice_config: speakers.map(speaker => {
-            const speakerVoiceId = resolveVoiceId(speaker.voiceConfig.voiceId);
+            const speakerVoiceId = resolveGeminiVoiceId(speaker.voiceConfig.voiceId);
             return {
                 speaker: speaker.name,
                 voiceConfig: {
@@ -513,10 +496,10 @@ export async function generatePanelSpeech(
         // For dialogue, find the character speaking
         // findCharacterFromDialogue expects Prisma CharacterWithReferenceImage type
         const foundCharacter = characters.length > 0
-            ? findCharacterFromDialogue(textToSpeak, characters as any)
+            ? findCharacterFromDialogue(textToSpeak, characters)
             : null;
 
-        characterForSpeech = foundCharacter ? (foundCharacter as unknown as Character) : undefined;
+        characterForSpeech = foundCharacter ? (foundCharacter as Character) : undefined;
 
         if (characterForSpeech) {
             // Use character's voice configuration

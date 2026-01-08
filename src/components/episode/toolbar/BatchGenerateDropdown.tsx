@@ -15,7 +15,7 @@ interface BatchGenerateDropdownProps {
     disabled: boolean;
     reason?: string;
     isLoading: boolean;
-    colorClass: string;
+    className?: string;
     onGenerate: (type: BatchGenType, mode: BatchGenMode) => void;
 }
 
@@ -27,7 +27,7 @@ export function BatchGenerateDropdown({
     disabled,
     reason,
     isLoading,
-    colorClass,
+    className,
     onGenerate,
 }: BatchGenerateDropdownProps) {
     return (
@@ -37,7 +37,7 @@ export function BatchGenerateDropdown({
                     disabled={disabled}
                     variant="ghost"
                     size="icon"
-                    className={cn("h-7 w-7 text-muted-foreground", colorClass)}
+                    className={cn("h-8 w-8 text-muted-foreground", className)}
                     title={reason || label}
                     aria-label={label}
                 >

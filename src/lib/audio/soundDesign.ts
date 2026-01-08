@@ -164,10 +164,10 @@ export function getEffectiveVoiceConfig(
 /**
  * Find character from dialogue text by speaker name
  */
-export function findCharacterFromDialogue(
+export function findCharacterFromDialogue<T extends { name: string }>(
     text: string,
-    characters: CharacterWithReferenceImage[]
-): CharacterWithReferenceImage | null {
+    characters: T[]
+): T | null {
     const match = text.match(/^([^:：]+)[:：]/);
     if (!match) return null;
 
