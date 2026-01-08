@@ -397,13 +397,92 @@ export async function expandPanelAction(
       }
     });
 
+
+
+    // Check for prompt blocking before processing candidates
+    if (response.promptFeedback?.blockReason) {
+      console.warn(`[expandPanelAction] Content blocked: ${response.promptFeedback.blockReason}`);
+      throw new Error(`Content blocked by safety filters (${response.promptFeedback.blockReason}). Please adjust the action description.`);
+    }
+
     const text = response.text || "";
     if (!text.trim()) {
-      throw new Error("Failed to expand action: Empty response");
+      console.error("[expandPanelAction] Empty response received. Full response:", JSON.stringify(response, null, 2));
+      const candidate = response.candidates?.[0];
+      console.error("[expandPanelAction] Candidate details:", JSON.stringify({
+        finishReason: candidate?.finishReason,
+        safetyRatings: candidate?.safetyRatings,
+        content: candidate?.content
+      }, null, 2));
+      throw new Error(`Failed to expand action: Empty response (Finish Reason: ${response.candidates?.[0]?.finishReason || 'Unknown'})`);
     }
 
     return text.trim();
   } catch (error) {
+    const err = error as Error;
+    // Retry logic for safety blocks or empty responses
+    if (err.message?.includes("blocked") || err.message?.includes("Empty response") || err.message?.includes("PROHIBITED_CONTENT")) {
+      console.warn("[expandPanelAction] Content issue detected. Attempting to sanitize and retry...");
+
+      try {
+        // Sanitize the input action
+        const sanitizedAction = await sanitizeContent(currentAction);
+        if (sanitizedAction === currentAction) {
+          console.log("[expandPanelAction] Sanitized text is identical to original.");
+        }
+
+        // Re-build prompt with sanitized content
+        const contextStr = context ? `
+            相关上下文：
+            - 场景环境：${context.setting || "未知"}
+            - 登场角色：${context.characters?.join(", ") || "未知"}
+            - 角色台词：${context.dialogue || "无"}
+            ` : "";
+
+        const retryPrompt = `你是一个专业的电影分镜师。请优化以下分镜描述，使其更具画面感和电影感。
+          
+            原描述：
+            ${sanitizedAction}
+            ${contextStr}
+          
+            要求：
+            1. 目标字数控制在 200 - 300 字之间。允许更详细的描述。
+            2. 如果原描述已经很详细，请重点润色辞藻和微调细节，而不是强行加长。
+            3. 增加对光影、色彩、氛围的描写。
+            4. 细化角色的微表情、肢体动作和互动细节。
+            5. 保持原意不变。
+            6. 直接输出优化后的段落，不要其他解释。`;
+
+        const retryContents = buildContentArray(retryPrompt);
+
+        const retryResponse = await genAI.models.generateContent({
+          model: getEffectiveModel("story_improvement", "text"),
+          contents: retryContents,
+          config: {
+            safetySettings: [
+              { category: HarmCategory.HARM_CATEGORY_HATE_SPEECH, threshold: HarmBlockThreshold.BLOCK_NONE },
+              { category: HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT, threshold: HarmBlockThreshold.BLOCK_NONE },
+              { category: HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT, threshold: HarmBlockThreshold.BLOCK_NONE },
+              { category: HarmCategory.HARM_CATEGORY_HARASSMENT, threshold: HarmBlockThreshold.BLOCK_NONE },
+            ],
+          }
+        });
+
+        const retryText = retryResponse.text || "";
+        if (!retryText.trim()) {
+          if (retryResponse.promptFeedback?.blockReason) {
+            throw new Error(`Retry failed: Content blocked (${retryResponse.promptFeedback.blockReason})`);
+          }
+          throw new Error("Retry failed: Empty response");
+        }
+        return retryText.trim();
+
+      } catch (retryError) {
+        console.error("[expandPanelAction] Retry failed:", retryError);
+        throw new Error(`Action expansion failed: Content may violate safety policies. (${(retryError as Error).message})`);
+      }
+    }
+
     console.error("[expandPanelAction] Error calling Gemini API:", error);
     throw error;
   }

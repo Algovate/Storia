@@ -4,10 +4,11 @@
  */
 
 import prisma from "@/lib/db";
-import { AsyncTaskStatus } from "@prisma/client";
+import { AsyncTaskStatus, AsyncTaskType } from "@prisma/client";
 import { expandPanelAction } from "@/lib/ai/storyEngine";
+import { emitTaskComplete } from "@/lib/socket";
 
-export async function processExpandActionTask(taskId: string): Promise<void> {
+export async function processExpandActionTask(taskId: string): Promise<string> {
     try {
         // 1. Fetch task with panel and scene context
         const task = await prisma.asyncTask.findUnique({
@@ -53,6 +54,8 @@ export async function processExpandActionTask(taskId: string): Promise<void> {
         // 4. Call AI to expand action
         const expandedAction = await expandPanelAction(task.panel.action, context);
 
+        const metadata = JSON.stringify({ action: expandedAction });
+
         // 5. Update panel with expanded action
         await prisma.panel.update({
             where: { id: task.panelId! },
@@ -61,14 +64,26 @@ export async function processExpandActionTask(taskId: string): Promise<void> {
 
 
 
-        // 6. Update task status to SUCCEEDED
+        // 6. Update task status to SUCCEEDED with metadata
         await prisma.asyncTask.update({
             where: { id: taskId },
             data: {
-                status: AsyncTaskStatus.SUCCEEDED, // Use enum
+                status: AsyncTaskStatus.SUCCEEDED,
                 progress: 100,
+                metadata,
             }
         });
+
+        // Emit socket event for real-time frontend update
+        await emitTaskComplete({
+            taskId,
+            episodeId: task.episodeId,
+            panelId: task.panelId,
+            status: AsyncTaskStatus.SUCCEEDED,
+            metadata,
+        });
+
+        return expandedAction;
 
     } catch (error) {
         console.error(`[expandActionQueue] Error processing task ${taskId}:`, error);
@@ -76,13 +91,33 @@ export async function processExpandActionTask(taskId: string): Promise<void> {
         // Update task status to FAILED
         const errorMessage = error instanceof Error ? error.message : "Unknown error";
 
+        // Re-fetch task to get episodeId for socket event if possible (optimize: use cached if available from step 1)
+        // But if error happened before step 1, we can't emit. 
+        // We'll trust that most errors happen after step 1.
+
         await prisma.asyncTask.update({
             where: { id: taskId },
             data: {
-                status: AsyncTaskStatus.FAILED, // Use enum
+                status: AsyncTaskStatus.FAILED,
                 error: errorMessage,
             }
         });
+
+        // Try to fetch episodeId if we didn't get it yet, or just skip emit if we can't
+        try {
+            const failedTask = await prisma.asyncTask.findUnique({ where: { id: taskId } });
+            if (failedTask) {
+                await emitTaskComplete({
+                    taskId,
+                    episodeId: failedTask.episodeId,
+                    panelId: failedTask.panelId,
+                    status: AsyncTaskStatus.FAILED,
+                    error: errorMessage,
+                });
+            }
+        } catch (ignored) {
+            // Ignore emit errors during error handling
+        }
 
         throw error;
     }
