@@ -29,8 +29,7 @@ export { parseAIBatchConfigs } from "@/lib/ai/videoConfigBuilder";
  * Call AI model to generate video configurations
  */
 export async function callVideoDirectorAI(prompt: string): Promise<string> {
-    const parts = buildContentArray(prompt);
-    const contents = [{ parts }];
+    const contents = [{ parts: buildContentArray(prompt) }];
 
     const response = await unifiedAI.models.generateContent({
         model: getEffectiveModel("video_director", "text"),

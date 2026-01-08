@@ -2,9 +2,7 @@ import { NextRequest } from "next/server";
 import prisma from "@/lib/db";
 import {
     handleApiError,
-    successResponse,
-    notFoundResponse,
-    getEpisodeId
+    notFoundResponse
 } from "@/lib/apiUtils";
 import { AsyncTaskType } from "@prisma/client";
 import { expandPanelAction } from "@/lib/ai/storyEngine";
@@ -15,8 +13,7 @@ export async function POST(
     { params }: { params: Promise<{ id: string; panelId: string }> }
 ) {
     try {
-        const { panelId } = await params;
-        const episodeId = await getEpisodeId(params); // Helper from apiUtils extracts id from params
+        const { id: episodeId, panelId } = await params;
 
         // 1. Verify Panel Exists
         const panel = await prisma.panel.findUnique({
