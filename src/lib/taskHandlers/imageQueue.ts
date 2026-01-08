@@ -3,6 +3,7 @@ import prisma from "@/lib/db";
 import { AsyncTask } from "@prisma/client";
 import { generateSceneImage, saveImageToFile, generateThumbnail, generateEndFrameImage } from "@/lib/gemini";
 import { loadImageAsBase64 } from "@/lib/panels/generation";
+import { createKeyframeId, normalizePanelKeyframes, parsePanelKeyframes, serializePanelKeyframes } from "@/lib/panels/keyframes";
 import { claimAsyncTask } from "@/lib/taskHandlers/taskClaim";
 import { getStyleContext } from "@/lib/style/composer";
 
@@ -94,7 +95,9 @@ async function processEndFrameTask(task: AsyncTask, metadata: ImageTaskMetadata)
         // New enhanced parameters
         enrichment,
         duration,
-        chainContext
+        keyframeId,
+        timeRatio,
+        timeSec
     } = metadata as unknown as {
         panelId: string;
         startFrameUrl: string;
@@ -103,6 +106,9 @@ async function processEndFrameTask(task: AsyncTask, metadata: ImageTaskMetadata)
         characterDescription?: string;
         aspectRatio?: string;
         imageGenModel?: string;
+        keyframeId?: string;
+        timeRatio?: number;
+        timeSec?: number;
         enrichment?: {
             reasoning?: string;
             staging?: {
@@ -117,11 +123,6 @@ async function processEndFrameTask(task: AsyncTask, metadata: ImageTaskMetadata)
             };
         };
         duration?: number;
-        chainContext?: {
-            isInChain: boolean;
-            progressRatio: number;
-            chainHeadAction?: string;
-        };
     };
 
     if (!panelId || !startFrameUrl) {
@@ -161,6 +162,8 @@ async function processEndFrameTask(task: AsyncTask, metadata: ImageTaskMetadata)
     if (!startFrameData) throw new Error("Failed to load start frame");
 
     // Generate with enhanced parameters
+    const rawRatio = typeof timeRatio === "number" ? timeRatio : 1;
+    const ratio = Math.min(1, Math.max(0, rawRatio));
     const result = await generateEndFrameImage(
         startFrameData,
         action || "",
@@ -175,7 +178,7 @@ async function processEndFrameTask(task: AsyncTask, metadata: ImageTaskMetadata)
         imageGenModel,
         enrichment,
         duration,
-        chainContext
+        { timeRatio: ratio, timeSec }
     );
 
     // Save
@@ -183,9 +186,35 @@ async function processEndFrameTask(task: AsyncTask, metadata: ImageTaskMetadata)
     const imageUrl = await saveImageToFile(result.imageData, filename);
 
     // Update Panel
+    const existingKeyframes = parsePanelKeyframes(panel.keyframes);
+    const nextKeyframeId = keyframeId || createKeyframeId();
+    const nextKeyframes = [...existingKeyframes];
+    const existingIndex = keyframeId
+        ? nextKeyframes.findIndex(frame => frame.id === keyframeId)
+        : nextKeyframes.findIndex(frame => Math.abs(frame.timeRatio - ratio) < 0.001);
+    const nextFrame = {
+        id: nextKeyframeId,
+        timeRatio: ratio,
+        timeSec,
+        imageUrl,
+    };
+    if (existingIndex >= 0) {
+        nextKeyframes[existingIndex] = { ...nextKeyframes[existingIndex], ...nextFrame };
+    } else {
+        nextKeyframes.push(nextFrame);
+    }
+    const normalizedKeyframes = normalizePanelKeyframes(nextKeyframes, duration);
+    const keyframesJson = serializePanelKeyframes(normalizedKeyframes);
+    const updateData: Record<string, unknown> = {
+        keyframes: keyframesJson,
+    };
+    if (ratio >= 0.999) {
+        updateData.endImageUrl = imageUrl;
+    }
+
     await prisma.panel.update({
         where: { id: panelId },
-        data: { endImageUrl: imageUrl }
+        data: updateData
     });
 
     // Update Task
@@ -202,12 +231,22 @@ async function processEndFrameTask(task: AsyncTask, metadata: ImageTaskMetadata)
 
     // Emit Socket Event
     try {
-        const { emitPanelUpdate } = await import("@/lib/socket");
+        const { emitPanelUpdate, emitTaskComplete } = await import("@/lib/socket");
         emitPanelUpdate({
             episodeId: task.episodeId,
             panelId: panelId,
             status: "APPROVED", // Or just update data
-            endImageUrl: imageUrl
+            endImageUrl: ratio >= 0.999 ? imageUrl : undefined,
+            keyframes: normalizedKeyframes,
+        });
+        emitTaskComplete({
+            taskId: task.id,
+            episodeId: task.episodeId,
+            panelId: panelId,
+            status: "SUCCEEDED",
+            progress: 100,
+            resultUrl: imageUrl,
+            metadata: endFrameMetadata,
         });
     } catch { /* ignore */ }
 

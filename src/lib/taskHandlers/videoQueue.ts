@@ -8,7 +8,7 @@ import { getVideoDuration } from "@/lib/video";
 import { VideoShotSpec } from "@/types/shotSpec";
 import { GenerationResult } from "@/lib/videoAdapters";
 import { parseBatchMetadata, updateBatchProgress } from "./batchUtils";
-import { getContinuationChainContext } from "@/lib/panels/chainCalculation";
+import { buildKeyframeSegments, parsePanelKeyframes } from "@/lib/panels/keyframes";
 import '@/lib/videoAdapters/localAdapter';
 import '@/lib/videoAdapters/volcengineAdapter';
 import '@/lib/videoAdapters/sora2Adapter';
@@ -34,42 +34,11 @@ type TaskMetadata = {
 
 /**
  * Check if a video generation task can be processed.
- * Returns false if the panel has transition effects but the next panel's image is not available.
+ * Always returns true now that cross-panel chain dependencies are removed.
  */
 export async function canProcessVideoTask(panelId: string): Promise<boolean> {
-    const panel = await prisma.panel.findUnique({
-        where: { id: panelId },
-        select: {
-            transitionType: true,
-            order: true,
-            episodeId: true,
-            endImageUrl: true
-        }
-    });
-
-    if (!panel) return false;
-
-    // If endImageUrl is already set, dependency is satisfied
-    if (panel.endImageUrl) return true;
-
-    // Check if transition effect requires the next panel's image
-    const isTransitionEnabled = ['fade', 'dissolve', 'wipe'].includes(panel.transitionType || 'cut');
-    if (!isTransitionEnabled) return true;
-
-    // Check if next panel has an image
-    const nextPanel = await prisma.panel.findFirst({
-        where: {
-            episodeId: panel.episodeId,
-            order: panel.order + 1
-        },
-        select: { imageUrl: true }
-    });
-
-    // If there's no next panel (this is the last one), can proceed
-    if (!nextPanel) return true;
-
-    // If next panel has an image, can proceed
-    return !!nextPanel.imageUrl;
+    // Cross-panel continuation chain removed - no dependencies to check
+    return true;
 }
 
 interface ExtendedPanel extends Panel {
@@ -82,11 +51,6 @@ function toPanelInput(panel: Panel, model: string, episodeConfig?: { enableModel
         ? soundSpec.enableModelAudio
         : (episodeConfig?.enableModelAudio ?? true);
 
-    // Compute chain context if allPanels is provided
-    const chainContext = allPanels && allPanels.length > 0
-        ? getContinuationChainContext(panel, allPanels)
-        : null;
-
     return {
         id: panel.id,
         action: panel.action || "",
@@ -96,10 +60,8 @@ function toPanelInput(panel: Panel, model: string, episodeConfig?: { enableModel
         imageUrl: panel.imageUrl || "",
         videoDuration: panel.targetVideoDuration || panel.videoDuration || 4,
         videoModel: model,
-        endImageUrl: panel.endImageUrl || null,
         enableModelAudio,
         visualEnrichment: (panel as ExtendedPanel).visualEnrichment ? JSON.parse((panel as ExtendedPanel).visualEnrichment!) : null,
-        chainContext,
     };
 }
 
@@ -281,34 +243,57 @@ export async function handleQueuedVideoTask(task: {
         };
         const isTransitionEnabled = ['fade', 'dissolve', 'wipe'].includes(panel.transitionType || 'cut');
 
-        const nextPanel = await prisma.panel.findFirst({
-            where: {
-                episodeId: panel.episodeId,
-                order: panel.order + 1,
-            },
-            select: { imageUrl: true },
-        });
-
-        const endImageUrl = capabilities.supportsKeyframeConstraint
-            ? (panelInput.endImageUrl || (isTransitionEnabled && nextPanel ? nextPanel.imageUrl : undefined))
-            : undefined;
-
-        const shotSpec = await generateShotSpecFromPanel(
-            panelInput,
-            {
-                model: selectedModel,
-                skipInference: metadata.skipInference,
-                endImageUrl: endImageUrl || undefined,
-            }
-        );
+        // Cross-panel chain removed - no longer use nextPanel as endImage
+        const endImageUrl = undefined;
 
         const duration = panelInput.videoDuration || 4;
         const maxDuration = capabilities.maxDuration;
 
         let chainMetadata = {};
-        let currentSegmentShotSpec = shotSpec;
+        let currentSegmentShotSpec;
 
-        if (duration > maxDuration && capabilities.supportsKeyframeConstraint) {
+        const keyframes = parsePanelKeyframes(panel.keyframes);
+        const keyframeSegments = capabilities.supportsKeyframeConstraint
+            ? buildKeyframeSegments(panelInput.imageUrl || null, keyframes, duration, endImageUrl ?? null)
+            : [];
+        const hasKeyframeSegments = keyframeSegments.length > 0;
+        const firstKeyframeSegment = hasKeyframeSegments ? keyframeSegments[0] : null;
+        const initialDuration = firstKeyframeSegment ? firstKeyframeSegment.durationSec : duration;
+        const initialEndImageUrl = firstKeyframeSegment?.endImageUrl || endImageUrl;
+
+        const initialPanelInput = {
+            ...panelInput,
+            imageUrl: firstKeyframeSegment?.startImageUrl || panelInput.imageUrl,
+            videoDuration: initialDuration,
+        };
+
+        const shotSpec = await generateShotSpecFromPanel(
+            initialPanelInput,
+            {
+                model: selectedModel,
+                skipInference: metadata.skipInference,
+                endImageUrl: initialEndImageUrl || undefined,
+            }
+        );
+
+        currentSegmentShotSpec = shotSpec;
+        if (currentSegmentShotSpec.parameters) {
+            currentSegmentShotSpec.parameters.duration = initialDuration;
+        }
+
+        if (keyframeSegments.length > 1) {
+            chainMetadata = {
+                isChain: true,
+                mode: "keyframes",
+                totalSegments: keyframeSegments.length,
+                currentSegment: 1,
+                segmentDuration: keyframeSegments[0].durationSec,
+                segmentDurations: keyframeSegments.map(segment => segment.durationSec),
+                targetDuration: duration,
+                segments: keyframeSegments,
+                segmentUrls: []
+            };
+        } else if (duration > maxDuration && capabilities.supportsKeyframeConstraint) {
             const totalSegments = Math.ceil(duration / maxDuration);
 
             if (currentSegmentShotSpec.parameters) {

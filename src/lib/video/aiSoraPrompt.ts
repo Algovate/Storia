@@ -28,15 +28,6 @@ export interface SoraPromptInput {
     duration?: number;
     /** JSON string or object with AI enriched details */
     enrichmentContext?: Record<string, unknown> | null;
-    /** Chain context for continuation chains */
-    chainContext?: {
-        isInChain: boolean;
-        isChainHead: boolean;
-        positionInChain: number;
-        chainLength: number;
-        progressRatio: number;
-        chainHeadAction?: string | null;
-    } | null;
 }
 
 export interface SoraPromptResult {
@@ -61,21 +52,6 @@ export async function generateSoraPromptWithAI(
     const enrichmentStr = input.enrichmentContext
         ? JSON.stringify(input.enrichmentContext, null, 2)
         : "None";
-
-    // Build chain context string for continuity
-    let chainContextStr = "Not part of a chain";
-    if (input.chainContext?.isInChain) {
-        const { isChainHead, positionInChain, chainLength, progressRatio, chainHeadAction } = input.chainContext;
-        if (isChainHead) {
-            chainContextStr = `Chain HEAD (1/${chainLength}): This is the BEGINNING of a continuous action. The motion should start smoothly and set up for continuation.`;
-        } else {
-            const phase = progressRatio < 0.3 ? 'EARLY' : progressRatio < 0.7 ? 'MIDDLE' : 'FINAL';
-            chainContextStr = `Chain member (${positionInChain + 1}/${chainLength}, ${phase} phase, ${Math.round(progressRatio * 100)}% progress): This shot CONTINUES from the previous. Motion should flow seamlessly.`;
-            if (chainHeadAction) {
-                chainContextStr += ` The overall action is: "${chainHeadAction}".`;
-            }
-        }
-    }
 
     const systemPrompt = `You are an expert video director specializing in AI video generation with Sora 2.
 
@@ -118,9 +94,6 @@ Pacing: ${input.rhythmTag || 'normal'}
 Duration: ${input.duration || 5} seconds
 Enriched Details (Use these if helpful):
 ${enrichmentStr}
-
-Chain Context (IMPORTANT for continuity):
-${chainContextStr}
 
 Generate a JSON response:
 {

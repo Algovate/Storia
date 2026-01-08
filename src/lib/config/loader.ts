@@ -75,6 +75,7 @@ export interface VolcengineImageConfig {
     api_url: string;
     default_model: string;
     min_pixels: number;
+    resolution_map?: Record<string, string>;
 }
 
 export interface SunoConfig {

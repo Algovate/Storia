@@ -26,6 +26,14 @@ volcengine:
     api_url: https://ark.cn-beijing.volces.com
     default_model: doubao-seedream-4-5-251128
     min_pixels: 3686400
+    # Resolution mappings (optimized within API constraints)
+    # Volcengine requires minimum 3,686,400 pixels per image
+    resolution_map:
+      "1:1": "1920x1920"    # 3,686,400 px (↓6% from 2048x2048)
+      "16:9": "2560x1440"   # 3,686,400 px (minimum compliant)
+      "9:16": "1440x2560"   # 3,686,400 px (minimum compliant)
+      "4:3": "2217x1663"    # 3,686,371 px (↓13% from 2560x1920)
+      "3:4": "1663x2217"    # 3,686,371 px (↓13% from 1920x2560)
 
 
 # ------------------------------------------------------------------------------

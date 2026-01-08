@@ -205,18 +205,28 @@ export class VolcengineProvider implements AIProvider {
     }
 
     private mapAspectRatioToSize(aspectRatio?: string): string {
+        const volcengineImageConfig = getServicesConfig().volcengine.image;
+        const resolutionMap = volcengineImageConfig.resolution_map || {};
+
+        // Use config-based mapping with fallback to old values
+        const configSize = resolutionMap[aspectRatio || "1:1"];
+        if (configSize) {
+            return configSize;
+        }
+
+        // Fallback for backward compatibility (shouldn't happen with proper config)
         switch (aspectRatio) {
             case "16:9":
-                return "2560x1440";
+                return "1024x576";
             case "9:16":
-                return "1440x2560";
+                return "576x1024";
             case "4:3":
-                return "2560x1920";
+                return "1024x768";
             case "3:4":
-                return "1920x2560";
+                return "768x1024";
             case "1:1":
             default:
-                return "2048x2048";
+                return "1024x1024";
         }
     }
 }

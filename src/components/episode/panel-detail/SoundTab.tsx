@@ -6,6 +6,7 @@ import type { Panel, SoundDesignSpec } from "@/types/episode";
 import { parseSoundDesignSpec, serializeSoundDesignSpec } from "@/lib/audio/soundDesign";
 import { SoundEffectEditor } from "../SoundEffectEditor";
 import { BGMPlanEditor } from "../BGMPlanEditor";
+import { NarrativeContentSection } from "./edit-tab/NarrativeContentSection";
 import { Button, Separator } from "@/components/ui";
 import { useSunoGeneration } from "@/hooks/useSunoGeneration";
 
@@ -68,6 +69,11 @@ export function SoundTab({
 
     return (
         <div className="space-y-3">
+            {/* Narrative Content: Dialogue & Narration */}
+            <NarrativeContentSection panel={panel} onPanelChange={onPanelChange} />
+
+            <Separator />
+
             {/* Sound Effects Section */}
             <div className="space-y-2.5">
                 <div className="flex items-center justify-between">

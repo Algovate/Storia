@@ -42,17 +42,6 @@ export async function POST(
         // 3. Shift panels with order >= newOrder
         await shiftPanelOrders(episodeId, validated.order);
 
-        // 3.5 If we have a source panel, we should force its transitionType to "cut".
-        // Rationale: The new panel starts with the source panel's end frame. 
-        // This means the transition is a perfect visual match (time continuity).
-        // Therefore, we shouldn't attempt to fade/dissolve FROM the source panel TO the new panel.
-        if (validated.sourcePanelId) {
-            await prisma.panel.update({
-                where: { id: validated.sourcePanelId },
-                data: { transitionType: "cut" }
-            });
-        }
-
         // 4. Create the new panel, copying attributes from source if available
         const panel = await prisma.panel.create({
             data: {
@@ -78,16 +67,8 @@ export async function POST(
                 // Copy sound design
                 soundDesignSpec: sourcePanel?.soundDesignSpec || null,
                 bgmMood: sourcePanel?.bgmMood || null,
-                previousPanelId: validated.sourcePanelId || null,
-                chainType: validated.sourcePanelId ? "CONTINUATION" : null,
             }
         });
-
-        // 5. Smart Dialogue Splitting (Post-Creation Adjustment)
-        if (sourcePanel && panel) {
-            const { splitDialogueForContinuation } = await import("@/lib/story/dialogueSplitter");
-            await splitDialogueForContinuation(sourcePanel, panel);
-        }
 
         await resequencePanelOrders(episodeId);
 

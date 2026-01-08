@@ -6,17 +6,15 @@ import { Button, Badge, ConfirmDialog } from "@/components/ui";
 import {
     Loader2, Music, Video, ChevronLeft, ChevronRight,
     LayoutGrid, Play, RotateCcw, XCircle,
-    Sparkles, Volume2, ImageIcon, Trash2, GripVertical, Link2, GitBranch, Link
+    Sparkles, Volume2, ImageIcon, Trash2, GripVertical, Link2, Link
 } from "lucide-react";
 import { useState, useRef } from "react";
 import type { Panel } from "@/types/episode";
 import { willTriggerChainGeneration, getChainGenerationTooltip } from "@/lib/video/modelCapabilities";
-import { isContinuationChain } from "@/lib/panels/chain";
 
 interface PanelPreviewCardProps {
     // Panel data
     panel: Panel | undefined;
-    previousPanel?: Panel | null;
     panelIndex: number;
     totalPanels: number;
     aspectRatio?: string;
@@ -49,7 +47,6 @@ interface PanelPreviewCardProps {
 
 export function PanelPreviewCard({
     panel,
-    previousPanel,
     panelIndex,
     totalPanels,
     aspectRatio,
@@ -81,10 +78,9 @@ export function PanelPreviewCard({
     const hasVideo = !!panel?.videoUrl;
     const displayImageUrl = previewImageUrl || panel?.imageUrl;
     const hasDisplayImage = !!displayImageUrl;
-    const isEndFramePreview = !!previewImageUrl;
+    const isKeyframePreview = !!previewImageUrl;
     const normalizedAspectRatio = aspectRatio?.includes(":") ? aspectRatio.replace(":", "/") : aspectRatio;
     const previewAspectRatio = normalizedAspectRatio || "16/9";
-    const isContinuation = panel ? isContinuationChain(panel, previousPanel || undefined) : false;
     const willSegmentChain = panel && selectedGenerationModel
         ? willTriggerChainGeneration(panel, selectedGenerationModel)
         : false;
@@ -173,13 +169,13 @@ export function PanelPreviewCard({
                                 sizes="(max-width: 768px) 100vw, 60vw"
                                 priority
                             />
-                            {isEndFramePreview && (
+                            {isKeyframePreview && (
                                 <div className="absolute bottom-2 left-2 z-10">
                                     <Badge
                                         variant="secondary"
                                         className="bg-black/80 text-white border-white/20 hover:bg-black/80 hover:text-white"
                                     >
-                                        预览：结束帧
+                                        预览：关键帧
                                     </Badge>
                                 </div>
                             )}
@@ -219,18 +215,6 @@ export function PanelPreviewCard({
                     >
                         #{panel.order + 1}
                     </Badge>
-
-                    {/* Extension Badge */}
-                    {isContinuation && panel.previousPanelId && (
-                        <Badge
-                            variant="secondary"
-                            className="bg-orange-600/80 text-white border-orange-400/30 hover:bg-orange-600/90 gap-1 px-1.5"
-                            title="延续分镜链"
-                        >
-                            <GitBranch className="h-3 w-3 rotate-90" />
-                            <span className="text-[10px]">延</span>
-                        </Badge>
-                    )}
 
                     {willSegmentChain && (
                         <Badge

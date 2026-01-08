@@ -1,0 +1,30 @@
+export interface PanelKeyframe {
+    id: string;
+    timeRatio: number; // 0-1 within panel duration
+    timeSec?: number;  // Optional absolute seconds in panel
+    imageUrl: string;
+    label?: string;
+    note?: string;
+}
+
+export interface EndFrameEnrichment {
+    /** Enhanced action description */
+    reasoning?: string;
+    /** Scene composition layers */
+    staging?: {
+        foreground?: string;
+        midground?: string;
+        background?: string;
+    };
+    /** Action semantic information */
+    actionSemantic?: {
+        intensity: string;
+        category: string;
+        phase: string;
+    };
+}
+
+export interface KeyframeGenerationContext {
+    timeRatio: number;
+    timeSec?: number;
+}

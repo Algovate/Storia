@@ -1,27 +1,23 @@
 import Image from "next/image";
-import { X, ArrowRight } from "lucide-react";
+import { X } from "lucide-react";
 
 interface FrameDisplayProps {
     imageUrl: string | null;
     alt: string;
     isLocked?: boolean;
-    isEndFrame?: boolean;
     onPreview?: (url: string | null) => void;
     onRemove?: () => void;
-    onInsert?: (url: string) => void;
 }
 
 /**
- * Display component for start or end frames with interactive controls
+ * Display component for start frames and keyframes with interactive controls
  */
 export function FrameDisplay({
     imageUrl,
     alt,
     isLocked = false,
-    isEndFrame = false,
     onPreview,
     onRemove,
-    onInsert,
 }: FrameDisplayProps) {
     if (!imageUrl) return null;
 
@@ -61,20 +57,6 @@ export function FrameDisplay({
                         <X className="h-3 w-3 text-white" />
                     </button>
 
-                    {/* Insert Panel Button (End Frame Only) */}
-                    {isEndFrame && onInsert && (
-                        <button
-                            onClick={(e) => {
-                                e.stopPropagation();
-                                onInsert(imageUrl);
-                            }}
-                            className="absolute bottom-1.5 right-1.5 p-1.5 bg-primary/90 hover:bg-primary rounded-md opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-1"
-                            title="Insert as new panel"
-                        >
-                            <ArrowRight className="h-3 w-3 text-primary-foreground" />
-                            <span className="text-[10px] text-primary-foreground font-medium">延续</span>
-                        </button>
-                    )}
                 </>
             )}
         </div>

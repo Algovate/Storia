@@ -58,6 +58,10 @@ async function prepareNextChainedSegment(
     // Optional scene context
     sceneContext?: {
         description?: string;
+    },
+    segmentOverride?: {
+        duration?: number;
+        endImageUrl?: string;
     }
 ) {
     // Local interface for extended panel properties not yet in types
@@ -87,14 +91,14 @@ async function prepareNextChainedSegment(
 
     // Determine End Frame (only for very last segment)
     const isNextLast = chain.currentSegment + 1 === chain.totalSegments;
-    const endImageUrl = isNextLast ? chain.finalEndImageUrl : undefined;
+    const endImageUrl = segmentOverride?.endImageUrl ?? (isNextLast ? chain.finalEndImageUrl : undefined);
 
     // Calculate correct duration for this segment
     // For last segment: use remaining duration to avoid overshooting
     // const nextSegmentNumber = chain.currentSegment + 1; // Unused
-    let segmentDuration = chain.segmentDuration;
+    let segmentDuration = segmentOverride?.duration ?? chain.segmentDuration;
 
-    if (isNextLast && chain.targetDuration) {
+    if (segmentOverride?.duration === undefined && isNextLast && chain.targetDuration) {
         // Remaining duration = total target - (already generated segments * segmentDuration)
         const alreadyGenerated = chain.currentSegment * chain.segmentDuration;
         const remaining = chain.targetDuration - alreadyGenerated;
@@ -256,6 +260,7 @@ async function finalizeChain(
         totalSegments: number;
         targetDuration?: number;
         segmentDuration: number;
+        segmentDurations?: number[];
     }
 ): Promise<{ status: string; resultUrl: string | null; error: string | null; updated: boolean }> {
     // === FINALIZE CHAIN ===
@@ -278,7 +283,10 @@ async function finalizeChain(
         try {
             const stitchedPath = path.join(process.cwd(), 'public', stitchedUrl.replace(/^\//, ''));
             const actualDuration = await getVideoDuration(stitchedPath);
-            const expectedDuration = chain.targetDuration || (chain.segmentDuration * chain.totalSegments);
+            const expectedDuration = chain.targetDuration
+                || (Array.isArray(chain.segmentDurations)
+                    ? chain.segmentDurations.reduce((sum, d) => sum + d, 0)
+                    : (chain.segmentDuration * chain.totalSegments));
 
             if (actualDuration && expectedDuration) {
                 const durationDiff = Math.abs(actualDuration - expectedDuration);
@@ -315,22 +323,38 @@ async function processNextChainSegment(
 ): Promise<{ status: string; resultUrl: string | null; error: string | null; updated: boolean }> {
     console.log(`[ChainProcessing] Task ${task.id}: More segments needed (${chain.currentSegment} < ${chain.totalSegments}), preparing next segment...`);
 
-    // 1. Extract Last Frame from current segment to use as start for next
-    const frameName = `frame_${task.id}_${chain.currentSegment}.png`;
-    console.log(`[ChainProcessing] Task ${task.id}: Extracting last frame from segment ${chain.currentSegment} for next segment...`);
-
+    const isKeyframeChain = chain.mode === "keyframes";
     let startImageUrl: string;
-    try {
-        startImageUrl = await extractFrame(currentResultUrl, 'last', frameName, 'temp_frames');
-        console.log(`[ChainProcessing] Task ${task.id}: Extracted frame: ${startImageUrl}`);
-    } catch (frameErr) {
-        const errorMsg = `Failed to extract frame: ${frameErr instanceof Error ? frameErr.message : String(frameErr)}`;
-        console.error(`[ChainProcessing] Task ${task.id}: ${errorMsg}`);
-        return { status: "FAILED", resultUrl: null, error: errorMsg, updated: true };
-    }
+    let endImageUrl: string | undefined;
+    let segmentDuration: number | undefined;
 
-    // Wait for file system / server to propagation (avoid 404)
-    await new Promise(resolve => setTimeout(resolve, CHAIN_FILE_SYNC_DELAY_MS));
+    if (isKeyframeChain) {
+        const nextSegment = chain.segments?.[chain.currentSegment];
+        if (!nextSegment) {
+            const errorMsg = `Missing keyframe segment for index ${chain.currentSegment}`;
+            console.error(`[ChainProcessing] Task ${task.id}: ${errorMsg}`);
+            return { status: "FAILED", resultUrl: null, error: errorMsg, updated: true };
+        }
+        startImageUrl = nextSegment.startImageUrl;
+        endImageUrl = nextSegment.endImageUrl;
+        segmentDuration = nextSegment.durationSec;
+    } else {
+        // 1. Extract Last Frame from current segment to use as start for next
+        const frameName = `frame_${task.id}_${chain.currentSegment}.png`;
+        console.log(`[ChainProcessing] Task ${task.id}: Extracting last frame from segment ${chain.currentSegment} for next segment...`);
+
+        try {
+            startImageUrl = await extractFrame(currentResultUrl, 'last', frameName, 'temp_frames');
+            console.log(`[ChainProcessing] Task ${task.id}: Extracted frame: ${startImageUrl}`);
+        } catch (frameErr) {
+            const errorMsg = `Failed to extract frame: ${frameErr instanceof Error ? frameErr.message : String(frameErr)}`;
+            console.error(`[ChainProcessing] Task ${task.id}: ${errorMsg}`);
+            return { status: "FAILED", resultUrl: null, error: errorMsg, updated: true };
+        }
+
+        // Wait for file system / server to propagation (avoid 404)
+        await new Promise(resolve => setTimeout(resolve, CHAIN_FILE_SYNC_DELAY_MS));
+    }
 
     // 2. Fetch Panel Data to build next spec
     if (!task.panelId) {
@@ -359,7 +383,11 @@ async function processNextChainSegment(
             startImageUrl,
             task.model || 'volcengine-seedance',
             // Pass Scene Context if available
-            panel.scene ? { description: panel.scene.description || undefined } : undefined
+            panel.scene ? { description: panel.scene.description || undefined } : undefined,
+            {
+                duration: segmentDuration,
+                endImageUrl,
+            }
         );
         console.log(`[ChainProcessing] Task ${task.id}: Generated shot spec for segment ${chain.currentSegment + 1}, duration: ${nextSpec.parameters?.duration}s`);
     } catch (specError) {
@@ -437,7 +465,8 @@ async function handleChainProcessing(
 
         const chain = metadata.chain;
 
-        console.log(`[ChainProcessing] Task ${task.id}: Processing segment ${chain.currentSegment}/${chain.totalSegments}, targetDuration: ${chain.targetDuration}s, segmentDuration: ${chain.segmentDuration}s`);
+        const modeLabel = chain.mode ? `mode=${chain.mode}` : "mode=duration";
+        console.log(`[ChainProcessing] Task ${task.id}: Processing segment ${chain.currentSegment}/${chain.totalSegments}, targetDuration: ${chain.targetDuration}s, segmentDuration: ${chain.segmentDuration}s (${modeLabel})`);
 
         if (!currentResultUrl) {
             const errorMsg = `No result URL provided for chain segment ${chain.currentSegment}`;

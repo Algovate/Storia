@@ -6,8 +6,8 @@ import type { Character, Episode, Panel } from "@/types/episode";
 import type { PanelAnalysisInput, CharacterForAnalysis, VideoDirectorConfig } from "./types";
 import { loadImageAsBase64, loadImageAsBase64ForPerception } from "@/lib/panels/generation";
 import { buildDefaultVideoConfig } from "@/lib/ai/videoConfigBuilder";
-import { getContinuationChainContext } from "@/lib/panels/chainCalculation";
 import { getAnalysisConfig } from "@/lib/config/server";
+import { parsePanelKeyframes } from "@/lib/panels/keyframes";
 
 /**
  * Infer MIME type from image URL extension
@@ -54,25 +54,10 @@ export async function loadPanelDataForAnalysis(
     const perceptionEnabled = overrideEnabled ?? perceptionConfig.enabled;
 
     const allPanels = episode.panels || [];
-    const chainPanels = allPanels.map(panel => ({
-        id: panel.id,
-        previousPanelId: panel.previousPanelId,
-        chainType: panel.chainType || null,
-        action: panel.action,
-        targetVideoDuration: panel.targetVideoDuration ?? null,
-        videoDuration: panel.videoDuration ?? null,
-        order: panel.order,
-    }));
-    const chainContextById = new Map<string, ReturnType<typeof getContinuationChainContext>>();
-    for (const panel of chainPanels) {
-        chainContextById.set(panel.id, getContinuationChainContext(panel, chainPanels));
-    }
-
     return Promise.all(panelsToProcess.map(async (p) => {
         const panelIndex = allPanels.findIndex(panel => panel.id === p.id);
         const prevPanel = panelIndex > 0 ? allPanels[panelIndex - 1] : null;
         const nextPanel = panelIndex < allPanels.length - 1 ? allPanels[panelIndex + 1] : null;
-        const chainContext = chainContextById.get(p.id) || null;
 
         // Find scene for this panel
         const scene = episode.story?.scenes?.find(s => s.id === p.sceneId) || episode.story?.scenes?.[0];
@@ -141,7 +126,7 @@ export async function loadPanelDataForAnalysis(
             imageUrl: p.imageUrl,
             imageData,
             imageMimeType,
-            endImageUrl: p.endImageUrl || null,
+            keyframes: parsePanelKeyframes(p.keyframes),
             characters,
             prevPanel: prevPanel ? {
                 action: prevPanel.action,
@@ -164,13 +149,8 @@ export async function loadPanelDataForAnalysis(
             soundDesignSpec: typeof p.soundDesignSpec === 'string'
                 ? p.soundDesignSpec
                 : (p.soundDesignSpec ? JSON.stringify(p.soundDesignSpec) : null),
-            // Extension and scene relationship fields
-            previousPanelId: p.previousPanelId,
-            chainType: p.chainType || null,
             isSceneStart: !prevPanel || prevPanel.sceneId !== p.sceneId,
             isSceneEnd: !nextPanel || nextPanel.sceneId !== p.sceneId,
-            isExtension: !!chainContext?.isInChain,
-            chainContext: chainContext || undefined,
         };
     }));
 }

@@ -4,7 +4,7 @@
 
 import type { SoundDesignSpec, VoiceConfig } from "@/types/episode";
 import type { PanelEnrichment } from "@/lib/ai/panelEnricher";
-import type { PanelChainType } from "@/types/episode";
+import type { PanelKeyframe } from "@/types/keyframes";
 
 /**
  * Video director configuration for a panel
@@ -77,7 +77,8 @@ export interface PanelAnalysisInput {
     imageUrl: string | null;
     imageData?: string | null; // Base64 encoded image data
     imageMimeType?: string | null;
-    endImageUrl?: string | null; // End frame image URL (for chain validation)
+    endImageUrl?: string | null; // End frame image URL (for keyframe constraint)
+    keyframes?: PanelKeyframe[]; // Keyframe sequence (time ratio + image)
     characters?: CharacterForAnalysis[]; // Characters for voice parameter recommendation
     prevPanel: {
         action: string;
@@ -98,13 +99,8 @@ export interface PanelAnalysisInput {
     } | null;
     durationLocked?: boolean | null;
     soundDesignSpec?: string | null; // Current sound design spec
-    // Extension and scene relationship fields
-    previousPanelId: string | null;  // Continuation relationship
-    chainType: PanelChainType | null;
     isSceneStart: boolean;           // Is first panel in scene
     isSceneEnd: boolean;             // Is last panel in scene
-    isExtension: boolean;            // Is in continuation chain
-    chainContext?: any;              // Full chain context (ContinuationChainContext)
 }
 
 /**

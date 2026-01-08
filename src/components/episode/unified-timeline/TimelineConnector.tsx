@@ -1,6 +1,5 @@
 import { Panel } from "@/types/episode";
-import { Link2, GitBranch, ArrowRight } from "lucide-react";
-import { isContinuationChain } from "@/lib/panels/chain";
+import { Link2, ArrowRight } from "lucide-react";
 
 interface TimelineConnectorProps {
     panel: Panel;

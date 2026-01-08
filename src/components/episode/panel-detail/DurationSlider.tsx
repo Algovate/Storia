@@ -5,8 +5,6 @@ import { cn } from "@/lib/utils";
 interface DurationSliderProps {
     duration: number;
     actualDuration?: number;
-    useEndFrame?: boolean;
-    hasEndFrame?: boolean;
     disabled?: boolean;
     durationLocked?: boolean;
     modelMaxDuration?: number;
@@ -17,16 +15,13 @@ interface DurationSliderProps {
 export function DurationSlider({
     duration,
     actualDuration,
-    useEndFrame,
-    hasEndFrame,
     disabled,
     durationLocked,
     modelMaxDuration,
     onDurationChange,
     onDurationLockedChange,
 }: DurationSliderProps) {
-    const showHint = duration >= 30 || useEndFrame;
-    const isAiRecommended = useEndFrame;
+    const showHint = duration >= 30;
     const sliderMax = 120;
 
     // Calculate threshold position percentage
@@ -116,15 +111,11 @@ export function DurationSlider({
             </div>
             {/* Long-shot hint */}
             {showHint && (
-                <div className={`flex items-start gap-2 p-2 rounded-md border ${isAiRecommended ? 'bg-amber-50 dark:bg-amber-950/30 border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300' : 'bg-blue-50 dark:bg-blue-950/30 border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300'}`}>
+                <div className="flex items-start gap-2 p-2 rounded-md border bg-blue-50 dark:bg-blue-950/30 border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300">
                     <VideoIcon className="h-4 w-4 shrink-0 mt-0.5" />
                     <div className="text-xs">
-                        <p className="font-medium">
-                            {isAiRecommended ? '🎯 AI 建议使用结束帧' : '长分镜模式'}
-                        </p>
-                        <p className="opacity-80">
-                            {isAiRecommended && !hasEndFrame ? '请生成结束帧以获得最佳视频效果。' : '建议设置结束帧以增强视频连贯性。'}
-                        </p>
+                        <p className="font-medium">长分镜模式</p>
+                        <p className="opacity-80">建议设置关键帧以增强视频连贯性。</p>
                     </div>
                 </div>
             )}

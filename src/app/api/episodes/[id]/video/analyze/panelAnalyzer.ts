@@ -8,7 +8,6 @@ import type { Character } from "@/types/episode";
 import type { PanelAnalysisInput, PanelAnalysisResult } from "./types";
 import { getAnalysisConfig } from "@/lib/config/server";
 import { enrichPanel } from "@/lib/ai/panelEnricher";
-import { getContinuationChainContext } from "@/lib/panels/chainUtils";
 
 function hasCompleteVoiceConfig(rawVoiceConfig: string | null | undefined): boolean {
     if (!rawVoiceConfig) return false;
@@ -93,7 +92,6 @@ export async function analyzePanel(
             cameraType: panel.cameraType,
             cameraAngle: panel.cameraAngle,
             rhythmTag: panel.rhythmTag,
-            chainContext: panel.chainContext,
         }).catch(err => {
             console.error(`Panel enrichment failed for panel ${panel.id}:`, err);
             return null;
@@ -168,27 +166,5 @@ export async function analyzePanelBatch(
     const analysisConfig = getAnalysisConfig().ai_analysis;
     const concurrency = Math.max(1, Math.floor(analysisConfig.concurrency || 4));
 
-    // Chain context should be computed with the full episode panel list in configMapper.
-    // Fallback: compute from this batch if missing.
-    const needsChainContext = panels.some(panel => !panel.chainContext);
-    let panelsWithContext = panels;
-
-    if (needsChainContext) {
-        const chainPanels = panels.map(panel => ({
-            id: panel.id,
-            previousPanelId: panel.previousPanelId,
-            chainType: panel.chainType,
-            action: panel.action,
-            targetVideoDuration: panel.currentConfig?.duration || 5,
-            order: panel.order,
-        }));
-
-        const chainContexts = chainPanels.map(panel => getContinuationChainContext(panel, chainPanels));
-        panelsWithContext = panels.map((panel, index) => ({
-            ...panel,
-            chainContext: panel.chainContext || chainContexts[index],
-        }));
-    }
-
-    return mapWithConcurrency(panelsWithContext, concurrency, (panel) => analyzePanel(panel, scope, episodeId));
+    return mapWithConcurrency(panels, concurrency, (panel) => analyzePanel(panel, scope, episodeId));
 }

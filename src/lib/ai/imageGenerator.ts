@@ -6,7 +6,7 @@ import {
 import { getEffectiveModel } from "@/lib/config/server";
 import { DEFAULT_IMAGE_MODEL } from "@/lib/constants";
 import { composeStylePrompt, type StyleContext } from "@/lib/style/composer";
-import type { EndFrameEnrichment, EndFrameChainContext } from "@/types/chain";
+import type { EndFrameEnrichment, KeyframeGenerationContext } from "@/types/keyframes";
 import { unifiedAI } from "./unifiedClient";
 import { ImageUsageContext } from "@/lib/ai/providers/types";
 
@@ -428,7 +428,7 @@ export async function generateEndFrameImage(
     imageGenModel?: string,
     enrichment?: EndFrameEnrichment,
     duration?: number,
-    chainContext?: EndFrameChainContext
+    keyframeContext?: KeyframeGenerationContext
 ): Promise<ImageGenerationResult> {
     const motionPromptMap: Record<string, string> = {
         "zoom_in": "The camera executes a zoom in. The subject should appear noticeably closer/larger.",
@@ -462,18 +462,15 @@ export async function generateEndFrameImage(
         semanticHint = `\nAction Semantics: ${category} action at ${intensity} intensity, currently in ${phase} phase.`;
     }
 
-    let chainPhaseHint = "";
-    if (chainContext?.isInChain && chainContext.progressRatio !== undefined) {
-        const ratio = chainContext.progressRatio;
+    let keyframePhaseHint = "";
+    if (keyframeContext && typeof keyframeContext.timeRatio === "number") {
+        const ratio = keyframeContext.timeRatio;
         if (ratio < 0.3) {
-            chainPhaseHint = "\nChain Position: EARLY - Show the beginning/buildup of the motion sequence.";
+            keyframePhaseHint = "\nKeyframe Position: EARLY - Show the beginning/buildup of the motion sequence.";
         } else if (ratio < 0.7) {
-            chainPhaseHint = "\nChain Position: MIDDLE - Show peak intensity/action climax.";
+            keyframePhaseHint = "\nKeyframe Position: MIDDLE - Show peak intensity/action climax.";
         } else {
-            chainPhaseHint = "\nChain Position: LATE - Show completion/resolution of the action.";
-        }
-        if (chainContext.chainHeadAction) {
-            chainPhaseHint += `\nOverall Action: ${chainContext.chainHeadAction}`;
+            keyframePhaseHint = "\nKeyframe Position: LATE - Show completion/resolution of the action.";
         }
     }
 
@@ -500,7 +497,7 @@ Reference: Start Frame (provided image)
 Action Context: ${actionDescription}
 Camera Movement: ${motionHint}
 Change Intensity: ${changeIntensity.toUpperCase()}
-${semanticHint}${chainPhaseHint}${stagingHint}
+${semanticHint}${keyframePhaseHint}${stagingHint}
 
 Character: ${characterDescription}
 

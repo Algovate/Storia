@@ -1,6 +1,6 @@
 import { Separator } from "@/components/ui";
 import type { Panel, Character } from "@/types/episode";
-import type { ContinuationChainContext } from "@/types/chain";
+import type { PanelKeyframe } from "@/types/keyframes";
 import { getMaxDuration, supportsAudio, supportsCharacterReference } from "@/lib/video/modelCapabilities";
 
 // Sub-components
@@ -8,7 +8,6 @@ import { DurationSlider } from "./DurationSlider";
 import { KeyframeSection } from "./KeyframeSection";
 import { CameraMotionPicker } from "./CameraMotionPicker";
 import { TransitionPicker } from "./TransitionPicker";
-import { ChainIndicator } from "./ChainIndicator";
 import { CharacterPicker } from "./CharacterPicker";
 import { ModelAudioToggle } from "./ModelAudioToggle";
 
@@ -26,7 +25,6 @@ interface VideoConfig {
 
 interface VideoTabProps {
     panel: Panel;
-    previousPanel?: Panel | null;
     videoConfig?: VideoConfig;
     videoModel?: string | null;
     characters?: Character[];
@@ -34,45 +32,32 @@ interface VideoTabProps {
     onSmartVideoAdjust?: (scope?: "all" | "video" | "audio") => Promise<void>;
     isAnalyzingVideo?: boolean;
     onStartFrameChange?: (url: string | null) => void;
-    onEndFrameChange?: (url: string | null) => void;
-    endFrameUrl?: string | null;
-    useEndFrame?: boolean;
-    onGenerateEndFrame?: () => void;
-    isGeneratingEndFrame?: boolean;
-    onInsertPanel?: (imageUrl: string) => void;
+    onKeyframesChange?: (frames: PanelKeyframe[]) => void;
+    onGenerateKeyframe?: (options: { timeRatio: number; timeSec?: number; keyframeId?: string }) => void;
+    isGeneratingKeyframe?: boolean;
     onPreviewImageChange?: (url: string | null) => void;
-    chainContext?: ContinuationChainContext | null;
 }
 
 export function VideoTab({
     panel,
-    previousPanel,
     videoConfig,
     videoModel,
     characters = [],
     onVideoConfigChange,
     onStartFrameChange,
-    onEndFrameChange,
-    endFrameUrl,
-    useEndFrame,
-    onGenerateEndFrame,
-    isGeneratingEndFrame,
-    onInsertPanel,
+    onKeyframesChange,
+    onGenerateKeyframe,
+    isGeneratingKeyframe,
     onPreviewImageChange,
-    chainContext,
 }: VideoTabProps) {
     const modelMaxDuration = getMaxDuration(videoModel);
     const showThreshold = modelMaxDuration !== Infinity ? modelMaxDuration : undefined;
 
     return (
         <div className="space-y-4">
-            {chainContext?.isInChain && <ChainIndicator chainContext={chainContext} />}
-
             <DurationSlider
                 duration={videoConfig?.duration || 5}
                 actualDuration={videoConfig?.actualDuration}
-                useEndFrame={useEndFrame}
-                hasEndFrame={!!endFrameUrl}
                 disabled={!!panel.durationLocked}
                 durationLocked={!!panel.durationLocked}
                 modelMaxDuration={showThreshold}
@@ -84,16 +69,12 @@ export function VideoTab({
 
             <KeyframeSection
                 panel={panel}
-                previousPanel={previousPanel}
-                endFrameUrl={endFrameUrl}
                 videoModel={videoModel}
                 onStartFrameChange={onStartFrameChange}
-                onEndFrameChange={onEndFrameChange}
-                onGenerateEndFrame={onGenerateEndFrame}
-                isGeneratingEndFrame={isGeneratingEndFrame}
-                onInsertPanel={onInsertPanel}
+                onKeyframesChange={onKeyframesChange}
+                onGenerateKeyframe={onGenerateKeyframe}
+                isGeneratingKeyframe={isGeneratingKeyframe}
                 onPreviewImageChange={onPreviewImageChange}
-                chainContext={chainContext}
             />
 
             <Separator />
@@ -133,5 +114,3 @@ export function VideoTab({
         </div>
     );
 }
-
-

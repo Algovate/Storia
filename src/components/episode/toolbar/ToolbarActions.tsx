@@ -2,7 +2,7 @@
 import { Button, Separator, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui";
 import { BatchGenerateDropdown } from "./BatchGenerateDropdown";
 import {
-    Loader2, Wand2, Image as ImageIcon, ImagePlus,
+    Loader2, Wand2, Image as ImageIcon,
     Video, RotateCcw, Check,
     CheckSquare, Square, Trash2 as TrashIcon,
     Volume2, Mic, Download, ChevronDown, ClipboardList,
@@ -34,7 +34,7 @@ export interface ToolbarActionsProps {
     // Handlers
     onToggleBatchMode: () => void;
     onSelectAll: () => void;
-    handleBatchGenerate: (type: 'image' | 'audio' | 'video' | 'sfx' | 'endframe', mode: 'fill' | 'force') => void;
+    handleBatchGenerate: (type: 'image' | 'audio' | 'video' | 'sfx', mode: 'fill' | 'force') => void;
     onSmartVideoAdjust: (scope?: "all" | "video" | "audio") => void;
     perceptionCompressionEnabled: boolean;
     onPerceptionCompressionChange: (enabled: boolean) => void;
@@ -172,18 +172,6 @@ export function ToolbarActions({
                             reason={buttonStates.generate.reason}
                             isLoading={isGenerating}
                             colorClass="hover:text-emerald-600 hover:bg-emerald-50"
-                            onGenerate={handleBatchGenerate}
-                        />
-                        {/* End Frame */}
-                        <BatchGenerateDropdown
-                            type="endframe"
-                            icon={ImagePlus}
-                            label="批量生成结束帧"
-                            fillLabel="生成缺失结束帧"
-                            disabled={buttonStates.batch.disabled}
-                            reason={buttonStates.batch.reason}
-                            isLoading={isBatchOperating && batchProgress.type === "结束帧"}
-                            colorClass="hover:text-teal-600 hover:bg-teal-50"
                             onGenerate={handleBatchGenerate}
                         />
                         {/* Audio */}

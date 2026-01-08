@@ -143,15 +143,6 @@ export interface VideoPromptConfig {
     additionalPrompts?: string[];
     /** Negative prompts to avoid */
     negativePrompts?: string[];
-    /** Chain context for continuation chains */
-    chainContext?: {
-        isInChain: boolean;
-        isChainHead: boolean;
-        positionInChain: number;
-        chainLength: number;
-        progressRatio: number;
-        chainHeadAction?: string | null;
-    } | null;
 }
 
 /**
@@ -205,23 +196,7 @@ export function buildVideoPrompt(config: VideoPromptConfig): string {
         }
     }
 
-    // 7. Chain context for continuity
-    if (config.chainContext?.isInChain) {
-        const { isChainHead, progressRatio, chainHeadAction } = config.chainContext;
-        if (isChainHead) {
-            parts.push('initiating continuous motion');
-        } else {
-            const phase = progressRatio < 0.3 ? 'continuing'
-                : progressRatio < 0.7 ? 'progressing'
-                    : 'completing';
-            parts.push(`${phase} motion flow`);
-            if (chainHeadAction) {
-                parts.push(`maintaining ${chainHeadAction}`);
-            }
-        }
-    }
-
-    // 8. Additional positive prompts
+    // 7. Additional positive prompts
     if (config.additionalPrompts?.length) {
         parts.push(...config.additionalPrompts.filter(p => p.trim()));
     }

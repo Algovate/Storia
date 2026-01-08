@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef, useCallback, useMemo, use } from "react";
+import { useState, useEffect, useRef, useCallback, use } from "react";
 import Link from "next/link";
 import { Button, useToast } from "@/components/ui";
 
@@ -28,7 +28,6 @@ import {
 import { useVideoConfig } from "@/hooks/panels/useVideoConfig";
 import { PanelPreviewCard } from "@/components/episode/panels";
 import { calculatePanelStatistics } from "@/lib/panels/utils";
-import { getContinuationChainContext } from "@/lib/panels/chainCalculation";
 
 
 interface PanelsPageProps {
@@ -57,10 +56,6 @@ export default function PanelsPage({ params }: PanelsPageProps) {
 
     // Derived state
     const selectedPanel = panels[selectedPanelIndex];
-    const panelById = useMemo(() => new Map(panels.map(panel => [panel.id, panel])), [panels]);
-    const selectedPreviousPanel = selectedPanel?.previousPanelId
-        ? panelById.get(selectedPanel.previousPanelId) ?? null
-        : null;
 
     // Hooks
     const {
@@ -71,7 +66,6 @@ export default function PanelsPage({ params }: PanelsPageProps) {
         handleSavePanel,
         handleDeletePanel,
         handleReorderPanels,
-        handleInsertPanelFromImage,
     } = usePanelEditor({
         episodeId,
         panels,
@@ -112,7 +106,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
         videoConfigs,
         generatingVideoPanel,
         isAnalyzingVideo,
-        isGeneratingEndFrame,
+        isGeneratingKeyframe,
         showVideoConfigDialog,
         setShowVideoConfigDialog,
         videoConfigsResult,
@@ -123,8 +117,9 @@ export default function PanelsPage({ params }: PanelsPageProps) {
         setPerceptionCompressionEnabled,
         initializeConfigs,
         handleGenerateVideo,
-        handleGenerateEndFrame,
+        handleGenerateKeyframe,
         handleStartFrameChange,
+        handleKeyframesChange,
         handleVideoConfigChange,
         handleSmartVideoAdjust,
         handleApplyVideoConfigs,
@@ -312,6 +307,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                     ...panel,
                     status: payload.status as Panel["status"],
                     imageUrl: payload.imageUrl ?? panel.imageUrl,
+                    keyframes: payload.keyframes ?? panel.keyframes,
                     audioUrl: payload.audioUrl ?? panel.audioUrl,
                     videoUrl: payload.videoUrl ?? panel.videoUrl,
                     errorMessage: payload.errorMessage ?? panel.errorMessage,
@@ -560,7 +556,6 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                 <div className="flex-1 relative flex items-center justify-center p-0 overflow-hidden min-h-0">
                                     <PanelPreviewCard
                                         panel={selectedPanel}
-                                        previousPanel={selectedPreviousPanel}
                                         panelIndex={selectedPanelIndex}
                                         totalPanels={panels.length}
                                         aspectRatio={episode?.aspectRatio}
@@ -635,7 +630,6 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                     {selectedPanel && (
                                         <PanelDetailTabs
                                             panel={selectedPanel}
-                                            previousPanel={selectedPreviousPanel}
                                             videoModel={episode?.videoModel}
                                             characters={episode?.characters || []}
                                             onPanelChange={handlePanelChange}
@@ -647,20 +641,16 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                             videoConfig={selectedVideoConfig}
                                             onVideoConfigChange={handleVideoConfigChange}
                                             onSmartVideoAdjust={handleSmartVideoAdjust}
-                                            onGenerateEndFrame={handleGenerateEndFrame}
                                             onStartFrameChange={handleStartFrameChange}
                                             isAnalyzingVideo={isAnalyzingVideo}
-                                            isGeneratingEndFrame={isGeneratingEndFrame}
+                                            onKeyframesChange={handleKeyframesChange}
+                                            onGenerateKeyframe={handleGenerateKeyframe}
+                                            isGeneratingKeyframe={isGeneratingKeyframe}
                                             onPreviewImageChange={setPreviewImageUrl}
-                                            onInsertPanel={(imageUrl) => {
-                                                if (!selectedPanel) return;
-                                                handleInsertPanelFromImage(imageUrl, selectedPanel.order + 1, selectedPanel.id);
-                                            }}
                                             onCollapse={() => setIsDetailPanelOpen(false)}
                                             currentTotalDuration={currentTotalDuration}
                                             recommendedTotalDuration={recommendedTotalDuration}
                                             targetDuration={targetDuration}
-                                            chainContext={selectedPanel ? getContinuationChainContext(selectedPanel, panels) : null}
                                         />
                                     )}
                                 </div>

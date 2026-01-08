@@ -353,55 +353,9 @@ export function useBatchOperations({
     }, [episodeId, setTaskLastUpdate, waitForTask]);
 
 
-    // --- Generate End Frames ---
-    const generateEndFrames = useCallback(async (_targetPanels: Panel[]) => {
-        let successCount = 0;
-        try {
-            // Call batch-end-frames endpoint
-            const res = await fetch(`/api/episodes/${episodeId}/panels/batch-end-frames`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-            });
-
-            if (res.ok) {
-                const data = await res.json();
-
-                if (data.taskIds && Array.isArray(data.taskIds)) {
-                    const promises = data.taskIds.map(async (taskId: string) => {
-                        try {
-                            const result = await waitForTask(taskId);
-                            if (result.status === "SUCCEEDED") successCount++;
-                        } finally {
-                            setBatchProgress(prev => ({ ...prev, current: prev.current + 1 }));
-                        }
-                    });
-                    await Promise.all(promises);
-                    if (successCount === data.taskIds.length) {
-                        toastRef.current.success(`全部 ${successCount} 个结束帧生成任务完成`);
-                    } else if (successCount > 0) {
-                        toastRef.current.warning(`结束帧生成完成：成功 ${successCount} 个，失败 ${data.taskIds.length - successCount} 个`);
-                    } else {
-                        toastRef.current.error("结束帧生成全部失败");
-                    }
-                } else {
-                    if (setTaskLastUpdate) setTaskLastUpdate(Date.now());
-                    toastRef.current.success(`已提交 ${data.total || 0} 个结束帧生成任务`);
-                }
-
-            } else {
-                const errorData = await res.json().catch(() => ({ error: "批量生成结束帧失败" }));
-                toastRef.current.error(errorData.error || "批量生成结束帧失败");
-            }
-        } catch (error) {
-            console.error("Failed to batch generate end frames:", error);
-            toastRef.current.error("批量生成结束帧时出现错误");
-        }
-    }, [episodeId, setTaskLastUpdate, waitForTask]);
-
-
     // --- Main Entry Point ---
 
-    const handleBatchGenerate = useCallback(async (type: 'image' | 'audio' | 'video' | 'sfx' | 'endframe', mode: 'fill' | 'force') => {
+    const handleBatchGenerate = useCallback(async (type: 'image' | 'audio' | 'video' | 'sfx', mode: 'fill' | 'force') => {
         let targetPanels: Panel[] = [];
 
         // Base scope
@@ -438,23 +392,13 @@ export function useBatchOperations({
                 const sfxCandidates = scope.filter(p => p.imageUrl);
                 targetPanels = sfxCandidates;
                 break;
-            case 'endframe':
-                // End frames: must have useEndFrame=true and imageUrl (start frame)
-                const endframeCandidates = scope.filter(p => p.useEndFrame && p.imageUrl);
-                if (mode === 'fill') {
-                    targetPanels = endframeCandidates.filter(p => !p.endImageUrl);
-                } else {
-                    targetPanels = endframeCandidates;
-                }
-                break;
         }
 
         const typeNames: Record<string, string> = {
             image: "图片",
             audio: "配音",
             video: "视频",
-            sfx: "音效",
-            endframe: "结束帧"
+            sfx: "音效"
         };
 
         if (targetPanels.length === 0) {
@@ -485,16 +429,13 @@ export function useBatchOperations({
             case 'sfx':
                 await generateSfx(targetPanels);
                 break;
-            case 'endframe':
-                await generateEndFrames(targetPanels);
-                break;
         }
 
         // Cleanup
         setIsBatchOperating(false);
         setBatchProgress({ current: 0, total: 0, type: "", currentPanelOrder: 0 });
 
-    }, [isBatchMode, selectedPanelIds, panels, generateImages, generateVideos, generateAudio, generateSfx, generateEndFrames]);
+    }, [isBatchMode, selectedPanelIds, panels, generateImages, generateVideos, generateAudio, generateSfx]);
 
     return {
         // State

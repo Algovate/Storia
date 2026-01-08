@@ -1,6 +1,7 @@
 import { EpisodeStatus, PanelStatus } from "@prisma/client";
 import type { RepresentationType } from "@/lib/style/profiles";
 import type { AudioDirectorPlan } from "@/types/audioDirectorPlan";
+import type { PanelKeyframe } from "@/types/keyframes";
 
 // BGM Track Specification
 export interface BgmTrackSpec {
@@ -289,7 +290,6 @@ export interface BGMPlan {
     };
 }
 
-export type PanelChainType = "CONTINUATION" | "SEGMENTED";
 
 export interface Panel {
     id: string;
@@ -309,11 +309,10 @@ export interface Panel {
     rhythmTag: string | null;  // 节奏标签: slow | normal | fast | dramatic | pause (PRD 6.2)
     dialogue: string | null;
     imageUrl: string | null;
+    keyframes?: PanelKeyframe[] | string | null; // JSON: PanelKeyframe[]
     imagePrompt?: string | null;
     status: PanelStatus;
     errorMessage?: string | null; // Error message when generation fails
-    previousPanelId: string | null;
-    chainType?: PanelChainType | null;
     // Action Comic Mode fields (optional)
     actionSemantic?: string | null; // JSON string
     fxConfig?: string | null; // JSON string
@@ -341,8 +340,6 @@ export interface Panel {
     soundDesignSpec?: SoundDesignSpec | null; // JSON: SoundDesignSpec
 
     // ShotSpec Layer (PRD 0.8 - 生产指令)
-    useEndFrame?: boolean;                // AI recommendation: whether to use end frame
-    endImageUrl?: string | null;      // End frame image URL (for keyframe constraint)
     motionPrompt?: string | null;     // AI-derived motion/action description
     negativePrompt?: string | null;   // Negative prompt for video generation
     shotSpecJson?: string | null;     // Full ShotSpec JSON for export/import

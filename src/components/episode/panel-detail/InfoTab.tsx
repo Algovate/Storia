@@ -6,7 +6,6 @@ import { cn } from "@/lib/utils";
 import { PANEL_STATUS_CONFIG } from "@/lib/constants";
 import type { Panel, GenerationHistory } from "@/types/episode";
 import type { PanelStatus } from "@prisma/client";
-import { isContinuationChain } from "@/lib/panels/chain";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -17,7 +16,6 @@ interface InfoTabProps {
     canManuallyApprove: boolean;
     onApprove?: () => Promise<void>;
     isApproving?: boolean;
-    previousPanel?: Panel | null;
 }
 
 type StatusMessageVariant = "error" | "warning" | "success";
@@ -215,11 +213,7 @@ function GenerationHistoryCard({ generations }: { generations: GenerationHistory
     );
 }
 
-function MetadataCard({ panel, previousPanel }: { panel: Panel; previousPanel?: Panel | null }) {
-    const chainLabel = panel.chainType === "SEGMENTED"
-        ? "分段生成链"
-        : (isContinuationChain(panel, previousPanel || undefined) ? "延续分镜链" : null);
-
+function MetadataCard({ panel }: { panel: Panel }) {
     return (
         <Card className="border shadow-sm">
             <CardContent className="p-3">
@@ -243,18 +237,6 @@ function MetadataCard({ panel, previousPanel }: { panel: Panel; previousPanel?: 
                         <span className="text-muted-foreground">分镜编号:</span>
                         <span className="font-mono">#{panel.order + 1}</span>
                     </div>
-                    {panel.previousPanelId && (
-                        <div className="flex justify-between">
-                            <span className="text-muted-foreground">前一分镜:</span>
-                            <span className="font-mono text-xs">{panel.previousPanelId.slice(0, 8)}...</span>
-                        </div>
-                    )}
-                    {chainLabel && (
-                        <div className="flex justify-between">
-                            <span className="text-muted-foreground">链类型:</span>
-                            <span>{chainLabel}</span>
-                        </div>
-                    )}
                 </div>
             </CardContent>
         </Card>
@@ -332,7 +314,6 @@ function AIGenerationDetailsCard({ panel }: { panel: Panel }) {
 
 export function InfoTab({
     panel,
-    previousPanel,
     canManuallyApprove,
     onApprove,
     isApproving = false,
@@ -352,7 +333,7 @@ export function InfoTab({
                 <GenerationHistoryCard generations={panel.generations} />
             )}
 
-            <MetadataCard panel={panel} previousPanel={previousPanel} />
+            <MetadataCard panel={panel} />
         </div>
     );
 }

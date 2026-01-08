@@ -22,12 +22,16 @@ export function buildPanelPromptSection(
             return null;
         }
     })() : null;
-
-    const chainLabel = p.isExtension
-        ? (p.chainContext?.isChainHead
-            ? "是 (链头)"
-            : (p.previousPanelId ? `是 (延续自 ID: ${p.previousPanelId})` : "是"))
-        : "否";
+    const keyframes = Array.isArray(p.keyframes) ? p.keyframes : [];
+    const keyframeText = keyframes.length > 0
+        ? keyframes
+            .map(kf => {
+                const ratio = typeof kf.timeRatio === "number" ? `${Math.round(kf.timeRatio * 100)}%` : "";
+                const time = typeof kf.timeSec === "number" ? `${kf.timeSec}s` : "";
+                return [ratio, time].filter(Boolean).join(" ");
+            })
+            .join(", ")
+        : "无";
 
     let promptSection = `
 ### 分镜 ${p.order}
@@ -42,13 +46,13 @@ export function buildPanelPromptSection(
 - **场景氛围**: ${p.sceneMood || "未指定"}
 - **场景地点**: ${p.sceneSetting || "未指定"}
 - **动作语义**: ${actionSemantic ? `强度=${actionSemantic.intensity}, 类别=${actionSemantic.category}, 阶段=${actionSemantic.phase}` : "未分析"}
+- **关键帧序列**: ${keyframeText}
 - **前一帧**: ${p.prevPanel ? `动作="${p.prevPanel.action}", 情绪=${p.prevPanel.emotion || "无"}, 镜头=${p.prevPanel.cameraMotion || "无"}, 转场=${p.prevPanel.transitionType || "无"}` : "无（第一帧）"}
 - **后一帧**: ${p.nextPanel ? `动作="${p.nextPanel.action}", 情绪=${p.nextPanel.emotion || "无"}` : "无（最后一帧）"}
 - **当前配置**: ${p.currentConfig ? `时长=${p.currentConfig.duration || "无"}s, 镜头=${p.currentConfig.cameraMotion || "无"}, 角度=${p.currentConfig.cameraAngle || "无"}, 转场=${p.currentConfig.transitionType || "无"}, 节奏=${p.currentConfig.rhythmTag || "无"}` : "无"}
 - **声音设计**: ${p.soundDesignSpec ? "已配置" : "未配置"}
 - **场景开头**: ${p.isSceneStart ? "是" : "否"}
-- **场景结尾**: ${p.isSceneEnd ? "是" : "否"}
-- **延续分镜链**: ${chainLabel}`;
+- **场景结尾**: ${p.isSceneEnd ? "是" : "否"}`;
 
     // Panel enrichment (text-based expansion)
     if (visualEnrichment) {
@@ -128,12 +132,12 @@ export function buildDurationContext(
     if (targetDuration >= 300) {
         longShotGuidance = `
 - **强烈建议使用长分镜**：至少 30% 的分镜应为 30-90 秒
-- 延续分镜链必须使用 30-60 秒
+- 含关键帧序列的分镜建议 30-60 秒
 - 环境/建立镜头建议 45-90 秒`;
     } else if (targetDuration >= 180) {
         longShotGuidance = `
 - **建议使用长分镜**：包含 2-3 个 30-60 秒的长镜头
-- 延续分镜链应使用 25-45 秒
+- 含关键帧序列的分镜应使用 25-45 秒
 - 情感/转场镜头可用 20-40 秒`;
     } else if (targetDuration >= 60) {
         longShotGuidance = `
@@ -202,7 +206,7 @@ ${durationContext}
    - 场景开头建立镜头 (isSceneStart=true): 10-20秒
    
    **长时长（30-120秒）- 主动使用以增强视觉效果**:
-   - 延续分镜链 (isExtension=true): **30-60秒**（必须使用长时长！）
+   - 关键帧序列 (keyframes>=1): **20-60秒**（确保关键帧之间有足够过渡）
    - 场景转换 + fade/dissolve 转场: 20-40秒
    - 情感高潮/情绪爆发场景: 15-30秒
    - 环境空镜/建立镜头 (wide + static): 30-90秒
@@ -211,7 +215,7 @@ ${durationContext}
    - 战斗序列（多动作连续）: 20-45秒
    
    **触发长时长的条件（满足任一即建议 30+ 秒）**:
-   - isExtension=true（延续分镜链）
+   - 存在关键帧序列（keyframes>=1）
    - rhythmTag="slow" 或 "dramatic"
    - 场景氛围 (sceneMood) 为"回忆"、"悲伤"、"神秘"、"史诗"
    - 动作描述包含"缓慢"、"渐渐"、"慢慢"、"持续"
@@ -263,22 +267,21 @@ ${durationContext}
    - **场景结尾 (isSceneEnd=true)**: 建议使用 fade 转场离开，BGM fadeOut=true，**时长 10-20 秒收尾**
    - **同场景内**: 使用 cut 保持流畅
 
-8. **延续关系 (Extension)** - 必须使用长时长:
-   - **延续分镜链 (isExtension=true)**: 
-     - 使用 cut 转场保持连续性
-     - 镜头运动保持与前一分镜一致或渐变
-    - **强制使用长时长：30-60 秒（这是延续分镜链的核心价值！）**
-     - 适合展现连续动作、情绪渐变、环境变化
+8. **关键帧序列 (Keyframes)** - 强化同镜内连续性:
+   - 存在关键帧序列时，建议使用 cut 保持连贯
+   - 镜头运动在相邻关键帧间保持一致或渐变
+   - 分镜时长应覆盖关键帧之间的过渡（建议 20-60 秒）
+   - 适合展现连续动作、情绪渐变、环境变化
 
 9. **结束帧判断 (useEndFrame)** - 建议何时使用首尾帧控制:
    - **必须使用 (true)**：
-     - 时长 ≥ 30 秒的分镜
-     - 延续分镜链 (isExtension=true)
+     - 时长 ≥ 30 秒且无关键帧序列的分镜
      - 动作描述包含"渐变"、"过渡"、"持续"、"缓慢"等词汇
      - 情绪从 A 变化到 B（如从悲伤到释然）
    - **建议使用 (true)**：
-     - 时长 20-30 秒的情感/环境镜头
+     - 时长 20-30 秒且无关键帧序列的情感/环境镜头
      - 镜头运动为 zoom_in 或 zoom_out 且时长 > 15秒
+   - **若已提供关键帧序列**：useEndFrame 可保持 false
    - **不需要 (false)**：
      - 时长 < 15 秒的快节奏镜头
      - 静态画面、对话镜头
@@ -310,6 +313,6 @@ ${panelSections}
 - 确保转场效果与前一帧连贯
 - 考虑整体节奏，避免所有分镜都用相同参数
 - 综合考虑视觉分析和对话分析的结果
-- **时长 ≥ 30秒 或 isExtension=true 的分镜，useEndFrame 必须为 true**
+- **时长 ≥ 30秒且无关键帧序列的分镜，useEndFrame 必须为 true**
 - 只返回 JSON，不要其他文字。`;
 }

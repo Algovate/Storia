@@ -4,7 +4,7 @@ import { useState, useMemo } from "react";
 import { cn } from "@/lib/utils";
 import { ChevronRight, Edit2, Video, Info, Volume2, Loader2, AlertTriangle } from "lucide-react";
 import type { Panel, Character } from "@/types/episode";
-import type { ContinuationChainContext } from "@/types/chain";
+import type { PanelKeyframe } from "@/types/keyframes";
 import { parseSoundDesignSpec } from "@/lib/audio/soundDesign";
 import { formatTime } from "@/lib/config/timeline";
 
@@ -18,7 +18,6 @@ import { Button } from "@/components/ui";
 
 interface PanelDetailTabsProps {
     panel: Panel;
-    previousPanel?: Panel | null;
     videoModel?: string | null;
     characters?: Character[]; // For sound design
     // Edit
@@ -42,18 +41,16 @@ interface PanelDetailTabsProps {
     onVideoConfigChange?: (field: string, value: string | number | boolean) => void;
     // Smart video adjust
     onSmartVideoAdjust?: (scope?: "all" | "video" | "audio") => Promise<void>;
-    onGenerateEndFrame?: () => void;
     onStartFrameChange?: (url: string | null) => void;
+    onKeyframesChange?: (frames: PanelKeyframe[]) => void;
+    onGenerateKeyframe?: (options: { timeRatio: number; timeSec?: number; keyframeId?: string }) => void;
     isAnalyzingVideo?: boolean;
-    isGeneratingEndFrame?: boolean;
-    onInsertPanel?: (imageUrl: string) => void;
+    isGeneratingKeyframe?: boolean;
     onPreviewImageChange?: (url: string | null) => void;
     onCollapse?: () => void;
     currentTotalDuration?: number;
     recommendedTotalDuration?: number | null;
     targetDuration?: number | null;
-    chainContext?: ContinuationChainContext | null;
-
 }
 
 type TabType = "edit" | "video" | "sound" | "info";
@@ -80,7 +77,6 @@ const PANEL_STATUS_STYLES: Record<string, string> = {
 
 export function PanelDetailTabs({
     panel,
-    previousPanel,
     characters,
     videoModel,
 
@@ -93,18 +89,16 @@ export function PanelDetailTabs({
     videoConfig,
     onVideoConfigChange,
     onSmartVideoAdjust,
-    onGenerateEndFrame,
     onStartFrameChange,
+    onKeyframesChange,
+    onGenerateKeyframe,
     isAnalyzingVideo = false,
-    isGeneratingEndFrame = false,
-    onInsertPanel,
+    isGeneratingKeyframe = false,
     onPreviewImageChange,
     onCollapse,
     currentTotalDuration,
     recommendedTotalDuration,
     targetDuration,
-    chainContext,
-
 }: PanelDetailTabsProps) {
     const [activeTab, setActiveTab] = useState<TabType>("edit");
 
@@ -113,12 +107,6 @@ export function PanelDetailTabs({
     const hasVideo = !!panel.videoUrl;
     const statusLabel = PANEL_STATUS_LABELS[panel.status] ?? panel.status;
     const statusStyle = PANEL_STATUS_STYLES[panel.status] ?? "bg-muted text-muted-foreground border-muted";
-
-    const handleEndFrameChange = (url: string | null) => {
-        if (onVideoConfigChange) {
-            onVideoConfigChange("endImage", url || "");
-        }
-    };
 
     // Helper: Check if panel can be manually approved
     const canManuallyApprove = (panel.status === "REJECTED" || panel.status === "FAILED") && hasImage && !!onApprove;
@@ -249,7 +237,6 @@ export function PanelDetailTabs({
                         <EditTab
                             panel={panel}
                             onPanelChange={onPanelChange}
-                            chainContext={chainContext}
                         />
                     </div>
                 )}
@@ -258,21 +245,17 @@ export function PanelDetailTabs({
                     <div className="animate-in fade-in slide-in-from-bottom-2 duration-300">
                         <VideoTab
                             panel={panel}
-                            previousPanel={previousPanel}
                             videoConfig={videoConfig}
                             videoModel={videoModel}
                             onVideoConfigChange={onVideoConfigChange}
                             onSmartVideoAdjust={onSmartVideoAdjust}
-                            onGenerateEndFrame={onGenerateEndFrame}
                             onStartFrameChange={onStartFrameChange}
+                            onKeyframesChange={onKeyframesChange}
+                            onGenerateKeyframe={onGenerateKeyframe}
                             isAnalyzingVideo={isAnalyzingVideo}
-                            isGeneratingEndFrame={isGeneratingEndFrame}
-                            onEndFrameChange={handleEndFrameChange}
-                            endFrameUrl={(videoConfig as any)?.endImage} // Temporary cast until interface updated
-                            onInsertPanel={onInsertPanel}
+                            isGeneratingKeyframe={isGeneratingKeyframe}
                             onPreviewImageChange={onPreviewImageChange}
                             characters={characters || []}
-                            chainContext={chainContext}
                         />
                     </div>
                 )}
@@ -292,7 +275,6 @@ export function PanelDetailTabs({
                     <div className="animate-in fade-in slide-in-from-bottom-2 duration-300">
                         <InfoTab
                             panel={panel}
-                            previousPanel={previousPanel}
                             canManuallyApprove={canManuallyApprove}
                             onApprove={onApprove}
                             isApproving={isApproving}

@@ -9,7 +9,6 @@ import {
     noContentResponse,
 } from "@/lib/apiUtils";
 import { resequencePanelOrders } from "@/lib/panels/utils";
-import { handleChainOnPanelDelete } from "@/lib/panels/chainUtils";
 
 
 
@@ -48,6 +47,18 @@ const updatePanelSchema = z.object({
     transitionType: z.string().optional().nullable(),
     bgmMood: z.string().optional().nullable(),
     endImageUrl: z.string().optional().nullable(),
+    keyframes: z.preprocess(
+        (val) => {
+            if (val === null || val === undefined) return null;
+            if (typeof val === "string") return val;
+            try {
+                return JSON.stringify(val);
+            } catch {
+                return null;
+            }
+        },
+        z.string().optional().nullable()
+    ),
     // Sound Design
     soundDesignSpec: z.string().optional().nullable(),
     // Timeline Control (PRD 6.2)
@@ -81,11 +92,18 @@ export async function GET(
             return notFoundResponse("Panel");
         }
 
-        // Parse soundDesignSpec if present
-        const response = { ...panel } as typeof panel & { soundDesignSpec?: unknown };
+        // Parse soundDesignSpec/keyframes if present
+        const response = { ...panel } as typeof panel & { soundDesignSpec?: unknown; keyframes?: unknown };
         if (panel.soundDesignSpec) {
             try {
                 response.soundDesignSpec = JSON.parse(panel.soundDesignSpec);
+            } catch {
+                // If parsing fails, keep as string
+            }
+        }
+        if (panel.keyframes) {
+            try {
+                response.keyframes = JSON.parse(panel.keyframes);
             } catch {
                 // If parsing fails, keep as string
             }
@@ -134,9 +152,6 @@ export async function DELETE(
 ) {
     try {
         const { id: episodeId, panelId } = await getRouteParams(params);
-
-        // Handle chain cascade before deletion (re-link subsequent panels)
-        await handleChainOnPanelDelete(panelId);
 
         await prisma.panel.deleteMany({
             where: { id: panelId, episodeId },

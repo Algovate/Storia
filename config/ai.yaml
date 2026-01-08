@@ -23,7 +23,7 @@ defaults:
 models:
   # 故事解析 - 将自然语言故事解析为场景和分镜
 
-  story_parse: doubao-1-8
+  story_parse: gemini-2.5-flash
 
   # 故事生成 - 根据用户想法生成完整故事
 

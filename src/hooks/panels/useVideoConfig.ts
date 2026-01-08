@@ -1,8 +1,10 @@
 import { useState, useCallback, useRef, useEffect } from "react";
 import type { Panel, SoundDesignSpec, EpisodeVideoGenerationConfig, Episode } from "@/types/episode";
+import type { PanelKeyframe } from "@/types/keyframes";
 import { parseSoundDesignSpec, serializeSoundDesignSpec, getBgmMoodFromPanel, getBPMRangeForMood } from "@/lib/audio/soundDesign";
 import type { VideoDirectorConfig } from "@/components/episode/SmartVideoConfigDialog";
 import { useAsyncTaskWaiter } from "@/hooks/useAsyncTaskWaiter";
+import { createKeyframeId, normalizePanelKeyframes, parsePanelKeyframes, serializePanelKeyframes } from "@/lib/panels/keyframes";
 
 export type AudioSegmentStrategy =
     | "auto"
@@ -106,7 +108,7 @@ export function useVideoConfig({
                 cameraMotion: p.cameraMotion || "static",
                 transitionType: p.transitionType || "cut",
                 bgmMood,
-                endImage: p.endImageUrl,
+                
                 enableModelAudio,
                 durationLocked: p.durationLocked ?? false,
                 actualDuration: p.videoDuration || undefined,
@@ -201,7 +203,7 @@ export function useVideoConfig({
                 cameraMotion: selectedPanel.cameraMotion || "static",
                 transitionType: selectedPanel.transitionType || "cut",
                 bgmMood: getBgmMoodFromPanel(selectedPanel) || "calm",
-                endImage: selectedPanel.endImageUrl,
+                
                 enableModelAudio: currentSpec.enableModelAudio ?? true,
                 actualDuration: selectedPanel.videoDuration || undefined,
                 targetDuration: selectedPanel.targetVideoDuration ?? null,
@@ -280,7 +282,7 @@ export function useVideoConfig({
                     cameraMotion: selectedPanel.cameraMotion || "static",
                     transitionType: selectedPanel.transitionType || "cut",
                     bgmMood: getBgmMoodFromPanel(selectedPanel) || "calm",
-                    endImage: selectedPanel.endImageUrl,
+                    
                     enableModelAudio: true,
                     actualDuration: selectedPanel.videoDuration || undefined,
                     targetDuration: selectedPanel.targetVideoDuration ?? null,
@@ -342,7 +344,7 @@ export function useVideoConfig({
                 cameraMotion: selectedPanel.cameraMotion || "static",
                 transitionType: selectedPanel.transitionType || "cut",
                 bgmMood: getBgmMoodFromPanel(selectedPanel) || "calm",
-                endImage: selectedPanel.endImageUrl,
+                
                 enableModelAudio: true,
                 actualDuration: selectedPanel.videoDuration || undefined,
                 targetDuration: selectedPanel.targetVideoDuration ?? null,
@@ -355,7 +357,7 @@ export function useVideoConfig({
         const fieldName = field === "duration"
             ? "targetVideoDuration"
             : field === "endImage"
-                ? "endImageUrl"
+                ? field
                 : field;
         setPanels((prev) => prev.map((p) => {
             if (p.id === selectedPanel.id) {
@@ -369,7 +371,7 @@ export function useVideoConfig({
             const fieldName = field === "duration"
                 ? "targetVideoDuration"
                 : field === "endImage"
-                    ? "endImageUrl"
+                    ? field
                     : field;
             const res = await fetch(`/api/episodes/${episodeId}/panels/${selectedPanel.id}`, {
                 method: "PATCH",
@@ -510,21 +512,92 @@ export function useVideoConfig({
         }
     }, [videoConfigsResult, episodeId, setEpisode, setPanels, setOriginalPanels, initializeConfigs]);
 
-    // Generate End Frame
-    const [isGeneratingEndFrame, setIsGeneratingEndFrame] = useState(false);
+    // Keyframe generation
+    const [isGeneratingKeyframe, setIsGeneratingKeyframe] = useState(false);
 
-    const handleGenerateEndFrame = useCallback(async () => {
+    const handleKeyframesChange = useCallback(async (frames: PanelKeyframe[]) => {
+        if (!selectedPanel) return;
+        const duration = selectedPanel.targetVideoDuration ?? selectedPanel.videoDuration ?? 5;
+        const normalized = normalizePanelKeyframes(frames, duration);
+        const serialized = serializePanelKeyframes(normalized);
+        const endFrameUrl = normalized.find(frame => frame.timeRatio >= 0.999)?.imageUrl || null;
+
+        setPanels(prev => prev.map(p =>
+            p.id === selectedPanel.id
+                ? { ...p, keyframes: serialized }
+                : p
+        ));
+
+        try {
+            const res = await fetch(`/api/episodes/${episodeId}/panels/${selectedPanel.id}`, {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ keyframes: serialized }),
+            });
+            if (!res.ok) {
+                const errorData = await res.json().catch(() => ({}));
+                throw new Error(errorData.error || "更新失败");
+            }
+        } catch (error) {
+            const errorMessage = error instanceof Error ? error.message : "更新失败";
+            toastRef.current.error(`更新失败: ${errorMessage}`);
+        }
+    }, [selectedPanel, episodeId, setPanels]);
+
+    const upsertGeneratedKeyframe = useCallback((imageUrl: string, options: { timeRatio: number; timeSec?: number; keyframeId?: string }) => {
+        if (!selectedPanel) return;
+        const duration = selectedPanel.targetVideoDuration ?? selectedPanel.videoDuration ?? 5;
+        const ratio = typeof options.timeRatio === "number" ? options.timeRatio : 1;
+        const existing = parsePanelKeyframes(selectedPanel.keyframes);
+        const nextFrames = [...existing];
+        const id = options.keyframeId || createKeyframeId();
+        const existingIndex = options.keyframeId
+            ? nextFrames.findIndex(frame => frame.id === options.keyframeId)
+            : nextFrames.findIndex(frame => Math.abs(frame.timeRatio - ratio) < 0.001);
+        const nextFrame: PanelKeyframe = {
+            id,
+            timeRatio: ratio,
+            timeSec: options.timeSec ?? Number((ratio * duration).toFixed(2)),
+            imageUrl,
+        };
+        if (existingIndex >= 0) {
+            nextFrames[existingIndex] = { ...nextFrames[existingIndex], ...nextFrame };
+        } else {
+            nextFrames.push(nextFrame);
+        }
+        const normalized = normalizePanelKeyframes(nextFrames, duration);
+        const serialized = serializePanelKeyframes(normalized);
+        const endFrameUrl = normalized.find(frame => frame.timeRatio >= 0.999)?.imageUrl || null;
+        setPanels(prev => prev.map(p =>
+            p.id === selectedPanel.id
+                ? { ...p, keyframes: serialized }
+                : p
+        ));
+    }, [selectedPanel, setPanels]);
+
+    const handleGenerateKeyframe = useCallback(async (options: { timeRatio?: number; timeSec?: number; keyframeId?: string } = {}) => {
         if (!selectedPanel?.imageUrl) {
             toastRef.current.error("请先生成分镜图片");
             return;
         }
 
-        setIsGeneratingEndFrame(true);
+        const duration = selectedPanel.targetVideoDuration ?? selectedPanel.videoDuration ?? 5;
+        const rawRatio = typeof options.timeRatio === "number"
+            ? options.timeRatio
+            : (typeof options.timeSec === "number" ? options.timeSec / duration : 1);
+        const timeRatio = Math.min(1, Math.max(0, rawRatio));
+        const timeSec = typeof options.timeSec === "number" ? options.timeSec : undefined;
+
+        setIsGeneratingKeyframe(true);
         try {
             const res = await fetch(`/api/episodes/${episodeId}/panels/${selectedPanel.id}/end-frame`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({}),
+                body: JSON.stringify({
+                    timeRatio,
+                    timeSec,
+                    keyframeId: options.keyframeId,
+                }),
             });
 
             if (!res.ok) {
@@ -534,37 +607,26 @@ export function useVideoConfig({
 
             const data = await res.json();
 
-            // Handle Async Response with WebSocket waiting
             if (data.taskId) {
                 toastRef.current.info("正在生成关键帧...");
                 setTaskLastUpdate(Date.now());
 
-                // Wait for task completion via WebSocket
-                const endImageUrl = await waitForTask(data.taskId);
-
-                setPanels(prev => prev.map(p =>
-                    p.id === selectedPanel.id
-                        ? { ...p, endImageUrl }
-                        : p
-                ));
+                const imageUrl = await waitForTask(data.taskId);
+                if (imageUrl) {
+                    upsertGeneratedKeyframe(imageUrl, { timeRatio, timeSec, keyframeId: options.keyframeId });
+                }
                 toastRef.current.success("关键帧生成成功");
             } else if (data.imageUrl) {
-                // Fallback if sync
-                setPanels(prev => prev.map(p =>
-                    p.id === selectedPanel.id
-                        ? { ...p, endImageUrl: data.imageUrl }
-                        : p
-                ));
+                upsertGeneratedKeyframe(data.imageUrl, { timeRatio, timeSec, keyframeId: options.keyframeId });
                 toastRef.current.success("关键帧生成成功");
             }
-
         } catch (error) {
             const errorMessage = error instanceof Error ? error.message : "生成失败";
             toastRef.current.error(`生成失败: ${errorMessage}`);
         } finally {
-            setIsGeneratingEndFrame(false);
+            setIsGeneratingKeyframe(false);
         }
-    }, [selectedPanel, episodeId, setPanels, setTaskLastUpdate, waitForTask]);
+    }, [selectedPanel, episodeId, setTaskLastUpdate, waitForTask, upsertGeneratedKeyframe]);
 
     const handleStartFrameChange = useCallback(async (url: string | null) => {
         if (!selectedPanel) return;
@@ -600,7 +662,7 @@ export function useVideoConfig({
         setShowVideoConfigDialog,
         videoConfigsResult,
         isApplyingVideoConfigs,
-        isGeneratingEndFrame,
+        isGeneratingKeyframe,
         audioSegmentStrategy,
         setAudioSegmentStrategy,
         perceptionCompressionEnabled,
@@ -609,8 +671,9 @@ export function useVideoConfig({
         // Methods
         initializeConfigs,
         handleGenerateVideo,
-        handleGenerateEndFrame,
+        handleGenerateKeyframe,
         handleStartFrameChange,
+        handleKeyframesChange,
         handleVideoConfigChange,
         handleSmartVideoAdjust,
         handleApplyVideoConfigs,

@@ -6,6 +6,7 @@
  */
 
 import type { Panel } from "@/types/episode";
+import { parsePanelKeyframes } from "@/lib/panels/keyframes";
 
 /**
  * Model duration limits (from models.yaml)
@@ -101,6 +102,17 @@ export function getMaxDuration(model: string | null | undefined): number {
  * @param videoModel - The video model to use
  * @returns true if segment chain generation will be triggered
  */
+function getKeyframeChainStats(panel: Panel): { keyframeCount: number; segmentCount: number } {
+    if (!panel.imageUrl) return { keyframeCount: 0, segmentCount: 0 };
+    const keyframes = parsePanelKeyframes(panel.keyframes)
+        .filter((frame) => frame.timeRatio > 0 && frame.timeRatio <= 1)
+        .sort((a, b) => a.timeRatio - b.timeRatio);
+    if (keyframes.length === 0) return { keyframeCount: 0, segmentCount: 0 };
+    const lastRatio = keyframes[keyframes.length - 1].timeRatio;
+    const tailSegment = lastRatio < 0.999 ? 1 : 0;
+    return { keyframeCount: keyframes.length, segmentCount: keyframes.length + tailSegment };
+}
+
 export function willTriggerChainGeneration(
     panel: Panel,
     videoModel: string | null | undefined
@@ -110,8 +122,13 @@ export function willTriggerChainGeneration(
         return false;
     }
 
+    const { segmentCount } = getKeyframeChainStats(panel);
+    if (segmentCount > 1) {
+        return true;
+    }
+
     // Get panel duration (default to 5 seconds if not set)
-    const panelDuration = panel.videoDuration ?? 5;
+    const panelDuration = panel.targetVideoDuration ?? panel.videoDuration ?? 5;
 
     // Get model's max duration
     const maxDuration = getMaxDuration(videoModel);
@@ -127,7 +144,12 @@ export function getChainGenerationTooltip(
     panel: Panel,
     videoModel: string | null | undefined
 ): string {
-    const panelDuration = panel.videoDuration ?? 5;
+    const { keyframeCount, segmentCount } = getKeyframeChainStats(panel);
+    if (supportsEndFrame(videoModel) && segmentCount > 1) {
+        return `🔗 关键帧分段生成\n关键帧 ${keyframeCount} 张\n将按时间比例分为 ${segmentCount} 段`;
+    }
+
+    const panelDuration = panel.targetVideoDuration ?? panel.videoDuration ?? 5;
     const maxDuration = getMaxDuration(videoModel);
 
     return `🔗 分段生成链\n时长 ${panelDuration}s 超过模型上限 ${maxDuration}s\n将拆分为多段生成`;

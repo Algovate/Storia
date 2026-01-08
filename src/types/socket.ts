@@ -2,6 +2,8 @@
  * WebSocket Event Types for real-time updates
  */
 
+import type { PanelKeyframe } from "@/types/keyframes";
+
 // Event type enum for type safety
 export enum SocketEventType {
     // Panel-related events
@@ -27,6 +29,7 @@ export interface PanelUpdatePayload {
     status: string;
     imageUrl?: string | null;
     endImageUrl?: string | null;
+    keyframes?: PanelKeyframe[] | string | null;
     audioUrl?: string | null;
     videoUrl?: string | null;
     errorMessage?: string | null;

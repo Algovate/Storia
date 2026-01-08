@@ -6,7 +6,7 @@ import { loadPanelDataForAnalysis, performBatchAnalysis } from "@/app/api/episod
 import { claimAsyncTask } from "@/lib/taskHandlers/taskClaim";
 import { buildDurationBudget } from "@/lib/video/durationBudget";
 import { getAnalysisConfig } from "@/lib/config/server";
-import { getContinuationChainContext } from "@/lib/panels/chainCalculation";
+import { parsePanelKeyframes } from "@/lib/panels/keyframes";
 import {
     applyAudioDirectorPlanToPanels,
     generateAudioDirectorPlan,
@@ -143,19 +143,6 @@ export async function handleAIAnalysisTask(task: AsyncTask) {
 
         const targetDuration = episode.targetDuration || analysisConfig.duration_budget?.default_target_seconds || 180;
         const panelIndexById = new Map(episode.panels.map((panel, index) => [panel.id, index]));
-        const chainPanels = episode.panels.map(panel => ({
-            id: panel.id,
-            previousPanelId: panel.previousPanelId,
-            chainType: panel.chainType || null,
-            action: panel.action,
-            targetVideoDuration: panel.targetVideoDuration ?? null,
-            videoDuration: panel.videoDuration ?? null,
-            order: panel.order,
-        }));
-        const chainContextById = new Map<string, ReturnType<typeof getContinuationChainContext>>();
-        for (const panel of chainPanels) {
-            chainContextById.set(panel.id, getContinuationChainContext(panel, chainPanels));
-        }
         const durationBudgetByPanelId = metadata.durationBudgetByPanelId
             || buildDurationBudget(
                 panelsToProcess.map(panel => {
@@ -164,12 +151,12 @@ export async function handleAIAnalysisTask(task: AsyncTask) {
                     const nextPanel = panelIndex >= 0 && panelIndex < episode.panels.length - 1
                         ? episode.panels[panelIndex + 1]
                         : null;
-                    const chainContext = chainContextById.get(panel.id) || null;
+                    const hasKeyframes = parsePanelKeyframes(panel.keyframes).length > 0;
                     return {
                         id: panel.id,
                         order: panel.order,
                         rhythmTag: panel.rhythmTag,
-                        isExtension: !!chainContext?.isInChain,
+                        isExtension: hasKeyframes,
                         isSceneStart: !prevPanel || prevPanel.sceneId !== panel.sceneId,
                         isSceneEnd: !nextPanel || nextPanel.sceneId !== panel.sceneId,
                         currentConfig: {
