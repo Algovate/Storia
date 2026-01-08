@@ -28,7 +28,6 @@ export interface PanelUpdatePayload {
     episodeId: string;
     status: string;
     imageUrl?: string | null;
-    endImageUrl?: string | null;
     keyframes?: PanelKeyframe[] | string | null;
     audioUrl?: string | null;
     videoUrl?: string | null;

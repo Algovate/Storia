@@ -50,7 +50,6 @@ export function SmartVideoConfigDialog({
         handleTogglePanel,
         handleSelectAll,
         handleSelectChanges,
-        handleSelectEndFrame,
         handleDeselectAll,
         handleApplyAudioPlan,
         handleGenerateAudioBgm,
@@ -82,7 +81,6 @@ export function SmartVideoConfigDialog({
                     <ConfigSummaryBar
                         totalCount={configs.length}
                         changedCount={stats.changedCount}
-                        endFrameRecommendedCount={stats.endFrameCount}
                         currentTotalDuration={stats.currentTotalDuration}
                         recommendedTotalDuration={stats.recommendedTotalDuration}
                         targetDuration={targetDuration}
@@ -119,16 +117,6 @@ export function SmartVideoConfigDialog({
                                 <Filter className="h-3 w-3" />
                                 变更 ({stats.changedCount})
                             </Button>
-                            <Button
-                                variant={filterMode === "endFrame" ? "default" : "ghost"}
-                                size="sm"
-                                onClick={() => setFilterMode("endFrame")}
-                                className="h-7 text-xs gap-1"
-                                disabled={stats.endFrameCount === 0}
-                            >
-                                <Target className="h-3 w-3" />
-                                结束帧 ({stats.endFrameCount})
-                            </Button>
                         </div>
 
                         <div className="flex-1" />
@@ -140,11 +128,6 @@ export function SmartVideoConfigDialog({
                             {stats.changedCount > 0 && (
                                 <Button variant="outline" size="sm" onClick={handleSelectChanges} className="h-7 text-xs">
                                     选变更
-                                </Button>
-                            )}
-                            {stats.endFrameCount > 0 && (
-                                <Button variant="outline" size="sm" onClick={handleSelectEndFrame} className="h-7 text-xs">
-                                    选结束帧
                                 </Button>
                             )}
                             <Button variant="outline" size="sm" onClick={handleDeselectAll} className="h-7 text-xs">
@@ -179,7 +162,6 @@ export function SmartVideoConfigDialog({
                                             cameraMotion: config.cameraMotion,
                                             transitionType: config.transitionType,
                                             bgmMood: config.soundDesign?.bgm?.mood || config.bgmMood,
-                                            useEndFrame: config.useEndFrame,
                                             reasoning: config.reasoning,
                                         }}
                                         currentBgmMood={currentBgmMood}

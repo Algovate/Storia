@@ -208,9 +208,6 @@ async function processEndFrameTask(task: AsyncTask, metadata: ImageTaskMetadata)
     const updateData: Record<string, unknown> = {
         keyframes: keyframesJson,
     };
-    if (ratio >= 0.999) {
-        updateData.endImageUrl = imageUrl;
-    }
 
     await prisma.panel.update({
         where: { id: panelId },
@@ -236,7 +233,6 @@ async function processEndFrameTask(task: AsyncTask, metadata: ImageTaskMetadata)
             episodeId: task.episodeId,
             panelId: panelId,
             status: "APPROVED", // Or just update data
-            endImageUrl: ratio >= 0.999 ? imageUrl : undefined,
             keyframes: normalizedKeyframes,
         });
         emitTaskComplete({

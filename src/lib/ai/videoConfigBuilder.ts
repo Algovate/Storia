@@ -184,7 +184,6 @@ export function parseAIBatchConfigs(text: string): Array<{
         fadeOutBeforeNarration?: boolean;
         fadeInAfterNarration?: boolean;
     };
-    useEndFrame?: boolean;
     reasoning: string;
     sfxSuggestions?: string[];
 }> {
@@ -243,7 +242,6 @@ export function parseAIBatchConfigs(text: string): Array<{
             fadeOutBeforeNarration?: boolean;
             fadeInAfterNarration?: boolean;
         };
-        useEndFrame?: boolean;
         reasoning: string;
         sfxSuggestions?: string[];
     };

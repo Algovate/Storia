@@ -46,15 +46,12 @@ export interface VideoDirectorConfig {
         fadeOutBeforeNarration?: boolean;
         fadeInAfterNarration?: boolean;
     };
-    useEndFrame?: boolean;
     reasoning: string;
 }
 
 export interface SmartVideoConfigStats {
     changedCount: number;
-    endFrameCount: number;
     changedIds: Set<string>;
-    endFrameIds: Set<string>;
     currentTotalDuration: number;
     recommendedTotalDuration: number;
 }
@@ -78,7 +75,7 @@ export function useSmartVideoConfig({
     const [selectedPanelIds, setSelectedPanelIds] = useState<Set<string>>(
         () => new Set(configs.map(c => c.panelId))
     );
-    const [filterMode, setFilterMode] = useState<"all" | "changes" | "endFrame">("all");
+    const [filterMode, setFilterMode] = useState<"all" | "changes">("all");
     const [isApplyingAudioPlan, setIsApplyingAudioPlan] = useState(false);
     const [isGeneratingAudioBgm, setIsGeneratingAudioBgm] = useState(false);
 
@@ -101,9 +98,7 @@ export function useSmartVideoConfig({
 
     const stats = useMemo((): SmartVideoConfigStats => {
         let changedCount = 0;
-        let endFrameCount = 0;
         const changedIds = new Set<string>();
-        const endFrameIds = new Set<string>();
         let currentTotalDuration = 0;
         let recommendedTotalDuration = 0;
 
@@ -130,22 +125,14 @@ export function useSmartVideoConfig({
                 changedCount++;
                 changedIds.add(config.panelId);
             }
-
-            if (config.useEndFrame) {
-                endFrameCount++;
-                endFrameIds.add(config.panelId);
-            }
         });
 
-        return { changedCount, endFrameCount, changedIds, endFrameIds, currentTotalDuration, recommendedTotalDuration };
+        return { changedCount, changedIds, currentTotalDuration, recommendedTotalDuration };
     }, [configs, panelMap]);
 
     const filteredConfigs = useMemo(() => {
         if (filterMode === "changes") {
             return configs.filter(c => stats.changedIds.has(c.panelId));
-        }
-        if (filterMode === "endFrame") {
-            return configs.filter(c => stats.endFrameIds.has(c.panelId));
         }
         return configs;
     }, [configs, filterMode, stats]);
@@ -175,9 +162,7 @@ export function useSmartVideoConfig({
         setSelectedPanelIds(new Set(stats.changedIds));
     }, [stats.changedIds]);
 
-    const handleSelectEndFrame = useCallback(() => {
-        setSelectedPanelIds(new Set(stats.endFrameIds));
-    }, [stats.endFrameIds]);
+
 
     const handleDeselectAll = useCallback(() => {
         setSelectedPanelIds(new Set());
@@ -250,7 +235,6 @@ export function useSmartVideoConfig({
         handleTogglePanel,
         handleSelectAll,
         handleSelectChanges,
-        handleSelectEndFrame,
         handleDeselectAll,
         handleApplyAudioPlan,
         handleGenerateAudioBgm,

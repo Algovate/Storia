@@ -46,7 +46,6 @@ const updatePanelSchema = z.object({
     cameraMotion: z.string().optional().nullable(),
     transitionType: z.string().optional().nullable(),
     bgmMood: z.string().optional().nullable(),
-    endImageUrl: z.string().optional().nullable(),
     keyframes: z.preprocess(
         (val) => {
             if (val === null || val === undefined) return null;

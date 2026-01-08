@@ -49,7 +49,6 @@ export interface VideoDirectorConfig {
         fadeOutBeforeNarration?: boolean;
         fadeInAfterNarration?: boolean;
     };
-    useEndFrame?: boolean; // AI recommendation: whether to use end frame
     reasoning: string;
 }
 

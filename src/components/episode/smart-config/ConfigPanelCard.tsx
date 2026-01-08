@@ -7,7 +7,6 @@ import { CheckCircle2, ChevronDown, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Panel } from "@/types/episode";
 import { ParamComparisonGrid } from "./ParamComparisonGrid";
-import { EndFrameRecommendation } from "./EndFrameRecommendation";
 
 interface ConfigPanelCardProps {
     panel: Panel;
@@ -16,7 +15,6 @@ interface ConfigPanelCardProps {
         cameraMotion: string;
         transitionType: string;
         bgmMood: string;
-        useEndFrame?: boolean;
         reasoning?: string;
     };
     currentBgmMood: string | null;
@@ -106,11 +104,6 @@ export function ConfigPanelCard({
                             compact={!hasChanges}
                         />
 
-                        {/* End Frame Recommendation */}
-                        <EndFrameRecommendation
-                            show={!!config.useEndFrame}
-                            duration={config.duration}
-                        />
 
                         {/* Reasoning Toggle */}
                         {config.reasoning && (

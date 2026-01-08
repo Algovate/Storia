@@ -5,7 +5,6 @@ import { formatTime } from "@/lib/config/timeline";
 interface ConfigSummaryBarProps {
     totalCount: number;
     changedCount: number;
-    endFrameRecommendedCount: number;
     currentTotalDuration?: number;
     recommendedTotalDuration?: number;
     targetDuration?: number | null;
@@ -14,7 +13,6 @@ interface ConfigSummaryBarProps {
 export function ConfigSummaryBar({
     totalCount,
     changedCount,
-    endFrameRecommendedCount,
     currentTotalDuration,
     recommendedTotalDuration,
     targetDuration,
@@ -76,15 +74,6 @@ export function ConfigSummaryBar({
                         <div className="h-4 w-px bg-border" />
                         <Badge variant="secondary" className="text-[10px] border border-border bg-background">
                             目标 {formatTime(targetDuration)}
-                        </Badge>
-                    </>
-                )}
-                {endFrameRecommendedCount > 0 && (
-                    <>
-                        <div className="h-4 w-px bg-border" />
-                        <Badge variant="default" className="bg-purple-100 dark:bg-purple-900 text-purple-700 dark:text-purple-300 border border-purple-300 dark:border-purple-700">
-                            <Target className="h-3 w-3 mr-1" />
-                            {endFrameRecommendedCount} 结束帧
                         </Badge>
                     </>
                 )}
