@@ -116,6 +116,13 @@ async function processEndFrameTask(task: AsyncTask, metadata: ImageTaskMetadata)
                 midground?: string;
                 background?: string;
             };
+            lighting?: {
+                time?: string;
+                tone?: string;
+                key?: string;
+                fill?: string;
+                rim?: string;
+            };
             actionSemantic?: {
                 intensity: string;
                 category: string;

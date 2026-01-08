@@ -17,6 +17,14 @@ export interface EndFrameEnrichment {
         midground?: string;
         background?: string;
     };
+    /** Lighting/time-of-day hints for keyframe positioning */
+    lighting?: {
+        time?: string;
+        tone?: string;
+        key?: string;
+        fill?: string;
+        rim?: string;
+    };
     /** Action semantic information */
     actionSemantic?: {
         intensity: string;

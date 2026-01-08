@@ -8,7 +8,7 @@ interface ActiveTaskListProps {
 }
 
 export function ActiveTaskList({ tasks }: ActiveTaskListProps) {
-    const { toasts, removeToast, success, error } = useToast();
+    const { success, error } = useToast();
 
     const handleCancel = async (taskId: string) => {
         const task = tasks.find(t => t.id === taskId);

@@ -32,6 +32,25 @@ export async function POST(
             return badRequestResponse("Panel must have a start image to generate keyframes");
         }
 
+        const duration = panel.targetVideoDuration ?? panel.videoDuration ?? 5;
+        let enrichment = null;
+        const panelVisualEnrichment = (panel as { visualEnrichment?: string | null }).visualEnrichment;
+        if (panelVisualEnrichment) {
+            try {
+                const parsed = typeof panelVisualEnrichment === "string"
+                    ? JSON.parse(panelVisualEnrichment)
+                    : panelVisualEnrichment;
+                enrichment = {
+                    reasoning: parsed?.reasoning,
+                    staging: parsed?.staging,
+                    lighting: parsed?.lighting,
+                    actionSemantic: parsed?.actionSemantic,
+                };
+            } catch {
+                enrichment = null;
+            }
+        }
+
         // Create a task for keyframe generation
         // Structure metadata to match ImageTaskMetadata in imageQueue.ts
         const metadata = {
@@ -44,6 +63,8 @@ export async function POST(
             timeRatio,
             timeSec,
             keyframeId: keyframeId,
+            duration,
+            enrichment,
             imageGenModel: undefined,
             aspectRatio: undefined, // Will use default or episode settings if undefined
             cameraMotion: panel.cameraMotion,
@@ -68,7 +89,7 @@ export async function POST(
             taskId: task.id,
             status: "PENDING",
             message: "Keyframe generation started"
-        });
+        }, 202);
 
     } catch (error) {
         return handleApiError(error, "generate keyframe");

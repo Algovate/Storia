@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState, useCallback, useMemo } from "react";
-import { CheckCircle2, XCircle, AlertCircle, X } from "lucide-react";
+import { CheckCircle2, XCircle, AlertCircle, Info, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export type ToastType = "success" | "error" | "info" | "warning";
@@ -33,27 +33,32 @@ function ToastComponent({ toast, onClose }: ToastProps) {
     const [isVisible, setIsVisible] = useState(false);
 
     useEffect(() => {
-        setIsVisible(true);
+        // Small delay to allow enter animation
+        const enterTimer = setTimeout(() => setIsVisible(true), 10);
+
         const timer = setTimeout(() => {
             setIsVisible(false);
             setTimeout(() => onClose(toast.id), 300);
-        }, 3000);
+        }, 4000);
 
-        return () => clearTimeout(timer);
+        return () => {
+            clearTimeout(enterTimer);
+            clearTimeout(timer);
+        };
     }, [toast.id, onClose]);
 
     const icons = {
         success: CheckCircle2,
         error: XCircle,
-        info: AlertCircle,
+        info: Info,
         warning: AlertCircle,
     };
 
     const styles = {
-        success: "bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-800 text-green-800 dark:text-green-200",
-        error: "bg-red-50 dark:bg-red-900/20 border-red-200 dark:border-red-800 text-red-800 dark:text-red-200",
-        info: "bg-blue-50 dark:bg-blue-900/20 border-blue-200 dark:border-blue-800 text-blue-800 dark:text-blue-200",
-        warning: "bg-yellow-50 dark:bg-yellow-900/20 border-yellow-200 dark:border-yellow-800 text-yellow-800 dark:text-yellow-200",
+        success: "text-green-600 dark:text-green-400 bg-green-50/50 dark:bg-green-950/30 border-green-200/50 dark:border-green-800/50",
+        error: "text-red-600 dark:text-red-400 bg-red-50/50 dark:bg-red-950/30 border-red-200/50 dark:border-red-800/50",
+        info: "text-blue-600 dark:text-blue-400 bg-blue-50/50 dark:bg-blue-950/30 border-blue-200/50 dark:border-blue-800/50",
+        warning: "text-amber-600 dark:text-amber-400 bg-amber-50/50 dark:bg-amber-950/30 border-amber-200/50 dark:border-amber-800/50",
     };
 
     const Icon = icons[toast.type];
@@ -61,19 +66,26 @@ function ToastComponent({ toast, onClose }: ToastProps) {
     return (
         <div
             className={cn(
-                "flex items-start gap-3 p-4 rounded-lg border shadow-lg transition-all duration-300 min-w-[300px] max-w-md",
+                "group relative flex items-start gap-3 p-4 pr-10 rounded-xl border backdrop-blur-md shadow-lg transition-all duration-300 min-w-[320px] max-w-[420px] select-none",
+                "bg-white/80 dark:bg-zinc-900/80", // Glass base
                 styles[toast.type],
-                isVisible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-2"
+                isVisible
+                    ? "opacity-100 translate-x-0 ml-0"
+                    : "opacity-0 translate-x-full ml-8"
             )}
+            role="alert"
         >
             <Icon className="h-5 w-5 shrink-0 mt-0.5" />
-            <div className="flex-1 text-sm font-medium">{toast.message}</div>
+            <div className="flex-1 text-sm font-medium text-zinc-900 dark:text-zinc-100 leading-tight">
+                {toast.message}
+            </div>
             <button
                 onClick={() => {
                     setIsVisible(false);
                     setTimeout(() => onClose(toast.id), 300);
                 }}
-                className="shrink-0 text-current opacity-50 hover:opacity-100 transition-opacity"
+                className="absolute top-2 right-2 p-1.5 rounded-full text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200 hover:bg-black/5 dark:hover:bg-white/10 transition-colors opacity-0 group-hover:opacity-100"
+                aria-label="Close"
             >
                 <X className="h-4 w-4" />
             </button>
@@ -84,7 +96,7 @@ function ToastComponent({ toast, onClose }: ToastProps) {
 // Export for backward compatibility if needed, but Provider handles it
 export function ToastContainer({ toasts, onClose }: { toasts: Toast[]; onClose: (id: string) => void }) {
     return (
-        <div className="fixed top-6 left-1/2 -translate-x-1/2 z-[100] flex flex-col gap-2 pointer-events-none items-center">
+        <div className="fixed top-6 left-1/2 -translate-x-1/2 z-[100] flex flex-col gap-3 pointer-events-none items-center">
             {toasts.map((toast) => (
                 <div key={toast.id} className="pointer-events-auto">
                     <ToastComponent toast={toast} onClose={onClose} />
