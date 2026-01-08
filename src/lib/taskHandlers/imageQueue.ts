@@ -6,6 +6,7 @@ import { loadImageAsBase64 } from "@/lib/panels/generation";
 import { createKeyframeId, normalizePanelKeyframes, parsePanelKeyframes, serializePanelKeyframes } from "@/lib/panels/keyframes";
 import { claimAsyncTask } from "@/lib/taskHandlers/taskClaim";
 import { getStyleContext } from "@/lib/style/composer";
+import { redactMetadataPrompt } from "@/lib/ai/generationSanitizer";
 
 /**
  * Handle execution of queued image generation tasks
@@ -222,7 +223,7 @@ async function processEndFrameTask(task: AsyncTask, metadata: ImageTaskMetadata)
     });
 
     // Update Task
-    const endFrameMetadata = result.prompt ? { ...metadata, prompt: result.prompt } : metadata;
+    const endFrameMetadata = redactMetadataPrompt(metadata);
     await prisma.asyncTask.update({
         where: { id: task.id },
         data: {
@@ -358,7 +359,7 @@ async function processCharacterRefTask(task: AsyncTask, metadata: ImageTaskMetad
     }
 
     // Update Task
-    const characterMetadata = result.prompt ? { ...metadata, prompt: result.prompt } : metadata;
+    const characterMetadata = redactMetadataPrompt(metadata);
     await prisma.asyncTask.update({
         where: { id: task.id },
         data: {
@@ -490,7 +491,7 @@ async function processSceneGenerationTask(task: AsyncTask, metadata: ImageTaskMe
     }
 
     // 4. Update Task Status
-    const sceneMetadata = result.prompt ? { ...metadata, prompt: result.prompt } : metadata;
+    const sceneMetadata = redactMetadataPrompt(metadata);
     await prisma.asyncTask.update({
         where: { id: task.id },
         data: {

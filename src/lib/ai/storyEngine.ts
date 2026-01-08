@@ -3,8 +3,8 @@ import {
 } from "../geminiConfig";
 import { unifiedAI as genAI } from "./unifiedClient";
 import { getEffectiveModel } from "@/lib/config/server";
-import { HarmCategory, HarmBlockThreshold } from "@google/genai";
 import { sanitizeContent } from "./contentSanitizer";
+import { DEFAULT_TEXT_SAFETY_SETTINGS } from "./safetySettings";
 import { getRepresentationTypeLabel, type RepresentationType } from "@/lib/style/profiles";
 
 type NarrationPreference = "auto" | "low" | "none";
@@ -165,12 +165,7 @@ export async function parseStory(
       contents,
       config: {
         responseMimeType: "application/json",
-        safetySettings: [
-          { category: HarmCategory.HARM_CATEGORY_HATE_SPEECH, threshold: HarmBlockThreshold.BLOCK_NONE },
-          { category: HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT, threshold: HarmBlockThreshold.BLOCK_NONE },
-          { category: HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT, threshold: HarmBlockThreshold.BLOCK_NONE },
-          { category: HarmCategory.HARM_CATEGORY_HARASSMENT, threshold: HarmBlockThreshold.BLOCK_NONE },
-        ],
+        safetySettings: DEFAULT_TEXT_SAFETY_SETTINGS,
       },
     });
 
@@ -216,12 +211,7 @@ export async function parseStory(
           contents: retryContents,
           config: {
             responseMimeType: "application/json",
-            safetySettings: [
-              { category: HarmCategory.HARM_CATEGORY_HATE_SPEECH, threshold: HarmBlockThreshold.BLOCK_NONE },
-              { category: HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT, threshold: HarmBlockThreshold.BLOCK_NONE },
-              { category: HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT, threshold: HarmBlockThreshold.BLOCK_NONE },
-              { category: HarmCategory.HARM_CATEGORY_HARASSMENT, threshold: HarmBlockThreshold.BLOCK_NONE },
-            ],
+            safetySettings: DEFAULT_TEXT_SAFETY_SETTINGS,
           },
         });
 
@@ -288,12 +278,7 @@ export async function generateStory(
     model: getEffectiveModel("story_generation", "text"),
     contents,
     config: {
-      safetySettings: [
-        { category: HarmCategory.HARM_CATEGORY_HATE_SPEECH, threshold: HarmBlockThreshold.BLOCK_NONE },
-        { category: HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT, threshold: HarmBlockThreshold.BLOCK_NONE },
-        { category: HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT, threshold: HarmBlockThreshold.BLOCK_NONE },
-        { category: HarmCategory.HARM_CATEGORY_HARASSMENT, threshold: HarmBlockThreshold.BLOCK_NONE },
-      ],
+      safetySettings: DEFAULT_TEXT_SAFETY_SETTINGS,
     },
   });
 
@@ -331,12 +316,7 @@ export async function improveStory(
     model: getEffectiveModel("story_improvement", "text"),
     contents,
     config: {
-      safetySettings: [
-        { category: HarmCategory.HARM_CATEGORY_HATE_SPEECH, threshold: HarmBlockThreshold.BLOCK_NONE },
-        { category: HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT, threshold: HarmBlockThreshold.BLOCK_NONE },
-        { category: HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT, threshold: HarmBlockThreshold.BLOCK_NONE },
-        { category: HarmCategory.HARM_CATEGORY_HARASSMENT, threshold: HarmBlockThreshold.BLOCK_NONE },
-      ],
+      safetySettings: DEFAULT_TEXT_SAFETY_SETTINGS,
     },
   });
 
@@ -389,12 +369,7 @@ export async function expandPanelAction(
       model: getEffectiveModel("story_improvement", "text"),
       contents,
       config: {
-        safetySettings: [
-          { category: HarmCategory.HARM_CATEGORY_HATE_SPEECH, threshold: HarmBlockThreshold.BLOCK_NONE },
-          { category: HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT, threshold: HarmBlockThreshold.BLOCK_NONE },
-          { category: HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT, threshold: HarmBlockThreshold.BLOCK_NONE },
-          { category: HarmCategory.HARM_CATEGORY_HARASSMENT, threshold: HarmBlockThreshold.BLOCK_NONE },
-        ],
+        safetySettings: DEFAULT_TEXT_SAFETY_SETTINGS,
       }
     });
 
@@ -461,12 +436,7 @@ export async function expandPanelAction(
           model: getEffectiveModel("story_improvement", "text"),
           contents: retryContents,
           config: {
-            safetySettings: [
-              { category: HarmCategory.HARM_CATEGORY_HATE_SPEECH, threshold: HarmBlockThreshold.BLOCK_NONE },
-              { category: HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT, threshold: HarmBlockThreshold.BLOCK_NONE },
-              { category: HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT, threshold: HarmBlockThreshold.BLOCK_NONE },
-              { category: HarmCategory.HARM_CATEGORY_HARASSMENT, threshold: HarmBlockThreshold.BLOCK_NONE },
-            ],
+            safetySettings: DEFAULT_TEXT_SAFETY_SETTINGS,
           }
         });
 

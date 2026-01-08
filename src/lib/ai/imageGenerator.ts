@@ -8,7 +8,8 @@ import { DEFAULT_IMAGE_MODEL } from "@/lib/constants";
 import { composeStylePrompt, type StyleContext } from "@/lib/style/composer";
 import type { EndFrameEnrichment, KeyframeGenerationContext } from "@/types/keyframes";
 import { unifiedAI } from "./unifiedClient";
-import { ImageUsageContext } from "@/lib/ai/providers/types";
+import { sanitizeContent } from "./contentSanitizer";
+import { sanitizeGenerationText, sanitizePromptConstraints } from "./generationSanitizer";
 
 
 /**
@@ -31,11 +32,14 @@ export async function generateReferenceImage(
     imageGenModel?: string
 ): Promise<ImageGenerationResult> {
     const style = composeStylePrompt(styleContext);
+    const safeAppearance = (await sanitizeGenerationText(appearance)) || appearance;
+    const safeClothing = (await sanitizeGenerationText(clothing)) || clothing;
+    const safeColors = (await sanitizeGenerationText(colors)) || colors;
     let prompt = `Create a character reference sheet.
 Name: ${characterName}
-Appearance: ${appearance}
-Clothing: ${clothing}
-Colors: ${colors}
+Appearance: ${safeAppearance}
+Clothing: ${safeClothing}
+Colors: ${safeColors}
 
 Style: ${style.positive}.
 Avoid: ${style.negative}.
@@ -44,9 +48,9 @@ Create a professional character design sheet including three views: Front view, 
     if (styleReferenceImageData) {
         prompt = `Create a character reference sheet.
 Name: ${characterName}
-Appearance: ${appearance}
-Clothing: ${clothing}
-Colors: ${colors}
+Appearance: ${safeAppearance}
+Clothing: ${safeClothing}
+Colors: ${safeColors}
 
 IMPORTANT: Match the exact art style, line quality, coloring technique, and visual treatment of the reference character image provided.
 
@@ -87,12 +91,15 @@ export async function generateSceneImage(
     aspectRatio?: string
 ): Promise<ImageGenerationResult> {
     const style = styleContext ? composeStylePrompt(styleContext) : null;
+    const safeDescription = (await sanitizeGenerationText(description)) || description;
+    const safeSetting = (await sanitizeGenerationText(setting)) || setting;
+    const safeMood = (await sanitizeGenerationText(mood)) || mood;
     let prompt = `Create a background/environment illustration for a scene.
 
-Scene description: ${description}`;
+Scene description: ${safeDescription}`;
 
-    if (setting) prompt += `\nLocation: ${setting}`;
-    if (mood) prompt += `\nMood/Atmosphere: ${mood}`;
+    if (safeSetting) prompt += `\nLocation: ${safeSetting}`;
+    if (safeMood) prompt += `\nMood/Atmosphere: ${safeMood}`;
 
     if (style) {
         prompt += `\n\nStyle: ${style.positive}.
@@ -142,8 +149,8 @@ export type CharacterConstraints = {
 };
 
 export type PromptConstraints = {
-    positive?: string[];
-    negative?: string[];
+    positive?: string[] | null;
+    negative?: string[] | null;
 };
 
 export interface CharacterReferenceInput {
@@ -241,11 +248,6 @@ function selectCharacterReferenceImages(
 
     return { images, promptSuffix };
 }
-
-
-
-import { sanitizeContent } from "./contentSanitizer";
-
 function buildPanelPrompt(
     action: string,
     emotion: string | null,
@@ -371,6 +373,18 @@ export async function generatePanelImage(
 ): Promise<ImageGenerationResult> {
     const shouldUsePreviousPanel = usePreviousPanel !== false && previousPanelData !== undefined;
     const style = styleContext ? composeStylePrompt(styleContext) : null;
+    const safeAction = (await sanitizeGenerationText(action)) || action;
+    const safeCharacterDescription = (await sanitizeGenerationText(characterDescription)) || characterDescription;
+    const safeDialogue = (await sanitizeGenerationText(dialogue)) || dialogue;
+    const safeNarration = (await sanitizeGenerationText(narration)) || narration;
+    const safeGlobalNegativePrompt = (await sanitizeGenerationText(globalNegativePrompt)) || globalNegativePrompt;
+    const safePromptConstraints = await sanitizePromptConstraints(promptConstraints);
+    const hasSanitizedInput = safeAction !== action
+        || safeCharacterDescription !== characterDescription
+        || safeDialogue !== dialogue
+        || safeNarration !== narration
+        || safeGlobalNegativePrompt !== globalNegativePrompt
+        || safePromptConstraints !== promptConstraints;
 
     // Helper to run generation
     const executeGeneration = async (
@@ -383,16 +397,16 @@ export async function generatePanelImage(
             emotion,
             cameraType,
             cameraAngle,
-            dialogue,
+            safeDialogue,
             currentCharDesc,
-            narration || null,
+            safeNarration || null,
             charactersOnScreen || null,
             characterConstraints || null,
             currentPromptConstraints,
             actionSemantic,
             style,
             retryAttempt,
-            globalNegativePrompt || null,
+            safeGlobalNegativePrompt || null,
             sceneReferenceImageData
         );
 
@@ -405,7 +419,7 @@ export async function generatePanelImage(
                 allCharacterRefs,
                 charactersOnScreen,
                 effectiveCamera || null,
-                dialogue
+                safeDialogue
             );
             images.push(...selectedRefs.images);
 
@@ -437,7 +451,7 @@ export async function generatePanelImage(
                 allCharacterRefs,
                 charactersOnScreen,
                 effectiveCamera || null,
-                dialogue
+                safeDialogue
             );
             if (selectedRefs.promptSuffix) {
                 finalPrompt += selectedRefs.promptSuffix;
@@ -470,7 +484,7 @@ export async function generatePanelImage(
     };
 
     try {
-        return await executeGeneration(action, characterDescription, promptConstraints || null);
+        return await executeGeneration(safeAction, safeCharacterDescription, safePromptConstraints || null);
     } catch (error) {
         const err = error as Error;
         // Check for sensitive content error
@@ -478,6 +492,10 @@ export async function generatePanelImage(
             console.warn("[generatePanelImage] Sensitive content detected. Sanitizing inputs and retrying...");
 
             try {
+                if (hasSanitizedInput) {
+                    console.warn("[generatePanelImage] Inputs already sanitized, aborting retry.");
+                    throw error;
+                }
                 const [sanitizedAction, sanitizedCharDesc] = await Promise.all([
                     sanitizeContent(action),
                     sanitizeContent(characterDescription)
@@ -538,6 +556,8 @@ export async function generateEndFrameImage(
     }
 
     const actionDescription = enrichment?.reasoning || action;
+    const safeActionDescription = (await sanitizeGenerationText(actionDescription)) || actionDescription;
+    const safeCharacterDescription = (await sanitizeGenerationText(characterDescription)) || characterDescription;
 
     let semanticHint = "";
     if (enrichment?.actionSemantic) {
@@ -607,12 +627,12 @@ export async function generateEndFrameImage(
     let prompt = `Generate the ${keyframeKind} for video motion interpolation.
 
 Reference: Start Frame (provided image)
-Action Context: ${actionDescription}
+Action Context: ${safeActionDescription}
 Camera Movement: ${motionHint}
 Change Intensity: ${changeIntensity.toUpperCase()}
 ${timePosition ? `Time Position: ${timePosition}` : ""}${semanticHint}${keyframePhaseHint}${stagingHint}${lightingHint}
 
-Character: ${characterDescription}
+Character: ${safeCharacterDescription}
 
 Key Requirements:
 1. Match the Start Frame's art style and character appearance precisely

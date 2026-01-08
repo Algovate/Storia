@@ -425,7 +425,6 @@ export async function processSinglePanel(
     let rejectionReason: string | null = null;
     let successInfo: string | null = null;
     let needsManualReview = false;
-    let lastPrompt: string | null = null;
 
     // Generate image behavior: Safe Retry setup
     const originalStatus = panel.status;
@@ -475,10 +474,6 @@ export async function processSinglePanel(
                 highFidelityOptions,
                 imageGenModel
             );
-            if (result.prompt) {
-                lastPrompt = result.prompt;
-            }
-
             // Save image
             const filename = `panel_${panel.id}_${Date.now()}.png`;
             imageUrl = await saveImageToFile(result.imageData, filename);
@@ -616,7 +611,7 @@ export async function processSinglePanel(
             imageUrl,
             status: finalStatus,
             errorMessage: uiErrorMessage,
-            ...(lastPrompt ? { imagePrompt: lastPrompt } : {}),
+            imagePrompt: null,
         },
     });
 
@@ -634,7 +629,7 @@ export async function processSinglePanel(
             similarityScore,
             status: finalStatus,
             errorMessage: uiErrorMessage || undefined,
-            imagePrompt: lastPrompt,
+            imagePrompt: null,
         },
         newPreviousPanelData,
     };

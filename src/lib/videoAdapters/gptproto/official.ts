@@ -63,7 +63,7 @@ export async function generateOfficial(
     return {
         success: true,
         taskId: result.id,
-        metadata: { format: 'official', model: config.modelVariant, duration, prompt: prompt.substring(0, 100) },
+        metadata: { format: 'official', model: config.modelVariant, duration },
     };
 }
 

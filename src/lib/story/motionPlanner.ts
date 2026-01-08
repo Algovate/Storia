@@ -14,6 +14,7 @@ import {
 } from '@/types/shotSpec';
 import { buildVideoPrompt } from '@/lib/video/videoPromptBuilder';
 import { generateSoraPromptWithAI } from '@/lib/video/aiSoraPrompt';
+import { sanitizeGenerationText } from '@/lib/ai/generationSanitizer';
 
 // =============================================================================
 // Types
@@ -277,6 +278,10 @@ export async function generateShotSpecFromPanel(
     if (!startImage) {
         throw new Error('Panel has no image for ShotSpec generation');
     }
+    const safeAction = (await sanitizeGenerationText(panel.action)) || panel.action;
+    const safeNegativePrompt = (await sanitizeGenerationText(panel.negativePrompt)) || panel.negativePrompt;
+    const safeCharactersOnScreen = (await sanitizeGenerationText(panel.charactersOnScreen)) || panel.charactersOnScreen;
+    const safeSceneDescription = (await sanitizeGenerationText(panel.sceneDescription)) || panel.sceneDescription;
 
     // Determine duration from panel settings or rhythm
     const baseDuration = panel.videoDuration
@@ -287,10 +292,10 @@ export async function generateShotSpecFromPanel(
     // Infer motion if not skipping
     let motionInference: MotionInference;
     if (options.skipInference) {
-        motionInference = inferMotionFromRules(panel.action, panel.emotion, panel.cameraType);
+        motionInference = inferMotionFromRules(safeAction, panel.emotion, panel.cameraType);
     } else {
         motionInference = await inferMotionFromAction(
-            panel.action,
+            safeAction,
             panel.emotion,
             panel.cameraType
         );
@@ -315,13 +320,13 @@ export async function generateShotSpecFromPanel(
     const isSoraModel = modelName.includes('sora') || modelName.includes('gptproto');
 
     let finalPrompt = motionInference.motionPrompt;
-    let finalNegativePrompt = panel.negativePrompt || motionInference.negativePrompt;
+    let finalNegativePrompt = safeNegativePrompt || motionInference.negativePrompt;
 
     if (isSoraModel && !options.skipInference) {
         // Use AI to generate optimized Sora prompt
         try {
             const aiResult = await generateSoraPromptWithAI({
-                action: panel.action,
+                action: safeAction,
                 cameraMotion: panel.cameraMotion,
                 cameraType: panel.cameraType,
                 emotion: panel.emotion,
@@ -338,7 +343,7 @@ export async function generateShotSpecFromPanel(
             console.error('[MotionPlanner] AI prompt failed, using fallback:', error);
             // Fallback to static builder
             finalPrompt = buildVideoPrompt({
-                action: panel.action,
+                action: safeAction,
                 cameraMotion: panel.cameraMotion,
                 cameraAngle: panel.cameraType,
                 emotion: panel.emotion,
@@ -351,11 +356,11 @@ export async function generateShotSpecFromPanel(
     // Enhance prompt with consistency context for chain generation
     // This ensures characters and settings remain consistent even if visual continuity drifts
     const contextPrompts: string[] = [];
-    if (panel.charactersOnScreen) {
-        contextPrompts.push(`Characters: ${panel.charactersOnScreen}`);
+    if (safeCharactersOnScreen) {
+        contextPrompts.push(`Characters: ${safeCharactersOnScreen}`);
     }
-    if (panel.sceneDescription) {
-        contextPrompts.push(`Setting: ${panel.sceneDescription}`);
+    if (safeSceneDescription) {
+        contextPrompts.push(`Setting: ${safeSceneDescription}`);
     }
 
     if (contextPrompts.length > 0) {

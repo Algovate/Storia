@@ -222,21 +222,6 @@ export async function handleQueuedPanelTask(task: AsyncTask) {
             highFidelityOptions,
             episode.imageGenModel
         );
-        if (result.imagePrompt) {
-            const nextMetadata = (() => {
-                try {
-                    const parsed = task.metadata ? JSON.parse(task.metadata as string) : {};
-                    return { ...parsed, prompt: result.imagePrompt };
-                } catch {
-                    return { prompt: result.imagePrompt };
-                }
-            })();
-            await prisma.asyncTask.update({
-                where: { id: task.id },
-                data: { metadata: JSON.stringify(nextMetadata) }
-            }).catch(console.error);
-        }
-
         // Check for CANCELLATION before saving result
         const currentTask = await prisma.asyncTask.findUnique({
             where: { id: task.id },

@@ -1,0 +1,71 @@
+import { sanitizeContent } from "./contentSanitizer";
+
+type PromptConstraints = {
+    positive?: string[] | null;
+    negative?: string[] | null;
+};
+
+const REDACTED_PROMPT = "[REDACTED]";
+
+export async function sanitizeGenerationText(
+    text?: string | null
+): Promise<string | null | undefined> {
+    if (!text || !text.trim()) return text;
+    try {
+        return await sanitizeContent(text);
+    } catch (error) {
+        console.warn("[sanitizeGenerationText] Failed, using original text:", error);
+        return text;
+    }
+}
+
+export async function sanitizeGenerationTextArray(
+    values?: string[] | null
+): Promise<string[] | null | undefined> {
+    if (!values || values.length === 0) return values;
+    const sanitized = await Promise.all(values.map((value) => sanitizeGenerationText(value)));
+    return sanitized.filter((value): value is string => typeof value === "string");
+}
+
+export async function sanitizePromptConstraints(
+    constraints?: PromptConstraints | null
+): Promise<PromptConstraints | null> {
+    if (!constraints) return null;
+    const [positive, negative] = await Promise.all([
+        sanitizeGenerationTextArray(constraints.positive || undefined),
+        sanitizeGenerationTextArray(constraints.negative || undefined),
+    ]);
+    return {
+        ...constraints,
+        positive: positive || undefined,
+        negative: negative || undefined,
+    };
+}
+
+export function redactPromptValue(value?: string | null): string | null {
+    if (!value) return value ?? null;
+    return REDACTED_PROMPT;
+}
+
+export function redactMetadataPrompt<T extends Record<string, unknown>>(metadata: T): T {
+    if (!metadata || typeof metadata !== "object") return metadata;
+    if (!Object.prototype.hasOwnProperty.call(metadata, "prompt")) return metadata;
+    return { ...metadata, prompt: REDACTED_PROMPT };
+}
+
+export function redactShotSpecPrompts<T extends { inputs?: any }>(spec: T): T {
+    if (!spec || typeof spec !== "object") return spec;
+    if (!spec.inputs || typeof spec !== "object") return spec;
+    const inputs = spec.inputs as Record<string, unknown>;
+    const hasPositive = Object.prototype.hasOwnProperty.call(inputs, "positivePrompt");
+    const hasNegative = Object.prototype.hasOwnProperty.call(inputs, "negativePrompt");
+    if (!hasPositive && !hasNegative) return spec;
+    return {
+        ...spec,
+        inputs: {
+            ...inputs,
+            ...(hasPositive ? { positivePrompt: REDACTED_PROMPT } : {}),
+            ...(hasNegative ? { negativePrompt: REDACTED_PROMPT } : {}),
+        },
+    };
+}

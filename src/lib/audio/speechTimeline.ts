@@ -57,7 +57,7 @@ export function planSpeechTimeline(
         tracks.push({
             id: uuidv4(),
             type: 'narration',
-            speakerName: 'Narrator',
+            speakerName: '旁白',
             text: text,
             voiceConfig: voiceConfig,
             startTime: parseFloat(currentTime.toFixed(2)),
@@ -147,7 +147,7 @@ export function planSpeechTimeline(
             tracks.push({
                 id: uuidv4(),
                 type: 'dialogue',
-                speakerName: foundChar?.name || 'Character',
+                speakerName: foundChar?.name || '角色',
                 characterId: foundChar?.id,
                 text: cleanText,
                 voiceConfig: voiceConfig,

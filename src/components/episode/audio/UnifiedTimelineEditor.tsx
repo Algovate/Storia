@@ -546,7 +546,7 @@ function DraggableKeyframeMarker({ frame, onUpdateStartTime, onPreview, readOnly
             <div className="relative group">
                 {/* Current position marker */}
                 <div className="absolute -top-1 left-1/2 -translate-x-1/2 text-[10px] font-mono text-slate-400 opacity-0 group-hover:opacity-100 transition-opacity bg-slate-900 rounded px-1 -mt-4 whitespace-nowrap z-50 pointer-events-none">
-                    {(frame.timeSec || 0).toFixed(1)}s
+                    {frame.label ? `${frame.label} - ` : ''}{(frame.timeSec || 0).toFixed(1)}s
                 </div>
 
                 <div className={cn(

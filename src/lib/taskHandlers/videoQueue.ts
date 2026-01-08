@@ -7,6 +7,7 @@ import { mixVideoForPanel } from "@/lib/video/mixing";
 import { getVideoDuration } from "@/lib/video";
 import { VideoShotSpec } from "@/types/shotSpec";
 import { GenerationResult } from "@/lib/videoAdapters";
+import { redactShotSpecPrompts } from "@/lib/ai/generationSanitizer";
 import { parseBatchMetadata, updateBatchProgress } from "./batchUtils";
 import { buildKeyframeSegments, parsePanelKeyframes } from "@/lib/panels/keyframes";
 import '@/lib/videoAdapters/localAdapter';
@@ -74,7 +75,6 @@ async function updatePanelForGeneration(
     genResult: GenerationResult,
     isAsync: boolean
 ) {
-    const prompt = shotSpec.inputs.positivePrompt;
     let videoUrl = genResult.assetUrl;
     let aiVideoUrl = genResult.assetUrl;
 
@@ -97,10 +97,11 @@ async function updatePanelForGeneration(
     }
     // For async generation, duration will be extracted in handleVideoCompletion after download
 
+    const redactedSpec = redactShotSpecPrompts(updateSpecStatus(shotSpec, genResult));
     const updateData: Record<string, unknown> = {
-        motionPrompt: prompt,
-        negativePrompt: shotSpec.inputs.negativePrompt,
-        shotSpecJson: JSON.stringify(updateSpecStatus(shotSpec, genResult)),
+        motionPrompt: null,
+        negativePrompt: null,
+        shotSpecJson: JSON.stringify(redactedSpec),
     };
 
     if (videoUrl) {
@@ -348,15 +349,14 @@ export async function handleQueuedVideoTask(task: {
                     status: AsyncTaskStatus.RUNNING,
                     externalId: genResult.taskId,
                     model: selectedModel,
-                    metadata: JSON.stringify({
-                        batchId,
-                        prompt: currentSegmentShotSpec.inputs.positivePrompt?.substring(0, 200),
-                        chain: chainMetadata,
-                        total: batchTotal,
-                        createdAt: generationStartTime, // Track when task was created for timeout
-                    }),
-                },
-            });
+                        metadata: JSON.stringify({
+                            batchId,
+                            chain: chainMetadata,
+                            total: batchTotal,
+                            createdAt: generationStartTime, // Track when task was created for timeout
+                        }),
+                    },
+                });
         } else {
             await prisma.asyncTask.update({
                 where: { id: task.id },
@@ -367,7 +367,6 @@ export async function handleQueuedVideoTask(task: {
                     model: selectedModel,
                     metadata: JSON.stringify({
                         batchId,
-                        prompt: currentSegmentShotSpec.inputs.positivePrompt?.substring(0, 200),
                         duration: genResult.metadata?.duration,
                         aiVideoUrl: genResult.assetUrl,
                         total: batchTotal,
