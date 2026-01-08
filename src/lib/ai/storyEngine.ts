@@ -19,6 +19,21 @@ function buildNarrationInstruction(preference: NarrationPreference): string {
   return "旁白控制：保持对话与旁白平衡，按剧情需要分配。";
 }
 
+type PanelCountRange = { min: number; max: number };
+
+function getPanelCountRange(targetDuration: number): PanelCountRange {
+  if (targetDuration <= 60) {
+    return { min: 4, max: 8 };
+  }
+  if (targetDuration <= 180) {
+    return { min: 8, max: 15 };
+  }
+  if (targetDuration <= 300) {
+    return { min: 12, max: 20 };
+  }
+  return { min: 15, max: 30 };
+}
+
 export interface SeriesContextCharacter {
   name: string;
   description: string | null;
@@ -55,6 +70,7 @@ export async function parseStory(
 
   // Build panel count guidance based on target duration
   const panelGuidance = buildPanelCountGuidance(targetDuration);
+  const panelCountRange = getPanelCountRange(targetDuration);
 
   // Build series context section if available
   let seriesContextSection = "";
@@ -139,6 +155,8 @@ export async function parseStory(
   
   **分镜数量规划**：
   ${panelGuidance}
+  **强约束**：总分镜数量必须在 ${panelCountRange.min}-${panelCountRange.max} 之间。
+  **硬规则**：每个场景至少 1 个分镜。
 
   **分镜设计要求**：
   1. 保持叙事连贯性，每个分镜应有明确的视觉内容
@@ -190,7 +208,12 @@ export async function parseStory(
       throw new Error("Failed to parse story: Empty response");
     }
 
-    return JSON.parse(text);
+    const parsed = parseJsonFromText(text);
+    const normalized = normalizeParsedStory(parsed, {
+      narrationPreference,
+      targetDuration,
+    });
+    return normalized;
 
   } catch (error) {
     const err = error as Error;
@@ -220,7 +243,12 @@ export async function parseStory(
           throw new Error("Empty response after sanitization");
         }
 
-        return JSON.parse(retryText);
+        const parsedRetry = parseJsonFromText(retryText);
+        const normalizedRetry = normalizeParsedStory(parsedRetry, {
+          narrationPreference,
+          targetDuration,
+        });
+        return normalizedRetry;
 
       } catch (sanitizeError) {
         console.error("[parseStory] Sanitization failed or retry failed:", sanitizeError);
@@ -246,6 +274,141 @@ function buildPanelCountGuidance(targetDuration: number): string {
   } else {
     return `目标视频时长约 ${targetDuration} 秒（${minutes} 分钟），建议 15-30 个分镜`;
   }
+}
+
+type NormalizationOptions = {
+  narrationPreference: NarrationPreference;
+  targetDuration: number;
+};
+
+function parseJsonFromText(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch (error) {
+    const jsonMatch = text.match(/\{[\s\S]*\}/);
+    if (jsonMatch) {
+      try {
+        return JSON.parse(jsonMatch[0]);
+      } catch {
+        // fall through to throw below
+      }
+    }
+    throw error;
+  }
+}
+
+function extractDialogueSpeakers(dialogue: string): string[] {
+  const speakerPattern = /([^:：]+)[:：]\s*[^:：]+/g;
+  const speakers = new Set<string>();
+  let match: RegExpExecArray | null;
+  while ((match = speakerPattern.exec(dialogue)) !== null) {
+    const name = match[1].trim();
+    if (name) {
+      speakers.add(name);
+    }
+  }
+  return Array.from(speakers);
+}
+
+function normalizeParsedStory(
+  data: unknown,
+  options: NormalizationOptions
+): unknown {
+  if (!data || typeof data !== "object") {
+    return data;
+  }
+
+  const parsed = data as {
+    characters?: Array<{ name?: string }>;
+    scenes?: Array<{
+      name?: string;
+      panels?: Array<{
+        action?: string;
+        dialogue?: string;
+        narration?: string;
+        charactersOnScreen?: string[];
+      }>;
+    }>;
+  };
+
+  const characterNames = new Set(
+    (parsed.characters || [])
+      .map((c) => c?.name?.trim())
+      .filter((name): name is string => !!name)
+  );
+
+  let panelCount = 0;
+  let narrationCount = 0;
+
+  if (Array.isArray(parsed.scenes)) {
+    parsed.scenes = parsed.scenes.map((scene, index) => {
+      if (!scene || typeof scene !== "object") {
+        return scene;
+      }
+
+      if (!scene.name) {
+        scene.name = `场景 ${index + 1}`;
+      }
+
+      if (Array.isArray(scene.panels)) {
+        scene.panels = scene.panels
+          .map((panel) => {
+            if (!panel || typeof panel !== "object") {
+              return panel;
+            }
+
+            if (panel.dialogue) {
+              delete panel.narration;
+            } else if (options.narrationPreference === "none") {
+              delete panel.narration;
+            }
+
+            if (!panel.charactersOnScreen || panel.charactersOnScreen.length === 0) {
+              if (panel.dialogue) {
+                const speakers = extractDialogueSpeakers(panel.dialogue);
+                if (speakers.length > 0) {
+                  panel.charactersOnScreen = speakers;
+                }
+              }
+              if (
+                (!panel.charactersOnScreen || panel.charactersOnScreen.length === 0) &&
+                characterNames.size === 1
+              ) {
+                panel.charactersOnScreen = Array.from(characterNames);
+              }
+            }
+
+            if (panel.narration) {
+              narrationCount += 1;
+            }
+            panelCount += 1;
+
+            return panel;
+          })
+          .filter((panel) => panel && panel.action);
+      }
+
+      return scene;
+    });
+  }
+
+  const { min, max } = getPanelCountRange(options.targetDuration);
+  if (panelCount > 0 && (panelCount < min || panelCount > max)) {
+    console.warn(
+      `[parseStory] Panel count (${panelCount}) outside target range ${min}-${max} for duration ${options.targetDuration}s.`
+    );
+  }
+
+  if (options.narrationPreference === "low" && panelCount > 0) {
+    const ratio = narrationCount / panelCount;
+    if (ratio > 0.2) {
+      console.warn(
+        `[parseStory] Narration ratio ${(ratio * 100).toFixed(1)}% exceeds 20% target for low narration.`
+      );
+    }
+  }
+
+  return parsed;
 }
 
 
