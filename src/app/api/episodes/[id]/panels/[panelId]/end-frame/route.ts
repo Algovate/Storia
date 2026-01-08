@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import prisma from "@/lib/db";
-import { getEpisodeId, handleApiError, successResponse, badRequestResponse } from "@/lib/apiUtils";
+import { handleApiError, successResponse, badRequestResponse } from "@/lib/apiUtils";
 import { writeFile, mkdir } from "fs/promises";
 import path from "path";
 import { v4 as uuidv4 } from "uuid";
@@ -15,7 +15,6 @@ export async function POST(
     const { id: episodeId, panelId } = await context.params;
 
     try {
-        await getEpisodeId(Promise.resolve({ id: episodeId }));
         const body = await request.json();
         const { timeRatio, timeSec, keyframeId, action } = body;
 
@@ -33,23 +32,11 @@ export async function POST(
         }
 
         const duration = panel.targetVideoDuration ?? panel.videoDuration ?? 5;
-        let enrichment = null;
-        const panelVisualEnrichment = (panel as { visualEnrichment?: string | null }).visualEnrichment;
-        if (panelVisualEnrichment) {
-            try {
-                const parsed = typeof panelVisualEnrichment === "string"
-                    ? JSON.parse(panelVisualEnrichment)
-                    : panelVisualEnrichment;
-                enrichment = {
-                    reasoning: parsed?.reasoning,
-                    staging: parsed?.staging,
-                    lighting: parsed?.lighting,
-                    actionSemantic: parsed?.actionSemantic,
-                };
-            } catch {
-                enrichment = null;
-            }
-        }
+        
+        // Note: visualEnrichment is not stored on Panel model - it's generated during AI analysis
+        // If enrichment is needed, it should be generated on-demand or fetched from analysis results
+        // For now, we'll pass null and let the image generation task handle enrichment if needed
+        const enrichment = null;
 
         // Create a task for keyframe generation
         // Structure metadata to match ImageTaskMetadata in imageQueue.ts
@@ -105,8 +92,6 @@ export async function PUT(
     const { id: episodeId, panelId } = await context.params;
 
     try {
-        await getEpisodeId(Promise.resolve({ id: episodeId }));
-
         const formData = await request.formData();
         const file = formData.get("file") as File;
 
