@@ -94,6 +94,7 @@ Desktop.ini
 /public/audio/
 *.mp3
 *.wav
+/public/uploads/
 
 # Generated video
 /public/video/

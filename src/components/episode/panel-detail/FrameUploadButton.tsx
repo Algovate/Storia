@@ -41,7 +41,7 @@ export function FrameUploadButton({
             <button
                 onClick={handleClick}
                 disabled={isLoading}
-                className="relative aspect-video rounded-md border-2 border-dashed hover:border-primary/50 hover:bg-accent/50 transition-colors flex flex-col items-center justify-center gap-2 text-muted-foreground disabled:opacity-50 disabled:cursor-not-allowed"
+                className="relative aspect-video rounded-xl border-2 border-dashed border-border/70 bg-gradient-to-br from-muted/20 via-background to-sky-50/40 hover:border-primary/40 hover:from-sky-50/60 hover:to-amber-50/40 dark:from-muted/30 dark:to-muted/10 dark:hover:from-muted/20 dark:hover:to-muted/20 transition-colors flex flex-col items-center justify-center gap-2 text-muted-foreground disabled:opacity-50 disabled:cursor-not-allowed shadow-sm"
             >
                 {isLoading ? (
                     <Loader2 className="h-5 w-5 animate-spin" />

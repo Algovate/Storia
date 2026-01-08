@@ -24,7 +24,7 @@ export function KeyframeGenerator({
             type="button"
             variant="outline"
             size="sm"
-            className="gap-1 w-full"
+            className="gap-1.5 w-full border-sky-200/70 bg-gradient-to-r from-sky-50/80 via-background to-amber-50/60 text-foreground hover:bg-sky-50/80 dark:border-sky-400/30 dark:from-muted/30 dark:to-muted/10 dark:hover:bg-muted/30"
             onClick={onGenerate}
             disabled={isGenerating || disabled}
         >

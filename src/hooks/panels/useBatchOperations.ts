@@ -55,7 +55,7 @@ export function useBatchOperations({
     const { waitForTask, handleTaskComplete } = useAsyncTaskWaiter<TaskUpdatePayload>({
         episodeId: episodeId,
         resolveResult: (payload) => payload,
-        timeoutMs: 240000,
+        timeoutMs: 360000,
         enabled: false
     });
 

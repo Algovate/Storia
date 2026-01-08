@@ -22,8 +22,8 @@ export function FrameDisplay({
     if (!imageUrl) return null;
 
     const containerClasses = isLocked
-        ? "relative aspect-video rounded-md overflow-hidden border border-indigo-200 dark:border-indigo-800 bg-muted cursor-pointer"
-        : "relative aspect-video rounded-md overflow-hidden border bg-muted cursor-pointer group";
+        ? "relative aspect-video rounded-xl overflow-hidden border border-sky-200/60 dark:border-sky-700/40 bg-muted/40 cursor-pointer shadow-sm"
+        : "relative aspect-video rounded-xl overflow-hidden border border-border/70 bg-muted/40 cursor-pointer group shadow-sm transition-transform duration-200 hover:scale-[1.01]";
 
     return (
         <div
@@ -40,7 +40,7 @@ export function FrameDisplay({
             />
 
             {isLocked && (
-                <div className="absolute inset-0 bg-indigo-500/5 pointer-events-none" />
+                <div className="absolute inset-0 bg-sky-500/5 pointer-events-none" />
             )}
 
             {!isLocked && (
@@ -51,10 +51,10 @@ export function FrameDisplay({
                             e.stopPropagation();
                             onRemove?.();
                         }}
-                        className="absolute top-1.5 right-1.5 p-1 bg-black/50 hover:bg-black/70 rounded-md opacity-0 group-hover:opacity-100 transition-opacity"
+                        className="absolute top-2 right-2 p-1.5 rounded-full bg-white/80 text-foreground shadow-sm backdrop-blur-sm opacity-0 group-hover:opacity-100 transition"
                         title="Remove frame"
                     >
-                        <X className="h-3 w-3 text-white" />
+                        <X className="h-3.5 w-3.5" />
                     </button>
 
                 </>

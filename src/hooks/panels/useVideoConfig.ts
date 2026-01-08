@@ -76,7 +76,8 @@ export function useVideoConfig({
     // Use shared async task waiter hook
     const { waitForTask } = useAsyncTaskWaiter<string>({
         episodeId: episodeId,
-        resolveResult: (payload) => payload.resultUrl || ""
+        resolveResult: (payload) => payload.resultUrl || "",
+        timeoutMs: 360000
     });
 
 
@@ -108,7 +109,7 @@ export function useVideoConfig({
                 cameraMotion: p.cameraMotion || "static",
                 transitionType: p.transitionType || "cut",
                 bgmMood,
-                
+
                 enableModelAudio,
                 durationLocked: p.durationLocked ?? false,
                 actualDuration: p.videoDuration || undefined,
@@ -203,7 +204,7 @@ export function useVideoConfig({
                 cameraMotion: selectedPanel.cameraMotion || "static",
                 transitionType: selectedPanel.transitionType || "cut",
                 bgmMood: getBgmMoodFromPanel(selectedPanel) || "calm",
-                
+
                 enableModelAudio: currentSpec.enableModelAudio ?? true,
                 actualDuration: selectedPanel.videoDuration || undefined,
                 targetDuration: selectedPanel.targetVideoDuration ?? null,
@@ -282,7 +283,7 @@ export function useVideoConfig({
                     cameraMotion: selectedPanel.cameraMotion || "static",
                     transitionType: selectedPanel.transitionType || "cut",
                     bgmMood: getBgmMoodFromPanel(selectedPanel) || "calm",
-                    
+
                     enableModelAudio: true,
                     actualDuration: selectedPanel.videoDuration || undefined,
                     targetDuration: selectedPanel.targetVideoDuration ?? null,
@@ -344,7 +345,7 @@ export function useVideoConfig({
                 cameraMotion: selectedPanel.cameraMotion || "static",
                 transitionType: selectedPanel.transitionType || "cut",
                 bgmMood: getBgmMoodFromPanel(selectedPanel) || "calm",
-                
+
                 enableModelAudio: true,
                 actualDuration: selectedPanel.videoDuration || undefined,
                 targetDuration: selectedPanel.targetVideoDuration ?? null,
@@ -544,7 +545,7 @@ export function useVideoConfig({
         }
     }, [selectedPanel, episodeId, setPanels]);
 
-    const upsertGeneratedKeyframe = useCallback((imageUrl: string, options: { timeRatio: number; timeSec?: number; keyframeId?: string }) => {
+    const upsertGeneratedKeyframe = useCallback((imageUrl: string, options: { timeRatio: number; timeSec?: number; keyframeId?: string; action?: string }) => {
         if (!selectedPanel) return;
         const duration = selectedPanel.targetVideoDuration ?? selectedPanel.videoDuration ?? 5;
         const ratio = typeof options.timeRatio === "number" ? options.timeRatio : 1;
@@ -559,6 +560,7 @@ export function useVideoConfig({
             timeRatio: ratio,
             timeSec: options.timeSec ?? Number((ratio * duration).toFixed(2)),
             imageUrl,
+            action: options.action,
         };
         if (existingIndex >= 0) {
             nextFrames[existingIndex] = { ...nextFrames[existingIndex], ...nextFrame };
@@ -575,7 +577,7 @@ export function useVideoConfig({
         ));
     }, [selectedPanel, setPanels]);
 
-    const handleGenerateKeyframe = useCallback(async (options: { timeRatio?: number; timeSec?: number; keyframeId?: string } = {}) => {
+    const handleGenerateKeyframe = useCallback(async (options: { timeRatio?: number; timeSec?: number; keyframeId?: string; action?: string } = {}) => {
         if (!selectedPanel?.imageUrl) {
             toastRef.current.error("请先生成分镜图片");
             return;
@@ -596,6 +598,9 @@ export function useVideoConfig({
                 body: JSON.stringify({
                     timeRatio,
                     timeSec,
+                    paramSource: "end-frame-route",
+                    // Pass action to API
+                    action: options.action,
                     keyframeId: options.keyframeId,
                 }),
             });
@@ -613,11 +618,11 @@ export function useVideoConfig({
 
                 const imageUrl = await waitForTask(data.taskId);
                 if (imageUrl) {
-                    upsertGeneratedKeyframe(imageUrl, { timeRatio, timeSec, keyframeId: options.keyframeId });
+                    upsertGeneratedKeyframe(imageUrl, { timeRatio, timeSec, keyframeId: options.keyframeId, action: options.action });
                 }
                 toastRef.current.success("关键帧生成成功");
             } else if (data.imageUrl) {
-                upsertGeneratedKeyframe(data.imageUrl, { timeRatio, timeSec, keyframeId: options.keyframeId });
+                upsertGeneratedKeyframe(data.imageUrl, { timeRatio, timeSec, keyframeId: options.keyframeId, action: options.action });
                 toastRef.current.success("关键帧生成成功");
             }
         } catch (error) {

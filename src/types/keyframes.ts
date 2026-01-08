@@ -4,6 +4,7 @@ export interface PanelKeyframe {
     timeSec?: number;  // Optional absolute seconds in panel
     imageUrl: string;
     label?: string;
+    action?: string; // Specific prompt for this keyframe
     note?: string;
 }
 
