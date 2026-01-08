@@ -94,7 +94,6 @@ export function SeriesListClient({ initialSeries, viewMode = "carousel", selecte
                 showScrollControls={viewMode === "carousel" && series.length > 3}
                 onScrollLeft={scrollLeft}
                 onScrollRight={scrollRight}
-                onCreateClick={() => setIsCreateDialogOpen(true)}
             />
 
             {series.length === 0 ? (
@@ -131,7 +130,6 @@ interface SeriesSectionHeaderProps {
     showScrollControls: boolean;
     onScrollLeft: () => void;
     onScrollRight: () => void;
-    onCreateClick: () => void;
 }
 
 function SeriesSectionHeader({
@@ -139,7 +137,6 @@ function SeriesSectionHeader({
     showScrollControls,
     onScrollLeft,
     onScrollRight,
-    onCreateClick,
 }: SeriesSectionHeaderProps) {
     return (
         <div className="flex items-center justify-between mb-4">

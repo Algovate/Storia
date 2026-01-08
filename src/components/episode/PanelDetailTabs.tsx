@@ -7,6 +7,7 @@ import type { Panel, Character } from "@/types/episode";
 import type { PanelKeyframe } from "@/types/keyframes";
 import { parseSoundDesignSpec } from "@/lib/audio/soundDesign";
 import { formatTime } from "@/lib/config/timeline";
+import { resolvePanelAudioUrl } from "@/lib/panels/audioUtils";
 
 // Sub-components
 import { EditTab } from "./panel-detail/EditTab";
@@ -103,7 +104,7 @@ export function PanelDetailTabs({
     const [activeTab, setActiveTab] = useState<TabType>("edit");
 
     const hasImage = !!panel.imageUrl;
-    const hasAudio = !!panel.audioUrl;
+    const hasAudio = !!resolvePanelAudioUrl(panel);
     const hasVideo = !!panel.videoUrl;
     const statusLabel = PANEL_STATUS_LABELS[panel.status] ?? panel.status;
     const statusStyle = PANEL_STATUS_STYLES[panel.status] ?? "bg-muted text-muted-foreground border-muted";

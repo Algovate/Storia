@@ -122,22 +122,34 @@ export function usePanelGeneration({
 
             const data = await res.json();
 
-            // Handle skipped response (no speech content)
-            if (data.skipped) {
-                toastRef.current.info(data.message || "该分镜没有可生成语音的内容");
-                return;
-            }
+            if (data.success && data.tracks) {
+                // V2 API Response
+                const tracks = data.tracks as any[];
 
-            // Handle async task response
-            if (data.taskId) {
-                toastRef.current.info("配音生成任务已提交");
-                setTaskLastUpdate(Date.now());
-                // The global task queue will track progress.
-                // We clear the local loading state immediately as it's now an async background task.
-            } else if (data.audioUrl) {
-                // Fallback for synchronous behavior (if API reverts or mixed behavior)
-                setPanels((prev) => prev.map((p) => (p.id === selectedPanel.id ? { ...p, audioUrl: data.audioUrl } : p)));
+                setPanels((prev) => prev.map((p) => {
+                    if (p.id === selectedPanel.id) {
+                        // Update soundDesignSpec with new tracks
+                        // Handle potential string type if it comes from raw API, but locally it should be object
+                        const currentSpec = typeof p.soundDesignSpec === 'string'
+                            ? JSON.parse(p.soundDesignSpec)
+                            : p.soundDesignSpec || {};
+
+                        const newSpec = {
+                            ...currentSpec,
+                            speechTracks: tracks
+                        };
+
+                        return {
+                            ...p,
+                            soundDesignSpec: newSpec as object
+                        };
+                    }
+                    return p;
+                }));
+
                 toastRef.current.success("配音生成成功");
+            } else if (data.skipped) {
+                toastRef.current.info(data.message || "该分镜没有可生成语音的内容");
             }
         } catch (error) {
             const errorMessage = error instanceof Error ? error.message : "配音生成过程中出现错误";
@@ -145,7 +157,7 @@ export function usePanelGeneration({
         } finally {
             setGeneratingAudioPanel(null);
         }
-    }, [selectedPanel, episodeId, setPanels, setTaskLastUpdate]);
+    }, [selectedPanel, episodeId, setPanels]);
 
     // Retry all rejected panels
     const handleRetryRejectedPanels = useCallback(async () => {

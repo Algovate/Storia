@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 import type { BatchProgress, Panel } from "@/types/episode";
 import { EXPORT_FORMATS, type ExportFormat } from "@/lib/constants";
 import { useButtonStates } from "@/hooks/panels";
+import { resolvePanelAudioUrl } from "@/lib/panels/audioUtils";
 
 export interface ToolbarActionsProps {
     panelsCount: number;
@@ -92,7 +93,7 @@ export function ToolbarActions({
         if (panels.length === 0) return false;
 
         if (format.requiresAudio) {
-            return panels.some(p => p.audioUrl);
+            return panels.some(p => !!resolvePanelAudioUrl(p));
         }
         if (format.requiresVideo) {
             return panels.some(p => p.videoUrl);

@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import Image from "next/image";
 import type { Panel, SoundDesignSpec } from "@/types/episode";
 import { BGM_LIBRARY, SFX_LIBRARY } from "@/lib/musicLibrary";
+import { AudioTimelineEditor } from "@/components/episode/audio/AudioTimelineEditor";
 
 interface PanelEditCardProps {
     panel: Panel;
@@ -19,6 +20,7 @@ interface PanelEditCardProps {
     onCancel: () => void;
     onSave: () => void;
     onChange: (field: string, value: string) => void;
+    onAIPlan?: () => Promise<void>;
 }
 
 export function PanelEditCard({
@@ -30,6 +32,7 @@ export function PanelEditCard({
     onCancel,
     onSave,
     onChange,
+    onAIPlan,
 }: PanelEditCardProps) {
     const cameraLabel = CAMERA_TYPES.find((c) => c.value === panel.cameraType)?.label;
     const emotionData = EMOTIONS.find((e) => e.value === panel.emotion);
@@ -263,6 +266,24 @@ export function PanelEditCard({
                                             </Badge>
                                         );
                                     })}
+                                </div>
+                            </div>
+
+                            {/* Audio V2: Timeline Editor */}
+                            <div className="mt-4 pt-2 border-t border-border/50">
+                                <span className="text-[10px] uppercase text-muted-foreground tracking-wider mb-2 block flex items-center gap-1">
+                                    <MessageCircle className="w-3 h-3" />
+                                    Speech Timeline (V2)
+                                </span>
+                                <div className="rounded-md overflow-hidden border border-border">
+                                    <AudioTimelineEditor
+                                        panel={panel as any} // Cast to satisfy simple interface
+                                        spec={(panel.soundDesignSpec || {}) as SoundDesignSpec}
+                                        onUpdate={(newSpec) => {
+                                            onChange("soundDesignSpec", JSON.stringify(newSpec));
+                                        }}
+                                        onAIPlan={onAIPlan}
+                                    />
                                 </div>
                             </div>
                         </div>

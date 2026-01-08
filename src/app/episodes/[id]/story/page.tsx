@@ -198,7 +198,6 @@ export default function StoryPage({ params }: StoryPageProps) {
                 {isSceneSidebarOpen ? (
                     <SceneSidebar
                         scenes={scenes}
-                        characters={characters}
                         hasParsed={hasParsed}
                         onCollapse={() => setIsSceneSidebarOpen(false)}
                         onImageClick={setExpandedSceneId}

@@ -75,7 +75,7 @@ export function PlanDrawer({
         return raw as AudioDirectorPlan;
     }, [episode?.audioDirectorPlan]);
 
-    const audioSegments = audioPlan?.segments || [];
+    const audioSegments = useMemo(() => audioPlan?.segments || [], [audioPlan]);
     const segmentStartPanelIds = useMemo(
         () => Array.from(new Set(audioSegments.map(segment => segment.startPanelId))),
         [audioSegments]
@@ -150,7 +150,7 @@ export function PlanDrawer({
         return () => {
             if (timer) clearTimeout(timer);
         };
-    }, [isOpen, episodeId]);
+    }, [isOpen, episodeId, toast]);
 
     if (!isOpen) return null;
 

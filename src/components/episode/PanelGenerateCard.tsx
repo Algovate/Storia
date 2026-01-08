@@ -6,6 +6,7 @@ import { Button, Card, CardContent, Badge } from "@/components/ui";
 import { Loader2, Wand2, RotateCcw, CheckCircle, XCircle, Clock, Mic, Video as VideoIcon, Play, Pause, FileVideo } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Panel } from "@/types/episode";
+import { resolvePanelAudioUrl } from "@/lib/panels/audioUtils";
 
 interface PanelGenerateCardProps {
     panel: Panel;
@@ -191,13 +192,15 @@ function PanelMediaControls({ panel, onGenerateAudio, onGenerateVideo }: PanelMe
     }, []);
 
     // Stop playing if audio url changes
+    const resolvedAudioUrl = resolvePanelAudioUrl(panel);
+
     useEffect(() => {
         if (audioRef.current) {
             audioRef.current.pause();
             setIsPlaying(false);
             audioRef.current = null;
         }
-    }, [panel.audioUrl]);
+    }, [resolvedAudioUrl]);
 
     const handleGenerateAudio = async () => {
         if (!onGenerateAudio) return;
@@ -220,14 +223,14 @@ function PanelMediaControls({ panel, onGenerateAudio, onGenerateVideo }: PanelMe
     };
 
     const toggleAudio = () => {
-        if (!panel.audioUrl) return;
+        if (!resolvedAudioUrl) return;
 
         if (isPlaying) {
             audioRef.current?.pause();
             setIsPlaying(false);
         } else {
             if (!audioRef.current) {
-                audioRef.current = new Audio(panel.audioUrl);
+                audioRef.current = new Audio(resolvedAudioUrl);
                 audioRef.current.onended = () => setIsPlaying(false);
                 audioRef.current.onerror = () => setIsPlaying(false);
             }
@@ -239,7 +242,7 @@ function PanelMediaControls({ panel, onGenerateAudio, onGenerateVideo }: PanelMe
     return (
         <div className="flex items-center gap-2 pt-2 border-t mt-2">
             {/* Audio Control */}
-            {panel.audioUrl ? (
+            {resolvedAudioUrl ? (
                 <Button
                     variant={isPlaying ? "secondary" : "outline"}
                     size="sm"

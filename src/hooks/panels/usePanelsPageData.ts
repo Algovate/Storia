@@ -49,14 +49,14 @@ export function usePanelsPageData({
     }, [panels]);
 
     // Cleanup intervals on unmount
+    // Cleanup intervals on unmount
     useEffect(() => {
+        const pollingRef = pollingIntervalRef;
+        const singleRef = singlePanelPollRef;
         return () => {
-            const polling = pollingIntervalRef.current;
-            const single = singlePanelPollRef.current;
-            if (polling) clearInterval(polling);
-            if (single) clearInterval(single);
+            if (pollingRef.current) clearInterval(pollingRef.current);
+            if (singleRef.current) clearInterval(singleRef.current);
         };
-        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
     // Fetch episode data

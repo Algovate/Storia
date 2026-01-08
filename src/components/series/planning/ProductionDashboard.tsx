@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { Loader2, Clapperboard, ShieldCheck, FolderDown, RefreshCw, Film } from "lucide-react";
 import { Button } from "@/components/ui";
 import { BatchProductionConsole } from "./BatchProductionConsole";
@@ -24,7 +24,7 @@ export function ProductionDashboard({ seriesId }: ProductionDashboardProps) {
     const [episodes, setEpisodes] = useState<SeriesEpisode[]>([]);
     const [isLoading, setIsLoading] = useState(true);
 
-    const fetchEpisodes = async () => {
+    const fetchEpisodes = useCallback(async () => {
         setIsLoading(true);
         try {
             const res = await fetch(`/api/series/${seriesId}`);
@@ -37,11 +37,11 @@ export function ProductionDashboard({ seriesId }: ProductionDashboardProps) {
         } finally {
             setIsLoading(false);
         }
-    };
+    }, [seriesId]);
 
     useEffect(() => {
         fetchEpisodes();
-    }, [seriesId]);
+    }, [fetchEpisodes]);
 
     const handleProductionComplete = () => {
         fetchEpisodes();

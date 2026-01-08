@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { BookText, LayoutGrid, Settings } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import { UnifiedTopBar, TopBarDivider, Branding } from "@/components/layout";
 
 interface EpisodeHeaderProps {
@@ -19,7 +19,7 @@ interface EpisodeHeaderProps {
 export function EpisodeHeader({ episodeId, episodeName, seriesId, seriesName, className, children }: EpisodeHeaderProps) {
     const pathname = usePathname();
 
-    const tabs = [
+    const tabs = useMemo(() => [
         {
             id: "story",
             label: "剧本编辑",
@@ -41,7 +41,7 @@ export function EpisodeHeader({ episodeId, episodeName, seriesId, seriesName, cl
             icon: Settings,
             active: pathname.includes("/settings"),
         },
-    ];
+    ], [episodeId, pathname]);
 
     useEffect(() => {
         const activeTab = tabs.find((tab) => tab.active);
@@ -49,7 +49,7 @@ export function EpisodeHeader({ episodeId, episodeName, seriesId, seriesName, cl
             return;
         }
         document.title = `${activeTab.label} - Storia`;
-    }, [pathname]);
+    }, [pathname, tabs]);
 
     const leftContent = (
         <div className="flex items-center gap-4">

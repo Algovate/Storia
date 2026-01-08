@@ -14,6 +14,7 @@ import {
 import { cn } from "@/lib/utils";
 import type { Panel } from "@/types/episode";
 import { willTriggerChainGeneration, getChainGenerationTooltip } from "@/lib/video/modelCapabilities";
+import { resolvePanelAudioUrl } from "@/lib/panels/audioUtils";
 
 interface TimelineItemProps {
     panel: Panel;
@@ -54,7 +55,7 @@ export function TimelineItem({
     videoModel,
 }: TimelineItemProps) {
     const hasImage = !!panel.imageUrl;
-    const hasAudio = !!panel.audioUrl;
+    const hasAudio = !!resolvePanelAudioUrl(panel);
     const hasVideo = !!panel.videoUrl;
     const isPending = !hasImage && !isRegenerating;
 

@@ -8,6 +8,7 @@ import { getVoiceNameForCharacter } from "@/lib/voice/recommendation";
 import { recommendVoiceParameters } from "@/lib/voice/parameterRecommendation";
 import { recommendNarrationVoiceConfig } from "@/lib/voice/narrationRecommendation";
 import { transformCharacter } from "@/lib/characters/utils";
+import { planSpeechTimeline } from "@/lib/audio/speechTimeline";
 import type { Prisma } from "@prisma/client";
 
 // ============================================================================
@@ -701,6 +702,25 @@ export function createDefaultSoundDesignSpec(
     const soundEffects = inferSoundEffects(panel.action, panel.actionSemantic, duration);
     if (soundEffects.length > 0) {
         spec.soundEffects = soundEffects;
+    }
+
+    // Audio System V2: Plan Speech Timeline
+    // We need characters list for this. 
+    // If character is passed (createDefaultSoundDesignSpec second arg), use it as fallback list?
+    // The current function signature only accepts a single `character`.
+    //Ideally we should update signature, but for now let's wrap the single char in array.
+    const charList = character ? [character] : [];
+    spec.speechTracks = planSpeechTimeline(
+        { ...panel, soundDesignSpec: spec }, // Pass spec so it sees narration config we just added
+        charList,
+        styleDetail,
+        stylePreset
+    );
+
+    // Calculate estimated total duration from tracks
+    if (spec.speechTracks && spec.speechTracks.length > 0) {
+        const lastTrack = spec.speechTracks[spec.speechTracks.length - 1];
+        spec.totalDuration = lastTrack.startTime + (lastTrack.duration || 0) + 0.5; // + padding
     }
 
     // Infer BGM plan (with narration adjustment if needed)

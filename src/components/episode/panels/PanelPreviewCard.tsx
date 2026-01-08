@@ -11,6 +11,7 @@ import {
 import { useState, useRef } from "react";
 import type { Panel } from "@/types/episode";
 import { willTriggerChainGeneration, getChainGenerationTooltip } from "@/lib/video/modelCapabilities";
+import { resolvePanelAudioUrl } from "@/lib/panels/audioUtils";
 
 interface PanelPreviewCardProps {
     // Panel data
@@ -74,7 +75,8 @@ export function PanelPreviewCard({
     const dragStateRef = useRef<{ startX: number; startY: number; startXPercent: number; startYPercent: number } | null>(null);
     const [toolbarPos, setToolbarPos] = useState({ x: 50, y: 88 });
     const hasImage = !!panel?.imageUrl;
-    const hasAudio = !!panel?.audioUrl;
+    const resolvedAudioUrl = panel ? resolvePanelAudioUrl(panel) : null;
+    const hasAudio = !!resolvedAudioUrl;
     const hasVideo = !!panel?.videoUrl;
     const displayImageUrl = previewImageUrl || panel?.imageUrl;
     const hasDisplayImage = !!displayImageUrl;
@@ -335,13 +337,17 @@ export function PanelPreviewCard({
                     )}
 
                     {/* Audio Control */}
-                    {panel.audioUrl ? (
+                    {resolvedAudioUrl ? (
                         <div className="flex items-center">
                             <Button
                                 variant="ghost"
                                 size="icon"
                                 className="h-8 w-8 rounded-full text-white hover:bg-white/20 hover:text-white"
-                                onClick={onPlayAudio}
+                                onClick={() => {
+                                    if (!resolvedAudioUrl) return;
+                                    const audio = new Audio(resolvedAudioUrl);
+                                    audio.play();
+                                }}
                                 title="播放配音"
                             >
                                 <Volume2 className="h-4 w-4 fill-current" />

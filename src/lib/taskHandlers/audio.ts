@@ -35,6 +35,12 @@ function parseTaskMetadata(metadata?: string | null): {
     };
 }
 
+import path from "path";
+import { parseSoundDesignSpec, serializeSoundDesignSpec } from "@/lib/audio/soundDesign";
+import { generateSpeechWithDuration } from "@/lib/audio/generation";
+import { mixAudioTracks } from "@/lib/audio/mixer";
+import { SoundDesignSpec, SpeechTrack } from "@/types/episode";
+
 export async function handleAudioTaskExecution(task: {
     id: string;
     episodeId: string;
@@ -72,7 +78,8 @@ export async function handleAudioTaskExecution(task: {
     });
 
     let audioUrl: string | null = null;
-    let speechResult: Awaited<ReturnType<typeof generatePanelSpeech>> | null = null;
+    let speechResult: { promptText?: string } | null = null;
+    let spec: SoundDesignSpec | null = null;
 
     try {
         const panel = await prisma.panel.findUnique({
@@ -91,57 +98,139 @@ export async function handleAudioTaskExecution(task: {
             throw new Error("Panel not found");
         }
 
-        const hasSpeechContent = !!(panel.dialogue || panel.narration);
-        const shouldGenerateSpeech = hasSpeechContent && (!metadata.skipExisting || !panel.audioUrl);
+        spec = parseSoundDesignSpec(panel.soundDesignSpec);
+        const hasV2Tracks = spec?.speechTracks && spec.speechTracks.length > 0;
 
-        if (shouldGenerateSpeech) {
-            speechResult = await generatePanelSpeech(panel, {});
-            audioUrl = speechResult.audioUrl;
+        // --- V2 Logic: Multi-Track Generation ---
+        if (hasV2Tracks && spec) {
+            const pendingTracks = spec.speechTracks!.filter(t => t.status === 'pending' || !t.audioUrl);
+            let tracksUpdated = false;
 
-            // Update metadata with actual generation info
-            const updatedMetadata = JSON.stringify({
-                ...metadata,
-                text: speechResult.textToSpeak?.substring(0, 100),
-                isNarration: speechResult.isNarration,
-                voiceId: speechResult.voiceId,
-                prompt: speechResult.promptText,
-            });
+            if (pendingTracks.length > 0) {
+                const outputDir = `public/audio/${panel.id.substring(0, 8)}`;
 
-            await prisma.asyncTask.update({
-                where: { id: task.id },
-                data: {
-                    metadata: updatedMetadata
+                // Process sequentially to be safe with rate limits, or Promise.all if confident
+                // Using Promise.all for now
+                await Promise.all(pendingTracks.map(async (track) => {
+                    try {
+                        const outputFilename = `track_${panel.id}_${track.id}_${Date.now()}.mp3`;
+                        // Generate
+                        const result = await generateSpeechWithDuration(
+                            track.text,
+                            track.voiceConfig,
+                            outputFilename,
+                            outputDir,
+                            track.emotion,
+                            undefined,
+                            undefined,
+                            undefined,
+                            spec!.bgm?.mood,
+                            track.type === 'narration'
+                        );
+
+                        track.audioUrl = result.audioUrl;
+                        track.duration = result.durationMs ? result.durationMs / 1000 : track.duration;
+                        track.status = 'success';
+                        tracksUpdated = true;
+                    } catch (e) {
+                        console.error(`[AudioTask] Failed track ${track.id}:`, e);
+                        track.status = 'failed';
+                    }
+                }));
+            } else {
+                // Even if no pending tracks, we might need to remix if audioUrl is missing but tracks exist
+                tracksUpdated = true;
+            }
+
+            if (tracksUpdated) {
+                // Create Master Mix
+                const successfulTracks = spec.speechTracks!.filter(t => t.audioUrl && t.status === 'success');
+                if (successfulTracks.length > 0) {
+                    const layers = successfulTracks.map(t => ({
+                        filePath: path.join(process.cwd(), 'public', t.audioUrl!.replace(/^\//, '')),
+                        startTime: t.startTime
+                    }));
+
+                    const mixFilename = `panel_mix_${panel.id}_${Date.now()}.mp3`;
+                    const mixDir = `public/audio/${panel.id.substring(0, 8)}`;
+
+                    try {
+                        const mixUrl = await mixAudioTracks(
+                            layers,
+                            mixFilename,
+                            mixDir
+                        );
+                        audioUrl = mixUrl;
+                        speechResult = { promptText: "Multi-track mix" };
+                    } catch (err) {
+                        console.error("[AudioTask] Mixing failed:", err);
+                        // Fallback? Use first track? Or just leave null?
+                    }
                 }
-            }).catch(console.error);
-        } else {
-            audioUrl = panel.audioUrl;
+            }
+        }
+        // --- V1 Logic: Legacy Single File ---
+        else {
+            const hasSpeechContent = !!(panel.dialogue || panel.narration);
+            const shouldGenerateSpeech = hasSpeechContent && (!metadata.skipExisting || !panel.audioUrl);
+
+            if (shouldGenerateSpeech) {
+                const legacyResult = await generatePanelSpeech(panel, {});
+                speechResult = legacyResult;
+                audioUrl = legacyResult.audioUrl;
+
+                const updatedMetadata = JSON.stringify({
+                    ...metadata,
+                    text: legacyResult.textToSpeak?.substring(0, 100),
+                    isNarration: legacyResult.isNarration,
+                    voiceId: legacyResult.voiceId,
+                    prompt: legacyResult.promptText,
+                });
+
+                await prisma.asyncTask.update({
+                    where: { id: task.id },
+                    data: { metadata: updatedMetadata }
+                }).catch(console.error);
+            } else {
+                audioUrl = panel.audioUrl;
+            }
         }
 
+        // --- SFX Generation (Shared) ---
         const apiKey = process.env.SUNO_API_KEY;
         if (apiKey && shouldGenerateSfx) {
+            // ... existing sfx logic ...
             try {
                 const sfxResult = await generateFromSoundDesignSpec(
                     panel,
                     panel.soundDesignSpec,
                     apiKey
                 );
-
                 if (sfxResult.bgmCount > 0 || sfxResult.sfxCount > 0) {
-                    console.log(`[BatchAudio] Created ${sfxResult.sfxCount} SFX and ${sfxResult.bgmCount} BGM tasks for panel ${panel.id}`);
+                    console.log(`[BatchAudio] Created ${sfxResult.sfxCount} SFX and ${sfxResult.bgmCount} BGM tasks`);
                 }
             } catch (error) {
-                console.error(`[BatchAudio] SFX/BGM error for panel ${panel.id}:`, error);
+                console.error(`[BatchAudio] SFX error:`, error);
             }
         }
 
-        // Update panel with generated audioUrl
-        if (audioUrl && shouldGenerateSpeech) {
+        // --- Save Updates ---
+        const updateData: any = {
+            audioUrl: audioUrl || undefined,
+        };
+
+        if (speechResult?.promptText) {
+            updateData.audioPrompt = speechResult.promptText;
+        }
+
+        if (spec && hasV2Tracks) {
+            updateData.soundDesignSpec = serializeSoundDesignSpec(spec);
+        }
+
+        if (audioUrl || (spec && hasV2Tracks)) {
             await prisma.panel.update({
                 where: { id: task.panelId },
-                data: {
-                    audioUrl,
-                    audioPrompt: speechResult?.promptText ?? null
-                }
+                data: updateData
             });
             console.log(`[AudioTask] Updated panel ${task.panelId} audioUrl: ${audioUrl}`);
         }

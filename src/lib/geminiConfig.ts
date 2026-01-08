@@ -47,7 +47,6 @@ export interface ContentPart {
 // Default parameter values
 const DEFAULT_MAX_RETRIES = 3;
 const DEFAULT_RETRY_BASE_DELAY_MS = 1000;
-const DEFAULT_PANEL_GENERATION_MAX_RETRIES = 3;
 
 /**
  * Parse integer from environment variable with fallback
@@ -58,14 +57,7 @@ function parseIntEnv(envVar: string | undefined, defaultValue: number): number {
     return isNaN(parsed) ? defaultValue : parsed;
 }
 
-/**
- * Parse float from environment variable with fallback
- */
-function parseFloatEnv(envVar: string | undefined, defaultValue?: number): number | undefined {
-    if (!envVar) return defaultValue;
-    const parsed = parseFloat(envVar);
-    return isNaN(parsed) ? defaultValue : parsed;
-}
+
 
 /**
  * Model configuration - each function can use a different model

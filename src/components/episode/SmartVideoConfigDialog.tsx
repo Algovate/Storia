@@ -1,7 +1,7 @@
 "use client";
 
 import { Button, Card, CardContent } from "@/components/ui";
-import { CheckCircle2, XCircle, Loader2, Wand2, Filter, Target } from "lucide-react";
+import { CheckCircle2, XCircle, Loader2, Wand2, Filter } from "lucide-react";
 import type { Panel } from "@/types/episode";
 import type { AudioDirectorPlan } from "@/types/audioDirectorPlan";
 import { getBgmMoodFromPanel } from "@/lib/audio/soundDesign";

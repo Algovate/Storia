@@ -10,13 +10,12 @@ import type { useCharacters } from "@/hooks/useCharacters";
 
 interface SceneSidebarProps {
     scenes: ReturnType<typeof useScenes>;
-    characters: ReturnType<typeof useCharacters>;
     hasParsed: boolean;
     onCollapse?: () => void;
     onImageClick?: (sceneId: string) => void;
 }
 
-export function SceneSidebar({ scenes, characters, hasParsed, onCollapse, onImageClick }: SceneSidebarProps) {
+export function SceneSidebar({ scenes, hasParsed, onCollapse, onImageClick }: SceneSidebarProps) {
     const confirmedCount = scenes.scenes.filter((s) => s.referenceImage?.isConfirmed).length;
     const allConfirmed = scenes.scenes.length > 0 && scenes.scenes.every((s) => s.referenceImage?.isConfirmed);
     const hasAnyImage = scenes.scenes.some((s) => s.referenceImage?.imageUrl);

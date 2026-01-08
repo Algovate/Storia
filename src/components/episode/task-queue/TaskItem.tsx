@@ -1,5 +1,5 @@
 import { Badge } from "@/components/ui";
-import { Clock, Video, Download, ExternalLink, Image as ImageIcon, Music, User, Mic, Sparkles, Layers, ListTodo, X } from "lucide-react";
+import { Clock, Video, Download, ExternalLink, Image as ImageIcon, Music, User, Mic, Layers, ListTodo, X } from "lucide-react";
 import { cn, formatRelativeTime, formatDuration } from "@/lib/utils";
 import type { AsyncTask } from "@/types/task";
 import { statusConfig, typeConfig } from "@/config/task";
@@ -9,16 +9,47 @@ function truncateText(text: string, maxLength: number): string {
     return `${text.slice(0, Math.max(0, maxLength - 1))}…`;
 }
 
+interface TaskMetadata {
+    format?: string;
+    result?: string | { message?: string; sceneCount?: number; panelCount?: number };
+    prompt?: string;
+    sceneCount?: number;
+    panelCount?: number;
+    configs?: unknown[];
+    configsCount?: number;
+    updatedCount?: number;
+    actionSemantic?: boolean;
+    action?: string;
+    mappedCount?: number;
+    generatedCount?: number;
+    deletedCount?: number;
+    prunedCount?: number;
+    subType?: string;
+    description?: string;
+    text?: string;
+    mood?: string;
+    type?: string;
+    duration?: string | number;
+    batchId?: string;
+    model?: string;
+    voiceId?: string;
+    isNarration?: boolean;
+    error?: string;
+    scope?: string;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    [key: string]: any;
+}
+
 // Get result action based on task type
 function getResultAction(task: AsyncTask): { label: string; icon: typeof Download | typeof ImageIcon; action: 'download' | 'open' | 'none'; isError?: boolean } | null {
     if (!task.resultUrl) return null;
 
-    let metadata: any = {};
+    let metadata: TaskMetadata = {};
     try {
         if (typeof task.metadata === 'string') {
             metadata = JSON.parse(task.metadata);
         } else if (typeof task.metadata === 'object' && task.metadata !== null) {
-            metadata = task.metadata;
+            metadata = task.metadata as TaskMetadata;
         }
     } catch {
         metadata = {};
@@ -56,7 +87,7 @@ function getResultAction(task: AsyncTask): { label: string; icon: typeof Downloa
     }
 }
 
-function getResultSummary(task: AsyncTask, metadata: any): string | null {
+function getResultSummary(task: AsyncTask, metadata: TaskMetadata): string | null {
     if (task.status === "CANCELLED") return "已取消";
     if (task.status === "FAILED" && !task.error) return "失败";
 
@@ -72,10 +103,13 @@ function getResultSummary(task: AsyncTask, metadata: any): string | null {
             return "故事生成完成";
         }
         case "STORY_PARSING": {
-            const message = metadata?.result?.message;
+            const result = metadata?.result;
+            const message = typeof result === 'object' && result !== null ? result.message : null;
             if (message) return String(message);
-            const sceneCount = metadata?.result?.sceneCount ?? metadata?.sceneCount;
-            const panelCount = metadata?.result?.panelCount ?? metadata?.panelCount;
+
+            const sceneCount = (typeof result === 'object' && result !== null ? result.sceneCount : undefined) ?? metadata?.sceneCount;
+            const panelCount = (typeof result === 'object' && result !== null ? result.panelCount : undefined) ?? metadata?.panelCount;
+
             if (typeof sceneCount === "number" || typeof panelCount === "number") {
                 const sceneText = typeof sceneCount === "number" ? `${sceneCount} 场景` : "未知场景";
                 const panelText = typeof panelCount === "number" ? `${panelCount} 分镜` : "未知分镜";
@@ -167,12 +201,12 @@ export const TaskItem = ({ task, onClick, onCancel }: { task: AsyncTask; onClick
     const isCancellable = (task.status === 'PENDING' || task.status === 'RUNNING') && !!onCancel;
 
     // Parse metadata safely
-    let metadata: any = {};
+    let metadata: TaskMetadata = {};
     try {
         if (typeof task.metadata === 'string') {
             metadata = JSON.parse(task.metadata);
         } else if (typeof task.metadata === 'object' && task.metadata !== null) {
-            metadata = task.metadata;
+            metadata = task.metadata as TaskMetadata;
         }
     } catch (e) {
         // ignore parsing error

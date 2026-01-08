@@ -428,7 +428,13 @@ aliases:
 
   # Text model aliases
   "models/gemini-3-pro-preview": gemini-3-pro
+
   "gemini-1.5-pro": gemini-3-pro  # Alias for backward compatibility
+  
+  # Functional aliases (sync with ai.yaml)
+  audio_director: gemini-3-pro
+  video_director: gemini-3-pro
+  action_analysis: gemini-3-pro
 
   doubao-1-8: doubao-1-8
   doubao-seed-1-8-251228: doubao-1-8

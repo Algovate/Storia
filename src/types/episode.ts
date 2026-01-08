@@ -251,6 +251,32 @@ export interface SoundDesignSpec {
 
     // Model Audio (Seedance 1.5 Pro)
     enableModelAudio?: boolean;
+
+    // Audio System V2: Multi-Track Speech
+    speechTracks?: SpeechTrack[];
+    totalDuration?: number; // Estimated or actual total duration
+}
+
+export interface SpeechTrack {
+    id: string;               // Unique ID (UUID)
+    type: 'dialogue' | 'narration';
+    speakerName: string;      // Display name (e.g. "Alice", "Narrator")
+    characterId?: string;     // Link to Character (if dialogue)
+
+    // Content
+    text: string;
+
+    // Voice Settings (Snapshotted for independent regeneration)
+    voiceConfig: VoiceConfig;
+    emotion?: string;
+
+    // Timeline (Seconds relative to Panel start)
+    startTime: number;
+    duration?: number;        // Estimate initially, update after generation
+
+    // Media
+    audioUrl?: string;        // The individual file URL
+    status: 'pending' | 'generating' | 'success' | 'failed';
 }
 
 export interface SoundEffectTrigger {

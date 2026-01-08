@@ -1,94 +1,141 @@
-import { NextRequest } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/db";
-import { getEpisodeId, handleApiError, successResponse, notFoundResponse } from "@/lib/apiUtils";
-import { validateSpeakableText } from "@/lib/tts/utils";
-import { type TTSEngine } from "@/lib/ttsAdapters";
+import { generateSpeech } from "@/lib/audio/generation";
+import { parseSoundDesignSpec, serializeSoundDesignSpec } from "@/lib/audio/soundDesign";
 import { z } from "zod";
+import type { SpeechTrack } from "@/types/episode";
 
-const generateAudioSchema = z.object({
+const requestSchema = z.object({
     panelId: z.string(),
-    text: z.string().optional(), // If not provided, use panel dialogue
-    voiceId: z.string().optional(), // If not provided, try character voice or default
+    trackIds: z.array(z.string()).optional(), // Optional: only generate specific tracks
+    forceRegenerate: z.boolean().default(false),
 });
 
-// POST /api/episodes/[id]/audio/generate
 export async function POST(
     request: NextRequest,
     { params }: { params: Promise<{ id: string }> }
 ) {
     try {
-        const episodeId = await getEpisodeId(params);
+        const resolvedParams = await params;
+        const episodeId = resolvedParams.id;
         const body = await request.json();
-        const { panelId, text, voiceId } = generateAudioSchema.parse(body);
+        const { panelId, trackIds, forceRegenerate } = requestSchema.parse(body);
 
-        // Fetch panel to get dialogue, character info, and scene mood
+        // Fetch panel
         const panel = await prisma.panel.findUnique({
             where: { id: panelId },
             include: {
-                scene: {
-                    select: {
-                        mood: true
-                    }
-                },
+                scene: true,
                 episode: {
                     include: {
-                        characters: {
-                            include: {
-                                referenceImages: true
-                            }
-                        }
+                        characters: true
                     }
                 }
             }
         });
 
-        if (!panel) {
-            return notFoundResponse("Panel");
+        if (!panel || panel.episodeId !== episodeId) {
+            return NextResponse.json({ error: "Panel not found" }, { status: 404 });
         }
 
-        const isNarration = !panel.dialogue && !!panel.narration;
-        const textToSpeak = text || panel.dialogue || panel.narration;
-
-        const validation = validateSpeakableText(textToSpeak);
-        if (!validation.isValid) {
-            // Return skipped response instead of error for better UX
-            return successResponse({
-                skipped: true,
-                reason: validation.reason || "无法生成语音",
-                message: validation.reason || "该分镜没有可生成语音的内容"
-            });
+        const spec = parseSoundDesignSpec(panel.soundDesignSpec);
+        if (!spec || !spec.speechTracks || spec.speechTracks.length === 0) {
+            return NextResponse.json({ error: "No speech tracks found to generate" }, { status: 400 });
         }
 
-        // Create Task Record (PENDING)
-        // Get TTS engine from episode settings
-        const ttsEngine: TTSEngine = (panel.episode.ttsModel as TTSEngine) || "volcengine";
-
-        const task = await prisma.asyncTask.create({
-            data: {
-                episodeId,
-                panelId: panelId,
-                type: 'AUDIO_GENERATION',
-                externalId: `audio-${Date.now()}`,
-                model: ttsEngine === "volcengine" ? "volcengine-tts" : "gemini-tts",
-                status: 'PENDING', // Start as PENDING for async processing
-                metadata: JSON.stringify({
-                    text: textToSpeak?.substring(0, 100),
-                    voiceId: voiceId || null,
-                    isNarration,
-                    ttsEngine,
-                    // Note: We don't store batchId for single tasks
-                }),
-            },
+        const originalTracks = spec.speechTracks;
+        // Determine targets:
+        // Use forced IDs if provided, otherwise find pending/failed/missing-url tracks
+        const targets = originalTracks.filter(t => {
+            if (trackIds && trackIds.length > 0) {
+                return trackIds.includes(t.id);
+            }
+            // If no specific IDs, generate tracks that lack audio or are explicitly pending
+            // Also re-generate 'generating' ones if they got stuck
+            const needsGen = t.status === 'pending' || t.status === 'failed' || t.status === 'generating' || !t.audioUrl;
+            if (forceRegenerate) return true;
+            return needsGen;
         });
 
-        // Return taskId immediately
-        return successResponse({
-            taskId: task.id,
-            status: 'PENDING',
-            message: "Audio generation task submitted"
+        if (targets.length === 0) {
+            return NextResponse.json({ success: true, tracks: originalTracks, message: "No tracks needed generation" });
+        }
+
+        // Process sequentially to be safe with APIs
+        const results = await Promise.all(targets.map(async (track) => {
+            try {
+                const outputDir = `public/audio/${panel.id.substring(0, 8)}`;
+                const outputFilename = `track_${track.id}_${Date.now()}.mp3`;
+
+                // Prepare characters with parsed voiceConfig
+                const parsedCharacters = panel.episode?.characters.map(c => ({
+                    ...c,
+                    voiceConfig: typeof c.voiceConfig === 'string'
+                        ? JSON.parse(c.voiceConfig)
+                        : c.voiceConfig
+                })) as any[]; // Cast to any because Prisma types vs App types mismatch is annoying here, but structure is correct
+
+                // Uses existing generateSpeech which handles Volcengine/Gemini choice internally
+                const audioUrl = await generateSpeech(
+                    track.text,
+                    track.voiceConfig,
+                    outputFilename,
+                    outputDir,
+                    track.emotion,
+                    undefined, // multiSpeakerConfig
+                    parsedCharacters,
+                    undefined, // specific character
+                    panel.scene?.mood,
+                    track.type === 'narration'
+                );
+
+                return {
+                    id: track.id,
+                    success: true,
+                    audioUrl,
+                };
+            } catch (err) {
+                console.error(`Failed to generate track ${track.id}:`, err);
+                return { id: track.id, success: false, error: err };
+            }
+        }));
+
+        // Merge results back
+        const updatedTracks = originalTracks.map(t => {
+            const result = results.find(r => r.id === t.id);
+            if (result) {
+                if (result.success && result.audioUrl) {
+                    return {
+                        ...t,
+                        audioUrl: result.audioUrl,
+                        status: 'success' as const,
+                    };
+                } else {
+                    return { ...t, status: 'failed' as const };
+                }
+            }
+            return t;
+        });
+
+        // Save
+        const updatedSpec = { ...spec, speechTracks: updatedTracks };
+        await prisma.panel.update({
+            where: { id: panelId },
+            data: {
+                soundDesignSpec: serializeSoundDesignSpec(updatedSpec)
+            }
+        });
+
+        return NextResponse.json({
+            success: true,
+            tracks: updatedTracks
         });
 
     } catch (error) {
-        return handleApiError(error, "generate audio");
+        console.error("[Audio Generation] Error:", error);
+        return NextResponse.json(
+            { error: error instanceof Error ? error.message : "Failed to generate audio" },
+            { status: 500 }
+        );
     }
 }
