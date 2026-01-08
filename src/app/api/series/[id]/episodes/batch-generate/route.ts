@@ -236,9 +236,9 @@ export async function GET(
 
         // Calculate summary
         const allTasks = episodes.flatMap(ep => ep.tasks);
-        const completed = allTasks.filter(t => t.status === "COMPLETED").length;
+        const completed = allTasks.filter(t => t.status === "SUCCEEDED").length;
         const failed = allTasks.filter(t => t.status === "FAILED").length;
-        const pending = allTasks.filter(t => t.status === "PENDING" || t.status === "PROCESSING").length;
+        const pending = allTasks.filter(t => t.status === "PENDING" || t.status === "RUNNING").length;
 
         return successResponse({
             batchId,

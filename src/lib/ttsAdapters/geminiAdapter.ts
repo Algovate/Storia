@@ -13,6 +13,7 @@ import { Readable } from "stream";
 import { GenerateContentConfig } from "@google/genai";
 import { genAI } from "../geminiConfig";
 import { getEffectiveModel } from "@/lib/config/server";
+import { resolveModelProvider } from "@/lib/ai/modelRegistry";
 import type { TTSAdapter, TTSRequest, TTSResult, TTSVoice } from "./types";
 import { VOICES, DEFAULT_VOICE, VOICE_MAPPING, isValidVoiceId } from "../voice/constants";
 import { buildTTSPrompt } from "../tts/promptBuilder";
@@ -89,9 +90,16 @@ export class GeminiAdapter implements TTSAdapter {
             // Use configured model if it's a Gemini model, otherwise fallback to default
             // This handles case where "tts" config is set to "doubao-tts" (Volcengine)
             const configuredModel = getEffectiveModel("tts");
-            const model = (configuredModel && configuredModel.includes("gemini"))
-                ? configuredModel
-                : "models/gemini-2.5-flash-preview-tts";
+            let model: string;
+            if (configuredModel && configuredModel.includes("gemini")) {
+                // Resolve the actual model ID from configuration
+                const resolved = resolveModelProvider(configuredModel);
+                model = resolved.realModelId;
+            } else {
+                // Fallback: use gemini-2-5-flash-tts from config
+                const resolved = resolveModelProvider("gemini-2-5-flash-tts");
+                model = resolved.realModelId;
+            }
 
             const response = await genAI.models.generateContent({
                 model,

@@ -61,16 +61,16 @@ export function useSeriesBatchProduction({ seriesId, pollInterval = 3000 }: UseS
             // Update episode statuses
             const newStatuses = new Map<string, EpisodeProductionStatus>();
             for (const ep of data.episodes) {
-                const allCompleted = ep.tasks.every((t: { status: string }) => t.status === "COMPLETED");
+                const allCompleted = ep.tasks.every((t: { status: string }) => t.status === "SUCCEEDED");
                 const hasFailed = ep.tasks.some((t: { status: string }) => t.status === "FAILED");
-                const hasProcessing = ep.tasks.some((t: { status: string }) => t.status === "PROCESSING");
+                const hasProcessing = ep.tasks.some((t: { status: string }) => t.status === "RUNNING");
 
                 let status: EpisodeProductionStatus["status"] = "pending";
                 if (allCompleted) status = "completed";
                 else if (hasFailed) status = "failed";
                 else if (hasProcessing) status = "processing";
 
-                const completedCount = ep.tasks.filter((t: { status: string }) => t.status === "COMPLETED").length;
+                const completedCount = ep.tasks.filter((t: { status: string }) => t.status === "SUCCEEDED").length;
                 const progress = ep.tasks.length > 0 ? Math.round((completedCount / ep.tasks.length) * 100) : 0;
 
                 const failedTask = ep.tasks.find((t: { status: string }) => t.status === "FAILED");

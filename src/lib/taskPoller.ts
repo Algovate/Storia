@@ -1,5 +1,5 @@
 import prisma from "@/lib/db";
-import { AsyncTaskType } from "@prisma/client";
+import { AsyncTaskType, AsyncTaskStatus } from "@prisma/client";
 import {
     handleAudioTaskExecution,
     handleQueuedVideoTask,
@@ -103,10 +103,10 @@ export async function processEpisodeTasks(episodeId: string): Promise<TaskPollRe
                 await processTasks(tasks, async (task) => {
                     try {
                         await processExpandActionTask(task.id);
-                        return { taskId: task.id, status: "COMPLETED", updated: true, error: undefined };
+                        return { taskId: task.id, status: AsyncTaskStatus.SUCCEEDED, updated: true, error: undefined };
                     } catch (error) {
                         const message = error instanceof Error ? error.message : "Expand action failed";
-                        return { taskId: task.id, status: "FAILED", updated: true, error: message };
+                        return { taskId: task.id, status: AsyncTaskStatus.FAILED, updated: true, error: message };
                     }
                 });
             }

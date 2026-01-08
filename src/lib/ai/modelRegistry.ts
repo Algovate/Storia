@@ -12,6 +12,7 @@ interface ModelConfig {
 interface ModelsYaml {
     text_models: Record<string, ModelConfig>;
     image_models?: Record<string, ModelConfig>;
+    tts_models?: Record<string, ModelConfig>;
     aliases?: Record<string, string>;
     [key: string]: any;
 }
@@ -46,8 +47,8 @@ export function resolveModelProvider(modelId: string): ResolvedModel {
         canonicalId = config.aliases[modelId];
     }
 
-    // 2. Look up in text_models or image_models
-    const modelDef = config.text_models?.[canonicalId] || config.image_models?.[canonicalId];
+    // 2. Look up in text_models, image_models, or tts_models
+    const modelDef = config.text_models?.[canonicalId] || config.image_models?.[canonicalId] || config.tts_models?.[canonicalId];
     if (modelDef) {
         return {
             providerId: modelDef.provider,

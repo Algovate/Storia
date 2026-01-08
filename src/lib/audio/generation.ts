@@ -6,6 +6,7 @@ import { Readable } from 'stream';
 import { GenerateContentConfig } from '@google/genai';
 import { genAI } from '../geminiConfig';
 import { getEffectiveModel } from "@/lib/config/server";
+import { resolveModelProvider } from "@/lib/ai/modelRegistry";
 import { getTTSAdapter } from "../ttsAdapters";
 import { VoiceConfig, Character } from "@/types/episode";
 import {
@@ -217,11 +218,25 @@ export async function generateSpeechWithDuration(
             speechConfig,
         };
 
-        // Use the Gemini model (either from config if it's not doubao, or a safe default)
+        // Use the Gemini model from configuration
         // If we reached here, ttsModel is NOT volcengine.
-        const modelToUse = ttsModel && !ttsModel.includes("doubao")
-            ? ttsModel
-            : "models/gemini-2.5-flash-preview-tts";
+        let modelToUse: string;
+        if (ttsModel && !ttsModel.includes("doubao")) {
+            // Resolve the actual model ID from configuration
+            const resolved = resolveModelProvider(ttsModel);
+            modelToUse = resolved.realModelId;
+        } else {
+            // Fallback: use default TTS model from config
+            const defaultTtsModel = getEffectiveModel("tts");
+            if (defaultTtsModel && !defaultTtsModel.includes("doubao")) {
+                const resolved = resolveModelProvider(defaultTtsModel);
+                modelToUse = resolved.realModelId;
+            } else {
+                // Final fallback: use gemini-2-5-flash-tts from config
+                const resolved = resolveModelProvider("gemini-2-5-flash-tts");
+                modelToUse = resolved.realModelId;
+            }
+        }
 
         const response = await genAI.models.generateContent({
             model: modelToUse,

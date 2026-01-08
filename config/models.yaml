@@ -326,6 +326,7 @@ tts_models:
   # Gemini 2.5 Flash TTS
   gemini-2-5-flash-tts:
     provider: "google"
+    model_id: "models/gemini-2.5-flash-preview-tts"
     max_text_length: 5000
     supported_languages:
       - "zh-CN"
@@ -428,7 +429,6 @@ aliases:
   # Text model aliases
   "models/gemini-3-pro-preview": gemini-3-pro
   "gemini-1.5-pro": gemini-3-pro  # Alias for backward compatibility
-  "gemini-2.5-flash": gemini-3-flash  # Alias for backward compatibility
 
   doubao-1-8: doubao-1-8
   doubao-seed-1-8-251228: doubao-1-8

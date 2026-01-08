@@ -3,7 +3,7 @@ import type { Panel, SoundDesignSpec, EpisodeVideoGenerationConfig, Episode } fr
 import type { PanelKeyframe } from "@/types/keyframes";
 import { parseSoundDesignSpec, serializeSoundDesignSpec, getBgmMoodFromPanel, getBPMRangeForMood } from "@/lib/audio/soundDesign";
 import type { VideoDirectorConfig } from "@/components/episode/SmartVideoConfigDialog";
-import { useAsyncTaskWaiter } from "@/hooks/useAsyncTaskWaiter";
+
 import { createKeyframeId, normalizePanelKeyframes, parsePanelKeyframes, serializePanelKeyframes } from "@/lib/panels/keyframes";
 
 export type AudioSegmentStrategy =
@@ -73,12 +73,7 @@ export function useVideoConfig({
         toastRef.current = toast;
     }, [toast]);
 
-    // Use shared async task waiter hook
-    const { waitForTask } = useAsyncTaskWaiter<string>({
-        episodeId: episodeId,
-        resolveResult: (payload) => payload.resultUrl || "",
-        timeoutMs: 360000
-    });
+
 
 
     // Initialize video configs from panels
@@ -613,14 +608,11 @@ export function useVideoConfig({
             const data = await res.json();
 
             if (data.taskId) {
-                toastRef.current.info("正在生成关键帧...");
+                toastRef.current.info("关键帧生成任务已提交");
                 setTaskLastUpdate(Date.now());
-
-                const imageUrl = await waitForTask(data.taskId);
-                if (imageUrl) {
-                    upsertGeneratedKeyframe(imageUrl, { timeRatio, timeSec, keyframeId: options.keyframeId, action: options.action });
-                }
-                toastRef.current.success("关键帧生成成功");
+                // We don't await the task here anymore to unblock the UI.
+                // The global WebSocket listener (handlePanelUpdate in page.tsx)
+                // will update the panel state when the backend finishes the task.
             } else if (data.imageUrl) {
                 upsertGeneratedKeyframe(data.imageUrl, { timeRatio, timeSec, keyframeId: options.keyframeId, action: options.action });
                 toastRef.current.success("关键帧生成成功");
@@ -631,7 +623,7 @@ export function useVideoConfig({
         } finally {
             setIsGeneratingKeyframe(false);
         }
-    }, [selectedPanel, episodeId, setTaskLastUpdate, waitForTask, upsertGeneratedKeyframe]);
+    }, [selectedPanel, episodeId, setTaskLastUpdate, upsertGeneratedKeyframe]);
 
     const handleStartFrameChange = useCallback(async (url: string | null) => {
         if (!selectedPanel) return;
