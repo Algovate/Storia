@@ -1,6 +1,6 @@
-
 import { Button, Card, CardContent, Badge } from "@/components/ui";
 import { Users, MapPin, ArrowUpRight, RefreshCw, Link2, Check } from "lucide-react";
+import type { ElementType } from "react";
 
 export interface AssetDisplayItem {
     id: string;
@@ -24,7 +24,6 @@ interface AssetListProps {
     isLoading?: boolean;
     promotingId?: string | null;
 }
-
 
 export function AssetList({ type, assets, onPromote, onCompare, isLoading, promotingId }: AssetListProps) {
     const Icon = type === "character" ? Users : MapPin;
@@ -65,7 +64,7 @@ function AssetRow({
     isLoading
 }: {
     asset: AssetDisplayItem;
-    typeIcon: React.ElementType;
+    typeIcon: ElementType;
     onPromote: (asset: AssetDisplayItem) => void;
     onCompare: (asset: AssetDisplayItem) => void;
     isPromoting: boolean;

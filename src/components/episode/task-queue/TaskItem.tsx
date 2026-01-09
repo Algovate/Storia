@@ -1,3 +1,5 @@
+"use client";
+
 import { Badge } from "@/components/ui";
 import { Clock, Video, Download, ExternalLink, Image as ImageIcon, Music, User, Mic, Layers, ListTodo, X } from "lucide-react";
 import { cn, formatRelativeTime, formatDuration } from "@/lib/utils";

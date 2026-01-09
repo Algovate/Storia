@@ -64,6 +64,8 @@ export function VideoAudioTab({ formState, seriesLocks, updateField, episode }: 
                     updateField("narratorVoiceId", top.voiceId);
                     setNarratorRecommendReason(top.reason || data.analysis || "");
                     toast.success(`AI推荐: ${top.voiceName}`);
+                } else {
+                    toast.error("暂无推荐结果");
                 }
             } else {
                 toast.error("AI推荐失败");
@@ -86,7 +88,7 @@ export function VideoAudioTab({ formState, seriesLocks, updateField, episode }: 
             if (res.ok) {
                 const data = await res.json();
                 const audio = new Audio(`data:audio/${data.format === "mp3" ? "mpeg" : data.format};base64,${data.audio}`);
-                audio.play();
+                await audio.play();
             } else {
                 toast.error("试听失败");
             }

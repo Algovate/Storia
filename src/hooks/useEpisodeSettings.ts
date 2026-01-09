@@ -124,8 +124,9 @@ export function useEpisodeSettings(episodeId: string) {
     }, []);
 
     // Sync series assets
-    const syncSeries = useCallback(async () => {
-        if (!episode?.seriesId) {
+    const syncSeries = useCallback(async (seriesIdOverride?: string | null) => {
+        const targetSeriesId = seriesIdOverride ?? episode?.seriesId;
+        if (!targetSeriesId) {
             toast.error("剧集未关联系列");
             return null;
         }
@@ -194,7 +195,7 @@ export function useEpisodeSettings(episodeId: string) {
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
                     seriesId: seriesId || null,
-                    episodeNumber: seriesId ? (episodeNumber || 1) : null,
+                    episodeNumber: seriesId ? (episodeNumber ?? episode?.episodeNumber ?? 1) : null,
                 }),
             });
 
@@ -209,7 +210,7 @@ export function useEpisodeSettings(episodeId: string) {
                 const series = seriesList.find(s => s.id === seriesId);
                 if (series?.productionLocks) {
                     // Ideally we sync series to force locks
-                    await syncSeries();
+                    await syncSeries(seriesId);
                 } else {
                     toast.success("已关联系列");
                 }
@@ -221,7 +222,7 @@ export function useEpisodeSettings(episodeId: string) {
         } finally {
             setIsSaving(false);
         }
-    }, [episodeId, toast, syncSeries, seriesList]);
+    }, [episode?.episodeNumber, episodeId, toast, syncSeries, seriesList]);
 
     // Save settings
     const save = useCallback(async () => {

@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState, useMemo } from "react";
@@ -28,7 +27,6 @@ export function SeriesAssetsPanel({ episode, series, onRefresh }: SeriesAssetsPa
         direction?: "to-series" | "from-series";
     } | null>(null);
 
-    // Transform Episode Characters to AssetDisplayItem
     const characterAssets: AssetDisplayItem[] = useMemo(() => {
         return (episode.characters || []).map(c => ({
             id: c.id,
@@ -37,24 +35,16 @@ export function SeriesAssetsPanel({ episode, series, onRefresh }: SeriesAssetsPa
             thumbnailUrl: c.referenceImages?.[0]?.thumbnailUrl,
             isLinked: !!c.seriesCharacterId,
             linkedSeriesAssetId: c.seriesCharacterId,
-            // We need to extend the Episode types to include sync info if not already present
-            // currently casting as any for these fields based on LinkedAsset type observed previously
             lastSyncedAt: (c as any).lastSyncedAt,
             lastSyncDirection: (c as any).lastSyncDirection,
         }));
     }, [episode.characters]);
 
-    // Transform Episode Scenes to AssetDisplayItem
     const sceneAssets: AssetDisplayItem[] = useMemo(() => {
         return (episode.story?.scenes || []).map(s => {
-            // Scene might not have a direct 'name' field in the type, check if we should use description or if type is incomplete
-            // However, previous code accessed s.name. 
-            // If Scene definition in types/episode.ts is strictly followed, it only has description.
-            // But UnboundAssetsSection used s.name. Let's assume it exists on the runtime object or use description as fallback.
-            // For now, casting to any for name to avoid build error if runtime object has it.
-            // If purely strictly typed, we might need to use `scene.setting` or `scene.description`.
-            // Let's rely on 'setting' or use the first few words of description if name is missing.
-            const sceneName = (s as any).name || s.setting || (s.description ? s.description.slice(0, 20) + "..." : "Unknown Scene");
+            const sceneName = (s as { name?: string }).name
+                || s.setting
+                || (s.description ? `${s.description.slice(0, 20)}...` : "未命名场景");
 
             return {
                 id: s.id,
@@ -69,7 +59,6 @@ export function SeriesAssetsPanel({ episode, series, onRefresh }: SeriesAssetsPa
         });
     }, [episode.story?.scenes]);
 
-    // Filtering
     const filteredCharacters = useMemo(() =>
         characterAssets.filter(c => c.name.toLowerCase().includes(searchQuery.toLowerCase())),
         [characterAssets, searchQuery]);

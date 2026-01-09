@@ -88,7 +88,7 @@ export default function SettingsPage({ params }: SettingsPageProps) {
                             </p>
                             <h2 className="text-lg font-semibold text-foreground">选项卡</h2>
                             <p className="text-xs text-muted-foreground">
-                                Desktop 优化布局
+                                桌面端优化布局
                             </p>
                         </div>
                         <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-1">
