@@ -455,6 +455,9 @@ export function useVideoConfig({
                     setVideoConfigsResult(metadata.configs);
                     setShowVideoConfigDialog(true);
                     toastRef.current.success("AI分析完成");
+                } else {
+                    console.warn("Analysis completed but no configs found in metadata", metadata);
+                    toastRef.current.warning("无法查看详情：分析结果为空或已过期");
                 }
             } catch (e) {
                 console.error("Failed to parse analysis results", e);

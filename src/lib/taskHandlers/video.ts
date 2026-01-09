@@ -209,13 +209,29 @@ async function handleVideoCompletion(
 
         // Update panel with both URLs and duration
         const updateData: Record<string, unknown> = {
-            videoUrl: mixedVideoUrl,
-            aiVideoUrl: aiVideoUrl as string,
             videoModel: task.model,
+            // Only set aiVideoUrl if it exists and is not remote (should be local by now)
+            aiVideoUrl: aiVideoUrl,
         };
 
         if (actualDuration !== null) {
             updateData.videoDuration = actualDuration;
+            updateData.videoUrl = mixedVideoUrl; // Confirmed good
+        } else {
+            // Mixed video failed validation (0 duration or unreadable)
+            console.warn(`[handleVideoCompletion] Mixed video ${mixedVideoUrl} has invalid duration. Falling back to raw AI video.`);
+            // Use the raw AI video as the main videoUrl if mixed fails
+            if (aiVideoUrl && !aiVideoUrl.startsWith('http')) {
+                updateData.videoUrl = aiVideoUrl;
+                // Try to get duration from raw video again if we haven't
+                const rawDuration = await getVideoDuration(aiVideoUrl);
+                if (rawDuration) {
+                    updateData.videoDuration = rawDuration;
+                }
+            } else {
+                // Warning: we have no valid video to show!
+                throw new Error(`Generated video appears invalid (unreadable duration)`);
+            }
         }
 
         await prisma.panel.update({
@@ -223,7 +239,7 @@ async function handleVideoCompletion(
             data: updateData,
         });
 
-        return mixedVideoUrl;
+        return (updateData.videoUrl as string) || mixedVideoUrl;
 
     } catch (err) {
         const errorMessage = err instanceof Error ? err.message : String(err);

@@ -85,6 +85,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
                     resultUrl: true,
                     error: true,
                     createdAt: true,
+                    updatedAt: true,
                     panel: {
                         select: {
                             id: true,

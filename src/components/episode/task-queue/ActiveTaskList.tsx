@@ -5,9 +5,10 @@ import { useToast } from "@/components/ui/Toast";
 
 interface ActiveTaskListProps {
     tasks: AsyncTask[];
+    onTaskClick?: (task: AsyncTask) => void;
 }
 
-export function ActiveTaskList({ tasks }: ActiveTaskListProps) {
+export function ActiveTaskList({ tasks, onTaskClick }: ActiveTaskListProps) {
     const { success, error } = useToast();
 
     const handleCancel = async (taskId: string) => {
@@ -46,7 +47,12 @@ export function ActiveTaskList({ tasks }: ActiveTaskListProps) {
     return (
         <div className="max-h-[300px] overflow-y-auto">
             {tasks.map(task => (
-                <TaskItem key={task.id} task={task} onCancel={handleCancel} />
+                <TaskItem
+                    key={task.id}
+                    task={task}
+                    onCancel={handleCancel}
+                    onClick={onTaskClick ? () => onTaskClick(task) : undefined}
+                />
             ))}
         </div>
     );

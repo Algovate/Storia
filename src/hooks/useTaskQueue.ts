@@ -29,7 +29,8 @@ export function useTaskQueue({ episodeId, pollInterval = 5000, onTaskComplete, l
             const timeoutId = setTimeout(() => controller.abort(), 10000); // 10s timeout
 
             const res = await fetch(`/api/episodes/${episodeId}/tasks`, {
-                signal: controller.signal
+                signal: controller.signal,
+                cache: 'no-store'
             });
 
             clearTimeout(timeoutId);

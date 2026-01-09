@@ -223,10 +223,30 @@ export async function mixAudioWithVideo(
             })
             .on('error', (err) => {
                 console.error('Mixing Error: ' + err.message);
+                // Cleanup potentially corrupted output file
+                if (fs.existsSync(absoluteOutputPath)) {
+                    try { fs.unlinkSync(absoluteOutputPath); } catch (e) { console.error('Failed to cleanup output file:', e); }
+                }
                 reject(err);
             })
             .on('end', () => {
                 console.log('Mixing finished!');
+
+                // Verify output file
+                if (fs.existsSync(absoluteOutputPath)) {
+                    const stats = fs.statSync(absoluteOutputPath);
+                    if (stats.size === 0) {
+                        console.error('Mixed video file is empty (0 bytes)!');
+                        try { fs.unlinkSync(absoluteOutputPath); } catch (e) { /* ignore */ }
+                        reject(new Error('Mixed video file is empty'));
+                        return;
+                    }
+                } else {
+                    console.error('Mixed video file was not created!');
+                    reject(new Error('Mixed video file not found'));
+                    return;
+                }
+
                 const publicUrl = `/${path.relative(path.join(process.cwd(), 'public'), absoluteOutputPath)}`;
                 resolve(publicUrl);
             })
@@ -244,11 +264,11 @@ export async function getVideoDuration(videoUrl: string): Promise<number | null>
     try {
         const isRemote = videoUrl.startsWith('http://') || videoUrl.startsWith('https://');
         let absoluteVideoPath: string;
-        
+
         if (isRemote) {
             // Check if this is an authenticated endpoint (like GPTProto /content)
             const needsAuth = videoUrl.includes('gptproto.com') && videoUrl.includes('/content');
-            
+
             if (needsAuth) {
                 // Download to temp file first since ffprobe may not support authenticated URLs
                 const tempDir = path.join(process.cwd(), 'public', 'temp_frames');
@@ -256,10 +276,10 @@ export async function getVideoDuration(videoUrl: string): Promise<number | null>
                     fs.mkdirSync(tempDir, { recursive: true });
                 }
                 tempFilePath = path.join(tempDir, `duration_${Date.now()}_${Math.random().toString(36).substring(7)}.mp4`);
-                
+
                 const apiKey = process.env.GPTPROTO_API_KEY;
                 const headers = apiKey ? { 'Authorization': apiKey } : undefined;
-                
+
                 console.log(`[getVideoDuration] Downloading authenticated video to temp file for duration extraction`);
                 const response = await fetch(videoUrl, { headers });
                 if (!response.ok) {
@@ -280,19 +300,19 @@ export async function getVideoDuration(videoUrl: string): Promise<number | null>
                 return null;
             }
         }
-        
+
         const data = await new Promise<ffmpeg.FfprobeData>((resolve, reject) => {
             ffmpeg.ffprobe(absoluteVideoPath, (err, data) => {
                 if (err) reject(err);
                 else resolve(data);
             });
         });
-        
+
         const duration = data.format?.duration;
         if (duration && Number.isFinite(duration) && duration > 0) {
             return Math.round(duration * 100) / 100; // Round to 2 decimal places
         }
-        
+
         return null;
     } catch (error) {
         console.error(`[getVideoDuration] Failed to extract duration from ${videoUrl}:`, error);
@@ -391,14 +411,14 @@ export async function stitchVideos(
     // Prepare video inputs
     console.log(`[stitchVideos] Preparing ${videoUrls.length} video segments for stitching...`);
     const { validInputs, tempFiles } = await prepareVideoInputs(videoUrls, undefined, undefined, absoluteOutputDir);
-    
+
     if (validInputs.length !== videoUrls.length) {
         cleanupTempFiles(tempFiles);
         throw new Error(`Segment count mismatch: expected ${videoUrls.length} segments, but only have ${validInputs.length} valid inputs`);
     }
-    
+
     console.log(`[stitchVideos] Successfully prepared ${validInputs.length} segments for stitching`);
-    
+
     // Verify each segment's duration before stitching
     const segmentDurations: number[] = [];
     for (let i = 0; i < validInputs.length; i++) {
@@ -416,10 +436,10 @@ export async function stitchVideos(
             segmentDurations.push(0);
         }
     }
-    
+
     const totalExpectedDuration = segmentDurations.reduce((sum, d) => sum + d, 0);
     console.log(`[stitchVideos] Total expected duration from segments: ${totalExpectedDuration.toFixed(2)}s`);
-    
+
     if (totalExpectedDuration < 1) {
         cleanupTempFiles(tempFiles);
         throw new Error(`Invalid segment durations: total expected duration is ${totalExpectedDuration}s`);
@@ -453,7 +473,7 @@ export async function stitchVideos(
             .output(absoluteOutputPath)
             .on('end', async () => {
                 cleanupTempFiles([listFilePath, ...tempFiles]);
-                
+
                 // Verify stitched video duration
                 try {
                     const stitchedDuration = await getVideoDuration(absoluteOutputPath);
@@ -470,7 +490,7 @@ export async function stitchVideos(
                 } catch (durationErr) {
                     console.warn(`[stitchVideos] Failed to verify stitched video duration:`, durationErr);
                 }
-                
+
                 const publicUrl = `/${path.relative(path.join(process.cwd(), 'public'), absoluteOutputPath)}`;
                 resolve(publicUrl);
             })

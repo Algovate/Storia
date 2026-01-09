@@ -207,7 +207,7 @@ export function TaskQueuePanel({ episodeId, onTaskComplete, onTaskClick, pollInt
                     <CardContent className="p-0 border-t">
                         {/* Active Tasks Tab */}
                         <TabsContent value="active" className="m-0 focus-visible:ring-0">
-                            <ActiveTaskList tasks={activeTasks} />
+                            <ActiveTaskList tasks={activeTasks} onTaskClick={onTaskClick} />
                         </TabsContent>
 
                         {/* History Tasks Tab */}

@@ -256,6 +256,11 @@ export async function handleSunoTaskPoll(
             return { taskId: task.id, status: "error", error: "No status result from Suno API" };
         }
 
+        if (statusResult.status === "error" && statusResult.error?.includes("HTTP 524")) {
+            console.warn(`[TaskPoll] Suno status timeout (HTTP 524) for task ${task.id}; will retry later.`);
+            return { taskId: task.id, status: "RUNNING" };
+        }
+
         // Map Suno status to AsyncTask status
         const statusMap = getSunoStatusMap();
 

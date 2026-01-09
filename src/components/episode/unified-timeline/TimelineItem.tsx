@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils";
 import type { Panel } from "@/types/episode";
 import { willTriggerChainGeneration, getChainGenerationTooltip } from "@/lib/video/modelCapabilities";
 import { resolvePanelAudioUrl } from "@/lib/panels/audioUtils";
+import { formatTime } from "@/lib/config/timeline";
 
 interface TimelineItemProps {
     panel: Panel;
@@ -68,6 +69,21 @@ export function TimelineItem({
     // Chain generation check
     const willChain = videoModel ? willTriggerChainGeneration(panel, videoModel) : false;
 
+    const targetDuration = panel.targetVideoDuration ?? null;
+    const actualDuration = panel.videoDuration ?? null;
+    const hasTarget = typeof targetDuration === "number" && targetDuration > 0;
+    const hasActual = typeof actualDuration === "number" && actualDuration > 0;
+    const durationDelta = hasTarget && hasActual ? actualDuration - targetDuration : null;
+    const showDelta = durationDelta !== null && Math.abs(durationDelta) >= 0.2;
+    const actualBadgeTone = showDelta
+        ? durationDelta > 0
+            ? "bg-amber-600/85 text-white"
+            : "bg-sky-600/85 text-white"
+        : "bg-black/50 text-white/90";
+    const formatDuration = (value: number | null, fallback: string) => (
+        value !== null && Number.isFinite(value) ? formatTime(value) : fallback
+    );
+
     return (
         <div
             ref={dragRef}
@@ -106,6 +122,32 @@ export function TimelineItem({
                     !isSelected && isRejected && "border-red-500/70 ring-1 ring-red-500/40"
                 )}
             >
+                <div className="absolute right-1 top-1 z-10 flex flex-col items-end gap-0.5">
+                    <div
+                        className="px-1 py-0.5 rounded text-[9px] font-semibold font-mono bg-black/50 text-white/90 backdrop-blur-sm"
+                        title="目标时长"
+                    >
+                        T {formatDuration(targetDuration, "auto")}
+                    </div>
+                    <div
+                        className={cn(
+                            "px-1 py-0.5 rounded text-[9px] font-semibold font-mono backdrop-blur-sm",
+                            actualBadgeTone
+                        )}
+                        title="实际时长"
+                    >
+                        A {formatDuration(actualDuration, "--")}
+                    </div>
+                    {showDelta && (
+                        <div
+                            className="px-1 py-0.5 rounded text-[9px] font-semibold font-mono bg-black/60 text-white/90 backdrop-blur-sm"
+                            title="实际 - 目标"
+                        >
+                            Δ {durationDelta > 0 ? "+" : ""}{durationDelta.toFixed(1)}s
+                        </div>
+                    )}
+                </div>
+
                 {/* Image Content */}
                 {hasImage ? (
                     <div className="relative w-full h-full bg-muted">

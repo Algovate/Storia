@@ -104,17 +104,39 @@ export class SunoAdapter {
      * Get generation status using record-info endpoint
      */
     async getStatus(ids: string[]): Promise<SunoGenerationResult[]> {
-        const results = await Promise.all(ids.map(async (taskId) => {
+        const requestWithRetry = async (url: string, attempt: number, maxAttempts: number): Promise<Response> => {
+            const controller = new AbortController();
+            const timeoutMs = 15000;
+            const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+
             try {
-                const url = `${this.baseUrl}/generate/record-info?taskId=${taskId}`;
                 const response = await fetch(url, {
                     headers: {
                         'Authorization': `Bearer ${this.apiKey}`
-                    }
+                    },
+                    signal: controller.signal,
                 });
 
+                if (response.status === 524 && attempt < maxAttempts) {
+                    const backoffMs = 500 * Math.pow(2, attempt - 1);
+                    console.warn(`[SunoAdapter] HTTP 524 from ${url}, retrying in ${backoffMs}ms (attempt ${attempt}/${maxAttempts})`);
+                    await new Promise(resolve => setTimeout(resolve, backoffMs));
+                    return requestWithRetry(url, attempt + 1, maxAttempts);
+                }
+
+                return response;
+            } finally {
+                clearTimeout(timeoutId);
+            }
+        };
+
+        const results = await Promise.all(ids.map(async (taskId) => {
+            try {
+                const url = `${this.baseUrl}/generate/record-info?taskId=${taskId}`;
+                const response = await requestWithRetry(url, 1, 3);
+
                 if (!response.ok) {
-                    console.warn(`Failed to get status for ${taskId}: ${response.status}`);
+                    console.warn(`Failed to get status for ${taskId} (${url}): ${response.status}`);
                     return { id: taskId, status: 'error' as const, error: `HTTP ${response.status}` };
                 }
 

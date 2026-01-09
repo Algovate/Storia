@@ -181,11 +181,14 @@ export function UnifiedTimeline({
     const panelTimelines = useMemo(() => {
         let previousEnd = 0;
         return panels.map((panel, index) => {
+            const targetDuration = panel.targetVideoDuration ?? null;
+            const actualDuration = panel.videoDuration ?? null;
+            const timelineDuration = targetDuration ?? actualDuration ?? null;
             const computed = calculatePanelTimeline(
                 index,
                 previousEnd,
                 panel.rhythmTag,
-                panel.videoDuration ?? null
+                timelineDuration
             );
             const start = panel.timelineStart ?? computed.timelineStart;
             const duration = computed.duration;
