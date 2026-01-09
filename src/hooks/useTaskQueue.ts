@@ -24,7 +24,16 @@ export function useTaskQueue({ episodeId, pollInterval = 5000, onTaskComplete, l
 
     const fetchTasks = useCallback(async () => {
         try {
-            const res = await fetch(`/api/episodes/${episodeId}/tasks`);
+            // Add timeout to prevent hanging requests
+            const controller = new AbortController();
+            const timeoutId = setTimeout(() => controller.abort(), 10000); // 10s timeout
+
+            const res = await fetch(`/api/episodes/${episodeId}/tasks`, {
+                signal: controller.signal
+            });
+
+            clearTimeout(timeoutId);
+
             if (res.ok) {
                 const data = await res.json();
                 const fetchedTasks = data.tasks || [];
@@ -49,7 +58,10 @@ export function useTaskQueue({ episodeId, pollInterval = 5000, onTaskComplete, l
                 return fetchedTasks as AsyncTask[];
             }
         } catch (error) {
-            console.error("Failed to fetch tasks:", error);
+            // Silently handle errors - they're expected in network scenarios
+            if (error instanceof Error && error.name !== 'AbortError') {
+                console.warn("Failed to fetch tasks (will retry):", error.message);
+            }
         }
         return null;
     }, [episodeId]);
@@ -63,7 +75,17 @@ export function useTaskQueue({ episodeId, pollInterval = 5000, onTaskComplete, l
         setIsPolling(true);
 
         try {
-            const res = await fetch(`/api/episodes/${episodeId}/tasks`, { method: "POST" });
+            // Add timeout to prevent hanging requests
+            const controller = new AbortController();
+            const timeoutId = setTimeout(() => controller.abort(), 10000); // 10s timeout
+
+            const res = await fetch(`/api/episodes/${episodeId}/tasks`, {
+                method: "POST",
+                signal: controller.signal
+            });
+
+            clearTimeout(timeoutId);
+
             if (res.ok) {
                 const data = await res.json();
                 if (data.updated > 0) {
@@ -82,7 +104,12 @@ export function useTaskQueue({ episodeId, pollInterval = 5000, onTaskComplete, l
             }
             setLastPolled(new Date());
         } catch (error) {
-            console.error("Failed to poll tasks:", error);
+            // Silently handle errors - they're expected in polling scenarios
+            // Only log non-abort errors to avoid spam
+            if (error instanceof Error && error.name !== 'AbortError') {
+                console.warn("Task polling failed (will retry):", error.message);
+            }
+            // Don't update lastPolled on error to allow faster retry
         } finally {
             isPollingRef.current = false;
             setIsPolling(false);

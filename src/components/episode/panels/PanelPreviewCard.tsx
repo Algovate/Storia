@@ -3,15 +3,19 @@
 
 import Image from "next/image";
 import { Button, Badge, ConfirmDialog } from "@/components/ui";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/Dialog";
 import {
     Loader2, Music, Video, ChevronLeft, ChevronRight,
     LayoutGrid, Play, RotateCcw, XCircle,
-    Sparkles, Volume2, ImageIcon, Trash2, GripVertical, Link2, Link
+    Sparkles, Volume2, ImageIcon, Trash2, GripVertical, Link2, Link, Edit2, Eye, EyeOff
 } from "lucide-react";
 import { useState, useRef } from "react";
 import type { Panel } from "@/types/episode";
 import { willTriggerChainGeneration, getChainGenerationTooltip } from "@/lib/video/modelCapabilities";
 import { resolvePanelAudioUrl } from "@/lib/panels/audioUtils";
+import { EditTab } from "../panel-detail/EditTab";
+import { NarrativeContentSection } from "../panel-detail/edit-tab/NarrativeContentSection";
+import { VisualPropertiesSection } from "../panel-detail/edit-tab/VisualPropertiesSection";
 
 interface PanelPreviewCardProps {
     // Panel data
@@ -44,6 +48,12 @@ interface PanelPreviewCardProps {
     isDeletingPanel?: boolean;
     generationProgress?: number;
     previewImageUrl?: string | null;
+    onPanelChange?: (field: string, value: string, targetPanelId?: string) => void;
+    onSavePanel?: (manual?: boolean) => Promise<void>;
+    hasUnsavedChanges?: boolean;
+    isSaving?: boolean;
+    onEnhanceAction?: () => void;
+    isEnhancingAction?: boolean;
 }
 
 export function PanelPreviewCard({
@@ -59,6 +69,12 @@ export function PanelPreviewCard({
     selectedGenerationModel,
     generationProgress,
     previewImageUrl = null,
+    onPanelChange,
+    onSavePanel,
+    hasUnsavedChanges = false,
+    isSaving = false,
+    onEnhanceAction,
+    isEnhancingAction = false,
     onPrevPanel,
     onNextPanel,
     onSetVideoPlaying,
@@ -71,9 +87,11 @@ export function PanelPreviewCard({
     isDeletingPanel = false,
 }: PanelPreviewCardProps) {
     const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+    const [isScriptEditorOpen, setIsScriptEditorOpen] = useState(false);
+    const [isSummaryVisible, setIsSummaryVisible] = useState(true);
     const containerRef = useRef<HTMLDivElement>(null);
     const dragStateRef = useRef<{ startX: number; startY: number; startXPercent: number; startYPercent: number } | null>(null);
-    const [toolbarPos, setToolbarPos] = useState({ x: 50, y: 88 });
+    const [toolbarPos, setToolbarPos] = useState({ x: 50, y: 82 });
     const hasImage = !!panel?.imageUrl;
     const resolvedAudioUrl = panel ? resolvePanelAudioUrl(panel) : null;
     const hasAudio = !!resolvedAudioUrl;
@@ -89,6 +107,16 @@ export function PanelPreviewCard({
     const segmentChainTooltip = panel && selectedGenerationModel
         ? getChainGenerationTooltip(panel, selectedGenerationModel)
         : "";
+    const scriptRows = [
+        { label: "动作", value: panel?.action },
+        { label: "对白", value: panel?.dialogue },
+        { label: "旁白", value: panel?.narration },
+        { label: "情绪", value: panel?.emotion },
+        {
+            label: "机位",
+            value: [panel?.cameraType, panel?.cameraAngle].filter(Boolean).join(" / ") || null,
+        },
+    ].filter((row) => row.value && String(row.value).trim().length > 0);
 
     // Calculate SFX presence
     const hasSfx = (() => {
@@ -123,8 +151,10 @@ export function PanelPreviewCard({
         const deltaY = event.clientY - dragStateRef.current.startY;
         const startX = (dragStateRef.current.startXPercent / 100) * rect.width;
         const startY = (dragStateRef.current.startYPercent / 100) * rect.height;
-        const nextX = clamp(((startX + deltaX) / rect.width) * 100, 5, 95);
-        const nextY = clamp(((startY + deltaY) / rect.height) * 100, 8, 95);
+        const maxX = isSummaryVisible ? 60 : 95;
+        const maxY = isSummaryVisible ? 84 : 95;
+        const nextX = clamp(((startX + deltaX) / rect.width) * 100, 5, maxX);
+        const nextY = clamp(((startY + deltaY) / rect.height) * 100, 8, maxY);
         setToolbarPos({ x: nextX, y: nextY });
     };
 
@@ -189,22 +219,115 @@ export function PanelPreviewCard({
                                     </div>
                                 </div>
                             )}
+                            {isSummaryVisible && (
+                                <div className="absolute top-14 right-3 z-20 max-w-[38%]">
+                                    <div className="rounded-lg border border-white/15 bg-black/60 backdrop-blur px-3 py-2 text-white shadow-lg">
+                                        <div className="flex items-center justify-between mb-1">
+                                            <div className="text-[10px] uppercase tracking-wider text-white/70">剧本摘要</div>
+                                            <button
+                                                type="button"
+                                                className="text-white/60 hover:text-white transition-colors"
+                                                onClick={() => setIsSummaryVisible(false)}
+                                                aria-label="隐藏剧本摘要"
+                                                title="隐藏剧本摘要"
+                                            >
+                                                <EyeOff className="h-3.5 w-3.5" />
+                                            </button>
+                                        </div>
+                                        {scriptRows.length > 0 ? (
+                                            <div className="space-y-1 text-[11px] leading-snug">
+                                                {scriptRows.map((row) => (
+                                                    <div key={row.label} className="flex items-start gap-2">
+                                                        <span className="text-white/60 shrink-0 w-8">{row.label}</span>
+                                                        <span className="text-white/90">{row.value}</span>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        ) : (
+                                            <div className="text-[11px] text-white/60">暂无剧本内容</div>
+                                        )}
+                                        <div className="mt-2 flex items-center justify-end">
+                                            <Button
+                                                variant="ghost"
+                                                size="sm"
+                                                className="h-6 px-2 text-[11px] text-white/80 hover:text-white hover:bg-white/15"
+                                                onClick={() => setIsScriptEditorOpen(true)}
+                                            >
+                                                <Edit2 className="h-3 w-3 mr-1" />
+                                                编辑
+                                            </Button>
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
                         </>
                     )}
                 </div>
             ) : (
-                <div className="h-[320px] aspect-[3/4] rounded-xl border-2 border-dashed flex flex-col items-center justify-center gap-3 bg-muted/20">
-                    {regeneratingPanel === panel.id || isGenerating ? (
-                        <>
-                            <Loader2 className="h-8 w-8 animate-spin text-primary" />
-                            <p className="text-sm text-muted-foreground animate-pulse">正在生成画面...</p>
-                        </>
-                    ) : (
-                        <>
-                            <LayoutGrid className="h-10 w-10 text-muted-foreground/30" />
-                            <p className="text-sm text-muted-foreground">待生成</p>
-                        </>
-                    )}
+                <div className="flex flex-col items-center gap-4">
+                    <div className="h-[320px] aspect-[3/4] rounded-xl border-2 border-dashed flex flex-col items-center justify-center gap-3 bg-muted/20">
+                        {regeneratingPanel === panel.id || isGenerating ? (
+                            <>
+                                <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                                <p className="text-sm text-muted-foreground animate-pulse">正在生成画面...</p>
+                            </>
+                        ) : (
+                            <>
+                                <LayoutGrid className="h-10 w-10 text-muted-foreground/30" />
+                                <p className="text-sm text-muted-foreground">待生成</p>
+                            </>
+                        )}
+                    </div>
+                    <div className="w-[min(520px,90vw)] rounded-xl border border-border/60 bg-background/80 backdrop-blur px-4 py-3 shadow-sm">
+                        <div className="flex items-center justify-between mb-2">
+                            <div className="text-xs text-muted-foreground">剧本预览</div>
+                            <div className="flex items-center gap-2">
+                                <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    className="h-6 px-2 text-[11px]"
+                                    onClick={() => setIsSummaryVisible((prev) => !prev)}
+                                >
+                                    {isSummaryVisible ? (
+                                        <>
+                                            <EyeOff className="h-3 w-3 mr-1" />
+                                            隐藏
+                                        </>
+                                    ) : (
+                                        <>
+                                            <Eye className="h-3 w-3 mr-1" />
+                                            显示
+                                        </>
+                                    )}
+                                </Button>
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    className="h-6 px-2 text-[11px]"
+                                    onClick={() => setIsScriptEditorOpen(true)}
+                                >
+                                    <Edit2 className="h-3 w-3 mr-1" />
+                                    编辑
+                                </Button>
+                            </div>
+                        </div>
+                        {isSummaryVisible ? (
+                            scriptRows.length > 0 ? (
+                                <div className="space-y-2 text-sm">
+                                    {scriptRows.map((row) => (
+                                        <div key={row.label} className="flex items-start gap-2">
+                                            <span className="text-xs text-muted-foreground shrink-0 w-8">{row.label}</span>
+                                            <span className="leading-relaxed text-foreground/90">{row.value}</span>
+                                        </div>
+                                    ))}
+                                </div>
+                            ) : (
+                                <div className="text-sm text-muted-foreground">暂无剧本内容</div>
+                            )
+                        ) : (
+                            <div className="text-sm text-muted-foreground">剧本摘要已隐藏</div>
+                        )}
+                    </div>
                 </div>
             )}
             {/* Panel info overlay */}
@@ -332,6 +455,22 @@ export function PanelPreviewCard({
                                     )}
                                 </Button>
                             </div>
+                            {onEnhanceAction && (
+                                <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    className="h-8 w-8 rounded-full text-white/80 hover:bg-white/20 hover:text-white"
+                                    onClick={onEnhanceAction}
+                                    disabled={isEnhancingAction}
+                                    title="细节增强"
+                                >
+                                    {isEnhancingAction ? (
+                                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                    ) : (
+                                        <Sparkles className="h-3.5 w-3.5" />
+                                    )}
+                                </Button>
+                            )}
                             <div className="h-4 w-[1px] bg-white/20" />
                         </>
                     )}
@@ -432,8 +571,8 @@ export function PanelPreviewCard({
                         <div className="flex items-center relative">
                             <Button
                                 variant="ghost"
-                                size="sm"
-                                className="h-8 rounded-full px-3 text-white hover:bg-white/20 hover:text-white gap-1.5 font-normal"
+                                size="icon"
+                                className="h-8 w-8 rounded-full text-white hover:bg-white/20 hover:text-white"
                                 onClick={() => onGenerateVideo(selectedGenerationModel)}
                                 disabled={generatingVideoPanel === panel.id || isGenerating}
                                 title={`生成视频(${selectedGenerationModel.startsWith('volcengine') ? 'AI' : '动效'})${generationProgress ? ` ${generationProgress}%` : ''}`}
@@ -443,10 +582,6 @@ export function PanelPreviewCard({
                                 ) : (
                                     <Video className="h-3.5 w-3.5" />
                                 )}
-                                {generatingVideoPanel === panel.id && generationProgress !== undefined && generationProgress > 0
-                                    ? `生成中 ${generationProgress}%`
-                                    : "生成视频"
-                                }
                             </Button>
 
 
@@ -471,6 +606,31 @@ export function PanelPreviewCard({
                             </div>
                         </>
                     )}
+                    <>
+                        <div className="h-4 w-[1px] bg-white/20" />
+                        <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8 rounded-full text-white/70 hover:bg-white/20 hover:text-white"
+                            onClick={() => setIsSummaryVisible((prev) => !prev)}
+                            title={isSummaryVisible ? "隐藏剧本摘要" : "显示剧本摘要"}
+                        >
+                            {isSummaryVisible ? (
+                                <EyeOff className="h-3.5 w-3.5" />
+                            ) : (
+                                <Eye className="h-3.5 w-3.5" />
+                            )}
+                        </Button>
+                        <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8 rounded-full text-white/70 hover:bg-white/20 hover:text-white"
+                            onClick={() => setIsScriptEditorOpen(true)}
+                            title="编辑剧本"
+                        >
+                            <Edit2 className="h-3.5 w-3.5" />
+                        </Button>
+                    </>
                 </div>
             )}
 
@@ -491,6 +651,53 @@ export function PanelPreviewCard({
                     isLoading={isDeletingPanel}
                 />
             )}
+
+            <Dialog open={isScriptEditorOpen} onOpenChange={setIsScriptEditorOpen} className="max-w-2xl">
+                <DialogContent className="max-h-[85vh] overflow-hidden flex flex-col">
+                    <DialogHeader className="flex items-start justify-between gap-4">
+                        <DialogTitle className="flex items-center gap-2">
+                            分镜 #{panel.order + 1} 剧本编辑
+                        </DialogTitle>
+                    </DialogHeader>
+                    <div className="flex-1 overflow-y-auto pr-2 scrollbar-thin scrollbar-thumb-muted scrollbar-track-transparent space-y-4">
+                        <div>
+                            <div className="text-xs text-muted-foreground mb-2">动作描述</div>
+                            <EditTab panel={panel} onPanelChange={onPanelChange || (() => { })} />
+                        </div>
+                        <div>
+                            <div className="text-xs text-muted-foreground mb-2">对白与旁白</div>
+                            <NarrativeContentSection panel={panel} onPanelChange={onPanelChange || (() => { })} />
+                        </div>
+                        <div>
+                            <div className="text-xs text-muted-foreground mb-2">镜头与情绪</div>
+                            <VisualPropertiesSection panel={panel} onPanelChange={onPanelChange || (() => { })} />
+                        </div>
+                    </div>
+                    <DialogFooter className="border-t pt-3">
+                        <Button
+                            variant="ghost"
+                            onClick={() => setIsScriptEditorOpen(false)}
+                            className="h-8"
+                        >
+                            关闭
+                        </Button>
+                        <Button
+                            onClick={() => onSavePanel?.(true)}
+                            disabled={!hasUnsavedChanges || isSaving}
+                            className="h-8"
+                        >
+                            {isSaving ? (
+                                <>
+                                    <Loader2 className="h-3.5 w-3.5 mr-2 animate-spin" />
+                                    保存中...
+                                </>
+                            ) : (
+                                "保存更改"
+                            )}
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
         </div>
     );
 }

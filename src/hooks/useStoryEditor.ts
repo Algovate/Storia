@@ -10,6 +10,8 @@ interface ParseSuccessData {
     story?: {
         scenes?: Scene[];
     };
+    sceneCount?: number;
+    panelCount?: number;
     // New assets for promotion to series
     newCharacters?: { id: string; name: string; description?: string | null }[];
     newScenes?: { id: string; name: string; setting?: string | null }[];
@@ -54,6 +56,9 @@ function getUserFriendlyErrorMessage(error: unknown): string {
 export function useStoryEditor({ episodeId, initialText = "", onParseSuccess }: UseStoryEditorOptions) {
     const toast = useToast();
     const [storyText, setStoryText] = useState(initialText);
+
+    // Track if user has reached recommended length milestone
+    const [hasReachedRecommendedLength, setHasReachedRecommendedLength] = useState(false);
 
     // Update story text when initialText changes
     // Update story text when initialText changes
@@ -180,9 +185,33 @@ export function useStoryEditor({ episodeId, initialText = "", onParseSuccess }: 
             onParseSuccess?.(resultData);
 
             // Enhanced success message with details
-            const sceneCount = resultData.story?.scenes?.length || 0;
+            const sceneCount = resultData.sceneCount || resultData.story?.scenes?.length || 0;
             const charCount = resultData.characters?.length || 0;
-            toast.success(`解析完成：${sceneCount} 个场景，${charCount} 个角色`);
+            const panelCount = resultData.panelCount || 0;
+
+            // Build success message
+            const parts = [
+                `${sceneCount} 个场景`,
+                `${charCount} 个角色`,
+            ];
+            if (panelCount > 0) {
+                parts.push(`${panelCount} 个分镜`);
+            }
+            toast.success(`解析完成：${parts.join("、")}`);
+
+            // Show new assets notification
+            if (resultData.newCharacters?.length || resultData.newScenes?.length) {
+                const newItems: string[] = [];
+                if (resultData.newCharacters?.length) {
+                    newItems.push(`${resultData.newCharacters.length} 个新角色`);
+                }
+                if (resultData.newScenes?.length) {
+                    newItems.push(`${resultData.newScenes.length} 个新场景`);
+                }
+                setTimeout(() => {
+                    toast.info(`发现 ${newItems.join("、")}，可添加至系列库`);
+                }, 800);
+            }
         } catch (err) {
             const message = getUserFriendlyErrorMessage(err);
             toast.error(message);
@@ -271,6 +300,27 @@ export function useStoryEditor({ episodeId, initialText = "", onParseSuccess }: 
         ? storyText.split(/\n\n+/).filter(p => p.trim()).length
         : 0;
 
+    // Word count milestone notification
+    useEffect(() => {
+        if (!hasReachedRecommendedLength && wordCount >= recommendedMin && wordCount <= recommendedMax) {
+            setHasReachedRecommendedLength(true);
+            toast.success(`已达到推荐字数（${recommendedMin}-${recommendedMax}字）`);
+        }
+    }, [wordCount, recommendedMin, recommendedMax, hasReachedRecommendedLength, toast]);
+
+    // Helper functions with feedback
+    const toggleFullscreen = useCallback((value: boolean) => {
+        setIsFullscreen(value);
+        toast.info(value ? "已进入全屏模式（ESC退出）" : "已退出全屏");
+    }, [toast]);
+
+    const toggleSmartAssistant = useCallback((value: boolean) => {
+        setIsSmartAssistantOpen(value);
+        if (value) {
+            toast.info("AI 助手可帮您：创作新故事或优化现有文案");
+        }
+    }, [toast]);
+
     return {
         storyText,
         setStoryText,
@@ -298,6 +348,8 @@ export function useStoryEditor({ episodeId, initialText = "", onParseSuccess }: 
         handleSave,
         isSaving,
         isDirty,
+        toggleFullscreen,
+        toggleSmartAssistant,
     };
 }
 

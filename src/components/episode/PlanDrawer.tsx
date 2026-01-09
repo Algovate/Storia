@@ -128,7 +128,9 @@ export function PlanDrawer({
                 if (task && (task.status === "SUCCEEDED" || task.status === "FAILED" || task.status === "CANCELLED")) {
                     if (previousStatus && previousStatus !== task.status) {
                         if (task.status === "SUCCEEDED") {
-                            toast.success("音频计划应用完成");
+                            const metadata = typeof task.metadata === 'string' ? JSON.parse(task.metadata) : task.metadata;
+                            const panelCount = metadata?.panelCount || metadata?.updatedCount;
+                            toast.success(panelCount > 0 ? `音频计划应用完成：已更新 ${panelCount} 个分镜` : "音频计划应用完成");
                         } else if (task.status === "FAILED") {
                             toast.error("音频计划应用失败");
                         } else {
@@ -185,7 +187,7 @@ export function PlanDrawer({
                 };
                 setApplyTask(nextTask);
             } else {
-                toast.success("音频计划已应用");
+                toast.success("音频计划幐应用至分镜");
             }
         } catch (error) {
             const message = error instanceof Error ? error.message : "应用失败";
@@ -212,7 +214,7 @@ export function PlanDrawer({
                 const data = await res.json().catch(() => ({}));
                 throw new Error(data.error || "生成失败");
             }
-            toast.success("已提交分段 BGM 生成任务");
+            toast.success(`已提交 ${segmentStartPanelIds.length} 个分段的 BGM 生成任务`);
         } catch (error) {
             const message = error instanceof Error ? error.message : "生成失败";
             toast.error(`BGM 生成失败: ${message}`);

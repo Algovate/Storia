@@ -25,6 +25,7 @@ import {
     useBatchOperations,
     usePanelExport,
 } from "@/hooks/panels";
+import { useActionExpansion } from "@/hooks/panels/useActionExpansion";
 import { useVideoConfig } from "@/hooks/panels/useVideoConfig";
 import { PanelPreviewCard } from "@/components/episode/panels";
 import { calculatePanelStatistics } from "@/lib/panels/utils";
@@ -54,7 +55,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
     const pollingIntervalRef = useRef<NodeJS.Timeout | null>(null);
     const singlePanelPollRef = useRef<NodeJS.Timeout | null>(null);
 
-    // Derived state
+    // Derived state needed by hooks
     const selectedPanel = panels[selectedPanelIndex];
 
     // Hooks
@@ -78,6 +79,10 @@ export default function PanelsPage({ params }: PanelsPageProps) {
         setEpisode: setEpisode as unknown as React.Dispatch<unknown>,
         toast,
     });
+
+    // Derived state (must come after hooks that provide variables)
+    const selectedPanelHasUnsavedChanges = selectedPanel ? hasUnsavedChanges(selectedPanel.id) : false;
+    const isSavingSelectedPanel = selectedPanel ? savingPanel === selectedPanel.id : false;
 
     const {
         isGenerating,
@@ -171,6 +176,19 @@ export default function PanelsPage({ params }: PanelsPageProps) {
         toast,
         setTaskLastUpdate,
     });
+    const { expandAction, isExpanding: isEnhancingAction } = useActionExpansion({
+        episodeId,
+        panelId: selectedPanel?.id ?? "",
+        onSuccess: (newAction) => {
+            if (selectedPanel?.id) {
+                handlePanelChange("action", newAction, selectedPanel.id);
+            }
+        },
+    });
+    const handleEnhanceAction = useCallback(() => {
+        if (!selectedPanel?.id) return;
+        expandAction();
+    }, [selectedPanel?.id, expandAction]);
 
     // Batch detail enhancement handler
     // Batch detail enhancement handler (async task queue)
@@ -634,6 +652,12 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                         isRegeneratingImage={regeneratingPanel === selectedPanel?.id}
                                         onDeletePanel={handleDeletePanel}
                                         isDeletingPanel={deletingPanel === selectedPanel?.id}
+                                        onPanelChange={handlePanelChange}
+                                        onSavePanel={handleSavePanel}
+                                        hasUnsavedChanges={selectedPanelHasUnsavedChanges}
+                                        isSaving={isSavingSelectedPanel}
+                                        onEnhanceAction={handleEnhanceAction}
+                                        isEnhancingAction={isEnhancingAction}
 
                                     />
                                 </div>

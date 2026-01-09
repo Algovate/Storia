@@ -2,7 +2,7 @@
 
 import { useState, useMemo } from "react";
 import { cn } from "@/lib/utils";
-import { ChevronRight, Edit2, Video, Info, Volume2, Loader2, AlertTriangle } from "lucide-react";
+import { ChevronRight, Video, Info, Volume2, Loader2, AlertTriangle, Clock, ChevronDown } from "lucide-react";
 import type { Panel, Character } from "@/types/episode";
 import type { PanelKeyframe } from "@/types/keyframes";
 import { parseSoundDesignSpec } from "@/lib/audio/soundDesign";
@@ -11,8 +11,7 @@ import { resolvePanelAudioUrl } from "@/lib/panels/audioUtils";
 import { getMaxDuration } from "@/lib/video/modelCapabilities";
 
 // Sub-components
-import { EditTab } from "./panel-detail/EditTab";
-import { VisualTab } from "./panel-detail/VisualTab";
+// EditTab and VisualTab removed - content is in central script editor
 import { InfoTab } from "./panel-detail/InfoTab";
 import { VideoTab } from "./panel-detail/VideoTab";
 import { SoundTab } from "./panel-detail/SoundTab";
@@ -66,7 +65,7 @@ interface PanelDetailTabsProps {
     onPlayChange?: (playing: boolean) => void;
 }
 
-type TabType = "edit" | "visual" | "video" | "sound" | "info";
+type TabType = "video" | "sound" | "info";
 
 
 
@@ -117,7 +116,9 @@ export function PanelDetailTabs({
 }: PanelDetailTabsProps) {
     const { success, error } = useToast();
     const { orchestrate, isLoading: isAIPlanLoading } = useAIOrchestration(panel.episodeId || "");
-    const [activeTab, setActiveTab] = useState<TabType>("edit");
+    const [activeTab, setActiveTab] = useState<TabType>("video");
+    const [isTimelineExpanded, setIsTimelineExpanded] = useState(false);
+    const [isTabsExpanded, setIsTabsExpanded] = useState(false);
 
     const hasImage = !!panel.imageUrl;
     const hasAudio = !!resolvePanelAudioUrl(panel);
@@ -136,8 +137,6 @@ export function PanelDetailTabs({
     }, [panel.soundDesignSpec]);
 
     const tabs: { id: TabType; label: string; icon: React.ElementType }[] = [
-        { id: "edit", label: "剧本", icon: Edit2 },
-        { id: "visual", label: "画面", icon: Video },
         { id: "video", label: "视频", icon: Video },
         { id: "sound", label: "声音", icon: Volume2 },
         { id: "info", label: "信息", icon: Info },
@@ -256,34 +255,54 @@ export function PanelDetailTabs({
                     </div>
                 )}
 
-                {/* Global Duration Slider */}
-                <div className="px-3 pb-2 pt-1">
-                    <DurationSlider
-                        duration={videoConfig?.duration || 5}
-                        actualDuration={videoConfig?.actualDuration}
-                        disabled={!!panel.durationLocked}
-                        durationLocked={!!panel.durationLocked}
-                        modelMaxDuration={getMaxDuration(videoModel) !== Infinity ? getMaxDuration(videoModel) : undefined}
-                        onDurationChange={(value) => onVideoConfigChange?.("duration", value)}
-                        onDurationLockedChange={(checked) => onVideoConfigChange?.("durationLocked", checked)}
-                    />
-                </div>
+                {/* Collapsible Timeline & Duration Section */}
+                <div className="border-t">
+                    <button
+                        onClick={() => setIsTimelineExpanded(!isTimelineExpanded)}
+                        className="w-full flex items-center justify-between px-3 py-2 hover:bg-muted/30 transition-colors"
+                    >
+                        <div className="flex items-center gap-2">
+                            <Clock className="h-3.5 w-3.5 text-muted-foreground" />
+                            <span className="text-xs font-medium">时间线与时长</span>
+                        </div>
+                        <ChevronDown className={cn(
+                            "h-4 w-4 text-muted-foreground transition-transform",
+                            isTimelineExpanded && "rotate-180"
+                        )} />
+                    </button>
+                    {isTimelineExpanded && (
+                        <div className="animate-in slide-in-from-top-2 duration-200">
+                            {/* Duration Slider */}
+                            <div className="px-3 pb-2 pt-1">
+                                <DurationSlider
+                                    duration={videoConfig?.duration || 5}
+                                    actualDuration={videoConfig?.actualDuration}
+                                    disabled={!!panel.durationLocked}
+                                    durationLocked={!!panel.durationLocked}
+                                    modelMaxDuration={getMaxDuration(videoModel) !== Infinity ? getMaxDuration(videoModel) : undefined}
+                                    onDurationChange={(value) => onVideoConfigChange?.("duration", value)}
+                                    onDurationLockedChange={(checked) => onVideoConfigChange?.("durationLocked", checked)}
+                                />
+                            </div>
 
-                {/* Unified Timeline (Always Visible) */}
-                <div className="px-3 pb-3">
-                    <UnifiedTimelineEditor
-                        panel={panel as any}
-                        spec={soundDesignSpec}
-                        keyframes={keyframes}
-                        targetDuration={videoConfig?.duration}
-                        isPlaying={isPlaying}
-                        onPlayChange={onPlayChange}
-                        onUpdate={handleSoundDesignChange}
-                        onKeyframesChange={onKeyframesChange}
-                        onAIPlan={handleAIPlan}
-                        isAIPlanLoading={isAIPlanLoading}
-                        onPreviewImageChange={onPreviewImageChange}
-                    />
+                            {/* Unified Timeline */}
+                            <div className="px-3 pb-3">
+                                <UnifiedTimelineEditor
+                                    panel={panel as any}
+                                    spec={soundDesignSpec}
+                                    keyframes={keyframes}
+                                    targetDuration={videoConfig?.duration}
+                                    isPlaying={isPlaying}
+                                    onPlayChange={onPlayChange}
+                                    onUpdate={handleSoundDesignChange}
+                                    onKeyframesChange={onKeyframesChange}
+                                    onAIPlan={handleAIPlan}
+                                    isAIPlanLoading={isAIPlanLoading}
+                                    onPreviewImageChange={onPreviewImageChange}
+                                />
+                            </div>
+                        </div>
+                    )}
                 </div>
 
                 <div className="flex items-center gap-0.5 px-2 pb-1 overflow-x-auto scrollbar-hide">
@@ -308,23 +327,6 @@ export function PanelDetailTabs({
 
             {/* Tab content */}
             <div className="flex-1 overflow-y-auto px-3 py-2.5 scrollbar-thin scrollbar-thumb-muted scrollbar-track-transparent">
-                {activeTab === "edit" && (
-                    <div className="animate-in fade-in slide-in-from-bottom-2 duration-300 h-full">
-                        <EditTab
-                            panel={panel}
-                            onPanelChange={onPanelChange}
-                        />
-                    </div>
-                )}
-
-                {activeTab === "visual" && (
-                    <div className="animate-in fade-in slide-in-from-bottom-2 duration-300">
-                        <VisualTab
-                            panel={panel}
-                            onPanelChange={onPanelChange}
-                        />
-                    </div>
-                )}
 
                 {activeTab === "video" && (
                     <div className="animate-in fade-in slide-in-from-bottom-2 duration-300">
@@ -371,7 +373,7 @@ export function PanelDetailTabs({
 
             {/* Global Save Button */}
             {/* Global Save Button - Persistent in Edit mode for Auto-save feedback */}
-            {(hasUnsavedChanges || isSaving || activeTab === "edit") && (
+            {(hasUnsavedChanges || isSaving) && (
                 <div className="shrink-0 border-t bg-background/95 px-3 py-2">
                     <Button
                         onClick={() => onSavePanel(true)}

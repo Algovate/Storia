@@ -161,11 +161,11 @@ export function useBatchOperations({
         await Promise.all(promises);
 
         if (successCount === targetPanels.length) {
-            toastRef.current.success(`全部 ${successCount} 个图片生成成功`);
+            toastRef.current.success(`全部 ${successCount} 个分镜图片生成成功`);
         } else if (successCount > 0) {
-            toastRef.current.warning(`生成完成：成功 ${successCount} 个，失败 ${targetPanels.length - successCount} 个`);
+            toastRef.current.warning(`图片生成完成：成功 ${successCount}/${targetPanels.length} 个分镜`);
         } else {
-            toastRef.current.error("图片生成全部失败");
+            toastRef.current.error(`图片生成全部失败（${targetPanels.length} 个分镜）`);
         }
     }, [episodeId, skipConsistencyCheck, setPanels, setTaskLastUpdate, waitForTask]);
 
@@ -211,17 +211,17 @@ export function useBatchOperations({
 
                     await Promise.all(promises);
                     if (successCount === targetPanels.length) {
-                        toastRef.current.success(`全部 ${successCount} 个视频生成任务完成`);
+                        toastRef.current.success(`全部 ${successCount} 个分镜视频生成完成`);
                     } else if (successCount > 0) {
-                        toastRef.current.warning(`视频生成完成：成功 ${successCount} 个，失败 ${targetPanels.length - successCount} 个`);
+                        toastRef.current.warning(`视频生成完成：成功 ${successCount}/${targetPanels.length} 个分镜`);
                     } else {
-                        toastRef.current.error("视频生成全部失败");
+                        toastRef.current.error(`视频生成全部失败（${targetPanels.length} 个分镜）`);
                     }
 
                 } else {
                     // Fallback for legacy behavior
                     if (data.batchId && setTaskLastUpdate) setTaskLastUpdate(Date.now());
-                    toastRef.current.success(`已提交 ${targetPanels.length} 个视频生成任务，请在任务队列中查看进度`);
+                    toastRef.current.success(`已提交 ${targetPanels.length} 个分镜的视频生成任务`);
                 }
 
             } else {
@@ -272,17 +272,17 @@ export function useBatchOperations({
                     });
                     await Promise.all(promises);
                     if (successCount === data.tasks.length) {
-                        toastRef.current.success(`全部 ${successCount} 个配音生成任务完成`);
+                        toastRef.current.success(`全部 ${successCount} 个分镜配音生成完成`);
                     } else if (successCount > 0) {
-                        toastRef.current.warning(`配音生成完成：成功 ${successCount} 个，失败 ${data.tasks.length - successCount} 个`);
+                        toastRef.current.warning(`配音生成完成：成功 ${successCount}/${data.tasks.length} 个分镜`);
                     } else if (data.tasks.length > 0) {
-                        toastRef.current.error("配音生成全部失败");
+                        toastRef.current.error(`配音生成全部失败（${data.tasks.length} 个分镜）`);
                     }
 
                 } else {
                     // Fallback
                     if (data.batchId && setTaskLastUpdate) setTaskLastUpdate(Date.now());
-                    toastRef.current.success(`已提交 ${data.queued || 0} 个配音生成任务，请在任务队列中查看进度`);
+                    toastRef.current.success(`已提交 ${data.queued || 0} 个分镜的配音生成任务`);
                 }
 
             } else {
@@ -330,16 +330,16 @@ export function useBatchOperations({
                     });
                     await Promise.all(promises);
                     if (successCount === data.tasks.length) {
-                        toastRef.current.success(`全部 ${successCount} 个音效生成任务完成`);
+                        toastRef.current.success(`全部 ${successCount} 个分镜音效生成完成`);
                     } else if (successCount > 0) {
-                        toastRef.current.warning(`音效生成完成：成功 ${successCount} 个，失败 ${data.tasks.length - successCount} 个`);
+                        toastRef.current.warning(`音效生成完成：成功 ${successCount}/${data.tasks.length} 个分镜`);
                     } else {
-                        toastRef.current.error("音效生成全部失败");
+                        toastRef.current.error(`音效生成全部失败（${data.tasks.length} 个分镜）`);
                     }
 
                 } else {
                     if (setTaskLastUpdate) setTaskLastUpdate(Date.now());
-                    toastRef.current.success(`已提交 ${data.tasks?.length || 0} 个音效生成任务`);
+                    toastRef.current.success(`已提交 ${data.tasks?.length || 0} 个分镜的音效生成任务`);
                 }
 
             } else {

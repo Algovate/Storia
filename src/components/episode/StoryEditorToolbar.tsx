@@ -16,8 +16,10 @@ interface StoryEditorToolbarProps {
         setIsPreviewMode: (mode: boolean) => void;
         isFullscreen: boolean;
         setIsFullscreen: (fullscreen: boolean) => void;
+        toggleFullscreen: (fullscreen: boolean) => void;
         isSmartAssistantOpen: boolean;
         setIsSmartAssistantOpen: (open: boolean) => void;
+        toggleSmartAssistant: (open: boolean) => void;
         isParsing: boolean;
         handleParse: () => void;
         storyText: string;
@@ -43,8 +45,10 @@ export function StoryEditorToolbar({
         isPreviewMode,
         setIsPreviewMode,
         isFullscreen,
+        toggleFullscreen,
         setIsFullscreen,
         isSmartAssistantOpen,
+        toggleSmartAssistant,
         setIsSmartAssistantOpen,
         isParsing,
         handleParse,
@@ -141,7 +145,7 @@ export function StoryEditorToolbar({
                     variant="ghost"
                     size="icon"
                     className="h-8 w-8"
-                    onClick={() => setIsFullscreen(!isFullscreen)}
+                    onClick={() => (toggleFullscreen || setIsFullscreen)(!isFullscreen)}
                     title={isFullscreen ? "退出全屏" : "全屏编辑"}
                 >
                     {isFullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
@@ -153,7 +157,7 @@ export function StoryEditorToolbar({
                     variant="outline"
                     size="sm"
                     className="h-8 shadow-sm"
-                    onClick={() => setIsSmartAssistantOpen(!isSmartAssistantOpen)}
+                    onClick={() => (toggleSmartAssistant || setIsSmartAssistantOpen)(!isSmartAssistantOpen)}
                 >
                     <Sparkles className="mr-1.5 h-3.5 w-3.5 text-purple-500" />
                     {isSmartAssistantOpen ? "关闭助手" : "AI 助手"}
