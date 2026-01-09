@@ -53,3 +53,21 @@ export function transformCharacters(characters: CharacterWithReferenceImage[]): 
     return characters.map(transformCharacter);
 }
 
+
+/**
+ * Create a fallback character object for when no character is found
+ */
+export function createFallbackCharacter(name: string): Character {
+    return {
+        id: 'unknown',
+        episodeId: 'unknown',
+        name: name,
+        appearance: '',
+        clothing: '',
+        colors: '',
+        isMain: false,
+        personality: null,
+        description: null,
+        voiceConfig: { voiceId: "Puck" }
+    };
+}

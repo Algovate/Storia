@@ -63,6 +63,7 @@ export async function POST(request: NextRequest) {
                 highFidelityMode: data.highFidelityMode ?? false,
                 videoModel: data.videoModel ?? undefined,
                 representationType: data.representationType ?? undefined,
+                sandiaoMode: data.sandiaoMode ?? false,
             },
         });
 

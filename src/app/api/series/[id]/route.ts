@@ -86,6 +86,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
                 highFidelityMode: data.highFidelityMode ?? existing.highFidelityMode,
                 videoModel: data.videoModel ?? undefined,
                 representationType: data.representationType ?? undefined,
+                sandiaoMode: data.sandiaoMode ?? existing.sandiaoMode,
             },
         });
 

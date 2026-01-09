@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState, useEffect } from "react";
-import { Button, Input } from "@/components/ui";
+import { Button, Input, SwitchRow, LockedBadge } from "@/components/ui";
 import { REPRESENTATION_TYPES, STYLE_PRESET_CATALOG, type RepresentationType } from "@/lib/style/profiles";
 import {
     Sparkles,
@@ -20,6 +20,7 @@ import {
     Orbit,
     ShieldCheck,
     ScrollText,
+    Laugh,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -56,6 +57,8 @@ export default function NewEpisodePage() {
         setStyleDetail,
         targetDuration,
         setTargetDuration,
+        sandiaoMode,
+        setSandiaoMode,
         handleSubmit,
     } = useNewEpisodeForm();
 
@@ -317,18 +320,34 @@ export default function NewEpisodePage() {
                                                 <ShieldCheck className="h-4 w-4 text-primary" />
                                                 已继承系列视觉设定
                                             </div>
-                                            <div className="grid gap-3 sm:grid-cols-3 text-xs text-muted-foreground">
+                                            <div className="grid gap-3 sm:grid-cols-4 text-xs text-muted-foreground">
                                                 <div className="rounded-lg border border-border/60 bg-background/70 p-3">
-                                                    <p className="text-[11px] text-muted-foreground">表现类型</p>
+                                                    <div className="flex items-center justify-between">
+                                                        <p className="text-[11px] text-muted-foreground">表现类型</p>
+                                                        <LockedBadge />
+                                                    </div>
                                                     <p className="mt-1 text-sm font-semibold text-foreground">{representationLabel}</p>
                                                 </div>
                                                 <div className="rounded-lg border border-border/60 bg-background/70 p-3">
-                                                    <p className="text-[11px] text-muted-foreground">风格预设</p>
+                                                    <div className="flex items-center justify-between">
+                                                        <p className="text-[11px] text-muted-foreground">风格预设</p>
+                                                        <LockedBadge />
+                                                    </div>
                                                     <p className="mt-1 text-sm font-semibold text-foreground">{stylePresetLabel}</p>
                                                 </div>
                                                 <div className="rounded-lg border border-border/60 bg-background/70 p-3">
-                                                    <p className="text-[11px] text-muted-foreground">细节描述</p>
+                                                    <div className="flex items-center justify-between">
+                                                        <p className="text-[11px] text-muted-foreground">细节描述</p>
+                                                        <LockedBadge />
+                                                    </div>
                                                     <p className="mt-1 text-sm font-semibold text-foreground">{styleDetail || "暂无"}</p>
+                                                </div>
+                                                <div className="rounded-lg border border-border/60 bg-background/70 p-3">
+                                                    <div className="flex items-center justify-between">
+                                                        <p className="text-[11px] text-muted-foreground">沙雕漫模式</p>
+                                                        <LockedBadge />
+                                                    </div>
+                                                    <p className="mt-1 text-sm font-semibold text-foreground">{sandiaoMode ? "已开启" : "未开启"}</p>
                                                 </div>
                                             </div>
                                         </div>
@@ -390,6 +409,17 @@ export default function NewEpisodePage() {
                                                     className="h-10 rounded-lg border-border/60 bg-background focus:bg-background"
                                                 />
                                             </div>
+
+                                            <SwitchRow
+                                                icon={Laugh}
+                                                label="沙雕漫模式（长条 9–12 格）"
+                                                description={representationType === "comic" ? "默认按长条节奏解析分镜" : "仅漫画可用"}
+                                                checked={sandiaoMode}
+                                                onCheckedChange={(checked) => {
+                                                    if (representationType !== "comic") return;
+                                                    setSandiaoMode(checked);
+                                                }}
+                                            />
                                         </div>
                                     )}
                                 </section>

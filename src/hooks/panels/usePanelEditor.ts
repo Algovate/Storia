@@ -1,5 +1,6 @@
 import { useState, useCallback, useRef, useEffect } from "react";
 import type { Panel } from "@/types/episode";
+import { serializePanelForSave } from "@/lib/panels/utils";
 
 interface UsePanelEditorProps {
     episodeId: string;
@@ -51,7 +52,10 @@ export function usePanelEditor({
             panel.emotion !== original.emotion ||
             panel.cameraType !== original.cameraType ||
             panel.fxConfig !== original.fxConfig ||
-            panel.dialogue !== original.dialogue
+            panel.cameraType !== original.cameraType ||
+            panel.fxConfig !== original.fxConfig ||
+            panel.dialogue !== original.dialogue ||
+            panel.soundDesignSpec !== original.soundDesignSpec
         );
     }, [panels, originalPanels]);
 
@@ -71,19 +75,7 @@ export function usePanelEditor({
             const res = await fetch(`/api/episodes/${episodeId}/panels/${selectedPanel.id}`, {
                 method: "PATCH",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    action: selectedPanel.action,
-                    evidenceRefs: selectedPanel.evidenceRefs,
-                    evidenceNote: selectedPanel.evidenceNote,
-                    shotReason: selectedPanel.shotReason,
-                    charactersOnScreen: selectedPanel.charactersOnScreen,
-                    characterConstraints: selectedPanel.characterConstraints,
-                    promptConstraints: selectedPanel.promptConstraints,
-                    emotion: selectedPanel.emotion,
-                    cameraType: selectedPanel.cameraType,
-                    fxConfig: selectedPanel.fxConfig,
-                    dialogue: selectedPanel.dialogue,
-                }),
+                body: JSON.stringify(serializePanelForSave(selectedPanel)),
             });
             if (!res.ok) throw new Error("保存失败");
             setOriginalPanels((prev) => prev.map((p) => (p.id === selectedPanel.id ? { ...selectedPanel } : p)));

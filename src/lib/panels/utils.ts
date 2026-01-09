@@ -153,14 +153,14 @@ export function calculatePanelStatistics(panels: Array<{
     const generatedCount = panels.filter((p) => p.imageUrl || p.status === "APPROVED").length;
     const panelsWithAudio = panels.filter((p) => p.audioUrl).length;
     const panelsWithVideo = panels.filter((p) => p.videoUrl).length;
-    
+
     const panelsWithSfx = panels.filter((p) => {
         try {
             if (!p.soundDesignSpec) return false;
-            const spec = typeof p.soundDesignSpec === 'string' 
-                ? JSON.parse(p.soundDesignSpec) 
+            const spec = typeof p.soundDesignSpec === 'string'
+                ? JSON.parse(p.soundDesignSpec)
                 : p.soundDesignSpec;
-            
+
             // Check for BGM or SFX with trackId
             const hasBgm = spec.bgm?.trackId && spec.bgm.action === 'start';
             const hasSfx = spec.soundEffects?.some((s: { trackId?: string }) => s.trackId);
@@ -177,3 +177,41 @@ export function calculatePanelStatistics(panels: Array<{
         panelsWithSfx,
     };
 }
+
+/**
+ * Serialize panel for save operation
+ * Extracts only the fields that should be persisted to the DB
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function serializePanelForSave(panel: any) {
+    return {
+        action: panel.action,
+        evidenceRefs: panel.evidenceRefs,
+        evidenceNote: panel.evidenceNote,
+        shotReason: panel.shotReason,
+        charactersOnScreen: panel.charactersOnScreen,
+        characterConstraints: panel.characterConstraints,
+        promptConstraints: panel.promptConstraints,
+        emotion: panel.emotion,
+        cameraType: panel.cameraType,
+        cameraAngle: panel.cameraAngle,
+        fxConfig: panel.fxConfig,
+        dialogue: panel.dialogue,
+        soundDesignSpec: panel.soundDesignSpec,
+        // Video config
+        videoDuration: panel.videoDuration,
+        targetVideoDuration: panel.targetVideoDuration,
+        durationLocked: panel.durationLocked,
+        cameraMotion: panel.cameraMotion,
+        transitionType: panel.transitionType,
+        // Advanced Video
+        motionPrompt: panel.motionPrompt,
+        negativePrompt: panel.negativePrompt,
+        // Timeline
+        timelineStart: panel.timelineStart,
+        subtitleInTime: panel.subtitleInTime,
+        subtitleOutTime: panel.subtitleOutTime,
+    };
+}
+
+

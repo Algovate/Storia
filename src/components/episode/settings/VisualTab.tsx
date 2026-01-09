@@ -1,7 +1,7 @@
 "use client";
 
 import { CompactSelect, SwitchRow, ChipSelector, Separator, LockedBadge } from "@/components/ui";
-import { Wand2, ShieldCheck, ShieldOff } from "lucide-react";
+import { Laugh, Wand2, ShieldCheck, ShieldOff } from "lucide-react";
 import { REPRESENTATION_TYPES, STYLE_PRESET_CATALOG, type RepresentationType } from "@/lib/style/profiles";
 import { IMAGE_GEN_MODELS } from "@/lib/constants";
 
@@ -94,6 +94,14 @@ export function VisualTab({ formState, seriesLocks, updateField }: VisualTabProp
                     description="开启后，系统会自动检测生成图中的角色特征是否符合设定"
                     checked={!formState.skipConsistencyCheck}
                     onCheckedChange={(checked) => updateField("skipConsistencyCheck", !checked)}
+                />
+
+                <SwitchRow
+                    icon={Laugh}
+                    label="沙雕漫模式（长条 9–12 格）"
+                    description="启用后，分镜解析将优先按长条节奏生成（仅漫画生效）"
+                    checked={formState.sandiaoMode}
+                    onCheckedChange={(checked) => updateField("sandiaoMode", checked)}
                 />
 
                 <SwitchRow

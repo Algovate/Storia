@@ -27,6 +27,7 @@ export const createSeriesSchema = z.object({
     highFidelityMode: z.boolean().optional().default(false),
     videoModel: z.string().optional().nullable(),
     representationType: z.enum(["comic", "live_action", "anime", "illustration", "three_d"]).optional().nullable(),
+    sandiaoMode: z.boolean().optional().default(false),
 });
 
 export type CreateSeriesInput = z.infer<typeof createSeriesSchema>;

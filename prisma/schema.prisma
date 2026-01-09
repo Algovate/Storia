@@ -70,6 +70,7 @@ model Episode {
   imageResolution   String        @default("1K")  // Image resolution: "1K" | "2K" | "4K" (only used with highFidelityMode)
   imageGenModel     String        @default("gemini") // Image generation model: "gemini" | "doubao"
   targetDuration    Int?      @default(180) // Target video duration in seconds (default 3 min)
+  sandiaoMode       Boolean   @default(false) // Long-strip comedy format (9-12 panels)
   seasonNumber      Int?      // Optional season number for virtual grouping
   arcName           String?   // Optional story arc name (e.g., "复仇篇")
   createdAt         DateTime      @default(now())
@@ -111,6 +112,7 @@ model Series {
   highFidelityMode     Boolean            @default(false) // Enable high-fidelity multi-character consistency
   videoModel           String?            // Preferred video generation model
   representationType   RepresentationType? // Optional default visual paradigm
+  sandiaoMode          Boolean            @default(false) // Long-strip comedy format (9-12 panels)
   createdAt            DateTime           @default(now())
   updatedAt            DateTime           @updatedAt
 

@@ -3,6 +3,7 @@ import { Panel, Character, SpeechTrack, SoundDesignSpec } from "@/types/episode"
 import { findCharacterFromDialogue, createVoiceLineSpec } from "@/lib/audio/soundDesign";
 import { parseMultiSpeakerDialogue } from "@/lib/tts/promptBuilder";
 import { recommendNarrationVoiceConfig } from "@/lib/voice/narrationRecommendation";
+import { createFallbackCharacter } from "@/lib/characters/utils";
 
 // Constants for estimation
 const CHARS_PER_SECOND_CN = 4.0; // Chinese characters per second (avg)
@@ -81,17 +82,7 @@ export function planSpeechTimeline(
                 const foundChar = findCharacterFromDialogue(speaker.speaker + ": " + speaker.text, characters);
                 // Temporarily create a dummy character for voice spec generation if none found
                 // In real app, we should have robust fallback
-                const tempChar: Character = foundChar || {
-                    id: 'unknown',
-                    episodeId: 'unknown',
-                    name: speaker.speaker,
-                    appearance: '',
-                    clothing: '',
-                    colors: '',
-                    isMain: false,
-                    personality: null,
-                    description: null
-                } as Character;
+                const tempChar: Character = foundChar || createFallbackCharacter(speaker.speaker);
 
                 const text = speaker.text;
                 const estimatedDuration = estimateDuration(text);
@@ -129,17 +120,7 @@ export function planSpeechTimeline(
             const estimatedDuration = estimateDuration(cleanText);
 
             // Voice config
-            const tempChar: Character = foundChar || {
-                id: 'unknown',
-                episodeId: 'unknown',
-                name: 'Unknown',
-                appearance: '',
-                clothing: '',
-                colors: '',
-                isMain: false,
-                personality: null,
-                description: null
-            } as Character;
+            const tempChar: Character = foundChar || createFallbackCharacter('Unknown');
 
             const voiceSpec = createVoiceLineSpec(tempChar, panel.emotion || undefined);
             const voiceConfig = voiceSpec?.voiceConfig || { voiceId: "Puck" }; // Fallback

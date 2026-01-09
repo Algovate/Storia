@@ -7,6 +7,7 @@ interface Series {
     name: string;
     description: string | null;
     representationType?: RepresentationType | null;
+    sandiaoMode?: boolean | null;
     stylePreset?: string | null;
     styleDetail?: string | null;
     ttsModel?: string | null;
@@ -45,6 +46,7 @@ export function useNewEpisodeForm(options?: UseNewEpisodeFormOptions) {
     const [stylePreset, setStylePreset] = useState<string | null>(null);
     const [styleDetail, setStyleDetail] = useState("");
     const [targetDuration, setTargetDuration] = useState("180");
+    const [sandiaoMode, setSandiaoMode] = useState(false);
 
     // Fetch series list on mount
     useEffect(() => {
@@ -67,6 +69,9 @@ export function useNewEpisodeForm(options?: UseNewEpisodeFormOptions) {
     const handleRepresentationTypeChange = useCallback((value: RepresentationType) => {
         setRepresentationType(value);
         setStylePreset(null); // Reset style preset when type changes
+        if (value !== "comic") {
+            setSandiaoMode(false);
+        }
     }, []);
 
     const buildAutoName = useCallback((seriesName: string, episode: number | null) => {
@@ -94,6 +99,7 @@ export function useNewEpisodeForm(options?: UseNewEpisodeFormOptions) {
                 if (series.representationType) {
                     setRepresentationType(series.representationType);
                 }
+                setSandiaoMode(series.sandiaoMode ?? false);
                 if (series.stylePreset !== undefined) {
                     setStylePreset(series.stylePreset);
                 }
@@ -118,6 +124,7 @@ export function useNewEpisodeForm(options?: UseNewEpisodeFormOptions) {
             setEpisodeConflict(false);
             setHasCustomEpisode(false);
             setSuggestedEpisodeNumber(null);
+            setSandiaoMode(false);
             if (!hasCustomName) {
                 setName("");
                 setLastAutoName(null);
@@ -214,6 +221,7 @@ export function useNewEpisodeForm(options?: UseNewEpisodeFormOptions) {
                     stylePreset,
                     styleDetail,
                     targetDuration: parseInt(targetDuration),
+                    sandiaoMode,
                 }),
             });
 
@@ -245,7 +253,7 @@ export function useNewEpisodeForm(options?: UseNewEpisodeFormOptions) {
         } finally {
             setIsLoading(false);
         }
-    }, [name, description, seriesId, episodeNumber, ttsModel, imageGenModel, representationType, stylePreset, styleDetail, targetDuration, router, options]);
+    }, [name, description, seriesId, episodeNumber, ttsModel, imageGenModel, representationType, stylePreset, styleDetail, targetDuration, sandiaoMode, router, options]);
 
     const isValid = name.trim().length > 0;
 
@@ -283,6 +291,8 @@ export function useNewEpisodeForm(options?: UseNewEpisodeFormOptions) {
         setStyleDetail,
         targetDuration,
         setTargetDuration,
+        sandiaoMode,
+        setSandiaoMode,
 
         // Actions
         handleSubmit,

@@ -1,5 +1,5 @@
-import { Wand2 } from "lucide-react";
-import { ChipSelector, Separator } from "@/components/ui";
+import { Laugh, Wand2 } from "lucide-react";
+import { ChipSelector, Separator, SwitchRow } from "@/components/ui";
 import { REPRESENTATION_TYPES, STYLE_PRESET_CATALOG, type RepresentationType } from "@/lib/style/profiles";
 
 import type { SeriesFormState } from "@/types/series";
@@ -37,6 +37,14 @@ export function SeriesStyleSettings({ formState, updateField }: SeriesStyleSetti
                         note="该表现类型下的具体流派"
                     />
                 )}
+
+                <SwitchRow
+                    icon={Laugh}
+                    label="沙雕漫模式（长条 9–12 格）"
+                    description="开启后，默认按长条节奏生成分镜（仅漫画生效）"
+                    checked={formState.sandiaoMode}
+                    onCheckedChange={(checked) => updateField("sandiaoMode", checked)}
+                />
 
                 <div className="space-y-3">
                     <div className="flex items-center gap-2">

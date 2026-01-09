@@ -63,6 +63,7 @@ const updateEpisodeSchema = z.object({
     narratorVoiceConfig: voiceConfigSchema.optional(), // Episode narrator voice config
     narrationPreference: z.enum(["auto", "low", "none"]).optional(),
     videoGenerationConfig: videoGenerationConfigSchema.optional(), // Episode video config
+    sandiaoMode: z.boolean().optional(), // Long-strip comedy format
 });
 
 function parseEpisodeConfigFields(episode: unknown) {

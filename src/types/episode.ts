@@ -44,6 +44,7 @@ export interface Episode {
     audioDirectorAutoGenerateBgm?: boolean; // Auto-generate BGM after audio director analysis
     videoGenerationConfig?: EpisodeVideoGenerationConfig | null; // Episode-level video settings
     targetDuration?: number | null; // Target video duration in seconds
+    sandiaoMode?: boolean; // Long-strip comedy format (9-12 panels)
 
     story?: Story | null;
     characters?: Character[];
@@ -78,6 +79,7 @@ export interface Series {
     highFidelityMode?: boolean | null;
     videoModel?: string | null;
     representationType?: RepresentationType | null;
+    sandiaoMode?: boolean | null;
     characters?: SeriesCharacter[];
     locations?: SeriesLocation[];
     episodes?: Episode[];

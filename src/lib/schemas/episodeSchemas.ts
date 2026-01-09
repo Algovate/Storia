@@ -32,6 +32,7 @@ export const createEpisodeSchema = z.object({
     ]).optional().default(EPISODE_DEFAULTS.imageGenModel),
     targetDuration: z.number().min(30).max(600).optional().default(EPISODE_DEFAULTS.targetDuration),
     autoExpandAction: z.boolean().optional().default(EPISODE_DEFAULTS.autoExpandAction),
+    sandiaoMode: z.boolean().optional().default(false),
 });
 
 export type CreateEpisodeInput = z.infer<typeof createEpisodeSchema>;
@@ -59,6 +60,7 @@ export const updateEpisodeSchema = z.object({
     globalNegativePrompt: z.string().optional(),
     skipConsistencyCheck: z.boolean().optional(),
     autoExpandAction: z.boolean().optional(),
+    sandiaoMode: z.boolean().optional(),
     enableModelAudio: z.boolean().optional(),
     transitionDuration: z.number().min(0).max(2).optional(),
     targetDuration: z.number().min(30).max(600).optional(),

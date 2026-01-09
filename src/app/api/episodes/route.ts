@@ -62,6 +62,7 @@ export async function POST(request: NextRequest) {
                     imageGenModel: true,
                     highFidelityMode: true,
                     videoModel: true,
+                    sandiaoMode: true,
                 },
             });
             if (!series) {
@@ -80,6 +81,7 @@ export async function POST(request: NextRequest) {
                 imageGenModel: series.imageGenModel ?? undefined,
                 highFidelityMode: series.highFidelityMode ?? undefined,
                 videoModel: series.videoModel ?? undefined,
+                sandiaoMode: series.sandiaoMode ?? undefined,
             };
         }
 
@@ -116,6 +118,7 @@ export async function POST(request: NextRequest) {
                 targetDuration: data.targetDuration,
                 autoExpandAction: data.autoExpandAction ?? EPISODE_DEFAULTS.autoExpandAction,
                 videoModel: seriesDefaults.videoModel ?? EPISODE_DEFAULTS.videoModel,
+                sandiaoMode: data.sandiaoMode ?? seriesDefaults.sandiaoMode ?? false,
                 videoGenerationConfig: JSON.stringify(EPISODE_DEFAULTS.videoGenerationConfig),
             } as any,
         });
