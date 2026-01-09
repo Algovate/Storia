@@ -92,12 +92,19 @@ export function KeyframeItem({
                         <div className="flex items-center gap-1.5">
                             <Input
                                 type="number"
-                                step="0.01"
+                                step="1"
                                 min={0}
-                                max={1}
-                                value={Number.isFinite(frame.timeRatio) ? frame.timeRatio : ""}
-                                onChange={(e) => onUpdateRatio(frame.id, e.target.value)}
-                                placeholder="1"
+                                max={100}
+                                value={Number.isFinite(frame.timeRatio) ? Math.round(frame.timeRatio * 100) : ""}
+                                onChange={(e) => {
+                                    const val = parseFloat(e.target.value);
+                                    if (!isNaN(val)) {
+                                        onUpdateRatio(frame.id, (val / 100).toString());
+                                    } else {
+                                        onUpdateRatio(frame.id, "");
+                                    }
+                                }}
+                                placeholder="50"
                                 className="h-7 w-16 text-xs px-2 bg-muted/30"
                             />
                             <span className="text-xs text-muted-foreground">%</span>
