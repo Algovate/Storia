@@ -232,6 +232,31 @@ export default function PanelsPage({ params }: PanelsPageProps) {
         }
     }, [episodeId, isBatchMode, selectedPanelIds, panels, toast, setTaskLastUpdate, isBatchOperating]);
 
+    // Smart Config apply handler
+    const handleSmartConfigApply = useCallback(async (
+        selectedIds: Set<string>,
+        options?: { bgm: boolean; sfx: boolean; speech: boolean }
+    ) => {
+        await handleApplyVideoConfigs(selectedIds);
+
+        // Queue BGM/SFX generation
+        if (options && (options.bgm || options.sfx)) {
+            await generateBgmAndSfx(selectedIds, options);
+        }
+
+        // Queue Speech generation
+        if (options && options.speech) {
+            const targetPanels = panels.filter(p => selectedIds.has(p.id));
+            const speakablePanels = targetPanels.filter(p =>
+                (p.dialogue && p.dialogue.trim()) || (p.narration && p.narration.trim())
+            );
+
+            if (speakablePanels.length > 0) {
+                await generateSpeech(speakablePanels, "fill");
+            }
+        }
+    }, [handleApplyVideoConfigs, generateBgmAndSfx, generateSpeech, panels]);
+
 
     // Derived state for UI
     const selectedVideoConfig = selectedPanel ? videoConfigs.get(selectedPanel.id) : undefined;
