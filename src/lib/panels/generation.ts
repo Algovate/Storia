@@ -7,7 +7,7 @@ import {
     type Base64ImageResult,
 } from "@/lib/image/operations";
 import { analyzeActionSemantic } from "@/lib/story/actionPlanner";
-import { FXConfig, FXType } from "@/lib/style/comicFxEngine";
+import { applyComicFX, FXConfig, FXType } from "@/lib/style/comicFxEngine";
 import { type ConsistencyProfile } from "@/lib/style/consistencyProfiles";
 import { getAIConfig } from "@/lib/config/server";
 import { type StyleContext, shouldAnalyzeAction } from "@/lib/style/composer";
@@ -63,6 +63,28 @@ type PromptConstraints = {
     positive?: string[];
     negative?: string[];
 };
+
+function parseFxConfig(raw: string | null | undefined): FXConfig[] | null {
+    if (!raw) return null;
+    try {
+        const parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed)) return null;
+        const validTypes: FXType[] = ["speed_lines", "impact_burst", "explosion", "energy_glow"];
+        const normalized = parsed
+            .map((item) => {
+                if (!item || typeof item !== "object") return null;
+                const type = validTypes.includes(item.type) ? item.type : null;
+                if (!type) return null;
+                const strength = Number.isFinite(item.strength) ? Math.min(Math.max(item.strength, 0), 1) : 0.6;
+                const direction = typeof item.direction === "string" ? item.direction : undefined;
+                return { type, strength, ...(direction ? { direction } : {}) } as FXConfig;
+            })
+            .filter((item): item is FXConfig => item !== null);
+        return normalized.length > 0 ? normalized : null;
+    } catch {
+        return null;
+    }
+}
 
 function parseJsonObject<T>(raw: string | null | undefined): T | null {
     if (!raw) return null;
@@ -378,12 +400,21 @@ export async function processSinglePanel(
 
     // Analyze action semantic for Action Mode
     let actionSemantic = null;
+    let resolvedFxConfigs: FXConfig[] | null = parseFxConfig(panel.fxConfig);
     if (shouldAnalyzeAction(styleContext)) {
         actionSemantic = await analyzeActionSemantic(panel.action, styleContext.stylePreset);
         if (actionSemantic) {
+            const derivedFxConfigs = !resolvedFxConfigs ? deriveFXFromSemantic(actionSemantic) : null;
+            const updateData: Record<string, unknown> = {
+                actionSemantic: JSON.stringify(actionSemantic),
+            };
+            if (!panel.fxConfig && derivedFxConfigs && derivedFxConfigs.length > 0) {
+                updateData.fxConfig = JSON.stringify(derivedFxConfigs);
+                resolvedFxConfigs = derivedFxConfigs;
+            }
             await prisma.panel.update({
                 where: { id: panel.id },
-                data: { actionSemantic: JSON.stringify(actionSemantic) },
+                data: updateData,
             });
         }
     }
@@ -425,6 +456,7 @@ export async function processSinglePanel(
     let rejectionReason: string | null = null;
     let successInfo: string | null = null;
     let needsManualReview = false;
+    let latestImagePrompt: string | null = null;
 
     // Generate image behavior: Safe Retry setup
     const originalStatus = panel.status;
@@ -474,9 +506,14 @@ export async function processSinglePanel(
                 highFidelityOptions,
                 imageGenModel
             );
+            latestImagePrompt = result.prompt ?? null;
+            const fxConfigs = resolvedFxConfigs;
+            const finalImageData = fxConfigs && fxConfigs.length > 0
+                ? await applyComicFX(result.imageData, fxConfigs)
+                : result.imageData;
             // Save image
             const filename = `panel_${panel.id}_${Date.now()}.png`;
-            imageUrl = await saveImageToFile(result.imageData, filename);
+            imageUrl = await saveImageToFile(finalImageData, filename);
 
             // Update to CHECKING
             await prisma.panel.update({
@@ -508,7 +545,7 @@ export async function processSinglePanel(
                 // Normal consistency check
                 const consistencyResult = await checkConsistency(
                     referenceImageData,
-                    result.imageData,
+                    finalImageData,
                     previousPanelData,
                     panel.order,
                     consistencyProfile,
@@ -590,6 +627,9 @@ export async function processSinglePanel(
     }
 
     const finalStatus = status === "APPROVED" ? "APPROVED" : (status === "FAILED" ? "FAILED" : "REJECTED");
+    const finalImagePrompt = imageUrl && imageUrl !== originalImageUrl
+        ? latestImagePrompt
+        : (panel.imagePrompt ?? null);
 
     // Construct final error message for UI
     let uiErrorMessage: string | null = null;
@@ -611,7 +651,7 @@ export async function processSinglePanel(
             imageUrl,
             status: finalStatus,
             errorMessage: uiErrorMessage,
-            imagePrompt: null,
+            imagePrompt: finalImagePrompt,
         },
     });
 
@@ -629,7 +669,7 @@ export async function processSinglePanel(
             similarityScore,
             status: finalStatus,
             errorMessage: uiErrorMessage || undefined,
-            imagePrompt: null,
+            imagePrompt: finalImagePrompt,
         },
         newPreviousPanelData,
     };

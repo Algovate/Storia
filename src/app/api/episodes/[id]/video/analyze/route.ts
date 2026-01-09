@@ -141,7 +141,7 @@ export async function PATCH(
         // Update each panel with video config and sound design
         const updatePromises = configs.map(async (config) => {
             const updateData: {
-                videoDuration?: number;
+                targetVideoDuration?: number;
                 cameraMotion?: string;
                 cameraAngle?: string | null;
                 transitionType?: string;
@@ -154,7 +154,7 @@ export async function PATCH(
 
             // Update video parameters
             if (config.duration !== undefined) {
-                updateData.videoDuration = config.duration;
+                updateData.targetVideoDuration = config.duration;
             }
             if (config.cameraMotion !== undefined) {
                 updateData.cameraMotion = config.cameraMotion;

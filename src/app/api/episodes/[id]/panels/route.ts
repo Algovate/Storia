@@ -66,7 +66,6 @@ export async function POST(
                 status: validated.imageUrl ? "APPROVED" : "PENDING",
                 // Copy sound design
                 soundDesignSpec: sourcePanel?.soundDesignSpec || null,
-                bgmMood: sourcePanel?.bgmMood || null,
             }
         });
 

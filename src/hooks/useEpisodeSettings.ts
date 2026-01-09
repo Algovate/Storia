@@ -20,6 +20,7 @@ export interface SettingsFormState {
     skipConsistencyCheck: boolean;
     autoExpandAction: boolean;
     audioDirectorAutoGenerateBgm: boolean;
+    transitionDuration: number;
 }
 
 const defaultFormState: SettingsFormState = {
@@ -37,6 +38,7 @@ const defaultFormState: SettingsFormState = {
     skipConsistencyCheck: true,
     autoExpandAction: true,
     audioDirectorAutoGenerateBgm: true,
+    transitionDuration: 0.35,
 };
 
 
@@ -94,6 +96,7 @@ export function useEpisodeSettings(episodeId: string) {
                 globalNegativePrompt: data.globalNegativePrompt || "",
                 narratorVoiceId: data.narratorVoiceConfig?.voiceId || "",
                 enableModelAudio: data.videoGenerationConfig?.enableModelAudio ?? true,
+                transitionDuration: data.videoGenerationConfig?.transitionDuration ?? 0.35,
                 narrationPreference: ["auto", "low", "none"].includes(data.narrationPreference)
                     ? data.narrationPreference : "auto",
                 imageGenModel: data.imageGenModel || "gemini",
@@ -161,6 +164,7 @@ export function useEpisodeSettings(episodeId: string) {
                     globalNegativePrompt: updatedEpisode.globalNegativePrompt || "",
                     narratorVoiceId: updatedEpisode.narratorVoiceConfig?.voiceId || "",
                     enableModelAudio: updatedEpisode.videoGenerationConfig?.enableModelAudio ?? true,
+                    transitionDuration: updatedEpisode.videoGenerationConfig?.transitionDuration ?? 0.35,
                     narrationPreference: ["auto", "low", "none"].includes(updatedEpisode.narrationPreference)
                         ? updatedEpisode.narrationPreference : "auto",
                     imageGenModel: updatedEpisode.imageGenModel || "gemini",
@@ -246,7 +250,10 @@ export function useEpisodeSettings(episodeId: string) {
                     globalNegativePrompt: formState.globalNegativePrompt,
                     narratorVoiceConfig,
                     narrationPreference: formState.narrationPreference,
-                    videoGenerationConfig: { enableModelAudio: formState.enableModelAudio },
+                    videoGenerationConfig: {
+                        enableModelAudio: formState.enableModelAudio,
+                        transitionDuration: formState.transitionDuration,
+                    },
                     skipConsistencyCheck: formState.skipConsistencyCheck,
                     autoExpandAction: formState.autoExpandAction,
                     audioDirectorAutoGenerateBgm: formState.audioDirectorAutoGenerateBgm,

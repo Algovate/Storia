@@ -386,7 +386,7 @@ export async function extractFrame(
 }
 
 // Import shared utilities
-import { prepareVideoInputs, cleanupTempFiles } from "./video/videoStitcherUtils";
+import { prepareVideoInputs, cleanupTempFiles, checkVideoAudioPerInput } from "./video/videoStitcherUtils";
 
 /**
  * Stitch multiple videos together (simple concat).
@@ -440,65 +440,137 @@ export async function stitchVideos(
     const totalExpectedDuration = segmentDurations.reduce((sum, d) => sum + d, 0);
     console.log(`[stitchVideos] Total expected duration from segments: ${totalExpectedDuration.toFixed(2)}s`);
 
-    if (totalExpectedDuration < 1) {
+    // Validate all segment durations
+    const invalidSegments = segmentDurations.map((d, i) => ({ index: i, duration: d })).filter(item => {
+        if (item.duration === null || item.duration === undefined || item.duration <= 0 || !Number.isFinite(item.duration)) {
+            console.error(`[stitchVideos] Invalid duration for segment ${item.index + 1}: ${item.duration}`);
+            return true;
+        }
+        return false;
+    });
+
+    if (invalidSegments.length > 0) {
         cleanupTempFiles(tempFiles);
-        throw new Error(`Invalid segment durations: total expected duration is ${totalExpectedDuration}s`);
+        throw new Error(`Invalid segment durations: ${invalidSegments.length} segments have invalid durations. First invalid: segment ${invalidSegments[0].index + 1} = ${invalidSegments[0].duration}s. Total from ${videoUrls.length} segments: ${totalExpectedDuration.toFixed(2)}s`);
     }
 
-    // Create concat list file
-    const listFilename = `concat_list_${Date.now()}.txt`;
-    const listFilePath = path.join(absoluteOutputDir, listFilename);
-    const fileContent = validInputs.map(p => `file '${p.replace(/'/g, "'\\''")}'`).join('\n');
-    fs.writeFileSync(listFilePath, fileContent);
-    console.log(`[stitchVideos] Created concat list with ${validInputs.length} segments`);
+    if (totalExpectedDuration < 1) {
+        cleanupTempFiles(tempFiles);
+        throw new Error(`Invalid segment durations: total expected duration is ${totalExpectedDuration.toFixed(2)}s`);
+    }
 
     // Store segmentDurations in a variable accessible to the callback
     const expectedDurations = segmentDurations;
 
     return new Promise((resolve, reject) => {
-        // Use concat demuxer with explicit audio/video codec mapping
-        // -c:v copy: copy video streams (fast, no re-encoding)
-        // -c:a aac: re-encode audio to ensure compatibility (some inputs may have different audio formats)
-        // This ensures audio is preserved even if input videos have different audio codecs
-        ffmpeg()
-            .input(listFilePath)
-            .inputOptions(['-f concat', '-safe 0'])
-            .outputOptions([
-                '-c:v copy',  // Copy video streams (fast)
-                '-c:a aac',   // Re-encode audio to AAC for compatibility
-                '-b:a 192k',  // Audio bitrate
-                '-map 0:v',   // Map all video streams
-                '-map 0:a?'   // Map all audio streams (if present, ? makes it optional)
-            ])
-            .output(absoluteOutputPath)
-            .on('end', async () => {
-                cleanupTempFiles([listFilePath, ...tempFiles]);
+        // Re-encode with unified frame rate/time base to avoid micro-stutters at segment boundaries.
+        const cmd = ffmpeg();
+        validInputs.forEach((input) => cmd.input(input));
 
-                // Verify stitched video duration
-                try {
-                    const stitchedDuration = await getVideoDuration(absoluteOutputPath);
-                    if (stitchedDuration) {
-                        const totalExpected = expectedDurations.reduce((sum, d) => sum + d, 0);
-                        const durationDiff = Math.abs(stitchedDuration - totalExpected);
-                        console.log(`[stitchVideos] Stitched video duration: ${stitchedDuration}s (expected ~${totalExpected.toFixed(2)}s from ${videoUrls.length} segments)`);
-                        if (durationDiff > 1) {
-                            console.warn(`[stitchVideos] WARNING: Stitched duration differs from expected by ${durationDiff.toFixed(2)}s! Segment durations were: ${expectedDurations.map(d => d.toFixed(2)).join('s, ')}s`);
-                        }
+        const filterParts: string[] = [];
+        const videoNodes: string[] = [];
+        const audioNodes: string[] = [];
+        const targetFps = 30;
+
+        const audioInfoPromise = checkVideoAudioPerInput(validInputs, segmentDurations);
+
+        for (let i = 0; i < validInputs.length; i++) {
+            filterParts.push(
+                `[${i}:v]fps=${targetFps},scale=1920:1080:force_original_aspect_ratio=decrease,` +
+                `pad=1920:1080:(ow-iw)/2:(oh-ih)/2,setsar=1,settb=1/${targetFps},setpts=N/${targetFps}/TB[v${i}]`
+            );
+            videoNodes.push(`[v${i}]`);
+        }
+
+        audioInfoPromise.then((audioInfo) => {
+            const hasAnyAudio = audioInfo.some((info) => info.hasAudio);
+            if (hasAnyAudio) {
+                for (let i = 0; i < audioInfo.length; i++) {
+                    if (audioInfo[i].hasAudio) {
+                        filterParts.push(`[${i}:a]aresample=async=1:min_hard_comp=0.100:first_pts=0[a${i}]`);
                     } else {
-                        console.warn(`[stitchVideos] Could not extract duration from stitched video`);
+                        const duration = segmentDurations[i] && segmentDurations[i] > 0 ? segmentDurations[i] : 5;
+                        filterParts.push(`anullsrc=r=44100:cl=stereo:d=${duration}[a${i}]`);
                     }
-                } catch (durationErr) {
-                    console.warn(`[stitchVideos] Failed to verify stitched video duration:`, durationErr);
+                    audioNodes.push(`[a${i}]`);
                 }
+                // Build concat filter input: must be [v0][a0][v1][a1]... (alternating), not [v0][v1][a0][a1]
+                const concatInputs = [];
+                for (let i = 0; i < validInputs.length; i++) {
+                    concatInputs.push(`[v${i}]`);
+                    concatInputs.push(`[a${i}]`);
+                }
+                filterParts.push(
+                    `${concatInputs.join('')}concat=n=${validInputs.length}:v=1:a=1[v_out][a_out]`
+                );
+                cmd.outputOptions([
+                    '-filter_complex', filterParts.join(';'),
+                    '-map', '[v_out]',
+                    '-map', '[a_out]',
+                    '-c:v', 'libx264',
+                    '-preset', 'medium',
+                    '-crf', '23',
+                    '-pix_fmt', 'yuv420p',
+                    '-r', String(targetFps),
+                    '-c:a', 'aac',
+                    '-b:a', '192k',
+                    '-movflags', '+faststart'
+                ]);
+            } else {
+                filterParts.push(`${videoNodes.join("")}concat=n=${validInputs.length}:v=1:a=0[v_out]`);
+                cmd.outputOptions([
+                    '-filter_complex', filterParts.join(';'),
+                    '-map', '[v_out]',
+                    '-c:v', 'libx264',
+                    '-preset', 'medium',
+                    '-crf', '23',
+                    '-pix_fmt', 'yuv420p',
+                    '-r', String(targetFps),
+                    '-movflags', '+faststart'
+                ]);
+            }
 
-                const publicUrl = `/${path.relative(path.join(process.cwd(), 'public'), absoluteOutputPath)}`;
-                resolve(publicUrl);
-            })
-            .on('error', (err) => {
-                cleanupTempFiles([listFilePath, ...tempFiles]);
-                console.error('Stitch Videos Error:', err);
-                reject(err);
-            })
-            .run();
+            // Log filter for debugging
+            const filterComplexStr = filterParts.join(';');
+            console.log(`[stitchVideos] Filter complex (${filterParts.length} parts, ${filterComplexStr.length} chars)`);
+            if (process.env.NODE_ENV === 'development' || filterComplexStr.length > 5000) {
+                console.log(`[stitchVideos] Filter string: ${filterComplexStr}`);
+            }
+
+            cmd.output(absoluteOutputPath)
+                .on('end', async () => {
+                    cleanupTempFiles(tempFiles);
+
+                    // Verify stitched video duration
+                    try {
+                        const stitchedDuration = await getVideoDuration(absoluteOutputPath);
+                        if (stitchedDuration) {
+                            const totalExpected = expectedDurations.reduce((sum, d) => sum + d, 0);
+                            const durationDiff = Math.abs(stitchedDuration - totalExpected);
+                            console.log(`[stitchVideos] Stitched video duration: ${stitchedDuration}s (expected ~${totalExpected.toFixed(2)}s from ${videoUrls.length} segments)`);
+                            if (durationDiff > 1) {
+                                console.warn(`[stitchVideos] WARNING: Stitched duration differs from expected by ${durationDiff.toFixed(2)}s! Segment durations were: ${expectedDurations.map(d => d.toFixed(2)).join('s, ')}s`);
+                            }
+                        } else {
+                            console.warn(`[stitchVideos] Could not extract duration from stitched video`);
+                        }
+                    } catch (durationErr) {
+                        console.warn(`[stitchVideos] Failed to verify stitched video duration:`, durationErr);
+                    }
+
+                    const publicUrl = `/${path.relative(path.join(process.cwd(), 'public'), absoluteOutputPath)}`;
+                    resolve(publicUrl);
+                })
+                .on('error', (err) => {
+                    cleanupTempFiles(tempFiles);
+                    console.error('Stitch Videos Error:', err);
+                    reject(err);
+                })
+                .run();
+        }).catch((err) => {
+            cleanupTempFiles(tempFiles);
+            console.error('Stitch Videos Error:', err);
+            reject(err);
+        });
     });
 }

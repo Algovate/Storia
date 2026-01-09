@@ -3,7 +3,7 @@
 import { supportsAudio } from "@/lib/video/modelCapabilities";
 
 import { useState } from "react";
-import { Button, CompactSelect, SwitchRow, ChipSelector, Separator, LockedBadge, useToast } from "@/components/ui";
+import { Button, CompactSelect, SwitchRow, ChipSelector, Separator, LockedBadge, useToast, Input } from "@/components/ui";
 import { Monitor, Smartphone, Square, Volume2, Mic, Sparkles, Loader2, Play } from "lucide-react";
 import { ASPECT_RATIOS, VIDEO_MODELS, TTS_MODELS } from "@/lib/constants";
 import type { Episode } from "@/types/episode";
@@ -157,6 +157,25 @@ export function VideoAudioTab({ formState, seriesLocks, updateField, episode }: 
                             onCheckedChange={(v) => updateField("enableModelAudio", v)}
                         />
                     )}
+                    <div className="space-y-2 pt-1">
+                        <label className="text-sm font-medium">转场时长（秒）</label>
+                        <div className="flex items-center gap-3">
+                            <Input
+                                type="number"
+                                min={0}
+                                max={2}
+                                step={0.05}
+                                value={formState.transitionDuration}
+                                onChange={(e) => {
+                                    const next = parseFloat(e.target.value);
+                                    const safeValue = Number.isFinite(next) ? Math.min(Math.max(next, 0), 2) : 0;
+                                    updateField("transitionDuration", safeValue);
+                                }}
+                                className="w-32"
+                            />
+                            <span className="text-xs text-muted-foreground">0 表示关闭转场</span>
+                        </div>
+                    </div>
                 </div>
 
                 {/* Audio & Narrator */}

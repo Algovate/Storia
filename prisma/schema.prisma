@@ -513,8 +513,6 @@ model Panel {
   durationLocked  Boolean     @default(false) // Lock duration to prevent AI overrides
   cameraMotion    String?     // zoom_in | zoom_out | pan_left | pan_right | shake | static
   transitionType  String?     // cut | fade | dissolve | wipe
-  sfxType         String?     // Sound effect type identifier (deprecated: use soundDesignSpec)
-  bgmMood         String?     // tense | sad | epic | calm | mysterious (deprecated: use soundDesignSpec)
   
   // Sound Design (新增)
   soundDesignSpec String?     // JSON: SoundDesignSpec { voiceLine?, soundEffects?, bgm? }

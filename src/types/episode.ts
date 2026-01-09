@@ -226,6 +226,7 @@ export interface EpisodeBGMConfig {
 
 export interface EpisodeVideoGenerationConfig {
     enableModelAudio?: boolean;
+    transitionDuration?: number;
 }
 // Sound Design Types
 export interface SoundDesignSpec {
@@ -357,10 +358,7 @@ export interface Panel {
     durationLocked?: boolean | null;  // Lock duration to prevent AI overrides
     cameraMotion?: string | null;     // zoom_in | zoom_out | pan_left | pan_right | shake | static
     transitionType?: string | null;   // cut | fade | dissolve | wipe
-    /** @deprecated Use soundDesignSpec instead */
-    sfxType?: string | null;          // Sound effect type identifier
-    /** @deprecated Use soundDesignSpec instead */
-    bgmMood?: string | null;          // tense | sad | epic | calm | mysterious
+
 
     // Sound Design (新增)
     soundDesignSpec?: SoundDesignSpec | null; // JSON: SoundDesignSpec

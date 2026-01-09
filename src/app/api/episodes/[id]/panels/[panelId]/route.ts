@@ -20,6 +20,10 @@ const updatePanelSchema = z.object({
     charactersOnScreen: z.string().optional().nullable(),
     characterConstraints: z.string().optional().nullable(),
     promptConstraints: z.string().optional().nullable(),
+    fxConfig: z.preprocess(
+        (val) => (val === "" ? null : val),
+        z.string().optional().nullable()
+    ),
     emotion: z.preprocess(
         (val) => (val === "" ? null : val),
         z.string().optional().nullable()
@@ -45,7 +49,6 @@ const updatePanelSchema = z.object({
     durationLocked: z.boolean().optional(),
     cameraMotion: z.string().optional().nullable(),
     transitionType: z.string().optional().nullable(),
-    bgmMood: z.string().optional().nullable(),
     keyframes: z.preprocess(
         (val) => {
             if (val === null || val === undefined) return null;
@@ -60,6 +63,9 @@ const updatePanelSchema = z.object({
     ),
     // Sound Design
     soundDesignSpec: z.string().optional().nullable(),
+    // Advanced Video Parameters
+    motionPrompt: z.string().optional().nullable(),
+    negativePrompt: z.string().optional().nullable(),
     // Timeline Control (PRD 6.2)
     timelineStart: z.number().optional().nullable(),
     subtitleInTime: z.number().optional().nullable(),

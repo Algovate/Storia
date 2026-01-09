@@ -9,7 +9,7 @@ export const EPISODE_DEFAULTS = {
     imageGenModel: DEFAULT_IMAGE_MODEL,
     videoModel: DEFAULT_VIDEO_MODEL,
     targetDuration: 180, // 3 minutes
-    videoGenerationConfig: { enableModelAudio: true },
+    videoGenerationConfig: { enableModelAudio: true, transitionDuration: 0.35 },
     autoExpandAction: true,
 } as const;
 
@@ -60,6 +60,7 @@ export const updateEpisodeSchema = z.object({
     skipConsistencyCheck: z.boolean().optional(),
     autoExpandAction: z.boolean().optional(),
     enableModelAudio: z.boolean().optional(),
+    transitionDuration: z.number().min(0).max(2).optional(),
     targetDuration: z.number().min(30).max(600).optional(),
 });
 

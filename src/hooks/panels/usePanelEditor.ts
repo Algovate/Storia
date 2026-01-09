@@ -50,6 +50,7 @@ export function usePanelEditor({
             panel.promptConstraints !== original.promptConstraints ||
             panel.emotion !== original.emotion ||
             panel.cameraType !== original.cameraType ||
+            panel.fxConfig !== original.fxConfig ||
             panel.dialogue !== original.dialogue
         );
     }, [panels, originalPanels]);
@@ -80,6 +81,7 @@ export function usePanelEditor({
                     promptConstraints: selectedPanel.promptConstraints,
                     emotion: selectedPanel.emotion,
                     cameraType: selectedPanel.cameraType,
+                    fxConfig: selectedPanel.fxConfig,
                     dialogue: selectedPanel.dialogue,
                 }),
             });

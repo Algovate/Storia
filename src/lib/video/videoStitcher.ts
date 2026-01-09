@@ -29,6 +29,11 @@ const AUDIO_CODEC_OPTIONS = [
     '-b:a', '192k',
 ];
 
+const DEFAULT_TRANSITION_DURATION = 0.35;
+const MIN_TRANSITION_DURATION = 0.05;
+const MAX_TRANSITION_DURATION = 2;
+const CUT_TRANSITION_DURATION = 0.01;
+
 // ============================================================================
 // Helper Functions
 // ============================================================================
@@ -72,6 +77,32 @@ async function fetchEpisodeBGMConfig(episodeId: string): Promise<EpisodeBGMOptio
     }
 }
 
+async function fetchEpisodeTransitionDuration(episodeId: string): Promise<number | null> {
+    const episode = await prisma.episode.findUnique({
+        where: { id: episodeId },
+        select: { videoGenerationConfig: true },
+    });
+
+    if (!episode?.videoGenerationConfig) return null;
+
+    try {
+        const config = JSON.parse(episode.videoGenerationConfig) as { transitionDuration?: number | null };
+        if (typeof config.transitionDuration === "number" && Number.isFinite(config.transitionDuration)) {
+            return config.transitionDuration;
+        }
+    } catch {
+        console.warn("[Stitch] Failed to parse videoGenerationConfig for transitionDuration");
+    }
+
+    return null;
+}
+
+function normalizeTransitionDuration(value: number | null): number {
+    if (value === null || !Number.isFinite(value)) return DEFAULT_TRANSITION_DURATION;
+    if (value <= 0) return 0;
+    return Math.min(Math.max(value, MIN_TRANSITION_DURATION), MAX_TRANSITION_DURATION);
+}
+
 interface FilterBuildResult {
     filterComplexStr: string;
     hasAudio: boolean;
@@ -86,33 +117,98 @@ function buildVideoFilters(inputCount: number): { filterParts: string[]; videoNo
 
     for (let i = 0; i < inputCount; i++) {
         filterParts.push(`[${i}:v]${SCALE_FILTER}[v${i}]`);
-        videoNodes.push(`[v${i}]`);
+        videoNodes.push(`v${i}`);
     }
 
     return { filterParts, videoNodes };
 }
 
+function formatDuration(value: number): string {
+    return Math.max(0, value).toFixed(3);
+}
+
+function resolveTransitionType(type: string | null | undefined): string | null {
+    switch (type) {
+        case "fade":
+            return "fade";
+        case "dissolve":
+            return "dissolve";
+        case "wipe":
+            return "wipeleft";
+        case "cut":
+        case null:
+        case undefined:
+            return null;
+        default:
+            return "fade";
+    }
+}
+
+function buildVideoOutput(
+    videoNodes: string[],
+    inputDurations: number[],
+    filterParts: string[],
+    useTransitions: boolean,
+    transitionSpecs: Array<{ type: string | null; duration: number }>
+): string {
+    // Validate inputs
+    if (videoNodes.length === 0) {
+        throw new Error('[Stitch] No video nodes to build output');
+    }
+
+    if (videoNodes.length !== inputDurations.length) {
+        throw new Error(`[Stitch] Video nodes (${videoNodes.length}) and durations (${inputDurations.length}) count mismatch`);
+    }
+
+    if (!useTransitions || videoNodes.length < 2) {
+        const videoInputs = videoNodes.map(node => `[${node}]`).join('');
+        filterParts.push(`${videoInputs}concat=n=${videoNodes.length}:v=1:a=0[v_out]`);
+        return "v_out";
+    }
+
+    let currentLabel = videoNodes[0];
+    let currentDuration = inputDurations[0];
+
+    for (let i = 1; i < videoNodes.length; i++) {
+        const nextLabel = videoNodes[i];
+        const transition = transitionSpecs[i - 1];
+        const transitionType = transition?.type ?? "fade";
+        const transitionDuration = Math.max(CUT_TRANSITION_DURATION, transition?.duration ?? CUT_TRANSITION_DURATION);
+        const outputLabel = i === videoNodes.length - 1 ? "v_out" : `vxf${i}`;
+        const offset = currentDuration - transitionDuration;
+
+        // Validate offset before building filter
+        if (offset < 0) {
+            console.error(`[Stitch] Invalid offset at segment ${i}: offset=${offset}, currentDuration=${currentDuration}, transitionDuration=${transitionDuration}`);
+            throw new Error(`Invalid transition offset: ${offset.toFixed(3)}s. Video ${i - 1} (${currentDuration.toFixed(3)}s) is too short for transition (${transitionDuration.toFixed(3)}s).`);
+        }
+
+        filterParts.push(
+            `[${currentLabel}][${nextLabel}]xfade=transition=${transitionType}:duration=${formatDuration(transitionDuration)}:offset=${formatDuration(offset)}[${outputLabel}]`
+        );
+        currentDuration = currentDuration + inputDurations[i] - transitionDuration;
+        currentLabel = outputLabel;
+    }
+
+    return "v_out";
+}
+
 /**
  * Build audio filters based on per-input audio availability
  */
-function buildAudioFilters(
+function buildAudioOutput(
     audioPerInput: boolean[],
     inputDurations: Array<number | null>,
     filterParts: string[],
-    videoNodes: string[]
-): FilterBuildResult {
+    useTransitions: boolean,
+    transitionSpecs: Array<{ type: string | null; duration: number }>
+): { hasAudio: boolean; audioOutLabel: string | null } {
     const anyHasAudio = audioPerInput.some(Boolean);
 
     if (!anyHasAudio) {
-        // No input audio - only concat video
-        filterParts.push(`${videoNodes.join('')}concat=n=${audioPerInput.length}:v=1:a=0[v_out]`);
-        return {
-            filterComplexStr: filterParts.join(';'),
-            hasAudio: false,
-        };
+        return { hasAudio: false, audioOutLabel: null };
     }
 
-    // Build audio node filters
     const audioNodes: string[] = [];
     audioPerInput.forEach((hasAudio, index) => {
         if (hasAudio) {
@@ -120,23 +216,29 @@ function buildAudioFilters(
         } else {
             const duration = inputDurations[index];
             const safeDuration = duration && duration > 0 ? duration : 5;
-            filterParts.push(`anullsrc=r=44100:cl=stereo:d=${safeDuration}[a${index}]`);
+            filterParts.push(`anullsrc=r=44100:cl=stereo:d=${formatDuration(safeDuration)}[a${index}]`);
         }
-        audioNodes.push(`[a${index}]`);
+        audioNodes.push(`a${index}`);
     });
 
-    // Build interleaved concat: [v0][a0][v1][a1]...[vN][aN]concat=n=N:v=1:a=1
-    const interleavedNodes: string[] = [];
-    for (let i = 0; i < audioPerInput.length; i++) {
-        interleavedNodes.push(videoNodes[i]);
-        interleavedNodes.push(audioNodes[i]);
+    if (!useTransitions || audioNodes.length < 2) {
+        const audioInputs = audioNodes.map(node => `[${node}]`).join('');
+        filterParts.push(`${audioInputs}concat=n=${audioNodes.length}:v=0:a=1[a_out]`);
+        return { hasAudio: true, audioOutLabel: "a_out" };
     }
-    filterParts.push(`${interleavedNodes.join('')}concat=n=${audioPerInput.length}:v=1:a=1[v_out][a_out]`);
 
-    return {
-        filterComplexStr: filterParts.join(';'),
-        hasAudio: true,
-    };
+    let currentLabel = audioNodes[0];
+    for (let i = 1; i < audioNodes.length; i++) {
+        const transition = transitionSpecs[i - 1];
+        const transitionDuration = Math.max(CUT_TRANSITION_DURATION, transition?.duration ?? CUT_TRANSITION_DURATION);
+        const outputLabel = i === audioNodes.length - 1 ? "a_out" : `axf${i}`;
+        filterParts.push(
+            `[${currentLabel}][${audioNodes[i]}]acrossfade=d=${formatDuration(transitionDuration)}:c1=tri:c2=tri[${outputLabel}]`
+        );
+        currentLabel = outputLabel;
+    }
+
+    return { hasAudio: true, audioOutLabel: "a_out" };
 }
 
 interface AudioOutputConfig {
@@ -152,14 +254,15 @@ function configureAudioOutput(
     hasInputAudio: boolean,
     mixedAudioPath: string | null,
     filterComplexStr: string,
-    validInputCount: number
+    validInputCount: number,
+    audioOutLabel: string | null
 ): AudioOutputConfig {
     const mixedAudioExists = mixedAudioPath && fs.existsSync(mixedAudioPath);
 
     // Case 1: Mix original video audio with additional audio (BGM/SFX)
-    if (hasInputAudio && mixedAudioExists) {
+    if (hasInputAudio && mixedAudioExists && audioOutLabel) {
         const mixedAudioIndex = validInputCount;
-        const finalFilter = `${filterComplexStr};[a_out][${mixedAudioIndex}:a]amix=inputs=2:duration=first:dropout_transition=0[a_final]`;
+        const finalFilter = `${filterComplexStr};[${audioOutLabel}][${mixedAudioIndex}:a]amix=inputs=2:duration=first:dropout_transition=0[a_final]`;
 
         return {
             filterComplexStr: finalFilter,
@@ -176,14 +279,14 @@ function configureAudioOutput(
     }
 
     // Case 2: Use original video audio tracks only
-    if (hasInputAudio) {
+    if (hasInputAudio && audioOutLabel) {
         return {
             filterComplexStr,
             outputOptions: [
                 '-filter_complex', filterComplexStr,
                 ...BASE_VIDEO_OPTIONS,
                 '-map', '[v_out]',
-                '-map', '[a_out]',
+                '-map', `[${audioOutLabel}]`,
                 ...AUDIO_CODEC_OPTIONS,
             ],
             needsAudioInput: false,
@@ -347,6 +450,9 @@ export async function stitchVideo(
         }
     }
 
+    const episodeTransitionDuration = episodeId ? await fetchEpisodeTransitionDuration(episodeId) : null;
+    const transitionDuration = normalizeTransitionDuration(episodeTransitionDuration);
+
     // 3. Build FFmpeg command with inputs
     const cmd = ffmpeg();
     for (const url of validInputs) {
@@ -360,11 +466,68 @@ export async function stitchVideo(
     const fallbackDurations = panels?.map((panel) => panel.videoDuration ?? null) ?? [];
     const audioInfo = await checkVideoAudioPerInput(validInputs, fallbackDurations);
     const audioPerInput = audioInfo.map((info) => info.hasAudio);
-    const inputDurations = audioInfo.map((info) => info.duration);
-    const { filterComplexStr, hasAudio } = buildAudioFilters(audioPerInput, inputDurations, filterParts, videoNodes);
+    const inputDurations = audioInfo.map((info, index) => info.duration ?? fallbackDurations[index] ?? null);
+    const transitionTypes = panels && panels.length === validInputs.length
+        ? panels.slice(0, -1).map((panel) => panel.transitionType ?? "cut")
+        : Array.from({ length: Math.max(0, validInputs.length - 1) }, () => "fade");
+    const transitionSpecs = transitionTypes.map((type) => {
+        const mappedType = resolveTransitionType(type);
+        return {
+            type: mappedType,
+            duration: mappedType ? transitionDuration : 0,
+        };
+    });
+    // Validate all durations before proceeding
+    const invalidDurations = inputDurations.map((d, i) => ({ index: i, duration: d })).filter(item => {
+        if (item.duration === null || item.duration === undefined || item.duration <= 0 || !Number.isFinite(item.duration)) {
+            console.error(`[Stitch] Invalid duration for input ${item.index}: ${item.duration}`);
+            return true;
+        }
+        return false;
+    });
+
+    if (invalidDurations.length > 0) {
+        throw new Error(`Invalid video durations found for ${invalidDurations.length} inputs. Cannot safely build filters. First invalid: input ${invalidDurations[0].index} = ${invalidDurations[0].duration}`);
+    }
+
+    const maxTransitionDuration = transitionSpecs.reduce((max, spec) => Math.max(max, spec.duration), 0);
+    const TRANSITION_SAFETY_MARGIN = 0.5; // 500ms safety margin
+    const useTransitions = transitionDuration > 0
+        && validInputs.length > 1
+        && maxTransitionDuration > 0
+        && inputDurations.every((duration) =>
+            typeof duration === "number"
+            && duration > 0
+            && duration > (maxTransitionDuration + TRANSITION_SAFETY_MARGIN)
+        );
+
+    // Log transition decision
+    if (!useTransitions && validInputs.length > 1) {
+        const reason = transitionDuration <= 0 ? 'transitionDuration=0' :
+            maxTransitionDuration <= 0 ? 'no valid transitions' :
+                'insufficient video durations for safe transitions';
+        console.warn(`[Stitch] Transitions disabled. Reason: ${reason}. Will use simple concat.`);
+    } else if (useTransitions) {
+        console.log(`[Stitch] Using transitions: duration=${transitionDuration}s, maxTransition=${maxTransitionDuration}s`);
+    }
+
+    buildVideoOutput(videoNodes, inputDurations as number[], filterParts, useTransitions, transitionSpecs);
+    const { hasAudio, audioOutLabel } = buildAudioOutput(audioPerInput, inputDurations, filterParts, useTransitions, transitionSpecs);
+    const filterComplexStr = filterParts.join(';');
+
+    // Log the complete filter for debugging
+    console.log(`[Stitch] Filter complex (${filterParts.length} parts, ${filterComplexStr.length} chars)`);
+    if (process.env.NODE_ENV === 'development' || filterComplexStr.length > 10000) {
+        console.log(`[Stitch] Filter string: ${filterComplexStr}`);
+    }
+
+    // Validate filter string length (FFmpeg has limits)
+    if (filterComplexStr.length > 50000) {
+        console.warn(`[Stitch] Very long filter string: ${filterComplexStr.length} chars. This may cause issues.`);
+    }
 
     // 6. Configure audio output options
-    const audioConfig = configureAudioOutput(hasAudio, mixedAudioPath, filterComplexStr, validInputs.length);
+    const audioConfig = configureAudioOutput(hasAudio, mixedAudioPath, filterComplexStr, validInputs.length, audioOutLabel);
 
     if (audioConfig.needsAudioInput && mixedAudioPath) {
         cmd.input(mixedAudioPath);

@@ -23,6 +23,7 @@ const voiceConfigSchema = z.object({
 
 const videoGenerationConfigSchema = z.object({
     enableModelAudio: z.boolean().optional(),
+    transitionDuration: z.number().min(0).max(2).optional(),
 }).nullable();
 
 // Helper to parse production locks

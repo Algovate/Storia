@@ -285,6 +285,8 @@ export async function generateShotSpecFromPanel(
     const safeNegativePrompt = (await sanitizeGenerationText(panel.negativePrompt)) || panel.negativePrompt;
     const safeCharactersOnScreen = (await sanitizeGenerationText(panel.charactersOnScreen)) || panel.charactersOnScreen;
     const safeSceneDescription = (await sanitizeGenerationText(panel.sceneDescription)) || panel.sceneDescription;
+    // visualEnrichment is an object, not a string - use directly
+    const safeVisualEnrichment = panel.visualEnrichment;
 
     // Determine duration from panel settings or rhythm
     const requestedDuration = panel.videoDuration
@@ -335,7 +337,7 @@ export async function generateShotSpecFromPanel(
                 emotion: panel.emotion,
                 rhythmTag: panel.rhythmTag,
                 duration: baseDuration,
-                enrichmentContext: panel.visualEnrichment,
+                enrichmentContext: safeVisualEnrichment,
             });
 
             finalPrompt = aiResult.prompt;
@@ -371,8 +373,11 @@ export async function generateShotSpecFromPanel(
         finalPrompt = `${finalPrompt}. ${contextPrompts.join('. ')}`;
     }
 
+    const sanitizedFinalPrompt = (await sanitizeGenerationText(finalPrompt)) || finalPrompt;
+    const sanitizedFinalNegativePrompt = (await sanitizeGenerationText(finalNegativePrompt)) || finalNegativePrompt;
+
     // Create ShotSpec
-    const spec = createDefaultVideoShotSpec(panel.id, startImage, finalPrompt, parameters);
+    const spec = createDefaultVideoShotSpec(panel.id, startImage, sanitizedFinalPrompt, parameters);
 
     // Pass audio generation flag to vendor params
     if (panel.enableModelAudio && modelCaps.supportsAudio) {
@@ -388,7 +393,7 @@ export async function generateShotSpecFromPanel(
     }
 
     // Set negative prompt
-    spec.inputs.negativePrompt = finalNegativePrompt;
+    spec.inputs.negativePrompt = sanitizedFinalNegativePrompt;
 
     // Set character reference URL
     if (panel.characterReferenceUrl) {

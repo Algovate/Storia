@@ -12,10 +12,12 @@ interface UseAsyncTaskWaiterOptions<T> {
     episodeId: string;
     /** Transform the payload into the desired return type. Default: returns void */
     resolveResult?: (payload: TaskUpdatePayload) => T;
-    /** Timeout in ms. Default: 120000 (2 minutes) */
+    /** Timeout in ms. Default: 180000 (3 minutes) */
     timeoutMs?: number;
     /** Whether to enable WebSocket connection. Default: true */
     enabled?: boolean;
+    /** Task type for better error messages. Optional */
+    taskType?: string;
 }
 
 /**
@@ -28,7 +30,7 @@ interface UseAsyncTaskWaiterOptions<T> {
  * - useAsyncTaskWaiter({ episodeId, resolveResult: (p) => p }) - returns full payload
  */
 export function useAsyncTaskWaiter<T = void>(options: UseAsyncTaskWaiterOptions<T>) {
-    const { episodeId, resolveResult, timeoutMs = 120000, enabled = true } = options;
+    const { episodeId, resolveResult, timeoutMs = 180000, enabled = true, taskType } = options;
 
     const pendingTasksRef = useRef<Map<string, PendingTask<T>>>(new Map());
 
@@ -105,10 +107,18 @@ export function useAsyncTaskWaiter<T = void>(options: UseAsyncTaskWaiterOptions<
                             } else if (task?.status === "CANCELLED") {
                                 reject(new Error("任务已取消"));
                             } else {
-                                reject(new Error("任务超时"));
+                                const timeoutMsg = taskType
+                                    ? `${taskType}超时 (${Math.round(timeoutMs / 1000)}秒)。任务可能仍在后台运行，请稍后刷新页面查看结果。`
+                                    : `任务超时 (${Math.round(timeoutMs / 1000)}秒)。请稍后刷新页面查看结果。`;
+                                reject(new Error(timeoutMsg));
                             }
                         })
-                        .catch(() => reject(new Error("任务超时")));
+                        .catch(() => {
+                            const timeoutMsg = taskType
+                                ? `${taskType}超时 (${Math.round(timeoutMs / 1000)}秒)。任务可能仍在后台运行，请稍后刷新页面查看结果。`
+                                : `任务超时 (${Math.round(timeoutMs / 1000)}秒)。请稍后刷新页面查看结果。`;
+                            reject(new Error(timeoutMsg));
+                        });
                 }
             }, timeoutMs);
 
