@@ -1,0 +1,101 @@
+import sharp from 'sharp';
+import fs from 'node:fs';
+import path from 'node:path';
+
+export interface CompressionOptions {
+    /** Max width or height in pixels. Default: 1280 */
+    maxDimension?: number;
+    /** JPEG quality (1-100). Default: 80 */
+    quality?: number;
+    /** Output format. Default: 'jpeg' */
+    format?: 'jpeg' | 'png' | 'webp';
+}
+
+/**
+ * Compresses an image optimization for AI Video APIs.
+ * Resizes to ensure max dimension is not exceeded and compresses to specified quality.
+ * Returns a Buffer.
+ */
+export async function compressImage(
+    input: string | Buffer,
+    options: CompressionOptions = {}
+): Promise<Buffer> {
+    const {
+        maxDimension = 1280,
+        quality = 80,
+        format = 'jpeg'
+    } = options;
+
+    let inputBuffer: Buffer;
+
+    // Resolve input to Buffer
+    if (typeof input === 'string') {
+        if (input.startsWith('http://') || input.startsWith('https://')) {
+            const response = await fetch(input);
+            if (!response.ok) {
+                throw new Error(`Failed to fetch image: ${input}`);
+            }
+            inputBuffer = Buffer.from(await response.arrayBuffer());
+        } else {
+            let absolutePath = input;
+            if (input.startsWith('/') && !fs.existsSync(input)) {
+                // Try relative to public dir if absolute path fails
+                const publicPath = path.join(process.cwd(), 'public', input);
+                if (fs.existsSync(publicPath)) {
+                    absolutePath = publicPath;
+                }
+            }
+
+            if (!fs.existsSync(absolutePath)) {
+                throw new Error(`Image file not found: ${absolutePath}`);
+            }
+            inputBuffer = fs.readFileSync(absolutePath);
+        }
+    } else {
+        inputBuffer = input;
+    }
+
+    // Process with sharp
+    try {
+        let pipeline = sharp(inputBuffer);
+
+        // Get metadata to check dimensions
+        const metadata = await pipeline.metadata();
+        const width = metadata.width || 0;
+        const height = metadata.height || 0;
+
+        // Resize if needed
+        if (width > maxDimension || height > maxDimension) {
+            pipeline = pipeline.resize(maxDimension, maxDimension, {
+                fit: 'inside', // Maintains aspect ratio, fits within box
+                withoutEnlargement: true // Don't upscale small images
+            });
+        }
+
+        // Compress
+        if (format === 'jpeg') {
+            pipeline = pipeline.jpeg({ quality });
+        } else if (format === 'png') {
+            pipeline = pipeline.png({ quality });
+        } else if (format === 'webp') {
+            pipeline = pipeline.webp({ quality });
+        }
+
+        const outputBuffer = await pipeline.toBuffer();
+
+        // Log savings (dev only or if significant)
+        const originalSize = inputBuffer.length;
+        const newSize = outputBuffer.length;
+        const savings = ((originalSize - newSize) / originalSize * 100).toFixed(1);
+
+        if (process.env.NODE_ENV === 'development') {
+            console.log(`[ImageCompression] Compressed: ${Math.round(originalSize / 1024)}KB -> ${Math.round(newSize / 1024)}KB (${savings}% saved)`);
+        }
+
+        return outputBuffer;
+    } catch (error) {
+        console.error('[ImageCompression] Failed to compress image', error);
+        // Fallback: return original buffer if compression fails
+        return inputBuffer;
+    }
+}

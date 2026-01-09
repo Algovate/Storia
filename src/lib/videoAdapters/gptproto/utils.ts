@@ -91,17 +91,18 @@ export async function prepareImageBlob(imagePath: string, logPrefix: string): Pr
 
         // Convert to JPEG and resize for better API compatibility
         try {
-            const sharp = (await import('sharp')).default;
-            const processedBuffer = await sharp(imageBuffer)
-                .resize(1280, 720, { fit: 'inside', withoutEnlargement: true })
-                .jpeg({ quality: 85 })
-                .toBuffer();
+            const { compressImage } = await import('@/lib/image/compression');
+            const processedBuffer = await compressImage(imageBuffer, {
+                maxDimension: 1280,
+                quality: 85, // Keeping 85 as per original logic, though 80 is fine too
+                format: 'jpeg'
+            });
 
             console.log(`[${logPrefix}] Image processed: ${imageBuffer.length} -> ${processedBuffer.length} bytes`);
             return new Blob([new Uint8Array(processedBuffer)], { type: 'image/jpeg' });
         } catch (_sharpError) {
-            // Fallback if sharp is not available
-            console.warn(`[${logPrefix}] Sharp not available, using original image format`);
+            // Fallback if compression fails (though compressImage handles its own errors, we wrap here for safety)
+            console.warn(`[${logPrefix}] Compression failed, using original image format`);
             const ext = path.extname(imagePath).toLowerCase();
             const mimeType = ext === '.png' ? 'image/png' : 'image/jpeg';
             return new Blob([new Uint8Array(imageBuffer)], { type: mimeType });

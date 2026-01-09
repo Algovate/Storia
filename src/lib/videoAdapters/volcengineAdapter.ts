@@ -11,8 +11,8 @@ import { VideoAdapter, GenerationResult, TaskStatus, AdapterCapabilities, regist
 import { VideoShotSpec, VolcengineParams } from '@/types/shotSpec';
 import { getServicesConfig } from '@/lib/config/server';
 import { getVideoModelCapabilities, snapDuration } from '@/lib/modelCapabilities';
-import * as fs from 'node:fs';
-import * as path from 'node:path';
+// import * as fs from 'node:fs';
+// import * as path from 'node:path';
 
 // =============================================================================
 // Types
@@ -310,22 +310,19 @@ export class VolcengineAdapter implements VideoAdapter {
             return imagePath;
         }
 
-        // For local files, convert to base64 data URL
+        // For local files, convert to base64 data URL with compression
         try {
-            let absolutePath = imagePath;
-            if (imagePath.startsWith('/') && !fs.existsSync(imagePath)) {
-                absolutePath = path.join(process.cwd(), 'public', imagePath);
-            }
+            const { compressImage } = await import('@/lib/image/compression');
 
-            if (!fs.existsSync(absolutePath)) {
-                console.error('[VolcengineAdapter] Image not found:', absolutePath);
-                return null;
-            }
+            // compression.ts handles file reading and path resolution
+            const compressedBuffer = await compressImage(imagePath, {
+                maxDimension: 1280, // Volcengine likely works best with standard HD resolution limits
+                quality: 80,
+                format: 'jpeg'
+            });
 
-            const buffer = fs.readFileSync(absolutePath);
-            const base64 = buffer.toString('base64');
-            const ext = path.extname(absolutePath).toLowerCase();
-            const mimeType = ext === '.png' ? 'image/png' : 'image/jpeg';
+            const base64 = compressedBuffer.toString('base64');
+            const mimeType = 'image/jpeg'; // We force jpeg in compression
 
             return `data:${mimeType};base64,${base64}`;
 

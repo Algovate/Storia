@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui";
 import {
     FileText, Pencil, Eye, Maximize2, Minimize2,
@@ -55,10 +56,22 @@ export function StoryEditorToolbar({
         storyText,
         wordCount,
         paragraphCount,
-        handleSave,
         isSaving,
         isDirty,
     } = storyEditor;
+
+    const [showSavedHint, setShowSavedHint] = useState(false);
+    const wasSavingRef = useRef(false);
+
+    useEffect(() => {
+        if (wasSavingRef.current && !isSaving && !isDirty) {
+            setShowSavedHint(true);
+            const timer = setTimeout(() => setShowSavedHint(false), 2000);
+            return () => clearTimeout(timer);
+        }
+        wasSavingRef.current = isSaving;
+    }, [isSaving, isDirty]);
+
     return (
         <div className="h-11 border-b flex items-center justify-between px-4 bg-background/80 backdrop-blur z-20">
             <div className="flex items-center gap-4">
@@ -75,27 +88,27 @@ export function StoryEditorToolbar({
                     )}
                 </div>
 
-                {/* Save Status - Auto save indicator or Manual Save */}
-                <div className="flex items-center">
-                    <Button
-                        variant={isDirty ? "default" : "ghost"}
-                        size="sm"
-                        className={cn("h-7 px-2 text-xs gap-1.5", !isDirty && "text-muted-foreground font-normal")}
-                        onClick={() => handleSave(true)}
-                        disabled={isSaving || !isDirty}
-                    >
+                {/* Save Status - Non-blocking indicator */}
+                {(isSaving || isDirty || showSavedHint) && (
+                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
                         {isSaving ? (
                             <>
                                 <Loader2 className="h-3 w-3 animate-spin" />
                                 保存中...
                             </>
-                        ) : isDirty ? (
-                            "保存更改"
+                        ) : showSavedHint ? (
+                            <>
+                                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                                已保存
+                            </>
                         ) : (
-                            "已自动保存"
+                            <>
+                                <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
+                                待保存
+                            </>
                         )}
-                    </Button>
-                </div>
+                    </div>
+                )}
 
                 {/* Stats */}
                 <div className="flex items-center gap-3 text-xs text-muted-foreground/80 pl-2 border-l border-border/40">
