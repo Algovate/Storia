@@ -16,9 +16,21 @@ interface TaskQueuePanelProps {
     lastUpdate?: number; // External trigger to refresh tasks
     id?: string;
     placement?: "inline" | "floating";
+    defaultExpanded?: boolean;
+    defaultTab?: "active" | "history";
 }
 
-export function TaskQueuePanel({ episodeId, onTaskComplete, onTaskClick, pollInterval = 5000, lastUpdate, id, placement = "inline" }: TaskQueuePanelProps) {
+export function TaskQueuePanel({
+    episodeId,
+    onTaskComplete,
+    onTaskClick,
+    pollInterval = 5000,
+    lastUpdate,
+    id,
+    placement = "inline",
+    defaultExpanded = false,
+    defaultTab = "active",
+}: TaskQueuePanelProps) {
     const {
         tasks,
         stats,
@@ -34,8 +46,8 @@ export function TaskQueuePanel({ episodeId, onTaskComplete, onTaskClick, pollInt
         lastUpdate
     });
 
-    const [isExpanded, setIsExpanded] = useState(false); // Default to collapsed (mini mode)
-    const [activeTab, setActiveTab] = useState("active");
+    const [isExpanded, setIsExpanded] = useState(defaultExpanded); // Default to collapsed (mini mode)
+    const [activeTab, setActiveTab] = useState<"active" | "history">(defaultTab);
     const [filterType, setFilterType] = useState<string>("ALL");
     const [showClearDialog, setShowClearDialog] = useState(false);
     const [isClearing, setIsClearing] = useState(false);
@@ -95,7 +107,7 @@ export function TaskQueuePanel({ episodeId, onTaskComplete, onTaskClick, pollInt
                 !isExpanded && "bg-card/80" // Slightly more visible when collapsed
             )}
         >
-            <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+            <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as "history" | "active")} className="w-full">
                 <div
                     className={cn(
                         "flex items-center gap-2 cursor-pointer hover:bg-muted/30 transition-colors",

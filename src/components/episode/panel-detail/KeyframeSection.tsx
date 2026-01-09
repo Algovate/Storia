@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from "react";
-import { ChevronDown, ChevronRight, Upload, Plus, Image } from "lucide-react";
+import { ChevronDown, ChevronRight, Upload, Plus } from "lucide-react";
 import type { Panel } from "@/types/episode";
 import type { PanelKeyframe } from "@/types/keyframes";
 import { FrameDisplay } from "./FrameDisplay";
@@ -30,9 +30,7 @@ export function KeyframeSection({
     isGeneratingKeyframe,
     onPreviewImageChange,
 }: KeyframeSectionProps) {
-    const startFileInputRef = useRef<HTMLInputElement>(null);
     const keyframeFileInputRef = useRef<HTMLInputElement>(null);
-    const [isUploadingStart, setIsUploadingStart] = useState(false);
     const [isUploadingKeyframe, setIsUploadingKeyframe] = useState(false);
     const [isExpanded, setIsExpanded] = useState(true);
     const duration = panel.targetVideoDuration ?? panel.videoDuration ?? 5;
@@ -67,11 +65,7 @@ export function KeyframeSection({
         }
     };
 
-    const handleStartUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const file = e.target.files?.[0];
-        if (file) uploadImage(file, setIsUploadingStart, onStartFrameChange);
-        if (startFileInputRef.current) startFileInputRef.current.value = "";
-    };
+
 
     const handleAddKeyframe = (imageUrl: string) => {
         const lastRatio = keyframes.length > 0 ? keyframes[keyframes.length - 1].timeRatio : 0;
@@ -171,16 +165,7 @@ export function KeyframeSection({
 
                 {/* Icon Buttons */}
                 <div className="flex items-center gap-2">
-                    <button
-                        onClick={(e) => {
-                            e.stopPropagation();
-                            startFileInputRef.current?.click();
-                        }}
-                        className="h-7 w-7 shrink-0 rounded-md border border-border/50 bg-background flex items-center justify-center text-muted-foreground hover:text-primary hover:border-primary/50 hover:bg-primary/5 transition-colors"
-                        title="上传起始帧"
-                    >
-                        <Image className="h-3.5 w-3.5" />
-                    </button>
+
                     <button
                         onClick={(e) => {
                             e.stopPropagation();

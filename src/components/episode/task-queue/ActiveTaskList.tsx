@@ -45,7 +45,7 @@ export function ActiveTaskList({ tasks, onTaskClick }: ActiveTaskListProps) {
     }
 
     return (
-        <div className="max-h-[300px] overflow-y-auto">
+        <div className="max-h-[420px] overflow-y-auto">
             {tasks.map(task => (
                 <TaskItem
                     key={task.id}

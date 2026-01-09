@@ -12,7 +12,7 @@ import {
     TopToolbar,
 } from "@/components/episode";
 import { PlanDrawer } from "@/components/episode/PlanDrawer";
-import { TaskQueuePanel } from "@/components/episode/TaskQueuePanel";
+import { TaskQueueMiniBar } from "@/components/episode/TaskQueueMiniBar";
 import { ChevronLeft, Loader2, LayoutGrid } from "lucide-react";
 
 import type { Episode, Panel } from "@/types/episode";
@@ -513,6 +513,37 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                 episodeName={episode?.name}
                 seriesId={episode?.series?.id}
                 seriesName={episode?.series?.name}
+                center={
+                    <TaskQueueMiniBar
+                        episodeId={episodeId}
+                        lastUpdate={taskLastUpdate}
+                        id="task-queue-mini"
+                        onTaskComplete={(task) => {
+                            // Handle AI Analysis completion
+                            if (task.type === 'AI_ANALYSIS') {
+                                handleAnalysisComplete(task);
+                            }
+
+                            // Refetch panels when a task completes
+                            if (task.panel) {
+                                fetch(`/api/episodes/${episodeId}`)
+                                    .then(res => res.json())
+                                    .then(data => {
+                                        if (data.panels) setPanels(data.panels);
+                                    })
+                                    .catch(console.error);
+                            }
+                        }}
+                        onTaskClick={(task) => {
+                            if (task.type === 'AI_ANALYSIS') {
+                                handleAnalysisComplete(task);
+                            }
+                            if (task.type === 'AUDIO_DIRECTOR_APPLY') {
+                                setIsPlanDrawerOpen(true);
+                            }
+                        }}
+                    />
+                }
             />
 
             <div className="flex flex-1 overflow-hidden min-h-0">
@@ -738,40 +769,6 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                         </div>
                     )
                     }
-
-                    {/* Task Queue */}
-                    <TaskQueuePanel
-                        episodeId={episodeId}
-                        lastUpdate={taskLastUpdate}
-                        placement="floating"
-                        id="task-queue"
-                        onTaskComplete={(task) => {
-                            // Handle AI Analysis completion
-                            if (task.type === 'AI_ANALYSIS') {
-                                handleAnalysisComplete(task);
-                            }
-
-                            // Refetch panels when a task completes
-                            if (task.panel) {
-                                fetch(`/api/episodes/${episodeId}`)
-                                    .then(res => res.json())
-                                    .then(data => {
-                                        if (data.panels) setPanels(data.panels);
-                                    })
-                                    .catch(console.error);
-                            }
-                        }}
-                        onTaskClick={(task) => {
-                            if (task.type === 'AI_ANALYSIS') {
-                                handleAnalysisComplete(task);
-                            }
-                            if (task.type === 'AUDIO_DIRECTOR_APPLY') {
-                                setIsPlanDrawerOpen(true);
-                            }
-                        }}
-                    />
-
-
 
                     {/* Smart Video Config Dialog */}
                     <SmartVideoConfigDialog

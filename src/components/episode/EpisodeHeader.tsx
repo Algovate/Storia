@@ -13,10 +13,11 @@ interface EpisodeHeaderProps {
     seriesId?: string;
     seriesName?: string;
     className?: string;
+    center?: React.ReactNode;
     children?: React.ReactNode;
 }
 
-export function EpisodeHeader({ episodeId, episodeName, seriesId, seriesName, className, children }: EpisodeHeaderProps) {
+export function EpisodeHeader({ episodeId, episodeName, seriesId, seriesName, className, center, children }: EpisodeHeaderProps) {
     const pathname = usePathname();
 
     const tabs = useMemo(() => [
@@ -102,9 +103,9 @@ export function EpisodeHeader({ episodeId, episodeName, seriesId, seriesName, cl
     return (
         <UnifiedTopBar
             left={leftContent}
+            center={center}
             right={rightContent}
             className={className}
         />
     );
 }
-

@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useToast, LoadingSpinner, CollapsedSidebarToggle, Button } from "@/components/ui";
 import { RefreshCw, Sparkles } from "lucide-react";
 import { EpisodeHeader } from "@/components/episode";
-import { TaskQueuePanel } from "@/components/episode/TaskQueuePanel";
+import { TaskQueueMiniBar } from "@/components/episode/TaskQueueMiniBar";
 import { StoryEditor } from "@/components/episode/StoryEditor";
 import { CharacterSidebar } from "@/components/episode/CharacterSidebar";
 import { SceneSidebar } from "@/components/episode/SceneSidebar";
@@ -142,6 +142,19 @@ export default function StoryPage({ params }: StoryPageProps) {
                 episodeName={episode?.name}
                 seriesId={episode?.series?.id}
                 seriesName={episode?.series?.name}
+                center={
+                    <TaskQueueMiniBar
+                        episodeId={episodeId}
+                        lastUpdate={taskLastUpdate}
+                        id="story-task-queue-mini"
+                        onTaskComplete={(task) => {
+                            // Refresh episode data when a task completes (e.g., character reference image)
+                            if (task.status === 'SUCCEEDED') {
+                                refreshEpisode();
+                            }
+                        }}
+                    />
+                }
             >
                 {/* Series Actions (moved from Workshop Header) */}
                 {episode?.seriesId && (
@@ -210,20 +223,6 @@ export default function StoryPage({ params }: StoryPageProps) {
                     />
                 )}
             </main>
-
-            {/* Task Queue */}
-            <TaskQueuePanel
-                episodeId={episodeId}
-                lastUpdate={taskLastUpdate}
-                placement="floating"
-                id="story-task-queue"
-                onTaskComplete={(task) => {
-                    // Refresh episode data when a task completes (e.g., character reference image)
-                    if (task.status === 'SUCCEEDED') {
-                        refreshEpisode();
-                    }
-                }}
-            />
 
             <CharacterImageModal
                 characters={characters.characters}

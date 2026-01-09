@@ -1,7 +1,7 @@
 "use client";
 
 import { Badge } from "@/components/ui";
-import { Clock, Video, Download, ExternalLink, Image as ImageIcon, Music, User, Mic, Layers, ListTodo, X } from "lucide-react";
+import { Clock, Video, Download, ExternalLink, Image as ImageIcon, Music, Mic, Layers, X } from "lucide-react";
 import { cn, formatRelativeTime, formatDuration } from "@/lib/utils";
 import type { AsyncTask } from "@/types/task";
 import { statusConfig, typeConfig } from "@/config/task";
@@ -194,6 +194,105 @@ function getResultSummary(task: AsyncTask, metadata: TaskMetadata): string | nul
     }
 }
 
+function getTaskTarget(task: AsyncTask, metadata: TaskMetadata): string | null {
+    const action = metadata?.action ?? task.panel?.action;
+    const prompt = metadata?.prompt;
+    const description = metadata?.description;
+    const subType = metadata?.subType;
+
+    switch (task.type) {
+        case "STORY_GENERATION":
+            if (prompt) return `指令: ${truncateText(String(prompt), 56)}`;
+            if (action) return `内容: ${truncateText(String(action), 56)}`;
+            return "生成故事内容";
+        case "STORY_PARSING": {
+            const sceneCount = metadata?.sceneCount;
+            const panelCount = metadata?.panelCount;
+            if (typeof sceneCount === "number" || typeof panelCount === "number") {
+                const sceneText = typeof sceneCount === "number" ? `${sceneCount} 场景` : "未知场景";
+                const panelText = typeof panelCount === "number" ? `${panelCount} 分镜` : "未知分镜";
+                return `解析剧本: ${sceneText}, ${panelText}`;
+            }
+            return "解析剧本为分镜";
+        }
+        case "AI_ANALYSIS": {
+            const scope = metadata?.scope;
+            const panelCount = metadata?.panelCount;
+            if (scope && panelCount) return `范围: ${scope}, 分析 ${panelCount} 个分镜`;
+            if (panelCount) return `分析 ${panelCount} 个分镜`;
+            return "生成智能配置";
+        }
+        case "AUDIO_DIRECTOR_APPLY":
+            if (typeof metadata?.updatedCount === "number") {
+                return `应用到 ${metadata.updatedCount} 个分镜`;
+            }
+            return "应用音频计划";
+        case "ACTION_SEMANTIC":
+            if (action) return `动作语义: ${truncateText(String(action), 56)}`;
+            return "生成动作语义";
+        case "PANEL_GENERATION":
+        case "IMAGE_GENERATION":
+        case "THUMBNAIL_GENERATION":
+            if (subType) return `类型: ${subType} · ${truncateText(String(action || prompt || description || "生成图片"), 56)}`;
+            if (action) return `画面: ${truncateText(String(action), 56)}`;
+            if (prompt) return `提示: ${truncateText(String(prompt), 56)}`;
+            if (description) return `描述: ${truncateText(String(description), 56)}`;
+            return "生成图片";
+        case "AUDIO_GENERATION": {
+            const text = metadata?.text;
+            const voiceId = metadata?.voiceId;
+            if (text && voiceId) return `台词: ${truncateText(String(text), 48)} · 声线 ${voiceId}`;
+            if (text) return `台词: ${truncateText(String(text), 56)}`;
+            if (voiceId) return `声线: ${voiceId}`;
+            return "生成配音";
+        }
+        case "BGM_GENERATION":
+            if (metadata?.mood) return `氛围: ${metadata.mood}`;
+            if (prompt) return `提示: ${truncateText(String(prompt), 56)}`;
+            return "生成 BGM";
+        case "SFX_GENERATION":
+            if (metadata?.type) return `类型: ${metadata.type}`;
+            if (prompt) return `提示: ${truncateText(String(prompt), 56)}`;
+            return "生成音效";
+        case "VIDEO_GENERATION": {
+            const duration = metadata?.duration;
+            const model = task.model;
+            if (duration && model) return `模型 ${model.replace('volcengine-', '').replace('local-', '')} · ${duration}s`;
+            if (duration) return `时长 ${duration}s`;
+            if (model) return `模型 ${model.replace('volcengine-', '').replace('local-', '')}`;
+            return "生成视频";
+        }
+        case "VIDEO_STITCH":
+            return "合成视频";
+        case "EXPORT_GENERATION":
+            if (metadata?.format) return `格式: ${metadata.format}`;
+            return "导出文件";
+        case "SFX_SYNC": {
+            const mappedCount = metadata?.mappedCount;
+            const generatedCount = metadata?.generatedCount;
+            if (typeof mappedCount === "number" || typeof generatedCount === "number") {
+                const mappedText = typeof mappedCount === "number" ? `映射 ${mappedCount}` : null;
+                const generatedText = typeof generatedCount === "number" ? `生成 ${generatedCount}` : null;
+                return [mappedText, generatedText].filter(Boolean).join(", ");
+            }
+            return "同步音效";
+        }
+        case "SFX_CLEAN": {
+            const deletedCount = metadata?.deletedCount;
+            const prunedCount = metadata?.prunedCount;
+            if (typeof deletedCount === "number" || typeof prunedCount === "number") {
+                const deletedText = typeof deletedCount === "number" ? `删除 ${deletedCount}` : null;
+                const prunedText = typeof prunedCount === "number" ? `修剪 ${prunedCount}` : null;
+                return [deletedText, prunedText].filter(Boolean).join(", ");
+            }
+            return "清理音效";
+        }
+        default:
+            if (action) return `内容: ${truncateText(String(action), 56)}`;
+            return null;
+    }
+}
+
 export const TaskItem = ({ task, onClick, onCancel }: { task: AsyncTask; onClick?: () => void; onCancel?: (taskId: string) => void }) => {
     // Safety check for invalid status
     const status = statusConfig[task.status as keyof typeof statusConfig] || statusConfig.PENDING;
@@ -215,230 +314,149 @@ export const TaskItem = ({ task, onClick, onCancel }: { task: AsyncTask; onClick
     }
 
     const isTerminal = task.status === "SUCCEEDED" || task.status === "FAILED" || task.status === "CANCELLED";
-    const resultSummary = !resultAction && isTerminal ? getResultSummary(task, metadata) : null;
+    const resultSummary = isTerminal ? getResultSummary(task, metadata) : null;
+    const taskTarget = getTaskTarget(task, metadata);
+    const statusVariant = task.status === "SUCCEEDED"
+        ? "success"
+        : task.status === "FAILED"
+            ? "error"
+            : task.status === "CANCELLED"
+                ? "outline"
+                : "warning";
 
     return (
         <div
             onClick={onClick}
             className={cn(
-                "group grid grid-cols-[auto_1fr_auto] items-center gap-3 py-2 px-3 border-b last:border-0 transition-colors",
+                "group border-b last:border-0 transition-colors",
                 onClick ? "cursor-pointer hover:bg-muted/60" : "hover:bg-muted/40"
             )}
         >
-            {/* Status Icon */}
-            <div className={cn("p-1.5 rounded-full shrink-0", status.bg)}>
-                <status.icon className={cn("h-3.5 w-3.5", status.color, status.spinning && "animate-spin")} />
-            </div>
+            <div className="flex items-start gap-3 px-4 py-3">
+                <div className={cn("p-1.5 rounded-full shrink-0 mt-0.5", status.bg)}>
+                    <status.icon className={cn("h-3.5 w-3.5", status.color, status.spinning && "animate-spin")} />
+                </div>
 
-            {/* Main Info - single line */}
-            <div className="min-w-0 flex items-center gap-3 text-xs">
-                <span className="font-medium text-foreground flex items-center gap-1.5 shrink-0">
-                    <TypeIcon className="h-3 w-3 text-muted-foreground/70" />
-                    {typeInfo.label}
-                </span>
-
-                {/* Panel Number */}
-                {task.panel && (
-                    <span className="text-muted-foreground flex items-center gap-1 shrink-0">
-                        <span className="text-muted-foreground/60">#</span>
-                        {task.panel.order + 1}
-                    </span>
-                )}
-
-                {/* Video Generation specific details */}
-                {task.type === "VIDEO_GENERATION" && (
-                    <div className="flex items-center gap-2 max-w-[40%]">
+                <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-medium text-sm text-foreground flex items-center gap-1.5">
+                            <TypeIcon className="h-3.5 w-3.5 text-muted-foreground/70" />
+                            {typeInfo.label}
+                        </span>
+                        {task.panel && (
+                            <span className="text-xs text-muted-foreground">
+                                分镜 #{task.panel.order + 1}
+                            </span>
+                        )}
+                        <Badge variant={statusVariant} className="h-5 px-2 text-[10px]">
+                            {status.label}
+                        </Badge>
                         {task.model && (
-                            <Badge variant="outline" className="h-4 px-1.5 py-0 text-[9px] text-muted-foreground/80 font-normal border-muted shrink-0">
+                            <Badge variant="outline" className="h-5 px-2 text-[10px] font-normal border-muted text-muted-foreground/80">
                                 {task.model.replace('volcengine-', '').replace('local-', '')}
                             </Badge>
                         )}
-                        {metadata.duration && (
-                            <Badge variant="outline" className="h-4 px-1.5 py-0 text-[9px] text-muted-foreground/80 font-normal border-muted shrink-0 gap-0.5">
-                                <Clock className="h-2 w-2" />
-                                {metadata.duration}s
-                            </Badge>
-                        )}
                         {metadata.batchId && (
-                            <Badge variant="outline" className="h-4 px-1.5 py-0 text-[9px] text-muted-foreground/80 font-normal border-muted shrink-0 gap-1">
-                                <Layers className="h-2 w-2" />
+                            <Badge variant="outline" className="h-5 px-2 text-[10px] font-normal border-muted text-muted-foreground/80 flex items-center gap-1">
+                                <Layers className="h-3 w-3" />
                                 批量
                             </Badge>
                         )}
-                        {metadata.prompt && (
-                            <span className="truncate text-[10px] text-muted-foreground/60 italic" title={metadata.prompt}>
-                                &quot;{metadata.prompt}&quot;
-                            </span>
-                        )}
-                    </div>
-                )}
-
-                {/* Video Stitch Details */}
-                {task.type === "VIDEO_STITCH" && (
-                    <Badge variant="outline" className="h-4 px-1.5 py-0 text-[9px] text-muted-foreground/80 font-normal border-muted shrink-0">
-                        合成视频
-                    </Badge>
-                )}
-
-                {/* Export Details */}
-                {task.type === "EXPORT_GENERATION" && metadata.format && (
-                    <Badge variant="outline" className="h-4 px-1.5 py-0 text-[9px] text-muted-foreground/80 font-normal border-muted shrink-0 capitalize">
-                        {metadata.format === 'webtoon' ? '条漫 HTML' :
-                            metadata.format === 'png' ? '图片 ZIP' :
-                                metadata.format === 'audio-zip' ? '音频 ZIP' :
-                                    metadata.format === 'video-zip' ? '视频 ZIP' :
-                                        metadata.format === 'capcut' ? '剪映草稿' : metadata.format}
-                    </Badge>
-                )}
-
-                {/* Image/Panel Generation specific details */}
-                {(task.type === "PANEL_GENERATION" || task.type === "IMAGE_GENERATION") && (
-                    <div className="flex items-center gap-2 max-w-[50%]">
                         {metadata.subType && (
-                            <Badge variant="outline" className="h-4 px-1.5 py-0 text-[9px] text-muted-foreground/80 font-normal border-muted shrink-0">
-                                {metadata.subType === 'END_FRAME' ? '结束帧' :
-                                    metadata.subType === 'CHARACTER_REF' ? '角色参考' :
-                                        metadata.subType === 'SCENE_GENERATION' ? '场景生成' : metadata.subType}
+                            <Badge variant="outline" className="h-5 px-2 text-[10px] font-normal border-muted text-muted-foreground/80">
+                                {metadata.subType}
                             </Badge>
                         )}
-                        {metadata.action && (
-                            <span className="truncate text-[10px] text-muted-foreground/70" title={metadata.action}>
-                                {metadata.action}
-                            </span>
-                        )}
-                        {metadata.prompt && !metadata.action && (
-                            <span className="truncate text-[10px] text-muted-foreground/70" title={metadata.prompt}>
-                                {metadata.prompt}
-                            </span>
-                        )}
-                        {metadata.description && !metadata.action && !metadata.prompt && (
-                            <span className="truncate text-[10px] text-muted-foreground/70" title={metadata.description}>
-                                {metadata.description}
-                            </span>
-                        )}
                     </div>
-                )}
 
-                {/* SFX/BGM specific details */}
-                {(task.type === "SFX_GENERATION" || task.type === "BGM_GENERATION") && (
-                    <div className="flex items-center gap-2 shrink-0 max-w-[60%]">
-                        {metadata.mood && (
-                            <Badge variant="outline" className="h-4 px-1.5 py-0 text-[9px] font-normal border-muted shrink-0">
-                                {metadata.mood}
-                            </Badge>
-                        )}
-                        {metadata.prompt && (
-                            <span className="truncate text-[10px] text-muted-foreground/60 italic max-w-[150px]" title={metadata.prompt}>
-                                &quot;{metadata.prompt}&quot;
-                            </span>
-                        )}
-                    </div>
-                )}
-
-                {/* AI Analysis specific details */}
-                {task.type === "AI_ANALYSIS" && (
-                    <div className="flex items-center gap-2 shrink-0">
-                        {metadata.scope && (
-                            <Badge variant="outline" className="h-4 px-1.5 py-0 text-[9px] font-normal border-muted shrink-0 capitalize">
-                                {metadata.scope}
-                            </Badge>
-                        )}
-                        {metadata.panelCount && (
-                            <span className="flex items-center gap-1 text-[10px] text-muted-foreground/80">
-                                <ListTodo className="h-3 w-3 opacity-70" />
-                                分析 {metadata.panelCount} 个分镜
-                            </span>
-                        )}
-                    </div>
-                )}
-
-                {/* Audio Task Specific Details */}
-                {task.type === "AUDIO_GENERATION" && (
-                    <div className="flex items-center gap-2 shrink-0 max-w-[60%]">
-                        {/* Type: Dialogue vs Narration */}
-                        <Badge variant="outline" className="h-4 px-1.5 py-0 text-[9px] font-normal border-muted shrink-0">
-                            {metadata.isNarration ? "旁白" : "对话"}
-                        </Badge>
-
-                        {/* Voice */}
-                        {metadata.voiceId && (
-                            <span className="flex items-center gap-1 text-[10px] text-muted-foreground/80 shrink-0" title={`语音: ${metadata.voiceId}`}>
-                                <User className="h-3 w-3 opacity-70" />
-                                <span className="truncate max-w-[80px]">{metadata.voiceId}</span>
-                            </span>
-                        )}
-
-                        {/* Text Preview */}
-                        {metadata.text && (
-                            <span className="truncate text-[10px] text-muted-foreground/60 italic" title={metadata.text}>
-                                &quot;{metadata.text}&quot;
-                            </span>
-                        )}
-                    </div>
-                )}
-
-                {/* Error / Result */}
-                <span className="min-w-0 text-[10px] truncate flex items-center gap-2 ml-auto">
-                    {task.error && (
-                        <span className="text-red-500 truncate font-medium" title={task.error}>
-                            {task.error}
-                        </span>
+                    {taskTarget && (
+                        <div className="mt-1 text-xs text-muted-foreground">
+                            目标: <span className="text-foreground/90">{taskTarget}</span>
+                        </div>
                     )}
-                    {resultAction && (
-                        <a
-                            href={task.resultUrl!}
-                            download={resultAction.action === 'download' ? true : undefined}
-                            target={resultAction.action === 'open' ? '_blank' : undefined}
-                            rel={resultAction.action === 'open' ? 'noopener noreferrer' : undefined}
-                            className={cn(
-                                "hover:underline inline-flex items-center gap-1 shrink-0",
-                                resultAction.isError ? "text-amber-600 dark:text-amber-500" : "text-primary"
+
+                    <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+                        {task.error && (
+                            <span className="text-red-500 font-medium" title={task.error}>
+                                失败原因: {task.error}
+                            </span>
+                        )}
+                        {!task.error && task.status === "FAILED" && (
+                            <span className="text-red-500 font-medium">
+                                失败原因: 未提供
+                            </span>
+                        )}
+                        {!task.error && resultSummary && task.status !== "FAILED" && (
+                            <span className="text-muted-foreground/80" title={resultSummary}>
+                                结果: {resultSummary}
+                            </span>
+                        )}
+                        {resultAction && (
+                            <a
+                                href={task.resultUrl!}
+                                download={resultAction.action === 'download' ? true : undefined}
+                                target={resultAction.action === 'open' ? '_blank' : undefined}
+                                rel={resultAction.action === 'open' ? 'noopener noreferrer' : undefined}
+                                className={cn(
+                                    "inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] hover:bg-muted/60",
+                                    resultAction.isError ? "text-amber-600 dark:text-amber-500 border-amber-200/60" : "text-primary border-border/60"
+                                )}
+                                onClick={(e) => e.stopPropagation()}
+                            >
+                                <resultAction.icon className="h-3 w-3" />
+                                {resultAction.isError && !task.error ? "查看已生成内容" : resultAction.label}
+                            </a>
+                        )}
+                    </div>
+
+                    {task.status === "RUNNING" && (
+                        <div className="mt-2">
+                            {typeof task.progress === "number" ? (
+                                <>
+                                    <div className="h-1.5 w-full rounded-full bg-muted/60 overflow-hidden">
+                                        <div
+                                            className="h-full bg-blue-500 transition-all"
+                                            style={{ width: `${Math.min(100, Math.max(0, task.progress))}%` }}
+                                        />
+                                    </div>
+                                    <div className="mt-1 text-[10px] text-muted-foreground">
+                                        进度 {task.progress}%
+                                    </div>
+                                </>
+                            ) : (
+                                <div className="text-[10px] text-muted-foreground">
+                                    进度 处理中
+                                </div>
                             )}
-                            onClick={(e) => e.stopPropagation()}
+                        </div>
+                    )}
+                    {task.status === "PENDING" && (
+                        <div className="mt-2 text-[10px] text-muted-foreground">
+                            进度 排队中
+                        </div>
+                    )}
+                </div>
+
+                <div className="flex flex-col items-end gap-2 shrink-0 text-[10px] text-muted-foreground">
+                    {isCancellable && (
+                        <button
+                            className="p-1 rounded-full text-muted-foreground/60 hover:text-red-500 hover:bg-red-500/10 transition-all opacity-0 group-hover:opacity-100"
+                            onClick={(e) => { e.stopPropagation(); onCancel!(task.id); }}
+                            title="取消任务"
                         >
-                            <resultAction.icon className="h-3 w-3" />
-                            {resultAction.isError && !task.error ? "查看已生成内容" : resultAction.label}
-                        </a>
+                            <X className="h-4 w-4" />
+                        </button>
                     )}
-                    {!task.error && !resultAction && (
-                        resultSummary ? (
-                            <span className="text-muted-foreground/80 truncate max-w-[160px]" title={resultSummary}>
-                                {resultSummary}
-                            </span>
-                        ) : (
-                            <span className="text-muted-foreground/40">-</span>
-                        )
+                    <span className={cn(isCancellable && "hidden group-hover:block sm:block")}>
+                        {formatRelativeTime(task.createdAt)}
+                    </span>
+                    {task.status === "SUCCEEDED" && (
+                        <Badge variant="secondary" className="h-5 px-2 text-[10px] bg-green-500/5 text-green-600 hover:bg-green-500/10 gap-1">
+                            <Clock className="w-3 h-3" />
+                            {formatDuration(task.createdAt, task.updatedAt)}
+                        </Badge>
                     )}
-                </span>
-            </div>
-
-            {/* Right Side: Actions & Time */}
-            <div className="flex items-center gap-2 shrink-0">
-                {isCancellable && (
-                    <button
-                        className="p-1 rounded-full text-muted-foreground/60 hover:text-red-500 hover:bg-red-500/10 transition-all opacity-0 group-hover:opacity-100"
-                        onClick={(e) => { e.stopPropagation(); onCancel!(task.id); }}
-                        title="取消任务"
-                    >
-                        <X className="h-4 w-4" />
-                    </button>
-                )}
-
-                <span className={cn("text-[10px] text-muted-foreground", isCancellable && "hidden group-hover:block sm:block")}>
-                    {formatRelativeTime(task.createdAt)}
-                </span>
-
-                {task.status === "SUCCEEDED" && (
-                    <Badge variant="secondary" className="h-4 px-1 text-[9px] bg-green-500/5 text-green-600 hover:bg-green-500/10 gap-0.5">
-                        <Clock className="w-2 h-2" />
-                        {formatDuration(task.createdAt, task.updatedAt)}
-                    </Badge>
-                )}
-                {task.status === "RUNNING" && typeof task.progress === 'number' && (
-                    <Badge variant="secondary" className="h-4 px-1 text-[9px] bg-blue-500/5 text-blue-600 border-blue-200/20">
-                        {task.progress}%
-                    </Badge>
-                )}
+                </div>
             </div>
         </div>
     );

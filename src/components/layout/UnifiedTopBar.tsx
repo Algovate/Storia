@@ -24,7 +24,7 @@ export function UnifiedTopBar({ left, center, right, className }: UnifiedTopBarP
 
                 {/* Center Section */}
                 {center && (
-                    <div className="flex items-center min-w-0">
+                    <div className="flex-1 flex items-center justify-center min-w-0">
                         {center}
                     </div>
                 )}

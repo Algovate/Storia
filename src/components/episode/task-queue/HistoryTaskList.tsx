@@ -20,7 +20,7 @@ export function HistoryTaskList({ tasks, filterType, onTaskClick }: HistoryTaskL
     return (
         <>
             {/* List */}
-            <div className="max-h-[300px] overflow-y-auto min-h-[150px]">
+            <div className="max-h-[420px] overflow-y-auto min-h-[180px]">
                 {filteredTasks.length === 0 ? (
                     <div className="py-8 text-center text-muted-foreground">
                         <p className="text-xs">暂无{filterType !== 'ALL' ? '相关' : ''}记录</p>
