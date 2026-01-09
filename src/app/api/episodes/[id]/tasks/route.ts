@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import prisma from "@/lib/db";
 import { getEpisodeId, handleApiError, successResponse, badRequestResponse } from "@/lib/apiUtils";
-import { AsyncTaskStatus } from "@prisma/client";
+import { AsyncTaskStatus, AsyncTaskType } from "@prisma/client";
 import { processEpisodeTasks } from "@/lib/taskPoller";
 
 export const dynamic = 'force-dynamic';
@@ -27,6 +27,12 @@ interface TaskWithPanel {
 /**
  * GET /api/episodes/:id/tasks
  * Get all async tasks for a episode, optionally filtered by status or type
+ *
+ * Query parameters:
+ * - status: optional filter by status (e.g., "PENDING")
+ * - type: optional filter by type (e.g., "STORY_GENERATION")
+ * - page: optional page number (default 1)
+ * - pageSize: optional page size (default 50, max 100)
  */
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
     try {
@@ -35,6 +41,25 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
         const status = searchParams.get("status");
         const type = searchParams.get("type");
         const panelId = searchParams.get("panelId");
+        const pageRaw = Number(searchParams.get("page") || 1);
+        const page = Number.isFinite(pageRaw) ? Math.max(1, pageRaw) : 1;
+        const pageSizeRaw = Number(searchParams.get("pageSize") || 50);
+        const pageSize = Number.isFinite(pageSizeRaw) ? Math.min(100, Math.max(1, pageSizeRaw)) : 50;
+        const skip = (page - 1) * pageSize;
+
+        // Validate status/type filters
+        if (status) {
+            const validStatuses = Object.values(AsyncTaskStatus);
+            if (!validStatuses.includes(status as AsyncTaskStatus)) {
+                return badRequestResponse(`无效的任务状态: ${status}`);
+            }
+        }
+        if (type) {
+            const validTypes = Object.values(AsyncTaskType);
+            if (!validTypes.includes(type as AsyncTaskType)) {
+                return badRequestResponse(`无效的任务类型: ${type}`);
+            }
+        }
 
         // Build where clause
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -43,30 +68,61 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
         if (type) where.type = type;
         if (panelId) where.panelId = panelId;
 
-        const tasks: TaskWithPanel[] = await prisma.asyncTask.findMany({
-            where,
-            orderBy: { createdAt: "desc" },
-            include: {
-                panel: {
-                    select: {
-                        id: true,
-                        order: true,
-                        action: true,
+        const [tasks, groupedStats, totalCount] = await prisma.$transaction([
+            prisma.asyncTask.findMany({
+                where,
+                orderBy: { createdAt: "desc" },
+                skip,
+                take: pageSize,
+                select: {
+                    id: true,
+                    status: true,
+                    type: true,
+                    panelId: true,
+                    externalId: true,
+                    model: true,
+                    resultUrl: true,
+                    error: true,
+                    createdAt: true,
+                    panel: {
+                        select: {
+                            id: true,
+                            order: true,
+                            action: true,
+                        },
                     },
                 },
-            },
-        });
+            }),
+            prisma.asyncTask.groupBy({
+                by: ["status"],
+                where,
+                _count: { status: true },
+            }),
+            prisma.asyncTask.count({ where }),
+        ]);
 
-        // Summary stats
         const stats = {
-            total: tasks.length,
-            pending: tasks.filter((t) => t.status === "PENDING").length,
-            running: tasks.filter((t) => t.status === "RUNNING").length,
-            succeeded: tasks.filter((t) => t.status === "SUCCEEDED").length,
-            failed: tasks.filter((t) => t.status === "FAILED").length,
+            total: totalCount,
+            pending: 0,
+            running: 0,
+            succeeded: 0,
+            failed: 0,
         };
+        for (const group of groupedStats) {
+            const count = group._count.status;
+            if (group.status === "PENDING") stats.pending = count;
+            if (group.status === "RUNNING") stats.running = count;
+            if (group.status === "SUCCEEDED") stats.succeeded = count;
+            if (group.status === "FAILED") stats.failed = count;
+        }
 
-        return successResponse({ tasks, stats });
+        return successResponse({
+            tasks: tasks as TaskWithPanel[],
+            stats,
+            page,
+            pageSize,
+            total: totalCount,
+        });
     } catch (error) {
         return handleApiError(error, "fetch tasks");
     }

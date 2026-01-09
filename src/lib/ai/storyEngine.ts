@@ -187,14 +187,24 @@ export async function parseStory(
       },
     });
 
-    console.log("[parseStory] Full response object:", JSON.stringify({
-      hasResponse: !!response,
-      hasCandidates: !!response.candidates,
-      candidatesLength: response.candidates?.length,
-      text: response.text,
-      usageMetadata: response.usageMetadata,
-      promptFeedback: response.promptFeedback,
-    }, null, 2));
+    const isDev = process.env.NODE_ENV !== "production";
+    if (isDev) {
+      console.log("[parseStory] Full response object:", JSON.stringify({
+        hasResponse: !!response,
+        hasCandidates: !!response.candidates,
+        candidatesLength: response.candidates?.length,
+        text: response.text,
+        usageMetadata: response.usageMetadata,
+        promptFeedback: response.promptFeedback,
+      }, null, 2));
+    } else {
+      console.log("[parseStory] Response summary:", {
+        hasResponse: !!response,
+        candidatesLength: response.candidates?.length,
+        usageMetadata: response.usageMetadata,
+        promptFeedback: response.promptFeedback,
+      });
+    }
 
     const text = response.text || "";
     if (!text.trim()) {
@@ -351,41 +361,43 @@ function normalizeParsedStory(
       }
 
       if (Array.isArray(scene.panels)) {
-        scene.panels = scene.panels
-          .map((panel) => {
-            if (!panel || typeof panel !== "object") {
-              return panel;
-            }
+        const normalizedPanels = [];
+        for (const panel of scene.panels) {
+          if (!panel || typeof panel !== "object") {
+            continue;
+          }
 
+          if (panel.dialogue) {
+            delete panel.narration;
+          } else if (options.narrationPreference === "none") {
+            delete panel.narration;
+          }
+
+          if (!panel.charactersOnScreen || panel.charactersOnScreen.length === 0) {
             if (panel.dialogue) {
-              delete panel.narration;
-            } else if (options.narrationPreference === "none") {
-              delete panel.narration;
-            }
-
-            if (!panel.charactersOnScreen || panel.charactersOnScreen.length === 0) {
-              if (panel.dialogue) {
-                const speakers = extractDialogueSpeakers(panel.dialogue);
-                if (speakers.length > 0) {
-                  panel.charactersOnScreen = speakers;
-                }
-              }
-              if (
-                (!panel.charactersOnScreen || panel.charactersOnScreen.length === 0) &&
-                characterNames.size === 1
-              ) {
-                panel.charactersOnScreen = Array.from(characterNames);
+              const speakers = extractDialogueSpeakers(panel.dialogue);
+              if (speakers.length > 0) {
+                panel.charactersOnScreen = speakers;
               }
             }
-
-            if (panel.narration) {
-              narrationCount += 1;
+            if (
+              (!panel.charactersOnScreen || panel.charactersOnScreen.length === 0) &&
+              characterNames.size === 1
+            ) {
+              panel.charactersOnScreen = Array.from(characterNames);
             }
-            panelCount += 1;
+          }
 
-            return panel;
-          })
-          .filter((panel) => panel && panel.action);
+          if (panel.narration) {
+            narrationCount += 1;
+          }
+          panelCount += 1;
+
+          if (panel.action) {
+            normalizedPanels.push(panel);
+          }
+        }
+        scene.panels = normalizedPanels;
       }
 
       return scene;

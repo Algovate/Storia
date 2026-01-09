@@ -23,8 +23,6 @@ import {
 } from "@/lib/audio/sfxCategories";
 import {
     getAllSFX,
-    getSfxByCategory,
-    searchSFX,
 } from "@/lib/audio/sfxLibrary";
 import { SFXPreviewPlayer } from "./SFXPreviewPlayer";
 
@@ -71,7 +69,6 @@ export function SFXBrowser({
     const [activeCategory, setActiveCategory] = useState<SFXCategory | 'all'>('all');
     const [searchQuery, setSearchQuery] = useState("");
     const [pendingSelection, setPendingSelection] = useState<EnhancedSoundEffect | null>(null);
-    const [playingSfxId, setPlayingSfxId] = useState<string | null>(null);
 
     const [availableSFX, setAvailableSFX] = useState<EnhancedSoundEffect[]>([]);
 
@@ -150,10 +147,6 @@ export function SFXBrowser({
         onCancel?.();
     }, [onCancel]);
 
-    const handlePlayStateChange = useCallback((sfxId: string, isPlaying: boolean) => {
-        setPlayingSfxId(isPlaying ? sfxId : null);
-    }, []);
-
     const currentSelection = pendingSelection?.id || selectedId;
 
     return (
@@ -214,7 +207,7 @@ export function SFXBrowser({
                                         className={cn(
                                             "group flex items-center gap-2 rounded-lg p-2 transition-colors",
                                             "hover:bg-accent/50 cursor-pointer",
-                                            currentSelection === sfx.id && "bg-accent ring-1 ring-primary"
+                                            currentSelection === sfx.id && "bg-accent ring-1 ring-1 ring-primary"
                                         )}
                                         onClick={() => handleSelect(sfx)}
                                     >
@@ -222,9 +215,6 @@ export function SFXBrowser({
                                         <SFXPreviewPlayer
                                             sfx={sfx}
                                             compact
-                                            onPlayStateChange={(playing) =>
-                                                handlePlayStateChange(sfx.id, playing)
-                                            }
                                         />
 
                                         {/* SFX info */}

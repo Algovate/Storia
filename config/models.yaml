@@ -425,11 +425,6 @@ aliases:
   seededit: doubao-seededit-3-0-i2i
   doubao-seededit: doubao-seededit-3-0-i2i
   doubao-seededit-3-0-i2i-250628: doubao-seededit-3-0-i2i
-
-  # Text model aliases
-  "models/gemini-3-pro-preview": gemini-3-pro
-
-  "gemini-1.5-pro": gemini-3-pro  # Alias for backward compatibility
   
   # Functional aliases (sync with ai.yaml)
   audio_director: gemini-3-pro

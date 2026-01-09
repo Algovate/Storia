@@ -3,7 +3,6 @@
 import { useState, useEffect } from "react";
 import { Button, Card, CardContent, Input } from "@/components/ui";
 import { Trash2, Loader2, Sparkles, Music, Save } from "lucide-react";
-import { cn } from "@/lib/utils";
 import { SoundEffectTrigger } from "@/types/episode";
 import { EnhancedSoundEffect } from "@/lib/audio/sfxCategories";
 import { SFXPreviewPlayer } from "./SFXPreviewPlayer";
@@ -21,16 +20,9 @@ interface SFXEffectCardProps {
     onGenerate: () => void;
 }
 
-const INTENSITY_COLORS: Record<string, string> = {
-    high: "bg-red-500",
-    medium: "bg-yellow-500",
-    low: "bg-green-500",
-};
-
 
 export function SFXEffectCard({
     effect,
-    index,
     videoDuration,
     sfxInfo,
     isGenerating,
