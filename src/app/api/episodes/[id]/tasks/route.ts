@@ -93,6 +93,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
                             action: true,
                         },
                     },
+                    metadata: true,
                 },
             }),
             prisma.asyncTask.groupBy({
