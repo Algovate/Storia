@@ -1,3 +1,5 @@
+"use client";
+
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { SoundDesignSpec, SpeechTrack, PanelData } from "@/types/episode";
 import { PanelKeyframe } from "@/types/keyframes";
@@ -21,25 +23,12 @@ interface UnifiedTimelineEditorProps {
     readOnly?: boolean;
 }
 
-const PIXELS_PER_SECOND = 40;
-const SFX_INTENSITY_COLORS: Record<string, string> = {
-    high: "bg-red-400",
-    medium: "bg-yellow-400",
-    low: "bg-green-400",
-};
-
-const getSfxIntensityLabel = (intensity?: string) => {
-    switch (intensity) {
-        case "high":
-            return "高";
-        case "medium":
-            return "中";
-        case "low":
-            return "低";
-        default:
-            return "未设";
-    }
-};
+import {
+    PIXELS_PER_SECOND
+} from "./timeline/constants";
+import { DraggableKeyframeMarker } from "./timeline/DraggableKeyframeMarker";
+import { DraggableSfxMarker } from "./timeline/DraggableSfxMarker";
+import { DraggableTrackBlock } from "./timeline/DraggableTrackBlock";
 
 export function UnifiedTimelineEditor({
     panel,
@@ -445,184 +434,4 @@ export function UnifiedTimelineEditor({
     );
 }
 
-// ------------------------------------------------------------------
-// Internal Components
-// ------------------------------------------------------------------
 
-interface DraggableBlockProps {
-    startTime: number;
-    duration?: number;
-    topOffset?: number;
-    onUpdate: (newTime: number) => void;
-    readOnly?: boolean;
-    children: React.ReactNode;
-    className?: string;
-    style?: React.CSSProperties;
-    title?: string;
-    onHover?: (isHovering: boolean) => void;
-}
-
-function DraggableBlock({ startTime, duration = 1, topOffset = 4, onUpdate, readOnly, children, className, style, title, onHover }: DraggableBlockProps) {
-    const [isDragging, setIsDragging] = useState(false);
-    const [dragOffset, setDragOffset] = useState(0);
-    const startXRef = useRef(0);
-    const startTimeRef = useRef(startTime);
-
-    const width = duration * PIXELS_PER_SECOND;
-    const left = startTime * PIXELS_PER_SECOND;
-
-    const handleMouseDown = useCallback((e: React.MouseEvent) => {
-        if (readOnly) return;
-        e.preventDefault();
-        e.stopPropagation();
-        setIsDragging(true);
-        startXRef.current = e.clientX;
-        startTimeRef.current = startTime;
-    }, [readOnly, startTime]);
-
-    useEffect(() => {
-        if (!isDragging) return;
-
-        const handleMouseMove = (e: MouseEvent) => {
-            const deltaX = e.clientX - startXRef.current;
-            setDragOffset(deltaX);
-        };
-
-        const handleMouseUp = (e: MouseEvent) => {
-            const deltaX = e.clientX - startXRef.current;
-            const deltaSeconds = deltaX / PIXELS_PER_SECOND;
-            const newStartTime = Math.max(0, startTimeRef.current + deltaSeconds);
-            onUpdate(newStartTime);
-            setIsDragging(false);
-            setDragOffset(0);
-        };
-
-        window.addEventListener('mousemove', handleMouseMove);
-        window.addEventListener('mouseup', handleMouseUp);
-
-        return () => {
-            window.removeEventListener('mousemove', handleMouseMove);
-            window.removeEventListener('mouseup', handleMouseUp);
-        };
-    }, [isDragging, onUpdate]);
-
-    return (
-        <div
-            className={cn(
-                "absolute flex items-center select-none transition-shadow z-10",
-                !readOnly && "cursor-grab active:cursor-grabbing",
-                isDragging && "z-50",
-                className
-            )}
-            style={{
-                left: left + dragOffset,
-                width,
-                top: topOffset,
-                ...style
-            }}
-            title={title}
-            onMouseDown={handleMouseDown}
-            onMouseEnter={() => onHover?.(true)}
-            onMouseLeave={() => onHover?.(false)}
-        >
-            {children}
-        </div>
-    );
-}
-
-// ------------------------------------------------------------------
-
-function DraggableTrackBlock({ track, topOffset = 4, onUpdateStartTime, readOnly }: { track: SpeechTrack, topOffset?: number, onUpdateStartTime: (id: string, time: number) => void, readOnly?: boolean }) {
-    return (
-        <DraggableBlock
-            startTime={track.startTime}
-            duration={track.duration || 1.0}
-            topOffset={topOffset}
-            onUpdate={(time) => onUpdateStartTime(track.id, time)}
-            readOnly={readOnly}
-            className={cn(
-                "h-6 rounded px-2 text-xs overflow-hidden border",
-                track.type === 'narration'
-                    ? "bg-orange-600/40 border-orange-500/50 text-orange-50 hover:bg-orange-600/50"
-                    : "bg-indigo-600/40 border-indigo-500/50 text-indigo-50 hover:bg-indigo-600/50",
-            )}
-            title={`${track.speakerName}: ${track.text}\n[${track.startTime?.toFixed(1)}s - ${((track.startTime || 0) + (track.duration || 0)).toFixed(1)}s]`}
-        >
-            <div className="truncate font-medium mr-1">{track.speakerName}:</div>
-            <div className="truncate opacity-70 flex-1">{track.text}</div>
-
-            {/* Status Indicator */}
-            {track.status === 'pending' && <div className="w-2 h-2 rounded-full bg-yellow-500 ml-1 flex-shrink-0" />}
-            {track.status === 'generating' && <div className="w-2 h-2 rounded-full bg-blue-500 animate-pulse ml-1 flex-shrink-0" />}
-            {track.status === 'success' && <div className="w-2 h-2 rounded-full bg-green-500 ml-1 flex-shrink-0" />}
-            {track.status === 'failed' && <div className="w-2 h-2 rounded-full bg-red-500 ml-1 flex-shrink-0" />}
-        </DraggableBlock>
-    )
-}
-
-function DraggableKeyframeMarker({ frame, onUpdateStartTime, onPreview, readOnly }: { frame: PanelKeyframe, onUpdateStartTime: (id: string, time: number) => void, onPreview?: (url: string | null) => void, readOnly?: boolean }) {
-
-    return (
-        <DraggableBlock
-            startTime={frame.timeSec || 0}
-            duration={0.5} // Visual width representing a moment
-            topOffset={12} // Centered in 56px height track
-            onUpdate={(time) => onUpdateStartTime(frame.id, time)}
-            readOnly={readOnly}
-            onHover={(hover) => onPreview?.(hover ? (frame.imageUrl || null) : null)}
-            className="flex flex-col items-center justify-center !overflow-visible w-auto" // Override width
-            style={{ width: 'auto' }} // Override inline width style
-        >
-            <div className="relative group">
-                {/* Current position marker */}
-                <div className="absolute -top-1 left-1/2 -translate-x-1/2 text-[10px] font-mono text-slate-400 opacity-0 group-hover:opacity-100 transition-opacity bg-slate-900 rounded px-1 -mt-4 whitespace-nowrap z-50 pointer-events-none">
-                    {frame.label ? `${frame.label} - ` : ''}{(frame.timeSec || 0).toFixed(1)}s
-                </div>
-
-                <div className={cn(
-                    "w-8 h-8 rounded-md border-2 overflow-hidden bg-slate-800 shadow-sm transition-transform hover:scale-110",
-                    frame.imageUrl ? "border-amber-500/50" : "border-slate-600 border-dashed"
-                )}>
-                    {frame.imageUrl ? (
-                        /* eslint-disable-next-line @next/next/no-img-element */
-                        <img src={frame.imageUrl} alt="" className="w-full h-full object-cover" />
-                    ) : (
-                        <div className="w-full h-full flex items-center justify-center text-slate-500 text-[10px]">
-                            空
-                        </div>
-                    )}
-                </div>
-                {/* Point marker on line */}
-                <div className="w-0.5 h-3 bg-amber-500/50 mx-auto mt-0.5 rounded-full" />
-            </div>
-        </DraggableBlock>
-    );
-}
-
-// Need 'any' for sfx because loose typing in SoundTrackSpec
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function DraggableSfxMarker({ sfx, index, onUpdateStartTime, readOnly }: { sfx: any, index: number, onUpdateStartTime: (idx: number, time: number) => void, readOnly?: boolean }) {
-    const intensityColor = SFX_INTENSITY_COLORS[sfx.intensity || ""] || "bg-slate-500";
-    const tooltip = [
-        `音效: ${sfx.type || "未命名"}`,
-        `触发: ${(sfx.triggerTime || 0).toFixed(1)}s`,
-        `强度: ${getSfxIntensityLabel(sfx.intensity)}`,
-        sfx.description ? `描述: ${sfx.description}` : ""
-    ].filter(Boolean).join(" · ");
-
-    return (
-        <DraggableBlock
-            startTime={sfx.triggerTime}
-            duration={1.0} // 1s visual width
-            topOffset={8}
-            onUpdate={(time) => onUpdateStartTime(index, time)}
-            readOnly={readOnly}
-            className="h-6 rounded-full px-2 flex items-center bg-teal-600/40 border border-teal-500/50 text-teal-50 hover:bg-teal-600/50 text-[10px]"
-            title={tooltip}
-        >
-            <span className={cn("w-2 h-2 rounded-full mr-1", intensityColor)} />
-            <Music className="w-3 h-3 mr-1 opacity-70" />
-            <span className="truncate max-w-[80px]">{sfx.type}</span>
-        </DraggableBlock>
-    )
-}

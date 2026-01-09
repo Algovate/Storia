@@ -58,6 +58,14 @@ export function SoundEffectEditor({
                 </span>
             </div>
 
+            {/* Effect List Header */}
+            <div className="flex items-center gap-2 px-3 text-xs text-muted-foreground">
+                <div className="flex-1">音效</div>
+                <div className="w-24 pl-1">时间</div>
+                <div className="w-20">强度</div>
+                <div className="w-8"></div>
+            </div>
+
             {/* Effect List */}
             <div className="space-y-2">
                 {soundEffects.map((effect, index) => (
