@@ -52,9 +52,15 @@ const updateEpisodeSchema = z.object({
     styleDetail: z.string().optional().nullable(),
     aspectRatio: z.string().optional(), // Aspect ratio for all panels (e.g., "16:9", "1:1", "9:16")
     videoModel: z.string().optional(), // Video generation model (e.g., "local-ffmpeg", "volcengine-v2")
-    imageGenModel: z.enum(["gemini", "doubao"]).optional(), // Image generation model
+    ttsModel: z.enum(["volcengine", "gemini"]).optional(), // TTS model
+    imageGenModel: z.enum([
+        "doubao",
+        "gemini",
+        "models/gemini-3-flash-preview",
+        "models/gemini-3-pro-image-preview"
+    ]).optional(), // Image generation model
     seriesId: z.string().cuid().optional().nullable(),
-    episodeNumber: z.number().int().min(1).optional(),
+    episodeNumber: z.number().int().min(1).optional().nullable(),
     globalNegativePrompt: z.string().optional(), // Negative prompt
     skipConsistencyCheck: z.boolean().optional(), // Episode-level quality check toggle
     autoExpandAction: z.boolean().optional(), // Auto-expand short action text before image generation
@@ -251,9 +257,6 @@ export async function PATCH(
 
         // Serialize narratorVoiceConfig and others to JSON string for storage
         const dataToUpdate: Record<string, unknown> = { ...validatedData };
-        if (validatedData.sandiaoMode !== undefined) {
-            return errorResponse("沙雕漫模式只能在创建时设置", 400);
-        }
 
         if (validatedData.narratorVoiceConfig !== undefined) {
             dataToUpdate.narratorVoiceConfig = validatedData.narratorVoiceConfig

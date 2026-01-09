@@ -150,6 +150,20 @@ export function useEpisodeSettings(episodeId: string) {
 
             const result = await res.json();
 
+            // The API now returns a task ID (async approach)
+            // Show a different message and refresh in background
+            if (result.taskId) {
+                toast.success("同步任务已启动，稍后将在后台完成");
+
+                // Refresh episode data after a brief delay to pick up changes
+                setTimeout(() => {
+                    refreshEpisode(true);
+                }, 2000);
+
+                return result;
+            }
+
+            // Legacy synchronous response (if API still supports it)
             // Refresh episode data
             const episodeRes = await fetch(`/api/episodes/${episodeId}`);
             if (episodeRes.ok) {
@@ -180,7 +194,7 @@ export function useEpisodeSettings(episodeId: string) {
                 setOriginalValues(values);
             }
 
-            const syncedCount = result.charactersCreated + result.charactersLinked;
+            const syncedCount = (result.charactersCreated || 0) + (result.charactersLinked || 0);
             const baselineCount = result.baselinesSynced?.length || 0;
             toast.success(`同步完成：${syncedCount} 个角色，${baselineCount} 项设置`);
 
@@ -192,7 +206,7 @@ export function useEpisodeSettings(episodeId: string) {
         } finally {
             setIsSyncing(false);
         }
-    }, [episode?.seriesId, episodeId, toast]);
+    }, [episode?.seriesId, episodeId, toast, refreshEpisode]);
 
     // Link/unlink series
     const updateSeriesLink = useCallback(async (seriesId: string | null, episodeNumber?: number) => {
