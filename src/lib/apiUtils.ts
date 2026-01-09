@@ -43,6 +43,7 @@ export function noContentResponse() {
 export function handleApiError(error: unknown, context: string): NextResponse {
     // Handle Zod validation errors
     if (error instanceof z.ZodError) {
+        console.error("Validation failed:", JSON.stringify(error.errors, null, 2));
         return NextResponse.json(
             { error: "Validation failed", details: error.errors },
             { status: 400 }

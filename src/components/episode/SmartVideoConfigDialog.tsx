@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { Button, Card, CardContent } from "@/components/ui";
 import { CheckCircle2, XCircle, Loader2, Wand2, Filter } from "lucide-react";
 import type { Panel } from "@/types/episode";
@@ -19,7 +20,7 @@ interface SmartVideoConfigDialogProps {
     onClose: () => void;
     panels: Panel[];
     configs: VideoDirectorConfig[];
-    onApply: (selectedPanelIds: Set<string>, options?: { bgm: boolean; sfx: boolean }) => Promise<void>;
+    onApply: (selectedPanelIds: Set<string>, options?: { bgm: boolean; sfx: boolean; speech: boolean }) => Promise<void>;
     isApplying?: boolean;
     targetDuration?: number | null;
     episodeId?: string;
@@ -59,6 +60,11 @@ export function SmartVideoConfigDialog({
         audioDirectorPlan,
         episodeId,
     });
+
+    // Checkbox state for auto-generation options
+    const [autoGenSpeech, setAutoGenSpeech] = useState(true);
+    const [autoGenBgm, setAutoGenBgm] = useState(true);
+    const [autoGenSfx, setAutoGenSfx] = useState(true);
 
     if (!isOpen) return null;
 
@@ -177,13 +183,24 @@ export function SmartVideoConfigDialog({
                     {/* Footer */}
                     <div className="flex items-center justify-between pt-4 border-t mt-4">
                         <div className="flex items-center gap-4">
+                            {/* Checkbox for Auto-Generate Speech */}
+                            <label className="flex items-center gap-2 text-sm text-muted-foreground cursor-pointer hover:text-foreground">
+                                <input
+                                    type="checkbox"
+                                    className="rounded border-gray-300 text-primary focus:ring-primary"
+                                    checked={autoGenSpeech}
+                                    onChange={(e) => setAutoGenSpeech(e.target.checked)}
+                                />
+                                <span>自动生成配音</span>
+                            </label>
+
                             {/* Checkbox for Auto-Generate BGM */}
                             <label className="flex items-center gap-2 text-sm text-muted-foreground cursor-pointer hover:text-foreground">
                                 <input
                                     type="checkbox"
                                     className="rounded border-gray-300 text-primary focus:ring-primary"
-                                    id="auto-gen-bgm"
-                                    defaultChecked={true}
+                                    checked={autoGenBgm}
+                                    onChange={(e) => setAutoGenBgm(e.target.checked)}
                                 />
                                 <span>自动生成配乐</span>
                             </label>
@@ -193,8 +210,8 @@ export function SmartVideoConfigDialog({
                                 <input
                                     type="checkbox"
                                     className="rounded border-gray-300 text-primary focus:ring-primary"
-                                    id="auto-gen-sfx"
-                                    defaultChecked={true}
+                                    checked={autoGenSfx}
+                                    onChange={(e) => setAutoGenSfx(e.target.checked)}
                                 />
                                 <span>自动生成音效</span>
                             </label>
@@ -205,9 +222,11 @@ export function SmartVideoConfigDialog({
                             </Button>
                             <Button
                                 onClick={() => {
-                                    const bgm = (document.getElementById('auto-gen-bgm') as HTMLInputElement)?.checked;
-                                    const sfx = (document.getElementById('auto-gen-sfx') as HTMLInputElement)?.checked;
-                                    onApply(selectedPanelIds, { bgm, sfx });
+                                    onApply(selectedPanelIds, {
+                                        bgm: autoGenBgm,
+                                        sfx: autoGenSfx,
+                                        speech: autoGenSpeech
+                                    });
                                 }}
                                 disabled={isApplying || selectedPanelIds.size === 0}
                             >
@@ -227,6 +246,6 @@ export function SmartVideoConfigDialog({
                     </div>
                 </CardContent>
             </Card>
-        </div>
+        </div >
     );
 }

@@ -3,6 +3,7 @@ import type { Panel, Episode } from "@/types/episode";
 import type { TaskUpdatePayload } from "@/types/socket";
 import { isSpeakableText } from "@/lib/tts/utils";
 import { useAsyncTaskWaiter } from "@/hooks/useAsyncTaskWaiter";
+import { resolvePanelAudioUrl } from "@/lib/panels/audioUtils";
 
 interface VideoConfig {
     duration: number;
@@ -373,9 +374,11 @@ export function useBatchOperations({
                 }
                 break;
             case 'audio':
-                const audioCandidates = scope.filter(p => p.imageUrl && isSpeakableText(p.dialogue || p.narration));
+                // Check for speakable text (imageUrl is NOT required for TTS)
+                const audioCandidates = scope.filter(p => isSpeakableText(p.dialogue || p.narration));
                 if (mode === 'fill') {
-                    targetPanels = audioCandidates.filter(p => !p.audioUrl);
+                    // Use resolvePanelAudioUrl to check if valid audio track exists in soundDesignSpec
+                    targetPanels = audioCandidates.filter(p => !resolvePanelAudioUrl(p));
                 } else {
                     targetPanels = audioCandidates;
                 }
@@ -502,5 +505,6 @@ export function useBatchOperations({
             }
         },
         handleTaskUpdate, // For WebSocket integration
+        generateSpeech: generateAudio,
     };
 }

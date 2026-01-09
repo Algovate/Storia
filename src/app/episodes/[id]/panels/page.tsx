@@ -154,6 +154,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
         handleBatchGenerate,
         generateBgmAndSfx,
         handleTaskUpdate: onBatchTaskUpdate, // For WebSocket-based task completion
+        generateSpeech,
     } = useBatchOperations({
         episodeId: episodeId,
         episode: episode,
@@ -780,8 +781,32 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                         targetDuration={episode?.targetDuration ?? null}
                         onApply={async (selectedIds, options) => {
                             await handleApplyVideoConfigs(selectedIds);
+
+                            const targetPanels = panels.filter(p => selectedIds.has(p.id));
+
+                            // Queue BGM/SFX generation
                             if (options && (options.bgm || options.sfx)) {
                                 await generateBgmAndSfx(selectedIds, options);
+                            }
+
+                            // Queue Speech generation
+                            if (options && options.speech) {
+                                // Filter for panels that have speakable text (dialogue or narration)
+                                // We need to import isSpeakableText or implement a simple check here.
+                                // Since we don't have isSpeakableText imported in this file and it's a util, 
+                                // we can filter by checking if dialogue or narration exists and is not empty.
+                                // However, useBatchOperations's generateSpeech (generateAudio) already does speakable check if called via handleBatchGenerate.
+                                // But here we call it directly. The generateAudio function in useBatchOperations sends to API. 
+                                // The API might not filter silent panels if we force them?
+                                // Actually, earlier I saw handleBatchGenerate does the filtering. generateAudio just sends the list.
+                                // So we SHOULD filter here to be safe and consistent.
+
+                                const speakablePanels = targetPanels.filter(p => (p.dialogue && p.dialogue.trim()) || (p.narration && p.narration.trim()));
+
+                                if (speakablePanels.length > 0) {
+                                    // Defaulting to 'fill' mode to avoid overwriting existing work unless forced elsewhere
+                                    await generateSpeech(speakablePanels, "fill");
+                                }
                             }
                         }}
                         isApplying={isApplyingVideoConfigs || isBatchOperating}

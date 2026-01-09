@@ -197,7 +197,9 @@ export function serializePanelForSave(panel: any) {
         cameraAngle: panel.cameraAngle,
         fxConfig: panel.fxConfig,
         dialogue: panel.dialogue,
-        soundDesignSpec: panel.soundDesignSpec,
+        soundDesignSpec: typeof panel.soundDesignSpec === 'object' && panel.soundDesignSpec !== null
+            ? JSON.stringify(panel.soundDesignSpec)
+            : panel.soundDesignSpec,
         // Video config
         videoDuration: panel.videoDuration,
         targetVideoDuration: panel.targetVideoDuration,

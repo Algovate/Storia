@@ -62,7 +62,18 @@ const updatePanelSchema = z.object({
         z.string().optional().nullable()
     ),
     // Sound Design
-    soundDesignSpec: z.string().optional().nullable(),
+    soundDesignSpec: z.preprocess(
+        (val) => {
+            if (val === null || val === undefined) return null;
+            if (typeof val === "string") return val;
+            try {
+                return JSON.stringify(val);
+            } catch {
+                return null;
+            }
+        },
+        z.string().optional().nullable()
+    ),
     // Advanced Video Parameters
     motionPrompt: z.string().optional().nullable(),
     negativePrompt: z.string().optional().nullable(),
@@ -130,6 +141,7 @@ export async function PATCH(
         const body = await request.json();
 
         const validatedData = updatePanelSchema.parse(body);
+
 
         const result = await prisma.panel.updateMany({
             where: { id: panelId, episodeId },
