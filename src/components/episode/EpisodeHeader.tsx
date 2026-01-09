@@ -49,7 +49,7 @@ export function EpisodeHeader({ episodeId, episodeName, seriesId, seriesName, cl
         if (!activeTab) {
             return;
         }
-        document.title = `${activeTab.label} - Storia`;
+        document.title = `${activeTab.label} - 好剧工坊`;
     }, [pathname, tabs]);
 
     const leftContent = (

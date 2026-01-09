@@ -29,11 +29,11 @@ export function Branding({ variant = "full", className, href = "/" }: BrandingPr
             {!isIcon && (
                 <div className="flex flex-col">
                     <span className={cn("font-bold", isFull ? "text-xl tracking-tight hidden sm:inline" : "text-sm hidden sm:block")}>
-                        Storia
+                        好剧工坊
                     </span>
                     {isFull && (
                         <span className="text-[10px] text-muted-foreground font-medium hidden sm:inline leading-none">
-                            让想象可见
+                            让好故事动起来
                         </span>
                     )}
                 </div>

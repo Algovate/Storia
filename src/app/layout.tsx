@@ -20,9 +20,9 @@ const notoSerifSC = Noto_Serif_SC({
 });
 
 export const metadata: Metadata = {
-    title: "Storia - 让想象可见",
-    description: "打造角色一致、画面精美的分镜故事",
-    keywords: ["storyboard", "comic", "manga", "AI", "generation", "storytelling", "分镜", "创作"],
+    title: "好剧工坊 - 让好故事动起来",
+    description: "面向创作者的智能系列内容生产系统。理解故事、协助创作、支持系列化生产，让系统分担复杂，让创作者专注创作。",
+    keywords: ["好剧工坊", "故事创作", "系列内容", "AI创作", "智能系统", "内容生产", "storyboard", "comic", "manga", "AI", "generation", "storytelling", "分镜", "创作"],
 };
 
 export default function RootLayout({
