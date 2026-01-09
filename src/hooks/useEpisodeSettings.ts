@@ -226,16 +226,8 @@ export function useEpisodeSettings(episodeId: string) {
             const updated = await res.json();
             setEpisode(updated);
 
-            // If linking to a series, we should immediately check if we need to sync locks
             if (seriesId) {
-                // We re-fetch series list just in case, but usually it's static in this view
-                const series = seriesList.find(s => s.id === seriesId);
-                if (series?.productionLocks) {
-                    // Ideally we sync series to force locks
-                    await syncSeries(seriesId);
-                } else {
-                    toast.success("已关联系列");
-                }
+                toast.success("已关联系列");
             } else {
                 toast.success("已取消关联");
             }
@@ -244,7 +236,7 @@ export function useEpisodeSettings(episodeId: string) {
         } finally {
             setIsSaving(false);
         }
-    }, [episode?.episodeNumber, episodeId, toast, syncSeries, seriesList]);
+    }, [episode?.episodeNumber, episodeId, toast]);
 
     // Save settings
     const save = useCallback(async () => {

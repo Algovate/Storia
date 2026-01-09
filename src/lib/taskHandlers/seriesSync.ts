@@ -227,6 +227,21 @@ export async function handleSeriesSyncTask(task: AsyncTask) {
                                 background: existing.background ?? sc.background ?? undefined,
                             },
                         });
+
+                        // Copy series character's reference image if episode character has none
+                        if (sc.imageUrl && existing.referenceImages.length === 0) {
+                            await tx.referenceImage.create({
+                                data: {
+                                    characterId: existing.id,
+                                    imageUrl: sc.imageUrl,
+                                    thumbnailUrl: sc.thumbnailUrl || undefined,
+                                    imageData: sc.imageData || undefined,
+                                    isConfirmed: sc.isConfirmed,
+                                    imageType: "sheet",
+                                },
+                            });
+                        }
+
                         linkedNames.push(sc.name);
                     }
                     processedCharacters++;

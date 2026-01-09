@@ -6,6 +6,7 @@ import { Button } from "@/components/ui";
 import { BatchProductionConsole } from "./BatchProductionConsole";
 import { ConsistencyReportPanel } from "./ConsistencyReportPanel";
 import { CollectionExportPanel } from "./CollectionExportPanel";
+import { BatchSeriesLinkPanel } from "./BatchSeriesLinkPanel";
 
 interface ProductionDashboardProps {
     seriesId: string;
@@ -145,12 +146,20 @@ export function ProductionDashboard({ seriesId }: ProductionDashboardProps) {
                         <h3 className="font-semibold text-lg">生产流水线</h3>
                     </div>
 
-                    {/* Batch Production */}
-                    <BatchProductionConsole
+                    {/* Batch Series Link - New Section */}
+                    <BatchSeriesLinkPanel
                         seriesId={seriesId}
-                        episodes={consoleEpisodes}
-                        onComplete={handleProductionComplete}
+                        onComplete={fetchEpisodes}
                     />
+
+                    {/* Batch Production */}
+                    <div className="pt-6 border-t">
+                        <BatchProductionConsole
+                            seriesId={seriesId}
+                            episodes={consoleEpisodes}
+                            onComplete={handleProductionComplete}
+                        />
+                    </div>
 
 
                     {/* Collection Export - Always show */}

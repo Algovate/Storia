@@ -108,10 +108,16 @@ export function AssetCompareDialog({
                 if (assetType === "character") {
                     const char = episode.characters?.find((c: any) => c.id === assetId);
                     if (char) {
+                        // Select display image: Priority to confirmed portrait > sheet > first available
+                        const displayImage =
+                            char.referenceImages?.find((img: any) => img.isConfirmed && img.imageType === "portrait") ||
+                            char.referenceImages?.find((img: any) => img.isConfirmed && img.imageType === "sheet") ||
+                            char.referenceImages?.[0];
+
                         setEpisodeAsset({
                             ...char,
-                            imageUrl: char.referenceImage?.imageUrl || char.imageUrl,
-                            thumbnailUrl: char.referenceImage?.thumbnailUrl || char.thumbnailUrl
+                            imageUrl: displayImage?.imageUrl || char.imageUrl,
+                            thumbnailUrl: displayImage?.thumbnailUrl || char.thumbnailUrl
                         });
                     }
                 } else {
