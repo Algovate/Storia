@@ -60,7 +60,7 @@ function toPanelInput(panel: Panel, model: string, episodeConfig?: { enableModel
         cameraType: panel.cameraType || "",
         cameraMotion: panel.cameraMotion || "",
         imageUrl: panel.imageUrl || "",
-        videoDuration: panel.targetVideoDuration || panel.videoDuration || 4,
+        videoDuration: panel.targetVideoDuration || 5,
         videoModel: model,
         enableModelAudio,
         visualEnrichment: (panel as ExtendedPanel).visualEnrichment ? JSON.parse((panel as ExtendedPanel).visualEnrichment!) : null,
@@ -361,14 +361,14 @@ export async function handleQueuedVideoTask(task: {
                     status: AsyncTaskStatus.RUNNING,
                     externalId: genResult.taskId,
                     model: selectedModel,
-                        metadata: JSON.stringify({
-                            batchId,
-                            chain: chainMetadata,
-                            total: batchTotal,
-                            createdAt: generationStartTime, // Track when task was created for timeout
-                        }),
-                    },
-                });
+                    metadata: JSON.stringify({
+                        batchId,
+                        chain: chainMetadata,
+                        total: batchTotal,
+                        createdAt: generationStartTime, // Track when task was created for timeout
+                    }),
+                },
+            });
         } else {
             await prisma.asyncTask.update({
                 where: { id: task.id },

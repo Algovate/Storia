@@ -100,7 +100,7 @@ export function useVideoConfig({
             }
 
             configs.set(p.id, {
-                duration: p.targetVideoDuration ?? p.videoDuration ?? 5,
+                duration: p.targetVideoDuration ?? 5,
                 cameraMotion: p.cameraMotion || "static",
                 transitionType: p.transitionType || "cut",
                 bgmMood,
@@ -195,7 +195,7 @@ export function useVideoConfig({
         setVideoConfigs((prev) => {
             const newConfigs = new Map(prev);
             const current = newConfigs.get(selectedPanel.id) || {
-                duration: selectedPanel.targetVideoDuration ?? selectedPanel.videoDuration ?? 5,
+                duration: selectedPanel.targetVideoDuration ?? 5,
                 cameraMotion: selectedPanel.cameraMotion || "static",
                 transitionType: selectedPanel.transitionType || "cut",
                 bgmMood: getBgmMoodFromPanel(selectedPanel) || "calm",
@@ -274,7 +274,7 @@ export function useVideoConfig({
             setVideoConfigs((prev) => {
                 const newConfigs = new Map(prev);
                 const current = newConfigs.get(selectedPanel.id) || {
-                    duration: selectedPanel.targetVideoDuration ?? selectedPanel.videoDuration ?? 5,
+                    duration: selectedPanel.targetVideoDuration ?? 5,
                     cameraMotion: selectedPanel.cameraMotion || "static",
                     transitionType: selectedPanel.transitionType || "cut",
                     bgmMood: getBgmMoodFromPanel(selectedPanel) || "calm",
@@ -336,7 +336,7 @@ export function useVideoConfig({
         setVideoConfigs((prev) => {
             const newConfigs = new Map(prev);
             const current = newConfigs.get(selectedPanel.id) || {
-                duration: selectedPanel.targetVideoDuration ?? selectedPanel.videoDuration ?? 5,
+                duration: selectedPanel.targetVideoDuration ?? 5,
                 cameraMotion: selectedPanel.cameraMotion || "static",
                 transitionType: selectedPanel.transitionType || "cut",
                 bgmMood: getBgmMoodFromPanel(selectedPanel) || "calm",
