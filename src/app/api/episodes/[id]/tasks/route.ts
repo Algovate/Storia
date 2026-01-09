@@ -76,6 +76,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
                 take: pageSize,
                 select: {
                     id: true,
+                    episodeId: true,
                     status: true,
                     type: true,
                     panelId: true,
