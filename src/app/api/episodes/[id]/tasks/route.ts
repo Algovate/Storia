@@ -97,6 +97,11 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
                 by: ["status"],
                 where,
                 _count: { status: true },
+                orderBy: {
+                    _count: {
+                        status: 'desc'
+                    }
+                }
             }),
             prisma.asyncTask.count({ where }),
         ]);
@@ -109,7 +114,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
             failed: 0,
         };
         for (const group of groupedStats) {
-            const count = group._count.status;
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            const count = (group._count as any)?.status ?? 0;
             if (group.status === "PENDING") stats.pending = count;
             if (group.status === "RUNNING") stats.running = count;
             if (group.status === "SUCCEEDED") stats.succeeded = count;

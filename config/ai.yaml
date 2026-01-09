@@ -11,7 +11,7 @@
 # - 文本/图像模型: 使用 "models/" 前缀 (例: models/gemini-3-pro-preview)
 # - TTS 模型: 不使用前缀 (例: gemini-2.5-pro-preview-tts)
 defaults:
-  text: gemini-3-flash
+  text: models/gemini-3-flash-preview
   image: doubao
   high_fidelity_image: doubao
   tts: doubao-tts
@@ -23,19 +23,19 @@ defaults:
 models:
   # 故事解析 - 将自然语言故事解析为场景和分镜
 
-  story_parse: gemini-3-flash
+  story_parse: models/gemini-3-flash-preview
 
   # 故事生成 - 根据用户想法生成完整故事
 
-  story_generation: gemini-3-flash
+  story_generation: models/gemini-3-flash-preview
 
   # 故事优化 - 优化和改进现有故事文本
 
-  story_improvement: gemini-3-flash
+  story_improvement: models/gemini-3-flash-preview
 
   # 动作分析 - 分析动作语义（类别、阶段、强度、镜头、特效等）
 
-  action_analysis: gemini-3-pro
+  action_analysis: models/gemini-3-pro-preview
 
   # 图像生成 - 生成角色参考图、场景图和分镜图像
 
@@ -46,25 +46,25 @@ models:
 
   # 相似度检查 - 检查生成图像与参考图像的一致性
 
-  similarity_check: gemini-3-flash
+  similarity_check: models/gemini-3-flash-preview
 
   # 漫画模式检测 - 自动检测故事类型
 
-  comic_mode_detection: gemini-3-flash
+  comic_mode_detection: models/gemini-3-flash-preview
 
   # 视频感知 - 视觉与语音参数分析（快模型）
 
-  video_perception: gemini-3-flash
+  video_perception: models/gemini-3-flash-preview
 
   # 视频导演 - 运镜与蒙太奇规划（强模型）
 
-  video_director: gemini-3-pro
-  audio_director: gemini-3-pro
+  video_director: models/gemini-3-pro-preview
+  audio_director: models/gemini-3-pro-preview
 
   # 视频 Prompt 生成 - 为 Sora 等视频模型优化动态描述
   # 将中文场景描述转换为英文动态 prompt
 
-  video_prompt_generation: gemini-3-flash
+  video_prompt_generation: models/gemini-3-flash-preview
 
   # TTS 语音合成
   # 注意：TTS 模型不使用 "models/" 前缀

@@ -427,6 +427,7 @@ aliases:
   doubao-seededit-3-0-i2i-250628: doubao-seededit-3-0-i2i
   
   # Functional aliases (sync with ai.yaml)
+  "models/gemini-3-pro-preview": gemini-3-pro
   audio_director: gemini-3-pro
   video_director: gemini-3-pro
   action_analysis: gemini-3-pro
