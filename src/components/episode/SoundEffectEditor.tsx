@@ -2,7 +2,6 @@
 
 import { Button, Card, CardContent, Input } from "@/components/ui";
 import { Plus, Music } from "lucide-react";
-import { cn } from "@/lib/utils";
 import { SoundEffectTrigger } from "@/types/episode";
 import { useSoundEffectEditor } from "@/hooks/useSoundEffectEditor";
 import { SFXBrowser } from "./sound/SFXBrowser";
@@ -15,12 +14,6 @@ interface SoundEffectEditorProps {
     panelId?: string;
     episodeId?: string;
 }
-
-const INTENSITY_COLORS: Record<string, string> = {
-    high: "bg-red-500",
-    medium: "bg-yellow-500",
-    low: "bg-green-500",
-};
 
 export function SoundEffectEditor({
     soundEffects,
@@ -64,30 +57,6 @@ export function SoundEffectEditor({
                     视频时长: {formatTime(videoDuration)}
                 </span>
             </div>
-
-            {/* Timeline */}
-            {videoDuration > 0 && (
-                <div className="relative h-16 bg-muted/30 rounded-lg overflow-hidden">
-                    {soundEffects.map((effect, index) => {
-                        const leftPercent = (effect.triggerTime / videoDuration) * 100;
-                        return (
-                            <div
-                                key={index}
-                                className="absolute top-0 bottom-0 w-1 bg-primary cursor-pointer hover:w-2 transition-all"
-                                style={{ left: `${leftPercent}%` }}
-                                onClick={() => openBrowser(index)}
-                            >
-                                <div className="absolute -top-1 left-1/2 -translate-x-1/2">
-                                    <div className={cn(
-                                        "w-2 h-2 rounded-full",
-                                        INTENSITY_COLORS[effect.intensity || ""] || "bg-gray-500"
-                                    )} />
-                                </div>
-                            </div>
-                        );
-                    })}
-                </div>
-            )}
 
             {/* Effect List */}
             <div className="space-y-2">

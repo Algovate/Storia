@@ -22,6 +22,24 @@ interface UnifiedTimelineEditorProps {
 }
 
 const PIXELS_PER_SECOND = 40;
+const SFX_INTENSITY_COLORS: Record<string, string> = {
+    high: "bg-red-400",
+    medium: "bg-yellow-400",
+    low: "bg-green-400",
+};
+
+const getSfxIntensityLabel = (intensity?: string) => {
+    switch (intensity) {
+        case "high":
+            return "高";
+        case "medium":
+            return "中";
+        case "low":
+            return "低";
+        default:
+            return "未设";
+    }
+};
 
 export function UnifiedTimelineEditor({
     panel,
@@ -584,6 +602,14 @@ function DraggableKeyframeMarker({ frame, onUpdateStartTime, onPreview, readOnly
 // Need 'any' for sfx because loose typing in SoundTrackSpec
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function DraggableSfxMarker({ sfx, index, onUpdateStartTime, readOnly }: { sfx: any, index: number, onUpdateStartTime: (idx: number, time: number) => void, readOnly?: boolean }) {
+    const intensityColor = SFX_INTENSITY_COLORS[sfx.intensity || ""] || "bg-slate-500";
+    const tooltip = [
+        `音效: ${sfx.type || "未命名"}`,
+        `触发: ${(sfx.triggerTime || 0).toFixed(1)}s`,
+        `强度: ${getSfxIntensityLabel(sfx.intensity)}`,
+        sfx.description ? `描述: ${sfx.description}` : ""
+    ].filter(Boolean).join(" · ");
+
     return (
         <DraggableBlock
             startTime={sfx.triggerTime}
@@ -592,8 +618,9 @@ function DraggableSfxMarker({ sfx, index, onUpdateStartTime, readOnly }: { sfx: 
             onUpdate={(time) => onUpdateStartTime(index, time)}
             readOnly={readOnly}
             className="h-6 rounded-full px-2 flex items-center bg-teal-600/40 border border-teal-500/50 text-teal-50 hover:bg-teal-600/50 text-[10px]"
-            title={`SFX: ${sfx.type} (${sfx.description || 'No desc'})`}
+            title={tooltip}
         >
+            <span className={cn("w-2 h-2 rounded-full mr-1", intensityColor)} />
             <Music className="w-3 h-3 mr-1 opacity-70" />
             <span className="truncate max-w-[80px]">{sfx.type}</span>
         </DraggableBlock>
