@@ -1,3 +1,9 @@
+// Evidence reference structure for traceability
+export interface EvidenceRef {
+    id: string;      // Evidence ID (e.g., "E1", "E2")
+    content: string; // Actual text excerpt from the original story
+}
+
 export interface ParsedCharacter {
     name: string;
     description: string;
@@ -14,7 +20,7 @@ export interface ParsedCharacter {
 
 export interface ParsedPanel {
     action: string;
-    evidenceRefs?: string | string[];
+    evidenceRefs?: string | string[] | EvidenceRef[]; // Support legacy and new structured format
     shotReason?: string;
     emotion?: string;
     cameraType?: string;
@@ -34,7 +40,7 @@ export interface ParsedScene {
     setting?: string;
     seriesLocationName?: string; // Optional: map to a SeriesLocation by name
     seriesLocationRef?: string; // AI-assigned reference to SeriesLocation for binding
-    evidenceRefs?: string | string[];
+    evidenceRefs?: string | string[] | EvidenceRef[]; // Support legacy and new structured format
     evidenceNote?: string;
     sceneReason?: string;
     panels: ParsedPanel[];

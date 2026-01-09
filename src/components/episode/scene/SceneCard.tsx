@@ -67,6 +67,45 @@ export interface SceneCardProps {
 // Helper Functions
 // ============================================================================
 
+interface EvidenceRef {
+    id: string;
+    content: string;
+}
+
+function parseEvidenceRefs(raw?: string | null): EvidenceRef[] {
+    if (!raw) return [];
+    try {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+            // New format: object array with id and content
+            if (parsed.length > 0 && typeof parsed[0] === 'object' && 'id' in parsed[0] && 'content' in parsed[0]) {
+                return parsed;
+            }
+            // Legacy format: string array - convert to structured format
+            return parsed.map((item, idx) => {
+                const str = String(item).trim();
+                if (!str) return null;
+                const match = str.match(/^(E\d+):\s*(.+)$/);
+                return match
+                    ? { id: match[1], content: match[2].trim() }
+                    : { id: `E${idx + 1}`, content: str };
+            }).filter((ref): ref is EvidenceRef => ref !== null);
+        }
+    } catch {
+        return raw.split(/[\n]/)
+            .map((line, idx) => {
+                const trimmed = line.trim();
+                if (!trimmed) return null;
+                const match = trimmed.match(/^(E\d+):\s*(.+)$/);
+                return match
+                    ? { id: match[1], content: match[2].trim() }
+                    : { id: `E${idx + 1}`, content: trimmed };
+            })
+            .filter((ref): ref is EvidenceRef => ref !== null);
+    }
+    return [];
+}
+
 export function parseStringArray(raw?: string | null): string[] {
     if (!raw) return [];
     try {
@@ -121,7 +160,7 @@ export function SceneCard({
     const refConfirmed = scene.referenceImage?.isConfirmed;
     const panelCount = scene.panels?.length || 0;
     const generatedPanels = scene.panels?.filter(p => p.imageUrl).length || 0;
-    const evidenceTags = parseStringArray(scene.evidenceRefs);
+    const evidenceRefs = parseEvidenceRefs(scene.evidenceRefs);
 
     return (
         <div
@@ -299,9 +338,21 @@ export function SceneCard({
                             <div>
                                 <label className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">来源证据</label>
                                 <Textarea
-                                    value={parseStringArray(scene.evidenceRefs).join("\n")}
-                                    onChange={(e) => onChange("evidenceRefs", serializeStringArray(e.target.value))}
-                                    placeholder="每行一条证据，例如：E12：原文片段..."
+                                    value={parseEvidenceRefs(scene.evidenceRefs).map(ref => `${ref.id}: ${ref.content}`).join("\n")}
+                                    onChange={(e) => {
+                                        const items = e.target.value.split("\n")
+                                            .map((line, idx) => {
+                                                const trimmed = line.trim();
+                                                if (!trimmed) return null;
+                                                const match = trimmed.match(/^(E\d+):\s*(.+)$/);
+                                                return match
+                                                    ? { id: match[1], content: match[2].trim() }
+                                                    : { id: `E${idx + 1}`, content: trimmed };
+                                            })
+                                            .filter(Boolean);
+                                        onChange("evidenceRefs", items.length ? JSON.stringify(items) : null);
+                                    }}
+                                    placeholder="格式：E1: 实际原文内容...（每行一条，自动解析编号）"
                                     className="min-h-[70px] text-sm mt-1 resize-none"
                                 />
                             </div>
@@ -363,17 +414,17 @@ export function SceneCard({
                                 )}
                             </div>
 
-                            {(scene.evidenceNote || evidenceTags.length > 0 || scene.sceneReason) && (
+                            {(scene.evidenceNote || evidenceRefs.length > 0 || scene.sceneReason) && (
                                 <div className="rounded-lg border border-border/60 bg-background/70 p-3 space-y-2">
                                     <div className="flex items-center justify-between text-[10px] font-medium text-muted-foreground uppercase tracking-wider">
                                         <span>来源与理由</span>
                                         <span className="text-[9px] text-muted-foreground/70">Traceability</span>
                                     </div>
-                                    {evidenceTags.length > 0 && (
+                                    {evidenceRefs.length > 0 && (
                                         <div className="flex flex-wrap gap-1">
-                                            {evidenceTags.map((tag, idx) => (
-                                                <span key={`${tag}-${idx}`} className="text-[10px] px-1.5 py-0.5 rounded-full border border-border/60 bg-muted/40 text-muted-foreground">
-                                                    {tag}
+                                            {evidenceRefs.map((ref, idx) => (
+                                                <span key={`${ref.id}-${idx}`} className="text-[10px] px-1.5 py-0.5 rounded-full border border-border/60 bg-muted/40 text-muted-foreground">
+                                                    {ref.id}: {ref.content}
                                                 </span>
                                             ))}
                                         </div>
@@ -396,7 +447,7 @@ export function SceneCard({
                                     <div className="grid gap-2">
                                         {scene.panels?.map((panel, panelIdx) => {
                                             const cameraLabel = getCameraLabel(panel.cameraType);
-                                            const panelEvidence = parseStringArray(panel.evidenceRefs);
+                                            const panelEvidenceRefs = parseEvidenceRefs(panel.evidenceRefs);
                                             return (
                                                 <div
                                                     key={panel.id}
@@ -449,13 +500,13 @@ export function SceneCard({
                                                             {panel.dialogue || panel.narration}
                                                         </p>
                                                     )}
-                                                    {(panel.shotReason || panelEvidence.length > 0) && (
+                                                    {(panel.shotReason || panelEvidenceRefs.length > 0) && (
                                                         <div className="text-[10px] text-muted-foreground space-y-1">
-                                                            {panelEvidence.length > 0 && (
+                                                            {panelEvidenceRefs.length > 0 && (
                                                                 <div className="flex flex-wrap gap-1">
-                                                                    {panelEvidence.map((tag, tagIdx) => (
+                                                                    {panelEvidenceRefs.map((ref, tagIdx) => (
                                                                         <span key={`${panel.id}-e-${tagIdx}`} className="px-1.5 py-0.5 rounded-full border border-border/60 bg-muted/40">
-                                                                            {tag}
+                                                                            {ref.id}: {ref.content}
                                                                         </span>
                                                                     ))}
                                                                 </div>

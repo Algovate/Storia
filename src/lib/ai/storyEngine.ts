@@ -138,15 +138,29 @@ export async function parseStory(
         "mood": "场景氛围（如：温馨、紧张、悲伤）",
         "setting": "场景地点",
         "seriesLocationRef": "系列场景名（可选，如匹配系列场景则填写）",
-        "evidenceRefs": ["E1: 原文片段...", "E2: 原文片段..."],
-        "evidenceNote": "说明这些片段如何对应此场景",
+        "evidenceRefs": [
+          {
+            "id": "E1",
+            "content": "男主角睁开眼睛，发现自己躺在陌生的房间里，墙壁是灰白色的，窗帘紧闭，只有微弱的光线透过缝隙照进来"
+          },
+          {
+            "id": "E2",
+            "content": "他试图坐起来，但全身疼痛让他不得不重新躺下，胸口传来撕裂般的疼痛，右手臂上缠着厚厚的绷带"
+          }
+        ],
+        "evidenceNote": "这两处原文描述了男主角初醒时的身体状态和环境感知",
         "sceneReason": "该场景在叙事中的作用（推进/转折/铺垫/收束等）",
         "panels": [
           {
             "action": "极度详细的视觉画面描述。不要只写‘两人聊天’，要写‘A神情紧张地看着B，手指不自觉地敲击桌面，B则靠在椅背上冷笑’。包含对光影、微表情、肢体语言的描写。",
             "emotion": "角色情绪",
             "cameraType": "景别（close-up/medium-close/medium/medium-wide/wide）",
-            "evidenceRefs": ["E3: 原文片段..."],
+            "evidenceRefs": [
+              {
+                "id": "E3",
+                "content": "门外传来脚步声，由远及近，他屏住呼吸，紧紧盯着门把手"
+              }
+            ],
             "shotReason": "该分镜的叙事/视觉理由",
             "dialogue": "角色台词（可选，如果是角色对话）",
             "narration": "旁白文本（可选，如果是旁白场景）",
@@ -178,7 +192,7 @@ export async function parseStory(
   5. 区分对话和旁白：dialogue 和 narration 互斥
   6. **重要**：生成 dialogue 时，必须包含说话角色的名字，格式为 "角色名：台词內容"
   7. ${narrationInstruction}
-  8. **来源追溯**：为每个场景/分镜提供 evidenceRefs（原文片段引用，可用 E1/E2 编号）与对应说明/理由
+  8. **来源追溯**：为每个场景/分镜提供 evidenceRefs（原文片段引用），格式为对象数组：[{ "id": "E1", "content": "完整原文片段（60-80字）" }]。必须包含实际原文内容，不要只写编号。
   9. **角色与画面控制**：
       - \`charactersOnScreen\`: 必须准确列出当前分镜实际出现的角色名字。
       - \`characterConstraints\`: 可选。\`allowed\` 为白名单（仅允许这些角色），\`excluded\` 为黑名单（禁止这些角色）。
@@ -231,12 +245,12 @@ export async function parseStory(
     }
 
     const parsed = parseJsonFromText(text);
-  const normalized = normalizeParsedStory(parsed, {
-    narrationPreference,
-    targetDuration,
-    panelCountRange: options?.panelCountRange,
-  });
-  return normalized;
+    const normalized = normalizeParsedStory(parsed, {
+      narrationPreference,
+      targetDuration,
+      panelCountRange: options?.panelCountRange,
+    });
+    return normalized;
 
   } catch (error) {
     const err = error as Error;

@@ -7,6 +7,47 @@ import type { Panel } from "@/types/episode";
 // Utility Functions
 // =============================================================================
 
+interface EvidenceRef {
+    id: string;
+    content: string;
+}
+
+const parseEvidenceRefs = (raw?: string | null): EvidenceRef[] => {
+    if (!raw) return [];
+    try {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+            // New format: object array with id and content
+            if (parsed.length > 0 && typeof parsed[0] === 'object' && 'id' in parsed[0] && 'content' in parsed[0]) {
+                return parsed;
+            }
+            // Legacy format: string array - convert to structured format
+            return parsed.map((item, idx) => {
+                const str = String(item).trim();
+                if (!str) return null;
+                // Try to extract "E1: content" format
+                const match = str.match(/^(E\d+):\s*(.+)$/);
+                return match
+                    ? { id: match[1], content: match[2].trim() }
+                    : { id: `E${idx + 1}`, content: str };
+            }).filter((ref): ref is EvidenceRef => ref !== null);
+        }
+    } catch {
+        // Fallback: treat as newline-separated text
+        return raw.split(/[\n]/)
+            .map((line, idx) => {
+                const trimmed = line.trim();
+                if (!trimmed) return null;
+                const match = trimmed.match(/^(E\d+):\s*(.+)$/);
+                return match
+                    ? { id: match[1], content: match[2].trim() }
+                    : { id: `E${idx + 1}`, content: trimmed };
+            })
+            .filter((ref): ref is EvidenceRef => ref !== null);
+    }
+    return [];
+};
+
 const parseStringArray = (raw?: string | null): string[] => {
     if (!raw) return [];
     try {
@@ -22,6 +63,7 @@ const parseStringArray = (raw?: string | null): string[] => {
         .map((item) => item.trim())
         .filter(Boolean);
 };
+
 
 const parseListInput = (value: string): string[] => {
     return value
@@ -106,9 +148,21 @@ export function TraceabilitySection({
                     来源证据
                 </label>
                 <Textarea
-                    value={parseStringArray(panel.evidenceRefs).join("\n")}
-                    onChange={(e) => onPanelChange("evidenceRefs", serializeStringArray(e.target.value))}
-                    placeholder="每行一条证据，例如：E12：原文片段..."
+                    value={parseEvidenceRefs(panel.evidenceRefs).map(ref => `${ref.id}: ${ref.content}`).join("\n")}
+                    onChange={(e) => {
+                        const items = e.target.value.split("\n")
+                            .map((line, idx) => {
+                                const trimmed = line.trim();
+                                if (!trimmed) return null;
+                                const match = trimmed.match(/^(E\d+):\s*(.+)$/);
+                                return match
+                                    ? { id: match[1], content: match[2].trim() }
+                                    : { id: `E${idx + 1}`, content: trimmed };
+                            })
+                            .filter(Boolean);
+                        onPanelChange("evidenceRefs", items.length ? JSON.stringify(items) : "");
+                    }}
+                    placeholder="格式：E1: 实际原文内容...（每行一条，自动解析编号）"
                     className="min-h-[70px] text-sm resize-none bg-muted/20 focus:bg-background transition-all border-none focus:ring-1 focus:ring-primary/20"
                 />
             </div>

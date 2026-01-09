@@ -2,7 +2,7 @@ import prisma from "@/lib/db";
 import { Prisma, Character, SeriesCharacter, SeriesLocation } from "@prisma/client";
 import { transformCharacters, voiceIdToVoiceConfig } from "@/lib/characters/utils";
 import { recommendVoicesBatch, VoiceRecommendParams } from "@/lib/voice/recommender";
-import { ParsedStoryData, ParsedCharacter, ParsedScene } from "@/lib/types/story";
+import { ParsedStoryData, ParsedCharacter, ParsedScene, EvidenceRef } from "@/lib/types/story";
 import { SeriesService } from "@/lib/services/seriesService";
 
 export class StoryService {
@@ -267,9 +267,9 @@ export class StoryService {
     }
 
     /**
-     * Helper to serialize string arrays or single strings into JSON
+     * Helper to serialize string arrays, Evidence arrays, or single strings into JSON
      */
-    private static serializeList<T>(data: T | T[] | undefined | null): string | null {
+    private static serializeList(data: string | string[] | EvidenceRef[] | undefined | null): string | null {
         if (!data) return null;
         return Array.isArray(data)
             ? JSON.stringify(data)
