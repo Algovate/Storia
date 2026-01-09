@@ -34,6 +34,7 @@ export function VideoAudioTab({ formState, seriesLocks, updateField, episode }: 
     const [isRecommendingNarrator, setIsRecommendingNarrator] = useState(false);
     const [narratorRecommendReason, setNarratorRecommendReason] = useState("");
     const [previewingVoiceId, setPreviewingVoiceId] = useState<string | null>(null);
+    const isVideoDisabled = formState.sandiaoMode;
 
     const displayedVoices = showAllVoices ? NARRATOR_VOICES : NARRATOR_VOICES.slice(0, 4);
 
@@ -134,21 +135,29 @@ export function VideoAudioTab({ formState, seriesLocks, updateField, episode }: 
                 </div>
 
                 {/* Video Model */}
-                <div className="p-5 rounded-xl border bg-card shadow-sm space-y-4">
+                <div className={`p-5 rounded-xl border bg-card shadow-sm space-y-4 ${isVideoDisabled ? "opacity-60" : ""}`}>
                     <div className="space-y-3">
                         <div className="flex items-center justify-between">
                             <label className="text-sm font-medium">视频生成模型</label>
-                            {seriesLocks.videoModel && <LockedBadge />}
+                            <div className="flex items-center gap-2">
+                                {isVideoDisabled && <LockedBadge label="沙雕漫限制" />}
+                                {seriesLocks.videoModel && <LockedBadge />}
+                            </div>
                         </div>
                         <CompactSelect
                             label=""
                             value={formState.videoModel}
                             options={VIDEO_MODELS}
                             onChange={(v) => updateField("videoModel", v)}
-                            disabled={!!seriesLocks.videoModel}
+                            disabled={!!seriesLocks.videoModel || isVideoDisabled}
                         />
+                        {isVideoDisabled && (
+                            <p className="text-xs text-muted-foreground">
+                                沙雕漫模式默认不生成视频，如需视频请在创建时关闭该模式。
+                            </p>
+                        )}
                     </div>
-                    {supportsAudio(formState.videoModel) && (
+                    {!isVideoDisabled && supportsAudio(formState.videoModel) && (
                         <SwitchRow
                             icon={Volume2}
                             label="生成环境音效"
@@ -172,6 +181,7 @@ export function VideoAudioTab({ formState, seriesLocks, updateField, episode }: 
                                     updateField("transitionDuration", safeValue);
                                 }}
                                 className="w-32"
+                                disabled={isVideoDisabled}
                             />
                             <span className="text-xs text-muted-foreground">0 表示关闭转场</span>
                         </div>

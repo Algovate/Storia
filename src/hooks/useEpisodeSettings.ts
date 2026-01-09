@@ -261,7 +261,6 @@ export function useEpisodeSettings(episodeId: string) {
                     skipConsistencyCheck: formState.skipConsistencyCheck,
                     autoExpandAction: formState.autoExpandAction,
                     audioDirectorAutoGenerateBgm: formState.audioDirectorAutoGenerateBgm,
-                    sandiaoMode: formState.sandiaoMode,
                 }),
             });
 

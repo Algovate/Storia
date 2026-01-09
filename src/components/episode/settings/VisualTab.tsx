@@ -99,9 +99,10 @@ export function VisualTab({ formState, seriesLocks, updateField }: VisualTabProp
                 <SwitchRow
                     icon={Laugh}
                     label="沙雕漫模式（长条 9–12 格）"
-                    description="启用后，分镜解析将优先按长条节奏生成（仅漫画生效）"
+                    description="仅创建时可设置"
                     checked={formState.sandiaoMode}
-                    onCheckedChange={(checked) => updateField("sandiaoMode", checked)}
+                    onCheckedChange={() => {}}
+                    disabled
                 />
 
                 <SwitchRow

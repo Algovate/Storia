@@ -16,6 +16,8 @@ interface SeriesProductionRulesProps {
 }
 
 export function SeriesProductionRules({ formState, updateField }: SeriesProductionRulesProps) {
+    const isVideoDisabled = formState.sandiaoMode;
+
     return (
         <div className="space-y-6">
             <div>
@@ -52,19 +54,37 @@ export function SeriesProductionRules({ formState, updateField }: SeriesProducti
                 </div>
 
                 {/* Video Model Lock */}
-                <div className="space-y-4">
+                <div className={`space-y-4 ${isVideoDisabled ? "opacity-60" : ""}`}>
                     <CompactSelect
                         label="视频生成模型"
                         value={formState.videoModel}
                         options={VIDEO_MODELS}
                         onChange={(v) => updateField("videoModel", v)}
+                        disabled={isVideoDisabled}
                     />
+                    {isVideoDisabled && (
+                        <div className="flex items-center gap-2">
+                            <span className="text-[11px] text-muted-foreground">视频模型</span>
+                            <span className="text-[11px] text-amber-600 bg-amber-500/10 border border-amber-500/20 px-1.5 py-0.5 rounded">
+                                沙雕漫限制
+                            </span>
+                        </div>
+                    )}
+                    {isVideoDisabled && (
+                        <p className="text-xs text-muted-foreground">
+                            沙雕漫模式默认不生成视频，关闭该模式后可配置视频模型。
+                        </p>
+                    )}
                     <SwitchRow
                         icon={Lock}
                         label="锁定视频模型"
-                        description="所有剧集必须使用此模型"
+                        description={isVideoDisabled ? "沙雕漫模式下不可修改" : "所有剧集必须使用此模型"}
                         checked={formState.lockVideoModel}
-                        onCheckedChange={(v) => updateField("lockVideoModel", v)}
+                        onCheckedChange={(v) => {
+                            if (isVideoDisabled) return;
+                            updateField("lockVideoModel", v);
+                        }}
+                        disabled={isVideoDisabled}
                     />
                 </div>
 

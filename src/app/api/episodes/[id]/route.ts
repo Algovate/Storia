@@ -251,6 +251,9 @@ export async function PATCH(
 
         // Serialize narratorVoiceConfig and others to JSON string for storage
         const dataToUpdate: Record<string, unknown> = { ...validatedData };
+        if (validatedData.sandiaoMode !== undefined) {
+            return errorResponse("沙雕漫模式只能在创建时设置", 400);
+        }
 
         if (validatedData.narratorVoiceConfig !== undefined) {
             dataToUpdate.narratorVoiceConfig = validatedData.narratorVoiceConfig
