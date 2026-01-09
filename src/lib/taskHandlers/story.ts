@@ -19,6 +19,7 @@ interface StoryParsingMetadata {
     rawText: string;
     narrationPreference?: "auto" | "low" | "none";
     targetDuration?: number;
+    panelCountRange?: { min: number; max: number };
     result?: {
         story: unknown;
         characters: unknown[];
@@ -195,7 +196,7 @@ export async function handleStoryParsingTask(task: AsyncTask) {
         });
 
         const metadata = JSON.parse(task.metadata || "{}") as StoryParsingMetadata;
-        const { rawText, narrationPreference, targetDuration } = metadata;
+        const { rawText, narrationPreference, targetDuration, panelCountRange } = metadata;
 
         const episode = await prisma.episode.findUnique({
             where: { id: task.episodeId },
@@ -231,6 +232,7 @@ export async function handleStoryParsingTask(task: AsyncTask) {
         const parseStoryPromise = parseStory(rawText, {
             narrationPreference,
             targetDuration,
+            panelCountRange,
             representationType: episode.representationType,
             seriesContext,
         });

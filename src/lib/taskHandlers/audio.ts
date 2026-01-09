@@ -1,6 +1,5 @@
 import prisma from "@/lib/db";
 import { AsyncTaskType, AsyncTaskStatus } from "@prisma/client";
-import { generatePanelSpeech } from "@/lib/audio/generation";
 import { generateFromSoundDesignSpec } from "@/lib/audio/sunoSoundDesignGenerator";
 import { emitTaskUpdate } from "@/lib/socket";
 import { parseBatchMetadata, updateBatchProgress } from "./batchUtils";
@@ -186,32 +185,6 @@ export async function handleAudioTaskExecution(task: {
                         // Fallback? Use first track? Or just leave null?
                     }
                 }
-            }
-        }
-        // --- V1 Logic: Legacy Single File ---
-        else {
-            const hasSpeechContent = !!(panel.dialogue || panel.narration);
-            const shouldGenerateSpeech = hasSpeechContent && (!metadata.skipExisting || !panel.audioUrl);
-
-            if (shouldGenerateSpeech) {
-                const legacyResult = await generatePanelSpeech(panel, {});
-                speechResult = legacyResult;
-                audioUrl = legacyResult.audioUrl;
-
-                const updatedMetadata = JSON.stringify({
-                    ...metadata,
-                    text: legacyResult.textToSpeak?.substring(0, 100),
-                    isNarration: legacyResult.isNarration,
-                    voiceId: legacyResult.voiceId,
-                    prompt: legacyResult.promptText,
-                });
-
-                await prisma.asyncTask.update({
-                    where: { id: task.id },
-                    data: { metadata: updatedMetadata }
-                }).catch(console.error);
-            } else {
-                audioUrl = panel.audioUrl;
             }
         }
 

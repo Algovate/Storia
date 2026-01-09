@@ -216,6 +216,20 @@ export function findCharacterFromDialogue<T extends { name: string }>(
         if (char) return char;
     }
 
+    // 6. Search in description/background (for aliases like "Scarface" -> "疤脸" in bio)
+    if (lowerSpeaker.length >= 2) {
+        // We cast to any to access description/background safely if T allows it (Character does)
+        const char = characters.find(c => {
+            const anyC = c as any;
+            const desc = (anyC.description || "").toLowerCase();
+            const bg = (anyC.background || "").toLowerCase();
+            const role = (anyC.storyRole || "").toLowerCase();
+
+            return desc.includes(lowerSpeaker) || bg.includes(lowerSpeaker) || role.includes(lowerSpeaker);
+        });
+        if (char) return char;
+    }
+
     return null;
 }
 

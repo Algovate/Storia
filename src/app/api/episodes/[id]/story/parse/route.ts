@@ -39,6 +39,9 @@ export async function POST(
             : "auto";
 
         const targetDuration = episode.targetDuration || 180;
+        const panelCountRange = episode.representationType === "comic"
+            ? { min: 9, max: 12 }
+            : undefined;
 
         // Create Async Task
         const task = await prisma.asyncTask.create({
@@ -49,7 +52,8 @@ export async function POST(
                 metadata: JSON.stringify({
                     rawText,
                     narrationPreference,
-                    targetDuration
+                    targetDuration,
+                    panelCountRange,
                 }),
             }
         });

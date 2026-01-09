@@ -34,6 +34,13 @@ function getPanelCountRange(targetDuration: number): PanelCountRange {
   return { min: 15, max: 30 };
 }
 
+function resolvePanelCountRange(
+  targetDuration: number,
+  override?: PanelCountRange
+): PanelCountRange {
+  return override || getPanelCountRange(targetDuration);
+}
+
 export interface SeriesContextCharacter {
   name: string;
   description: string | null;
@@ -56,6 +63,7 @@ export async function parseStory(
   options?: {
     narrationPreference?: NarrationPreference;
     targetDuration?: number; // Target video duration in seconds
+    panelCountRange?: PanelCountRange; // Override panel count range
     representationType?: RepresentationType;
     seriesContext?: SeriesContext; // Series assets for context-aware parsing
   }
@@ -68,9 +76,13 @@ export async function parseStory(
     : "通用";
   const seriesContext = options?.seriesContext;
 
-  // Build panel count guidance based on target duration
-  const panelGuidance = buildPanelCountGuidance(targetDuration);
-  const panelCountRange = getPanelCountRange(targetDuration);
+  // Build panel count guidance based on target duration (or override)
+  const panelCountRange = resolvePanelCountRange(targetDuration, options?.panelCountRange);
+  const panelGuidance = buildPanelCountGuidance(
+    targetDuration,
+    panelCountRange,
+    !!options?.panelCountRange
+  );
 
   // Build series context section if available
   let seriesContextSection = "";
@@ -219,11 +231,12 @@ export async function parseStory(
     }
 
     const parsed = parseJsonFromText(text);
-    const normalized = normalizeParsedStory(parsed, {
-      narrationPreference,
-      targetDuration,
-    });
-    return normalized;
+  const normalized = normalizeParsedStory(parsed, {
+    narrationPreference,
+    targetDuration,
+    panelCountRange: options?.panelCountRange,
+  });
+  return normalized;
 
   } catch (error) {
     const err = error as Error;
@@ -257,6 +270,7 @@ export async function parseStory(
         const normalizedRetry = normalizeParsedStory(parsedRetry, {
           narrationPreference,
           targetDuration,
+          panelCountRange: options?.panelCountRange,
         });
         return normalizedRetry;
 
@@ -272,23 +286,32 @@ export async function parseStory(
 }
 
 // Build panel count guidance based on target duration
-function buildPanelCountGuidance(targetDuration: number): string {
+function buildPanelCountGuidance(
+  targetDuration: number,
+  panelCountRange: PanelCountRange,
+  usesFixedRange = false
+): string {
+  if (usesFixedRange) {
+    return `目标分镜数量：${panelCountRange.min}-${panelCountRange.max}（长条漫画）`;
+  }
+
   const minutes = Math.round(targetDuration / 60);
 
   if (targetDuration <= 60) {
-    return `目标视频时长约 ${targetDuration} 秒（短视频），建议 4-8 个分镜`;
+    return `目标视频时长约 ${targetDuration} 秒（短视频），建议 ${panelCountRange.min}-${panelCountRange.max} 个分镜`;
   } else if (targetDuration <= 180) {
-    return `目标视频时长约 ${targetDuration} 秒（${minutes} 分钟），建议 8-15 个分镜`;
+    return `目标视频时长约 ${targetDuration} 秒（${minutes} 分钟），建议 ${panelCountRange.min}-${panelCountRange.max} 个分镜`;
   } else if (targetDuration <= 300) {
-    return `目标视频时长约 ${targetDuration} 秒（${minutes} 分钟），建议 12-20 个分镜`;
+    return `目标视频时长约 ${targetDuration} 秒（${minutes} 分钟），建议 ${panelCountRange.min}-${panelCountRange.max} 个分镜`;
   } else {
-    return `目标视频时长约 ${targetDuration} 秒（${minutes} 分钟），建议 15-30 个分镜`;
+    return `目标视频时长约 ${targetDuration} 秒（${minutes} 分钟），建议 ${panelCountRange.min}-${panelCountRange.max} 个分镜`;
   }
 }
 
 type NormalizationOptions = {
   narrationPreference: NarrationPreference;
   targetDuration: number;
+  panelCountRange?: PanelCountRange;
 };
 
 function parseJsonFromText(text: string): unknown {
@@ -404,7 +427,10 @@ function normalizeParsedStory(
     });
   }
 
-  const { min, max } = getPanelCountRange(options.targetDuration);
+  const { min, max } = resolvePanelCountRange(
+    options.targetDuration,
+    options.panelCountRange
+  );
   if (panelCount > 0 && (panelCount < min || panelCount > max)) {
     console.warn(
       `[parseStory] Panel count (${panelCount}) outside target range ${min}-${max} for duration ${options.targetDuration}s.`

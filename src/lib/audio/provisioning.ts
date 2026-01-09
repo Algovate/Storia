@@ -1,6 +1,6 @@
 
 import prisma from "@/lib/db";
-import { parseSoundDesignSpec, serializeSoundDesignSpec, createDefaultSoundDesignSpec } from "@/lib/audio/soundDesign";
+import { parseSoundDesignSpec, serializeSoundDesignSpec, createDefaultSoundDesignSpec, findCharacterFromDialogue } from "@/lib/audio/soundDesign";
 import { SoundDesignSpec, Character } from "@/types/episode";
 
 /**
@@ -10,6 +10,48 @@ export interface ProvisionResult {
     spec: SoundDesignSpec | null;
     created: boolean;
     updated: boolean;
+}
+
+export function repairSpeechTracks(
+    spec: SoundDesignSpec,
+    characters: any[]
+): boolean {
+    if (!spec.speechTracks || spec.speechTracks.length === 0) return false;
+
+    let tracksUpdated = false;
+
+    spec.speechTracks = spec.speechTracks.map(track => {
+        if (track.type === 'dialogue' && !track.characterId) {
+            // Try to find character again (now that we improved detection)
+            // Construct search text: "Speaker: Text"
+            const searchText = `${track.speakerName}: ${track.text}`;
+            const foundChar = findCharacterFromDialogue(searchText, characters);
+
+            if (foundChar) {
+                console.log(`[Audio Provisioning] Repaired track ${track.id}: found character ${foundChar.name} (${foundChar.id})`);
+                tracksUpdated = true;
+
+                // Get voice config
+                let voiceConfig = track.voiceConfig;
+                if (foundChar.voiceConfig) {
+                    try {
+                        voiceConfig = typeof foundChar.voiceConfig === 'string'
+                            ? JSON.parse(foundChar.voiceConfig)
+                            : foundChar.voiceConfig;
+                    } catch { /* ignore */ }
+                }
+
+                return {
+                    ...track,
+                    characterId: foundChar.id,
+                    voiceConfig
+                };
+            }
+        }
+        return track;
+    });
+
+    return tracksUpdated;
 }
 
 /**
@@ -41,11 +83,21 @@ export async function ensureSpeechTracks(
     },
     panelId: string = panel.id
 ): Promise<ProvisionResult> {
-    let spec = parseSoundDesignSpec(panel.soundDesignSpec as any);
+    const spec = parseSoundDesignSpec(panel.soundDesignSpec as any);
 
-    // If speechTracks already exist, return them
-    // Check for V2 tracks (non-empty array)
+    // If speechTracks already exist, check if they need repair (missing characterId)
     if (spec?.speechTracks && spec.speechTracks.length > 0) {
+        const characters = panel.episode?.characters || [];
+        const tracksUpdated = repairSpeechTracks(spec, characters as any[]);
+
+        if (tracksUpdated) {
+            await prisma.panel.update({
+                where: { id: panelId },
+                data: { soundDesignSpec: serializeSoundDesignSpec(spec) }
+            });
+            return { spec, created: false, updated: true };
+        }
+
         return { spec, created: false, updated: false };
     }
 
@@ -72,14 +124,6 @@ export async function ensureSpeechTracks(
         // If still no speech tracks after generation (e.g. no dialogue/narration), return null spec or empty spec
         if (!newSpec.speechTracks || newSpec.speechTracks.length === 0) {
             // It might be valid to have no tracks if there is no text.
-            // But we treat it as "nothing created" for purpose of "success" usually?
-            // Actually return the spec but with created=true if we made a spec?
-            // createDefaultSoundDesignSpec returns a spec anyway.
-
-            // If the original spec was null, we should probably save this empty/basic spec?
-            // But usually we care about speechTracks.
-
-            // Let's merge with existing spec to preserve other fields if any
         }
 
         // Merge with existing logic
