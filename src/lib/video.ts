@@ -329,6 +329,45 @@ export async function getVideoDuration(videoUrl: string): Promise<number | null>
     }
 }
 
+function parseFps(rate?: string): number | null {
+    if (!rate) return null;
+    const parts = rate.split("/");
+    if (parts.length === 2) {
+        const numerator = Number(parts[0]);
+        const denominator = Number(parts[1]);
+        if (Number.isFinite(numerator) && Number.isFinite(denominator) && denominator !== 0) {
+            return numerator / denominator;
+        }
+        return null;
+    }
+    const value = Number(rate);
+    return Number.isFinite(value) ? value : null;
+}
+
+async function getVideoStreamInfo(videoPath: string): Promise<{ width?: number; height?: number; fps?: number }> {
+    try {
+        const data = await new Promise<ffmpeg.FfprobeData>((resolve, reject) => {
+            ffmpeg.ffprobe(videoPath, (err, metadata) => {
+                if (err) reject(err);
+                else resolve(metadata);
+            });
+        });
+        const videoStream = data.streams.find((stream) => stream.codec_type === "video");
+        if (!videoStream) return {};
+        const fps = parseFps(videoStream.avg_frame_rate) ?? parseFps(videoStream.r_frame_rate) ?? null;
+        const width = typeof videoStream.width === "number" ? videoStream.width : undefined;
+        const height = typeof videoStream.height === "number" ? videoStream.height : undefined;
+        return {
+            width,
+            height,
+            fps: fps && Number.isFinite(fps) ? fps : undefined,
+        };
+    } catch (error) {
+        console.warn("[stitchVideos] Failed to probe video stream info:", error);
+        return {};
+    }
+}
+
 /**
  * Extract a frame from a video at a specific position (or 'last').
  */
@@ -459,6 +498,12 @@ export async function stitchVideos(
         throw new Error(`Invalid segment durations: total expected duration is ${totalExpectedDuration.toFixed(2)}s`);
     }
 
+    const primaryStream = await getVideoStreamInfo(validInputs[0]);
+    const targetWidth = primaryStream.width && primaryStream.width > 0 ? Math.round(primaryStream.width) : 1920;
+    const targetHeight = primaryStream.height && primaryStream.height > 0 ? Math.round(primaryStream.height) : 1080;
+    const targetFpsRaw = primaryStream.fps && primaryStream.fps > 0 ? primaryStream.fps : 30;
+    const targetFps = Math.min(Math.max(Math.round(targetFpsRaw), 1), 60);
+
     // Store segmentDurations in a variable accessible to the callback
     const expectedDurations = segmentDurations;
 
@@ -470,14 +515,14 @@ export async function stitchVideos(
         const filterParts: string[] = [];
         const videoNodes: string[] = [];
         const audioNodes: string[] = [];
-        const targetFps = 30;
+        const fpsValue = targetFps;
 
         const audioInfoPromise = checkVideoAudioPerInput(validInputs, segmentDurations);
 
         for (let i = 0; i < validInputs.length; i++) {
             filterParts.push(
-                `[${i}:v]fps=${targetFps},scale=1920:1080:force_original_aspect_ratio=decrease,` +
-                `pad=1920:1080:(ow-iw)/2:(oh-ih)/2,setsar=1,settb=1/${targetFps},setpts=N/${targetFps}/TB[v${i}]`
+                `[${i}:v]fps=${fpsValue},scale=${targetWidth}:${targetHeight}:force_original_aspect_ratio=decrease,` +
+                `pad=${targetWidth}:${targetHeight}:(ow-iw)/2:(oh-ih)/2,setsar=1,settb=1/${fpsValue},setpts=N/${fpsValue}/TB[v${i}]`
             );
             videoNodes.push(`[v${i}]`);
         }
@@ -486,11 +531,16 @@ export async function stitchVideos(
             const hasAnyAudio = audioInfo.some((info) => info.hasAudio);
             if (hasAnyAudio) {
                 for (let i = 0; i < audioInfo.length; i++) {
+                    const duration = segmentDurations[i] && segmentDurations[i] > 0 ? segmentDurations[i] : 5;
                     if (audioInfo[i].hasAudio) {
-                        filterParts.push(`[${i}:a]aresample=async=1:min_hard_comp=0.100:first_pts=0[a${i}]`);
+                        filterParts.push(
+                            `[${i}:a]atrim=0:${duration},asetpts=PTS-STARTPTS,` +
+                            `aresample=async=1:min_hard_comp=0.100:first_pts=0[a${i}]`
+                        );
                     } else {
-                        const duration = segmentDurations[i] && segmentDurations[i] > 0 ? segmentDurations[i] : 5;
-                        filterParts.push(`anullsrc=r=44100:cl=stereo:d=${duration}[a${i}]`);
+                        filterParts.push(
+                            `anullsrc=r=44100:cl=stereo:d=${duration},asetpts=PTS-STARTPTS[a${i}]`
+                        );
                     }
                     audioNodes.push(`[a${i}]`);
                 }
@@ -511,7 +561,7 @@ export async function stitchVideos(
                     '-preset', 'medium',
                     '-crf', '23',
                     '-pix_fmt', 'yuv420p',
-                    '-r', String(targetFps),
+                    '-r', String(fpsValue),
                     '-c:a', 'aac',
                     '-b:a', '192k',
                     '-movflags', '+faststart'
@@ -525,7 +575,7 @@ export async function stitchVideos(
                     '-preset', 'medium',
                     '-crf', '23',
                     '-pix_fmt', 'yuv420p',
-                    '-r', String(targetFps),
+                    '-r', String(fpsValue),
                     '-movflags', '+faststart'
                 ]);
             }
