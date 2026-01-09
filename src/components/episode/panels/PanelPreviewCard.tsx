@@ -220,7 +220,7 @@ export function PanelPreviewCard({
                                 </div>
                             )}
                             {isSummaryVisible && (
-                                <div className="absolute top-14 right-3 z-20 max-w-[38%]">
+                                <div className="absolute top-2 right-3 z-20 max-w-[38%]">
                                     <div className="rounded-lg border border-white/15 bg-black/60 backdrop-blur px-3 py-2 text-white shadow-lg">
                                         <div className="flex items-center justify-between mb-1">
                                             <div className="text-[10px] uppercase tracking-wider text-white/70">剧本摘要</div>
@@ -386,14 +386,14 @@ export function PanelPreviewCard({
                     <button
                         onClick={onPrevPanel}
                         disabled={panelIndex === 0}
-                        className="absolute left-4 top-1/2 -translate-y-1/2 h-12 w-12 rounded-full bg-background/10 backdrop-blur-md hover:bg-background/20 border border-white/10 text-foreground flex items-center justify-center disabled:opacity-0 transition-all hover:scale-105 active:scale-95 z-10"
+                        className="absolute left-4 top-1/2 -translate-y-1/2 h-12 w-12 rounded-full bg-background/10 backdrop-blur-md hover:bg-background/20 border border-white/10 text-foreground flex items-center justify-center disabled:opacity-30 disabled:cursor-not-allowed transition-all hover:scale-105 active:scale-95 z-40"
                     >
                         <ChevronLeft className="h-6 w-6" />
                     </button>
                     <button
                         onClick={onNextPanel}
                         disabled={panelIndex === totalPanels - 1}
-                        className="absolute right-4 top-1/2 -translate-y-1/2 h-12 w-12 rounded-full bg-background/10 backdrop-blur-md hover:bg-background/20 border border-white/10 text-foreground flex items-center justify-center disabled:opacity-0 transition-all hover:scale-105 active:scale-95 z-10"
+                        className="absolute right-4 top-1/2 -translate-y-1/2 h-12 w-12 rounded-full bg-background/10 backdrop-blur-md hover:bg-background/20 border border-white/10 text-foreground flex items-center justify-center disabled:opacity-30 disabled:cursor-not-allowed transition-all hover:scale-105 active:scale-95 z-40"
                     >
                         <ChevronRight className="h-6 w-6" />
                     </button>
@@ -491,18 +491,18 @@ export function PanelPreviewCard({
                     ) : (
                         <Button
                             variant="ghost"
-                            size="sm"
-                            className="h-8 px-3 rounded-full text-white hover:bg-white/20 hover:text-white gap-1.5 font-normal"
+                            size="icon"
+                            className="h-8 w-8 rounded-full text-white hover:bg-white/20 hover:text-white"
                             onClick={onGenerateAudio}
                             disabled={generatingAudioPanel === panel.id}
                             title="生成配音"
+                            aria-label="生成配音"
                         >
                             {generatingAudioPanel === panel.id ? (
                                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
                             ) : (
                                 <Music className="h-3.5 w-3.5" />
                             )}
-                            配音
                         </Button>
                     )}
 
