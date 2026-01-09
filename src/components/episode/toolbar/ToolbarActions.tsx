@@ -42,7 +42,7 @@ export interface ToolbarActionsProps {
     onOpenPlan: () => void;
     onRetryRejected: () => void;
     onDeleteSelected: () => void;
-    onExport: (format: ExportFormat) => Promise<void>;
+    onExport: (format: ExportFormat, options?: { panelIds?: string[] }) => Promise<void>;
     onBatchEnhanceDetails: () => void;
 
 }
@@ -129,7 +129,7 @@ export function ToolbarActions({
 
     return (
         <div className="flex items-center gap-2">
-            {/* Group 1: Batch Selection */}
+            {/* Group 1: Batch Mode & Selection */}
             {panelsCount > 0 && (
                 <div className="flex items-center gap-1">
                     <Button
@@ -148,16 +148,21 @@ export function ToolbarActions({
                     </Button>
 
                     {isBatchMode && (
-                        <Button
-                            onClick={onSelectAll}
-                            variant="ghost"
-                            size="sm"
-                            className={cn(toolbarButtonClass, "px-2.5")}
-                            title={selectedPanelIds.size === panelsCount ? "全不选" : "全选"}
-                            aria-label={selectedPanelIds.size === panelsCount ? "全不选" : "全选"}
-                        >
-                            {selectedPanelIds.size === panelsCount ? <CheckSquare className="h-3.5 w-3.5" /> : <Square className="h-3.5 w-3.5" />}
-                        </Button>
+                        <>
+                            <div className="hidden sm:flex items-center text-[11px] text-muted-foreground bg-muted/40 px-2 py-1 rounded-full">
+                                已选 {selectedPanelIds.size}/{panelsCount}
+                            </div>
+                            <Button
+                                onClick={onSelectAll}
+                                variant="ghost"
+                                size="sm"
+                                className={cn(toolbarButtonClass, "px-2.5")}
+                                title={selectedPanelIds.size === panelsCount ? "全不选" : "全选"}
+                                aria-label={selectedPanelIds.size === panelsCount ? "全不选" : "全选"}
+                            >
+                                {selectedPanelIds.size === panelsCount ? <CheckSquare className="h-3.5 w-3.5" /> : <Square className="h-3.5 w-3.5" />}
+                            </Button>
+                        </>
                     )}
                 </div>
             )}
@@ -174,6 +179,7 @@ export function ToolbarActions({
                             icon={ImageIcon}
                             label="批量生成图片"
                             fillLabel="生成缺失图片"
+                            forceLabel={isBatchMode && selectedPanelIds.size > 0 ? `重新生成已选 (${selectedPanelIds.size})` : "重新生成全部"}
                             disabled={buttonStates.generate.disabled}
                             reason={buttonStates.generate.reason}
                             isLoading={isGenerating}
@@ -186,6 +192,7 @@ export function ToolbarActions({
                             icon={Mic}
                             label="批量生成配音"
                             fillLabel="生成缺失配音"
+                            forceLabel={isBatchMode && selectedPanelIds.size > 0 ? `重新生成已选 (${selectedPanelIds.size})` : "重新生成全部"}
                             disabled={buttonStates.batch.disabled}
                             reason={buttonStates.batch.reason}
                             isLoading={isBatchOperating && batchProgress.type === "配音"}
@@ -198,6 +205,7 @@ export function ToolbarActions({
                             icon={Volume2}
                             label="批量生成音效"
                             fillLabel="生成音效"
+                            forceLabel={isBatchMode && selectedPanelIds.size > 0 ? `重新生成已选 (${selectedPanelIds.size})` : "重新生成全部"}
                             disabled={buttonStates.batch.disabled}
                             reason={buttonStates.batch.reason}
                             isLoading={isBatchOperating && batchProgress.type === "音效"}
@@ -210,6 +218,7 @@ export function ToolbarActions({
                             icon={Video}
                             label="批量生成视频"
                             fillLabel="生成缺失视频"
+                            forceLabel={isBatchMode && selectedPanelIds.size > 0 ? `重新生成已选 (${selectedPanelIds.size})` : "重新生成全部"}
                             disabled={buttonStates.batch.disabled}
                             reason={buttonStates.batch.reason}
                             isLoading={isBatchOperating && batchProgress.type === "视频"}
@@ -217,6 +226,19 @@ export function ToolbarActions({
                             onGenerate={handleBatchGenerate}
                         />
                     </div>
+
+                    {/* Batch Detail Enhancement */}
+                    <Button
+                        onClick={onBatchEnhanceDetails}
+                        disabled={buttonStates.batch.disabled}
+                        variant="ghost"
+                        size="sm"
+                        className={cn(toolbarButtonClass, "w-8 px-0 sm:w-auto sm:px-2.5")}
+                        title={buttonStates.batch.reason || "批量增强分镜细节描述"}
+                        aria-label="细节增强"
+                    >
+                        <Sparkles className="h-3.5 w-3.5" />
+                    </Button>
 
                     {/* AI Director */}
                     <DropdownMenu>
@@ -259,19 +281,6 @@ export function ToolbarActions({
                         </DropdownMenuContent>
                     </DropdownMenu>
 
-                    {/* Batch Detail Enhancement */}
-                    <Button
-                        onClick={onBatchEnhanceDetails}
-                        disabled={buttonStates.batch.disabled}
-                        variant="ghost"
-                        size="sm"
-                        className={cn(toolbarButtonClass, "w-8 px-0 sm:w-auto sm:px-2.5")}
-                        title={buttonStates.batch.reason || "批量增强分镜细节描述"}
-                        aria-label="细节增强"
-                    >
-                        <Sparkles className="h-3.5 w-3.5" />
-                    </Button>
-
                     <Button
                         onClick={onOpenPlan}
                         disabled={buttonStates.director.disabled}
@@ -286,95 +295,126 @@ export function ToolbarActions({
                 </div>
             )}
 
-            {/* Group 4: Contextual & Export */}
+            {/* Group 3: Contextual Actions */}
             <Separator orientation="vertical" className="h-5 mx-1 hidden sm:block" />
 
             <div className="flex items-center gap-1">
-                {(hasRejectedPanels || (isBatchMode && selectedPanelIds.size > 0)) ? (
+                {/* Retry Button - Always visible if there are rejected panels */}
+                {hasRejectedPanels && (
+                    <Button
+                        onClick={onRetryRejected}
+                        disabled={buttonStates.retry.disabled}
+                        size="sm"
+                        variant="ghost"
+                        className={cn(toolbarButtonClass, "text-orange-600 hover:text-orange-700 hover:bg-orange-50")}
+                        title={buttonStates.retry.reason || `重试 ${rejectedPanelsCount} 个失败分镜`}
+                        aria-label={`重试 ${rejectedPanelsCount} 个失败分镜`}
+                    >
+                        <RotateCcw className="h-3.5 w-3.5" />
+                        <span className="hidden sm:inline">重试 ({rejectedPanelsCount})</span>
+                    </Button>
+                )}
+
+                {/* Batch Actions Group */}
+                {isBatchMode && (
                     <>
-                        {hasRejectedPanels && !isBatchMode && (
-                            <Button
-                                onClick={onRetryRejected}
-                                disabled={buttonStates.retry.disabled}
-                                size="sm"
-                                variant="ghost"
-                                className={cn(toolbarButtonClass, "text-orange-600 hover:text-orange-700")}
-                                title={buttonStates.retry.reason || `重试 ${rejectedPanelsCount} 个失败分镜`}
-                                aria-label={`重试 ${rejectedPanelsCount} 个失败分镜`}
-                            >
-                                <RotateCcw className="h-3.5 w-3.5" />
-                            </Button>
-                        )}
-
-                        {isBatchMode && selectedPanelIds.size > 0 && (
-                            <Button
-                                onClick={onDeleteSelected}
-                                disabled={buttonStates.delete.disabled}
-                                variant="ghost"
-                                size="sm"
-                                className={cn(toolbarIconButtonClass, "text-red-600 hover:text-red-700")}
-                                title={buttonStates.delete.reason || "删除选中分镜"}
-                                aria-label="删除选中分镜"
-                            >
-                                <TrashIcon className="h-3.5 w-3.5" />
-                            </Button>
-                        )}
+                        <Separator orientation="vertical" className="h-5 mx-1 hidden sm:block" />
+                        <Button
+                            onClick={onDeleteSelected}
+                            disabled={selectedPanelIds.size === 0 || isGenerating}
+                            variant="ghost"
+                            size="sm"
+                            className={cn(
+                                toolbarIconButtonClass,
+                                "text-red-600 hover:text-red-700 hover:bg-red-50",
+                                selectedPanelIds.size === 0 && "opacity-50 cursor-not-allowed text-muted-foreground hover:text-muted-foreground hover:bg-transparent"
+                            )}
+                            title="删除选中分镜"
+                            aria-label="删除选中分镜"
+                        >
+                            <TrashIcon className="h-3.5 w-3.5" />
+                        </Button>
                     </>
-                ) : (
-                    <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                            <Button
-                                variant="ghost"
-                                size="sm"
-                                className={cn(toolbarButtonClass, "px-2.5")}
-                                disabled={buttonStates.export.disabled}
-                                title={buttonStates.export.reason || "导出剧集"}
-                                aria-label="导出"
-                            >
-                                {isExporting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
-                                <ChevronDown className="h-3 w-3 opacity-50" />
-                            </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="w-56">
-                            {EXPORT_FORMATS.map((format, index) => {
-                                const Icon = getFormatIcon(format);
-                                const isAvailable = isFormatAvailable(format);
-
-                                return (
-                                    <div key={format.value}>
-                                        {index === 2 && (
-                                            <div className="h-px bg-border my-1 mx-2" />
-                                        )}
-                                        <DropdownMenuItem
-                                            onClick={(e) => {
-                                                e.preventDefault();
-                                                e.stopPropagation();
-                                                setTimeout(() => {
-                                                    onExport(format.value);
-                                                }, 10);
-                                            }}
-                                            className="flex flex-col items-start gap-0.5 py-2.5"
-                                        >
-                                            <div className="flex items-center w-full">
-                                                <Icon className="h-4 w-4 mr-2 flex-shrink-0" />
-                                                <span className="font-medium">{format.label}</span>
-                                            </div>
-                                            <span className="text-xs text-muted-foreground ml-6">
-                                                {!isAvailable
-                                                    ? (format.requiresAudio ? "需要音频文件"
-                                                        : format.requiresVideo ? "需要视频文件"
-                                                            : format.requiresImages ? "需要图片文件"
-                                                                : "不可用")
-                                                    : format.description}
-                                            </span>
-                                        </DropdownMenuItem>
-                                    </div>
-                                );
-                            })}
-                        </DropdownMenuContent>
-                    </DropdownMenu>
                 )}
             </div>
+
+            {/* Group 4: Progress & Export */}
+            <Separator orientation="vertical" className="h-5 mx-1 hidden sm:block" />
+
+            {isBatchOperating && batchProgress.total > 0 && (
+                <div className="hidden sm:flex items-center text-[11px] text-primary bg-primary/10 px-2 py-1 rounded-full">
+                    批量{batchProgress.type} {batchProgress.current}/{batchProgress.total}
+                </div>
+            )}
+
+            <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                    <Button
+                        variant="ghost"
+                        size="sm"
+                        className={cn(
+                            toolbarButtonClass,
+                            "px-2.5",
+                            isBatchMode && selectedPanelIds.size > 0 && "text-primary hover:text-primary hover:bg-primary/10"
+                        )}
+                        disabled={buttonStates.export.disabled}
+                        title={
+                            isBatchMode && selectedPanelIds.size > 0
+                                ? `导出选中的 ${selectedPanelIds.size} 个分镜`
+                                : (buttonStates.export.reason || "导出剧集")
+                        }
+                        aria-label="导出"
+                    >
+                        {isExporting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
+                        <span className="hidden sm:inline ml-1">
+                            {isBatchMode && selectedPanelIds.size > 0 ? `导出选中 (${selectedPanelIds.size})` : "导出"}
+                        </span>
+                        <ChevronDown className="h-3 w-3 opacity-50 ml-0.5" />
+                    </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-56">
+                    {EXPORT_FORMATS.map((format, index) => {
+                        const Icon = getFormatIcon(format);
+                        const isAvailable = isFormatAvailable(format);
+
+                        return (
+                            <div key={format.value}>
+                                {index === 2 && (
+                                    <div className="h-px bg-border my-1 mx-2" />
+                                )}
+                                <DropdownMenuItem
+                                    onClick={(e) => {
+                                        e.preventDefault();
+                                        e.stopPropagation();
+                                        setTimeout(() => {
+                                            // Handle Export logic
+                                            if (isBatchMode && selectedPanelIds.size > 0) {
+                                                onExport(format.value, { panelIds: Array.from(selectedPanelIds) });
+                                            } else {
+                                                onExport(format.value);
+                                            }
+                                        }, 10);
+                                    }}
+                                    className="flex flex-col items-start gap-0.5 py-2.5"
+                                >
+                                    <div className="flex items-center w-full">
+                                        <Icon className="h-4 w-4 mr-2 flex-shrink-0" />
+                                        <span className="font-medium">{format.label}</span>
+                                    </div>
+                                    <span className="text-xs text-muted-foreground ml-6">
+                                        {!isAvailable
+                                            ? (format.requiresAudio ? "需要音频文件"
+                                                : format.requiresVideo ? "需要视频文件"
+                                                    : format.requiresImages ? "需要图片文件"
+                                                        : "不可用")
+                                            : format.description}
+                                    </span>
+                                </DropdownMenuItem>
+                            </div>
+                        );
+                    })}
+                </DropdownMenuContent>
+            </DropdownMenu>
         </div>
     );
 }

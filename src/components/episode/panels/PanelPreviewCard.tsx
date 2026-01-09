@@ -246,17 +246,7 @@ export function PanelPreviewCard({
                                         ) : (
                                             <div className="text-[11px] text-white/60">暂无剧本内容</div>
                                         )}
-                                        <div className="mt-2 flex items-center justify-end">
-                                            <Button
-                                                variant="ghost"
-                                                size="sm"
-                                                className="h-6 px-2 text-[11px] text-white/80 hover:text-white hover:bg-white/15"
-                                                onClick={() => setIsScriptEditorOpen(true)}
-                                            >
-                                                <Edit2 className="h-3 w-3 mr-1" />
-                                                编辑
-                                            </Button>
-                                        </div>
+                                        <div className="mt-2 flex items-center justify-end" />
                                     </div>
                                 </div>
                             )}
@@ -299,15 +289,6 @@ export function PanelPreviewCard({
                                             显示
                                         </>
                                     )}
-                                </Button>
-                                <Button
-                                    variant="outline"
-                                    size="sm"
-                                    className="h-6 px-2 text-[11px]"
-                                    onClick={() => setIsScriptEditorOpen(true)}
-                                >
-                                    <Edit2 className="h-3 w-3 mr-1" />
-                                    编辑
                                 </Button>
                             </div>
                         </div>
@@ -525,6 +506,16 @@ export function PanelPreviewCard({
                         </Button>
                     )}
 
+                    <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-8 w-8 rounded-full text-white/70 hover:bg-white/20 hover:text-white"
+                        onClick={() => setIsScriptEditorOpen(true)}
+                        title="编辑剧本"
+                    >
+                        <Edit2 className="h-3.5 w-3.5" />
+                    </Button>
+
                     <div className="h-4 w-[1px] bg-white/20" />
 
 
@@ -620,15 +611,6 @@ export function PanelPreviewCard({
                             ) : (
                                 <Eye className="h-3.5 w-3.5" />
                             )}
-                        </Button>
-                        <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-8 w-8 rounded-full text-white/70 hover:bg-white/20 hover:text-white"
-                            onClick={() => setIsScriptEditorOpen(true)}
-                            title="编辑剧本"
-                        >
-                            <Edit2 className="h-3.5 w-3.5" />
                         </Button>
                     </>
                 </div>

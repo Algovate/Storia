@@ -26,9 +26,9 @@ export async function POST(
   try {
     const episodeId = await getEpisodeId(params);
     const body = await request.json();
-    const { format = "webtoon", width = 1024, height = 1024 } = body;
+    const { format = "webtoon", width = 1024, height = 1024, panelIds } = body;
 
-    const panelWhere = format === "video-full"
+    let panelWhere: any = format === "video-full"
       ? {
         OR: [
           { imageUrl: { not: null } },
@@ -37,6 +37,15 @@ export async function POST(
         ],
       }
       : { imageUrl: { not: null } };
+
+    if (panelIds && Array.isArray(panelIds) && panelIds.length > 0) {
+      panelWhere = {
+        AND: [
+          panelWhere,
+          { id: { in: panelIds } }
+        ]
+      };
+    }
 
     // Get episode with panels (include sound design spec)
     const episode = await prisma.episode.findUnique({
@@ -85,6 +94,7 @@ export async function POST(
             format,
             width: Number(width),
             height: Number(height),
+            panelIds,
           }),
         },
       });

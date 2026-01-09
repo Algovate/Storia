@@ -35,7 +35,7 @@ interface TopToolbarProps {
     onPerceptionCompressionChange: (enabled: boolean) => void;
     onOpenPlan: () => void;
     onDeleteSelected: () => void;
-    onExport: (format: ExportFormat) => Promise<void>;
+    onExport: (format: ExportFormat, options?: { panelIds?: string[] }) => Promise<void>;
 
     // Model Changes
     onVideoModelChange: (model: string) => Promise<void>;

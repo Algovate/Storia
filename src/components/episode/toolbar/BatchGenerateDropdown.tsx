@@ -12,6 +12,7 @@ interface BatchGenerateDropdownProps {
     icon: LucideIcon;
     label: string;
     fillLabel: string;
+    forceLabel?: string;
     disabled: boolean;
     reason?: string;
     isLoading: boolean;
@@ -24,6 +25,7 @@ export function BatchGenerateDropdown({
     icon: Icon,
     label,
     fillLabel,
+    forceLabel = "重新生成全部",
     disabled,
     reason,
     isLoading,
@@ -37,7 +39,7 @@ export function BatchGenerateDropdown({
                     disabled={disabled}
                     variant="ghost"
                     size="icon"
-                    className={cn("h-8 w-8 text-muted-foreground", className)}
+                    className={cn("h-8 w-8 text-muted-foreground hover:text-foreground hover:bg-accent/50", className)}
                     title={reason || label}
                     aria-label={label}
                 >
@@ -48,14 +50,14 @@ export function BatchGenerateDropdown({
                     )}
                 </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="center" className="w-40 will-change-transform">
+            <DropdownMenuContent align="center" className="w-48 will-change-transform">
                 <DropdownMenuItem onClick={() => onGenerate(type, 'fill')}>
                     <Icon className="h-4 w-4 mr-2" />
                     {fillLabel}
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => onGenerate(type, 'force')}>
                     <RotateCcw className="h-4 w-4 mr-2" />
-                    重新生成全部
+                    {forceLabel}
                 </DropdownMenuItem>
             </DropdownMenuContent>
         </DropdownMenu>

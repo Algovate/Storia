@@ -29,7 +29,7 @@ export function usePanelExport({
 
     const handleExport = useCallback(async (
         format: ExportFormat,
-        options?: { version?: string; width?: number; height?: number }
+        options?: { version?: string; width?: number; height?: number; panelIds?: string[] }
     ) => {
         if (panels.length === 0) {
             toastRef.current.error("没有可导出的分镜");
@@ -46,6 +46,7 @@ export function usePanelExport({
                     version: options?.version || "clean",
                     width: options?.width || 1920,
                     height: options?.height || 1080,
+                    panelIds: options?.panelIds,
                 }),
             });
 
