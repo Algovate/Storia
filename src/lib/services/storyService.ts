@@ -247,7 +247,7 @@ export class StoryService {
                         rhythmTag: "normal",
                         dialogue,
                         narration,
-                        videoDuration: 5,
+                        targetVideoDuration: 5,
                         transitionType: "cut",
                         cameraMotion: "static",
                         charactersOnScreen: this.serializeList(panelData.charactersOnScreen),

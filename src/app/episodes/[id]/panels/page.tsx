@@ -152,6 +152,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
         batchProgress,
         setBatchProgress,
         handleBatchGenerate,
+        generateBgmAndSfx,
         handleTaskUpdate: onBatchTaskUpdate, // For WebSocket-based task completion
     } = useBatchOperations({
         episodeId: episodeId,
@@ -777,8 +778,13 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                         panels={panels}
                         configs={videoConfigsResult}
                         targetDuration={episode?.targetDuration ?? null}
-                        onApply={handleApplyVideoConfigs}
-                        isApplying={isApplyingVideoConfigs}
+                        onApply={async (selectedIds, options) => {
+                            await handleApplyVideoConfigs(selectedIds);
+                            if (options && (options.bgm || options.sfx)) {
+                                await generateBgmAndSfx(selectedIds, options);
+                            }
+                        }}
+                        isApplying={isApplyingVideoConfigs || isBatchOperating}
                         episodeId={episodeId}
                         audioDirectorPlan={episode?.audioDirectorPlan}
                     />

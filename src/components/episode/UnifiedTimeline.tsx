@@ -183,7 +183,7 @@ export function UnifiedTimeline({
         return panels.map((panel, index) => {
             const targetDuration = panel.targetVideoDuration ?? null;
             const actualDuration = panel.videoDuration ?? null;
-            const timelineDuration = targetDuration ?? actualDuration ?? null;
+            const timelineDuration = actualDuration ?? targetDuration ?? null;
             const computed = calculatePanelTimeline(
                 index,
                 previousEnd,

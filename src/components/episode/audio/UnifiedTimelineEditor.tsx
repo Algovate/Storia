@@ -1,11 +1,8 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
-import { SoundDesignSpec, SpeechTrack, PanelData } from "@/types/episode";
+import { SoundDesignSpec, PanelData } from "@/types/episode";
 import { PanelKeyframe } from "@/types/keyframes";
-import { Button } from "@/components/ui/Button";
-import { Play, Pause, Plus, Wand2, RefreshCw, Image as ImageIcon, Music, Mic } from "lucide-react";
-import { cn } from "@/lib/utils";
 import { useToast } from "@/components/ui";
 
 interface UnifiedTimelineEditorProps {
@@ -24,11 +21,11 @@ interface UnifiedTimelineEditorProps {
 }
 
 import {
-    PIXELS_PER_SECOND
-} from "./timeline/constants";
-import { DraggableKeyframeMarker } from "./timeline/DraggableKeyframeMarker";
-import { DraggableSfxMarker } from "./timeline/DraggableSfxMarker";
-import { DraggableTrackBlock } from "./timeline/DraggableTrackBlock";
+    PIXELS_PER_SECOND,
+    TimelineToolbar,
+    TimelineRuler,
+    TimelineTracks
+} from "./timeline";
 
 export function UnifiedTimelineEditor({
     panel,
@@ -208,10 +205,6 @@ export function UnifiedTimelineEditor({
     }, [keyframes, onKeyframesChange, readOnly, panel.videoDuration, targetDuration]);
 
     // Update SFX time
-    // Note: SFX items don't have unique IDs in current spec, might need index or generation of ID in the future.
-    // For now assuming we identify by index or we need to add IDs to SFX. 
-    // Checking types/episode.ts... SoundEffectTrigger doesn't have an ID.
-    // We might need to use index for now.
     const handleUpdateSfx = useCallback((index: number, newTriggerTime: number) => {
         if (!spec || readOnly) return;
         const newSfx = [...(spec.soundEffects || [])];
@@ -259,75 +252,24 @@ export function UnifiedTimelineEditor({
 
     return (
         <div className="w-full bg-slate-900 border border-slate-700 rounded-lg overflow-hidden flex flex-col select-none">
-            {/* Toolbar */}
-            <div className="h-10 bg-slate-800 flex items-center px-2 space-x-2 border-b border-slate-700">
-                <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setIsPlaying(!isPlaying)}
-                    className={cn("text-slate-300 hover:text-white", isPlaying && "text-amber-400")}
-                >
-                    {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
-                </Button>
-                <div className="text-xs font-mono text-slate-400">
-                    {currentTime.toFixed(1)}s / {duration.toFixed(1)}s
-                </div>
-                <div className="flex-1" />
-
-                {/* Legend/Info (Optional) */}
-                <div className="flex items-center gap-3 text-[10px] text-slate-500 mr-4">
-                    <div className="flex items-center gap-1"><ImageIcon className="w-3 h-3" /> 关键帧</div>
-                    <div className="flex items-center gap-1"><Music className="w-3 h-3" /> 音效</div>
-                    <div className="flex items-center gap-1"><Mic className="w-3 h-3" /> 语音</div>
-                </div>
-
-                {tracks.length > 0 && (
-                    <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={handleGenerateSpeech}
-                        disabled={isGenerating || readOnly}
-                        className={cn(
-                            "text-slate-300 hover:text-white mr-1",
-                            tracks.some(t => t.status === 'pending') && "text-amber-400 animate-pulse"
-                        )}
-                    >
-                        <RefreshCw className={cn("w-4 h-4 mr-1", isGenerating && "animate-spin")} />
-                        {isGenerating ? "生成中..." : "生成语音"}
-                    </Button>
-                )}
-
-                <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={onAIPlan}
-                    disabled={!onAIPlan || readOnly || isAIPlanLoading}
-                    className={cn(
-                        "text-slate-300 hover:text-white",
-                        isAIPlanLoading && "cursor-wait opacity-80"
-                    )}
-                >
-                    <Wand2 className={cn("w-4 h-4 mr-1", isAIPlanLoading && "animate-spin")} />
-                    {isAIPlanLoading ? "编排中..." : "AI 编排"}
-                </Button>
-            </div>
+            <TimelineToolbar
+                isPlaying={isPlaying}
+                onPlayPause={() => setIsPlaying(!isPlaying)}
+                currentTime={currentTime}
+                duration={duration}
+                tracks={tracks}
+                isGenerating={isGenerating}
+                onGenerateSpeech={handleGenerateSpeech}
+                onAIPlan={onAIPlan}
+                isAIPlanLoading={isAIPlanLoading}
+                readOnly={readOnly}
+            />
 
             {/* Timeline Area */}
             <div className="relative flex-1 min-h-[200px] overflow-x-auto bg-slate-950" ref={scrollRef}>
                 <div style={{ width: Math.max(duration * PIXELS_PER_SECOND + 100, 600) }} className="bg-slate-950 h-full relative pb-4">
 
-                    {/* Ruler */}
-                    <div className="h-6 border-b border-slate-800 flex items-end text-[10px] text-slate-500 select-none sticky top-0 bg-slate-950/90 z-20">
-                        {Array.from({ length: Math.ceil(duration) + 2 }).map((_, i) => (
-                            <div
-                                key={i}
-                                className="absolute bottom-0 border-l border-slate-800 pl-1 h-3 pointer-events-none"
-                                style={{ left: i * PIXELS_PER_SECOND }}
-                            >
-                                {i}s
-                            </div>
-                        ))}
-                    </div>
+                    <TimelineRuler duration={duration} />
 
                     {/* Grid Lines */}
                     <div className="absolute inset-0 z-0 pointer-events-none">
@@ -362,76 +304,19 @@ export function UnifiedTimelineEditor({
                         <div className="absolute top-0 -translate-x-1/2 -mt-1 text-red-500">▼</div>
                     </div>
 
-                    {/* Tracks Area */}
-                    <div className="p-2 space-y-3 z-10 relative">
-
-                        {/* Keyframes Track */}
-                        <div className="h-14 relative bg-slate-900/30 rounded border border-slate-800/50">
-                            <span className="absolute left-2 top-1.5 text-[9px] text-slate-500 uppercase tracking-wider flex items-center gap-1">
-                                <ImageIcon className="w-3 h-3" /> 关键帧
-                            </span>
-                            {keyframes.map((frame) => (
-                                <DraggableKeyframeMarker
-                                    key={frame.id}
-                                    frame={frame}
-                                    onUpdateStartTime={handleUpdateKeyframe}
-                                    onPreview={onPreviewImageChange}
-                                    readOnly={readOnly}
-                                />
-                            ))}
-                        </div>
-
-                        {/* SFX Track */}
-                        <div className="h-10 relative bg-slate-900/30 rounded border border-slate-800/50">
-                            <span className="absolute left-2 top-1.5 text-[9px] text-slate-500 uppercase tracking-wider flex items-center gap-1">
-                                <Music className="w-3 h-3" /> 音效
-                            </span>
-                            {sfxTriggers.map((sfx, index) => (
-                                <DraggableSfxMarker
-                                    key={index} // Use index as fallback ID
-                                    index={index}
-                                    sfx={sfx}
-                                    onUpdateStartTime={handleUpdateSfx}
-                                    readOnly={readOnly}
-                                />
-                            ))}
-                        </div>
-
-                        {/* Narration Track Row */}
-                        <div className="h-10 relative bg-slate-900/30 rounded border border-slate-800/50">
-                            <span className="absolute left-2 top-1.5 text-[9px] text-slate-500 uppercase tracking-wider flex items-center gap-1">
-                                <Mic className="w-3 h-3" /> 旁白
-                            </span>
-                            {tracks.filter(t => t.type === 'narration').map(track => (
-                                <DraggableTrackBlock
-                                    key={track.id}
-                                    track={track}
-                                    onUpdateStartTime={handleUpdateTrack}
-                                    readOnly={readOnly}
-                                />
-                            ))}
-                        </div>
-
-                        {/* Dialogue Track Row */}
-                        <div className="min-h-[50px] relative bg-slate-900/30 rounded border border-slate-800/50">
-                            <span className="absolute left-2 top-1.5 text-[9px] text-slate-500 uppercase tracking-wider flex items-center gap-1">
-                                <Mic className="w-3 h-3" /> 对话
-                            </span>
-                            {tracks.filter(t => t.type === 'dialogue').map((track, i) => (
-                                <DraggableTrackBlock
-                                    key={track.id}
-                                    track={track}
-                                    topOffset={14 + i * 28}
-                                    onUpdateStartTime={handleUpdateTrack}
-                                    readOnly={readOnly}
-                                />
-                            ))}
-                        </div>
-                    </div>
+                    <TimelineTracks
+                        keyframes={keyframes}
+                        sfxTriggers={sfxTriggers}
+                        tracks={tracks}
+                        readOnly={readOnly}
+                        onUpdateKeyframe={handleUpdateKeyframe}
+                        onUpdateSfx={handleUpdateSfx}
+                        onUpdateTrack={handleUpdateTrack}
+                        onPreviewImageChange={onPreviewImageChange}
+                    />
                 </div>
             </div>
         </div>
     );
 }
-
 

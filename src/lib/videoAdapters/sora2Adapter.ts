@@ -283,17 +283,8 @@ export class Sora2Adapter implements VideoAdapter {
             const compressedBuffer = await compressImage(imagePath, {
                 maxDimension: 1280, // Sora 2 likely works well with 1280
                 quality: 80,
-                format: 'png' // OpenAI might prefer png, but let's stick to what worked or verify
+                format: 'jpeg' // JPEG is preferred for consistent MIME handling
             });
-            // Update: sora-2 often takes png for references. Let's use png for better transparency support if needed, 
-            // though typical frames are opaque. For compression savings, jpeg is better. 
-            // The original code used mime type based on ext.
-            // Let's stick to 'jpeg' for compression unless transparency is critical. 
-            // Actually, for video gen reference, jpeg is fine and saves more space.
-            // However, to be safe with existing behavior, let's keep it flexible or default to jpeg.
-            // Implementation plan said "JPEG quality 80".
-            // Re-reading implementation plan: "Convert to JPEG with quality ~80".
-            // So we will use default JPEG from compressImage.
 
             return new Blob([new Uint8Array(compressedBuffer)], { type: 'image/jpeg' });
 

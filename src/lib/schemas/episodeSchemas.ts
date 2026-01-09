@@ -8,7 +8,7 @@ export const EPISODE_DEFAULTS = {
     ttsModel: DEFAULT_TTS_MODEL,
     imageGenModel: DEFAULT_IMAGE_MODEL,
     videoModel: DEFAULT_VIDEO_MODEL,
-    targetDuration: 180, // 3 minutes
+    targetDuration: 90, // 1.5 minutes
     videoGenerationConfig: { enableModelAudio: true, transitionDuration: 0.35 },
     autoExpandAction: true,
 } as const;

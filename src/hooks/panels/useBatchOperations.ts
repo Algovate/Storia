@@ -452,6 +452,55 @@ export function useBatchOperations({
         toggleBatchMode,
         toggleSelectAll,
         handleBatchGenerate,
+        generateBgmAndSfx: async (targetPanelIds: Set<string>, options: { bgm: boolean; sfx: boolean } = { bgm: true, sfx: true }) => {
+            const targetPanels = panels.filter(p => targetPanelIds.has(p.id));
+            if (targetPanels.length === 0) return;
+
+            const typeLabel = options.bgm && options.sfx ? "配乐与音效" : options.bgm ? "配乐" : "音效";
+
+            setIsBatchOperating(true);
+            setBatchProgress({ current: 0, total: targetPanels.length, type: typeLabel, currentPanelOrder: 0 });
+
+            try {
+                // Reuse the same endpoint structure as generateSfx but with generateBGM: true
+                const res = await fetch(`/api/episodes/${episodeId}/sound-design/generate`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        panelIds: targetPanels.map(p => p.id),
+                        generateBGM: options.bgm,
+                        generateSFX: options.sfx,
+                    }),
+                });
+
+                if (res.ok) {
+                    const data = await res.json();
+                    if (data.tasks && Array.isArray(data.tasks)) {
+                        interface Task { id: string; panelId: string; }
+                        const promises = data.tasks.map(async (task: Task) => {
+                            try {
+                                await waitForTask(task.id);
+                            } finally {
+                                setBatchProgress(prev => ({ ...prev, current: prev.current + 1 }));
+                            }
+                        });
+                        await Promise.all(promises);
+                        toastRef.current.success(`配乐与音效生成完成`);
+                    } else {
+                        if (setTaskLastUpdate) setTaskLastUpdate(Date.now());
+                        toastRef.current.success(`已提交配乐与音效生成任务`);
+                    }
+                } else {
+                    throw new Error("生成失败");
+                }
+            } catch (error) {
+                console.error("Failed to generate BGM+SFX:", error);
+                toastRef.current.error("生成失败");
+            } finally {
+                setIsBatchOperating(false);
+                setBatchProgress({ current: 0, total: 0, type: "", currentPanelOrder: 0 });
+            }
+        },
         handleTaskUpdate, // For WebSocket integration
     };
 }

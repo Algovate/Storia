@@ -64,8 +64,6 @@ export function ToolbarActions({
     onSelectAll,
     handleBatchGenerate,
     onSmartVideoAdjust,
-    perceptionCompressionEnabled,
-    onPerceptionCompressionChange,
     onOpenPlan,
     onRetryRejected,
     onDeleteSelected,
@@ -255,29 +253,40 @@ export function ToolbarActions({
                                 <ChevronDown className="h-3 w-3 text-muted-foreground/70 hidden lg:inline" />
                             </Button>
                         </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="min-w-[160px]">
-                            <DropdownMenuItem onClick={() => onSmartVideoAdjust("all")}>
-                                全部（画面 + 音频）
-                            </DropdownMenuItem>
+                        <DropdownMenuContent align="end" className="min-w-[170px]">
+                            {/* Group 1: Planning (Settings only) */}
+                            <div className="px-2 py-1.5 text-xs font-semibold text-muted-foreground/70 flex items-center gap-1.5">
+                                <ClipboardList className="h-3 w-3" />
+                                导演策划 (仅设定)
+                            </div>
                             <DropdownMenuItem onClick={() => onSmartVideoAdjust("video")}>
-                                仅画面（镜头/时长/转场）
-                            </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => onSmartVideoAdjust("audio")}>
-                                仅音频（配音/配乐/音效）
-                            </DropdownMenuItem>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem
-                                onClick={() => onPerceptionCompressionChange(!perceptionCompressionEnabled)}
-                                className="gap-2"
-                            >
-                                <span className="flex h-4 w-4 items-center justify-center">
-                                    {perceptionCompressionEnabled ? <Check className="h-3.5 w-3.5 text-primary" /> : null}
-                                </span>
-                                <div className="flex flex-col">
-                                    <span>压缩感知图片</span>
-                                    <span className="text-[10px] text-muted-foreground">更快，细节略降</span>
+                                <div className="flex flex-col gap-0.5">
+                                    <span>策划画面</span>
+                                    <span className="text-[10px] text-muted-foreground">镜头 / 时长 / 转场</span>
                                 </div>
                             </DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => onSmartVideoAdjust("all")}>
+                                <div className="flex flex-col gap-0.5">
+                                    <span>策划全片</span>
+                                    <span className="text-[10px] text-muted-foreground">画面 + 声音规划</span>
+                                </div>
+                            </DropdownMenuItem>
+
+                            <DropdownMenuSeparator />
+
+                            {/* Group 2: Production (Auto Generate) */}
+                            <div className="px-2 py-1.5 text-xs font-semibold text-muted-foreground/70 flex items-center gap-1.5">
+                                <Sparkles className="h-3 w-3" />
+                                智能生成 (生产)
+                            </div>
+                            <DropdownMenuItem onClick={() => onSmartVideoAdjust("audio")}>
+                                <div className="flex flex-col gap-0.5">
+                                    <span>自动配乐</span>
+                                    <span className="text-[10px] text-muted-foreground">分析并生成BGM</span>
+                                </div>
+                            </DropdownMenuItem>
+
+
                         </DropdownMenuContent>
                     </DropdownMenu>
 

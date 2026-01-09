@@ -41,7 +41,7 @@ export function Dialog({ open, onOpenChange, children, className }: DialogProps)
             }}
         >
             {/* Backdrop */}
-            <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" />
+            <div className="absolute inset-0 bg-black/50 backdrop-blur-sm pointer-events-none" />
 
             {/* Dialog Container */}
             <div className={cn(

@@ -19,7 +19,7 @@ interface SmartVideoConfigDialogProps {
     onClose: () => void;
     panels: Panel[];
     configs: VideoDirectorConfig[];
-    onApply: (selectedPanelIds: Set<string>) => Promise<void>;
+    onApply: (selectedPanelIds: Set<string>, options?: { bgm: boolean; sfx: boolean }) => Promise<void>;
     isApplying?: boolean;
     targetDuration?: number | null;
     episodeId?: string;
@@ -175,23 +175,55 @@ export function SmartVideoConfigDialog({
                     </div>
 
                     {/* Footer */}
-                    <div className="flex items-center justify-end gap-2 pt-4 border-t mt-4">
-                        <Button variant="outline" onClick={onClose} disabled={isApplying}>
-                            取消
-                        </Button>
-                        <Button onClick={() => onApply(selectedPanelIds)} disabled={isApplying || selectedPanelIds.size === 0}>
-                            {isApplying ? (
-                                <>
-                                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                                    应用中...
-                                </>
-                            ) : (
-                                <>
-                                    <CheckCircle2 className="h-4 w-4 mr-2" />
-                                    应用选中 ({selectedPanelIds.size})
-                                </>
-                            )}
-                        </Button>
+                    <div className="flex items-center justify-between pt-4 border-t mt-4">
+                        <div className="flex items-center gap-4">
+                            {/* Checkbox for Auto-Generate BGM */}
+                            <label className="flex items-center gap-2 text-sm text-muted-foreground cursor-pointer hover:text-foreground">
+                                <input
+                                    type="checkbox"
+                                    className="rounded border-gray-300 text-primary focus:ring-primary"
+                                    id="auto-gen-bgm"
+                                    defaultChecked={true}
+                                />
+                                <span>自动生成配乐</span>
+                            </label>
+
+                            {/* Checkbox for Auto-Generate SFX */}
+                            <label className="flex items-center gap-2 text-sm text-muted-foreground cursor-pointer hover:text-foreground">
+                                <input
+                                    type="checkbox"
+                                    className="rounded border-gray-300 text-primary focus:ring-primary"
+                                    id="auto-gen-sfx"
+                                    defaultChecked={true}
+                                />
+                                <span>自动生成音效</span>
+                            </label>
+                        </div>
+                        <div className="flex items-center gap-2">
+                            <Button variant="outline" onClick={onClose} disabled={isApplying}>
+                                取消
+                            </Button>
+                            <Button
+                                onClick={() => {
+                                    const bgm = (document.getElementById('auto-gen-bgm') as HTMLInputElement)?.checked;
+                                    const sfx = (document.getElementById('auto-gen-sfx') as HTMLInputElement)?.checked;
+                                    onApply(selectedPanelIds, { bgm, sfx });
+                                }}
+                                disabled={isApplying || selectedPanelIds.size === 0}
+                            >
+                                {isApplying ? (
+                                    <>
+                                        <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                                        应用中...
+                                    </>
+                                ) : (
+                                    <>
+                                        <CheckCircle2 className="h-4 w-4 mr-2" />
+                                        应用选中 ({selectedPanelIds.size})
+                                    </>
+                                )}
+                            </Button>
+                        </div>
                     </div>
                 </CardContent>
             </Card>
