@@ -672,7 +672,7 @@ export function createDefaultSoundDesignSpec(
         narration?: string | null;
         dialogue?: string | null;
     },
-    character?: Character | null,
+    characterOrCharacters?: Character | Character[] | null,
     sceneMood?: string | null,
     styleDetail?: string | null,
     stylePreset?: string | null
@@ -684,9 +684,21 @@ export function createDefaultSoundDesignSpec(
     // Determine if this panel has narration
     const hasNarration = !panel.dialogue && !!panel.narration;
 
+    // Audio System V2: Plan Speech Timeline
+    const characters = Array.isArray(characterOrCharacters)
+        ? characterOrCharacters
+        : (characterOrCharacters ? [characterOrCharacters] : []);
+
+    // Resolve main character for legacy voiceLine (if array passed)
+    let mainCharacter: Character | null = !Array.isArray(characterOrCharacters) ? (characterOrCharacters || null) : null;
+    if (!mainCharacter && characters.length > 0 && panel.dialogue) {
+        const found = findCharacterFromDialogue(panel.dialogue, characters as any[]);
+        if (found) mainCharacter = found as Character; // Cast assuming findCharacter returns compatible type (it does)
+    }
+
     // Voice line from character (only if not narration)
-    if (character && !hasNarration) {
-        spec.voiceLine = createVoiceLineSpec(character, panel.emotion || undefined);
+    if (mainCharacter && !hasNarration) {
+        spec.voiceLine = createVoiceLineSpec(mainCharacter, panel.emotion || undefined);
     }
 
     // Narration configuration (if narration exists)
@@ -704,15 +716,9 @@ export function createDefaultSoundDesignSpec(
         spec.soundEffects = soundEffects;
     }
 
-    // Audio System V2: Plan Speech Timeline
-    // We need characters list for this. 
-    // If character is passed (createDefaultSoundDesignSpec second arg), use it as fallback list?
-    // The current function signature only accepts a single `character`.
-    //Ideally we should update signature, but for now let's wrap the single char in array.
-    const charList = character ? [character] : [];
     spec.speechTracks = planSpeechTimeline(
         { ...panel, soundDesignSpec: spec }, // Pass spec so it sees narration config we just added
-        charList,
+        characters,
         styleDetail,
         stylePreset
     );

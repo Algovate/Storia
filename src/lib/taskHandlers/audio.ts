@@ -37,9 +37,11 @@ function parseTaskMetadata(metadata?: string | null): {
 
 import path from "path";
 import { parseSoundDesignSpec, serializeSoundDesignSpec } from "@/lib/audio/soundDesign";
+import { ensureSpeechTracks } from "@/lib/audio/provisioning";
+import { transformCharacters } from "@/lib/characters/utils";
 import { generateSpeechWithDuration } from "@/lib/audio/generation";
 import { mixAudioTracks } from "@/lib/audio/mixer";
-import { SoundDesignSpec, SpeechTrack } from "@/types/episode";
+import { SoundDesignSpec, SpeechTrack, Character } from "@/types/episode";
 
 export async function handleAudioTaskExecution(task: {
     id: string;
@@ -99,6 +101,23 @@ export async function handleAudioTaskExecution(task: {
         }
 
         spec = parseSoundDesignSpec(panel.soundDesignSpec);
+        // spec might be null or outdated
+
+        // Auto-upgrade to V2 if tracks are missing
+        if (!spec || !spec.speechTracks || spec.speechTracks.length === 0) {
+            const provisioningCharacters = transformCharacters((panel.episode?.characters || []) as any[]);
+            const panelForProvisioning = {
+                ...panel,
+                episode: panel.episode ? {
+                    ...panel.episode,
+                    characters: provisioningCharacters
+                } : null
+            };
+
+            const result = await ensureSpeechTracks(panelForProvisioning, panel.id);
+            spec = result.spec;
+        }
+
         const hasV2Tracks = spec?.speechTracks && spec.speechTracks.length > 0;
 
         // --- V2 Logic: Multi-Track Generation ---

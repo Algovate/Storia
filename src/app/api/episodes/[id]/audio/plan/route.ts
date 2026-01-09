@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/db";
 import { unifiedAI } from "@/lib/ai/unifiedClient";
 import { planSpeechTimeline, estimateDuration } from "@/lib/audio/speechTimeline";
-import { parseSoundDesignSpec, serializeSoundDesignSpec } from "@/lib/audio/soundDesign";
+import { parseSoundDesignSpec, serializeSoundDesignSpec, findCharacterFromDialogue } from "@/lib/audio/soundDesign";
 import { z } from "zod";
 import type { SpeechTrack } from "@/types/episode";
 
@@ -136,16 +136,43 @@ export async function POST(
         }
 
         // Merge AI plan with existing tracks or create new ones
+        const characters = panel.episode?.characters || [];
         const newTracks: SpeechTrack[] = aiPlan.tracks.map((t: typeof aiPlan.tracks[number]) => {
             // Try to find existing track to preserve audioUrl
             const existing = currentTracks.find(ct => ct.id === t.id);
+
+            // Detect character from dialogue text (same logic as batch generation)
+            let detectedCharacterId = existing?.characterId;
+            let voiceConfig = existing?.voiceConfig;
+
+            if (t.type.toLowerCase() === 'dialogue' && t.text && t.speakerName) {
+                // Construct text with speaker prefix for character matching
+                const textWithSpeaker = `${t.speakerName}: ${t.text}`;
+                const foundChar = findCharacterFromDialogue(textWithSpeaker, characters);
+
+                if (foundChar) {
+                    detectedCharacterId = foundChar.id;
+
+                    // Use character's voice config if available
+                    if (foundChar.voiceConfig) {
+                        try {
+                            voiceConfig = typeof foundChar.voiceConfig === 'string'
+                                ? JSON.parse(foundChar.voiceConfig)
+                                : foundChar.voiceConfig;
+                        } catch {
+                            console.warn(`[AI Timeline] Invalid voiceConfig for character ${foundChar.id}`);
+                        }
+                    }
+                }
+            }
+
             return {
                 id: existing?.id || crypto.randomUUID(),
                 type: t.type.toLowerCase() as "narration" | "dialogue",
                 speakerName: t.speakerName,
-                characterId: existing?.characterId,
+                characterId: detectedCharacterId,
                 text: t.text,
-                voiceConfig: existing?.voiceConfig || { voiceId: "Puck" },
+                voiceConfig: voiceConfig || { voiceId: "Puck" },
                 emotion: t.emotion,
                 startTime: t.startTime,
                 duration: t.duration,

@@ -86,23 +86,7 @@ export async function handleSoundDesignAnalysisTask(task: AsyncTask) {
             throw new Error("No panels found to analyze");
         }
 
-        // Helper: Extract character from dialogue
-        const extractCharacterFromDialogue = (dialogue: string | null): Character | null => {
-            if (!dialogue) return null;
 
-            const match = dialogue.match(/^([^:：]+)[:：]/);
-            if (!match) return null;
-
-            const speakerName = match[1].trim();
-            const prismaCharacter = episode.characters.find((c) => c.name === speakerName);
-            if (!prismaCharacter) return null;
-
-            // Transform Prisma character to Character type (parse voiceConfig)
-            return {
-                ...prismaCharacter,
-                voiceConfig: parseVoiceConfig(prismaCharacter.voiceConfig, prismaCharacter.voiceId),
-            };
-        };
 
         // Helper: Merge sound design specs (preserve manual edits)
         const mergeSoundDesignSpecs = (
@@ -137,7 +121,6 @@ export async function handleSoundDesignAnalysisTask(task: AsyncTask) {
         let processedCount = 0;
 
         for (const panel of targetPanels) {
-            const character = extractCharacterFromDialogue(panel.dialogue);
             const existingSpec = parseSoundDesignSpec(panel.soundDesignSpec);
 
             const newSpec = createDefaultSoundDesignSpec(
@@ -150,7 +133,7 @@ export async function handleSoundDesignAnalysisTask(task: AsyncTask) {
                     narration: panel.narration,
                     dialogue: panel.dialogue,
                 },
-                character || undefined,
+                episode.characters as Character[] || [],
                 panel.scene?.mood || undefined,
                 (episode.styleDetail || null) as string | null,
                 (episode.stylePreset || null) as string | null

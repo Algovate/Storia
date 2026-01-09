@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/db";
 import { generateSpeech } from "@/lib/audio/generation";
 import { parseSoundDesignSpec, serializeSoundDesignSpec } from "@/lib/audio/soundDesign";
+import { ensureSpeechTracks } from "@/lib/audio/provisioning";
 import { z } from "zod";
 import type { SpeechTrack } from "@/types/episode";
 
@@ -10,6 +11,38 @@ const requestSchema = z.object({
     trackIds: z.array(z.string()).optional(), // Optional: only generate specific tracks
     forceRegenerate: z.boolean().default(false),
 });
+
+// Helper: Parse characters with proper type conversion
+function parseCharactersWithVoiceConfig(characters: any[]) {
+    return characters.map(c => ({
+        ...c,
+        voiceConfig: typeof c.voiceConfig === 'string'
+            ? JSON.parse(c.voiceConfig)
+            : c.voiceConfig
+    }));
+}
+
+// Helper: Filter tracks that need generation based on criteria
+function filterTracksNeedingGeneration(
+    tracks: SpeechTrack[],
+    trackIds?: string[],
+    forceRegenerate?: boolean
+): SpeechTrack[] {
+    return tracks.filter(t => {
+        // If specific track IDs provided, track must be in that list
+        if (trackIds && trackIds.length > 0) {
+            if (!trackIds.includes(t.id)) return false;
+            if (forceRegenerate) return true;
+            return t.status === 'pending' || t.status === 'failed' || t.status === 'generating' || !t.audioUrl;
+        }
+
+        // No specific IDs - check forceRegenerate or needs generation
+        if (forceRegenerate) return true;
+        return t.status === 'pending' || t.status === 'failed' || t.status === 'generating' || !t.audioUrl;
+    });
+}
+
+
 
 export async function POST(
     request: NextRequest,
@@ -38,57 +71,46 @@ export async function POST(
             return NextResponse.json({ error: "Panel not found" }, { status: 404 });
         }
 
-        const spec = parseSoundDesignSpec(panel.soundDesignSpec);
-        if (!spec || !spec.speechTracks || spec.speechTracks.length === 0) {
-            return NextResponse.json({ error: "No speech tracks found to generate" }, { status: 400 });
+        // Ensure speech tracks exist (auto-generate if missing)
+        // We must parse characters first because ensureSpeechTracks expects Domain Character objects (with parsed voiceConfig)
+        const provisioningCharacters = parseCharactersWithVoiceConfig(panel.episode?.characters || []);
+
+        const panelForProvisioning = {
+            ...panel,
+            episode: panel.episode ? {
+                ...panel.episode,
+                characters: provisioningCharacters
+            } : null
+        };
+
+        const { spec, created } = await ensureSpeechTracks(panelForProvisioning, panelId);
+
+        if (!spec) {
+            return NextResponse.json({
+                error: "No speech content found to generate",
+                message: "Panel has no dialogue or narration"
+            }, { status: 400 });
         }
 
-        const originalTracks = spec.speechTracks;
-        // Determine targets:
-        // - If trackIds provided: only process those tracks (but still respect forceRegenerate within them)
-        // - If forceRegenerate: process all matching tracks regardless of status
-        // - Otherwise: only process tracks that need generation
-        const targets = originalTracks.filter(t => {
-            // If specific track IDs are provided, track must be in that list
-            if (trackIds && trackIds.length > 0) {
-                if (!trackIds.includes(t.id)) {
-                    return false;
-                }
-                // Track is in the list - respect forceRegenerate if set
-                if (forceRegenerate) {
-                    return true;
-                }
-                // Otherwise, only include if it needs generation
-                const needsGen = t.status === 'pending' || t.status === 'failed' || t.status === 'generating' || !t.audioUrl;
-                return needsGen;
-            }
-            // No specific IDs provided - check forceRegenerate or needsGen
-            if (forceRegenerate) {
-                return true;
-            }
-            // If no specific IDs, generate tracks that lack audio or are explicitly pending
-            // Also re-generate 'generating' ones if they got stuck
-            const needsGen = t.status === 'pending' || t.status === 'failed' || t.status === 'generating' || !t.audioUrl;
-            return needsGen;
-        });
+        // Filter tracks that need generation
+        const originalTracks = spec.speechTracks!;
+        const targets = filterTracksNeedingGeneration(originalTracks, trackIds, forceRegenerate);
 
         if (targets.length === 0) {
-            return NextResponse.json({ success: true, tracks: originalTracks, message: "No tracks needed generation" });
+            return NextResponse.json({
+                success: true,
+                tracks: originalTracks,
+                message: "No tracks needed generation"
+            });
         }
 
-        // Process sequentially to be safe with APIs
+        // Generate audio for each target track
+        const parsedCharacters = parseCharactersWithVoiceConfig(panel.episode?.characters || []);
+
         const results = await Promise.all(targets.map(async (track) => {
             try {
                 const outputDir = `public/audio/${panel.id.substring(0, 8)}`;
                 const outputFilename = `track_${track.id}_${Date.now()}.mp3`;
-
-                // Prepare characters with parsed voiceConfig
-                const parsedCharacters = panel.episode?.characters.map(c => ({
-                    ...c,
-                    voiceConfig: typeof c.voiceConfig === 'string'
-                        ? JSON.parse(c.voiceConfig)
-                        : c.voiceConfig
-                })) as any[]; // Cast to any because Prisma types vs App types mismatch is annoying here, but structure is correct
 
                 // Uses existing generateSpeech which handles Volcengine/Gemini choice internally
                 const audioUrl = await generateSpeech(
