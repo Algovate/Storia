@@ -44,7 +44,7 @@ ai_analysis:
   # Action 扩展策略
   # ----------------------------------------------------------------------------
   action_expansion:
-    auto_expand: true           # 自动扩展低质量 action
+    auto_expand: false          # 自动扩展低质量 action（默认不激活，仅在故事解析时使用）
     quality_threshold: 0.7      # 低于此分数自动扩展
     fallback_to_template: true  # AI 失败时使用模板降级
 
