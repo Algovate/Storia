@@ -41,7 +41,22 @@ export async function GET(
             return notFoundResponse("Series");
         }
 
-        return successResponse(series);
+        // Parse sanitizationConfig for response
+        let sanitizationConfig = null;
+        if (series.sanitizationConfig) {
+            try {
+                sanitizationConfig = typeof series.sanitizationConfig === "string"
+                    ? JSON.parse(series.sanitizationConfig)
+                    : series.sanitizationConfig;
+            } catch {
+                console.warn("Failed to parse series sanitizationConfig");
+            }
+        }
+
+        return successResponse({
+            ...series,
+            sanitizationConfig,
+        });
     } catch (error) {
         return handleApiError(error, "fetch series");
     }
@@ -87,6 +102,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
                 videoModel: data.videoModel ?? undefined,
                 representationType: data.representationType ?? undefined,
                 sandiaoMode: data.sandiaoMode ?? existing.sandiaoMode,
+                sanitizationConfig: toJsonString(data.sanitizationConfig),
             },
         });
 

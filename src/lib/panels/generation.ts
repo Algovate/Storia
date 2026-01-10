@@ -384,7 +384,11 @@ export async function processSinglePanel(
     skipConsistencyCheck?: boolean,
     allCharacterRefs?: CharacterReferenceInput[] | null,
     highFidelityOptions?: HighFidelityOptions | null,
-    imageGenModel?: string
+    imageGenModel?: string,
+    sanitizationConfig?: {
+        episode?: import("@/types/episode").EpisodeSanitizationConfig | null;
+        series?: import("@/types/episode").SeriesSanitizationConfig | null;
+    }
 ): Promise<{ result: PanelGenerationResult; newPreviousPanelData: string | undefined }> {
     console.log(`[panels/generate] Processing panel ${panel.id} (order: ${panel.order})`);
 
@@ -506,7 +510,8 @@ export async function processSinglePanel(
                 charactersOnScreen,
                 allCharacterRefs,
                 highFidelityOptions,
-                imageGenModel
+                imageGenModel,
+                sanitizationConfig
             );
             latestImagePrompt = result.prompt ?? null;
             const fxConfigs = resolvedFxConfigs;

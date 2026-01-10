@@ -1,5 +1,6 @@
 import prisma from "@/lib/db";
 import { AsyncTask, PanelStatus, Episode } from "@prisma/client";
+import type { EpisodeSanitizationConfig, SeriesSanitizationConfig } from "@/types/episode";
 import {
     processSinglePanel,
     loadImageAsBase64,
@@ -39,6 +40,7 @@ export async function handleQueuedPanelTask(task: AsyncTask) {
                         lightingStyle: true,
                         textureStyle: true,
                         globalNegativePrompt: true,
+                        sanitizationConfig: true,
                     },
                 },
                 characters: { include: { referenceImages: true } },
@@ -203,6 +205,32 @@ export async function handleQueuedPanelTask(task: AsyncTask) {
             return { taskId: task.id, status: "CANCELLED", updated: true };
         }
 
+        // Parse sanitization configs
+        let episodeSanitizationConfig: EpisodeSanitizationConfig | null = null;
+        let seriesSanitizationConfig: SeriesSanitizationConfig | null = null;
+
+        if ((episode as any).sanitizationConfig) {
+            try {
+                const configStr = typeof (episode as any).sanitizationConfig === "string"
+                    ? (episode as any).sanitizationConfig
+                    : JSON.stringify((episode as any).sanitizationConfig);
+                episodeSanitizationConfig = JSON.parse(configStr) as EpisodeSanitizationConfig;
+            } catch {
+                console.warn("[panelQueue] Failed to parse episode sanitizationConfig");
+            }
+        }
+
+        if ((episode.series as any)?.sanitizationConfig) {
+            try {
+                const configStr = typeof (episode.series as any).sanitizationConfig === "string"
+                    ? (episode.series as any).sanitizationConfig
+                    : JSON.stringify((episode.series as any).sanitizationConfig);
+                seriesSanitizationConfig = JSON.parse(configStr) as SeriesSanitizationConfig;
+            } catch {
+                console.warn("[panelQueue] Failed to parse series sanitizationConfig");
+            }
+        }
+
         let previousPanelData: string | undefined;
 
         // Execute Generation
@@ -220,7 +248,11 @@ export async function handleQueuedPanelTask(task: AsyncTask) {
             skipConsistencyCheck,
             allCharacterRefs.length > 0 ? allCharacterRefs : null,
             highFidelityOptions,
-            episode.imageGenModel
+            episode.imageGenModel,
+            {
+                episode: episodeSanitizationConfig,
+                series: seriesSanitizationConfig,
+            }
         );
         // Check for CANCELLATION before saving result
         const currentTask = await prisma.asyncTask.findUnique({

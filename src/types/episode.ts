@@ -4,6 +4,31 @@ import type { AudioDirectorPlan } from "@/types/audioDirectorPlan";
 import type { PanelKeyframe } from "@/types/keyframes";
 import type { ScriptBeat, ScriptDetailLevel } from "@/types/script";
 
+/**
+ * Episode/Series-level sanitization configuration
+ */
+export interface EpisodeSanitizationConfig {
+    /** 是否启用延迟 sanitize（true = 只在错误时 sanitize，false = 预先 sanitize） */
+    enableLazySanitize?: boolean;
+    /** 覆盖全局最小长度阈值 */
+    minLength?: number;
+    /** 覆盖全局启用状态 */
+    enabled?: boolean;
+    /** 覆盖白名单启用状态 */
+    whitelistEnabled?: boolean;
+}
+
+export interface SeriesSanitizationConfig {
+    /** 是否启用延迟 sanitize（true = 只在错误时 sanitize，false = 预先 sanitize） */
+    enableLazySanitize?: boolean;
+    /** 覆盖全局最小长度阈值 */
+    minLength?: number;
+    /** 覆盖全局启用状态 */
+    enabled?: boolean;
+    /** 覆盖白名单启用状态 */
+    whitelistEnabled?: boolean;
+}
+
 // BGM Track Specification
 export interface BgmTrackSpec {
     // - 'episode': Use episode-level BGM (default when episode has bgmConfig)
@@ -47,6 +72,7 @@ export interface Episode {
     videoGenerationConfig?: EpisodeVideoGenerationConfig | null; // Episode-level video settings
     targetDuration?: number | null; // Target video duration in seconds
     sandiaoMode?: boolean; // Long-strip comedy format (9-12 panels)
+    sanitizationConfig?: EpisodeSanitizationConfig | null; // Episode-level sanitization settings
 
     story?: Story | null;
     characters?: Character[];
@@ -83,6 +109,7 @@ export interface Series {
     videoModel?: string | null;
     representationType?: RepresentationType | null;
     sandiaoMode?: boolean | null;
+    sanitizationConfig?: SeriesSanitizationConfig | null; // Series-level sanitization settings
     characters?: SeriesCharacter[];
     locations?: SeriesLocation[];
     episodes?: Episode[];

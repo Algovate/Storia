@@ -28,6 +28,12 @@ export const createSeriesSchema = z.object({
     videoModel: z.string().optional().nullable(),
     representationType: z.enum(["comic", "live_action", "anime", "illustration", "three_d"]).optional().nullable(),
     sandiaoMode: z.boolean().optional().default(false),
+    sanitizationConfig: z.object({
+        enableLazySanitize: z.boolean().optional(),
+        minLength: z.number().int().min(0).optional(),
+        enabled: z.boolean().optional(),
+        whitelistEnabled: z.boolean().optional(),
+    }).optional().nullable(), // Series sanitization config
 });
 
 export type CreateSeriesInput = z.infer<typeof createSeriesSchema>;

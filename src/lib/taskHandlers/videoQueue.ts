@@ -194,10 +194,17 @@ export async function handleQueuedVideoTask(task: {
             where: { id: panel.episodeId },
             select: {
                 videoGenerationConfig: true,
+                sanitizationConfig: true,
+                seriesId: true,
                 characters: {
                     include: {
                         referenceImages: true,
                         seriesCharacter: true
+                    }
+                },
+                series: {
+                    select: {
+                        sanitizationConfig: true,
                     }
                 }
             }
@@ -280,12 +287,43 @@ export async function handleQueuedVideoTask(task: {
             videoDuration: initialDuration,
         };
 
+        // Parse sanitization configs
+        let episodeSanitizationConfig = null;
+        let seriesSanitizationConfig = null;
+
+        if (episode?.sanitizationConfig) {
+            try {
+                const configStr = typeof episode.sanitizationConfig === "string"
+                    ? episode.sanitizationConfig
+                    : JSON.stringify(episode.sanitizationConfig);
+                episodeSanitizationConfig = JSON.parse(configStr);
+            } catch {
+                console.warn("[VideoQueue] Failed to parse episode sanitizationConfig");
+            }
+        }
+
+        const seriesSanitizationRaw = (episode?.series as any)?.sanitizationConfig;
+        if (seriesSanitizationRaw) {
+            try {
+                const configStr = typeof seriesSanitizationRaw === "string"
+                    ? seriesSanitizationRaw
+                    : JSON.stringify(seriesSanitizationRaw);
+                seriesSanitizationConfig = JSON.parse(configStr);
+            } catch {
+                console.warn("[VideoQueue] Failed to parse series sanitizationConfig");
+            }
+        }
+
         const shotSpec = await generateShotSpecFromPanel(
             initialPanelInput,
             {
                 model: selectedModel,
                 skipInference: metadata.skipInference,
                 endImageUrl: initialEndImageUrl || undefined,
+            },
+            {
+                episode: episodeSanitizationConfig,
+                series: seriesSanitizationConfig,
             }
         );
 

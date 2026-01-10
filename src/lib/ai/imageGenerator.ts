@@ -10,6 +10,7 @@ import type { EndFrameEnrichment, KeyframeGenerationContext } from "@/types/keyf
 import { unifiedAI } from "./unifiedClient";
 import { sanitizeContent } from "./contentSanitizer";
 import { sanitizeGenerationText, sanitizePromptConstraints } from "./generationSanitizer";
+import type { EpisodeSanitizationConfig, SeriesSanitizationConfig } from "@/types/episode";
 
 
 /**
@@ -429,27 +430,22 @@ export async function generatePanelImage(
     charactersOnScreen?: string[] | null,
     allCharacterRefs?: CharacterReferenceInput[] | null,
     highFidelityOptions?: HighFidelityOptions | null,
-    imageGenModel?: string
+    imageGenModel?: string,
+    sanitizationConfig?: {
+        episode?: EpisodeSanitizationConfig | null;
+        series?: SeriesSanitizationConfig | null;
+    }
 ): Promise<ImageGenerationResult> {
     const shouldUsePreviousPanel = usePreviousPanel !== false && previousPanelData !== undefined;
     const style = styleContext ? composeStylePrompt(styleContext) : null;
-    const safeAction = (await sanitizeGenerationText(action)) || action;
-    const safeCharacterDescription = (await sanitizeGenerationText(characterDescription)) || characterDescription;
-    const safeDialogue = (await sanitizeGenerationText(dialogue)) || dialogue;
-    const safeNarration = (await sanitizeGenerationText(narration)) || narration;
-    const safeGlobalNegativePrompt = (await sanitizeGenerationText(globalNegativePrompt)) || globalNegativePrompt;
-    const safePromptConstraints = await sanitizePromptConstraints(promptConstraints);
-    const hasSanitizedInput = safeAction !== action
-        || safeCharacterDescription !== characterDescription
-        || safeDialogue !== dialogue
-        || safeNarration !== narration
-        || safeGlobalNegativePrompt !== globalNegativePrompt
-        || safePromptConstraints !== promptConstraints;
 
-    // Helper to run generation
+    // Helper to run generation (removed pre-sanitize, will sanitize on error only)
     const executeGeneration = async (
         currentAction: string,
         currentCharDesc: string,
+        currentDialogue: string | null,
+        currentNarration: string | null,
+        currentGlobalNegativePrompt: string | null,
         currentPromptConstraints: PromptConstraints | null
     ) => {
         const { prompt } = buildPanelPrompt(
@@ -457,16 +453,16 @@ export async function generatePanelImage(
             emotion,
             cameraType,
             cameraAngle,
-            safeDialogue,
+            currentDialogue,
             currentCharDesc,
-            safeNarration || null,
+            currentNarration,
             charactersOnScreen || null,
             characterConstraints || null,
             currentPromptConstraints,
             actionSemantic,
             style,
             retryAttempt,
-            safeGlobalNegativePrompt || null,
+            currentGlobalNegativePrompt,
             sceneReferenceImageData
         );
 
@@ -479,7 +475,7 @@ export async function generatePanelImage(
                 allCharacterRefs,
                 charactersOnScreen,
                 effectiveCamera || null,
-                safeDialogue
+                currentDialogue || null
             );
             images.push(...selectedRefs.images);
 
@@ -511,7 +507,7 @@ export async function generatePanelImage(
                 allCharacterRefs,
                 charactersOnScreen,
                 effectiveCamera || null,
-                safeDialogue
+                currentDialogue || null
             );
             if (selectedRefs.promptSuffix) {
                 finalPrompt += selectedRefs.promptSuffix;
@@ -543,35 +539,91 @@ export async function generatePanelImage(
         };
     };
 
+    // Check if lazy sanitize is enabled (default: true)
+    const episodeConfig = sanitizationConfig?.episode;
+    const seriesConfig = sanitizationConfig?.series;
+    const { getEffectiveSanitizationConfig } = await import("./contentSanitizer");
+    const { enableLazySanitize } = getEffectiveSanitizationConfig(episodeConfig, seriesConfig);
+
+    // Pre-sanitize if lazy sanitize is disabled
+    let sanitizedAction = action;
+    let sanitizedCharDesc = characterDescription;
+    let sanitizedDialogue = dialogue;
+    let sanitizedNarration = narration;
+    let sanitizedGlobalNegativePrompt = globalNegativePrompt;
+    let sanitizedConstraints = promptConstraints;
+
+    if (!enableLazySanitize) {
+        console.log("[generatePanelImage] Pre-sanitizing inputs (enableLazySanitize = false)");
+        const [sAction, sCharDesc, sDialogue, sNarration, sGlobalNegative, sConstraints] = await Promise.all([
+            sanitizeGenerationText(action, episodeConfig, seriesConfig),
+            sanitizeGenerationText(characterDescription, episodeConfig, seriesConfig),
+            dialogue ? sanitizeGenerationText(dialogue, episodeConfig, seriesConfig) : Promise.resolve(null),
+            narration ? sanitizeGenerationText(narration, episodeConfig, seriesConfig) : Promise.resolve(null),
+            globalNegativePrompt ? sanitizeGenerationText(globalNegativePrompt, episodeConfig, seriesConfig) : Promise.resolve(null),
+            promptConstraints ? sanitizePromptConstraints(promptConstraints, episodeConfig, seriesConfig) : Promise.resolve(null),
+        ]);
+
+        sanitizedAction = sAction || action;
+        sanitizedCharDesc = sCharDesc || characterDescription;
+        sanitizedDialogue = sDialogue || dialogue;
+        sanitizedNarration = sNarration || narration;
+        sanitizedGlobalNegativePrompt = sGlobalNegative || globalNegativePrompt;
+        sanitizedConstraints = sConstraints || promptConstraints;
+    }
+
     try {
-        return await executeGeneration(safeAction, safeCharacterDescription, safePromptConstraints || null);
+        // Use pre-sanitized inputs if lazy sanitize is disabled, otherwise use original inputs
+        return await executeGeneration(
+            sanitizedAction,
+            sanitizedCharDesc,
+            sanitizedDialogue || null,
+            sanitizedNarration || null,
+            sanitizedGlobalNegativePrompt || null,
+            sanitizedConstraints || null
+        );
     } catch (error) {
         const err = error as Error;
-        // Check for sensitive content error
+        // Check for sensitive content error - sanitize and retry (only if lazy sanitize was enabled, otherwise inputs were already sanitized)
         if (err.message?.includes("SensitiveContent") || err.message?.includes("sensitive information") || err.message?.includes("400")) {
+            // If we already pre-sanitized and still got an error, don't retry (would be redundant)
+            if (!enableLazySanitize) {
+                console.warn("[generatePanelImage] Content blocked even after pre-sanitization");
+                throw error;
+            }
+
             console.warn("[generatePanelImage] Sensitive content detected. Sanitizing inputs and retrying...");
 
             try {
-                if (hasSanitizedInput) {
-                    console.warn("[generatePanelImage] Inputs already sanitized, aborting retry.");
-                    throw error;
-                }
-                const [sanitizedAction, sanitizedCharDesc] = await Promise.all([
-                    sanitizeContent(action),
-                    sanitizeContent(characterDescription)
+                const [rsAction, rsCharDesc, rsDialogue, rsNarration, rsGlobalNegative] = await Promise.all([
+                    sanitizeGenerationText(action, episodeConfig, seriesConfig),
+                    sanitizeGenerationText(characterDescription, episodeConfig, seriesConfig),
+                    dialogue ? sanitizeGenerationText(dialogue, episodeConfig, seriesConfig) : Promise.resolve(null),
+                    narration ? sanitizeGenerationText(narration, episodeConfig, seriesConfig) : Promise.resolve(null),
+                    globalNegativePrompt ? sanitizeGenerationText(globalNegativePrompt, episodeConfig, seriesConfig) : Promise.resolve(null),
                 ]);
 
+                const retrySanitizedAction = rsAction || action;
+                const retrySanitizedCharDesc = rsCharDesc || characterDescription;
+                const retrySanitizedDialogue = rsDialogue || dialogue;
+                const retrySanitizedNarration = rsNarration || narration;
+                const retrySanitizedGlobalNegativePrompt = rsGlobalNegative || globalNegativePrompt;
+
                 // Also sanitize positive prompts if they exist
-                const sanitizedConstraints = promptConstraints ? {
-                    ...promptConstraints,
-                    positive: promptConstraints.positive ? await Promise.all(promptConstraints.positive.map(p => sanitizeContent(p))) : undefined
-                } : promptConstraints;
+                const retrySanitizedConstraints = promptConstraints ? await sanitizePromptConstraints(promptConstraints, episodeConfig, seriesConfig) : null;
 
                 console.log("[generatePanelImage] Retrying with sanitized content");
-                return await executeGeneration(sanitizedAction, sanitizedCharDesc, sanitizedConstraints || null);
+                return await executeGeneration(
+                    retrySanitizedAction,
+                    retrySanitizedCharDesc,
+                    retrySanitizedDialogue || null,
+                    retrySanitizedNarration || null,
+                    retrySanitizedGlobalNegativePrompt || null,
+                    retrySanitizedConstraints
+                );
 
             } catch (retryErr) {
-                console.error("[generatePanelImage] Retry failed:", retryErr);
+                console.error("[generatePanelImage] Retry with sanitized content failed:", retryErr);
                 throw error; // Throw original error if retry fails
             }
         }

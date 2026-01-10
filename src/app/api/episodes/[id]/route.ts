@@ -81,12 +81,19 @@ const updateEpisodeSchema = z.object({
     narrationPreference: z.enum(["auto", "low", "none"]).optional(),
     videoGenerationConfig: videoGenerationConfigSchema.optional(), // Episode video config
     sandiaoMode: z.boolean().optional(), // Long-strip comedy format
+    sanitizationConfig: z.object({
+        enableLazySanitize: z.boolean().optional(),
+        minLength: z.number().int().min(0).optional(),
+        enabled: z.boolean().optional(),
+        whitelistEnabled: z.boolean().optional(),
+    }).optional().nullable(), // Episode sanitization config
 });
 
 function parseEpisodeConfigFields(episode: unknown) {
     let narratorVoiceConfig = null;
     let videoGenerationConfig = null;
     let audioDirectorPlan = null;
+    let sanitizationConfig = null;
 
     const episodeWithNarrator = episode as { narratorVoiceConfig?: string | null };
     if (episodeWithNarrator.narratorVoiceConfig) {
@@ -127,7 +134,20 @@ function parseEpisodeConfigFields(episode: unknown) {
         }
     }
 
-    return { narratorVoiceConfig, videoGenerationConfig, audioDirectorPlan };
+    const episodeWithSanitization = episode as { sanitizationConfig?: string | null };
+    if (episodeWithSanitization.sanitizationConfig) {
+        if (typeof episodeWithSanitization.sanitizationConfig === "string") {
+            try {
+                sanitizationConfig = JSON.parse(episodeWithSanitization.sanitizationConfig);
+            } catch {
+                console.warn("Failed to parse sanitizationConfig");
+            }
+        } else {
+            sanitizationConfig = episodeWithSanitization.sanitizationConfig;
+        }
+    }
+
+    return { narratorVoiceConfig, videoGenerationConfig, audioDirectorPlan, sanitizationConfig };
 }
 
 // GET /api/episodes/[id] - Get episode details
@@ -191,7 +211,7 @@ export async function GET(
             return notFoundResponse("Episode");
         }
 
-        const { narratorVoiceConfig, videoGenerationConfig, audioDirectorPlan } = parseEpisodeConfigFields(episode);
+        const { narratorVoiceConfig, videoGenerationConfig, audioDirectorPlan, sanitizationConfig } = parseEpisodeConfigFields(episode);
         const storyWithScript = episode.story
             ? {
                 ...episode.story,
@@ -206,6 +226,7 @@ export async function GET(
             narratorVoiceConfig,
             videoGenerationConfig,
             audioDirectorPlan,
+            sanitizationConfig,
         };
 
         return successResponse(transformedEpisode);
@@ -293,6 +314,12 @@ export async function PATCH(
                 : null;
         }
 
+        if (validatedData.sanitizationConfig !== undefined) {
+            dataToUpdate.sanitizationConfig = validatedData.sanitizationConfig
+                ? JSON.stringify(validatedData.sanitizationConfig)
+                : null;
+        }
+
         await prisma.episode.update({
             where: { id },
             data: dataToUpdate,
@@ -349,13 +376,14 @@ export async function PATCH(
             return notFoundResponse("Episode");
         }
 
-        const { narratorVoiceConfig, videoGenerationConfig, audioDirectorPlan } = parseEpisodeConfigFields(episode);
+        const { narratorVoiceConfig, videoGenerationConfig, audioDirectorPlan, sanitizationConfig } = parseEpisodeConfigFields(episode);
         return successResponse({
             ...episode,
             characters: transformCharacters(episode.characters),
             narratorVoiceConfig,
             videoGenerationConfig,
             audioDirectorPlan,
+            sanitizationConfig,
         });
     } catch (error) {
         return handleApiError(error, "update episode");

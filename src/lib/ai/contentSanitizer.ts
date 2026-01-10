@@ -1,7 +1,10 @@
 import { HarmCategory, HarmBlockThreshold } from "@google/genai";
 import { buildContentArray } from "../geminiConfig";
 import { unifiedAI as genAI } from "./unifiedClient";
-import { getEffectiveModel } from "../config/server";
+import { getEffectiveModel, getAIConfig } from "../config/server";
+import type { EpisodeSanitizationConfig, SeriesSanitizationConfig } from "@/types/episode";
+
+
 
 /**
  * Sanitizes story content to be safe for general audiences while preserving the narrative.
@@ -19,13 +22,75 @@ RULES:
 4. Return ONLY the sanitized text. Do not add any conversational filler or "Here is the sanitized version".`;
 
 /**
+ * Get effective sanitization config (merging global, series, and episode configs)
+ */
+export function getEffectiveSanitizationConfig(
+    episodeConfig?: EpisodeSanitizationConfig | null,
+    seriesConfig?: SeriesSanitizationConfig | null
+) {
+    const globalConfig = getAIConfig().sanitization ?? { min_length: 50, enabled: true };
+
+    // Merge: Episode > Series > Global
+    // Default enableLazySanitize to true (lazy sanitize is the new default)
+    return {
+        enabled: episodeConfig?.enabled ?? seriesConfig?.enabled ?? globalConfig.enabled,
+        min_length: episodeConfig?.minLength ?? seriesConfig?.minLength ?? globalConfig.min_length,
+        whitelistEnabled: episodeConfig?.whitelistEnabled ?? seriesConfig?.whitelistEnabled ?? globalConfig.whitelist?.enabled ?? true,
+        enableLazySanitize: episodeConfig?.enableLazySanitize ?? seriesConfig?.enableLazySanitize ?? true,
+    };
+}
+
+/**
  * Sanitizes story content to be safe for general audiences while preserving the narrative.
  * Used as a fallback when the primary AI model blocks content due to safety filters.
  * 
  * @param text The original story text that triggered safety filters
+ * @param episodeConfig Optional episode-level sanitization config
+ * @param seriesConfig Optional series-level sanitization config
  * @returns The sanitized version of the story
  */
-export async function sanitizeContent(text: string): Promise<string> {
+export async function sanitizeContent(
+    text: string,
+    episodeConfig?: EpisodeSanitizationConfig | null,
+    seriesConfig?: SeriesSanitizationConfig | null
+): Promise<string> {
+    const globalConfig = getAIConfig().sanitization ?? { min_length: 50, enabled: true };
+    const effectiveConfig = getEffectiveSanitizationConfig(episodeConfig, seriesConfig);
+
+    // Skip sanitization if disabled
+    if (!effectiveConfig.enabled) {
+        console.log(`[sanitizeContent] Sanitization disabled (episode/series override), skipping`);
+        return text;
+    }
+
+    // Skip very short texts (low risk, save API cost)
+    if (text.length < effectiveConfig.min_length) {
+        console.log(`[sanitizeContent] Skipping sanitize for short text (${text.length} < ${effectiveConfig.min_length} chars)`);
+        return text;
+    }
+
+    // Check whitelist patterns if enabled
+    if (effectiveConfig.whitelistEnabled && globalConfig.whitelist?.patterns) {
+        for (const rule of globalConfig.whitelist.patterns) {
+            // Check length constraint
+            if (rule.max_length && text.length > rule.max_length) {
+                continue; // Pattern doesn't apply
+            }
+
+            // Check pattern match
+            try {
+                const regex = new RegExp(rule.pattern);
+                if (regex.test(text)) {
+                    console.log(`[sanitizeContent] Text matches whitelist pattern, skipping sanitize (${text.substring(0, 30)}...)`);
+                    return text;
+                }
+            } catch (regexError) {
+                console.warn(`[sanitizeContent] Invalid whitelist pattern: ${rule.pattern}`, regexError);
+                // Continue to next pattern
+            }
+        }
+    }
+
     console.log(`[sanitizeContent] Sanitizing text of length ${text.length}...`);
 
     try {

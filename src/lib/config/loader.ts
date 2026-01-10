@@ -156,6 +156,22 @@ export interface SimilarityConfig {
     relaxed_threshold_multiplier: number;
 }
 
+export interface SanitizationWhitelistPattern {
+    pattern: string; // 正则表达式字符串
+    max_length: number; // 最大长度限制
+}
+
+export interface SanitizationWhitelist {
+    enabled: boolean;
+    patterns: SanitizationWhitelistPattern[];
+}
+
+export interface SanitizationConfig {
+    min_length: number;
+    enabled: boolean;
+    whitelist?: SanitizationWhitelist;
+}
+
 export interface AIConfig {
     defaults: AIModelDefaults;
     models: AIModels;
@@ -164,6 +180,7 @@ export interface AIConfig {
     image_generation: {
         default_aspect_ratio: string;
     };
+    sanitization?: SanitizationConfig;
 }
 
 // Audio Config Types
