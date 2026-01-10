@@ -16,6 +16,7 @@ import type { AudioDirectorPlan } from "@/types/audioDirectorPlan";
 import type { SoundDesignSpec } from "@/types/episode";
 import { generateBatchFromEpisode } from "@/lib/audio/sunoSoundDesignGenerator";
 import type { Panel, Character } from "@/types/episode";
+import { estimateDuration } from "@/lib/audio/speechTimeline";
 
 interface AnalysisTaskMetadata {
     target: string;
@@ -226,6 +227,7 @@ function calculateDurationBudget(
 
     const panelIndexById = new Map(episode.panels.map((panel, index) => [panel.id, index]));
     const durationBudgetByPanelId = buildDurationBudget(
+
         panelsToProcess.map(panel => {
             const panelIndex = panelIndexById.get(panel.id) ?? -1;
             const prevPanel = panelIndex > 0 ? episode.panels[panelIndex - 1] : null;
@@ -233,6 +235,16 @@ function calculateDurationBudget(
                 ? episode.panels[panelIndex + 1]
                 : null;
             const hasKeyframes = parsePanelKeyframes(panel.keyframes).length > 0;
+
+            // Calculate speech duration (Dialogue + Narration)
+            const dialogueDuration = panel.dialogue ? estimateDuration(panel.dialogue) : 0;
+            const narrationDuration = panel.narration ? estimateDuration(panel.narration) : 0;
+            // Overlap logic: In simple comic mode, they usually play sequentially or overlap is minimal.
+            // For safety in "Director" mode, assuming sequential or dominant one is safer to avoid cutting.
+            // Let's assume sequential for maximum safety, or just max if they happen strictly in parallel.
+            // Given speechTimeline.ts currently stacks them sequentially (currentTime += ...), sum is correct.
+            const totalSpeechDuration = dialogueDuration + narrationDuration;
+
             return {
                 id: panel.id,
                 order: panel.order,
@@ -244,6 +256,7 @@ function calculateDurationBudget(
                     duration: panel.videoDuration ?? null,
                 },
                 durationLocked: panel.durationLocked,
+                minSpeechDuration: totalSpeechDuration
             };
         }),
         targetDuration,

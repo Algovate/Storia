@@ -262,8 +262,9 @@ export async function parseStory(
   3. 尝试从角色描述中提取职业（profession）和剧情定位（storyRole）
   4. 提取角色的性格特征（personality）
   5. 区分对话和旁白：dialogue 和 narration 互斥
-  6. **重要**：生成 dialogue 时，必须包含说话角色的名字，格式为 "角色名：台词內容"
-  7. ${narrationInstruction}
+  6. **Action 纯净性**：Action 字段只能描述画面、动作和神态。**绝对禁止**将 dialogue 或 narration 的具体文本内容抄写到 action 中。不要出现“说着‘...’”这样的描述。
+  7. **重要**：生成 dialogue 时，必须包含说话角色的名字，格式为 "角色名：台词內容"
+  8. ${narrationInstruction}
   8. **来源追溯**：为每个场景/分镜提供 evidenceRefs（原文片段引用），格式为对象数组：[{ "id": "E1", "content": "完整原文片段（60-80字）" }]。必须包含实际原文内容，不要只写编号。
   9. **角色与画面控制**：
       - \`charactersOnScreen\`: 必须准确列出当前分镜实际出现的角色名字。
@@ -738,8 +739,9 @@ export async function expandPanelAction(
   3. 增加对光影、色彩、氛围的描写。
   4. 细化角色的微表情、肢体动作和互动细节。
   5. 保持原意不变。
-  6. 确保生成内容符合安全规范，避免使用可能触发敏感词过滤的词汇（如过度血腥、暴力、色情或敏感政治隐喻）。如果原意涉及冲突，请侧重于氛围渲染而非直白的感官刺激。
-  7. 直接输出优化后的段落，不要其他解释。`;
+  6. **去重**：如果原描述中包含了对话内容，请在优化时将其剔除，只保留视觉动作描述。Action 中不应包含“说：xxx”这样的文本。
+  7. 确保生成内容符合安全规范，避免使用可能触发敏感词过滤的词汇（如过度血腥、暴力、色情或敏感政治隐喻）。如果原意涉及冲突，请侧重于氛围渲染而非直白的感官刺激。
+  8. 直接输出优化后的段落，不要其他解释。`;
 
   const contents = buildContentArray(systemPrompt);
 

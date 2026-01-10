@@ -106,7 +106,7 @@ export class SunoAdapter {
     async getStatus(ids: string[]): Promise<SunoGenerationResult[]> {
         const requestWithRetry = async (url: string, attempt: number, maxAttempts: number): Promise<Response> => {
             const controller = new AbortController();
-            const timeoutMs = 15000;
+            const timeoutMs = 30000; // Increased to 30s
             const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
             try {
@@ -118,13 +118,21 @@ export class SunoAdapter {
                 });
 
                 if (response.status === 524 && attempt < maxAttempts) {
-                    const backoffMs = 500 * Math.pow(2, attempt - 1);
+                    const backoffMs = 1000 * Math.pow(2, attempt - 1);
                     console.warn(`[SunoAdapter] HTTP 524 from ${url}, retrying in ${backoffMs}ms (attempt ${attempt}/${maxAttempts})`);
                     await new Promise(resolve => setTimeout(resolve, backoffMs));
                     return requestWithRetry(url, attempt + 1, maxAttempts);
                 }
 
                 return response;
+            } catch (error) {
+                if (error instanceof Error && error.name === 'AbortError' && attempt < maxAttempts) {
+                    const backoffMs = 1000 * Math.pow(2, attempt - 1);
+                    console.warn(`[SunoAdapter] Client timeout (30s) for ${url}, retrying in ${backoffMs}ms (attempt ${attempt}/${maxAttempts})`);
+                    await new Promise(resolve => setTimeout(resolve, backoffMs));
+                    return requestWithRetry(url, attempt + 1, maxAttempts);
+                }
+                throw error;
             } finally {
                 clearTimeout(timeoutId);
             }

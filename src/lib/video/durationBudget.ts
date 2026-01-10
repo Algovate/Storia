@@ -12,6 +12,7 @@ export interface DurationBudgetPanel {
         duration: number | null;
     } | null;
     durationLocked?: boolean | null;
+    minSpeechDuration?: number;
 }
 
 interface BudgetItem {
@@ -51,6 +52,16 @@ function getBudgetBounds(panel: DurationBudgetPanel, base: number): { min: numbe
     if (panel.isSceneStart || panel.isSceneEnd) {
         min = clamp(min + 1, DEFAULT_MIN_DURATION, DEFAULT_MAX_DURATION);
         max = clamp(max + 5, DEFAULT_MIN_DURATION, DEFAULT_MAX_DURATION);
+    }
+
+    // Speech constraint enforcement
+    if (panel.minSpeechDuration && panel.minSpeechDuration > 0) {
+        // Ensure minimum includes speech length plus a small buffer (e.g. 0.5s)
+        const speechMin = Math.min(panel.minSpeechDuration + 0.5, DEFAULT_MAX_DURATION);
+        min = Math.max(min, speechMin);
+
+        // Ensure max is at least equal to min (speech overrides rhythm upper bounds if needed)
+        max = Math.max(max, min);
     }
 
     if (min > max) {
