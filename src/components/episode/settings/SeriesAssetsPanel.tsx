@@ -33,6 +33,7 @@ export function SeriesAssetsPanel({ episode, series, onRefresh }: SeriesAssetsPa
             name: c.name,
             imageUrl: c.referenceImages?.[0]?.imageUrl,
             thumbnailUrl: c.referenceImages?.[0]?.thumbnailUrl,
+            imageType: c.referenceImages?.[0]?.imageType,
             isLinked: !!c.seriesCharacterId,
             linkedSeriesAssetId: c.seriesCharacterId,
             lastSyncedAt: (c as any).lastSyncedAt,

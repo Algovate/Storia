@@ -46,7 +46,8 @@ async function mapWithConcurrency<T, R>(
 export async function analyzePanel(
     panel: PanelAnalysisInput,
     scope: "audio" | "video" | "all",
-    episodeId: string
+    episodeId: string,
+    enableEnrichment: boolean = true
 ): Promise<PanelAnalysisResult> {
     const analysisConfig = getAnalysisConfig().ai_analysis;
     let visualVideoResult = null;
@@ -80,6 +81,7 @@ export async function analyzePanel(
     const enrichCfg = analysisConfig.enrich_panel;
     const shouldEnrich = Boolean(
         enrichCfg?.enabled &&
+        enableEnrichment &&
         (panel.action?.trim().length || 0) >= Math.max(1, enrichCfg.min_action_len || 0)
     );
     if (shouldEnrich) {
@@ -161,10 +163,11 @@ export async function analyzePanel(
 export async function analyzePanelBatch(
     panels: PanelAnalysisInput[],
     scope: "audio" | "video" | "all",
-    episodeId: string
+    episodeId: string,
+    enableEnrichment: boolean = true
 ): Promise<PanelAnalysisResult[]> {
     const analysisConfig = getAnalysisConfig().ai_analysis;
     const concurrency = Math.max(1, Math.floor(analysisConfig.concurrency || 4));
 
-    return mapWithConcurrency(panels, concurrency, (panel) => analyzePanel(panel, scope, episodeId));
+    return mapWithConcurrency(panels, concurrency, (panel) => analyzePanel(panel, scope, episodeId, enableEnrichment));
 }

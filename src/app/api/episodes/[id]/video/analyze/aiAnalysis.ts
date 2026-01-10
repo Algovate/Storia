@@ -52,9 +52,10 @@ export async function performBatchAnalysis(
     episodeId: string,
     targetDuration: number = 180,
     durationBudgetByPanelId?: Record<string, number>,
-    videoModel?: string | null
+    videoModel?: string | null,
+    enableEnrichment: boolean = true
 ): Promise<VideoDirectorConfig[]> {
-    const analysisResults = await analyzePanelBatch(panelsData, scope, episodeId);
+    const analysisResults = await analyzePanelBatch(panelsData, scope, episodeId, enableEnrichment);
     const analysisConfig = getAnalysisConfig().ai_analysis;
     const bufferSeconds = analysisConfig.duration_budget?.buffer_seconds ?? 2;
 

@@ -8,6 +8,9 @@ export interface AssetDisplayItem {
     imageUrl?: string | null;
     thumbnailUrl?: string | null;
     // Link status
+    imageType?: string | null;
+
+    // Link status
     isLinked: boolean;
     linkedSeriesAssetId?: string | null;
     // Sync status (only for linked)
@@ -82,7 +85,7 @@ function AssetRow({
                             <img
                                 src={asset.thumbnailUrl || asset.imageUrl || ""}
                                 alt={asset.name}
-                                className="h-full w-full object-cover"
+                                className="h-full w-full object-cover object-top"
                             />
                         ) : (
                             <div className="h-full w-full flex items-center justify-center text-muted-foreground/30">

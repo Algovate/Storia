@@ -236,7 +236,8 @@ export async function handleAIAnalysisTask(task: AsyncTask) {
             episodeId,
             targetDuration,
             durationBudgetByPanelId,
-            episode.videoModel
+            episode.videoModel,
+            episode.autoExpandAction ?? true
         );
 
         // Update Metadata

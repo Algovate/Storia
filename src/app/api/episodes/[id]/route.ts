@@ -158,7 +158,12 @@ export async function GET(
                     },
                 },
                 characters: {
-                    include: { referenceImages: true, seriesCharacter: true },
+                    include: {
+                        referenceImages: {
+                            orderBy: { createdAt: "desc" }
+                        },
+                        seriesCharacter: true
+                    },
                 },
                 panels: {
                     orderBy: { order: "asc" },
@@ -305,7 +310,11 @@ export async function PATCH(
                     },
                 },
                 characters: {
-                    include: { referenceImages: true },
+                    include: {
+                        referenceImages: {
+                            orderBy: { createdAt: "desc" }
+                        },
+                    },
                 },
                 panels: {
                     orderBy: { order: "asc" },
