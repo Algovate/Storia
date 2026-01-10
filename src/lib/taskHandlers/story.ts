@@ -1,10 +1,12 @@
 import prisma from "@/lib/db";
-import { AsyncTask } from "@prisma/client";
-import { generateStory, improveStory, parseStory } from "@/lib/ai/storyEngine";
-import { generateScript } from "@/lib/ai/scriptGenerator";
+import type { AsyncTask } from "@prisma/client";
+import { generateStory, improveStory, parseStory, expandPanelActionIfNeeded } from "@/lib/ai/storyEngine";
+import { generateScript, validateBeatQuality } from "@/lib/ai/scriptGenerator";
+import { validateBeatPanelMapping } from "@/lib/story/beatSceneMapping";
 import { StoryService } from "@/lib/services/storyService";
 import { emitTaskComplete, emitTaskUpdate } from "@/lib/socket";
 import { claimAsyncTask } from "@/lib/taskHandlers/taskClaim";
+import { getAnalysisConfig } from "@/lib/config/server";
 import type { ScriptDetailLevel, ScriptResult } from "@/types/script";
 
 interface StoryGenerationMetadata {
@@ -240,6 +242,33 @@ export async function handleStoryParsingTask(task: AsyncTask) {
                 representationType: episode.representationType,
                 enhanced: true, // Request enhanced beats with quality scores
             });
+
+            // Validate beat quality if enabled
+            if (scriptResult.beats.length > 0) {
+                const analysisConfig = getAnalysisConfig().ai_analysis;
+                if (analysisConfig.beat_validation?.enabled) {
+                const validation = await validateBeatQuality(scriptResult.beats);
+                
+                if (validation.failed.length > 0) {
+                    console.warn(`[StoryTask] ${validation.failed.length}/${scriptResult.beats.length} beats failed validation`);
+                    
+                    // Use only passed beats, or fall back to all beats if too many failed
+                    if (validation.passed.length >= Math.ceil(scriptResult.beats.length * 0.7)) {
+                        // If at least 70% passed, use only passed beats
+                        scriptResult = {
+                            ...scriptResult,
+                            beats: validation.passed
+                        };
+                        console.log(`[StoryTask] Using ${validation.passed.length} validated beats`);
+                    } else {
+                        // Too many failed, keep all but log warning
+                        console.warn(`[StoryTask] Too many beats failed validation (${validation.failed.length}), using all beats anyway`);
+                    }
+                } else {
+                    console.log(`[StoryTask] All ${scriptResult.beats.length} beats passed validation`);
+                }
+                }
+            }
         } catch (error) {
             console.warn(`[StoryTask] Script generation failed, falling back to raw story:`, error);
         }
@@ -259,9 +288,88 @@ export async function handleStoryParsingTask(task: AsyncTask) {
         const [parsedData] = await Promise.all([parseStoryPromise]);
 
         // Validate parsed data has required structure
-        const typedParsedData = parsedData as { characters?: unknown[]; scenes?: unknown[] } | null | undefined;
+        const typedParsedData = parsedData as { 
+            characters?: unknown[]; 
+            scenes?: Array<{
+                id?: string;
+                name?: string;
+                panels?: Array<{
+                    action?: string;
+                    dialogue?: string;
+                    charactersOnScreen?: string[];
+                    evidenceRefs?: Array<{ id?: string; content?: string } | string>;
+                }>;
+                setting?: string;
+                evidenceRefs?: Array<{ id?: string; content?: string } | string>;
+            }>;
+        } | null | undefined;
         if (!typedParsedData || !Array.isArray(typedParsedData.characters) || !Array.isArray(typedParsedData.scenes)) {
             throw new Error("Failed to parse story data: invalid or incomplete response");
+        }
+
+        // Validate beat-panel mapping if beats were generated
+        if (scriptResult && scriptResult.beats.length > 0 && typedParsedData.scenes) {
+            try {
+                // Convert ScriptBeat[] to EnhancedScriptBeat[] for validation
+                const enhancedBeats = scriptResult.beats.map(beat => ({
+                    ...beat,
+                    qualityScore: {
+                        completeness: beat.summary && beat.summary.length > 50 ? 0.9 : 0.6,
+                        coherence: beat.dialogue ? 0.85 : 0.7,
+                        visualClarity: beat.cameraHint ? 0.9 : 0.6,
+                    }
+                }));
+                
+                const mappingValidation = validateBeatPanelMapping(
+                    enhancedBeats,
+                    typedParsedData.scenes as any, // Type assertion needed for validation
+                    rawText
+                );
+                
+                if (!mappingValidation.isValid && mappingValidation.issues.length > 0) {
+                    console.warn(`[StoryTask] Beat-Panel mapping validation found issues:`, mappingValidation.issues);
+                } else {
+                    console.log(`[StoryTask] Beat-Panel mapping validation passed`);
+                }
+            } catch (validationError) {
+                console.warn(`[StoryTask] Beat-Panel mapping validation failed:`, validationError);
+                // Don't fail the task, just log the warning
+            }
+        }
+
+        // Auto-expand low-quality panel actions if enabled
+        const analysisConfig = getAnalysisConfig().ai_analysis;
+        if (analysisConfig.action_expansion?.auto_expand && typedParsedData.scenes) {
+            console.log("[StoryTask] Auto-expanding low-quality panel actions...");
+            let expandedCount = 0;
+            
+            for (const scene of typedParsedData.scenes) {
+                if (!scene.panels) continue;
+                
+                for (const panel of scene.panels) {
+                    if (!panel.action) continue;
+                    
+                    try {
+                        const expanded = await expandPanelActionIfNeeded(panel.action, {
+                            characters: panel.charactersOnScreen,
+                            dialogue: panel.dialogue,
+                            setting: scene.setting,
+                        });
+                        
+                        if (expanded !== panel.action) {
+                            panel.action = expanded;
+                            expandedCount++;
+                        }
+                    } catch (error) {
+                        console.warn(`[StoryTask] Failed to expand action for panel:`, error);
+                        // Continue with original action if expansion fails
+                    }
+                }
+            }
+            
+            if (expandedCount > 0) {
+                console.log(`[StoryTask] Expanded ${expandedCount} panel actions`);
+            }
         }
 
         await prisma.asyncTask.update({

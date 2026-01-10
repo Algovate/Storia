@@ -113,9 +113,21 @@ export async function parseStory(
   const scriptBeats = options?.scriptBeats;
   const scriptDetailLevel = options?.scriptDetailLevel;
   const scriptLevelLine = scriptDetailLevel ? `剧本细节等级：${scriptDetailLevel}` : "";
+  
+  // Build script reference section with detail-level-aware guidance
   let scriptReferenceSection = "";
   const scriptTextPreview = rawScriptText ? buildScriptTextForPrompt(rawScriptText) : "";
   const beatSummary = scriptBeats && scriptBeats.length > 0 ? buildScriptBeatSummary(scriptBeats) : "";
+  
+  // Detail level weights and guidance
+  const detailWeights: Record<ScriptDetailLevel, { beatInfluence: number; textWeight: string; detail: string }> = {
+    low: { beatInfluence: 0.3, textWeight: '参考', detail: '简要' },
+    medium: { beatInfluence: 0.6, textWeight: '重点', detail: '详细' },
+    high: { beatInfluence: 0.9, textWeight: '严格遵循', detail: '极详细' }
+  };
+  
+  const weight = scriptDetailLevel ? detailWeights[scriptDetailLevel] : detailWeights.medium;
+  
   if (scriptTextPreview || beatSummary) {
     if (scriptTextPreview) {
       scriptReferenceSection += `附带剧本内容：\n${scriptTextPreview}\n`;
@@ -124,10 +136,15 @@ export async function parseStory(
       scriptReferenceSection += `剧本 beats（可用于 evidenceRefs）：\n${beatSummary}\n`;
     }
   }
+  
   if (scriptReferenceSection) {
-    scriptReferenceSection = `\n${scriptLevelLine ? `${scriptLevelLine}\n` : ""}${scriptReferenceSection}\n`;
-    scriptReferenceSection +=
-      "使用说明：以该剧本丰富画面描述，但不得违背原始故事；在 evidenceRefs 中引用 beat id（例如 E-beat-01）并贴上 beat.reference 内容。\n";
+    scriptReferenceSection = `\n${scriptLevelLine ? `${scriptLevelLine}\n` : ""}【剧本指导强度：${weight.textWeight}】\n${scriptReferenceSection}\n`;
+    scriptReferenceSection += `使用说明：
+- 剧本 beats 的影响权重：${(weight.beatInfluence * 100).toFixed(0)}%
+- ${scriptDetailLevel === 'high' ? '必须严格遵循每个 beat 的 cameraHint 和构图建议' : scriptDetailLevel === 'low' ? '可以参考 beats，但允许灵活调整和简化' : '应该重点参考 beats，在保持故事原意的前提下丰富视觉效果'}
+- ${scriptDetailLevel === 'high' ? '每个场景至少对应 1-2 个 beats，确保节奏细分和镜头细节完整' : '场景可以跨多个 beats，保持叙事流畅'}
+- 以该剧本丰富画面描述，但不得违背原始故事
+- 在 evidenceRefs 中引用 beat id（例如 E-beat-01）并贴上 beat.reference 内容\n`;
   } else if (scriptLevelLine) {
     scriptReferenceSection = `\n${scriptLevelLine}\n`;
   }
@@ -385,12 +402,13 @@ type NormalizationOptions = {
 function extractDialogueSpeakers(dialogue: string): string[] {
   const speakerPattern = /([^:：]+)[:：]\s*[^:：]+/g;
   const speakers = new Set<string>();
-  let match: RegExpExecArray | null;
-  while ((match = speakerPattern.exec(dialogue)) !== null) {
+  let match: RegExpExecArray | null = speakerPattern.exec(dialogue);
+  while (match !== null) {
     const name = match[1].trim();
     if (name) {
       speakers.add(name);
     }
+    match = speakerPattern.exec(dialogue);
   }
   return Array.from(speakers);
 }
@@ -583,6 +601,114 @@ export async function improveStory(
 }
 
 /**
+ * Assess action description quality
+ */
+export interface ActionQualityAssessment {
+  score: number; // 0-1
+  needsExpansion: boolean;
+  reasons: string[];
+}
+
+export function assessActionQuality(action: string): ActionQualityAssessment {
+  let score = 1.0;
+  const reasons: string[] = [];
+  
+  if (!action || action.trim().length === 0) {
+    return {
+      score: 0,
+      needsExpansion: true,
+      reasons: ['Action 描述为空']
+    };
+  }
+  
+  const actionLength = action.trim().length;
+  
+  // Length check
+  if (actionLength < 50) {
+    score -= 0.3;
+    reasons.push('描述过短（少于50字符）');
+  } else if (actionLength < 100) {
+    score -= 0.1;
+    reasons.push('描述较短（少于100字符）');
+  }
+  
+  // Visual detail check
+  const visualKeywords = ['眼神', '表情', '动作', '光影', '色彩', '构图', '肢体', '微表情', '姿态', '手势'];
+  const hasVisual = visualKeywords.some(k => action.includes(k));
+  if (!hasVisual) {
+    score -= 0.2;
+    reasons.push('缺少视觉细节关键词');
+  }
+  
+  // Motion description check
+  const motionKeywords = ['转身', '注视', '移动', '走近', '挥手', '抬头', '低头', '点头', '摇头', '行走', '奔跑', '跳跃'];
+  const hasMotion = motionKeywords.some(k => action.includes(k));
+  if (!hasMotion && actionLength < 100) {
+    score -= 0.2;
+    reasons.push('缺少运动描述');
+  }
+  
+  // Scene/atmosphere check
+  const atmosphereKeywords = ['氛围', '气氛', '环境', '背景', '光线', '阴影', '色调'];
+  const hasAtmosphere = atmosphereKeywords.some(k => action.includes(k));
+  if (!hasAtmosphere && actionLength < 150) {
+    score -= 0.1;
+    reasons.push('缺少氛围描述');
+  }
+  
+  // Clamp score to [0, 1]
+  score = Math.max(0, Math.min(1, score));
+  
+  return {
+    score,
+    needsExpansion: score < 0.7,
+    reasons: reasons.length > 0 ? reasons : []
+  };
+}
+
+/**
+ * Template-based action expansion (fallback when AI expansion fails)
+ */
+function expandWithTemplate(
+  action: string,
+  context?: {
+    emotion?: string;
+    dialogue?: string;
+    setting?: string;
+    characters?: string[];
+  }
+): string {
+  const templates = {
+    dialogue: '画面聚焦在说话角色的面部，${emotion}的表情，${action}',
+    action: '角色${action}，背景保持简洁，突出主体动作',
+    emotion: '通过${emotion}的肢体语言和微表情传达情绪，${action}',
+    setting: '在${setting}的环境中，${action}'
+  };
+  
+  // Select template based on context
+  if (context?.dialogue) {
+    return templates.dialogue
+      .replace('${emotion}', context.emotion || '自然')
+      .replace('${action}', action);
+  }
+  
+  if (context?.emotion && !context.dialogue) {
+    return templates.emotion
+      .replace('${emotion}', context.emotion)
+      .replace('${action}', action);
+  }
+  
+  if (context?.setting) {
+    return templates.setting
+      .replace('${setting}', context.setting)
+      .replace('${action}', action);
+  }
+  
+  // Default: simple action template
+  return templates.action.replace('${action}', action);
+}
+
+/**
  * Expand a panel's action description with visual details
  */
 export async function expandPanelAction(
@@ -704,11 +830,48 @@ export async function expandPanelAction(
 
       } catch (retryError) {
         console.error("[expandPanelAction] Retry failed:", retryError);
+        // Fallback to template expansion if retry fails
+        if (retryError instanceof Error && retryError.message.includes("blocked")) {
+          console.warn("[expandPanelAction] Content blocked, using template expansion fallback");
+          return expandWithTemplate(currentAction, context);
+        }
         throw new Error(`Action expansion failed: Content may violate safety policies. (${(retryError as Error).message})`);
       }
+    }
+
+    // If error is not related to content blocking, try template fallback as last resort
+    if (!err.message?.includes("blocked") && !err.message?.includes("PROHIBITED_CONTENT")) {
+      console.warn("[expandPanelAction] AI expansion failed with non-blocking error, using template fallback:", err.message);
+      return expandWithTemplate(currentAction, context);
     }
 
     console.error("[expandPanelAction] Error calling Gemini API:", error);
     throw error;
   }
+}
+
+/**
+ * Expand panel action if quality assessment indicates it's needed
+ */
+export async function expandPanelActionIfNeeded(
+  currentAction: string,
+  context?: {
+    characters?: string[];
+    dialogue?: string;
+    setting?: string;
+  }
+): Promise<string> {
+  const assessment = assessActionQuality(currentAction);
+  
+  if (assessment.needsExpansion) {
+    console.log(`[expandPanelActionIfNeeded] 自动扩展 action (质量评分: ${assessment.score.toFixed(2)}, 原因: ${assessment.reasons.join(', ')})`);
+    try {
+      return await expandPanelAction(currentAction, context);
+    } catch (error) {
+      console.warn("[expandPanelActionIfNeeded] AI 扩展失败，使用模板扩展", error);
+      return expandWithTemplate(currentAction, context);
+    }
+  }
+  
+  return currentAction;
 }

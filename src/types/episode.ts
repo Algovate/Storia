@@ -135,6 +135,7 @@ export interface Scene {
     id: string;
     storyId: string;
     order: number;
+    name?: string | null;
     description: string;
     mood: string | null;
     setting: string | null;

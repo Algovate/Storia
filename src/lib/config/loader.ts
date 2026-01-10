@@ -219,12 +219,32 @@ export interface AudioConfig {
 }
 
 // Analysis Config Types
+export interface AdaptiveThresholdConfig {
+    low: number;
+    medium: number;
+    high: number;
+}
+
 export interface EnrichPanelConfig {
     enabled: boolean;
     min_action_len: number;
     model: string | null;
     temperature: number;
     response_mime_type: string;
+    adaptive_threshold?: AdaptiveThresholdConfig;
+}
+
+export interface BeatValidationConfig {
+    enabled: boolean;
+    min_summary_length: number;
+    require_camera_hint: boolean;
+    require_reference: boolean;
+}
+
+export interface ActionExpansionConfig {
+    auto_expand: boolean;
+    quality_threshold: number;
+    fallback_to_template: boolean;
 }
 
 export interface PerceptionImageConfig {
@@ -246,6 +266,8 @@ export interface AIAnalysisConfig {
     skip_dialogue: boolean;
     min_dialogue_len: number;
     enrich_panel: EnrichPanelConfig;
+    beat_validation?: BeatValidationConfig;
+    action_expansion?: ActionExpansionConfig;
     perception_image: PerceptionImageConfig;
     duration_budget: DurationBudgetConfig;
 }

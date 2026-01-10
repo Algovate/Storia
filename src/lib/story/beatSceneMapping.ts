@@ -66,3 +66,125 @@ export function getMappingStats(mapping: Map<string, string[]>): {
         averageScenesPerBeat: totalBeats > 0 ? totalScenes / totalBeats : 0,
     };
 }
+
+/**
+ * Extract beat ID from evidence reference content
+ */
+function extractBeatId(content: string): string | null {
+    // Look for patterns like "E-beat-01", "beat-01", "beat-1"
+    const beatIdPattern = /(?:E-)?beat[-_]?(\d+)/i;
+    const match = content.match(beatIdPattern);
+    if (match) {
+        const num = match[1];
+        return `beat-${num.padStart(2, '0')}`;
+    }
+    return null;
+}
+
+/**
+ * Validation result for beat-panel mapping
+ */
+export interface BeatPanelValidationResult {
+    isValid: boolean;
+    issues: string[];
+}
+
+/**
+ * Validate that beats are properly mapped to panels via evidenceRefs
+ */
+export function validateBeatPanelMapping(
+    beats: EnhancedScriptBeat[],
+    scenes: Scene[],
+    storyText: string
+): BeatPanelValidationResult {
+    const issues: string[] = [];
+    
+    // Collect all beat IDs referenced in panel evidenceRefs
+    const usedBeatIds = new Set<string>();
+    scenes.forEach(scene => {
+        // Check scene-level evidenceRefs
+        if (scene.evidenceRefs && Array.isArray(scene.evidenceRefs)) {
+            scene.evidenceRefs.forEach(ref => {
+                if (typeof ref === 'object' && ref !== null && 'content' in ref) {
+                    const content = String((ref as { content: string }).content);
+                    const beatId = extractBeatId(content);
+                    if (beatId) {
+                        usedBeatIds.add(beatId);
+                    }
+                } else if (typeof ref === 'string') {
+                    const beatId = extractBeatId(ref);
+                    if (beatId) {
+                        usedBeatIds.add(beatId);
+                    }
+                }
+            });
+        }
+        
+        // Check panel-level evidenceRefs
+        if (scene.panels && Array.isArray(scene.panels)) {
+            scene.panels.forEach(panel => {
+                if (panel.evidenceRefs && Array.isArray(panel.evidenceRefs)) {
+                    panel.evidenceRefs.forEach(ref => {
+                        if (typeof ref === 'object' && ref !== null && 'content' in ref) {
+                            const content = String((ref as { content: string }).content);
+                            const beatId = extractBeatId(content);
+                            if (beatId) {
+                                usedBeatIds.add(beatId);
+                            }
+                        } else if (typeof ref === 'string') {
+                            const beatId = extractBeatId(ref);
+                            if (beatId) {
+                                usedBeatIds.add(beatId);
+                            }
+                        }
+                    });
+                }
+            });
+        }
+    });
+    
+    // Check for unused beats
+    const unusedBeats = beats.filter(b => !usedBeatIds.has(b.id));
+    if (unusedBeats.length > 0) {
+        issues.push(`${unusedBeats.length} 个 beats 未被分镜引用（${unusedBeats.slice(0, 3).map(b => b.id).join(', ')}${unusedBeats.length > 3 ? '...' : ''}）`);
+    }
+    
+    // Check scenes without beat references (except first scene)
+    scenes.forEach((scene, idx) => {
+        if (idx === 0) return; // First scene may not need beat reference
+        
+        let hasBeatReference = false;
+        
+        // Check scene-level evidenceRefs
+        if (scene.evidenceRefs && Array.isArray(scene.evidenceRefs)) {
+            hasBeatReference = scene.evidenceRefs.some(ref => {
+                const content = typeof ref === 'object' && ref !== null && 'content' in ref
+                    ? String((ref as { content: string }).content)
+                    : String(ref);
+                return extractBeatId(content) !== null;
+            });
+        }
+        
+        // Check panel-level evidenceRefs
+        if (!hasBeatReference && scene.panels && Array.isArray(scene.panels)) {
+            hasBeatReference = scene.panels.some(panel => {
+                if (!panel.evidenceRefs || !Array.isArray(panel.evidenceRefs)) return false;
+                return panel.evidenceRefs.some(ref => {
+                    const content = typeof ref === 'object' && ref !== null && 'content' in ref
+                        ? String((ref as { content: string }).content)
+                        : String(ref);
+                    return extractBeatId(content) !== null;
+                });
+            });
+        }
+        
+        if (!hasBeatReference && scene.name) {
+            issues.push(`场景 "${scene.name}" 缺少 beat 引用`);
+        }
+    });
+    
+    return {
+        isValid: issues.length === 0,
+        issues
+    };
+}

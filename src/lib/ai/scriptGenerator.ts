@@ -83,7 +83,7 @@ ${enhanced ? `
   return basePrompt;
 }
 
-function normalizeBeat(rawBeat: unknown, index: number, storyText?: string): ScriptBeat {
+function normalizeBeat(rawBeat: unknown, index: number): ScriptBeat {
   const row = rawBeat as Record<string, unknown> | null;
   const safeString = (value: unknown, fallback = "") => (typeof value === "string" ? value.trim() : fallback);
   const title = safeString(row?.["title"], `Beat ${index + 1}`);
@@ -101,7 +101,7 @@ function normalizeBeat(rawBeat: unknown, index: number, storyText?: string): Scr
 
 function normalizeEnhancedBeat(rawBeat: unknown, index: number, storyText: string): EnhancedScriptBeat {
   const row = rawBeat as Record<string, unknown> | null;
-  const baseBeat = normalizeBeat(rawBeat, index, storyText);
+  const baseBeat = normalizeBeat(rawBeat, index);
   const enhanced: EnhancedScriptBeat = { ...baseBeat };
 
   // Extract quality score if provided by AI
@@ -109,7 +109,7 @@ function normalizeEnhancedBeat(rawBeat: unknown, index: number, storyText: strin
   if (rawQuality) {
     const toNumber = (val: unknown, fallback: number) => {
       const num = typeof val === "number" ? val : parseFloat(String(val));
-      return !isNaN(num) && num >= 0 && num <= 1 ? num : fallback;
+      return !Number.isNaN(num) && num >= 0 && num <= 1 ? num : fallback;
     };
     enhanced.qualityScore = {
       completeness: toNumber(rawQuality.completeness, 0.7),
@@ -143,9 +143,68 @@ function calculateQualityScore(beat: ScriptBeat): QualityScore {
   };
 }
 
+/**
+ * Validate beat quality and filter out low-quality beats
+ */
+export interface BeatValidationResult {
+  passed: ScriptBeat[];
+  failed: Array<{ beat: ScriptBeat; reason: string }>;
+}
+
+export async function validateBeatQuality(beats: ScriptBeat[]): Promise<BeatValidationResult> {
+  const validationResults = beats.map(beat => {
+    const issues: string[] = [];
+
+    // Check required fields
+    if (!beat.summary || beat.summary.trim().length < 40) {
+      issues.push('summary 过短（至少需要40字符）');
+    }
+
+    // Check reference fragment if provided
+    if (beat.reference) {
+      if (beat.reference.trim().length < 30) {
+        issues.push('reference 片段过短（至少需要30字符）');
+      }
+    } else {
+      // Reference is optional but recommended
+      issues.push('缺少 reference 片段（建议包含以支持文本定位）');
+    }
+
+    // Check visual clarity
+    const hasVisualHints = beat.cameraHint ||
+      (beat.summary && /(特写|远景|中景|近景|俯视|仰视|镜头|构图)/.test(beat.summary));
+    if (!hasVisualHints) {
+      issues.push('缺少镜头提示（建议添加 cameraHint 或视觉关键词）');
+    }
+
+    // Check minimum required fields
+    if (!beat.title || beat.title.trim().length === 0) {
+      issues.push('缺少 title');
+    }
+
+    return { beat, issues };
+  });
+
+  const passed = validationResults
+    .filter(r => r.issues.length === 0)
+    .map(r => r.beat);
+
+  const failed = validationResults
+    .filter(r => r.issues.length > 0)
+    .map(r => ({ beat: r.beat, reason: r.issues.join('; ') }));
+
+  // Log validation results
+  if (failed.length > 0) {
+    console.warn(`[validateBeatQuality] ${failed.length}/${beats.length} beats failed validation:`,
+      failed.map(f => `${f.beat.id}: ${f.reason}`).join(', '));
+  }
+
+  return { passed, failed };
+}
+
 function normalizeScriptResult(parsed: unknown, detailLevel: ScriptDetailLevel): ScriptResult {
   const raw = parsed as { scriptText?: unknown; beats?: unknown; detailLevel?: unknown };
-  const beatsArray = Array.isArray(raw?.beats) ? raw!.beats : [];
+  const beatsArray = Array.isArray(raw?.beats) ? raw.beats : [];
   const beats = beatsArray.map((beat, index) => normalizeBeat(beat, index));
   const scriptText = typeof raw?.scriptText === "string"
     ? raw.scriptText.trim()
@@ -163,7 +222,7 @@ function normalizeEnhancedScriptResult(
   storyText: string
 ): EnhancedScriptResult {
   const raw = parsed as { scriptText?: unknown; beats?: unknown; detailLevel?: unknown };
-  const beatsArray = Array.isArray(raw?.beats) ? raw!.beats : [];
+  const beatsArray = Array.isArray(raw?.beats) ? raw.beats : [];
   const beats = beatsArray.map((beat, index) => normalizeEnhancedBeat(beat, index, storyText));
   const scriptText = typeof raw?.scriptText === "string"
     ? raw.scriptText.trim()

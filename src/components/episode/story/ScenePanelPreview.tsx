@@ -65,7 +65,7 @@ export function ScenePanelPreview({
                                     <div className="flex items-start justify-between gap-2 mb-2">
                                         <div className="flex-1 min-w-0">
                                             <div className="text-sm font-medium text-foreground mb-1 leading-tight">
-                                                场景 {scene.order}
+                                                {scene.name || `场景 ${scene.order + 1}`}
                                             </div>
                                             {scene.setting && (
                                                 <div className="text-xs text-muted-foreground line-clamp-2">

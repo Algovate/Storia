@@ -53,8 +53,8 @@ export function InlineSceneMarker({
                         <div className="flex-1 min-w-0">
                             <div className="flex items-center gap-2">
                                 <span className="text-sm font-semibold text-foreground">
-                                    场景 {scene.order}
-                                    {scene.setting && `: ${scene.setting}`}
+                                    {scene.name || `场景 ${scene.order + 1}`}
+                                    {scene.setting && !scene.name?.includes(scene.setting) && `: ${scene.setting}`}
                                 </span>
                                 {panelCount > 0 && (
                                     <Badge variant="outline" className="h-5 px-1.5 text-[10px] font-normal text-muted-foreground border-border">
@@ -90,7 +90,7 @@ export function InlineSceneMarker({
                                 <div className="relative w-full aspect-video rounded-md overflow-hidden bg-muted">
                                     <Image
                                         src={scene.referenceImage.thumbnailUrl}
-                                        alt={scene.setting || `场景 ${scene.order}`}
+                                        alt={scene.name || scene.setting || `场景 ${scene.order}`}
                                         fill
                                         className="object-cover"
                                         sizes="320px"
@@ -99,8 +99,8 @@ export function InlineSceneMarker({
                             )}
                             <div>
                                 <h4 className="text-sm font-semibold">
-                                    场景 {scene.order}
-                                    {scene.setting && `: ${scene.setting}`}
+                                    {scene.name || `场景 ${scene.order + 1}`}
+                                    {scene.setting && !scene.name?.includes(scene.setting) && `: ${scene.setting}`}
                                 </h4>
                                 <p className="text-xs text-muted-foreground mt-1 line-clamp-2">
                                     {scene.description.slice(0, 100)}

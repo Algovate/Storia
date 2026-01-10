@@ -25,6 +25,28 @@ ai_analysis:
     model: doubao-1-8
     temperature: 0.3
     response_mime_type: application/json
+    # 根据 detailLevel 调整扩展阈值
+    adaptive_threshold:
+      low: 20    # low detailLevel 时，action >= 20 字符才扩展
+      medium: 12 # medium detailLevel 时，>= 12 字符才扩展
+      high: 8    # high detailLevel 时，>= 8 字符就扩展
+  
+  # ----------------------------------------------------------------------------
+  # Beat 质量控制
+  # ----------------------------------------------------------------------------
+  beat_validation:
+    enabled: true
+    min_summary_length: 40
+    require_camera_hint: false  # medium/high 时建议为 true
+    require_reference: false    # 建议为 true，但允许缺失
+  
+  # ----------------------------------------------------------------------------
+  # Action 扩展策略
+  # ----------------------------------------------------------------------------
+  action_expansion:
+    auto_expand: true           # 自动扩展低质量 action
+    quality_threshold: 0.7      # 低于此分数自动扩展
+    fallback_to_template: true  # AI 失败时使用模板降级
 
   # ----------------------------------------------------------------------------
   # 视觉感知图片压缩/缩放（提升分析速度）

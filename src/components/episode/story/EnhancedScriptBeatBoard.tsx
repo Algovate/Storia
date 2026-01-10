@@ -91,7 +91,7 @@ export function EnhancedScriptBeatBoard({
                                                     <ChevronRight className="w-3 h-3 text-muted-foreground flex-shrink-0" />
                                                     <div className="flex-1 min-w-0">
                                                         <div className="font-medium text-foreground truncate">
-                                                            场景 {scene.order}
+                                                            {scene.name || `场景 ${scene.order + 1}`}
                                                         </div>
                                                         <div className="text-muted-foreground truncate">
                                                             {scene.panels?.length || 0} 个分镜

@@ -100,7 +100,7 @@ export async function prepareImageBlob(imagePath: string, logPrefix: string): Pr
 
             console.log(`[${logPrefix}] Image processed: ${imageBuffer.length} -> ${processedBuffer.length} bytes`);
             return new Blob([new Uint8Array(processedBuffer)], { type: 'image/jpeg' });
-        } catch (_sharpError) {
+        } catch {
             // Fallback if compression fails (though compressImage handles its own errors, we wrap here for safety)
             console.warn(`[${logPrefix}] Compression failed, using original image format`);
             const ext = path.extname(imagePath).toLowerCase();
