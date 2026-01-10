@@ -77,10 +77,7 @@ const serializeStringArray = (value: string): string => {
     return items.length ? JSON.stringify(items) : "";
 };
 
-type CharacterConstraints = {
-    includeOnly?: string[];
-    exclude?: string[];
-};
+
 
 type PromptConstraints = {
     positive?: string[];
@@ -98,14 +95,7 @@ const parseConstraints = <T,>(raw?: string | null, defaultVal?: T): T => {
     }
 };
 
-const serializeConstraints = (constraints: CharacterConstraints): string => {
-    const includeOnly = (constraints.includeOnly || []).filter(Boolean);
-    const exclude = (constraints.exclude || []).filter(Boolean);
-    if (includeOnly.length === 0 && exclude.length === 0) {
-        return "";
-    }
-    return JSON.stringify({ includeOnly, exclude });
-};
+
 
 const serializePromptConstraints = (constraints: PromptConstraints): string => {
     const positive = (constraints.positive || []).filter(Boolean);
@@ -129,11 +119,7 @@ export function TraceabilitySection({
     panel,
     onPanelChange,
 }: TraceabilitySectionProps) {
-    const characterConstraintsRaw = parseConstraints<CharacterConstraints>(panel.characterConstraints);
-    const characterConstraints: CharacterConstraints = {
-        includeOnly: Array.isArray(characterConstraintsRaw.includeOnly) ? characterConstraintsRaw.includeOnly : [],
-        exclude: Array.isArray(characterConstraintsRaw.exclude) ? characterConstraintsRaw.exclude : []
-    };
+
 
     const promptConstraintsRaw = parseConstraints<PromptConstraints>(panel.promptConstraints);
     const promptConstraints: PromptConstraints = {
@@ -167,17 +153,7 @@ export function TraceabilitySection({
                 />
             </div>
 
-            <div className="space-y-0.5">
-                <label className="text-xs font-medium text-muted-foreground">
-                    来源说明
-                </label>
-                <Textarea
-                    value={panel.evidenceNote || ""}
-                    onChange={(e) => onPanelChange("evidenceNote", e.target.value)}
-                    placeholder="说明为何该分镜来自此处..."
-                    className="min-h-[60px] text-sm resize-none bg-muted/20 focus:bg-background transition-all border-none focus:ring-1 focus:ring-primary/20"
-                />
-            </div>
+
 
             <div className="space-y-0.5">
                 <label className="text-xs font-medium text-muted-foreground">
@@ -203,42 +179,7 @@ export function TraceabilitySection({
                 />
             </div>
 
-            <div className="grid grid-cols-2 gap-2">
-                <div className="space-y-0.5">
-                    <label className="text-xs font-medium text-muted-foreground">
-                        允许角色（仅这些）
-                    </label>
-                    <Input
-                        value={(characterConstraints.includeOnly || []).join(", ")}
-                        onChange={(e) => {
-                            const next: CharacterConstraints = {
-                                includeOnly: parseListInput(e.target.value),
-                                exclude: characterConstraints.exclude || [],
-                            };
-                            onPanelChange("characterConstraints", serializeConstraints(next));
-                        }}
-                        placeholder="角色A, 角色C"
-                        className="h-8 text-sm"
-                    />
-                </div>
-                <div className="space-y-0.5">
-                    <label className="text-xs font-medium text-muted-foreground">
-                        排除角色
-                    </label>
-                    <Input
-                        value={(characterConstraints.exclude || []).join(", ")}
-                        onChange={(e) => {
-                            const next: CharacterConstraints = {
-                                includeOnly: characterConstraints.includeOnly || [],
-                                exclude: parseListInput(e.target.value),
-                            };
-                            onPanelChange("characterConstraints", serializeConstraints(next));
-                        }}
-                        placeholder="角色B"
-                        className="h-8 text-sm"
-                    />
-                </div>
-            </div>
+
 
             <div className="grid grid-cols-2 gap-2">
                 <div className="space-y-0.5">

@@ -357,15 +357,7 @@ export function SceneCard({
                                 />
                             </div>
                             <div className="grid grid-cols-2 gap-3">
-                                <div>
-                                    <label className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">来源说明</label>
-                                    <Textarea
-                                        value={scene.evidenceNote || ""}
-                                        onChange={(e) => onChange("evidenceNote", e.target.value || null)}
-                                        placeholder="为何对应此场景..."
-                                        className="min-h-[60px] text-sm mt-1 resize-none"
-                                    />
-                                </div>
+
                                 <div>
                                     <label className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">场景理由</label>
                                     <Textarea
@@ -429,9 +421,7 @@ export function SceneCard({
                                             ))}
                                         </div>
                                     )}
-                                    {scene.evidenceNote && (
-                                        <p className="text-xs text-muted-foreground">{scene.evidenceNote}</p>
-                                    )}
+
                                     {scene.sceneReason && (
                                         <p className="text-xs text-foreground/80">理由：{scene.sceneReason}</p>
                                     )}

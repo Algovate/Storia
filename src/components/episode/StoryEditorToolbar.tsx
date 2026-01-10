@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Button } from "@/components/ui";
+import { Button, CompactSelect } from "@/components/ui";
 import {
     FileText, Pencil, Eye, Maximize2, Minimize2,
     Sparkles, Wand2, Loader2
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
+import type { ScriptDetailLevel } from "@/types/script";
 import { QuickSeriesModelSelector } from "@/components/series/planning/QuickSeriesModelSelector";
 
 interface StoryEditorToolbarProps {
@@ -29,11 +30,19 @@ interface StoryEditorToolbarProps {
         handleSave: (manual?: boolean) => Promise<void>;
         isSaving: boolean;
         isDirty: boolean;
+        detailLevel: ScriptDetailLevel;
+        setDetailLevel: (level: ScriptDetailLevel) => void;
     };
     hasParsed: boolean;
     characterCount: number;
     sceneCount: number;
 }
+
+const DETAIL_LEVEL_OPTIONS = [
+    { value: "low", label: "低 - 概述", description: "3-4 个 beat，主线节奏" },
+    { value: "medium", label: "中 - 推荐", description: "5-6 个 beat，平衡动作与对话" },
+    { value: "high", label: "高 - 动作/情绪", description: "7+ 个 beat，带镜头/构图提示" },
+];
 
 export function StoryEditorToolbar({
     seriesId,
@@ -58,6 +67,8 @@ export function StoryEditorToolbar({
         paragraphCount,
         isSaving,
         isDirty,
+        detailLevel,
+        setDetailLevel,
     } = storyEditor;
 
     const [showSavedHint, setShowSavedHint] = useState(false);
@@ -175,6 +186,17 @@ export function StoryEditorToolbar({
                     <Sparkles className="mr-1.5 h-3.5 w-3.5 text-purple-500" />
                     {isSmartAssistantOpen ? "关闭助手" : "AI 助手"}
                 </Button>
+
+                <div className="h-4 w-[1px] bg-border mx-1" />
+
+                <div className="w-40">
+                    <CompactSelect
+                        label="剧本细节等级"
+                        value={detailLevel}
+                        options={DETAIL_LEVEL_OPTIONS}
+                        onChange={(value) => setDetailLevel(value as ScriptDetailLevel)}
+                    />
+                </div>
 
                 <div className="h-4 w-[1px] bg-border mx-1" />
 

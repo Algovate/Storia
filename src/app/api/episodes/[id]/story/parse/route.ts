@@ -11,6 +11,7 @@ import { AsyncTaskType } from "@prisma/client";
 
 const parseStorySchema = z.object({
     rawText: z.string().min(10, "故事内容至少需要10个字符"),
+    detailLevel: z.enum(["low", "medium", "high"]).optional(),
 });
 
 // POST /api/episodes/[id]/story/parse - Parse story and create scenes/panels (Async)
@@ -21,7 +22,7 @@ export async function POST(
     try {
         const episodeId = await getEpisodeId(params);
         const body = await request.json();
-        const { rawText } = parseStorySchema.parse(body);
+        const { rawText, detailLevel } = parseStorySchema.parse(body);
 
         const episode = await prisma.episode.findUnique({
             where: { id: episodeId },
@@ -51,6 +52,7 @@ export async function POST(
                 status: "PENDING",
                 metadata: JSON.stringify({
                     rawText,
+                    detailLevel: detailLevel || "medium",
                     narrationPreference,
                     targetDuration,
                     panelCountRange,

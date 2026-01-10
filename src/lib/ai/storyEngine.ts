@@ -5,7 +5,9 @@ import { unifiedAI as genAI } from "./unifiedClient";
 import { getEffectiveModel } from "@/lib/config/server";
 import { sanitizeContent } from "./contentSanitizer";
 import { DEFAULT_TEXT_SAFETY_SETTINGS } from "./safetySettings";
+import { parseJsonFromText } from "./jsonUtils";
 import { getRepresentationTypeLabel, type RepresentationType } from "@/lib/style/profiles";
+import type { ScriptBeat, ScriptDetailLevel } from "@/types/script";
 
 type NarrationPreference = "auto" | "low" | "none";
 
@@ -66,6 +68,9 @@ export async function parseStory(
     panelCountRange?: PanelCountRange; // Override panel count range
     representationType?: RepresentationType;
     seriesContext?: SeriesContext; // Series assets for context-aware parsing
+    scriptText?: string;
+    scriptBeats?: ScriptBeat[];
+    scriptDetailLevel?: ScriptDetailLevel;
   }
 ) {
   const narrationPreference = options?.narrationPreference || "auto";
@@ -75,6 +80,30 @@ export async function parseStory(
     ? getRepresentationTypeLabel(options.representationType)
     : "通用";
   const seriesContext = options?.seriesContext;
+  const scriptText = options?.scriptText?.trim();
+  const scriptBeats = options?.scriptBeats;
+  const scriptDetailLevel = options?.scriptDetailLevel;
+  const scriptLevelLine = scriptDetailLevel ? `剧本细节等级：${scriptDetailLevel}` : "";
+  let scriptReferenceSection = "";
+  if (scriptText || (scriptBeats && scriptBeats.length > 0)) {
+    if (scriptText) {
+      scriptReferenceSection += `附带剧本内容：\n${scriptText}\n`;
+    }
+    if (scriptBeats && scriptBeats.length > 0) {
+      const beatLines = scriptBeats.map((beat) => {
+        const title = beat.title || beat.summary || beat.id;
+        const summary = beat.summary || title;
+        const reference = beat.reference ? `；引用：${beat.reference}` : "";
+        return `- ${beat.id}: ${title}（${summary}）${reference}`;
+      }).join("\n");
+      scriptReferenceSection += `剧本 beats（可用于 evidenceRefs）：\n${beatLines}\n`;
+    }
+  }
+  if (scriptReferenceSection) {
+    scriptReferenceSection = `\n${scriptLevelLine ? `${scriptLevelLine}\n` : ""}${scriptReferenceSection}\n`;
+  } else if (scriptLevelLine) {
+    scriptReferenceSection = `\n${scriptLevelLine}\n`;
+  }
 
   // Build panel count guidance based on target duration (or override)
   const panelCountRange = resolvePanelCountRange(targetDuration, options?.panelCountRange);
@@ -114,6 +143,7 @@ export async function parseStory(
 
   表现类型：${representationLabel}
   ${seriesContextSection}
+  ${scriptReferenceSection}
   请以 JSON 格式输出，格式如下：
   {
     "characters": [
@@ -148,7 +178,7 @@ export async function parseStory(
             "content": "他试图坐起来，但全身疼痛让他不得不重新躺下，胸口传来撕裂般的疼痛，右手臂上缠着厚厚的绷带"
           }
         ],
-        "evidenceNote": "这两处原文描述了男主角初醒时的身体状态和环境感知",
+
         "sceneReason": "该场景在叙事中的作用（推进/转折/铺垫/收束等）",
         "panels": [
           {
@@ -165,10 +195,7 @@ export async function parseStory(
             "dialogue": "角色台词（可选，如果是角色对话）",
             "narration": "旁白文本（可选，如果是旁白场景）",
             "charactersOnScreen": ["角色名1", "角色名2"],
-            "characterConstraints": {
-              "allowed": ["角色名1"],
-              "excluded": ["角色名3"]
-            },
+
             "promptConstraints": {
               "positive": "关键词1, 关键词2",
               "negative": "关键词3, 关键词4"
@@ -195,7 +222,6 @@ export async function parseStory(
   8. **来源追溯**：为每个场景/分镜提供 evidenceRefs（原文片段引用），格式为对象数组：[{ "id": "E1", "content": "完整原文片段（60-80字）" }]。必须包含实际原文内容，不要只写编号。
   9. **角色与画面控制**：
       - \`charactersOnScreen\`: 必须准确列出当前分镜实际出现的角色名字。
-      - \`characterConstraints\`: 可选。\`allowed\` 为白名单（仅允许这些角色），\`excluded\` 为黑名单（禁止这些角色）。
       - \`promptConstraints\`: 可选。\`positive\` 为强制包含的画面关键词（如：特写, 逆光），\`negative\` 为强制排除的元素。
   10. **系列资产绑定**：如提供了系列资产库，必须为匹配的角色/场景设置对应的 \`seriesCharacterRef\` / \`seriesLocationRef\`。
   11. 只输出 JSON，不要其他解释`;
@@ -327,22 +353,6 @@ type NormalizationOptions = {
   targetDuration: number;
   panelCountRange?: PanelCountRange;
 };
-
-function parseJsonFromText(text: string): unknown {
-  try {
-    return JSON.parse(text);
-  } catch (error) {
-    const jsonMatch = text.match(/\{[\s\S]*\}/);
-    if (jsonMatch) {
-      try {
-        return JSON.parse(jsonMatch[0]);
-      } catch {
-        // fall through to throw below
-      }
-    }
-    throw error;
-  }
-}
 
 function extractDialogueSpeakers(dialogue: string): string[] {
   const speakerPattern = /([^:：]+)[:：]\s*[^:：]+/g;

@@ -20,6 +20,7 @@ export { saveImageToFile, generateThumbnail } from "./image/operations";
 
 // Re-export Feature Modules
 export * from "./ai/storyEngine";
+export * from "./ai/scriptGenerator";
 export * from "./ai/imageGenerator";
 export * from "./ai/visionAnalysis";
 export * from "./ai/analyzeCharacter";

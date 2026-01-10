@@ -1,9 +1,10 @@
 import prisma from "@/lib/db";
 import { AsyncTask } from "@prisma/client";
-import { generateStory, improveStory, parseStory } from "@/lib/gemini";
+import { generateStory, improveStory, parseStory, generateScript } from "@/lib/gemini";
 import { StoryService } from "@/lib/services/storyService";
 import { emitTaskComplete, emitTaskUpdate } from "@/lib/socket";
 import { claimAsyncTask } from "@/lib/taskHandlers/taskClaim";
+import type { ScriptDetailLevel, ScriptResult } from "@/types/script";
 
 interface StoryGenerationMetadata {
     type: "create" | "improve";
@@ -20,6 +21,7 @@ interface StoryParsingMetadata {
     narrationPreference?: "auto" | "low" | "none";
     targetDuration?: number;
     panelCountRange?: { min: number; max: number };
+    detailLevel?: ScriptDetailLevel;
     result?: {
         story: unknown;
         characters: unknown[];
@@ -228,6 +230,18 @@ export async function handleStoryParsingTask(task: AsyncTask) {
             }
         }
 
+        // Generate script representation before parsing (optional)
+        const requestedDetailLevel = metadata.detailLevel || "medium";
+        let scriptResult: ScriptResult | null = null;
+        try {
+            scriptResult = await generateScript(rawText, {
+                detailLevel: requestedDetailLevel,
+                representationType: episode.representationType,
+            });
+        } catch (error) {
+            console.warn(`[StoryTask] Script generation failed, falling back to raw story:`, error);
+        }
+
         // Parse Story with series context
         const parseStoryPromise = parseStory(rawText, {
             narrationPreference,
@@ -235,6 +249,9 @@ export async function handleStoryParsingTask(task: AsyncTask) {
             panelCountRange,
             representationType: episode.representationType,
             seriesContext,
+            scriptText: scriptResult?.scriptText,
+            scriptBeats: scriptResult?.beats,
+            scriptDetailLevel: scriptResult?.detailLevel || requestedDetailLevel,
         });
 
         const [parsedData] = await Promise.all([parseStoryPromise]);

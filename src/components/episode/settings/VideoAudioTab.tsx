@@ -7,7 +7,9 @@ import { Button, CompactSelect, SwitchRow, ChipSelector, Separator, LockedBadge,
 import { Monitor, Smartphone, Square, Volume2, Mic, Sparkles, Loader2, Play } from "lucide-react";
 import { ASPECT_RATIOS, VIDEO_MODELS, TTS_MODELS } from "@/lib/constants";
 import type { Episode } from "@/types/episode";
+import type { ScriptDetailLevel } from "@/types/script";
 import { VOLCENGINE_VOICES } from "@/lib/ttsAdapters/volcengineVoices";
+import { useScriptDetailLevel } from "@/hooks/useScriptDetailLevel";
 
 import { SettingsFormState } from "@/hooks/useEpisodeSettings";
 
@@ -28,6 +30,12 @@ const NARRATOR_VOICES = VOLCENGINE_VOICES.filter(v =>
     v.category === "narrator" || ["vc_shenyeboke_emo", "vc_yuanboxiaoshu", "vc_zhixingnvsheng"].includes(v.id)
 );
 
+const SCRIPT_DETAIL_OPTIONS = [
+    { value: "low", label: "低 - 概述", description: "3-4 个 beat，关注核心节奏" },
+    { value: "medium", label: "中 - 推荐", description: "5-6 个 beat，平衡动作与对话" },
+    { value: "high", label: "高 - 动作/情绪", description: "7+ 个 beat，带镜头和情绪提示" },
+];
+
 export function VideoAudioTab({ formState, seriesLocks, updateField, episode }: VideoAudioTabProps) {
     const toast = useToast();
     const [showAllVoices, setShowAllVoices] = useState(false);
@@ -37,6 +45,7 @@ export function VideoAudioTab({ formState, seriesLocks, updateField, episode }: 
     const isVideoDisabled = formState.sandiaoMode;
 
     const displayedVoices = showAllVoices ? NARRATOR_VOICES : NARRATOR_VOICES.slice(0, 4);
+    const { detailLevel, setDetailLevel } = useScriptDetailLevel(episode?.id);
 
     function getAspectRatioIcon(ratio: string) {
         if (ratio === "16:9") return Monitor;
@@ -108,6 +117,24 @@ export function VideoAudioTab({ formState, seriesLocks, updateField, episode }: 
             </div>
 
             <div className="grid gap-6">
+                <div className="p-5 rounded-xl border bg-card shadow-sm space-y-3">
+                    <div className="flex items-center justify-between">
+                        <div>
+                            <p className="text-sm font-medium">剧本细节等级</p>
+                            <p className="text-xs text-muted-foreground">控制 scriptGenerator 与 parseStory 的细节量</p>
+                        </div>
+                        <span className="text-[10px] text-muted-foreground">越高保留越多台词与 beat</span>
+                    </div>
+                    <CompactSelect
+                        label="等级"
+                        value={detailLevel}
+                        options={SCRIPT_DETAIL_OPTIONS}
+                        onChange={(value) => setDetailLevel(value as ScriptDetailLevel)}
+                    />
+                    <p className="text-xs text-muted-foreground">
+                        高细节等级会形成更多 beat 与引用，有助于复杂动作/情绪戏；低等级适合快速梳理结构。
+                    </p>
+                </div>
                 {/* Aspect Ratio */}
                 <div className="p-5 rounded-xl border bg-card shadow-sm space-y-4">
                     <label className="text-sm font-medium flex items-center gap-2">

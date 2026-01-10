@@ -125,6 +125,7 @@ export interface AIModels {
     story_parse: string | null;
     story_generation: string | null;
     story_improvement: string | null;
+    story_script: string | null;
     action_analysis: string | null;
     image_generation: string | null;
     high_fidelity_image_generation: string | null;

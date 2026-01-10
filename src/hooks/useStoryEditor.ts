@@ -4,6 +4,7 @@ import { useDebounce } from "@/hooks/useDebounce";
 import type { Character, Scene } from "@/types/episode";
 import { useAsyncTaskWaiter } from "@/hooks/useAsyncTaskWaiter";
 import type { TaskUpdatePayload } from "@/types/socket";
+import { useScriptDetailLevel } from "@/hooks/useScriptDetailLevel";
 
 interface ParseSuccessData {
     characters?: Character[];
@@ -121,6 +122,7 @@ export function useStoryEditor({ episodeId, initialText = "", onParseSuccess }: 
     const [isSmartAssistantOpen, setIsSmartAssistantOpen] = useState(false);
     const [smartPrompt, setSmartPrompt] = useState("");
     const [isGeneratingStory, setIsGeneratingStory] = useState(false);
+    const { detailLevel, setDetailLevel } = useScriptDetailLevel(episodeId);
 
     // Genre and length state
     const [selectedGenre, setSelectedGenre] = useState<string | null>(null);
@@ -146,7 +148,7 @@ export function useStoryEditor({ episodeId, initialText = "", onParseSuccess }: 
             const res = await fetch(`/api/episodes/${episodeId}/story/parse`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ rawText: storyText }),
+            body: JSON.stringify({ rawText: storyText, detailLevel }),
             });
 
             const data = await res.json();
@@ -218,7 +220,7 @@ export function useStoryEditor({ episodeId, initialText = "", onParseSuccess }: 
         } finally {
             setIsParsing(false);
         }
-    }, [storyText, episodeId, toast, onParseSuccess, waitForTask]);
+    }, [storyText, episodeId, toast, onParseSuccess, waitForTask, detailLevel]);
 
     const handleSmartGenerate = useCallback(async (type: "create" | "improve") => {
         if (!smartPrompt.trim()) {
@@ -338,6 +340,8 @@ export function useStoryEditor({ episodeId, initialText = "", onParseSuccess }: 
         setSelectedGenre,
         selectedLength,
         setSelectedLength,
+        detailLevel,
+        setDetailLevel,
         wordCount,
         recommendedMin,
         recommendedMax,
@@ -352,4 +356,3 @@ export function useStoryEditor({ episodeId, initialText = "", onParseSuccess }: 
         toggleSmartAssistant,
     };
 }
-
