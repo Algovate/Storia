@@ -6,7 +6,7 @@ import {
     generateEpisodeThumbnail,
     type PanelWithScene
 } from "@/lib/panels/generation";
-import { type CharacterReferenceInput, type HighFidelityOptions } from "@/lib/gemini";
+import { type CharacterReferenceInput, type HighFidelityOptions } from "@/lib/ai/imageGenerator";
 import { getConsistencyProfile } from "@/lib/style/consistencyProfiles";
 import { getStyleContext } from "@/lib/style/composer";
 import { emitTaskUpdate, emitPanelUpdate } from "@/lib/socket";

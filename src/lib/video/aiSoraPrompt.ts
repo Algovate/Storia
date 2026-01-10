@@ -6,7 +6,8 @@
  * movements that Sora can understand and execute.
  */
 
-import { genAI, buildContentArray } from '../gemini';
+import { unifiedAI as genAI } from '@/lib/ai/unifiedClient';
+import { buildContentArray } from '@/lib/geminiConfig';
 import { getEffectiveModel } from '@/lib/config/server';
 
 // =============================================================================

@@ -4,7 +4,8 @@
  */
 
 import { NextRequest, NextResponse } from "next/server";
-import { genAI, buildContentArray } from "@/lib/gemini";
+import { unifiedAI as genAI } from "@/lib/ai/unifiedClient";
+import { buildContentArray } from "@/lib/geminiConfig";
 import { getEffectiveModel } from "@/lib/config/server";
 import { VOLCENGINE_VOICES, VOICE_CATEGORY_LABELS } from "@/lib/ttsAdapters/volcengineVoices";
 

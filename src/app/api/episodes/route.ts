@@ -124,7 +124,7 @@ export async function POST(request: NextRequest) {
         });
 
         if (data.seriesId) {
-            await SeriesService.cloneSeriesAssetsToEpisode(data.seriesId, episode.id);
+            // "On-Demand" sync model is now used during parsing, so no eager sync here.
         }
 
         return successResponse(episode, 201);

@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import prisma from "@/lib/db";
-import { generateThumbnail } from "@/lib/gemini";
+import { generateThumbnail } from "@/lib/image/operations";
 import { deletePublicFile, loadPublicImageAsBase64 } from "@/lib/image/operations";
 import { z } from "zod";
 import {

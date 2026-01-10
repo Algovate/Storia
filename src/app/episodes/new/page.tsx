@@ -97,6 +97,16 @@ export default function NewEpisodePage() {
         return match?.label || "默认";
     }, [imageGenModel]);
 
+    const inheritedVisualFields = useMemo(
+        () => [
+            { id: "representation", label: "表现类型", value: representationLabel },
+            { id: "stylePreset", label: "风格预设", value: stylePresetLabel },
+            { id: "styleDetail", label: "细节描述", value: styleDetail || "暂无" },
+            { id: "sandiao", label: "沙雕漫模式", value: sandiaoMode ? "已开启" : "未开启" },
+        ],
+        [representationLabel, stylePresetLabel, styleDetail, sandiaoMode]
+    );
+
     const canSubmit = isValid && (episodeMode === "standalone" || Boolean(seriesId)) && !episodeConflict;
 
     const handleModeChange = (mode: "standalone" | "series") => {
@@ -315,40 +325,31 @@ export default function NewEpisodePage() {
                                     </div>
 
                                     {isSeriesSelected ? (
-                                        <div className="p-4 rounded-xl border border-primary/20 bg-card/60 space-y-3">
-                                            <div className="text-sm font-semibold text-foreground flex items-center gap-2">
-                                                <ShieldCheck className="h-4 w-4 text-primary" />
-                                                已继承系列视觉设定
+                                        <div className="space-y-3 rounded-2xl border border-border/60 bg-card/70 p-4 shadow-[0_20px_40px_rgba(15,23,42,0.08)]">
+                                            <div className="flex flex-col space-y-1">
+                                                <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                                                    <ShieldCheck className="h-4 w-4 text-primary" />
+                                                    已继承系列视觉设定
+                                                </div>
+                                                <p className="text-[11px] text-muted-foreground">
+                                                    视觉呈现由系列设定统一管理，无法在本次创建中调整。
+                                                </p>
                                             </div>
-                                            <div className="grid gap-3 sm:grid-cols-4 text-xs text-muted-foreground">
-                                                <div className="rounded-lg border border-border/60 bg-background/70 p-3">
-                                                    <div className="flex items-center justify-between">
-                                                        <p className="text-[11px] text-muted-foreground">表现类型</p>
-                                                        <LockedBadge />
+                                            <div className="grid grid-cols-2 gap-3 text-xs text-muted-foreground sm:grid-cols-4">
+                                                {inheritedVisualFields.map((field) => (
+                                                    <div
+                                                        key={field.id}
+                                                        className="relative flex h-28 flex-col justify-between rounded-2xl border border-border/70 bg-gradient-to-br from-slate-50 to-white/90 px-4 pt-3 pb-4 shadow-sm transition hover:border-primary/40"
+                                                    >
+                                                        <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground/60">
+                                                            <span className="leading-none">{field.label}</span>
+                                                            <LockedBadge className="border-amber-500/30 bg-amber-500/10 text-amber-600" />
+                                                        </div>
+                                                        <p className="text-lg font-semibold text-foreground leading-snug">
+                                                            {field.value}
+                                                        </p>
                                                     </div>
-                                                    <p className="mt-1 text-sm font-semibold text-foreground">{representationLabel}</p>
-                                                </div>
-                                                <div className="rounded-lg border border-border/60 bg-background/70 p-3">
-                                                    <div className="flex items-center justify-between">
-                                                        <p className="text-[11px] text-muted-foreground">风格预设</p>
-                                                        <LockedBadge />
-                                                    </div>
-                                                    <p className="mt-1 text-sm font-semibold text-foreground">{stylePresetLabel}</p>
-                                                </div>
-                                                <div className="rounded-lg border border-border/60 bg-background/70 p-3">
-                                                    <div className="flex items-center justify-between">
-                                                        <p className="text-[11px] text-muted-foreground">细节描述</p>
-                                                        <LockedBadge />
-                                                    </div>
-                                                    <p className="mt-1 text-sm font-semibold text-foreground">{styleDetail || "暂无"}</p>
-                                                </div>
-                                                <div className="rounded-lg border border-border/60 bg-background/70 p-3">
-                                                    <div className="flex items-center justify-between">
-                                                        <p className="text-[11px] text-muted-foreground">沙雕漫模式</p>
-                                                        <LockedBadge />
-                                                    </div>
-                                                    <p className="mt-1 text-sm font-semibold text-foreground">{sandiaoMode ? "已开启" : "未开启"}</p>
-                                                </div>
+                                                ))}
                                             </div>
                                         </div>
                                     ) : (

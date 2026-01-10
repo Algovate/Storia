@@ -1,5 +1,7 @@
 import prisma from "@/lib/db";
-import { generatePanelImage, saveImageToFile, calculateImageSimilarity, generateThumbnail, type SimilarityResult, type CharacterReferenceInput, type HighFidelityOptions } from "@/lib/gemini";
+import { generatePanelImage, type CharacterReferenceInput, type HighFidelityOptions } from "@/lib/ai/imageGenerator";
+import { saveImageToFile, generateThumbnail } from "@/lib/image/operations";
+import { calculateImageSimilarity, type SimilarityResult } from "@/lib/ai/visionAnalysis";
 import {
     loadPublicImageAsBase64,
     loadPublicImageAsBase64WithTransform,

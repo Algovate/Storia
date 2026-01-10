@@ -1,6 +1,7 @@
 import prisma from "@/lib/db";
 import { AsyncTask } from "@prisma/client";
-import { generateStory, improveStory, parseStory, generateScript } from "@/lib/gemini";
+import { generateStory, improveStory, parseStory } from "@/lib/ai/storyEngine";
+import { generateScript } from "@/lib/ai/scriptGenerator";
 import { StoryService } from "@/lib/services/storyService";
 import { emitTaskComplete, emitTaskUpdate } from "@/lib/socket";
 import { claimAsyncTask } from "@/lib/taskHandlers/taskClaim";

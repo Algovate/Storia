@@ -157,9 +157,10 @@ export async function parseStory(
   ${locList ? `**系列场景：**\n${locList}` : ''}
   
   **【重要规则】**：
-  - 如果故事中的角色与系列角色匹配（名字相同或明显是同一人），必须在 characters 数组中设置 \`seriesCharacterRef\` 为对应的系列角色名。
-  - 如果场景与系列场景匹配，必须在 scenes 数组中设置 \`seriesLocationRef\` 为对应的系列场景名。
-  - 新角色/新场景无需设置 ref 字段。
+  - **系列资产优先匹配**：请仔细比对故事角色与【系列资产库】。如果故事角色与系列角色匹配（包括名字相同、名字相似、简称、绰号，或根据描述明显是同一人），**必须**在 characters 数组中设置 \`seriesCharacterRef\` 为对应的**完整系列角色名**。
+      - 例如：如果系列角色是 "Li Meng"，故事中出现 "Officer Li" 或 "Meng"，且描述相符，请设置 \`seriesCharacterRef: "Li Meng"\`。
+  - **场景匹配**：如果场景与系列场景匹配，必须在 scenes 数组中设置 \`seriesLocationRef\` 为对应的系列场景名。
+  - 只有确认完全无关的新角色/新场景，才无需设置 ref 字段。
   `;
   }
 

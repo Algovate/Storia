@@ -1,7 +1,8 @@
 
 import prisma from "@/lib/db";
 import { AsyncTask } from "@prisma/client";
-import { generateSceneImage, saveImageToFile, generateThumbnail, generateEndFrameImage } from "@/lib/gemini";
+import { generateSceneImage, generateEndFrameImage } from "@/lib/ai/imageGenerator";
+import { saveImageToFile, generateThumbnail } from "@/lib/image/operations";
 import { loadImageAsBase64 } from "@/lib/panels/generation";
 import { createKeyframeId, normalizePanelKeyframes, parsePanelKeyframes, serializePanelKeyframes } from "@/lib/panels/keyframes";
 import { claimAsyncTask } from "@/lib/taskHandlers/taskClaim";
@@ -331,7 +332,7 @@ async function processCharacterRefTask(task: AsyncTask, metadata: ImageTaskMetad
         const { loadPublicImageAsBase64 } = await import("@/lib/image/operations");
         const currentImageData = await loadPublicImageAsBase64(currentImage.imageUrl!) as string;
 
-        const { editReferenceImage } = await import("@/lib/gemini");
+        const { editReferenceImage } = await import("@/lib/ai/imageGenerator");
         result = await editReferenceImage(
             currentImageData,
             improvementNote!, // Safe: checked in if condition
@@ -346,7 +347,7 @@ async function processCharacterRefTask(task: AsyncTask, metadata: ImageTaskMetad
         console.log(`[processCharacterRefTask] Using standard image GENERATION model`);
 
         // Standard generation flow
-        const { generateReferenceImage } = await import("@/lib/gemini");
+        const { generateReferenceImage } = await import("@/lib/ai/imageGenerator");
         result = await generateReferenceImage(
             characterName,
             appearance,

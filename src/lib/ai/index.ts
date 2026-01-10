@@ -8,26 +8,27 @@
  * Eventually, the implementation will be moved entirely into this module.
  */
 
-// Re-export story functions from gemini.ts (primary source of truth)
+// Re-export story functions
 export {
     parseStory,
     generateStory,
     improveStory,
-} from "../gemini";
+} from "./storyEngine";
 
-// Re-export image generation functions from gemini.ts
+// Re-export image generation functions
 export {
     generateReferenceImage,
     generateSceneImage,
     generatePanelImage,
-    calculateImageSimilarity,
     type CharacterReferenceInput,
     type HighFidelityOptions,
-} from "../gemini";
+} from "./imageGenerator";
+
+export {
+    calculateImageSimilarity,
+    type SimilarityResult,
+} from "./visionAnalysis";
 
 // Re-export configuration and utilities
-export {
-    genAI,
-    type ImageGenerationResult,
-    type SimilarityResult,
-} from "../gemini";
+export { unifiedAI as genAI } from "./unifiedClient";
+export type { ImageGenerationResult } from "../geminiConfig";

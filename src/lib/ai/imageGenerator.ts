@@ -216,7 +216,6 @@ export type PromptConstraints = {
 
 export interface CharacterReferenceInput {
     name: string;
-    // referenceImageData: string; // DEPRECATED in favor of images array
     referenceImages: {
         data: string;
         type: string; // "portrait" | "sheet" | "other"

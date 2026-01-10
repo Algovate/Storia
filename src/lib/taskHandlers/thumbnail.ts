@@ -1,6 +1,6 @@
 import prisma from "@/lib/db";
 import { AsyncTask, AsyncTaskStatus } from "@prisma/client";
-import { generateThumbnail } from "@/lib/gemini";
+import { generateThumbnail } from "@/lib/image/operations";
 import { loadPublicImageAsBase64 } from "@/lib/image/operations";
 import { emitTaskUpdate, emitTaskComplete } from "@/lib/socket";
 import { claimAsyncTask } from "@/lib/taskHandlers/taskClaim";

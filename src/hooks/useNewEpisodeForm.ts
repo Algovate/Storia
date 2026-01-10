@@ -232,16 +232,9 @@ export function useNewEpisodeForm(options?: UseNewEpisodeFormOptions) {
 
             const episode = await response.json();
 
-            // If linked to series, trigger sync
-            if (seriesId) {
-                try {
-                    await fetch(`/api/episodes/${episode.id}/sync-series`, {
-                        method: "POST",
-                    });
-                } catch (syncErr) {
-                    console.error("Failed to sync series:", syncErr);
-                }
-            }
+            // If linked to series, we use On-Demand Sync.
+            // Do NOT trigger manual sync-series here.
+            // Assets will be cloned lazily during story parsing.
 
             if (options?.onSuccess) {
                 options.onSuccess(episode.id);
