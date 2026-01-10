@@ -174,14 +174,14 @@ export class StoryService {
                 : undefined;
 
             if (seriesLocation) {
-                console.log(`[StoryService] Bound scene "${sceneData.name}" to series location "${seriesLocation.name}" (Explicit Ref)`);
+                // console.log(`[StoryService] Bound scene "${sceneData.name}" to series location "${seriesLocation.name}" (Explicit Ref)`);
             }
 
             // Priority 2: Exact Name Match
             if (!seriesLocation && sceneData.seriesLocationName) {
                 seriesLocation = seriesLocationMap.get(sceneData.seriesLocationName);
                 if (seriesLocation) {
-                    console.log(`[StoryService] Bound scene "${sceneData.name}" to series location "${seriesLocation.name}" (Exact Name)`);
+                    // console.log(`[StoryService] Bound scene "${sceneData.name}" to series location "${seriesLocation.name}" (Exact Name)`);
                 }
             }
 
@@ -194,7 +194,7 @@ export class StoryService {
 
                     if (bestMatchName) {
                         seriesLocation = seriesLocationMap.get(bestMatchName);
-                        console.log(`[StoryService] Bound scene "${sceneData.name}" to series location "${seriesLocation?.name}" (Fuzzy Name: ${searchName} -> ${bestMatchName})`);
+                        // console.log(`[StoryService] Bound scene "${sceneData.name}" to series location "${seriesLocation?.name}" (Fuzzy Name: ${searchName} -> ${bestMatchName})`);
                     }
                 }
             }
@@ -205,7 +205,7 @@ export class StoryService {
                 const bestMatchSetting = this.findBestMatch(sceneData.setting, Array.from(seriesLocationMap.keys()));
                 if (bestMatchSetting) {
                     seriesLocation = seriesLocationMap.get(bestMatchSetting);
-                    console.log(`[StoryService] Bound scene "${sceneData.name}" to series location "${seriesLocation?.name}" (Fuzzy Setting: ${sceneData.setting} -> ${bestMatchSetting})`);
+                    // console.log(`[StoryService] Bound scene "${sceneData.name}" to series location "${seriesLocation?.name}" (Fuzzy Setting: ${sceneData.setting} -> ${bestMatchSetting})`);
                 }
             }
 
@@ -228,7 +228,7 @@ export class StoryService {
             if (seriesLocation && (seriesLocation.imageUrl || seriesLocation.imageData)) {
                 // Only clone if specifically requested or if it's a high-confidence match
                 // For now, consistent with logic: if matched, we clone.
-                console.log(`[StoryService] Lazy cloning location image for "${scene.name}" from series.`);
+                // console.log(`[StoryService] Lazy cloning location image for "${scene.name}" from series.`);
                 await tx.sceneReferenceImage.create({
                     data: {
                         sceneId: scene.id,
@@ -339,7 +339,7 @@ export class StoryService {
                                 voiceConfig: JSON.stringify(voiceConfig),
                             },
                         });
-                        console.log(`[Story Service] Voice: ${char.name} → ${voice.voiceName} (${voice.reason})`);
+                        // console.log(`[Story Service] Voice: ${char.name} → ${voice.voiceName} (${voice.reason})`);
                     }
                 })
             );
@@ -392,7 +392,7 @@ export class StoryService {
         }
 
         if (seriesCharacter) {
-            console.log(`[StoryService] Bound "${char.name}" to series character "${seriesCharacter.name}" via ${matchMethod}`);
+            // console.log(`[StoryService] Bound "${char.name}" to series character "${seriesCharacter.name}" via ${matchMethod}`);
         }
 
         const existing = existingMap.get(char.name);
@@ -437,7 +437,7 @@ export class StoryService {
 
         // Lazy Clone: If we matched a Series Character and they have an image, copy it.
         if (seriesCharacter && (seriesCharacter.imageUrl || seriesCharacter.imageData)) {
-            console.log(`[StoryService] Lazy cloning reference image for "${newChar.name}" from series.`);
+            // console.log(`[StoryService] Lazy cloning reference image for "${newChar.name}" from series.`);
             await tx.referenceImage.create({
                 data: {
                     characterId: newChar.id,

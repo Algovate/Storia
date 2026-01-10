@@ -113,21 +113,21 @@ export async function parseStory(
   const scriptBeats = options?.scriptBeats;
   const scriptDetailLevel = options?.scriptDetailLevel;
   const scriptLevelLine = scriptDetailLevel ? `剧本细节等级：${scriptDetailLevel}` : "";
-  
+
   // Build script reference section with detail-level-aware guidance
   let scriptReferenceSection = "";
   const scriptTextPreview = rawScriptText ? buildScriptTextForPrompt(rawScriptText) : "";
   const beatSummary = scriptBeats && scriptBeats.length > 0 ? buildScriptBeatSummary(scriptBeats) : "";
-  
+
   // Detail level weights and guidance
   const detailWeights: Record<ScriptDetailLevel, { beatInfluence: number; textWeight: string; detail: string }> = {
     low: { beatInfluence: 0.3, textWeight: '参考', detail: '简要' },
     medium: { beatInfluence: 0.6, textWeight: '重点', detail: '详细' },
     high: { beatInfluence: 0.9, textWeight: '严格遵循', detail: '极详细' }
   };
-  
+
   const weight = scriptDetailLevel ? detailWeights[scriptDetailLevel] : detailWeights.medium;
-  
+
   if (scriptTextPreview || beatSummary) {
     if (scriptTextPreview) {
       scriptReferenceSection += `附带剧本内容：\n${scriptTextPreview}\n`;
@@ -136,7 +136,7 @@ export async function parseStory(
       scriptReferenceSection += `剧本 beats（可用于 evidenceRefs）：\n${beatSummary}\n`;
     }
   }
-  
+
   if (scriptReferenceSection) {
     scriptReferenceSection = `\n${scriptLevelLine ? `${scriptLevelLine}\n` : ""}【剧本指导强度：${weight.textWeight}】\n${scriptReferenceSection}\n`;
     scriptReferenceSection += `使用说明：
@@ -290,7 +290,7 @@ export async function parseStory(
         hasResponse: !!response,
         hasCandidates: !!response.candidates,
         candidatesLength: response.candidates?.length,
-        text: response.text,
+        textLength: response.text?.length,
         usageMetadata: response.usageMetadata,
         promptFeedback: response.promptFeedback,
       }, null, 2));
@@ -612,7 +612,7 @@ export interface ActionQualityAssessment {
 export function assessActionQuality(action: string): ActionQualityAssessment {
   let score = 1.0;
   const reasons: string[] = [];
-  
+
   if (!action || action.trim().length === 0) {
     return {
       score: 0,
@@ -620,9 +620,9 @@ export function assessActionQuality(action: string): ActionQualityAssessment {
       reasons: ['Action 描述为空']
     };
   }
-  
+
   const actionLength = action.trim().length;
-  
+
   // Length check
   if (actionLength < 50) {
     score -= 0.3;
@@ -631,7 +631,7 @@ export function assessActionQuality(action: string): ActionQualityAssessment {
     score -= 0.1;
     reasons.push('描述较短（少于100字符）');
   }
-  
+
   // Visual detail check
   const visualKeywords = ['眼神', '表情', '动作', '光影', '色彩', '构图', '肢体', '微表情', '姿态', '手势'];
   const hasVisual = visualKeywords.some(k => action.includes(k));
@@ -639,7 +639,7 @@ export function assessActionQuality(action: string): ActionQualityAssessment {
     score -= 0.2;
     reasons.push('缺少视觉细节关键词');
   }
-  
+
   // Motion description check
   const motionKeywords = ['转身', '注视', '移动', '走近', '挥手', '抬头', '低头', '点头', '摇头', '行走', '奔跑', '跳跃'];
   const hasMotion = motionKeywords.some(k => action.includes(k));
@@ -647,7 +647,7 @@ export function assessActionQuality(action: string): ActionQualityAssessment {
     score -= 0.2;
     reasons.push('缺少运动描述');
   }
-  
+
   // Scene/atmosphere check
   const atmosphereKeywords = ['氛围', '气氛', '环境', '背景', '光线', '阴影', '色调'];
   const hasAtmosphere = atmosphereKeywords.some(k => action.includes(k));
@@ -655,10 +655,10 @@ export function assessActionQuality(action: string): ActionQualityAssessment {
     score -= 0.1;
     reasons.push('缺少氛围描述');
   }
-  
+
   // Clamp score to [0, 1]
   score = Math.max(0, Math.min(1, score));
-  
+
   return {
     score,
     needsExpansion: score < 0.7,
@@ -684,26 +684,26 @@ function expandWithTemplate(
     emotion: '通过${emotion}的肢体语言和微表情传达情绪，${action}',
     setting: '在${setting}的环境中，${action}'
   };
-  
+
   // Select template based on context
   if (context?.dialogue) {
     return templates.dialogue
       .replace('${emotion}', context.emotion || '自然')
       .replace('${action}', action);
   }
-  
+
   if (context?.emotion && !context.dialogue) {
     return templates.emotion
       .replace('${emotion}', context.emotion)
       .replace('${action}', action);
   }
-  
+
   if (context?.setting) {
     return templates.setting
       .replace('${setting}', context.setting)
       .replace('${action}', action);
   }
-  
+
   // Default: simple action template
   return templates.action.replace('${action}', action);
 }
@@ -862,7 +862,7 @@ export async function expandPanelActionIfNeeded(
   }
 ): Promise<string> {
   const assessment = assessActionQuality(currentAction);
-  
+
   if (assessment.needsExpansion) {
     console.log(`[expandPanelActionIfNeeded] 自动扩展 action (质量评分: ${assessment.score.toFixed(2)}, 原因: ${assessment.reasons.join(', ')})`);
     try {
@@ -872,6 +872,6 @@ export async function expandPanelActionIfNeeded(
       return expandWithTemplate(currentAction, context);
     }
   }
-  
+
   return currentAction;
 }
