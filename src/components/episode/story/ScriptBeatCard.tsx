@@ -13,10 +13,12 @@ interface ScriptBeatCardProps {
 
 function QualityIndicator({ score, label }: { score: number; label: string }) {
     const percentage = Math.round(score * 100);
+    // Use neutral/monochrome scales for quality indicators
+    // High: solid, Mid: encoded opacity, Low: encoded opacity
     const color =
-        percentage >= 85 ? "text-green-400" :
-            percentage >= 70 ? "text-yellow-400" :
-                "text-red-400";
+        percentage >= 85 ? "text-primary" :
+            percentage >= 70 ? "text-primary/70" :
+                "text-muted-foreground";
 
     return (
         <div className="flex items-center gap-1.5">
@@ -58,27 +60,26 @@ export function ScriptBeatCard({ beat, index, isSelected, qualityScore }: Script
         <div
             className={cn(
                 "p-3 rounded-lg transition-all duration-200",
-                "bg-gradient-to-br from-purple-500/10 to-purple-600/5",
-                "border hover:shadow-lg",
+                "bg-card hover:bg-accent/5", // standard card background
+                "border shadow-sm", // standard border
                 isSelected
-                    ? "border-purple-500/50 ring-2 ring-purple-500/20 shadow-lg shadow-purple-500/10"
-                    : "border-purple-500/20 hover:border-purple-500/40",
-                "hover:-translate-y-0.5"
+                    ? "border-primary ring-1 ring-primary" // selected state: standard primary border
+                    : "border-border hover:border-primary/50", // default state
             )}
         >
             <div className="flex items-start gap-2">
                 <div
                     className={cn(
-                        "flex items-center justify-center w-6 h-6 rounded-full text-xs font-bold flex-shrink-0",
+                        "flex items-center justify-center w-6 h-6 rounded-md text-xs font-medium flex-shrink-0",
                         isSelected
-                            ? "bg-purple-500 text-white"
-                            : "bg-purple-500/20 text-purple-400"
+                            ? "bg-primary text-primary-foreground"
+                            : "bg-muted text-muted-foreground"
                     )}
                 >
                     {index + 1}
                 </div>
                 <div className="flex-1 min-w-0 space-y-2">
-                    <div className="font-medium text-sm text-purple-300 leading-tight">
+                    <div className="font-medium text-sm text-foreground leading-tight">
                         {beat.title}
                     </div>
                     <div className="text-xs text-muted-foreground leading-relaxed line-clamp-3">
@@ -86,20 +87,20 @@ export function ScriptBeatCard({ beat, index, isSelected, qualityScore }: Script
                     </div>
 
                     {beat.dialogue && (
-                        <div className="text-xs text-blue-300/80 italic border-l-2 border-blue-500/30 pl-2 py-1">
+                        <div className="text-xs text-muted-foreground/80 italic border-l-2 border-muted pl-2 py-1">
                             {beat.dialogue}
                         </div>
                     )}
 
                     <div className="flex flex-wrap gap-2">
                         {beat.emotion && (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-orange-500/10 text-orange-300 text-[10px]">
-                                <Circle className="w-2 h-2 fill-current" />
+                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] bg-muted text-muted-foreground border border-transparent">
+                                <Circle className="w-2 h-2 fill-current opacity-50" />
                                 {beat.emotion}
                             </span>
                         )}
                         {beat.cameraHint && (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-cyan-500/10 text-cyan-300 text-[10px]">
+                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] bg-muted text-muted-foreground border border-transparent">
                                 📷 {beat.cameraHint}
                             </span>
                         )}
@@ -107,7 +108,7 @@ export function ScriptBeatCard({ beat, index, isSelected, qualityScore }: Script
 
                     {/* Quality Score Indicators */}
                     {qualityScore && (
-                        <div className="flex gap-3 pt-2 border-t border-purple-500/10">
+                        <div className="flex gap-3 pt-2 border-t border-border/50">
                             <QualityIndicator score={qualityScore.completeness} label="完整" />
                             <QualityIndicator score={qualityScore.coherence} label="连贯" />
                             <QualityIndicator score={qualityScore.visualClarity} label="视觉" />

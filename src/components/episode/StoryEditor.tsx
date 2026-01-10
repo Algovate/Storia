@@ -3,6 +3,7 @@
 import { useState, useMemo, useRef, useCallback, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useKeyboardShortcuts } from "@/hooks/useKeyboardShortcuts";
+import { useEnhancedBeats } from "@/hooks/useEnhancedBeats";
 import { Textarea } from "@/components/ui";
 import { StoryEditorToolbar } from "./StoryEditorToolbar";
 import { SmartAssistant } from "./SmartAssistant";
@@ -16,13 +17,10 @@ import type { EnhancedScriptBeat } from "@/types/script";
 import type { Scene } from "@/types/episode";
 
 // New enhanced components
-import { StoryWorkflowIndicator, type WorkflowStage } from "./story/StoryWorkflowIndicator";
 import { EnhancedScriptBeatBoard } from "./story/EnhancedScriptBeatBoard";
 import { ScenePanelPreview } from "./story/ScenePanelPreview";
 import { TextHighlightOverlay } from "./story/TextHighlightOverlay";
 import { ScriptBeatBoard } from "./story/ScriptBeatBoard";
-import { findTextRange } from "@/lib/story/textHighlighting";
-import { mapBeatsToScenes, getMappingStats } from "@/lib/story/beatSceneMapping";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
 interface StoryEditorProps {
@@ -65,7 +63,6 @@ export function StoryEditor({
     // Enhanced editor state
     const [selectedBeatId, setSelectedBeatId] = useState<string | null>(null);
     const [selectedSceneId, setSelectedSceneId] = useState<string | null>(null);
-    const [workflowStage, setWorkflowStage] = useState<WorkflowStage>("plan");
     const [isLeftPanelCollapsed, setIsLeftPanelCollapsed] = useState(false);
     const [isRightPanelCollapsed, setIsRightPanelCollapsed] = useState(false);
 
@@ -102,57 +99,11 @@ export function StoryEditor({
     const beats = scriptPreview?.beats || [];
 
     // Build enhanced beats with scene associations
-    const enhancedBeats = useMemo<EnhancedScriptBeat[]>(() => {
-        if (!beats.length) return [];
-
-        // First pass: add sourceRange to all beats
-        const beatsWithRanges = beats.map((beat) => {
-            const enhanced: EnhancedScriptBeat = { ...beat };
-
-            // Try to find source range from reference if available
-            if (beat.reference && storyEditor.storyText) {
-                const range = findTextRange(storyEditor.storyText, beat.reference);
-                if (range) {
-                    enhanced.sourceRange = range;
-                    console.log('[Beat Highlight] Found sourceRange from reference:', beat.title, range);
-                } else {
-                    console.warn('[Beat Highlight] reference exists but findTextRange failed:', beat.reference);
-                }
-            } else if (beat.summary && storyEditor.storyText) {
-                // Fallback: try to find using summary
-                const range = findTextRange(storyEditor.storyText, beat.summary);
-                if (range) {
-                    enhanced.sourceRange = range;
-                    console.log('[Beat Highlight] Found sourceRange from summary (fallback):', beat.title, range);
-                } else {
-                    console.warn('[Beat Highlight] No reference and summary not found in text:', beat.title);
-                }
-            } else {
-                console.warn('[Beat Highlight] Beat has no reference or summary:', beat.title);
-            }
-
-            // Simple quality score (placeholder - would be calculated by AI)
-            enhanced.qualityScore = {
-                completeness: beat.summary ? 0.9 : 0.5,
-                coherence: beat.dialogue ? 0.85 : 0.7,
-                visualClarity: beat.cameraHint ? 0.9 : 0.6,
-            };
-
-            return enhanced;
-        });
-
-        // Second pass: smart Beat-Scene mapping
-        const beatSceneMap = mapBeatsToScenes(beatsWithRanges, scenes, storyEditor.storyText);
-
-        // Log mapping stats for debugging
-        const stats = getMappingStats(beatSceneMap);
-        console.log('[Beat-Scene Mapping] Stats:', stats);
-
-        return beatsWithRanges.map(beat => ({
-            ...beat,
-            sceneIds: beatSceneMap.get(beat.id) || [],
-        }));
-    }, [beats, scenes, storyEditor.storyText]);
+    const enhancedBeats = useEnhancedBeats({
+        beats,
+        scenes,
+        storyText: storyEditor.storyText || "",
+    });
 
     // Get highlighted scenes based on selected beat
     const highlightedSceneIds = useMemo(() => {
@@ -160,15 +111,6 @@ export function StoryEditor({
         const beat = enhancedBeats.find(b => b.id === selectedBeatId);
         return beat?.sceneIds || [];
     }, [selectedBeatId, enhancedBeats]);
-
-    // Determine workflow completion
-    const completedStages = useMemo<WorkflowStage[]>(() => {
-        const completed: WorkflowStage[] = [];
-        if (storyEditor.storyText.length > 100) completed.push("create");
-        if (hasParsed && beats.length > 0) completed.push("plan");
-        if (hasParsed && scenes.length > 0) completed.push("breakdown");
-        return completed;
-    }, [storyEditor.storyText, hasParsed, beats.length, scenes.length]);
 
     // Router for navigation
     const router = useRouter();
@@ -203,15 +145,6 @@ export function StoryEditor({
             "story-editor-container",
             storyEditor.isFullscreen && "fixed inset-0 z-50 bg-background"
         )}>
-            {/* Workflow Indicator (only in enhanced mode) */}
-            {useEnhancedView && (
-                <StoryWorkflowIndicator
-                    currentStage={workflowStage}
-                    completedStages={completedStages}
-                    onStageChange={setWorkflowStage}
-                />
-            )}
-
             <StoryEditorToolbar
                 storyEditor={storyEditor}
                 hasParsed={hasParsed}

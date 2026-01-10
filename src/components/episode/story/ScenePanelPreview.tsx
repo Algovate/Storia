@@ -55,16 +55,16 @@ export function ScenePanelPreview({
                                     className={cn(
                                         "p-3 rounded-lg transition-all duration-200",
                                         "border",
-                                        isSelected && "ring-2 ring-blue-500/20 shadow-lg shadow-blue-500/10",
+                                        isSelected && "ring-1 ring-primary border-primary", // Selected state
                                         isHighlighted
-                                            ? "bg-blue-500/15 border-blue-500/50"
-                                            : "bg-blue-500/5 border-blue-500/20",
-                                        "hover:bg-blue-500/10 hover:border-blue-500/40 hover:-translate-y-0.5"
+                                            ? "bg-accent border-accent-foreground/20" // Highlighted (from search params)
+                                            : "bg-card border-border", // Default
+                                        "hover:bg-accent/5 hover:border-primary/30"
                                     )}
                                 >
                                     <div className="flex items-start justify-between gap-2 mb-2">
                                         <div className="flex-1 min-w-0">
-                                            <div className="text-sm font-medium text-blue-300 mb-1 leading-tight">
+                                            <div className="text-sm font-medium text-foreground mb-1 leading-tight">
                                                 场景 {scene.order}
                                             </div>
                                             {scene.setting && (
@@ -80,7 +80,7 @@ export function ScenePanelPreview({
 
                                     {scene.mood && (
                                         <div className="mb-2">
-                                            <span className="inline-flex px-2 py-0.5 rounded-full bg-purple-500/10 text-purple-300 text-[10px]">
+                                            <span className="inline-flex px-2 py-0.5 rounded text-[10px] bg-muted text-muted-foreground">
                                                 {scene.mood}
                                             </span>
                                         </div>
@@ -88,7 +88,7 @@ export function ScenePanelPreview({
 
                                     {/* Panels */}
                                     {panelCount > 0 && (
-                                        <div className="space-y-1 pt-2 border-t border-blue-500/10">
+                                        <div className="space-y-1 pt-2 border-t border-border/50">
                                             <div className="text-[10px] text-muted-foreground mb-1.5">
                                                 分镜 ({panelCount})
                                             </div>
@@ -96,10 +96,10 @@ export function ScenePanelPreview({
                                                 {scene.panels?.slice(0, 4).map((panel, idx) => (
                                                     <div
                                                         key={panel.id || idx}
-                                                        className="p-2 rounded bg-green-500/5 border border-green-500/20"
+                                                        className="p-2 rounded bg-muted/30 border border-border"
                                                     >
                                                         <div className="flex items-center gap-1.5 mb-1">
-                                                            <div className="w-4 h-4 rounded bg-green-500/20 flex items-center justify-center text-[9px] text-green-400 font-bold">
+                                                            <div className="w-4 h-4 rounded bg-muted flex items-center justify-center text-[9px] text-muted-foreground font-medium">
                                                                 {idx + 1}
                                                             </div>
                                                             <div className="text-[9px] text-muted-foreground truncate flex-1">

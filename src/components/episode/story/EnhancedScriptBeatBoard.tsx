@@ -74,7 +74,7 @@ export function EnhancedScriptBeatBoard({
 
                             {/* Associated Scenes (when beat is selected) */}
                             {isSelected && beatScenes.length > 0 && (
-                                <div className="ml-4 pl-3 border-l-2 border-purple-500/30 space-y-1">
+                                <div className="ml-4 pl-3 border-l-2 border-primary/20 space-y-1">
                                     {beatScenes.map((scene) => (
                                         <div
                                             key={scene.id}
@@ -87,10 +87,10 @@ export function EnhancedScriptBeatBoard({
                                                 }}
                                                 className="w-full group"
                                             >
-                                                <div className="flex items-center gap-2 p-2 rounded-lg bg-blue-500/5 border border-blue-500/20 hover:bg-blue-500/10 hover:border-blue-500/40 transition-all text-xs">
-                                                    <ChevronRight className="w-3 h-3 text-blue-400 flex-shrink-0" />
+                                                <div className="flex items-center gap-2 p-2 rounded-lg bg-muted/50 border border-transparent hover:bg-muted hover:border-border transition-all text-xs">
+                                                    <ChevronRight className="w-3 h-3 text-muted-foreground flex-shrink-0" />
                                                     <div className="flex-1 min-w-0">
-                                                        <div className="font-medium text-blue-400 truncate">
+                                                        <div className="font-medium text-foreground truncate">
                                                             场景 {scene.order}
                                                         </div>
                                                         <div className="text-muted-foreground truncate">

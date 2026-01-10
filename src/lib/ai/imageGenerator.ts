@@ -57,10 +57,20 @@ Appearance: ${safeAppearance}
 Clothing: ${safeClothing}
 Colors: ${safeColors}
 
-IMPORTANT: Match the exact art style, line quality, coloring technique, and visual treatment of the reference character image provided.
+IMPORTANT - STYLE REFERENCE USAGE:
+The provided reference image is for ART STYLE ONLY (line weight, coloring method, shading style).
+DO NOT COPY the character from the reference image.
+DO NOT COPY the gender, age, or specific features from the reference image.
+YOU MUST DRAW A NEW CHARACTER matching the "Appearance" description above, but rendered in the "Style" of the reference image.
 
 Style: ${style.positive}.
 Avoid: ${style.negative}.
+
+NEGATIVE PROMPT / RESTRICTIONS:
+- DO NOT include any text, names, or labels from the reference image.
+- DO NOT make the character look like the reference character.
+- NO watermarks, NO signature.
+
 Create a professional character design sheet including three views: Front view, Side view, and Back view. Full body character reference.`;
     }
 
