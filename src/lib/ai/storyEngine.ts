@@ -101,6 +101,8 @@ export async function parseStory(
   }
   if (scriptReferenceSection) {
     scriptReferenceSection = `\n${scriptLevelLine ? `${scriptLevelLine}\n` : ""}${scriptReferenceSection}\n`;
+    scriptReferenceSection +=
+      "使用说明：以该剧本丰富画面描述，但不得违背原始故事；在 evidenceRefs 中引用 beat id（例如 E-beat-01）并贴上 beat.reference 内容。\n";
   } else if (scriptLevelLine) {
     scriptReferenceSection = `\n${scriptLevelLine}\n`;
   }

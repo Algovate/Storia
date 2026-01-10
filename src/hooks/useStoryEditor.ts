@@ -5,6 +5,7 @@ import type { Character, Scene } from "@/types/episode";
 import { useAsyncTaskWaiter } from "@/hooks/useAsyncTaskWaiter";
 import type { TaskUpdatePayload } from "@/types/socket";
 import { useScriptDetailLevel } from "@/hooks/useScriptDetailLevel";
+import type { ScriptResult } from "@/types/script";
 
 interface ParseSuccessData {
     characters?: Character[];
@@ -16,11 +17,13 @@ interface ParseSuccessData {
     // New assets for promotion to series
     newCharacters?: { id: string; name: string; description?: string | null }[];
     newScenes?: { id: string; name: string; setting?: string | null }[];
+    script?: ScriptResult;
 }
 
 interface UseStoryEditorOptions {
     episodeId: string;
     initialText?: string;
+    initialScript?: ScriptResult | null;
     onParseSuccess?: (data: ParseSuccessData) => void;
 }
 
@@ -54,7 +57,7 @@ function getUserFriendlyErrorMessage(error: unknown): string {
     return errorMessage.replace(/^Error:\s*/i, "").slice(0, 100) || "操作失败，请重试";
 }
 
-export function useStoryEditor({ episodeId, initialText = "", onParseSuccess }: UseStoryEditorOptions) {
+export function useStoryEditor({ episodeId, initialText = "", initialScript = null, onParseSuccess }: UseStoryEditorOptions) {
     const toast = useToast();
     const [storyText, setStoryText] = useState(initialText);
 
@@ -115,6 +118,10 @@ export function useStoryEditor({ episodeId, initialText = "", onParseSuccess }: 
         }
     }, [debouncedStoryText, lastSavedText, handleSave]);
 
+    useEffect(() => {
+        setScriptPreview(initialScript);
+    }, [initialScript]);
+
     // ... states ...
     const [isParsing, setIsParsing] = useState(false);
     const [isPreviewMode, setIsPreviewMode] = useState(false);
@@ -123,6 +130,7 @@ export function useStoryEditor({ episodeId, initialText = "", onParseSuccess }: 
     const [smartPrompt, setSmartPrompt] = useState("");
     const [isGeneratingStory, setIsGeneratingStory] = useState(false);
     const { detailLevel, setDetailLevel } = useScriptDetailLevel(episodeId);
+    const [scriptPreview, setScriptPreview] = useState<ScriptResult | null>(initialScript);
 
     // Genre and length state
     const [selectedGenre, setSelectedGenre] = useState<string | null>(null);
@@ -142,6 +150,7 @@ export function useStoryEditor({ episodeId, initialText = "", onParseSuccess }: 
         }
 
         setIsParsing(true);
+        setScriptPreview(null);
         toast.info("开始解析故事，请稍候...");
 
         try {
@@ -185,6 +194,7 @@ export function useStoryEditor({ episodeId, initialText = "", onParseSuccess }: 
             }
 
             onParseSuccess?.(resultData);
+            setScriptPreview(resultData.script || null);
 
             // Enhanced success message with details
             const sceneCount = resultData.sceneCount || resultData.story?.scenes?.length || 0;
@@ -354,5 +364,6 @@ export function useStoryEditor({ episodeId, initialText = "", onParseSuccess }: 
         isDirty,
         toggleFullscreen,
         toggleSmartAssistant,
+        scriptPreview,
     };
 }

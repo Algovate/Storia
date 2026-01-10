@@ -36,6 +36,8 @@ interface StoryEditorToolbarProps {
     hasParsed: boolean;
     characterCount: number;
     sceneCount: number;
+    viewMode: "text" | "board" | "split";
+    setViewMode: (mode: "text" | "board" | "split") => void;
 }
 
 const DETAIL_LEVEL_OPTIONS = [
@@ -50,6 +52,8 @@ export function StoryEditorToolbar({
     hasParsed,
     characterCount,
     sceneCount,
+    viewMode,
+    setViewMode,
 }: StoryEditorToolbarProps) {
     const {
         isPreviewMode,
@@ -84,137 +88,166 @@ export function StoryEditorToolbar({
     }, [isSaving, isDirty]);
 
     return (
-        <div className="h-11 border-b flex items-center justify-between px-4 bg-background/80 backdrop-blur z-20">
-            <div className="flex items-center gap-4">
-                <div className="flex items-center gap-3">
-                    <span className="font-semibold text-sm flex items-center text-muted-foreground hidden md:flex">
-                        <FileText className="h-4 w-4 mr-2" />
-                        剧本正文
-                    </span>
-                    {seriesId && (
-                        <>
-                            <div className="h-3 w-[1px] bg-border/50 hidden md:block" />
-                            <QuickSeriesModelSelector seriesId={seriesId} />
-                        </>
-                    )}
+        <div className="h-12 border-b flex items-center justify-between px-4 bg-background/80 backdrop-blur z-20">
+            {/* Left Section: Info & Navigation */}
+            <div className="flex items-center gap-3">
+                {/* Title */}
+                <span className="font-semibold text-sm flex items-center text-foreground hidden md:flex">
+                    <FileText className="h-4 w-4 mr-2 text-muted-foreground" />
+                    剧本正文
+                </span>
+
+                {seriesId && (
+                    <>
+                        <div className="h-4 w-[1px] bg-border/50 hidden md:block" />
+                        <QuickSeriesModelSelector seriesId={seriesId} />
+                    </>
+                )}
+
+                <div className="h-4 w-[1px] bg-border/50" />
+
+                {/* View Mode Toggle - Compact Pill Style */}
+                <div className="flex items-center bg-muted/40 rounded-lg p-0.5">
+                    <button
+                        onClick={() => setViewMode("text")}
+                        className={cn(
+                            "px-3 py-1.5 rounded-md text-xs font-medium transition-all",
+                            viewMode === "text"
+                                ? "bg-background shadow-sm text-foreground"
+                                : "text-muted-foreground hover:text-foreground"
+                        )}
+                        title="纯文本视图"
+                    >
+                        正文
+                    </button>
+                    <button
+                        onClick={() => setViewMode("split")}
+                        className={cn(
+                            "px-3 py-1.5 rounded-md text-xs font-medium transition-all",
+                            viewMode === "split"
+                                ? "bg-background shadow-sm text-foreground"
+                                : "text-muted-foreground hover:text-foreground"
+                        )}
+                        title="分屏对照视图"
+                    >
+                        分屏
+                    </button>
+                    <button
+                        onClick={() => setViewMode("board")}
+                        className={cn(
+                            "px-3 py-1.5 rounded-md text-xs font-medium transition-all",
+                            viewMode === "board"
+                                ? "bg-background shadow-sm text-foreground"
+                                : "text-muted-foreground hover:text-foreground"
+                        )}
+                        title="节拍板视图"
+                    >
+                        节拍
+                    </button>
                 </div>
 
-                {/* Save Status - Non-blocking indicator */}
-                {(isSaving || isDirty || showSavedHint) && (
-                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                {/* Status Indicator - Icon only with tooltip */}
+                {(isSaving || showSavedHint || isDirty) && (
+                    <div
+                        className="flex items-center"
+                        title={isSaving ? "保存中..." : showSavedHint ? "已保存" : "有未保存的更改"}
+                    >
                         {isSaving ? (
-                            <>
-                                <Loader2 className="h-3 w-3 animate-spin" />
-                                保存中...
-                            </>
+                            <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" />
                         ) : showSavedHint ? (
-                            <>
-                                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                                已保存
-                            </>
+                            <span className="h-2 w-2 rounded-full bg-emerald-500" />
                         ) : (
-                            <>
-                                <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
-                                待保存
-                            </>
+                            <span className="h-2 w-2 rounded-full bg-amber-500" />
                         )}
                     </div>
                 )}
-
-                {/* Stats */}
-                <div className="flex items-center gap-3 text-xs text-muted-foreground/80 pl-2 border-l border-border/40">
-                    <span title="字数">{wordCount} 字</span>
-                    <span className="opacity-30">|</span>
-                    <span title="段落">{paragraphCount} 段</span>
-                    <span className="opacity-30">|</span>
-                    <span title="角色">{characterCount} 角</span>
-                    <span className="opacity-30">|</span>
-                    <span title="场景">{sceneCount} 场</span>
-                </div>
             </div>
 
-            <div className="flex items-center gap-1.5">
-                {/* Preview/Edit Toggle */}
-                <div className="flex items-center bg-muted/50 rounded-lg p-0.5">
+            {/* Right Section: Actions */}
+            <div className="flex items-center gap-1">
+                {/* Edit/Preview Toggle - Compact */}
+                <div className="flex items-center bg-muted/40 rounded-lg p-0.5 mr-1">
                     <button
                         onClick={() => setIsPreviewMode(false)}
                         className={cn(
-                            "flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition-all",
+                            "flex items-center gap-1 px-2 py-1 rounded-md text-xs font-medium transition-all",
                             !isPreviewMode
                                 ? "bg-background shadow-sm text-foreground"
                                 : "text-muted-foreground hover:text-foreground"
                         )}
+                        title="编辑模式"
                     >
                         <Pencil className="h-3 w-3" />
-                        编辑
+                        <span className="hidden sm:inline">编辑</span>
                     </button>
                     <button
                         onClick={() => setIsPreviewMode(true)}
                         disabled={!storyText.trim()}
                         className={cn(
-                            "flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition-all",
+                            "flex items-center gap-1 px-2 py-1 rounded-md text-xs font-medium transition-all",
                             isPreviewMode
                                 ? "bg-background shadow-sm text-foreground"
                                 : "text-muted-foreground hover:text-foreground",
-                            !storyText.trim() && "opacity-50 cursor-not-allowed"
+                            !storyText.trim() && "opacity-40 cursor-not-allowed"
                         )}
+                        title="预览模式"
                     >
                         <Eye className="h-3 w-3" />
-                        预览
+                        <span className="hidden sm:inline">预览</span>
                     </button>
                 </div>
 
-                {/* Fullscreen Toggle */}
+                {/* Fullscreen */}
                 <Button
                     variant="ghost"
                     size="icon"
-                    className="h-8 w-8"
+                    className="h-7 w-7"
                     onClick={() => (toggleFullscreen || setIsFullscreen)(!isFullscreen)}
                     title={isFullscreen ? "退出全屏" : "全屏编辑"}
                 >
-                    {isFullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
+                    {isFullscreen ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
                 </Button>
 
-                <div className="h-4 w-[1px] bg-border mx-1" />
+                <div className="h-4 w-[1px] bg-border/40 mx-1" />
 
+                {/* AI Assistant */}
                 <Button
-                    variant="outline"
+                    variant={isSmartAssistantOpen ? "secondary" : "ghost"}
                     size="sm"
-                    className="h-8 shadow-sm"
+                    className="h-7 text-xs"
                     onClick={() => (toggleSmartAssistant || setIsSmartAssistantOpen)(!isSmartAssistantOpen)}
                 >
-                    <Sparkles className="mr-1.5 h-3.5 w-3.5 text-purple-500" />
-                    {isSmartAssistantOpen ? "关闭助手" : "AI 助手"}
+                    <Sparkles className={cn("h-3.5 w-3.5", isSmartAssistantOpen ? "text-purple-500" : "")} />
+                    <span className="ml-1.5 hidden sm:inline">{isSmartAssistantOpen ? "关闭" : "AI"}</span>
                 </Button>
 
-                <div className="h-4 w-[1px] bg-border mx-1" />
-
-                <div className="w-40">
+                {/* Detail Level - Compact */}
+                <div className="w-32 hidden md:block">
                     <CompactSelect
-                        label="剧本细节等级"
+                        label=""
                         value={detailLevel}
                         options={DETAIL_LEVEL_OPTIONS}
                         onChange={(value) => setDetailLevel(value as ScriptDetailLevel)}
                     />
                 </div>
 
-                <div className="h-4 w-[1px] bg-border mx-1" />
+                <div className="h-4 w-[1px] bg-border/40 mx-1" />
 
+                {/* Parse Button - Primary Action */}
                 <Button
                     onClick={handleParse}
                     disabled={isParsing || storyText.length < 10}
                     size="sm"
-                    variant="secondary"
-                    className="h-8 text-xs"
+                    className="h-7 text-xs bg-primary hover:bg-primary/90"
                 >
-                    <span className="inline-flex items-center">
-                        {isParsing ? (
-                            <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-                        ) : (
-                            <Wand2 className="mr-1.5 h-3.5 w-3.5" />
-                        )}
+                    {isParsing ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                        <Wand2 className="h-3.5 w-3.5" />
+                    )}
+                    <span className="ml-1.5">
+                        {isParsing ? "解析中" : (hasParsed ? "重新解析" : "拆解场景")}
                     </span>
-                    {isParsing ? "解析中" : (hasParsed ? "重新解析" : "自动拆解场景")}
                 </Button>
             </div>
         </div>

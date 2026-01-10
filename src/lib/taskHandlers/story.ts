@@ -279,7 +279,8 @@ export async function handleStoryParsingTask(task: AsyncTask) {
             task.episodeId,
             rawText,
             parsedData as import("@/lib/types/story").ParsedStoryData,
-            narrationPreference
+            narrationPreference,
+            scriptResult || undefined
         );
 
         const completionResult = {
@@ -294,6 +295,13 @@ export async function handleStoryParsingTask(task: AsyncTask) {
             // New assets that can be promoted to series
             newCharacters: result.newCharacters,
             newScenes: result.newScenes,
+            script: scriptResult
+                ? {
+                    scriptText: scriptResult.scriptText,
+                    beats: scriptResult.beats,
+                    detailLevel: scriptResult.detailLevel,
+                }
+                : undefined,
         };
 
         const completionMetadata = { ...metadata, result: completionResult };

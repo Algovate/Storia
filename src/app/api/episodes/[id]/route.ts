@@ -11,6 +11,7 @@ import {
     errorResponse,
 } from "@/lib/apiUtils";
 import { transformCharacters } from "@/lib/characters/utils";
+import type { ScriptBeat } from "@/types/script";
 
 // VoiceConfig schema for narrator voice configuration
 const voiceConfigSchema = z.object({
@@ -39,6 +40,16 @@ function parseProductionLocks(raw: string | null | undefined): ProductionLocks |
     try {
         return JSON.parse(raw) as ProductionLocks;
     } catch {
+        return null;
+    }
+}
+
+function parseScriptBeats(raw: string | null | undefined): ScriptBeat[] | null {
+    if (!raw) return null;
+    try {
+        return JSON.parse(raw) as ScriptBeat[];
+    } catch {
+        console.warn("Failed to parse scriptBeats");
         return null;
     }
 }
@@ -181,9 +192,16 @@ export async function GET(
         }
 
         const { narratorVoiceConfig, videoGenerationConfig, audioDirectorPlan } = parseEpisodeConfigFields(episode);
+        const storyWithScript = episode.story
+            ? {
+                ...episode.story,
+                scriptBeats: parseScriptBeats(episode.story.scriptBeats),
+            }
+            : null;
 
         const transformedEpisode = {
             ...episode,
+            story: storyWithScript,
             characters: transformCharacters(episode.characters),
             narratorVoiceConfig,
             videoGenerationConfig,

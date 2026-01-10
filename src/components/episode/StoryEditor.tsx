@@ -27,6 +27,9 @@ interface StoryEditorProps {
     scenes?: Array<{ id: string; order: number; name?: string | null; description: string; mood?: string | null; setting?: string | null; panels?: any[]; referenceImage?: any }>;
 }
 
+export type StoryViewMode = "text" | "board" | "split";
+import { ScriptBeatBoard } from "./story/ScriptBeatBoard";
+
 export function StoryEditor({
     storyEditor,
     hasParsed,
@@ -43,6 +46,7 @@ export function StoryEditor({
 }: StoryEditorProps) {
     // Track expanded scene markers
     const [expandedScenes, setExpandedScenes] = useState<Set<string>>(new Set());
+    const [viewMode, setViewMode] = useState<StoryViewMode>("split");
 
     // Detect scene boundaries in the text
     const sceneBoundaries = useMemo(() => {
@@ -64,96 +68,122 @@ export function StoryEditor({
         });
     };
 
+    const scriptPreview = storyEditor.scriptPreview;
+    const beats = scriptPreview?.beats || [];
+
     return (
         <div className={cn(
             "flex-1 flex flex-col h-full transition-all duration-300 ease-in-out relative z-0 min-w-0",
             "story-editor-container",
-            storyEditor.isFullscreen && "fixed inset-0 z-50"
+            storyEditor.isFullscreen && "fixed inset-0 z-50 bg-background"
         )}>
-            {/* Removed redundant StoryWorkshopHeader */}
             <StoryEditorToolbar
                 storyEditor={storyEditor}
                 hasParsed={hasParsed}
                 seriesId={seriesId}
                 characterCount={characterCount}
                 sceneCount={sceneCount}
+                viewMode={viewMode}
+                setViewMode={setViewMode}
             />
 
-            {/* Editor Canvas */}
-            <div className={cn(
-                "flex-1 relative overflow-y-auto custom-scrollbar",
-                storyEditor.isFullscreen ? "h-full" : "h-full"
-            )}>
-                <div className={cn(
-                    "max-w-[70ch] mx-auto px-12 py-8 relative",
-                    storyEditor.isPreviewMode && "animate-in fade-in duration-200",
-                    storyEditor.isFullscreen ? "min-h-full" : "min-h-full"
-                )}>
-                    {!storyEditor.isPreviewMode ? (
-                        <>
-                            {/* Scene Markers Overlay - Before text editing mode */}
-                            {hasParsed && sceneBoundaries.length > 0 && (
-                                <div className="absolute inset-0 pointer-events-none z-10">
-                                    <div className="relative">
-                                        {sceneBoundaries.map((boundary) => {
-                                            const scene = scenes.find(s => s.id === boundary.sceneId);
-                                            if (!scene) return null;
+            <div className="flex-1 flex overflow-hidden">
+                {/* Left Panel: Script Beats (Board or Split Left) */}
+                {(viewMode === "board" || viewMode === "split") && (
+                    <div className={cn(
+                        "flex flex-col border-r bg-muted/5",
+                        viewMode === "split" ? "w-2/5 min-w-[300px] max-w-[500px]" : "w-full"
+                    )}>
+                        <div className="h-8 px-3 flex items-center justify-between border-b bg-muted/10">
+                            <span className="text-xs font-medium text-muted-foreground">
+                                节拍 {beats.length > 0 && <span className="text-foreground/60">({beats.length})</span>}
+                            </span>
+                        </div>
+                        <ScriptBeatBoard
+                            beats={beats}
+                            className="flex-1"
+                        />
+                    </div>
+                )}
 
-                                            return (
-                                                <div
-                                                    key={boundary.sceneId}
-                                                    className="pointer-events-auto"
-                                                    style={{
-                                                        position: 'absolute',
-                                                        top: `${getLineOffset(boundary.line, 24)}px`,
-                                                        left: 0,
-                                                        right: 0,
-                                                        marginBottom: '8px',
-                                                    }}
-                                                >
-                                                    <InlineSceneMarker
-                                                        scene={scene as any}
-                                                        isExpanded={expandedScenes.has(boundary.sceneId)}
-                                                        onToggleExpand={() => toggleSceneExpansion(boundary.sceneId)}
-                                                    />
-                                                </div>
-                                            );
-                                        })}
-                                    </div>
-                                </div>
+                {/* Right Panel: Text Editor (Text or Split Right) */}
+                {(viewMode === "text" || viewMode === "split") && (
+                    <div className={cn(
+                        "flex-1 relative overflow-y-auto custom-scrollbar",
+                        storyEditor.isFullscreen ? "h-full" : "h-full"
+                    )}>
+                        <div className={cn(
+                            "max-w-[70ch] mx-auto px-12 py-8 relative",
+                            storyEditor.isPreviewMode && "animate-in fade-in duration-200",
+                            storyEditor.isFullscreen ? "min-h-full" : "min-h-full"
+                        )}>
+                            {!storyEditor.isPreviewMode ? (
+                                <>
+                                    {/* Scene Markers Overlay - Before text editing mode */}
+                                    {hasParsed && sceneBoundaries.length > 0 && (
+                                        <div className="absolute inset-0 pointer-events-none z-10">
+                                            <div className="relative">
+                                                {sceneBoundaries.map((boundary) => {
+                                                    const scene = scenes.find(s => s.id === boundary.sceneId);
+                                                    if (!scene) return null;
+
+                                                    return (
+                                                        <div
+                                                            key={boundary.sceneId}
+                                                            className="pointer-events-auto"
+                                                            style={{
+                                                                position: 'absolute',
+                                                                top: `${getLineOffset(boundary.line, 24)}px`,
+                                                                left: 0,
+                                                                right: 0,
+                                                                marginBottom: '8px',
+                                                            }}
+                                                        >
+                                                            <InlineSceneMarker
+                                                                scene={scene as any}
+                                                                isExpanded={expandedScenes.has(boundary.sceneId)}
+                                                                onToggleExpand={() => toggleSceneExpansion(boundary.sceneId)}
+                                                            />
+                                                        </div>
+                                                    );
+                                                })}
+                                            </div>
+                                        </div>
+                                    )}
+
+                                    <Textarea
+                                        ref={(ref) => {
+                                            // Auto-resize logic
+                                            if (ref && !storyEditor.isFullscreen) {
+                                                ref.style.height = 'auto';
+                                                ref.style.height = `${Math.max(window.innerHeight - 300, ref.scrollHeight)}px`;
+                                            }
+                                        }}
+                                        value={storyEditor.storyText}
+                                        onChange={(e) => {
+                                            storyEditor.setStoryText(e.target.value);
+                                            // Trigger resize
+                                            e.target.style.height = 'auto';
+                                            e.target.style.height = `${Math.max(window.innerHeight - 300, e.target.scrollHeight)}px`;
+                                        }}
+                                        placeholder={STORY_EDITOR_PLACEHOLDER}
+                                        className={cn(
+                                            "w-full resize-none border-0 focus-visible:ring-0 p-0",
+                                            "bg-transparent placeholder:text-muted-foreground/40",
+                                            "story-editor-text relative z-0",
+                                            storyEditor.isFullscreen ? "h-full min-h-[calc(100vh-12rem)]" : "overflow-hidden"
+                                        )}
+                                        style={!storyEditor.isFullscreen ? { minHeight: '600px' } : undefined}
+                                        disabled={storyEditor.isParsing}
+                                        spellCheck={false}
+                                    />
+                                </>
+                            ) : (
+                                <StoryPreview storyText={storyEditor.storyText} />
                             )}
-
-                            <Textarea
-                                ref={(ref) => {
-                                    // Auto-resize logic
-                                    if (ref && !storyEditor.isFullscreen) {
-                                        ref.style.height = 'auto';
-                                        ref.style.height = `${Math.max(window.innerHeight - 300, ref.scrollHeight)}px`;
-                                    }
-                                }}
-                                value={storyEditor.storyText}
-                                onChange={(e) => {
-                                    storyEditor.setStoryText(e.target.value);
-                                    // Trigger resize
-                                    e.target.style.height = 'auto';
-                                    e.target.style.height = `${Math.max(window.innerHeight - 300, e.target.scrollHeight)}px`;
-                                }}
-                                placeholder={STORY_EDITOR_PLACEHOLDER}
-                                className={cn(
-                                    "w-full resize-none border-0 focus-visible:ring-0 p-0",
-                                    "bg-transparent placeholder:text-muted-foreground/40",
-                                    "story-editor-text relative z-0",
-                                    storyEditor.isFullscreen ? "h-full min-h-[calc(100vh-12rem)]" : "overflow-hidden"
-                                )}
-                                style={!storyEditor.isFullscreen ? { minHeight: '600px' } : undefined}
-                                disabled={storyEditor.isParsing}
-                                spellCheck={false}
-                            />
-                        </>
-                    ) : (
-                        <StoryPreview storyText={storyEditor.storyText} />
-                    )}
-                </div>
+                        </div>
+                    </div>
+                )}
             </div>
 
             <SmartAssistant
@@ -173,4 +203,3 @@ export function StoryEditor({
         </div>
     );
 }
-

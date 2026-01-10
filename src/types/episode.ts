@@ -2,6 +2,7 @@ import { EpisodeStatus, PanelStatus } from "@prisma/client";
 import type { RepresentationType } from "@/lib/style/profiles";
 import type { AudioDirectorPlan } from "@/types/audioDirectorPlan";
 import type { PanelKeyframe } from "@/types/keyframes";
+import type { ScriptBeat, ScriptDetailLevel } from "@/types/script";
 
 // BGM Track Specification
 export interface BgmTrackSpec {
@@ -125,6 +126,9 @@ export interface Story {
     episodeId: string;
     rawText: string;
     scenes?: Scene[];
+    scriptText?: string | null;
+    scriptBeats?: ScriptBeat[] | null;
+    scriptDetailLevel?: ScriptDetailLevel | null;
 }
 
 export interface Scene {

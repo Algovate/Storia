@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, use } from "react";
+import { useState, useEffect, use, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useToast, LoadingSpinner, CollapsedSidebarToggle, Button } from "@/components/ui";
@@ -19,6 +19,7 @@ import { useScenes } from "@/hooks/useScenes";
 import { useEpisode } from "@/hooks/useEpisode";
 import { useParseResultSync } from "@/hooks/useParseResultSync";
 import { useCollapsibleSidebars } from "@/hooks/useCollapsibleSidebars";
+import type { ScriptDetailLevel, ScriptResult } from "@/types/script";
 
 interface StoryPageProps {
     params: Promise<{ id: string }>;
@@ -80,9 +81,19 @@ export default function StoryPage({ params }: StoryPageProps) {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [episode]);
 
+    const initialScript = useMemo(() => {
+        if (!episode?.story) return null;
+        return {
+            scriptText: episode.story.scriptText || "",
+            beats: episode.story.scriptBeats || [],
+            detailLevel: (episode.story.scriptDetailLevel as ScriptDetailLevel) || "medium",
+        };
+    }, [episode?.story]);
+
     const storyEditor = useStoryEditor({
         episodeId: episodeId,
         initialText: episode?.story?.rawText || "",
+        initialScript,
         onParseSuccess: (data) => {
             setParseResult({
                 characters: data.characters,

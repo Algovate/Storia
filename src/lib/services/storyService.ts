@@ -4,6 +4,7 @@ import { transformCharacters, voiceIdToVoiceConfig } from "@/lib/characters/util
 import { recommendVoicesBatch, VoiceRecommendParams } from "@/lib/voice/recommender";
 import { ParsedStoryData, ParsedCharacter, ParsedScene, EvidenceRef } from "@/lib/types/story";
 import { SeriesService } from "@/lib/services/seriesService";
+import type { ScriptResult } from "@/types/script";
 
 export class StoryService {
     /**
@@ -13,7 +14,8 @@ export class StoryService {
         episodeId: string,
         rawText: string,
         parsedData: ParsedStoryData,
-        narrationPreference: "auto" | "low" | "none" = "auto"
+        narrationPreference: "auto" | "low" | "none" = "auto",
+        script?: ScriptResult
     ) {
         const episode = await prisma.episode.findUnique({
             where: { id: episodeId },
@@ -33,8 +35,15 @@ export class StoryService {
             await tx.panel.deleteMany({ where: { episodeId } });
 
             // 2. Create story
+            const storyData: Parameters<typeof tx.story.create>[0]["data"] = {
+                episodeId,
+                rawText,
+                scriptText: script?.scriptText || null,
+                scriptBeats: script?.beats ? JSON.stringify(script.beats) : null,
+                scriptDetailLevel: script?.detailLevel || null,
+            };
             const story = await tx.story.create({
-                data: { episodeId, rawText },
+                data: storyData,
             });
 
             // 3. Create characters
