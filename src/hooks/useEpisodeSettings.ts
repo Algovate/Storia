@@ -19,7 +19,6 @@ export interface SettingsFormState {
     imageGenModel: string;
     imageEditModel: string;
     skipConsistencyCheck: boolean;
-    autoExpandAction: boolean;
     audioDirectorAutoGenerateBgm: boolean;
     transitionDuration: number;
     sandiaoMode: boolean;
@@ -39,7 +38,6 @@ const defaultFormState: SettingsFormState = {
     imageGenModel: "gemini",
     imageEditModel: "doubao-seededit-3-0-i2i",
     skipConsistencyCheck: true,
-    autoExpandAction: true,
     audioDirectorAutoGenerateBgm: true,
     transitionDuration: 0.35,
     sandiaoMode: false,
@@ -106,7 +104,6 @@ export function useEpisodeSettings(episodeId: string) {
                 imageGenModel: data.imageGenModel || "gemini",
                 imageEditModel: data.imageEditModel || "doubao-seededit-3-0-i2i",
                 skipConsistencyCheck: data.skipConsistencyCheck ?? true,
-                autoExpandAction: data.autoExpandAction ?? true,
                 audioDirectorAutoGenerateBgm: data.audioDirectorAutoGenerateBgm ?? true,
                 sandiaoMode: data.sandiaoMode ?? false,
             };
@@ -190,7 +187,6 @@ export function useEpisodeSettings(episodeId: string) {
                     imageGenModel: updatedEpisode.imageGenModel || "gemini",
                     imageEditModel: updatedEpisode.imageEditModel || "doubao-seededit-3-0-i2i",
                     skipConsistencyCheck: updatedEpisode.skipConsistencyCheck ?? true,
-                    autoExpandAction: updatedEpisode.autoExpandAction ?? true,
                     audioDirectorAutoGenerateBgm: updatedEpisode.audioDirectorAutoGenerateBgm ?? true,
                     sandiaoMode: updatedEpisode.sandiaoMode ?? false,
                 };
@@ -269,7 +265,6 @@ export function useEpisodeSettings(episodeId: string) {
                         transitionDuration: formState.transitionDuration,
                     },
                     skipConsistencyCheck: formState.skipConsistencyCheck,
-                    autoExpandAction: formState.autoExpandAction,
                     audioDirectorAutoGenerateBgm: formState.audioDirectorAutoGenerateBgm,
                 }),
             });

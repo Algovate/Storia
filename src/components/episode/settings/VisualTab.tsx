@@ -123,14 +123,6 @@ export function VisualTab({ formState, seriesLocks, updateField }: VisualTabProp
                     onCheckedChange={() => { }}
                     disabled
                 />
-
-                <SwitchRow
-                    icon={Wand2}
-                    label="自动细节增强"
-                    description="生成分镜图前，自动扩写过短的动作描述"
-                    checked={formState.autoExpandAction}
-                    onCheckedChange={(checked) => updateField("autoExpandAction", checked)}
-                />
             </div>
         </div>
     );

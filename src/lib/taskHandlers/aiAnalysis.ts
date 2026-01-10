@@ -230,6 +230,10 @@ export async function handleAIAnalysisTask(task: AsyncTask) {
         );
 
         // Run Analysis with episode's target duration context
+        // Use enrich_panel.enabled from config instead of deprecated autoExpandAction
+        const analysisConfig = getAnalysisConfig().ai_analysis;
+        const enableEnrichment = analysisConfig.enrich_panel?.enabled ?? true;
+        
         const newConfigs = await performBatchAnalysis(
             panelsData,
             scope,
@@ -237,7 +241,7 @@ export async function handleAIAnalysisTask(task: AsyncTask) {
             targetDuration,
             durationBudgetByPanelId,
             episode.videoModel,
-            episode.autoExpandAction ?? true
+            enableEnrichment
         );
 
         // Update Metadata

@@ -10,7 +10,6 @@ export const EPISODE_DEFAULTS = {
     videoModel: DEFAULT_VIDEO_MODEL,
     targetDuration: 90, // 1.5 minutes
     videoGenerationConfig: { enableModelAudio: true, transitionDuration: 0.35 },
-    autoExpandAction: true,
 } as const;
 
 /**
@@ -31,7 +30,6 @@ export const createEpisodeSchema = z.object({
         "models/gemini-3-pro-image-preview"
     ]).optional().default(EPISODE_DEFAULTS.imageGenModel),
     targetDuration: z.number().min(30).max(600).optional().default(EPISODE_DEFAULTS.targetDuration),
-    autoExpandAction: z.boolean().optional().default(EPISODE_DEFAULTS.autoExpandAction),
     sandiaoMode: z.boolean().optional().default(false),
 });
 
@@ -59,7 +57,6 @@ export const updateEpisodeSchema = z.object({
     narrationPreference: z.enum(["auto", "low", "none"]).optional(),
     globalNegativePrompt: z.string().optional(),
     skipConsistencyCheck: z.boolean().optional(),
-    autoExpandAction: z.boolean().optional(),
     sandiaoMode: z.boolean().optional(),
     enableModelAudio: z.boolean().optional(),
     transitionDuration: z.number().min(0).max(2).optional(),

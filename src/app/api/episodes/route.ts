@@ -116,7 +116,7 @@ export async function POST(request: NextRequest) {
                 imageGenModel: data.imageGenModel ?? seriesDefaults.imageGenModel ?? EPISODE_DEFAULTS.imageGenModel,
                 highFidelityMode: seriesDefaults.highFidelityMode ?? false,
                 targetDuration: data.targetDuration,
-                autoExpandAction: data.autoExpandAction ?? EPISODE_DEFAULTS.autoExpandAction,
+                // autoExpandAction is deprecated - removed
                 videoModel: seriesDefaults.videoModel ?? EPISODE_DEFAULTS.videoModel,
                 sandiaoMode: data.sandiaoMode ?? seriesDefaults.sandiaoMode ?? false,
                 videoGenerationConfig: JSON.stringify(EPISODE_DEFAULTS.videoGenerationConfig),

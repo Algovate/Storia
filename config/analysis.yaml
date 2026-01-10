@@ -30,7 +30,7 @@ ai_analysis:
       low: 20    # low detailLevel 时，action >= 20 字符才扩展
       medium: 12 # medium detailLevel 时，>= 12 字符才扩展
       high: 8    # high detailLevel 时，>= 8 字符就扩展
-  
+
   # ----------------------------------------------------------------------------
   # Beat 质量控制
   # ----------------------------------------------------------------------------
@@ -39,12 +39,12 @@ ai_analysis:
     min_summary_length: 40
     require_camera_hint: false  # medium/high 时建议为 true
     require_reference: false    # 建议为 true，但允许缺失
-  
+
   # ----------------------------------------------------------------------------
   # Action 扩展策略
   # ----------------------------------------------------------------------------
   action_expansion:
-    auto_expand: false          # 自动扩展低质量 action（默认不激活，仅在故事解析时使用）
+    auto_expand: true          # 自动扩展低质量 action（默认不激活，仅在故事解析时使用）
     quality_threshold: 0.7      # 低于此分数自动扩展
     fallback_to_template: true  # AI 失败时使用模板降级
 
