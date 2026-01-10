@@ -1,123 +1,120 @@
 "use client";
 
-import { useState } from "react";
-import { Badge } from "@/components/ui";
-import { Video, User, Lightbulb, ChevronDown, ChevronUp } from "lucide-react";
 import { cn } from "@/lib/utils";
-import type { ScriptBeat } from "@/types/script";
+import type { ScriptBeat, QualityScore } from "@/types/script";
+import { Circle } from "lucide-react";
 
 interface ScriptBeatCardProps {
     beat: ScriptBeat;
     index: number;
+    isSelected?: boolean;
+    qualityScore?: QualityScore;
 }
 
-export function ScriptBeatCard({ beat, index }: ScriptBeatCardProps) {
-    const [isExpanded, setIsExpanded] = useState(false);
+function QualityIndicator({ score, label }: { score: number; label: string }) {
+    const percentage = Math.round(score * 100);
+    const color =
+        percentage >= 85 ? "text-green-400" :
+            percentage >= 70 ? "text-yellow-400" :
+                "text-red-400";
 
-    const hasDetails = beat.cameraHint || beat.dialogue || beat.note;
+    return (
+        <div className="flex items-center gap-1.5">
+            <div className="relative w-8 h-8">
+                <svg className="transform -rotate-90 w-8 h-8">
+                    <circle
+                        cx="16"
+                        cy="16"
+                        r="14"
+                        stroke="currentColor"
+                        strokeWidth="3"
+                        fill="none"
+                        className="text-muted/20"
+                    />
+                    <circle
+                        cx="16"
+                        cy="16"
+                        r="14"
+                        stroke="currentColor"
+                        strokeWidth="3"
+                        fill="none"
+                        strokeDasharray={`${2 * Math.PI * 14}`}
+                        strokeDashoffset={`${2 * Math.PI * 14 * (1 - score)}`}
+                        className={cn("transition-all duration-500", color)}
+                        strokeLinecap="round"
+                    />
+                </svg>
+                <div className="absolute inset-0 flex items-center justify-center text-[10px] font-bold">
+                    {percentage}%
+                </div>
+            </div>
+            <span className="text-[10px] text-muted-foreground">{label}</span>
+        </div>
+    );
+}
 
+export function ScriptBeatCard({ beat, index, isSelected, qualityScore }: ScriptBeatCardProps) {
     return (
         <div
             className={cn(
-                "group border rounded-lg bg-card transition-all duration-200",
-                "hover:border-primary/30 hover:shadow-sm",
-                isExpanded && "border-primary/20 shadow-sm"
+                "p-3 rounded-lg transition-all duration-200",
+                "bg-gradient-to-br from-purple-500/10 to-purple-600/5",
+                "border hover:shadow-lg",
+                isSelected
+                    ? "border-purple-500/50 ring-2 ring-purple-500/20 shadow-lg shadow-purple-500/10"
+                    : "border-purple-500/20 hover:border-purple-500/40",
+                "hover:-translate-y-0.5"
             )}
         >
-            {/* Compact Header Row */}
-            <div
-                className="flex items-center gap-3 px-3 py-2 cursor-pointer"
-                onClick={() => hasDetails && setIsExpanded(!isExpanded)}
-            >
-                {/* Index Badge */}
-                <span className="flex-shrink-0 h-5 w-5 rounded-full bg-primary/10 text-primary text-[10px] font-semibold flex items-center justify-center">
+            <div className="flex items-start gap-2">
+                <div
+                    className={cn(
+                        "flex items-center justify-center w-6 h-6 rounded-full text-xs font-bold flex-shrink-0",
+                        isSelected
+                            ? "bg-purple-500 text-white"
+                            : "bg-purple-500/20 text-purple-400"
+                    )}
+                >
                     {index + 1}
-                </span>
-
-                {/* Title */}
-                <span className="font-medium text-sm truncate flex-1 min-w-0">
-                    {beat.title || "未命名节拍"}
-                </span>
-
-                {/* Summary - truncated */}
-                <span className="text-xs text-muted-foreground truncate max-w-[200px] hidden sm:block">
-                    {beat.summary}
-                </span>
-
-                {/* Emotion Badge */}
-                {beat.emotion && (
-                    <Badge variant="outline" className="text-[10px] h-5 px-1.5 flex-shrink-0">
-                        {beat.emotion}
-                    </Badge>
-                )}
-
-                {/* Detail Indicators */}
-                <div className="flex items-center gap-1 flex-shrink-0">
-                    {beat.cameraHint && (
-                        <span title="镜头提示">
-                            <Video className="h-3 w-3 text-muted-foreground/60" />
-                        </span>
-                    )}
-                    {beat.dialogue && (
-                        <span title="对话">
-                            <User className="h-3 w-3 text-muted-foreground/60" />
-                        </span>
-                    )}
-                    {beat.note && (
-                        <span title="备注">
-                            <Lightbulb className="h-3 w-3 text-amber-500/60" />
-                        </span>
-                    )}
                 </div>
-
-                {/* Expand Toggle */}
-                {hasDetails && (
-                    <button
-                        className="p-0.5 rounded hover:bg-muted/50 transition-colors"
-                        onClick={(e) => {
-                            e.stopPropagation();
-                            setIsExpanded(!isExpanded);
-                        }}
-                    >
-                        {isExpanded ? (
-                            <ChevronUp className="h-3.5 w-3.5 text-muted-foreground" />
-                        ) : (
-                            <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
-                        )}
-                    </button>
-                )}
-            </div>
-
-            {/* Expanded Details */}
-            {isExpanded && hasDetails && (
-                <div className="px-3 pb-3 pt-1 border-t border-border/50 space-y-2 animate-in fade-in duration-200">
-                    {/* Full Summary */}
-                    <p className="text-xs text-muted-foreground pl-8">
+                <div className="flex-1 min-w-0 space-y-2">
+                    <div className="font-medium text-sm text-purple-300 leading-tight">
+                        {beat.title}
+                    </div>
+                    <div className="text-xs text-muted-foreground leading-relaxed line-clamp-3">
                         {beat.summary}
-                    </p>
-
-                    {beat.cameraHint && (
-                        <div className="flex items-start gap-2 pl-8 text-xs text-muted-foreground">
-                            <Video className="h-3 w-3 mt-0.5 flex-shrink-0" />
-                            <span>{beat.cameraHint}</span>
-                        </div>
-                    )}
+                    </div>
 
                     {beat.dialogue && (
-                        <div className="flex items-start gap-2 pl-8 text-xs text-muted-foreground">
-                            <User className="h-3 w-3 mt-0.5 flex-shrink-0" />
-                            <span className="italic">&ldquo;{beat.dialogue}&rdquo;</span>
+                        <div className="text-xs text-blue-300/80 italic border-l-2 border-blue-500/30 pl-2 py-1">
+                            {beat.dialogue}
                         </div>
                     )}
 
-                    {beat.note && (
-                        <div className="flex items-start gap-2 pl-8 text-xs text-amber-600/80">
-                            <Lightbulb className="h-3 w-3 mt-0.5 flex-shrink-0" />
-                            <span>{beat.note}</span>
+                    <div className="flex flex-wrap gap-2">
+                        {beat.emotion && (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-orange-500/10 text-orange-300 text-[10px]">
+                                <Circle className="w-2 h-2 fill-current" />
+                                {beat.emotion}
+                            </span>
+                        )}
+                        {beat.cameraHint && (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-cyan-500/10 text-cyan-300 text-[10px]">
+                                📷 {beat.cameraHint}
+                            </span>
+                        )}
+                    </div>
+
+                    {/* Quality Score Indicators */}
+                    {qualityScore && (
+                        <div className="flex gap-3 pt-2 border-t border-purple-500/10">
+                            <QualityIndicator score={qualityScore.completeness} label="完整" />
+                            <QualityIndicator score={qualityScore.coherence} label="连贯" />
+                            <QualityIndicator score={qualityScore.visualClarity} label="视觉" />
                         </div>
                     )}
                 </div>
-            )}
+            </div>
         </div>
     );
 }

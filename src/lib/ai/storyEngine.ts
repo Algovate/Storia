@@ -9,6 +9,35 @@ import { parseJsonFromText } from "./jsonUtils";
 import { getRepresentationTypeLabel, type RepresentationType } from "@/lib/style/profiles";
 import type { ScriptBeat, ScriptDetailLevel } from "@/types/script";
 
+const MAX_SCRIPT_PROMPT_LENGTH = 1600;
+const MAX_BEATS_IN_PROMPT = 6;
+
+function buildScriptTextForPrompt(scriptText: string) {
+  if (scriptText.length <= MAX_SCRIPT_PROMPT_LENGTH) {
+    return scriptText;
+  }
+  return `${scriptText.slice(0, MAX_SCRIPT_PROMPT_LENGTH)}...（以下略）`;
+}
+
+function buildScriptBeatSummary(beats: ScriptBeat[]) {
+  if (!beats.length) {
+    return "";
+  }
+  const limitedBeats = beats.slice(0, MAX_BEATS_IN_PROMPT);
+  const beatLines = limitedBeats
+    .map((beat) => {
+      const title = beat.title || beat.summary || beat.id;
+      const summary = beat.summary || title;
+      const reference = beat.reference ? `；引用：${beat.reference}` : "";
+      return `- ${beat.id}: ${title}（${summary}）${reference}`;
+    })
+    .join("\n");
+  if (beats.length > MAX_BEATS_IN_PROMPT) {
+    return `${beatLines}\n- ...共 ${beats.length} 个 beats，仅列出前 ${MAX_BEATS_IN_PROMPT} 条，用于 prompt 参考`;
+  }
+  return beatLines;
+}
+
 type NarrationPreference = "auto" | "low" | "none";
 
 function buildNarrationInstruction(preference: NarrationPreference): string {
@@ -80,23 +109,19 @@ export async function parseStory(
     ? getRepresentationTypeLabel(options.representationType)
     : "通用";
   const seriesContext = options?.seriesContext;
-  const scriptText = options?.scriptText?.trim();
+  const rawScriptText = options?.scriptText?.trim();
   const scriptBeats = options?.scriptBeats;
   const scriptDetailLevel = options?.scriptDetailLevel;
   const scriptLevelLine = scriptDetailLevel ? `剧本细节等级：${scriptDetailLevel}` : "";
   let scriptReferenceSection = "";
-  if (scriptText || (scriptBeats && scriptBeats.length > 0)) {
-    if (scriptText) {
-      scriptReferenceSection += `附带剧本内容：\n${scriptText}\n`;
+  const scriptTextPreview = rawScriptText ? buildScriptTextForPrompt(rawScriptText) : "";
+  const beatSummary = scriptBeats && scriptBeats.length > 0 ? buildScriptBeatSummary(scriptBeats) : "";
+  if (scriptTextPreview || beatSummary) {
+    if (scriptTextPreview) {
+      scriptReferenceSection += `附带剧本内容：\n${scriptTextPreview}\n`;
     }
-    if (scriptBeats && scriptBeats.length > 0) {
-      const beatLines = scriptBeats.map((beat) => {
-        const title = beat.title || beat.summary || beat.id;
-        const summary = beat.summary || title;
-        const reference = beat.reference ? `；引用：${beat.reference}` : "";
-        return `- ${beat.id}: ${title}（${summary}）${reference}`;
-      }).join("\n");
-      scriptReferenceSection += `剧本 beats（可用于 evidenceRefs）：\n${beatLines}\n`;
+    if (beatSummary) {
+      scriptReferenceSection += `剧本 beats（可用于 evidenceRefs）：\n${beatSummary}\n`;
     }
   }
   if (scriptReferenceSection) {

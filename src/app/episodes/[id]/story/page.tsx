@@ -42,7 +42,7 @@ export default function StoryPage({ params }: StoryPageProps) {
         setIsLeftOpen: setIsCharacterSidebarOpen,
         isRightOpen: isSceneSidebarOpen,
         setIsRightOpen: setIsSceneSidebarOpen,
-    } = useCollapsibleSidebars({ episodeId: episodeId });
+    } = useCollapsibleSidebars({ episodeId: episodeId, defaultRightOpen: false });
 
     // New assets from parsing (for promotion to series)
     interface NewAsset { id: string; name: string; description?: string | null; }
@@ -217,6 +217,7 @@ export default function StoryPage({ params }: StoryPageProps) {
                     characterCount={characters.characters.length}
                     sceneCount={scenes.scenes.length}
                     scenes={scenes.scenes}
+                    showScenePreview={!isSceneSidebarOpen}
                 />
 
                 {isSceneSidebarOpen ? (

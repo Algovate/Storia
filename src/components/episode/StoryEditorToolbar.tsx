@@ -36,8 +36,8 @@ interface StoryEditorToolbarProps {
     hasParsed: boolean;
     characterCount: number;
     sceneCount: number;
-    viewMode: "text" | "board" | "split";
-    setViewMode: (mode: "text" | "board" | "split") => void;
+    viewMode: "text" | "board" | "split" | "enhanced";
+    setViewMode: (mode: "text" | "board" | "split" | "enhanced") => void;
 }
 
 const DETAIL_LEVEL_OPTIONS = [
@@ -143,6 +143,18 @@ export function StoryEditorToolbar({
                         title="节拍板视图"
                     >
                         节拍
+                    </button>
+                    <button
+                        onClick={() => setViewMode("enhanced")}
+                        className={cn(
+                            "px-3 py-1.5 rounded-md text-xs font-medium transition-all",
+                            viewMode === "enhanced"
+                                ? "bg-background shadow-sm text-foreground"
+                                : "text-muted-foreground hover:text-foreground"
+                        )}
+                        title="增强三栏视图"
+                    >
+                        增强
                     </button>
                 </div>
 

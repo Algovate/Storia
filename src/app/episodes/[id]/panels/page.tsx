@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback, use } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { Button, useToast } from "@/components/ui";
 
 import {
@@ -321,6 +322,38 @@ export default function PanelsPage({ params }: PanelsPageProps) {
         }
         fetchEpisode();
     }, [episodeId, initializeConfigs]);
+
+    // Get URL search params for scene highlighting
+    const searchParams = useSearchParams();
+    const highlightSceneId = searchParams.get('highlightScene');
+
+    // Handle scene highlighting from URL parameter
+    useEffect(() => {
+        if (!highlightSceneId || panels.length === 0) return;
+
+        // Find panels for the highlighted scene
+        const scenePanels = panels.filter(p => p.sceneId === highlightSceneId);
+        if (scenePanels.length === 0) return;
+
+        // Select the first panel of the scene
+        const firstPanelIndex = panels.indexOf(scenePanels[0]);
+        if (firstPanelIndex >= 0) {
+            setSelectedPanelIndex(firstPanelIndex);
+
+            // Scroll the panel into view in the timeline
+            setTimeout(() => {
+                const panelElement = document.querySelector(`[data-panel-id="${scenePanels[0].id}"]`);
+                if (panelElement) {
+                    panelElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    // Add a brief highlight animation
+                    panelElement.classList.add('animate-pulse');
+                    setTimeout(() => panelElement.classList.remove('animate-pulse'), 2000);
+                }
+            }, 100);
+
+            toastRef.current.success(`已定位到场景的分镜 (共 ${scenePanels.length} 个)`);
+        }
+    }, [highlightSceneId, panels]);
 
     const panelsRef = useRef(panels);
     useEffect(() => {

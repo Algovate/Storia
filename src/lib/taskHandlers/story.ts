@@ -237,6 +237,7 @@ export async function handleStoryParsingTask(task: AsyncTask) {
             scriptResult = await generateScript(rawText, {
                 detailLevel: requestedDetailLevel,
                 representationType: episode.representationType,
+                enhanced: true, // Request enhanced beats with quality scores
             });
         } catch (error) {
             console.warn(`[StoryTask] Script generation failed, falling back to raw story:`, error);
