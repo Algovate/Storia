@@ -9,6 +9,7 @@ export const EPISODE_DEFAULTS = {
     imageGenModel: DEFAULT_IMAGE_MODEL,
     videoModel: DEFAULT_VIDEO_MODEL,
     targetDuration: 90, // 1.5 minutes
+    aspectRatio: "16:9",
     videoGenerationConfig: { enableModelAudio: true, transitionDuration: 0.35 },
 } as const;
 
@@ -30,6 +31,7 @@ export const createEpisodeSchema = z.object({
         "models/gemini-3-pro-image-preview"
     ]).optional().default(EPISODE_DEFAULTS.imageGenModel),
     targetDuration: z.number().min(30).max(600).optional().default(EPISODE_DEFAULTS.targetDuration),
+    aspectRatio: z.string().optional().default(EPISODE_DEFAULTS.aspectRatio),
     sandiaoMode: z.boolean().optional().default(false),
 });
 

@@ -9,6 +9,9 @@ interface ActiveTaskListProps {
 }
 
 export function ActiveTaskList({ tasks, onTaskClick }: ActiveTaskListProps) {
+    // Debug: Log active tasks to console to investigate empty list issue
+    console.log("[ActiveTaskList] Rendering with tasks:", tasks.length, tasks);
+
     const { success, error } = useToast();
 
     const handleCancel = async (taskId: string) => {

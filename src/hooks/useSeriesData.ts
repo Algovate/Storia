@@ -33,6 +33,10 @@ const DEFAULT_FORM_STATE: SeriesFormState = {
     lockVideoModel: false,
     lockImageResolution: false,
     lockHighFidelityMode: false,
+    targetDuration: 180,
+    lockTargetDuration: false,
+    aspectRatio: "16:9",
+    lockAspectRatio: false,
 };
 
 export function useSeriesData({ seriesId }: UseSeriesDataOptions) {
@@ -101,6 +105,10 @@ export function useSeriesData({ seriesId }: UseSeriesDataOptions) {
                 lockVideoModel: !!locks.videoModel,
                 lockImageResolution: !!locks.imageResolution,
                 lockHighFidelityMode: locks.highFidelityMode !== undefined,
+                targetDuration: data.targetDuration || 180,
+                lockTargetDuration: locks.targetDuration !== undefined,
+                aspectRatio: data.aspectRatio || "16:9",
+                lockAspectRatio: locks.aspectRatio !== undefined,
             });
         } catch (error) {
             console.error("Failed to fetch series:", error);
@@ -132,8 +140,10 @@ export function useSeriesData({ seriesId }: UseSeriesDataOptions) {
             if (stateToSave.lockImageGenModel) productionLocks.imageGenModel = stateToSave.imageGenModel;
             if (stateToSave.lockImageEditModel) productionLocks.imageEditModel = stateToSave.imageEditModel;
             if (stateToSave.lockVideoModel) productionLocks.videoModel = stateToSave.videoModel;
-            if (stateToSave.lockImageResolution) productionLocks.imageResolution = stateToSave.imageResolution;
-            if (stateToSave.lockHighFidelityMode) productionLocks.highFidelityMode = stateToSave.highFidelityMode;
+            if (stateToSave.lockImageResolution) productionLocks.imageResolution = true;
+            if (stateToSave.lockHighFidelityMode) productionLocks.highFidelityMode = true;
+            if (stateToSave.lockTargetDuration) productionLocks.targetDuration = true;
+            if (stateToSave.lockAspectRatio) productionLocks.aspectRatio = true;
 
             // Build color palette object
             let colorPalette = null;
@@ -164,6 +174,8 @@ export function useSeriesData({ seriesId }: UseSeriesDataOptions) {
                     imageResolution: stateToSave.imageResolution,
                     highFidelityMode: stateToSave.highFidelityMode,
                     productionLocks: Object.keys(productionLocks).length > 0 ? productionLocks : null,
+                    targetDuration: stateToSave.targetDuration,
+                    aspectRatio: stateToSave.aspectRatio,
                 }),
             });
 

@@ -110,6 +110,8 @@ model Series {
   productionLocks      String?            // JSON: locked models/resolution/thresholds
   qaChecks             String?            // JSON: must-check items and thresholds
   imageResolution      String?            // Preferred resolution for the series (e.g. "1K" | "2K" | "4K")
+  targetDuration       Int?               @default(180) // Default target duration for episodes in seconds
+  aspectRatio          String             @default("16:9") // Default aspect ratio for episodes
   imageGenModel        String?            // Preferred image generation model (e.g. "gemini" | "doubao")
   imageEditModel       String?            // Preferred image edit model for guided improvements (i2i)
   highFidelityMode     Boolean            @default(false) // Enable high-fidelity multi-character consistency

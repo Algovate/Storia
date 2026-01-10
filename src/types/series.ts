@@ -23,4 +23,8 @@ export interface SeriesFormState {
     lockVideoModel: boolean;
     lockImageResolution: boolean;
     lockHighFidelityMode: boolean;
+    targetDuration: number;
+    lockTargetDuration: boolean;
+    aspectRatio: string;
+    lockAspectRatio: boolean;
 }

@@ -475,6 +475,11 @@ async function applyAudioDirectorPlanForEpisode(
     await prisma.$transaction(updateOps);
 
     const apiKey = process.env.SUNO_API_KEY;
+    /* 
+    // AUTO-GENERATION DISABLED: 
+    // User feedback indicates this is premature. Users want to review the plan before generating assets.
+    // The BGM generation can be triggered manually from the SmartVideoConfigDialog.
+    
     if (apiKey && audioDirectorPlan.segments.length > 0 && episode.audioDirectorAutoGenerateBgm !== false) {
         const segmentPanelIds = Array.from(new Set(audioDirectorPlan.segments.map(segment => segment.startPanelId)));
         await generateBatchFromEpisode(episodeId, apiKey, {
@@ -483,6 +488,7 @@ async function applyAudioDirectorPlanForEpisode(
             panelIds: segmentPanelIds,
         });
     }
+    */
 
     return audioDirectorPlan;
 }

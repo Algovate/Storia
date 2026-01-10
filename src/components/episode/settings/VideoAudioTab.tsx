@@ -138,7 +138,7 @@ export function VideoAudioTab({ formState, seriesLocks, updateField, episode }: 
                 {/* Aspect Ratio */}
                 <div className="p-5 rounded-xl border bg-card shadow-sm space-y-4">
                     <label className="text-sm font-medium flex items-center gap-2">
-                        <Monitor className="h-4 w-4" /> 画面比例
+                        <Monitor className="h-4 w-4" /> 画面比例 {seriesLocks.aspectRatio && <LockedBadge />}
                     </label>
                     <div className="grid grid-cols-3 gap-3">
                         {ASPECT_RATIOS.map((ratio) => {
@@ -148,10 +148,11 @@ export function VideoAudioTab({ formState, seriesLocks, updateField, episode }: 
                                 <button
                                     key={ratio.value}
                                     onClick={() => updateField("aspectRatio", ratio.value)}
+                                    disabled={!!seriesLocks.aspectRatio}
                                     className={`flex flex-col items-center justify-center gap-2 p-3 rounded-xl border transition-all ${isSelected
                                         ? "border-primary bg-primary/5 text-primary ring-1 ring-primary/20"
                                         : "border-border hover:bg-muted/50"
-                                        }`}
+                                        } ${!!seriesLocks.aspectRatio ? "opacity-50 cursor-not-allowed" : ""}`}
                                 >
                                     <Icon className={`h-6 w-6 ${isSelected ? "text-primary" : "text-muted-foreground"}`} />
                                     <span className="text-xs font-medium">{ratio.value}</span>
@@ -184,6 +185,28 @@ export function VideoAudioTab({ formState, seriesLocks, updateField, episode }: 
                             </p>
                         )}
                     </div>
+                    {/* Target Duration */}
+                    <div className="space-y-2 pt-1">
+                        <label className="text-sm font-medium">目标视频时长</label>
+                        <CompactSelect
+                            label=""
+                            value={String(formState.targetDuration || 180)}
+                            options={[
+                                { value: "30", label: "30 秒 (短视频)" },
+                                { value: "60", label: "60 秒 (常规)" },
+                                { value: "90", label: "90 秒 (推荐)" },
+                                { value: "120", label: "2 分钟" },
+                                { value: "180", label: "3 分钟" },
+                                { value: "300", label: "5 分钟" },
+                            ]}
+                            onChange={(v) => updateField("targetDuration", parseInt(v, 10))}
+                            disabled={!!seriesLocks.targetDuration || isVideoDisabled}
+                        />
+                        <p className="text-xs text-muted-foreground">
+                            {seriesLocks.targetDuration && <LockedBadge />} AI 导演将尝试把内容控制在该时长内。
+                        </p>
+                    </div>
+
                     {!isVideoDisabled && supportsAudio(formState.videoModel) && (
                         <SwitchRow
                             icon={Volume2}

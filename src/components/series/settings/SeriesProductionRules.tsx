@@ -141,6 +141,53 @@ export function SeriesProductionRules({ formState, updateField }: SeriesProducti
                         onCheckedChange={(v) => updateField("lockHighFidelityMode", v)}
                     />
                 </div>
+
+
+                {/* Target Duration */}
+                <div className="space-y-4">
+                    <CompactSelect
+                        label="默认目标时长"
+                        value={String(formState.targetDuration || 180)}
+                        options={[
+                            { value: "60", label: "60 秒" },
+                            { value: "90", label: "90 秒" },
+                            { value: "120", label: "2 分钟" },
+                            { value: "180", label: "3 分钟 (默认)" },
+                            { value: "300", label: "5 分钟" },
+                        ]}
+                        onChange={(v) => updateField("targetDuration", parseInt(v, 10))}
+                    />
+                    <SwitchRow
+                        icon={Lock}
+                        label="锁定目标时长"
+                        description="所有剧集强制使用此目标时长"
+                        checked={formState.lockTargetDuration}
+                        onCheckedChange={(v) => updateField("lockTargetDuration", v)}
+                    />
+                </div>
+
+                {/* Aspect Ratio */}
+                <div className="space-y-4">
+                    <CompactSelect
+                        label="默认画面比例"
+                        value={formState.aspectRatio || "16:9"}
+                        options={[
+                            { value: "1:1", label: "1:1 (正方形)" },
+                            { value: "16:9", label: "16:9 (横屏)" },
+                            { value: "9:16", label: "9:16 (竖屏)" },
+                            { value: "4:3", label: "4:3 (标准)" },
+                            { value: "3:4", label: "3:4 (纵向)" },
+                        ]}
+                        onChange={(v) => updateField("aspectRatio", v)}
+                    />
+                    <SwitchRow
+                        icon={Lock}
+                        label="锁定画面比例"
+                        description="所有剧集强制使用此画面比例"
+                        checked={formState.lockAspectRatio}
+                        onCheckedChange={(v) => updateField("lockAspectRatio", v)}
+                    />
+                </div>
             </div>
 
             <div className="p-6 rounded-xl border bg-card shadow-sm space-y-6">
@@ -161,6 +208,6 @@ export function SeriesProductionRules({ formState, updateField }: SeriesProducti
                     />
                 </div>
             </div>
-        </div>
+        </div >
     );
 }
