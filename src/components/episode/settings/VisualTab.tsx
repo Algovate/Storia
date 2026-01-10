@@ -4,6 +4,7 @@ import { CompactSelect, SwitchRow, ChipSelector, Separator, LockedBadge } from "
 import { Laugh, Wand2, ShieldCheck, ShieldOff } from "lucide-react";
 import { REPRESENTATION_TYPES, STYLE_PRESET_CATALOG, type RepresentationType } from "@/lib/style/profiles";
 import { IMAGE_GEN_MODELS } from "@/lib/constants";
+import { useModelConfig } from "@/hooks/useModelConfig";
 
 import { SettingsFormState } from "@/hooks/useEpisodeSettings";
 
@@ -14,6 +15,8 @@ interface VisualTabProps {
 }
 
 export function VisualTab({ formState, seriesLocks, updateField }: VisualTabProps) {
+    const { imageEditModels } = useModelConfig();
+
     return (
         <div className="space-y-6">
             <div>
@@ -70,6 +73,22 @@ export function VisualTab({ formState, seriesLocks, updateField }: VisualTabProp
                         onChange={(v) => updateField("imageGenModel", v)}
                         disabled={!!seriesLocks.imageGenModel}
                     />
+                    <p className="text-[11px] text-muted-foreground">用于从零生成角色、场景等图像 (Text-to-Image)</p>
+                </div>
+
+                <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                        <label className="text-sm font-medium">图像编辑模型</label>
+                        {seriesLocks.imageEditModel && <LockedBadge />}
+                    </div>
+                    <CompactSelect
+                        label=""
+                        value={formState.imageEditModel || "doubao-seededit-3-0-i2i"}
+                        options={imageEditModels}
+                        onChange={(v) => updateField("imageEditModel", v)}
+                        disabled={!!seriesLocks.imageEditModel}
+                    />
+                    <p className="text-[11px] text-muted-foreground">用于"快速调整"功能，在现有图像基础上定向编辑 (Image-to-Image)</p>
                 </div>
 
                 <div className="space-y-3 pt-2">
@@ -101,7 +120,7 @@ export function VisualTab({ formState, seriesLocks, updateField }: VisualTabProp
                     label="沙雕漫模式（长条 9–12 格）"
                     description="仅创建时可设置"
                     checked={formState.sandiaoMode}
-                    onCheckedChange={() => {}}
+                    onCheckedChange={() => { }}
                     disabled
                 />
 

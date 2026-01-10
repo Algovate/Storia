@@ -35,6 +35,7 @@ export interface Episode {
     narratorVoiceConfig?: VoiceConfig | null; // Episode-level narrator voice configuration
     narrationPreference?: "auto" | "low" | "none";
     imageGenModel?: string; // Image generation model: "gemini" | "doubao"
+    imageEditModel?: string; // Image edit model: "doubao-seededit-3-0-i2i"
     consistencyProfile?: string | null; // JSON string
     skipConsistencyCheck?: boolean; // Episode-level quality check toggle (true = skip)
     autoExpandAction?: boolean; // Auto-expand short action text before image generation
@@ -76,6 +77,7 @@ export interface Series {
     qaChecks?: unknown;
     imageResolution?: string | null;
     imageGenModel?: string | null;
+    imageEditModel?: string | null;
     highFidelityMode?: boolean | null;
     videoModel?: string | null;
     representationType?: RepresentationType | null;
@@ -187,6 +189,7 @@ export interface ReferenceImage {
     thumbnailUrl: string | null;
     imageType: string; // "portrait" | "sheet" | "other"
     isConfirmed: boolean;
+    createdAt: Date;  // Added for sorting by creation time
 }
 
 export interface GenerationHistory {

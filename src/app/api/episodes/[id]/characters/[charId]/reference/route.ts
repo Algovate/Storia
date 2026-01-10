@@ -1,8 +1,6 @@
 import { NextRequest } from "next/server";
 import prisma from "@/lib/db";
-import { loadPublicImageAsBase64 } from "@/lib/image/operations";
 import { z } from "zod";
-import type { Character, ReferenceImage } from "@prisma/client";
 import { AsyncTaskType } from "@prisma/client";
 import {
     getRouteParams,
@@ -13,12 +11,19 @@ import {
 
 const confirmReferenceSchema = z.object({
     isConfirmed: z.boolean(),
+    imageId: z.string().optional(), // Optional: specify which image to confirm
 });
 
-// Helper type for character with reference image
-type CharacterEntry = Character & {
-    referenceImages?: ReferenceImage[];
-};
+const generateReferenceSchema = z.object({
+    regenerate: z.boolean().optional(),
+    // Optional: allow passing latest appearance data from frontend
+    appearance: z.string().optional(),
+    clothing: z.string().optional(),
+    colors: z.string().optional(),
+    characterName: z.string().optional(),
+    improvementNote: z.string().optional(),
+});
+
 
 // POST /api/episodes/[id]/characters/[charId]/reference - Generate reference image (async)
 export async function POST(
@@ -27,6 +32,8 @@ export async function POST(
 ) {
     try {
         const { id: episodeId, charId } = await getRouteParams(params);
+        const body = await request.json().catch(() => ({})); // Allow empty body for backward compatibility
+        const requestData = generateReferenceSchema.parse(body);
 
         const character = await prisma.character.findFirst({
             where: { id: charId, episodeId },
@@ -42,6 +49,14 @@ export async function POST(
             where: { id: episodeId },
         });
 
+        // Use appearance data from request body if provided (latest from frontend),
+        // otherwise fall back to database values (backward compatibility)
+        const appearance = requestData.appearance !== undefined ? requestData.appearance : character.appearance;
+        const clothing = requestData.clothing !== undefined ? requestData.clothing : character.clothing;
+        const colors = requestData.colors !== undefined ? requestData.colors : character.colors;
+        const characterName = requestData.characterName !== undefined ? requestData.characterName : character.name;
+        const improvementNote = requestData.improvementNote;
+
         // Find style reference from confirmed characters
         // Strategy: Use the confirmed image of the MAIN character (if this is not main), or any confirmed char.
         // Prefer "sheet" type if available, otherwise any.
@@ -53,7 +68,8 @@ export async function POST(
             include: { referenceImages: true },
         });
 
-        const getConfirmedImage = (c: any) => c.referenceImages.find((img: any) => img.isConfirmed);
+        const getConfirmedImage = (c: { referenceImages: Array<{ isConfirmed: boolean; imageUrl?: string | null }> }) =>
+            c.referenceImages.find((img) => img.isConfirmed);
 
         // 1. Try to find Main Character with confirmed image (if current is not main)
         if (!character.isMain) {
@@ -61,7 +77,7 @@ export async function POST(
             if (mainChar) {
                 const img = getConfirmedImage(mainChar);
                 if (img) {
-                    styleReferenceImageUrl = img.imageUrl;
+                    styleReferenceImageUrl = img.imageUrl ?? undefined;
                     styleRefCharId = mainChar.id;
                 }
             }
@@ -73,10 +89,24 @@ export async function POST(
             if (otherChar) {
                 const img = getConfirmedImage(otherChar);
                 if (img) {
-                    styleReferenceImageUrl = img.imageUrl;
+                    styleReferenceImageUrl = img.imageUrl ?? undefined;
                     styleRefCharId = otherChar.id;
                 }
             }
+        }
+
+        // If appearance data was provided in request, update the character in database first
+        // This ensures the database is in sync with what we're generating
+        if (requestData.appearance !== undefined || requestData.clothing !== undefined || requestData.colors !== undefined || requestData.characterName !== undefined) {
+            await prisma.character.update({
+                where: { id: charId },
+                data: {
+                    ...(requestData.appearance !== undefined && { appearance }),
+                    ...(requestData.clothing !== undefined && { clothing }),
+                    ...(requestData.colors !== undefined && { colors }),
+                    ...(requestData.characterName !== undefined && { name: characterName }),
+                },
+            });
         }
 
         // Create async task for character reference generation
@@ -88,10 +118,11 @@ export async function POST(
                 metadata: JSON.stringify({
                     subType: "CHARACTER_REF",
                     characterId: charId,
-                    characterName: character.name,
-                    appearance: character.appearance,
-                    clothing: character.clothing,
-                    colors: character.colors,
+                    characterName,
+                    appearance,
+                    clothing,
+                    colors,
+                    improvementNote,
                     styleReferenceImageUrl, // This is key for consistency
                     styleRefCharId,
                     isMain: character.isMain,
@@ -120,17 +151,7 @@ export async function PATCH(
     try {
         const { id: episodeId, charId } = await getRouteParams(params);
         const body = await request.json();
-        const { isConfirmed } = confirmReferenceSchema.parse(body);
-
-        // We need the image ID to confirm specific image, but for now we might be confirming the 'main' one?
-        // Wait, the UI might send just isConfirmed for "the" reference.
-        // With multiple images, we need to know WHICH image to confirm.
-        // For backward compatibility, if body has no imageId, we might need to find the latest?
-        // BUT, the request body usually just had isConfirmed.
-        // Let's check the schema again. It was confirmReferenceSchema = z.object({ isConfirmed: z.boolean() });
-
-        // We really should require imageId. But for now let's assume we confirm ALL or the SHEET?
-        // Actually, let's fetch the character and see.
+        const { isConfirmed, imageId } = confirmReferenceSchema.parse(body);
 
         const character = await prisma.character.findFirst({
             where: { id: charId, episodeId },
@@ -145,13 +166,31 @@ export async function PATCH(
             return notFoundResponse("Reference image");
         }
 
-        // AUTO-MIGRATION LOGIC:
-        // If we are confirming, we probably want to confirm the most recently created one if imageId is missing?
-        // Refactoring to support imageId in body would be best, but let's stick to simple "confirm last" if ambiguous for now,
-        // OR confirm all?
-        // Let's try to confirm the latest one.
-        const targetImage = character.referenceImages.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0];
+        // Determine which image to confirm
+        let targetImage;
+        if (imageId) {
+            // Use specified imageId
+            targetImage = character.referenceImages.find(img => img.id === imageId);
+            if (!targetImage) {
+                return notFoundResponse("Reference image with specified ID");
+            }
+        } else {
+            // Backward compatibility: confirm the most recent image
+            targetImage = character.referenceImages.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0];
+        }
 
+        // If confirming, unconfirm all other images for this character
+        if (isConfirmed) {
+            await prisma.referenceImage.updateMany({
+                where: {
+                    characterId: charId,
+                    id: { not: targetImage.id },
+                },
+                data: { isConfirmed: false },
+            });
+        }
+
+        // Update the target image
         const updatedImage = await prisma.referenceImage.update({
             where: { id: targetImage.id },
             data: { isConfirmed },
@@ -188,5 +227,53 @@ export async function PATCH(
         });
     } catch (error) {
         return handleApiError(error, "update reference image");
+    }
+}
+
+// DELETE /api/episodes/[id]/characters/[charId]/reference?imageId=xxx - Delete unconfirmed reference image
+export async function DELETE(
+    request: NextRequest,
+    { params }: { params: Promise<{ id: string; charId: string }> }
+) {
+    try {
+        const { id: episodeId, charId } = await getRouteParams(params);
+        const { searchParams } = new URL(request.url);
+        const imageId = searchParams.get("imageId");
+
+        if (!imageId) {
+            return new Response(JSON.stringify({ error: "imageId is required" }), {
+                status: 400,
+                headers: { "Content-Type": "application/json" },
+            });
+        }
+
+        // Find the reference image
+        const refImage = await prisma.referenceImage.findFirst({
+            where: { id: imageId, characterId: charId },
+        });
+
+        if (!refImage) {
+            return notFoundResponse("Reference image");
+        }
+
+        // Prevent deletion of confirmed images
+        if (refImage.isConfirmed) {
+            return new Response(
+                JSON.stringify({ error: "Cannot delete confirmed reference image" }),
+                { status: 400, headers: { "Content-Type": "application/json" } }
+            );
+        }
+
+        // Delete the image
+        await prisma.referenceImage.delete({
+            where: { id: imageId },
+        });
+
+        return successResponse({
+            message: "Reference image deleted successfully",
+            imageId,
+        });
+    } catch (error) {
+        return handleApiError(error, "delete reference image");
     }
 }

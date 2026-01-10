@@ -1,5 +1,6 @@
 
-import { AIProvider, GenerateContentParams, UnifiedResponse, ImageGenerationInput, ImageGenerationOutput } from "./types";
+
+import { AIProvider, GenerateContentParams, UnifiedResponse, ImageGenerationInput, ImageGenerationOutput, ImageEditInput } from "./types";
 import { getServicesConfig } from "@/lib/config/server";
 
 const VOLCENGINE_API_BASE = "https://ark.cn-beijing.volces.com/api/v3";
@@ -202,6 +203,88 @@ export class VolcengineProvider implements AIProvider {
         }
 
         throw new Error("No image data or URL in Doubao response");
+    }
+
+    async editImage(input: ImageEditInput): Promise<ImageGenerationOutput> {
+        const apiKey = process.env.VOLCENGINE_ARK_API_KEY;
+        if (!apiKey) {
+            throw new Error("VOLCENGINE_ARK_API_KEY is not set");
+        }
+
+        const volcengineImageConfig = getServicesConfig().volcengine.image;
+        const DOUBAO_API_BASE = volcengineImageConfig.api_url;
+
+        const { sourceImage, prompt, guidanceScale, size } = input;
+
+        // Prepare source image in data URL format
+        let imageDataUrl = sourceImage;
+        if (!sourceImage.startsWith("data:")) {
+            imageDataUrl = `data:image/png;base64,${sourceImage}`;
+        }
+
+        // Build request for SeedEdit API
+        const requestBody = {
+            model: input.modelOverride || "doubao-seededit-3-0-i2i-250628",
+            image: imageDataUrl,
+            prompt,
+            size: size || "adaptive",
+            guidance_scale: guidanceScale || 5.5,
+            watermark: true,
+            response_format: "b64_json"
+        };
+
+        console.log(`[VolcengineProvider] Calling SeedEdit API with prompt: "${prompt}"`);
+
+        const response = await fetch(`${DOUBAO_API_BASE}/api/v3/images/generations`, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Authorization": `Bearer ${apiKey}`,
+            },
+            body: JSON.stringify(requestBody),
+        });
+
+        if (!response.ok) {
+            const errorText = await response.text();
+            console.error("[VolcengineProvider] SeedEdit API error:", response.status, errorText);
+            throw new Error(`SeedEdit API error: ${response.status} - ${errorText}`);
+        }
+
+        const result = await response.json() as DoubaoImageResponse;
+
+        if (result.error) {
+            throw new Error(`SeedEdit API error: ${result.error.code} - ${result.error.message}`);
+        }
+
+        if (!result.data || result.data.length === 0) {
+            throw new Error("No edited image generated in SeedEdit response");
+        }
+
+        const imageData = result.data[0];
+
+        if (imageData.b64_json) {
+            return {
+                imageData: imageData.b64_json,
+                mimeType: "image/png",
+            };
+        }
+
+        if (imageData.url) {
+            const imageResponse = await fetch(imageData.url);
+            if (!imageResponse.ok) {
+                throw new Error(`Failed to fetch edited image from URL: ${imageData.url}`);
+            }
+            const arrayBuffer = await imageResponse.arrayBuffer();
+            const base64 = Buffer.from(arrayBuffer).toString("base64");
+            const contentType = imageResponse.headers.get("content-type") || "image/png";
+
+            return {
+                imageData: base64,
+                mimeType: contentType,
+            };
+        }
+
+        throw new Error("No image data or URL in SeedEdit response");
     }
 
     private mapAspectRatioToSize(aspectRatio?: string): string {

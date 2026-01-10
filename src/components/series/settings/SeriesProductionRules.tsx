@@ -7,6 +7,7 @@ import {
     IMAGE_GEN_MODELS,
     IMAGE_RESOLUTIONS
 } from "@/lib/constants";
+import { useModelConfig } from "@/hooks/useModelConfig";
 
 
 
@@ -16,6 +17,7 @@ interface SeriesProductionRulesProps {
 }
 
 export function SeriesProductionRules({ formState, updateField }: SeriesProductionRulesProps) {
+    const { imageEditModels } = useModelConfig();
     const isVideoDisabled = formState.sandiaoMode;
 
     return (
@@ -50,6 +52,23 @@ export function SeriesProductionRules({ formState, updateField }: SeriesProducti
                         description="所有剧集必须使用此模型"
                         checked={formState.lockImageGenModel}
                         onCheckedChange={(v) => updateField("lockImageGenModel", v)}
+                    />
+                </div>
+
+                {/* Image Edit Model Lock */}
+                <div className="space-y-4">
+                    <CompactSelect
+                        label="图像编辑模型"
+                        value={formState.imageEditModel || "doubao-seededit-3-0-i2i"}
+                        options={imageEditModels}
+                        onChange={(v) => updateField("imageEditModel", v)}
+                    />
+                    <SwitchRow
+                        icon={Lock}
+                        label="锁定编辑模型"
+                        description="所有剧集的调整功能使用此模型"
+                        checked={formState.lockImageEditModel}
+                        onCheckedChange={(v) => updateField("lockImageEditModel", v)}
                     />
                 </div>
 

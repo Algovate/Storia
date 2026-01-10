@@ -8,13 +8,14 @@ import { EmptyState } from "./character/EmptyState";
 interface CharacterGridProps {
     characters: Character[];
     generatingId: string | null;
-    onGenerate: (characterId: string) => void;
-    onConfirm: (characterId: string) => void;
+    onGenerate: (characterId: string, appearanceData?: { appearance?: string; clothing?: string; colors?: string; characterName?: string }) => void;
+    onConfirm: (characterId: string, imageId?: string) => void;
     onBatchGenerate: () => void;
     onBatchConfirm: () => void;
     isBatchGenerating?: boolean;
     onImageClick?: (characterId: string) => void;
     onCharacterUpdate?: (characterId: string, updates: Partial<Character>) => void;
+    onRevertToConfirmed?: (characterId: string) => void;
     onAddCharacter?: () => void;
     compact?: boolean;
     ttsModel?: string;
@@ -69,11 +70,12 @@ export function CharacterGrid(props: CharacterGridProps) {
                         character={character}
                         isGenerating={generatingId === character.id}
                         isExpanded={expandedId === character.id}
-                        onGenerate={() => onGenerate(character.id)}
-                        onConfirm={() => onConfirm(character.id)}
+                        onGenerate={(appearanceData) => onGenerate(character.id, appearanceData)}
+                        onConfirm={(imageId) => onConfirm(character.id, imageId)}
                         onImageClick={onImageClick ? () => onImageClick(character.id) : undefined}
                         onToggleExpand={() => setExpandedId(expandedId === character.id ? null : character.id)}
                         onUpdate={onCharacterUpdate ? (updates) => onCharacterUpdate(character.id, updates) : undefined}
+                        onRevert={props.onRevertToConfirmed ? () => props.onRevertToConfirmed!(character.id) : undefined}
                         ttsModel={ttsModel}
                     />
                 ))}

@@ -258,16 +258,18 @@ async function processEndFrameTask(task: AsyncTask, metadata: ImageTaskMetadata)
 }
 
 async function processCharacterRefTask(task: AsyncTask, metadata: ImageTaskMetadata) {
-    const { characterId, characterName, appearance, clothing, colors, styleReferenceImageUrl, isMain, hasExistingRef, imageGenModel } = metadata as unknown as {
+    const { characterId, characterName, appearance, clothing, colors, improvementNote, styleReferenceImageUrl, isMain, hasExistingRef, imageGenModel, imageEditModel } = metadata as unknown as {
         characterId: string;
         characterName: string;
         appearance: string;
         clothing: string;
         colors: string;
+        improvementNote?: string;
         styleReferenceImageUrl?: string;
         isMain?: boolean;
         hasExistingRef?: boolean;
         imageGenModel?: string;
+        imageEditModel?: string;
     };
 
     if (!characterId) {
@@ -283,6 +285,8 @@ async function processCharacterRefTask(task: AsyncTask, metadata: ImageTaskMetad
                     lightingStyle: true,
                     textureStyle: true,
                     globalNegativePrompt: true,
+                    imageGenModel: true,
+                    imageEditModel: true,
                 },
             },
         },
@@ -309,21 +313,55 @@ async function processCharacterRefTask(task: AsyncTask, metadata: ImageTaskMetad
         styleReferenceImageData = await loadPublicImageAsBase64(styleReferenceImageUrl as string);
     }
 
-    // Generate reference image
-    const { generateReferenceImage } = await import("@/lib/gemini");
-    const result = await generateReferenceImage(
-        characterName,
-        appearance,
-        clothing,
-        colors,
-        getStyleContext({
-            representationType: episode.representationType,
-            stylePreset: episode.stylePreset,
-            styleDetail: episode.styleDetail
-        }),
-        styleReferenceImageData,
-        imageGenModel
-    );
+    // Smart routing: use image edit model if improvement note provided and has existing image
+    let result;
+    if (improvementNote && hasExistingRef) {
+        console.log(`[processCharacterRefTask] Using image EDIT model for improvement: "${improvementNote}"`);
+
+        // Load the current (latest) reference image
+        const currentImage = await prisma.referenceImage.findFirst({
+            where: { characterId: characterId as string },
+            orderBy: { createdAt: "desc" }
+        });
+
+        if (!currentImage?.imageUrl) {
+            throw new Error("Cannot edit: no existing reference image found despite hasExistingRef=true");
+        }
+
+        const { loadPublicImageAsBase64 } = await import("@/lib/image/operations");
+        const currentImageData = await loadPublicImageAsBase64(currentImage.imageUrl!) as string;
+
+        const { editReferenceImage } = await import("@/lib/gemini");
+        result = await editReferenceImage(
+            currentImageData,
+            improvementNote!, // Safe: checked in if condition
+            getStyleContext({
+                representationType: episode.representationType,
+                stylePreset: episode.stylePreset,
+                styleDetail: episode.styleDetail
+            }),
+            imageEditModel || episode.imageEditModel || episode.series?.imageEditModel || undefined
+        );
+    } else {
+        console.log(`[processCharacterRefTask] Using standard image GENERATION model`);
+
+        // Standard generation flow
+        const { generateReferenceImage } = await import("@/lib/gemini");
+        result = await generateReferenceImage(
+            characterName,
+            appearance,
+            clothing,
+            colors,
+            getStyleContext({
+                representationType: episode.representationType,
+                stylePreset: episode.stylePreset,
+                styleDetail: episode.styleDetail
+            }),
+            styleReferenceImageData,
+            imageGenModel,
+            improvementNote // Still pass it for text-based hint if no existing image
+        );
+    }
 
     // Save image
     const filename = `ref_${characterId}_${Date.now()}.png`;

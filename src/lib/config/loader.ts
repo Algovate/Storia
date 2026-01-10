@@ -117,6 +117,7 @@ export interface AIModelDefaults {
     text: string;
     image: string;
     high_fidelity_image: string;
+    image_edit: string;
     tts: string;
 }
 
@@ -134,6 +135,7 @@ export interface AIModels {
     audio_director: string | null;
     video_prompt_generation: string | null;
     tts: string | null;
+    image_edit: string | null;
     content_sanitizer: string | null;
 }
 

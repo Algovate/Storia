@@ -22,10 +22,12 @@ export function CharacterImageModal({
     const hasPrev = currentIndex > 0;
     const hasNext = currentIndex < characters.length - 1;
 
-    const displayImage =
-        currentCharacter?.referenceImages?.find(img => img.isConfirmed && img.imageType === "portrait") ||
-        currentCharacter?.referenceImages?.find(img => img.isConfirmed) ||
-        (currentCharacter?.referenceImages && currentCharacter.referenceImages[0]);
+    const allImages = currentCharacter?.referenceImages || [];
+
+    // Prioritize latest image (same logic as CharacterCard)
+    const displayImage = allImages.length > 0
+        ? [...allImages].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())[0]
+        : null;
 
     if (!displayImage?.imageUrl) return null;
 

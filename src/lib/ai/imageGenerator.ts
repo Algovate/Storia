@@ -29,10 +29,15 @@ export async function generateReferenceImage(
     colors: string,
     styleContext: StyleContext,
     styleReferenceImageData?: string,
-    imageGenModel?: string
+    imageGenModel?: string,
+    improvementNote?: string
 ): Promise<ImageGenerationResult> {
     const style = composeStylePrompt(styleContext);
-    const safeAppearance = (await sanitizeGenerationText(appearance)) || appearance;
+    // Merge improvement note into appearance if provided
+    const finalAppearance = improvementNote
+        ? `${appearance}。改进要求：${improvementNote}`
+        : appearance;
+    const safeAppearance = (await sanitizeGenerationText(finalAppearance)) || finalAppearance;
     const safeClothing = (await sanitizeGenerationText(clothing)) || clothing;
     const safeColors = (await sanitizeGenerationText(colors)) || colors;
     let prompt = `Create a character reference sheet.
@@ -78,6 +83,52 @@ Create a professional character design sheet including three views: Front view, 
         imageData: result.imageData,
         mimeType: result.mimeType,
         prompt,
+    };
+}
+
+/**
+ * Edit an existing character reference image with improvement instructions
+ */
+export async function editReferenceImage(
+    sourceImageData: string,
+    editInstruction: string,
+    styleContext?: StyleContext,
+    imageEditModel?: string
+): Promise<ImageGenerationResult> {
+    const DEFAULT_EDIT_MODEL = "doubao-seededit-3-0-i2i";
+    const targetModel = imageEditModel || DEFAULT_EDIT_MODEL;
+
+    // Sanitize the edit instruction
+    const safeInstruction = (await sanitizeGenerationText(editInstruction)) || editInstruction;
+
+    // Optionally add style context to instruction
+    let finalPrompt = safeInstruction;
+    if (styleContext) {
+        const style = composeStylePrompt(styleContext);
+        // Strengthened prompt for consistency
+        finalPrompt = `保持原图人物、构图和细节完全不变，仅执行以下修改：${safeInstruction}。
+注意：这是对现有图片的局部修改，不要重绘整个图片。
+风格上下文：${style.positive}`;
+    } else {
+        // Even without style context, we want consistency
+        finalPrompt = `保持原图人物、构图和细节完全不变，仅执行以下修改：${safeInstruction}。
+注意：这是对现有图片的局部修改，不要重绘整个图片。`;
+    }
+
+    console.log(`[editReferenceImage] Editing with instruction: "${finalPrompt}"`);
+
+    const result = await unifiedAI.models.editImage({
+        sourceImage: sourceImageData,
+        prompt: finalPrompt,
+        modelOverride: targetModel,
+        size: "adaptive",
+        guidanceScale: 5.5
+    });
+
+    return {
+        imageData: result.imageData,
+        mimeType: result.mimeType,
+        prompt: finalPrompt,
     };
 }
 

@@ -17,6 +17,7 @@ export interface SettingsFormState {
     enableModelAudio: boolean;
     narrationPreference: "auto" | "low" | "none";
     imageGenModel: string;
+    imageEditModel: string;
     skipConsistencyCheck: boolean;
     autoExpandAction: boolean;
     audioDirectorAutoGenerateBgm: boolean;
@@ -36,6 +37,7 @@ const defaultFormState: SettingsFormState = {
     enableModelAudio: true,
     narrationPreference: "auto",
     imageGenModel: "gemini",
+    imageEditModel: "doubao-seededit-3-0-i2i",
     skipConsistencyCheck: true,
     autoExpandAction: true,
     audioDirectorAutoGenerateBgm: true,
@@ -102,6 +104,7 @@ export function useEpisodeSettings(episodeId: string) {
                 narrationPreference: ["auto", "low", "none"].includes(data.narrationPreference)
                     ? data.narrationPreference : "auto",
                 imageGenModel: data.imageGenModel || "gemini",
+                imageEditModel: data.imageEditModel || "doubao-seededit-3-0-i2i",
                 skipConsistencyCheck: data.skipConsistencyCheck ?? true,
                 autoExpandAction: data.autoExpandAction ?? true,
                 audioDirectorAutoGenerateBgm: data.audioDirectorAutoGenerateBgm ?? true,
@@ -185,6 +188,7 @@ export function useEpisodeSettings(episodeId: string) {
                     narrationPreference: ["auto", "low", "none"].includes(updatedEpisode.narrationPreference)
                         ? updatedEpisode.narrationPreference : "auto",
                     imageGenModel: updatedEpisode.imageGenModel || "gemini",
+                    imageEditModel: updatedEpisode.imageEditModel || "doubao-seededit-3-0-i2i",
                     skipConsistencyCheck: updatedEpisode.skipConsistencyCheck ?? true,
                     autoExpandAction: updatedEpisode.autoExpandAction ?? true,
                     audioDirectorAutoGenerateBgm: updatedEpisode.audioDirectorAutoGenerateBgm ?? true,

@@ -3,6 +3,7 @@ import prisma from "@/lib/db";
 // Production locks structure
 export interface ProductionLocks {
     imageGenModel?: string;
+    imageEditModel?: string;
     videoModel?: string;
     imageResolution?: string;
     highFidelityMode?: boolean;
@@ -41,6 +42,7 @@ export interface EffectiveBaseline {
 
     // Production
     imageGenModel: string | null;
+    imageEditModel: string | null;
     videoModel: string | null;
     imageResolution: string | null;
     highFidelityMode: boolean;
@@ -101,6 +103,7 @@ export class BaselineService {
 
             // Production
             imageGenModel: pick(episode.imageGenModel, series?.imageGenModel),
+            imageEditModel: pick(episode.imageEditModel, series?.imageEditModel),
             videoModel: pick(episode.videoModel, series?.videoModel),
             imageResolution: pick(episode.imageResolution, series?.imageResolution),
             highFidelityMode: episode.highFidelityMode || (series?.highFidelityMode ?? false),
@@ -126,6 +129,8 @@ export class BaselineService {
         switch (field) {
             case "imageGenModel":
                 return !!productionLocks.imageGenModel;
+            case "imageEditModel":
+                return !!productionLocks.imageEditModel;
             case "videoModel":
                 return !!productionLocks.videoModel;
             case "imageResolution":
@@ -145,6 +150,7 @@ export class BaselineService {
 
         const locked: string[] = [];
         if (productionLocks.imageGenModel) locked.push("imageGenModel");
+        if (productionLocks.imageEditModel) locked.push("imageEditModel");
         if (productionLocks.videoModel) locked.push("videoModel");
         if (productionLocks.imageResolution) locked.push("imageResolution");
         if (productionLocks.highFidelityMode !== undefined) locked.push("highFidelityMode");

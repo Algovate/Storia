@@ -10,16 +10,18 @@ import { CharacterEditForm } from "./CharacterEditForm";
 import { AttributeTag } from "./components/AttributeTag";
 import { DetailGroup } from "./components/DetailGroup";
 import { DetailItem } from "./components/DetailItem";
+import { CharacterImprovementSection } from "./components/CharacterImprovementSection";
 
 interface CharacterCardProps {
     character: Character;
     isGenerating: boolean;
     isExpanded: boolean;
-    onGenerate: () => void;
-    onConfirm: () => void;
+    onGenerate: (appearanceData?: { appearance?: string; clothing?: string; colors?: string; characterName?: string; improvementNote?: string }) => void;
+    onConfirm: (imageId?: string) => void;
     onImageClick?: () => void;
     onToggleExpand: () => void;
     onUpdate?: (updates: Partial<Character>) => void;
+    onRevert?: () => void;
     ttsModel?: string;
 }
 
@@ -32,9 +34,11 @@ export function CharacterCard({
     onImageClick,
     onToggleExpand,
     onUpdate,
+    onRevert,
     ...rest
 }: CharacterCardProps) {
     const [isEditing, setIsEditing] = useState(false);
+    const [improvementNote, setImprovementNote] = useState("");
     const [isPreviewLoading, setIsPreviewLoading] = useState(false);
     const [isPlayingPreview, setIsPlayingPreview] = useState(false);
     const activeAudioRef = useRef<HTMLAudioElement | null>(null);
@@ -100,16 +104,22 @@ export function CharacterCard({
         voiceConfig: initialVoiceConfig,
     });
 
-    const confirmedImages = character.referenceImages?.filter(img => img.isConfirmed) || [];
     const hasImage = (character.referenceImages && character.referenceImages.length > 0) || false;
-    const isConfirmed = confirmedImages.length > 0;
+    const confirmedImages = character.referenceImages?.filter(img => img.isConfirmed) || [];
+    const allImages = character.referenceImages || [];
 
-    // Select display image: Priority to confirmed "portrait", then "sheet", then any confirmed, then just first available
-    const displayImage =
+    const confirmedImage =
         confirmedImages.find(img => img.imageType === "portrait") ||
         confirmedImages.find(img => img.imageType === "sheet") ||
-        confirmedImages[0] ||
-        (character.referenceImages && character.referenceImages[0]);
+        confirmedImages[0];
+
+    const latestImage = allImages.length > 0
+        ? [...allImages].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())[0]
+        : null;
+
+    const displayImage = latestImage;
+    const isConfirmed = displayImage?.isConfirmed || false;
+    const hasUnconfirmedVersion = !isConfirmed && confirmedImage !== undefined;
 
     const handleSave = () => {
         // Convert voiceConfig to the format expected by API
@@ -240,20 +250,49 @@ export function CharacterCard({
                             onGenerate();
                         }}
                         disabled={isGenerating}
-                        title={hasImage ? "重新生成外观" : "生成外观"}
+                        title="完全重新生成"
                     >
                         {isGenerating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Wand2 className="h-4 w-4" />}
                     </Button>
-                    {hasImage && !isConfirmed && (
+                    {hasImage && (
                         <Button
                             size="icon"
                             variant="ghost"
-                            className="h-8 w-8 rounded-full hover:bg-green-100 text-green-600"
+                            className="h-8 w-8 rounded-full hover:bg-blue-100 dark:hover:bg-blue-900/30"
                             onClick={(e) => {
                                 e.stopPropagation();
-                                onConfirm();
+                                if (!isExpanded) {
+                                    onToggleExpand();
+                                }
+                                // Focus on improvement input after expansion
+                                setTimeout(() => {
+                                    const textarea = document.querySelector('[placeholder*="改进方向"]') as HTMLTextAreaElement;
+                                    textarea?.focus();
+                                }, 100);
                             }}
-                            title="确认选择"
+                            title="快速调整（AI编辑模式）"
+                        >
+                            <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                            </svg>
+                        </Button>
+                    )}
+                    {hasImage && (
+                        <Button
+                            size="icon"
+                            variant="ghost"
+                            className={`h-8 w-8 rounded-full ${isConfirmed
+                                ? 'bg-green-100 dark:bg-green-900/30 text-green-600'
+                                : 'hover:bg-green-100 text-green-600'
+                                }`}
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                if (!isConfirmed && displayImage?.id) {
+                                    onConfirm(displayImage.id);
+                                }
+                            }}
+                            disabled={isConfirmed}
+                            title={isConfirmed ? "已确认" : "确认外观"}
                         >
                             <Check className="h-4 w-4" />
                         </Button>
@@ -293,7 +332,90 @@ export function CharacterCard({
                                     <Check className="h-3 w-3" /> 已确认
                                 </div>
                             )}
+                            {!isConfirmed && hasUnconfirmedVersion && (
+                                <div className="absolute top-3 left-3 bg-amber-500/90 backdrop-blur-sm text-white text-[10px] px-2.5 py-1 rounded-full font-bold shadow-sm flex items-center gap-1.5 border border-white/20">
+                                    待确认新版本
+                                </div>
+                            )}
                         </div>
+                    )}
+
+                    {/* Version Comparison - when unconfirmed version exists */}
+                    {hasUnconfirmedVersion && confirmedImage && displayImage && (
+                        <div className="space-y-3 p-4 bg-gradient-to-br from-amber-50/50 to-orange-50/50 dark:from-amber-950/20 dark:to-orange-950/20 rounded-xl border border-amber-200/50 dark:border-amber-800/30">
+                            <div className="flex items-center gap-2 text-sm font-semibold text-amber-800 dark:text-amber-200">
+                                <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                </svg>
+                                版本对比
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-3">
+                                <div className="space-y-1.5">
+                                    <div className="text-[10px] font-bold text-amber-700 dark:text-amber-300 uppercase tracking-wider">新版本</div>
+                                    <div className="relative aspect-video rounded-lg overflow-hidden bg-muted ring-2 ring-amber-400">
+                                        <Image
+                                            src={displayImage.imageUrl}
+                                            alt="新版本"
+                                            fill
+                                            className="object-cover"
+                                            sizes="180px"
+                                        />
+                                    </div>
+                                </div>
+
+                                <div className="space-y-1.5">
+                                    <div className="text-[10px] font-bold text-green-700 dark:text-green-300 uppercase tracking-wider">当前确认版本</div>
+                                    <div className="relative aspect-video rounded-lg overflow-hidden bg-muted ring-2 ring-green-400">
+                                        <Image
+                                            src={confirmedImage.imageUrl}
+                                            alt="已确认版本"
+                                            fill
+                                            className="object-cover"
+                                            sizes="180px"
+                                        />
+                                    </div>
+                                </div>
+                            </div>
+
+
+
+                            <div className="flex gap-2 pt-2">
+                                <Button
+                                    size="sm"
+                                    className="flex-1 bg-green-600 hover:bg-green-700 text-white"
+                                    onClick={() => {
+                                        if (displayImage?.id) {
+                                            onConfirm(displayImage.id);
+                                        }
+                                    }}
+                                >
+                                    <Check className="h-3.5 w-3.5 mr-1.5" />
+                                    确认新版
+                                </Button>
+                                {onRevert && (
+                                    <Button
+                                        size="sm"
+                                        variant="outline"
+                                        className="flex-1 border-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/30"
+                                        onClick={onRevert}
+                                    >
+                                        ↩️ 恢复旧版
+                                    </Button>
+                                )}
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Standalone Improvement Section - Always visible if there is an image */}
+                    {displayImage && (
+                        <CharacterImprovementSection
+                            improvementNote={improvementNote}
+                            onImprovementNoteChange={setImprovementNote}
+                            onGenerate={onGenerate}
+                            isGenerating={isGenerating}
+                            character={character}
+                        />
                     )}
 
                     {/* Character Info / Edit Form */}

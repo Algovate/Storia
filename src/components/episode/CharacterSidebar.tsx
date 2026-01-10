@@ -187,6 +187,7 @@ export function CharacterSidebar({ characters, hasParsed, onImageClick, ttsModel
                     isBatchGenerating={characters.isBatchGenerating}
                     onImageClick={onImageClick}
                     onCharacterUpdate={characters.handleCharacterUpdate}
+                    onRevertToConfirmed={characters.handleRevertToConfirmed}
                     onAddCharacter={handleOpenNameInput}
                     compact={true}
                     ttsModel={ttsModel}

@@ -9,7 +9,7 @@
 // Base Types
 // =============================================================================
 
-export type ModelType = 'image' | 'video';
+export type ModelType = 'image' | 'video' | 'image-edit';
 
 export interface BaseCapabilities {
     type: ModelType;
@@ -60,10 +60,45 @@ export interface VideoModelCapabilities extends BaseCapabilities {
 }
 
 // =============================================================================
+// Image Edit Model Capabilities
+// =============================================================================
+
+export interface ImageEditModelCapabilities extends BaseCapabilities {
+    type: 'image-edit';
+    /** Whether model supports text prompt for editing */
+    supportsPrompt: boolean;
+    /** Whether model supports source image input */
+    supportsSourceImage: boolean;
+    /** Whether model supports seed control */
+    supportsSeed?: boolean;
+    /** Whether model supports guidance scale */
+    supportsGuidanceScale: boolean;
+    /** Default guidance scale */
+    defaultGuidanceScale?: number;
+    /** Range for guidance scale */
+    guidanceScaleRange?: { min: number; max: number };
+    /** Supported output sizes */
+    supportedSizes?: string[];
+    /** Default output size */
+    defaultSize?: string;
+    /** Whether model supports watermark */
+    supportsWatermark?: boolean;
+    /** Model specific capabilities tags */
+    capabilities?: string[];
+    /** Recommended use cases */
+    useCases?: string[];
+
+    // UI Metadata (from YAML)
+    label?: string;
+    badge?: string;
+    description?: string;
+}
+
+// =============================================================================
 // Union Types
 // =============================================================================
 
-export type ModelCapabilities = ImageModelCapabilities | VideoModelCapabilities;
+export type ModelCapabilities = ImageModelCapabilities | VideoModelCapabilities | ImageEditModelCapabilities;
 
 // =============================================================================
 // Type Guards
@@ -79,6 +114,12 @@ export function isVideoModelCapabilities(
     caps: ModelCapabilities
 ): caps is VideoModelCapabilities {
     return caps.type === 'video';
+}
+
+export function isImageEditModelCapabilities(
+    caps: ModelCapabilities
+): caps is ImageEditModelCapabilities {
+    return caps.type === 'image-edit';
 }
 
 // =============================================================================
@@ -103,4 +144,11 @@ export const DEFAULT_VIDEO_CAPABILITIES: VideoModelCapabilities = {
     asyncGeneration: true,
     resolutions: ['720p'],
     supportsAudio: false,
+};
+
+export const DEFAULT_IMAGE_EDIT_CAPABILITIES: ImageEditModelCapabilities = {
+    type: 'image-edit',
+    supportsPrompt: true,
+    supportsSourceImage: true,
+    supportsGuidanceScale: false,
 };

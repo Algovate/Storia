@@ -143,12 +143,17 @@ export const STYLE_PRESETS = [
     { label: "复古动画", value: "80s Anime, Cel Shaded, Retro", color: "#f4a261" },
 ] as const;
 
+
 export const IMAGE_GEN_MODELS = [
-    { value: "doubao", label: "豆包·即梦 4.5", badge: "默认", description: "风格化能力强" },
-    { value: "seededit", label: "豆包·即梦 3.0 编辑", badge: "编辑", description: "支持指令修图 (I2I)" },
-    { value: "models/gemini-3-flash-preview", label: "Gemini 3 Flash", badge: "快速", description: "快速生成，预览版" },
-    { value: "models/gemini-3-pro-image-preview", label: "Gemini 3 Pro Image", badge: "高质量", description: "高保真专业图像模型" },
+    { value: "doubao", label: "豆包·即梦 4.5", badge: "默认", description: "风格化能力强 (T2I)" },
+    { value: "models/gemini-3-flash-preview", label: "Gemini 3 Flash", badge: "快速", description: "快速生成 (T2I)" },
+    { value: "models/gemini-3-pro-image-preview", label: "Gemini 3 Pro Image", badge: "高质量", description: "高保真 (T2I)" },
 ];
+
+export const IMAGE_EDIT_MODELS = [
+    { value: "doubao-seededit-3-0-i2i", label: "豆包·即梦 3.0 编辑", badge: "推荐", description: "定向编辑，保持一致性 (I2I)" },
+];
+
 
 export const VIDEO_MODELS = [
     { value: "volcengine-seedance", label: "豆包 Seedance 1.5", badge: "推荐", description: "最高品质，首尾帧约束" },
@@ -169,6 +174,7 @@ export const TTS_MODELS = [
 
 export const DEFAULT_VIDEO_MODEL = "volcengine-seedance";
 export const DEFAULT_IMAGE_MODEL = "doubao";
+export const DEFAULT_IMAGE_EDIT_MODEL = "doubao-seededit-3-0-i2i";
 export const DEFAULT_TTS_MODEL = "volcengine";
 
 export const IMAGE_RESOLUTIONS = [

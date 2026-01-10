@@ -32,8 +32,17 @@ export interface ImageGenerationOutput {
     mimeType: string;
 }
 
+export interface ImageEditInput {
+    sourceImage: string;          // Base64 encoded source image
+    prompt: string;                // Edit instruction
+    modelOverride?: string;        // Model to use
+    guidanceScale?: number;        // Guidance strength (1.0-10.0)
+    size?: string;                 // "adaptive" | "1024x1024" | etc.
+}
+
 export interface AIProvider {
     id: string; // "google", "volcengine"
     generateContent(params: GenerateContentParams): Promise<UnifiedResponse>;
     generateImage?(input: ImageGenerationInput): Promise<ImageGenerationOutput>;
+    editImage?(input: ImageEditInput): Promise<ImageGenerationOutput>;
 }

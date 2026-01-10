@@ -33,6 +33,23 @@ export class UnifiedAIClient {
                 ...input,
                 modelOverride: realModelId
             });
+        },
+
+        editImage: async (input: import("./providers/types").ImageEditInput): Promise<import("./providers/types").ImageGenerationOutput> => {
+            // Determine model to use (defaults to edit model if not specified)
+            const requestedModel = input.modelOverride || "doubao-seededit-3-0-i2i";
+            const { providerId, realModelId } = resolveModelProvider(requestedModel);
+
+            const provider = getProvider(providerId);
+
+            if (!provider.editImage) {
+                throw new Error(`Provider ${providerId} does not support image editing`);
+            }
+
+            return provider.editImage({
+                ...input,
+                modelOverride: realModelId
+            });
         }
     };
 }

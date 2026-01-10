@@ -69,6 +69,7 @@ model Episode {
   highFidelityMode  Boolean       @default(false) // Enable Nano Banana Pro for high-fidelity multi-character consistency
   imageResolution   String        @default("1K")  // Image resolution: "1K" | "2K" | "4K" (only used with highFidelityMode)
   imageGenModel     String        @default("gemini") // Image generation model: "gemini" | "doubao"
+  imageEditModel    String?       // Image edit model for guided improvements (i2i): "doubao-seededit-3-0-i2i"
   targetDuration    Int?      @default(180) // Target video duration in seconds (default 3 min)
   sandiaoMode       Boolean   @default(false) // Long-strip comedy format (9-12 panels)
   seasonNumber      Int?      // Optional season number for virtual grouping
@@ -109,6 +110,7 @@ model Series {
   qaChecks             String?            // JSON: must-check items and thresholds
   imageResolution      String?            // Preferred resolution for the series (e.g. "1K" | "2K" | "4K")
   imageGenModel        String?            // Preferred image generation model (e.g. "gemini" | "doubao")
+  imageEditModel       String?            // Preferred image edit model for guided improvements (i2i)
   highFidelityMode     Boolean            @default(false) // Enable high-fidelity multi-character consistency
   videoModel           String?            // Preferred video generation model
   representationType   RepresentationType? // Optional default visual paradigm

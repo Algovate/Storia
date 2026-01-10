@@ -24,10 +24,12 @@ const DEFAULT_FORM_STATE: SeriesFormState = {
     ttsModel: "volcengine",
     toneGuideline: "",
     imageGenModel: "gemini",
+    imageEditModel: "doubao-seededit-3-0-i2i",
     videoModel: "volcengine-seedance",
     imageResolution: "1K",
     highFidelityMode: false,
     lockImageGenModel: false,
+    lockImageEditModel: false,
     lockVideoModel: false,
     lockImageResolution: false,
     lockHighFidelityMode: false,
@@ -90,10 +92,12 @@ export function useSeriesData({ seriesId }: UseSeriesDataOptions) {
                 ttsModel: data.ttsModel || "volcengine",
                 toneGuideline: data.toneGuideline || "",
                 imageGenModel: data.imageGenModel || "gemini",
+                imageEditModel: data.imageEditModel || "doubao-seededit-3-0-i2i",
                 videoModel: data.videoModel || "volcengine-seedance",
                 imageResolution: data.imageResolution || "1K",
                 highFidelityMode: data.highFidelityMode || false,
                 lockImageGenModel: !!locks.imageGenModel,
+                lockImageEditModel: !!locks.imageEditModel,
                 lockVideoModel: !!locks.videoModel,
                 lockImageResolution: !!locks.imageResolution,
                 lockHighFidelityMode: locks.highFidelityMode !== undefined,
@@ -126,6 +130,7 @@ export function useSeriesData({ seriesId }: UseSeriesDataOptions) {
             // Build production locks object
             const productionLocks: Record<string, string | boolean | undefined> = {};
             if (stateToSave.lockImageGenModel) productionLocks.imageGenModel = stateToSave.imageGenModel;
+            if (stateToSave.lockImageEditModel) productionLocks.imageEditModel = stateToSave.imageEditModel;
             if (stateToSave.lockVideoModel) productionLocks.videoModel = stateToSave.videoModel;
             if (stateToSave.lockImageResolution) productionLocks.imageResolution = stateToSave.imageResolution;
             if (stateToSave.lockHighFidelityMode) productionLocks.highFidelityMode = stateToSave.highFidelityMode;
@@ -154,6 +159,7 @@ export function useSeriesData({ seriesId }: UseSeriesDataOptions) {
                     ttsModel: stateToSave.ttsModel,
                     toneGuideline: stateToSave.toneGuideline || null,
                     imageGenModel: stateToSave.imageGenModel,
+                    imageEditModel: stateToSave.imageEditModel, // NEW
                     videoModel: stateToSave.videoModel,
                     imageResolution: stateToSave.imageResolution,
                     highFidelityMode: stateToSave.highFidelityMode,

@@ -11,8 +11,10 @@ import yaml from "js-yaml";
 import {
     ImageModelCapabilities,
     VideoModelCapabilities,
+    ImageEditModelCapabilities,
     DEFAULT_IMAGE_CAPABILITIES,
     DEFAULT_VIDEO_CAPABILITIES,
+    DEFAULT_IMAGE_EDIT_CAPABILITIES,
 } from './types';
 
 // =============================================================================
@@ -39,9 +41,27 @@ interface VideoModelYaml {
     supported_aspect_ratios: string[] | null;
 }
 
+interface ImageEditModelYaml {
+    supports_prompt: boolean;
+    supports_source_image: boolean;
+    supports_seed?: boolean;
+    supports_guidance_scale: boolean;
+    default_guidance_scale?: number;
+    guidance_scale_range?: { min: number; max: number };
+    supported_sizes?: string[];
+    default_size?: string;
+    supports_watermark?: boolean;
+    capabilities?: string[];
+    use_cases?: string[];
+    label?: string;
+    badge?: string;
+    description?: string;
+}
+
 interface ModelsYamlConfig {
     image_models: Record<string, ImageModelYaml>;
     video_models: Record<string, VideoModelYaml>;
+    image_edit_models: Record<string, ImageEditModelYaml>;
     aliases: Record<string, string>;
 }
 
@@ -52,6 +72,7 @@ interface ModelsYamlConfig {
 let cachedConfig: ModelsYamlConfig | null = null;
 const imageCapabilitiesCache: Map<string, ImageModelCapabilities> = new Map();
 const videoCapabilitiesCache: Map<string, VideoModelCapabilities> = new Map();
+const imageEditCapabilitiesCache: Map<string, ImageEditModelCapabilities> = new Map();
 
 /**
  * Load and parse models.yaml configuration
@@ -68,6 +89,7 @@ function loadModelsConfig(): ModelsYamlConfig {
         cachedConfig = {
             image_models: {},
             video_models: {},
+            image_edit_models: {},
             aliases: {},
         };
         return cachedConfig;
@@ -151,6 +173,87 @@ export function isKnownImageModel(modelName: string): boolean {
 
     // Fuzzy match
     for (const key of Object.keys(config.image_models)) {
+        if (modelName.includes(key) || key.includes(modelName)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+// =============================================================================
+// Image Edit Model Capabilities
+// =============================================================================
+
+/**
+ * Convert YAML config to ImageEditModelCapabilities
+ */
+function parseImageEditCapabilities(yamlConfig: ImageEditModelYaml): ImageEditModelCapabilities {
+    return {
+        type: 'image-edit',
+        supportsPrompt: yamlConfig.supports_prompt,
+        supportsSourceImage: yamlConfig.supports_source_image,
+        supportsSeed: yamlConfig.supports_seed,
+        supportsGuidanceScale: yamlConfig.supports_guidance_scale,
+        defaultGuidanceScale: yamlConfig.default_guidance_scale,
+        guidanceScaleRange: yamlConfig.guidance_scale_range,
+        supportedSizes: yamlConfig.supported_sizes,
+        defaultSize: yamlConfig.default_size,
+        supportsWatermark: yamlConfig.supports_watermark,
+        capabilities: yamlConfig.capabilities,
+        useCases: yamlConfig.use_cases,
+        label: yamlConfig.label,
+        badge: yamlConfig.badge,
+        description: yamlConfig.description,
+    };
+}
+
+/**
+ * Get image edit model capabilities by model name
+ */
+export function getImageEditModelCapabilities(modelName: string): ImageEditModelCapabilities {
+    // Check cache first
+    if (imageEditCapabilitiesCache.has(modelName)) {
+        return imageEditCapabilitiesCache.get(modelName)!;
+    }
+
+    const config = loadModelsConfig();
+    const resolvedName = resolveAlias(modelName);
+
+    // Check if model exists in config
+    const yamlConfig = config.image_edit_models[resolvedName];
+    if (yamlConfig) {
+        const caps = parseImageEditCapabilities(yamlConfig);
+        imageEditCapabilitiesCache.set(modelName, caps);
+        return caps;
+    }
+
+    // Fuzzy match for partial model names
+    for (const [key, value] of Object.entries(config.image_edit_models)) {
+        if (modelName.includes(key) || key.includes(modelName)) {
+            const caps = parseImageEditCapabilities(value);
+            imageEditCapabilitiesCache.set(modelName, caps);
+            return caps;
+        }
+    }
+
+    // Warn about unknown model and return defaults
+    console.warn(`[modelCapabilities] Unknown image edit model: "${modelName}", using defaults`);
+    return DEFAULT_IMAGE_EDIT_CAPABILITIES;
+}
+
+/**
+ * Check if an image edit model is registered in the configuration
+ */
+export function isKnownImageEditModel(modelName: string): boolean {
+    const config = loadModelsConfig();
+    const resolvedName = resolveAlias(modelName);
+
+    // Direct match
+    if (config.image_edit_models[resolvedName]) return true;
+
+    // Fuzzy match
+    for (const key of Object.keys(config.image_edit_models)) {
         if (modelName.includes(key) || key.includes(modelName)) {
             return true;
         }
@@ -252,6 +355,14 @@ export function getRegisteredVideoModels(): string[] {
     return Object.keys(config.video_models);
 }
 
+/**
+ * Get all registered image edit model names
+ */
+export function getRegisteredImageEditModels(): string[] {
+    const config = loadModelsConfig();
+    return Object.keys(config.image_edit_models);
+}
+
 // =============================================================================
 // Clear Cache (for testing/hot reload)
 // =============================================================================
@@ -260,4 +371,5 @@ export function clearCapabilitiesCache(): void {
     cachedConfig = null;
     imageCapabilitiesCache.clear();
     videoCapabilitiesCache.clear();
+    imageEditCapabilitiesCache.clear();
 }

@@ -14,10 +14,12 @@ export interface SeriesFormState {
     ttsModel: string;
     toneGuideline: string;
     imageGenModel: string;
+    imageEditModel: string;
     videoModel: string;
     imageResolution: string;
     highFidelityMode: boolean;
     lockImageGenModel: boolean;
+    lockImageEditModel: boolean;
     lockVideoModel: boolean;
     lockImageResolution: boolean;
     lockHighFidelityMode: boolean;

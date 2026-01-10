@@ -20,13 +20,35 @@ export function useCharacters({ episodeId, initialCharacters = [], onUpdate, set
     const { waitForTask } = useAsyncTaskWaiter({ episodeId });
 
 
-    const handleGenerateReference = useCallback(async (characterId: string) => {
+    const handleGenerateReference = useCallback(async (characterId: string, appearanceData?: { appearance?: string; clothing?: string; colors?: string; characterName?: string }) => {
         setGeneratingRef(characterId);
         try {
+            // Get current character data from state to ensure we use the latest appearance
+            const character = characters.find(c => c.id === characterId);
+
+            // Prepare request body with latest appearance data if available
+            const requestBody: { regenerate?: boolean; appearance?: string; clothing?: string; colors?: string; characterName?: string } = {
+                regenerate: true,
+            };
+
+            // If appearance data is explicitly provided, use it (for unsaved edits)
+            if (appearanceData) {
+                if (appearanceData.appearance !== undefined) requestBody.appearance = appearanceData.appearance;
+                if (appearanceData.clothing !== undefined) requestBody.clothing = appearanceData.clothing;
+                if (appearanceData.colors !== undefined) requestBody.colors = appearanceData.colors;
+                if (appearanceData.characterName !== undefined) requestBody.characterName = appearanceData.characterName;
+            } else if (character) {
+                // Otherwise, use current character data from state (which should be up-to-date after save)
+                requestBody.appearance = character.appearance;
+                requestBody.clothing = character.clothing;
+                requestBody.colors = character.colors;
+                requestBody.characterName = character.name;
+            }
+
             const res = await fetch(`/api/episodes/${episodeId}/characters/${characterId}/reference`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ regenerate: true }),
+                body: JSON.stringify(requestBody),
             });
 
             if (!res.ok) {
@@ -57,14 +79,14 @@ export function useCharacters({ episodeId, initialCharacters = [], onUpdate, set
         } finally {
             setGeneratingRef(null);
         }
-    }, [episodeId, toast, onUpdate, waitForTask, setTaskLastUpdate]);
+    }, [episodeId, toast, onUpdate, waitForTask, setTaskLastUpdate, characters]);
 
-    const handleConfirmReference = useCallback(async (characterId: string) => {
+    const handleConfirmReference = useCallback(async (characterId: string, imageId?: string) => {
         try {
             await fetch(`/api/episodes/${episodeId}/characters/${characterId}/reference`, {
                 method: "PATCH",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ isConfirmed: true }),
+                body: JSON.stringify({ isConfirmed: true, imageId }),
             });
             onUpdate?.();
             toast.success("角色已确认");
@@ -118,6 +140,55 @@ export function useCharacters({ episodeId, initialCharacters = [], onUpdate, set
         setIsBatchGenerating(false);
         toast.success(`批量生成完成！成功 ${successCount} 个`);
     }, [characters, episodeId, toast, onUpdate, waitForTask, setTaskLastUpdate]);
+
+    const handleRevertToConfirmed = useCallback(async (characterId: string) => {
+        try {
+            // Find the character
+            const character = characters.find(c => c.id === characterId);
+            if (!character?.referenceImages) {
+                toast.error("未找到角色图像");
+                return;
+            }
+
+            // Find unconfirmed images
+            const unconfirmedImages = character.referenceImages.filter(img => !img.isConfirmed);
+            if (unconfirmedImages.length === 0) {
+                toast.info("没有待删除的未确认图像");
+                return;
+            }
+
+            // Delete all unconfirmed images
+            const deletePromises = unconfirmedImages.map(img =>
+                fetch(`/api/episodes/${episodeId}/characters/${characterId}/reference?imageId=${img.id}`, {
+                    method: "DELETE",
+                })
+            );
+
+            await Promise.all(deletePromises);
+            onUpdate?.();
+            toast.success("已恢复到上次确认的版本");
+        } catch (err) {
+            toast.error(err instanceof Error ? err.message : "恢复失败");
+        }
+    }, [characters, episodeId, toast, onUpdate]);
+
+    const handleDeleteImage = useCallback(async (characterId: string, imageId: string) => {
+        try {
+            const res = await fetch(`/api/episodes/${episodeId}/characters/${characterId}/reference?imageId=${imageId}`, {
+                method: "DELETE",
+            });
+
+            if (!res.ok) {
+                const data = await res.json();
+                throw new Error(data.error || "删除失败");
+            }
+
+            onUpdate?.();
+            toast.success("图像已删除");
+        } catch (err) {
+            toast.error(err instanceof Error ? err.message : "删除图像失败");
+        }
+    }, [episodeId, toast, onUpdate]);
 
     const handleBatchConfirm = useCallback(async () => {
         const needsConfirm = characters.filter((c) =>
@@ -208,7 +279,7 @@ export function useCharacters({ episodeId, initialCharacters = [], onUpdate, set
         }
     }, [episodeId, toast, onUpdate]);
 
-    const allConfirmed = characters.length > 0 && characters.every((c) => c.referenceImages?.some(img => img.isConfirmed));
+    const allConfirmed = characters.length > 0 && characters.every((c) => c.referenceImages?.some((img) => img.isConfirmed));
     const confirmedCount = characters.filter((c) => c.referenceImages?.some(img => img.isConfirmed)).length;
     const badge = characters.length > 0 ? `${confirmedCount}/${characters.length}` : undefined;
 
@@ -225,5 +296,7 @@ export function useCharacters({ episodeId, initialCharacters = [], onUpdate, set
         handleBatchConfirm,
         handleCharacterUpdate,
         handleAddCharacter,
+        handleRevertToConfirmed,
+        handleDeleteImage,
     };
 }
