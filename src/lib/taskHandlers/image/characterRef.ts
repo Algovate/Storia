@@ -1,0 +1,187 @@
+import prisma from "@/lib/db";
+import { AsyncTask } from "@prisma/client";
+import { saveImageToFile, generateThumbnail } from "@/lib/image/operations";
+import { getStyleContext } from "@/lib/style/composer";
+import { redactMetadataPrompt } from "@/lib/ai/generationSanitizer";
+
+interface CharacterRefTaskMetadata {
+    characterId: string;
+    characterName: string;
+    appearance: string;
+    clothing: string;
+    colors: string;
+    improvementNote?: string;
+    styleReferenceImageUrl?: string;
+    isMain?: boolean;
+    hasExistingRef?: boolean;
+    imageGenModel?: string;
+    imageEditModel?: string;
+    imageType?: string;
+    [key: string]: unknown;
+}
+
+export async function processCharacterRefTask(task: AsyncTask, metadata: Record<string, unknown>) {
+    const {
+        characterId,
+        characterName,
+        appearance,
+        clothing,
+        colors,
+        improvementNote,
+        styleReferenceImageUrl,
+        isMain,
+        hasExistingRef,
+        imageGenModel,
+        imageEditModel
+    } = metadata as unknown as CharacterRefTaskMetadata;
+
+    if (!characterId) {
+        throw new Error("Missing characterId for Character Reference generation");
+    }
+
+    const episode = await prisma.episode.findUnique({
+        where: { id: task.episodeId || "" },
+        include: {
+            series: {
+                select: {
+                    colorPalette: true,
+                    lightingStyle: true,
+                    textureStyle: true,
+                    globalNegativePrompt: true,
+                    imageGenModel: true,
+                    imageEditModel: true,
+                },
+            },
+        },
+    });
+    if (!episode) {
+        throw new Error("Episode not found for Character Reference generation");
+    }
+
+    // Verify character exists
+    const character = await prisma.character.findUnique({ where: { id: characterId as string } });
+    if (!character) {
+        console.warn(`Character ${characterId} not found, aborting Ref Image task`);
+        await prisma.asyncTask.update({
+            where: { id: task.id },
+            data: { status: "FAILED", error: "Character not found (deleted)" },
+        });
+        return { taskId: task.id, status: "FAILED", error: "Character not found", updated: true };
+    }
+
+    // Load style reference if available
+    let styleReferenceImageData: string | undefined;
+    if (styleReferenceImageUrl) {
+        const { loadPublicImageAsBase64 } = await import("@/lib/image/operations");
+        styleReferenceImageData = await loadPublicImageAsBase64(styleReferenceImageUrl as string);
+    }
+
+    // Smart routing: use image edit model if improvement note provided and has existing image
+    let result;
+    if (improvementNote && hasExistingRef) {
+        console.log(`[processCharacterRefTask] Using image EDIT model for improvement: "${improvementNote}"`);
+
+        // Load the current (latest) reference image
+        const currentImage = await prisma.referenceImage.findFirst({
+            where: { characterId: characterId as string },
+            orderBy: { createdAt: "desc" }
+        });
+
+        if (!currentImage?.imageUrl) {
+            throw new Error("Cannot edit: no existing reference image found despite hasExistingRef=true");
+        }
+
+        const { loadPublicImageAsBase64 } = await import("@/lib/image/operations");
+        const currentImageData = await loadPublicImageAsBase64(currentImage.imageUrl!) as string;
+
+        const { editReferenceImage } = await import("@/lib/ai/imageGenerator");
+        result = await editReferenceImage(
+            currentImageData,
+            improvementNote!, // Safe: checked in if condition
+            getStyleContext({
+                representationType: episode.representationType,
+                stylePreset: episode.stylePreset,
+                styleDetail: episode.styleDetail
+            }),
+            imageEditModel || episode.imageEditModel || episode.series?.imageEditModel || undefined
+        );
+    } else {
+        console.log(`[processCharacterRefTask] Using standard image GENERATION model`);
+
+        // Standard generation flow
+        const { generateReferenceImage } = await import("@/lib/ai/imageGenerator");
+        result = await generateReferenceImage(
+            characterName,
+            appearance,
+            clothing,
+            colors,
+            getStyleContext({
+                representationType: episode.representationType,
+                stylePreset: episode.stylePreset,
+                styleDetail: episode.styleDetail
+            }),
+            styleReferenceImageData,
+            imageGenModel,
+            improvementNote // Still pass it for text-based hint if no existing image
+        );
+    }
+
+    // Save image
+    const filename = `ref_${characterId}_${Date.now()}.png`;
+    const savedImageUrl = await saveImageToFile(result.imageData, filename);
+
+    // Generate thumbnail
+    let thumbnailUrl: string | null = null;
+    try {
+        thumbnailUrl = await generateThumbnail(result.imageData, filename);
+    } catch (e) {
+        console.error("Thumbnail generation failed:", e);
+    }
+
+    // Create or update reference image
+    // Create new reference image
+    const imageType = (metadata as any).imageType || "sheet";
+    await prisma.referenceImage.create({
+        data: {
+            characterId: characterId as string,
+            imageUrl: savedImageUrl,
+            ...(thumbnailUrl && { thumbnailUrl }),
+            isConfirmed: false,
+            imageType
+        },
+    });
+
+    // Clear panels if regenerating main character
+    if (hasExistingRef && isMain) {
+        await prisma.panel.updateMany({
+            where: { episodeId: task.episodeId, imageUrl: { not: null } },
+            data: { imageUrl: null, imageData: null, status: "PENDING" },
+        });
+    }
+
+    // Update Task
+    const characterMetadata = redactMetadataPrompt(metadata);
+    await prisma.asyncTask.update({
+        where: { id: task.id },
+        data: {
+            status: "SUCCEEDED",
+            progress: 100,
+            resultUrl: savedImageUrl,
+            metadata: JSON.stringify(characterMetadata),
+        },
+    });
+
+    // Emit Socket Event
+    try {
+        const { emitTaskComplete } = await import("@/lib/socket");
+        emitTaskComplete({
+            taskId: task.id,
+            episodeId: task.episodeId,
+            panelId: null,
+            status: "SUCCEEDED",
+            resultUrl: savedImageUrl,
+        });
+    } catch { /* ignore */ }
+
+    return { taskId: task.id, status: "SUCCEEDED", updated: true, resultUrl: savedImageUrl };
+}
