@@ -3,7 +3,7 @@
  * Common interfaces for Text-to-Speech engines
  */
 
-export type TTSEngine = "volcengine" | "gemini";
+export type TTSEngine = "volcengine" | "gemini" | "alibaba";
 
 /**
  * Voice category for filtering

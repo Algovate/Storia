@@ -2,10 +2,12 @@
 import { AIProvider } from "./types";
 import { GoogleProvider } from "./google";
 import { VolcengineProvider } from "./volcengine";
+import { AlibabaProvider } from "./alibaba";
 
 export const providers: Record<string, AIProvider> = {
     google: new GoogleProvider(),
     volcengine: new VolcengineProvider(),
+    alibaba: new AlibabaProvider(process.env.ALIBABA_API_KEY),
 };
 
 export function getProvider(id: string): AIProvider {

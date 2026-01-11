@@ -97,6 +97,22 @@ export interface GptprotoSora2Config {
     default_duration: number;
 }
 
+export interface AlibabaTextConfig {
+    api_url: string;
+    models: Record<string, string>;
+    default_model: string;
+    default_temperature: number;
+    default_max_tokens: number;
+}
+
+export interface AlibabaTTSConfig {
+    api_url: string;
+    default_model: string;
+    default_format: string;
+    default_sample_rate: number;
+    max_text_length: number;
+}
+
 export interface ProvidersConfig {
     volcengine: {
         tts: VolcengineTTSConfig;
@@ -109,6 +125,10 @@ export interface ProvidersConfig {
     };
     gptproto?: {
         sora2: GptprotoSora2Config;
+    };
+    alibaba?: {
+        text: AlibabaTextConfig;
+        tts?: AlibabaTTSConfig;
     };
 }
 
@@ -461,6 +481,7 @@ export const SENSITIVE_ENV_VARS = [
     { key: "VOLCENGINE_TTS_APPID", required: false, description: "火山TTS应用ID" },
     { key: "VOLCENGINE_TTS_TOKEN", required: false, description: "火山TTS Token" },
     { key: "SUNO_API_KEY", required: false, description: "Suno音乐生成密钥" },
+    { key: "ALIBABA_API_KEY", required: false, description: "阿里云通义千问API密钥" },
     { key: "PUBLIC_BASE_URL", required: false, description: "应用公网URL（用于回调和Reverse API）" },
 ] as const;
 

@@ -343,6 +343,42 @@ tts_models:
     supports_voice_cloning: false
     default_sample_rate: 24000
 
+  # Qwen3 TTS Flash - 阿里云通义千问语音合成
+  qwen3-tts-flash:
+    provider: "alibaba"
+    model_id: "qwen3-tts-flash"
+    max_text_length: 2000  # 建议单次最大字符数
+    supported_languages:
+      - "zh-CN"      # 普通话
+      - "zh-CN-dialect-cantonese"   # 粤语
+      - "zh-CN-dialect-sichuanese"  # 四川话
+      - "zh-CN-dialect-wu"          # 吴语
+      - "zh-CN-dialect-min"         # 闽南语
+      - "en-US"      # 英语
+      - "ja-JP"      # 日语
+      - "ko-KR"      # 韩语
+      - "fr-FR"      # 法语
+      - "de-DE"      # 德语
+      - "es-ES"      # 西班牙语
+      - "pt-PT"      # 葡萄牙语
+      - "ru-RU"      # 俄语
+      - "it-IT"      # 意大利语
+    supported_formats:
+      - "mp3"
+      - "wav"
+      - "ogg"
+    default_format: "mp3"
+    supports_streaming: true
+    supports_voice_cloning: true  # 支持音色克隆 (Qwen3-TTS-VC-Flash)
+    max_voices: 49  # 高质量音色数量
+    default_sample_rate: 24000
+    low_latency: true  # 首包延迟可低至 97ms
+    controllable_parameters:
+      - "speed"      # 语速
+      - "pitch"      # 音高
+      - "volume"     # 音量
+      - "emotion"    # 情感
+
 # ------------------------------------------------------------------------------
 # 文本生成模型 (LLM)
 # ------------------------------------------------------------------------------
@@ -387,6 +423,104 @@ text_models:
     supports_streaming: true
     default_temperature: 1.0
     pricing_tier: "premium"
+
+  # Qwen Flash - 阿里云通义千问快速模型
+  qwen-flash:
+    provider: "alibaba"
+    model_id: "qwen-flash"
+    context_window: 1000000  # 1M tokens 超长上下文
+    max_output_tokens: 8192
+    supports_vision: false
+    supports_function_calling: true
+    supports_json_mode: true
+    supports_streaming: true
+    default_temperature: 0.7
+    pricing_tier: "standard"
+    # 速率限制
+    rate_limit_rpm: 60  # 每分钟60次请求
+    rate_limit_tpm: 1000000  # 每分钟100万tokens
+    # 核心能力
+    capabilities:
+      - "快速推理"
+      - "超长上下文"
+      - "函数调用"
+      - "结构化输出"
+      - "流式响应"
+    # 适用场景
+    use_cases:
+      - "实时对话"
+      - "快速问答"
+      - "内容生成"
+      - "代码辅助"
+
+  # Qwen Plus - 阿里云通义千问增强模型
+  qwen-plus:
+    provider: "alibaba"
+    model_id: "qwen-plus"
+    context_window: 1000000  # 1M tokens 超长上下文
+    max_output_tokens: 8192
+    supports_vision: false
+    supports_function_calling: true
+    supports_json_mode: true
+    supports_streaming: true
+    default_temperature: 0.7
+    pricing_tier: "standard"
+    # 速率限制
+    rate_limit_rpm: 60  # 每分钟60次请求
+    rate_limit_tpm: 1000000  # 每分钟100万tokens
+    # 核心能力
+    capabilities:
+      - "平衡性能"
+      - "超长上下文"
+      - "函数调用"
+      - "结构化输出"
+      - "流式响应"
+      - "高准确性"
+    # 适用场景
+    use_cases:
+      - "复杂推理"
+      - "长文档分析"
+      - "专业写作"
+      - "数据分析"
+      - "知识问答"
+
+  # Qwen3 Max - 阿里云通义千问3旗舰模型
+  qwen3-max:
+    provider: "alibaba"
+    model_id: "qwen-max"
+    context_window: 262144  # 262K tokens
+    max_output_tokens: 65536  # 65K tokens 超大输出
+    supports_vision: false
+    supports_function_calling: true
+    supports_json_mode: true
+    supports_streaming: true
+    default_temperature: 0.7
+    pricing_tier: "premium"
+    # 速率限制
+    rate_limit_rpm: 60  # 每分钟60次请求
+    rate_limit_tpm: 500000  # 每分钟50万tokens
+    # 核心能力
+    capabilities:
+      - "顶级性能"
+      - "超大输出容量"
+      - "函数调用"
+      - "结构化输出"
+      - "流式响应"
+      - "复杂任务处理"
+      - "多轮对话"
+    # 适用场景
+    use_cases:
+      - "深度推理"
+      - "长篇创作"
+      - "复杂代码生成"
+      - "学术研究"
+      - "专业咨询"
+      - "多轮交互"
+    # MoE 架构特性
+    architecture:
+      type: "MoE"  # Mixture of Experts
+      parameters: ">1T"  # 超过1万亿参数
+      training_tokens: "36T"  # 36万亿token预训练
 
 # ------------------------------------------------------------------------------
 # 音乐生成模型

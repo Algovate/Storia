@@ -64,3 +64,28 @@ gptproto:
     api_url: https://gptproto.com/v1/videos
     default_resolution: 1280x720
     default_duration: 4
+
+# ------------------------------------------------------------------------------
+# 阿里云 / Alibaba Cloud (DashScope)
+# ------------------------------------------------------------------------------
+alibaba:
+  # 通义千问文本生成
+  text:
+    api_url: https://dashscope.aliyuncs.com/compatible-mode/v1
+    # 模型映射
+    models:
+      qwen-flash: qwen-flash        # 快速推理模型
+      qwen-plus: qwen-plus          # 增强性能模型
+      qwen-max: qwen-max            # 旗舰模型（可选）
+      qwen-turbo: qwen-turbo        # 高性能模型（可选）
+    default_model: qwen-plus
+    default_temperature: 0.7
+    default_max_tokens: 4096
+
+  # 通义千问语音合成
+  tts:
+    api_url: https://dashscope.aliyuncs.com/api/v1/services/audio/tts
+    default_model: qwen3-tts-flash
+    default_format: mp3
+    default_sample_rate: 24000
+    max_text_length: 2000
