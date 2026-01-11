@@ -29,8 +29,10 @@ function buildScriptBeatSummary(beats: ScriptBeat[]) {
     .map((beat) => {
       const title = beat.title || beat.summary || beat.id;
       const summary = beat.summary || title;
+      const emotion = beat.emotion ? ` [情绪：${beat.emotion}]` : "";
+      const camera = beat.cameraHint ? ` [镜头：${beat.cameraHint}]` : "";
       const reference = beat.reference ? `；引用：${beat.reference}` : "";
-      return `- ${beat.id}: ${title}（${summary}）${reference}`;
+      return `- ${beat.id}: ${title}（${summary}）${emotion}${camera}${reference}`;
     })
     .join("\n");
   if (beats.length > MAX_BEATS_IN_PROMPT) {
