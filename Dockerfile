@@ -17,8 +17,8 @@ WORKDIR /app
 # 复制 package 文件
 COPY package*.json ./
 
-# 安装依赖 (使用 npm ci 以保持一致性)
-RUN npm ci --only=production && npm cache clean --force
+# 安装所有依赖（包括 devDependencies，构建 Next.js 需要）
+RUN npm ci && npm cache clean --force
 
 # 复制 Prisma schema
 COPY prisma ./prisma/
@@ -32,14 +32,18 @@ COPY config ./config/
 # 复制源代码
 COPY . .
 
-# 构建 Next.js 应用
-RUN npm run build
+# 构建 Next.js 应用（需要 devDependencies）
+# 创建临时数据库文件并初始化 schema（用于构建时的数据库验证）
+RUN mkdir -p /tmp && \
+    touch /tmp/build.db && \
+    DATABASE_URL="file:/tmp/build.db" npx prisma db push --accept-data-loss && \
+    DATABASE_URL="file:/tmp/build.db" npm run build
 
 # 创建必要的目录
-RUN mkdir -p public/images public/video public/audio public/exports logs
+RUN mkdir -p public/images public/video public/audio public/exports logs data
 
 # 设置权限
-RUN chmod -R 755 public logs
+RUN chmod -R 755 public logs data
 
 # 暴露端口
 EXPOSE 3000

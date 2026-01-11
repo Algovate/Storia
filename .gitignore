@@ -53,6 +53,11 @@ prisma/dev.db-journal
 prisma/*.db
 prisma/*.db-journal
 
+# SQLite database (for Docker test setup)
+data/
+*.db
+*.db-journal
+
 # generated user content
 /public/images/
 /public/exports/

@@ -3,6 +3,8 @@ import { Activity, Users, CheckCircle2, XCircle, LayoutDashboard, Zap } from "lu
 
 import prisma from "@/lib/db";
 
+export const dynamic = "force-dynamic";
+
 async function getStats() {
     const [
         totalEpisodes,
