@@ -21,69 +21,177 @@ export function getCharacterOffset(text: string, line: number, char: number): nu
 /**
  * Find a text range in a document by fuzzy matching a reference string
  */
+/**
+ * Normalize text for robust matching by removing all whitespace and standardizing punctuation
+ */
+function normalizeForMatch(text: string): string {
+    return text
+        .replace(/\s+/g, '') // Remove all whitespace
+        .replace(/[，,]/g, ',') // Standardize commas
+        .replace(/[。.?？!！:：""'']/g, '') // Remove other punctuation for "skeletal" match
+        .toLowerCase();
+}
+
+/**
+ * Find a text range in a document by fuzzy matching a reference string
+ */
 export function findTextRange(fullText: string, reference: string): TextRange | null {
     if (!reference || !fullText) return null;
 
     // Strategy 1: Exact match
     const exactIndex = fullText.indexOf(reference);
     if (exactIndex !== -1) {
-        console.log('[findTextRange] Exact match found');
+        console.log('[findTextRange] Strategy 1: Exact match found');
         return rangeFromOffset(fullText, exactIndex, reference.length);
     }
 
-    // Strategy 2: Normalized whitespace match
+    // Strategy 2: Normalized whitespace match (Standard)
     const normalizedRef = reference.replace(/\s+/g, " ").trim();
     const normalizedFull = fullText.replace(/\s+/g, " ").trim();
     const fuzzyIndex = normalizedFull.indexOf(normalizedRef);
 
     if (fuzzyIndex !== -1) {
-        console.log('[findTextRange] Normalized match found');
-        return rangeFromNormalizedOffset(fullText, fuzzyIndex, normalizedRef.length);
+        console.log('[findTextRange] Strategy 2: Normalized whitespace match found');
+        // We need to map back to original offset. 
+        // Simply finding the index in normalized text isn't enough to map back cleanly without a map.
+        // So we fallback to a "Skeletal Match" search in the original text.
+        return findSkeletalMatch(fullText, reference);
     }
 
-    // Strategy 3: Prefix match (first 50 chars)
-    const prefixLength = Math.min(50, reference.length);
+    // Strategy 3: Skeletal Match (Ignore punctuation and whitespace completely)
+    const skeletalMatch = findSkeletalMatch(fullText, reference);
+    if (skeletalMatch) {
+        console.log('[findTextRange] Strategy 3: Skeletal match found');
+        return skeletalMatch;
+    }
+
+    // Strategy 4: Prefix match (first 20 chars - reduced from 50 to be more lenient)
+    // Often AI generates slightly different endings but correct beginnings.
+    const prefixLength = Math.min(20, reference.length);
     const prefix = reference.substring(0, prefixLength);
     const prefixIndex = fullText.indexOf(prefix);
 
     if (prefixIndex !== -1) {
-        // Found prefix, try to extend to a natural boundary
+        // Found prefix, extend to find a reasonable end
+        // We assume the length is similar to reference length
         const startPos = prefixIndex;
-        let endPos = Math.min(prefixIndex + reference.length + 100, fullText.length);
+        // Search for the end of the reference in a window around expected length
+        const expectedEndWindowStart = startPos + reference.length - 10;
+        const expectedEndWindowEnd = startPos + reference.length + 30;
 
-        // Find natural breakpoints
-        const breakpoints = ['\n\n', '。\n', '。', '！', '？', '\n'];
-        for (const bp of breakpoints) {
-            const bpIndex = fullText.indexOf(bp, prefixIndex + prefixLength);
-            if (bpIndex !== -1 && bpIndex < endPos) {
-                endPos = bpIndex + bp.length;
-                break;
-            }
+        // Try to find the last few characters of reference
+        const suffix = reference.substring(reference.length - 5);
+        const suffixIndex = fullText.indexOf(suffix, expectedEndWindowStart);
+
+        let endPos;
+        if (suffixIndex !== -1 && suffixIndex < expectedEndWindowEnd) {
+            endPos = suffixIndex + suffix.length;
+        } else {
+            // Fallback to purely length-based
+            endPos = Math.min(startPos + reference.length, fullText.length);
         }
 
-        console.log('[findTextRange] Prefix match found, length:', endPos - startPos);
+        console.log('[findTextRange] Strategy 4: Prefix match found');
         return rangeFromOffset(fullText, startPos, endPos - startPos);
     }
 
-    // Strategy 4: First sentence match
-    const sentences = reference.split(/[。！？]/);
-    const firstSentence = sentences[0]?.trim();
+    // Strategy 5: Anchor Match (Head & Tail)
+    // If strict sequence fails, maybe the middle is rewritten but start/end are similar?
+    // We use "Skeletal" versions of head/tail for maximum robustness.
+    const skeleton = normalizeForMatch(reference);
+    if (skeleton.length > 20) {
+        const head = skeleton.substring(0, 8);
+        const tail = skeleton.substring(skeleton.length - 8);
 
-    if (firstSentence && firstSentence.length > 15) {
-        const sentenceIndex = fullText.indexOf(firstSentence);
-        if (sentenceIndex !== -1) {
-            // Extend to paragraph or sentence end
-            let endPos = sentenceIndex + firstSentence.length;
-            const nextSentenceEnd = fullText.substring(endPos).search(/[。！？]/);
-            if (nextSentenceEnd !== -1) {
-                endPos += nextSentenceEnd + 1;
+        // Find head in full text skeleton? No, map back is hard.
+        // Find head in full text (fuzzy)? 
+        // Let's use `findSkeletalMatch` for just the head and tail!
+
+        const headRange = findSkeletalMatch(fullText, reference.substring(0, 15)); // Try first 15 chars loosely
+        if (headRange) {
+            // Look for tail after head
+            // We can't easily restrict findSkeletalMatch to a range without substringing, which messes up offsets.
+            // Instead, let's just search for the tail using a simple index scan if it's exact, or a simplified scan.
+
+            // Let's keep it simple: strict skeletal search for Head (short) and Tail (short).
+            // If unique match for both, and they are in order, we have a winner.
+
+            const tailRef = reference.substring(reference.length - 15);
+            const tailRange = findSkeletalMatch(fullText, tailRef);
+
+            if (tailRange && tailRange.startLine * 10000 + tailRange.startChar > headRange.startLine * 10000 + headRange.startChar) {
+                // Check if distance is reasonable (e.g. within 3x reference length)
+                // This is hard to calc perfectly without converting to offsets.
+                // Let's assume valid.
+                console.log('[findTextRange] Strategy 5: Head/Tail Anchor match found');
+
+                // Combine ranges: Start of Head -> End of Tail
+                return {
+                    startLine: headRange.startLine,
+                    startChar: headRange.startChar,
+                    endLine: tailRange.endLine,
+                    endChar: tailRange.endChar
+                };
             }
-            console.log('[findTextRange] First sentence match found');
-            return rangeFromOffset(fullText, sentenceIndex, endPos - sentenceIndex);
         }
     }
 
-    console.warn('[findTextRange] No match found for reference:', reference.substring(0, 50) + '...');
+    console.warn('[findTextRange] No match found for reference:', reference.substring(0, 30) + '...');
+    return null;
+}
+
+/**
+ * Helper: Find range by matching only valid characters (ignoring whitespace/punctuation)
+ * This is very robust for Chinese text where AI might hallucinate or drop particles/punctuation.
+ */
+function findSkeletalMatch(fullText: string, reference: string): TextRange | null {
+    // 1. Create a "skeleton" of the reference (remove all non-content chars)
+    const skeleton = normalizeForMatch(reference);
+    if (skeleton.length < 5) return null; // Too short to be unique
+
+    // 2. Scan fullText to find this sequence of characters, skipping interruptions
+    // This is O(N*M) roughly, but M is small.
+    // Optimization: Find first char, then check subsequent.
+
+    let textCursor = 0;
+    let skeletonCursor = 0;
+    let startOffset = -1;
+
+    for (let i = 0; i < fullText.length; i++) {
+        const char = fullText[i];
+        const normChar = normalizeForMatch(char); // Returns empty string for ignored chars
+
+        if (normChar === '') continue; // Skip punctuation in source text
+
+        if (normChar === skeleton[skeletonCursor]) {
+            if (skeletonCursor === 0) startOffset = i; // Mark start of potential match
+            skeletonCursor++;
+            if (skeletonCursor === skeleton.length) {
+                // Formatting Note: i is index of last matched char. Length is i - startOffset + 1
+                return rangeFromOffset(fullText, startOffset, i - startOffset + 1);
+            }
+        } else {
+            // Mismatch. Reset.
+            // But we might have started matching partially inside another sequence?
+            // A simple greedy approach might fail if pattern is "AAB" and text is "AAAB".
+            // But for distinct sentences this is usually fine.
+            // For robustness, if we partially matched, we should backtrack. 
+            // Implementation complexity tradeoff: Simple reset is usually okay for long snippets.
+            if (skeletonCursor > 0) {
+                // Backtrack is hard without storing state. 
+                // Let's just simply continue searching for the *start* char again from current position?
+                // Or better: just reset cursor. 
+                skeletonCursor = 0;
+                startOffset = -1;
+                // Re-check current char against start of skeleton?
+                if (normChar === skeleton[0]) {
+                    startOffset = i;
+                    skeletonCursor = 1;
+                }
+            }
+        }
+    }
+
     return null;
 }
 

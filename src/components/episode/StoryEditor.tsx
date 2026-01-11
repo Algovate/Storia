@@ -245,12 +245,17 @@ export function StoryEditor({
                                                 textareaRef={textareaRef}
                                                 onTextClick={setSelectedBeatId}
                                                 beats={enhancedBeats}
+                                                // Also apply forceful typography to Overlay to match
+                                                className="!text-base !leading-[1.8] !tracking-wider"
                                             />
                                         )}
 
 
                                         <Textarea
                                             ref={(ref) => {
+                                                // Assign to the ref needed by Overlay
+                                                textareaRef.current = ref;
+
                                                 // Auto-resize logic
                                                 if (ref && !storyEditor.isFullscreen) {
                                                     ref.style.height = 'auto';
@@ -269,6 +274,8 @@ export function StoryEditor({
                                                 "w-full resize-none border-0 focus-visible:ring-0 p-0",
                                                 "bg-transparent placeholder:text-muted-foreground/40",
                                                 "story-editor-text relative z-0",
+                                                // FORCE typography to override Textarea's default text-sm
+                                                "!text-base !leading-[1.8] !tracking-wider",
                                                 storyEditor.isFullscreen ? "h-full min-h-[calc(100vh-12rem)]" : "overflow-hidden"
                                             )}
                                             style={!storyEditor.isFullscreen ? { minHeight: '600px' } : undefined}
