@@ -1,11 +1,15 @@
 "use client";
 
 import { useState, useCallback } from "react";
-import type { AnalyzedCharacter, AnalyzedScene, AnalyzedPanel } from "@/lib/ai/story/types";
+import type { AnalyzedCharacter, AnalyzedScene } from "@/lib/ai/story/types";
 import type { ScriptBeat } from "@/types/script";
+import * as wizardApi from "@/lib/wizard/wizardApiClient";
 
 export type WizardStep = 1 | 2 | 3 | 4;
 
+/**
+ * State structure for the story wizard
+ */
 export interface WizardState {
     currentStep: WizardStep;
     storyText: string;
@@ -34,6 +38,28 @@ const initialState: WizardState = {
     error: null,
 };
 
+/**
+ * Custom hook for managing story wizard state and operations
+ * 
+ * This hook orchestrates the multi-step wizard flow for importing and analyzing
+ * story content, including character analysis, beat generation, scene splitting,
+ * and panel generation.
+ * 
+ * @param episodeId - The episode ID for which the wizard is running
+ * @returns Wizard state and action methods
+ * 
+ * @example
+ * ```tsx
+ * const wizard = useStoryWizard(episodeId);
+ * 
+ * // Analyze characters from story text
+ * await wizard.analyzeCharacters();
+ * 
+ * // Navigate between steps
+ * wizard.nextStep();
+ * wizard.prevStep();
+ * ```
+ */
 export function useStoryWizard(episodeId: string) {
     const [state, setState] = useState<WizardState>(initialState);
 
@@ -79,7 +105,10 @@ export function useStoryWizard(episodeId: string) {
         });
     }, []);
 
-    // Step 1: Analyze Characters
+    /**
+     * Analyzes characters from the current story text
+     * Updates the characters state on success
+     */
     const analyzeCharacters = useCallback(async () => {
         if (!state.storyText.trim()) {
             setError("请先输入故事内容");
@@ -87,94 +116,81 @@ export function useStoryWizard(episodeId: string) {
         }
         setState((prev) => ({ ...prev, isAnalyzingCharacters: true, error: null }));
         try {
-            const res = await fetch(`/api/episodes/${episodeId}/wizard/analyze-characters`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ storyText: state.storyText }),
-            });
-            if (!res.ok) {
-                const err = await res.json();
-                throw new Error(err.error || "角色分析失败");
-            }
-            const data = await res.json();
+            const characters = await wizardApi.analyzeCharacters(episodeId, state.storyText);
             setState((prev) => ({
                 ...prev,
-                characters: data.characters || [],
+                characters,
                 isAnalyzingCharacters: false,
             }));
-        } catch (e) {
+        } catch (error) {
             setState((prev) => ({
                 ...prev,
                 isAnalyzingCharacters: false,
-                error: (e as Error).message,
+                error: error instanceof wizardApi.WizardApiError ? error.message : "角色分析失败",
             }));
         }
-    }, [state.storyText, episodeId, setError]);
+    }, [episodeId, state.storyText, setError]);
 
-    // Step 2: Generate Beats
+    /**
+     * Generates story beats from the current story text and characters
+     * Updates the beats state on success
+     */
     const generateBeats = useCallback(async () => {
         setState((prev) => ({ ...prev, isGeneratingBeats: true, error: null }));
         try {
-            const res = await fetch(`/api/episodes/${episodeId}/wizard/generate-beats`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    storyText: state.storyText,
-                    characters: state.characters,
-                }),
-            });
-            if (!res.ok) {
-                const err = await res.json();
-                throw new Error(err.error || "节拍生成失败");
-            }
-            const data = await res.json();
+            const beats = await wizardApi.generateBeats(
+                episodeId,
+                state.storyText,
+                state.characters.length > 0 ? state.characters : undefined
+            );
             setState((prev) => ({
                 ...prev,
-                beats: data.beats || [],
+                beats,
                 isGeneratingBeats: false,
             }));
-        } catch (e) {
+        } catch (error) {
             setState((prev) => ({
                 ...prev,
                 isGeneratingBeats: false,
-                error: (e as Error).message,
+                error: error instanceof wizardApi.WizardApiError ? error.message : "节拍生成失败",
             }));
         }
-    }, [state.storyText, state.characters, episodeId]);
+    }, [episodeId, state.storyText, state.characters]);
 
-    // Step 3: Split Scenes
+    /**
+     * Splits the story into scenes based on current context
+     * Updates the scenes state on success
+     */
     const splitScenes = useCallback(async () => {
         setState((prev) => ({ ...prev, isSplittingScenes: true, error: null }));
         try {
-            const res = await fetch(`/api/episodes/${episodeId}/wizard/split-scenes`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    storyText: state.storyText,
-                    characters: state.characters,
-                    beats: state.beats,
-                }),
-            });
-            if (!res.ok) {
-                const err = await res.json();
-                throw new Error(err.error || "场景拆分失败");
-            }
-            const data = await res.json();
+            const scenes = await wizardApi.splitScenes(
+                episodeId,
+                state.storyText,
+                state.characters.length > 0 ? state.characters : undefined,
+                state.beats.length > 0 ? state.beats : undefined
+            );
             setState((prev) => ({
                 ...prev,
-                scenes: data.scenes || [],
+                scenes,
                 isSplittingScenes: false,
             }));
-        } catch (e) {
+        } catch (error) {
             setState((prev) => ({
                 ...prev,
                 isSplittingScenes: false,
-                error: (e as Error).message,
+                error: error instanceof wizardApi.WizardApiError ? error.message : "场景拆分失败",
             }));
         }
-    }, [state.storyText, state.characters, state.beats, episodeId]);
+    }, [episodeId, state.storyText, state.characters, state.beats]);
 
-    // Step 4: Generate Panels (triggers async task, returns taskId)
+    /**
+     * Generates panels from scenes (creates async background task)
+     * 
+     * @param sceneIndices - Optional array of scene indices to generate panels for.
+     *                       If not provided, generates panels for all scenes.
+     * @returns Task ID for tracking the background generation, or null on error
+     */
     const generatePanels = useCallback(async (sceneIndices?: number[]): Promise<string | null> => {
         setState((prev) => ({ ...prev, isGeneratingPanels: true, error: null }));
         try {
@@ -182,32 +198,24 @@ export function useStoryWizard(episodeId: string) {
                 ? sceneIndices.map((i) => state.scenes[i])
                 : state.scenes;
 
-            const res = await fetch(`/api/episodes/${episodeId}/wizard/generate-panels`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    storyText: state.storyText,
-                    characters: state.characters,
-                    beats: state.beats,
-                    scenes: scenesToGenerate,
-                }),
+            const taskId = await wizardApi.generatePanels(episodeId, {
+                storyText: state.storyText,
+                characters: state.characters,
+                beats: state.beats,
+                scenes: scenesToGenerate,
             });
-            if (!res.ok) {
-                const err = await res.json();
-                throw new Error(err.error || "分镜生成失败");
-            }
-            const data = await res.json();
+
             setState((prev) => ({ ...prev, isGeneratingPanels: false }));
-            return data.taskId || null;
-        } catch (e) {
+            return taskId;
+        } catch (error) {
             setState((prev) => ({
                 ...prev,
                 isGeneratingPanels: false,
-                error: (e as Error).message,
+                error: error instanceof wizardApi.WizardApiError ? error.message : "分镜生成失败",
             }));
             return null;
         }
-    }, [state.scenes, state.characters, episodeId]);
+    }, [episodeId, state.storyText, state.characters, state.beats, state.scenes]);
 
     return {
         ...state,

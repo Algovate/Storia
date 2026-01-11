@@ -8,12 +8,19 @@ import { sanitizeContent } from "../contentSanitizer";
 import type { AnalyzedCharacter, AnalyzedScene } from "./types";
 import { getRepresentationTypeLabel, type RepresentationType } from "@/lib/style/profiles";
 
+/**
+ * Options for scene splitting operation
+ */
 export interface SplitScenesOptions {
-    characters?: AnalyzedCharacter[]; // Context injection
-    targetDuration?: number;  // For pacing estimation
+    /** Known characters for context injection and consistency */
+    characters?: AnalyzedCharacter[];
+    /** Target duration for pacing estimation */
+    targetDuration?: number;
+    /** Representation type (e.g., manga, anime, live-action) */
     representationType?: RepresentationType;
-    storyText?: string; // Full story text if this function is called with a subset? No, input is storyText.
+    /** Script detail level */
     scriptDetailLevel?: string;
+    /** Script beats for additional context */
     scriptBeats?: unknown[]; // Type 'ScriptBeat[]' from types/script
 }
 

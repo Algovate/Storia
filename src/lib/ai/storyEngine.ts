@@ -46,7 +46,6 @@ export async function parseStory(
     characters: characters,
     targetDuration: options?.targetDuration,
     representationType: options?.representationType,
-    storyText: options?.scriptText,
     scriptDetailLevel: options?.scriptDetailLevel,
     scriptBeats: options?.scriptBeats
   };

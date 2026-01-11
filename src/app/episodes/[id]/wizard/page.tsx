@@ -13,11 +13,23 @@ interface PageProps {
     params: Promise<{ id: string }>;
 }
 
+/**
+ * Story wizard page component
+ * 
+ * Orchestrates the multi-step wizard flow for importing story content,
+ * including character analysis, beat generation, scene splitting, and
+ * panel generation.
+ */
+
 export default function StoryWizardPage({ params }: PageProps) {
     const { id: episodeId } = use(params);
     const router = useRouter();
     const wizard = useStoryWizard(episodeId);
 
+    /**
+     * Handles wizard completion and redirects to story editor
+     * Generates panels as an async task and redirects with task ID for tracking
+     */
     const handleComplete = async () => {
         const taskId = await wizard.generatePanels();
         if (taskId) {
@@ -26,6 +38,9 @@ export default function StoryWizardPage({ params }: PageProps) {
         }
     };
 
+    /**
+     * Renders the appropriate step component based on current wizard step
+     */
     const renderStep = () => {
         switch (wizard.currentStep) {
             case 1:

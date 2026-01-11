@@ -5,10 +5,17 @@ import { cn } from "@/lib/utils";
 import { Check, AlertCircle, X } from "lucide-react";
 import type { WizardStep } from "@/hooks/useStoryWizard";
 
+/**
+ * Props for the WizardLayout component
+ */
 interface WizardLayoutProps {
+    /** Current step in the wizard (1-4) */
     currentStep: WizardStep;
+    /** Error message to display, if any */
     error: string | null;
+    /** Callback to dismiss the error banner */
     onErrorDismiss: () => void;
+    /** Child components to render in the main content area */
     children: React.ReactNode;
 }
 
@@ -17,7 +24,16 @@ const STEPS = [
     { id: 2, label: "节拍", description: "剧情节奏" },
     { id: 3, label: "场景", description: "时空结构" },
     { id: 4, label: "分镜", description: "视觉生成" },
-];
+] as const;
+
+/**
+ * Layout component for the story import wizard
+ * 
+ * Provides a multi-step progress indicator, error banner, and content area
+ * for the wizard flow.
+ * 
+ * @param props - Component props
+ */
 
 export function WizardLayout({
     currentStep,
@@ -40,7 +56,7 @@ export function WizardLayout({
 
                                 return (
                                     <React.Fragment key={step.id}>
-                                        <li className="flex items-center gap-2">
+                                        <li className="flex items-center gap-2" aria-current={isCurrent ? "step" : undefined}>
                                             <div
                                                 className={cn(
                                                     "flex items-center justify-center w-8 h-8 rounded-full text-sm font-medium transition-colors",
@@ -48,6 +64,7 @@ export function WizardLayout({
                                                     isCurrent && "bg-primary/20 text-primary border-2 border-primary",
                                                     isUpcoming && "bg-muted text-muted-foreground"
                                                 )}
+                                                aria-label={`Step ${step.id}: ${step.label}`}
                                             >
                                                 {isComplete ? (
                                                     <Check className="w-4 h-4" />
