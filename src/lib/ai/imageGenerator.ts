@@ -86,6 +86,12 @@ Colors: ${safeColors}
 
 Style: ${style.positive}.
 Avoid: ${style.negative}.
+
+NEGATIVE PROMPT / RESTRICTIONS:
+- NO text, NO names, NO labels, NO speech bubbles
+- NO watermarks, NO signature
+- The image must be completely text-free
+
 Create a professional character design sheet including three views: Front view, Side view, and Back view. Full body character reference.`;
 
     if (styleReferenceImageData) {
@@ -108,6 +114,7 @@ NEGATIVE PROMPT / RESTRICTIONS:
 - DO NOT include any text, names, or labels from the reference image.
 - DO NOT make the character look like the reference character.
 - NO watermarks, NO signature.
+- NO text, NO speech bubbles, NO letters.
 
 Create a professional character design sheet including three views: Front view, Side view, and Back view. Full body character reference.`;
     }
@@ -220,7 +227,13 @@ Requirements:
 - NO characters or people in the image
 - Focus on environment, architecture, and atmosphere
 - Establish the visual tone and lighting for this scene
-- Professional quality background art suitable for story panels`;
+- Professional quality background art suitable for story panels
+
+NEGATIVE PROMPT / RESTRICTIONS:
+- NO text, NO subtitles, NO captions
+- NO signs, NO labels
+- NO watermarks, NO signature
+- The image must be completely text-free`;
 
     const targetAspectRatio = aspectRatio || IMAGE_GENERATION_CONFIG.aspectRatio;
     const targetModel = getTargetModel(imageGenModel);
@@ -828,7 +841,8 @@ Key Requirements:
 2. ${completionRequirement}
 3. ${changeRequirement}
 4. The visual difference must be clear enough for smooth video interpolation
-5. Maintain high consistency while ensuring distinct visual progression`;
+5. Maintain high consistency while ensuring distinct visual progression
+6. NO text, NO subtitles, NO watermarks, NO frames/borders`;
 
     if (style) {
         prompt += `\n\nStyle: ${style.positive}.\nAvoid: ${style.negative}.`;
