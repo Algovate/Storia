@@ -13,7 +13,7 @@ services:
       dockerfile: Dockerfile
     container_name: storia-test
     ports:
-      - "3000:3000"
+      - "3033:3000"
     environment:
       - NODE_ENV=production
       # SQLite 数据库路径（挂载到 volume）
