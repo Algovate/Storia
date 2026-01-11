@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import {
     Loader2, Music, Video, ChevronLeft, ChevronRight,
     LayoutGrid, Play, RotateCcw, XCircle,
-    Sparkles, Volume2, ImageIcon, Trash2, GripVertical, Link2, Link, Edit2, Eye, EyeOff
+    Sparkles, Volume2, ImageIcon, Trash2, GripVertical, Link2, Link, Edit2, Eye, EyeOff, Wand2
 } from "lucide-react";
 import { useState, useRef } from "react";
 import type { Panel } from "@/types/episode";
@@ -263,8 +263,21 @@ export function PanelPreviewCard({
                             </>
                         ) : (
                             <>
-                                <LayoutGrid className="h-10 w-10 text-muted-foreground/30" />
-                                <p className="text-sm text-muted-foreground">待生成</p>
+                                <div className="flex flex-col items-center gap-2">
+                                    <LayoutGrid className="h-10 w-10 text-muted-foreground/30" />
+                                    <p className="text-sm text-muted-foreground">待生成</p>
+                                </div>
+                                {onRegenerateImage && (
+                                    <Button
+                                        size="sm"
+                                        onClick={onRegenerateImage}
+                                        disabled={isRegeneratingImage || isGenerating}
+                                        className="gap-1.5 mt-2"
+                                    >
+                                        <Wand2 className="h-3.5 w-3.5" />
+                                        立即生成
+                                    </Button>
+                                )}
                             </>
                         )}
                     </div>
