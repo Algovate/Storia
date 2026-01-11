@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { Button, CompactSelect } from "@/components/ui";
 import {
     FileText, Pencil, Eye, Maximize2, Minimize2,
-    Sparkles, Wand2, Loader2
+    Sparkles, Wand2, Loader2, Import
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -12,6 +13,7 @@ import type { ScriptDetailLevel } from "@/types/script";
 import { QuickSeriesModelSelector } from "@/components/series/planning/QuickSeriesModelSelector";
 
 interface StoryEditorToolbarProps {
+    episodeId: string;
     seriesId?: string | null;
     storyEditor: {
         isPreviewMode: boolean;
@@ -47,6 +49,7 @@ const DETAIL_LEVEL_OPTIONS = [
 ];
 
 export function StoryEditorToolbar({
+    episodeId,
     seriesId,
     storyEditor,
     hasParsed,
@@ -244,6 +247,19 @@ export function StoryEditorToolbar({
                 </div>
 
                 <div className="h-4 w-[1px] bg-border/40 mx-1" />
+
+                {/* Wizard Entry Button */}
+                <Link href={`/episodes/${episodeId}/wizard`}>
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        className="h-7 text-xs"
+                        title="使用导入向导分步解析故事"
+                    >
+                        <Import className="h-3.5 w-3.5" />
+                        <span className="ml-1.5 hidden sm:inline">向导</span>
+                    </Button>
+                </Link>
 
                 {/* Parse Button - Primary Action */}
                 <Button

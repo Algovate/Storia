@@ -146,6 +146,7 @@ export function StoryEditor({
             storyEditor.isFullscreen && "fixed inset-0 z-50 bg-background"
         )}>
             <StoryEditorToolbar
+                episodeId={episodeId}
                 storyEditor={storyEditor}
                 hasParsed={hasParsed}
                 seriesId={seriesId}

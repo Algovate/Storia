@@ -1,0 +1,111 @@
+"use client";
+
+import React from "react";
+import { cn } from "@/lib/utils";
+import { Check, AlertCircle, X } from "lucide-react";
+import type { WizardStep } from "@/hooks/useStoryWizard";
+
+interface WizardLayoutProps {
+    currentStep: WizardStep;
+    error: string | null;
+    onErrorDismiss: () => void;
+    children: React.ReactNode;
+}
+
+const STEPS = [
+    { id: 1, label: "角色", description: "识别与确认" },
+    { id: 2, label: "节拍", description: "剧情节奏" },
+    { id: 3, label: "场景", description: "时空结构" },
+    { id: 4, label: "分镜", description: "视觉生成" },
+];
+
+export function WizardLayout({
+    currentStep,
+    error,
+    onErrorDismiss,
+    children,
+}: WizardLayoutProps) {
+    return (
+        <div className="min-h-screen bg-background flex flex-col">
+            {/* Header with Steps */}
+            <header className="border-b bg-card/50 backdrop-blur-sm sticky top-0 z-10">
+                <div className="max-w-5xl mx-auto px-6 py-4">
+                    <h1 className="text-lg font-semibold mb-4">故事导入向导</h1>
+                    <nav aria-label="Progress">
+                        <ol className="flex items-center gap-2">
+                            {STEPS.map((step, index) => {
+                                const isComplete = step.id < currentStep;
+                                const isCurrent = step.id === currentStep;
+                                const isUpcoming = step.id > currentStep;
+
+                                return (
+                                    <React.Fragment key={step.id}>
+                                        <li className="flex items-center gap-2">
+                                            <div
+                                                className={cn(
+                                                    "flex items-center justify-center w-8 h-8 rounded-full text-sm font-medium transition-colors",
+                                                    isComplete && "bg-primary text-primary-foreground",
+                                                    isCurrent && "bg-primary/20 text-primary border-2 border-primary",
+                                                    isUpcoming && "bg-muted text-muted-foreground"
+                                                )}
+                                            >
+                                                {isComplete ? (
+                                                    <Check className="w-4 h-4" />
+                                                ) : (
+                                                    step.id
+                                                )}
+                                            </div>
+                                            <div className="hidden sm:block">
+                                                <p
+                                                    className={cn(
+                                                        "text-sm font-medium",
+                                                        isCurrent ? "text-foreground" : "text-muted-foreground"
+                                                    )}
+                                                >
+                                                    {step.label}
+                                                </p>
+                                                <p className="text-xs text-muted-foreground">
+                                                    {step.description}
+                                                </p>
+                                            </div>
+                                        </li>
+                                        {index < STEPS.length - 1 && (
+                                            <div
+                                                className={cn(
+                                                    "flex-1 h-0.5 min-w-[2rem] max-w-[4rem]",
+                                                    step.id < currentStep ? "bg-primary" : "bg-muted"
+                                                )}
+                                            />
+                                        )}
+                                    </React.Fragment>
+                                );
+                            })}
+                        </ol>
+                    </nav>
+                </div>
+            </header>
+
+            {/* Error Banner */}
+            {error && (
+                <div className="bg-destructive/10 border-b border-destructive/20 px-6 py-3">
+                    <div className="max-w-5xl mx-auto flex items-center justify-between">
+                        <div className="flex items-center gap-2 text-destructive">
+                            <AlertCircle className="w-4 h-4" />
+                            <span className="text-sm">{error}</span>
+                        </div>
+                        <button onClick={onErrorDismiss} className="text-destructive hover:text-destructive/80">
+                            <X className="w-4 h-4" />
+                        </button>
+                    </div>
+                </div>
+            )}
+
+            {/* Main Content */}
+            <main className="flex-1 overflow-auto">
+                <div className="max-w-5xl mx-auto px-6 py-8">
+                    {children}
+                </div>
+            </main>
+        </div>
+    );
+}
