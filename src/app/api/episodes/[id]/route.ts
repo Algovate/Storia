@@ -63,10 +63,11 @@ const updateEpisodeSchema = z.object({
     styleDetail: z.string().optional().nullable(),
     aspectRatio: z.string().optional(), // Aspect ratio for all panels (e.g., "16:9", "1:1", "9:16")
     videoModel: z.string().optional(), // Video generation model (e.g., "local-ffmpeg", "volcengine-v2")
-    ttsModel: z.enum(["volcengine", "gemini"]).optional(), // TTS model
+    ttsModel: z.enum(["volcengine", "gemini", "qwen3-tts-flash"]).optional(), // TTS model
     imageGenModel: z.enum([
         "doubao",
         "gemini",
+        "wan2.6-t2i",
         "models/gemini-3-flash-preview",
         "models/gemini-3-pro-image-preview"
     ]).optional(), // Image generation model

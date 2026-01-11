@@ -26,6 +26,7 @@ image_models:
     min_pixels: 3686400  # 最小像素要求 (~1920x1920)
 
   # Wan 2.6 T2I - 阿里云通义万相 (User Requested)
+  wan2.6-t2i:
     name: "Wan 2.6 Text to Image"
     provider: "alibaba"
     model_id: "wan2.6-t2i" # Validated model ID from documentation

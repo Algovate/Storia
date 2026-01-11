@@ -146,6 +146,7 @@ export const STYLE_PRESETS = [
 
 export const IMAGE_GEN_MODELS = [
     { value: "doubao", label: "豆包·即梦 4.5", badge: "默认", description: "风格化能力强 (T2I)" },
+    { value: "wan2.6-t2i", label: "Wan 2.6 T2I", badge: "写实", description: "通义万相 2.6 (T2I)" },
     { value: "models/gemini-3-flash-preview", label: "Gemini 3 Flash", badge: "快速", description: "快速生成 (T2I)" },
     { value: "models/gemini-3-pro-image-preview", label: "Gemini 3 Pro Image", badge: "高质量", description: "高保真 (T2I)" },
 ];
@@ -156,6 +157,7 @@ export const IMAGE_EDIT_MODELS = [
 
 
 export const VIDEO_MODELS = [
+    { value: "wan2.6-i2v", label: "Wan 2.6 I2V", badge: "推荐", description: "通义万相 2.6 (高保真)" },
     { value: "volcengine-seedance", label: "豆包 Seedance 1.5", badge: "推荐", description: "最高品质，首尾帧约束" },
     { value: "seedance-1-0-pro", label: "豆包 Seedance 1.0", badge: "极速", description: "快速生成" },
     { value: "volcengine-seedance-pro-fast", label: "豆包 Seedance Fast", badge: "极速", description: "极速生成，无首尾帧" },
@@ -169,6 +171,7 @@ export const VIDEO_MODELS = [
 
 export const TTS_MODELS = [
     { value: "volcengine", label: "火山引擎", badge: "推荐", description: "豆包语音大模型" },
+    { value: "qwen3-tts-flash", label: "Qwen3 TTS", badge: "多方言", description: "通义千问语音 (多语言/方言)" },
     { value: "gemini", label: "Gemini", badge: "多语言", description: "Google Gemini TTS" },
 ];
 
