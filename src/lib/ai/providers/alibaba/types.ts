@@ -1,13 +1,3 @@
-/**
- * Alibaba Cloud (Qwen) Type Definitions
- * 
- * Types for Qwen text models and TTS services
- */
-
-// ============================================================================
-// Text Generation Types (Qwen LLM)
-// ============================================================================
-
 export interface QwenMessage {
     role: "system" | "user" | "assistant";
     content: string;
@@ -24,7 +14,6 @@ export interface QwenRequest {
 export interface QwenResponse {
     choices: Array<{
         message: {
-            role: string;
             content: string;
         };
         finish_reason: string;
@@ -36,15 +25,11 @@ export interface QwenResponse {
     };
 }
 
-// ============================================================================
-// TTS Types (Qwen3-TTS-Flash)
-// ============================================================================
-
 export interface QwenTTSParams {
     model: string;
     text: string;
     voice?: string;
-    format?: string;
+    format?: "mp3" | "wav" | "pcm";
     speed?: number;
     pitch?: number;
     volume?: number;
@@ -58,27 +43,21 @@ export interface QwenTTSResponse {
 export interface QwenTTSApiResponse {
     output: {
         audio: {
-            data: string;
-            expires_at: number;
-            id: string;
             url: string;
         };
-        finish_reason: string;
     };
     usage: {
-        characters: number;
+        text_characters: number;
     };
     request_id: string;
 }
 
-// ============================================================================
-// Configuration Types
-// ============================================================================
-
 export interface AlibabaTextConfig {
     api_url: string;
-    default_model?: string;
-    model_mappings?: Record<string, string>;
+    models: Record<string, string>;
+    default_model: string;
+    default_temperature: number;
+    default_max_tokens: number;
 }
 
 export interface AlibabaTTSConfig {
@@ -87,4 +66,124 @@ export interface AlibabaTTSConfig {
     default_format: string;
     default_sample_rate: number;
     max_text_length: number;
+}
+
+// Image Generation Types
+export interface AlibabaImageConfig {
+    api_url: string;
+}
+
+export interface WanImageRequest {
+    model: string;
+    input: {
+        prompt: string;
+        negative_prompt?: string;
+    };
+    parameters: {
+        size?: string; // e.g. "1024*1024"
+        n?: number;    // Number of images, default 1
+        steps?: number;
+        seed?: number;
+    };
+}
+
+// Multimodal Generation Types (Wan 2.6 T2I)
+export interface WanMultimodalRequest {
+    model: string;
+    input: {
+        messages: Array<{
+            role: string;
+            content: Array<{
+                text: string;
+            }>;
+        }>;
+    };
+    parameters: {
+        size?: string;
+        n?: number;
+        prompt_extend?: boolean;
+        watermark?: boolean;
+        negative_prompt?: string;
+    };
+}
+
+export interface WanMultimodalResponse {
+    output: {
+        choices: Array<{
+            message: {
+                role: string;
+                content: Array<{
+                    image: string;
+                    type: string;
+                }>;
+            };
+            finish_reason: string;
+        }>;
+    };
+    usage?: {
+        image_count: number;
+        size: string;
+    };
+    request_id: string;
+}
+
+// DashScope Async Task Types
+export enum WanTaskStatus {
+    PENDING = "PENDING",
+    RUNNING = "RUNNING",
+    SUCCEEDED = "SUCCEEDED",
+    FAILED = "FAILED",
+    UNKNOWN = "UNKNOWN",
+}
+
+export interface WanAsyncResponse {
+    output: {
+        task_id: string;
+        task_status: WanTaskStatus;
+    };
+    request_id: string;
+}
+
+export interface WanTaskResult {
+    output: {
+        task_id: string;
+        task_status: WanTaskStatus;
+        video_url?: string;
+        results?: Array<{
+            url: string;
+        }>;
+        error_message?: string;
+    };
+    request_id: string;
+}
+
+export interface WanImageResponse {
+    images: Array<{
+        url: string;
+    }>;
+}
+
+// Video Generation Types
+export interface WanVideoRequest {
+    model: string;
+    input: {
+        prompt?: string;
+        img_url?: string;
+    };
+    parameters: {
+        size?: string; // e.g. "1280*720"
+        steps?: number;
+        seed?: number;
+        duration?: number;
+        n?: number;
+    };
+}
+
+export interface WanVideoResponse {
+    output: {
+        video_url: string;
+    };
+    usage?: {
+        video_count: number;
+    };
 }

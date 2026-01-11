@@ -113,6 +113,10 @@ export interface AlibabaTTSConfig {
     max_text_length: number;
 }
 
+export interface AlibabaImageConfig {
+    api_url: string;
+}
+
 export interface ProvidersConfig {
     volcengine: {
         tts: VolcengineTTSConfig;
@@ -129,6 +133,7 @@ export interface ProvidersConfig {
     alibaba?: {
         text: AlibabaTextConfig;
         tts?: AlibabaTTSConfig;
+        image?: AlibabaImageConfig;
     };
 }
 

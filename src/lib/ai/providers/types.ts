@@ -40,9 +40,23 @@ export interface ImageEditInput {
     size?: string;                 // "adaptive" | "1024x1024" | etc.
 }
 
+export interface VideoGenerationInput {
+    prompt?: string;
+    image?: string; // URL or Base64
+    modelOverride?: string;
+    duration?: number; // Duration in seconds (if supported)
+    resolution?: "720p" | "1080p";
+}
+
+export interface VideoGenerationOutput {
+    videoData: string; // URL
+    mimeType: string;
+}
+
 export interface AIProvider {
-    id: string; // "google", "volcengine"
+    id: string; // "google", "volcengine", "alibaba"
     generateContent(params: GenerateContentParams): Promise<UnifiedResponse>;
     generateImage?(input: ImageGenerationInput): Promise<ImageGenerationOutput>;
     editImage?(input: ImageEditInput): Promise<ImageGenerationOutput>;
+    generateVideo?(input: VideoGenerationInput): Promise<VideoGenerationOutput>;
 }

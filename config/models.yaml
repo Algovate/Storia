@@ -25,6 +25,18 @@ image_models:
       - "1:1"
     min_pixels: 3686400  # 最小像素要求 (~1920x1920)
 
+  # Wan 2.6 T2I - 阿里云通义万相 (User Requested)
+    name: "Wan 2.6 Text to Image"
+    provider: "alibaba"
+    model_id: "wan2.6-t2i" # Validated model ID from documentation
+    features: ["aspect_ratio", "negative_prompt"]
+    supports_resolution: true
+    default_aspect_ratio: "1024*1024"
+    supported_aspect_ratios:
+      - "1024*1024"
+      - "720*1280"
+      - "1280*720"
+
   # Gemini 2.5 Flash Image - 高速图像生成模型
   gemini-2-5-flash-image:
     provider: "google"
@@ -94,6 +106,28 @@ image_edit_models:
 # 视频生成模型
 # ------------------------------------------------------------------------------
 video_models:
+  # Wan 2.6 I2V - 阿里云通义万相
+  wan2.6-i2v:
+    provider: "alibaba"
+    model_id: "wan2.6-i2v"
+    supports_start_frame: false
+    supports_end_frame: false
+    supports_character_ref: true
+    min_duration: 5
+    max_duration: 5
+    default_duration: 5
+    supported_durations:
+      - 5
+    async_generation: true
+    resolutions:
+      - "720p"
+    default_resolution: "720p"
+    supports_audio: false
+    supported_aspect_ratios:
+      - "16:9"
+      - "9:16"
+    default_aspect_ratio: "16:9"
+
   # Volcengine Seedance 1.5 Pro - 完整功能
   seedance-1-5-pro:
     provider: "volcengine"

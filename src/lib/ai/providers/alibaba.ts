@@ -4,7 +4,7 @@
  * Supports Qwen text models and Qwen3-TTS-Flash
  */
 
-import { AIProvider, GenerateContentParams, UnifiedResponse } from "./types";
+import { AIProvider, GenerateContentParams, UnifiedResponse, ImageGenerationInput, ImageGenerationOutput, VideoGenerationInput, VideoGenerationOutput } from "./types";
 import type {
     QwenMessage,
     QwenRequest,
@@ -14,13 +14,23 @@ import type {
     QwenTTSApiResponse,
     AlibabaTextConfig,
     AlibabaTTSConfig,
+    AlibabaImageConfig,
+    WanImageRequest,
+    WanImageResponse,
+    WanVideoRequest,
+    WanAsyncResponse,
+    WanTaskResult,
+    WanMultimodalRequest,
+    WanMultimodalResponse,
 } from "./alibaba/types";
+import { WanTaskStatus } from "./alibaba/types";
 
 export class AlibabaProvider implements AIProvider {
     id = "alibaba";
     private apiKey: string;
     private textConfig!: AlibabaTextConfig;
     private ttsConfig!: AlibabaTTSConfig | null;
+    private imageConfig!: AlibabaImageConfig | null;
 
     constructor(apiKey?: string) {
         this.apiKey = apiKey || process.env.ALIBABA_API_KEY || "";
@@ -37,15 +47,25 @@ export class AlibabaProvider implements AIProvider {
 
             this.textConfig = providersConfig.alibaba?.text || {
                 api_url: "https://dashscope.aliyuncs.com/compatible-mode/v1",
+                models: {},
+                default_model: "qwen-plus",
+                default_temperature: 0.7,
+                default_max_tokens: 4096,
             };
 
             this.ttsConfig = providersConfig.alibaba?.tts || null;
+            this.imageConfig = providersConfig.alibaba?.image || null;
         } catch (error) {
             // Fallback to defaults
             this.textConfig = {
                 api_url: "https://dashscope.aliyuncs.com/compatible-mode/v1",
+                models: {},
+                default_model: "qwen-plus",
+                default_temperature: 0.7,
+                default_max_tokens: 4096
             };
             this.ttsConfig = null;
+            this.imageConfig = null;
         }
     }
 
@@ -62,9 +82,14 @@ export class AlibabaProvider implements AIProvider {
 
                 this.textConfig = providersConfig.alibaba?.text || {
                     api_url: "https://dashscope.aliyuncs.com/compatible-mode/v1",
+                    models: {},
+                    default_model: "qwen-plus",
+                    default_temperature: 0.7,
+                    default_max_tokens: 4096,
                 };
 
                 this.ttsConfig = providersConfig.alibaba?.tts || null;
+                this.imageConfig = providersConfig.alibaba?.image || null;
                 return;
             }
         } catch (error) {
@@ -74,8 +99,13 @@ export class AlibabaProvider implements AIProvider {
         // Fallback to defaults
         this.textConfig = {
             api_url: "https://dashscope.aliyuncs.com/compatible-mode/v1",
+            models: {},
+            default_model: "qwen-plus",
+            default_temperature: 0.7,
+            default_max_tokens: 4096
         };
         this.ttsConfig = null;
+        this.imageConfig = null;
     }
 
     // ========================================================================
@@ -222,5 +252,262 @@ export class AlibabaProvider implements AIProvider {
             console.error("[AlibabaProvider] synthesizeSpeech Error:", error);
             throw error;
         }
+    }
+
+    // ========================================================================
+    // Image Generation (Wan 2.1)
+    // ========================================================================
+
+    // ========================================================================
+    // Image Generation (Wan)
+    // ========================================================================
+
+    async generateImage(input: ImageGenerationInput): Promise<ImageGenerationOutput> {
+        if (!this.apiKey) {
+            throw new Error("Alibaba API Key is required. Set ALIBABA_API_KEY environment variable.");
+        }
+
+        const model = input.modelOverride || "wan2.1-t2i-turbo";
+
+        // Handle Wan 2.6 T2I (Multimodal Endpoint)
+        if (model === "wan2.6-t2i") {
+            return this.generateImageWanMultimodal(input, model);
+        }
+
+        // ============================================
+        // Legacy/Generic Wan 2.1 Logic (Async)
+        // ============================================
+
+        return this.generateImageWanStandard(input, model);
+    }
+
+    private async generateImageWanMultimodal(input: ImageGenerationInput, model: string): Promise<ImageGenerationOutput> {
+        const apiUrl = "https://dashscope.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generation";
+
+        const headers = {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${this.apiKey}`,
+        };
+
+        const requestBody: WanMultimodalRequest = {
+            model: model,
+            input: {
+                messages: [
+                    {
+                        role: "user",
+                        content: [
+                            { text: input.prompt }
+                        ]
+                    }
+                ]
+            },
+            parameters: {
+                size: "1024*1024", // Default 1024x1024
+                n: 1
+            }
+        };
+
+        // Map resolution
+        this.mapResolutionToWanSize(input, requestBody.parameters);
+
+        try {
+            const response = await fetch(apiUrl, {
+                method: "POST",
+                headers: headers,
+                body: JSON.stringify(requestBody),
+            });
+
+            if (!response.ok) {
+                const errorText = await response.text();
+                throw new Error(`Alibaba Image API Error: ${response.status} - ${errorText}`);
+            }
+
+            const data: WanMultimodalResponse = await response.json();
+
+            // Extract image URL from multimodal response
+            if (data.output.choices && data.output.choices.length > 0 && data.output.choices[0].message.content.length > 0) {
+                const imageContent = data.output.choices[0].message.content.find(c => c.type === "image");
+                if (imageContent && imageContent.image) {
+                    return {
+                        imageData: imageContent.image,
+                        mimeType: "image/png"
+                    };
+                }
+            }
+            throw new Error("No image found in Wan 2.6 response");
+
+        } catch (error) {
+            console.error("[AlibabaProvider] generateImage (Wan2.6) Error:", error);
+            throw error;
+        }
+    }
+
+    private async generateImageWanStandard(input: ImageGenerationInput, model: string): Promise<ImageGenerationOutput> {
+        const apiUrl = "https://dashscope.aliyuncs.com/api/v1/services/aigc/text2image/image-synthesis";
+
+        const headers = {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${this.apiKey}`,
+            "X-DashScope-Async": "enable",
+        };
+
+        const requestBody: WanImageRequest = {
+            model: model,
+            input: {
+                prompt: input.prompt,
+            },
+            parameters: {
+                size: "1024*1024",
+                n: 1,
+            },
+        };
+
+        // Map resolution (standard way)
+        if (input.aspectRatio) {
+            if (input.aspectRatio === "16:9") requestBody.parameters.size = "1280*720";
+            else if (input.aspectRatio === "9:16") requestBody.parameters.size = "720*1280";
+        }
+
+        try {
+            const response = await fetch(apiUrl, {
+                method: "POST",
+                headers: headers,
+                body: JSON.stringify(requestBody),
+            });
+
+            if (!response.ok) {
+                const errorText = await response.text();
+                throw new Error(`Alibaba Image API Error: ${response.status} - ${errorText}`);
+            }
+
+            const data: WanAsyncResponse = await response.json();
+            const taskId = data.output.task_id;
+
+            // Poll for results
+            return await this.pollForTaskResult(taskId, "image");
+
+        } catch (error) {
+            console.error("[AlibabaProvider] generateImage Error:", error);
+            throw error;
+        }
+    }
+
+
+    // ========================================================================
+    // Video Generation (Wan 2.6 I2V)
+    // ========================================================================
+
+    async generateVideo(input: VideoGenerationInput): Promise<VideoGenerationOutput> {
+        if (!this.apiKey) {
+            throw new Error("Alibaba API Key is required.");
+        }
+
+        const apiUrl = "https://dashscope.aliyuncs.com/api/v1/services/aigc/video-generation/video-synthesis";
+        const model = input.modelOverride || "wan2.6-i2v";
+
+        const headers = {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${this.apiKey}`,
+            "X-DashScope-Async": "enable",
+        };
+
+        const requestBody: WanVideoRequest = {
+            model: model,
+            input: {
+                prompt: input.prompt,
+                img_url: input.image,
+            },
+            parameters: {
+                size: "1280*720",
+                duration: 5,
+                n: 1,
+            },
+        };
+
+        if (input.resolution) {
+            if (input.resolution === "720p") requestBody.parameters.size = "1280*720";
+            else if (input.resolution === "1080p") requestBody.parameters.size = "1920*1080";
+        }
+
+        try {
+            const response = await fetch(apiUrl, {
+                method: "POST",
+                headers: headers,
+                body: JSON.stringify(requestBody),
+            });
+
+            if (!response.ok) {
+                const errorText = await response.text();
+                throw new Error(`Alibaba Video API Error: ${response.status} - ${errorText}`);
+            }
+
+            const data: WanAsyncResponse = await response.json();
+            const taskId = data.output.task_id;
+
+            return await this.pollForTaskResult(taskId, "video");
+
+        } catch (error) {
+            console.error("[AlibabaProvider] generateVideo Error:", error);
+            throw error;
+        }
+    }
+
+    // ========================================================================
+    // Helper Methods
+    // ========================================================================
+
+    private mapResolutionToWanSize(input: ImageGenerationInput, parameters: any) {
+        if (input.aspectRatio) {
+            if (input.aspectRatio === "16:9") parameters.size = "1280*720";
+            else if (input.aspectRatio === "9:16") parameters.size = "720*1280";
+        } else if (input.resolution) {
+            // Try to match "1024x1024" -> "1024*1024"
+            parameters.size = input.resolution.replace("x", "*");
+        }
+    }
+
+    private async pollForTaskResult(taskId: string, type: "image" | "video"): Promise<any> {
+        const pollUrl = `https://dashscope.aliyuncs.com/api/v1/tasks/${taskId}`;
+        const maxRetries = type === "video" ? 120 : 60;
+        const delayMs = type === "video" ? 2000 : 1000;
+
+        for (let i = 0; i < maxRetries; i++) {
+            await new Promise(resolve => setTimeout(resolve, delayMs));
+
+            const response = await fetch(pollUrl, {
+                headers: {
+                    "Authorization": `Bearer ${this.apiKey}`,
+                },
+            });
+
+            if (!response.ok) {
+                console.warn(`[AlibabaProvider] Poll failed: ${response.status}`);
+                continue;
+            }
+
+            const data: WanTaskResult = await response.json();
+            const status = data.output.task_status;
+
+            if (status === WanTaskStatus.SUCCEEDED) {
+                if (type === "video") {
+                    if (data.output.video_url) {
+                        return { videoData: data.output.video_url, mimeType: "video/mp4" };
+                    }
+                    if (data.output.results && data.output.results.length > 0) {
+                        return { videoData: data.output.results[0].url, mimeType: "video/mp4" };
+                    }
+                } else {
+                    if (data.output.results && data.output.results.length > 0) {
+                        return { imageData: data.output.results[0].url, mimeType: "image/png" };
+                    }
+                }
+                throw new Error("Task succeeded but no results returned");
+            } else if (status === WanTaskStatus.FAILED) {
+                console.error(`[AlibabaProvider] ${type} Task Failed:`, JSON.stringify(data, null, 2));
+                throw new Error(data.output.error_message || `${type} generation failed: Unknown error`);
+            }
+        }
+
+        throw new Error(`${type} generation timed out`);
     }
 }
