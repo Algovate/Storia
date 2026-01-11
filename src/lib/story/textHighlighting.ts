@@ -188,7 +188,6 @@ function findSkeletalMatch(fullText: string, reference: string): TextRange | nul
     // This is O(N*M) roughly, but M is small.
     // Optimization: Find first char, then check subsequent.
 
-    let textCursor = 0;
     let skeletonCursor = 0;
     let startOffset = -1;
 
@@ -269,17 +268,6 @@ function rangeFromOffset(text: string, startOffset: number, length: number): Tex
 }
 
 /**
- * Map from normalized text offset to original text range
- */
-function rangeFromNormalizedOffset(text: string, normalizedOffset: number, normalizedLength: number): TextRange {
-    // This is a simplified version - in production you'd want more robust mapping
-    // For now, just estimate based on the normalized position ratio
-    const ratio = normalizedOffset / text.replace(/\s+/g, " ").length;
-    const estimatedStart = Math.floor(text.length * ratio);
-
-    return rangeFromOffset(text, estimatedStart, normalizedLength);
-}
-
 /**
  * Check if two ranges overlap
  */

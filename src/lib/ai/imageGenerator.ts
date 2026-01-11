@@ -8,7 +8,6 @@ import { DEFAULT_IMAGE_MODEL } from "@/lib/constants";
 import { composeStylePrompt, type StyleContext } from "@/lib/style/composer";
 import type { EndFrameEnrichment, KeyframeGenerationContext } from "@/types/keyframes";
 import { unifiedAI } from "./unifiedClient";
-import { sanitizeContent } from "./contentSanitizer";
 import { sanitizeGenerationText, sanitizePromptConstraints } from "./generationSanitizer";
 import type { EpisodeSanitizationConfig, SeriesSanitizationConfig } from "@/types/episode";
 
@@ -40,7 +39,9 @@ async function logImageAudit(
         // Use audit helper with calculated start time
         const startTime = performance.now() - durationMs;
         const { imageAudit } = await import("@/lib/audit/auditHelper");
-        const { durationMs: _unused, ...restMetadata } = metadata || {};
+        // Remove durationMs from metadata for logging
+        const restMetadata = { ...metadata };
+        delete restMetadata.durationMs;
         imageAudit.log(action, episodeId, startTime, input, output, restMetadata);
     } catch (e) {
         console.warn("Failed to log image audit", e);
@@ -758,7 +759,6 @@ export async function generateEndFrameImage(
     }
 
     let keyframePhaseHint = "";
-    let keyframePhaseLabel: "EARLY" | "MIDDLE" | "LATE" | null = null;
     const keyframeRatio = keyframeContext && typeof keyframeContext.timeRatio === "number"
         ? keyframeContext.timeRatio
         : null;
@@ -766,13 +766,10 @@ export async function generateEndFrameImage(
         const ratio = keyframeRatio;
         if (ratio < 0.3) {
             keyframePhaseHint = "\nKeyframe Position: EARLY - Show the beginning/buildup of the motion sequence.";
-            keyframePhaseLabel = "EARLY";
         } else if (ratio < 0.7) {
             keyframePhaseHint = "\nKeyframe Position: MIDDLE - Show peak intensity/action climax.";
-            keyframePhaseLabel = "MIDDLE";
         } else {
             keyframePhaseHint = "\nKeyframe Position: LATE - Show completion/resolution of the action.";
-            keyframePhaseLabel = "LATE";
         }
     }
 

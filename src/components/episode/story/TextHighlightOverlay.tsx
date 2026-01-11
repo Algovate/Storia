@@ -66,7 +66,7 @@ export function TextHighlightOverlay({
     const lines = textContent.split("\n");
     let startOffset = 0;
     let endOffset = 0;
-    let currentOffset = 0;
+
 
     // Calculate character offsets
     for (let i = 0; i < lines.length; i++) {
