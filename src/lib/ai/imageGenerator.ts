@@ -12,6 +12,29 @@ import { sanitizeContent } from "./contentSanitizer";
 import { sanitizeGenerationText, sanitizePromptConstraints } from "./generationSanitizer";
 import type { EpisodeSanitizationConfig, SeriesSanitizationConfig } from "@/types/episode";
 
+async function logImageAudit(
+    episodeId: string | undefined,
+    action: string,
+    input: string,
+    output: string | null,
+    metadata?: Record<string, unknown>
+) {
+    if (!episodeId) return;
+    try {
+        const { logDirectorAudit } = await import("@/lib/audit/directorAudit");
+        logDirectorAudit({
+            episodeId,
+            type: "image_director",
+            action,
+            input,
+            output: output || undefined,
+            metadata
+        });
+    } catch (e) {
+        console.warn("Failed to log image audit", e);
+    }
+}
+
 
 /**
  * Helper to determine model override from input string
@@ -31,7 +54,8 @@ export async function generateReferenceImage(
     styleContext: StyleContext,
     styleReferenceImageData?: string,
     imageGenModel?: string,
-    improvementNote?: string
+    improvementNote?: string,
+    episodeId?: string
 ): Promise<ImageGenerationResult> {
     const style = composeStylePrompt(styleContext);
     // Merge improvement note into appearance if provided
@@ -80,6 +104,7 @@ Create a professional character design sheet including three views: Front view, 
         : undefined;
 
     const targetModel = getTargetModel(imageGenModel);
+    const startTime = Date.now();
 
     const result = await unifiedAI.models.generateImage({
         prompt,
@@ -90,11 +115,13 @@ Create a professional character design sheet including three views: Front view, 
         // Character references are typically square by default
     });
 
-    return {
+    const res = {
         imageData: result.imageData,
         mimeType: result.mimeType,
         prompt,
     };
+    await logImageAudit(episodeId, "generate_character_ref", prompt, "Image generated", { model: targetModel, durationMs: Date.now() - startTime });
+    return res;
 }
 
 /**
@@ -104,7 +131,8 @@ export async function editReferenceImage(
     sourceImageData: string,
     editInstruction: string,
     styleContext?: StyleContext,
-    imageEditModel?: string
+    imageEditModel?: string,
+    episodeId?: string
 ): Promise<ImageGenerationResult> {
     const DEFAULT_EDIT_MODEL = "doubao-seededit-3-0-i2i";
     const targetModel = imageEditModel || DEFAULT_EDIT_MODEL;
@@ -128,6 +156,9 @@ export async function editReferenceImage(
 
     console.log(`[editReferenceImage] Editing with instruction: "${finalPrompt}"`);
 
+    console.log(`[editReferenceImage] Editing with instruction: "${finalPrompt}"`);
+
+    const startTime = Date.now();
     const result = await unifiedAI.models.editImage({
         sourceImage: sourceImageData,
         prompt: finalPrompt,
@@ -136,11 +167,13 @@ export async function editReferenceImage(
         guidanceScale: 5.5
     });
 
-    return {
+    const res = {
         imageData: result.imageData,
         mimeType: result.mimeType,
         prompt: finalPrompt,
     };
+    await logImageAudit(episodeId, "edit_character_ref", finalPrompt, "Image edited", { model: targetModel, editInstruction, durationMs: Date.now() - startTime });
+    return res;
 }
 
 
@@ -150,7 +183,8 @@ export async function generateSceneImage(
     mood?: string,
     styleContext?: StyleContext,
     imageGenModel?: string,
-    aspectRatio?: string
+    aspectRatio?: string,
+    episodeId?: string
 ): Promise<ImageGenerationResult> {
     const style = styleContext ? composeStylePrompt(styleContext) : null;
     const safeDescription = (await sanitizeGenerationText(description)) || description;
@@ -185,11 +219,13 @@ Requirements:
         aspectRatio: targetAspectRatio
     });
 
-    return {
+    const res = {
         imageData: result.imageData,
         mimeType: result.mimeType,
-        prompt,
+        prompt: style ? `${safeDescription}, ${style.positive} --ar ${aspectRatio || "16:9"}` : safeDescription,
     };
+    await logImageAudit(episodeId, "generate_scene", res.prompt, "Image generated", { model: targetModel, setting: setting || "none", mood: mood || "none" });
+    return res;
 }
 
 function strengthenPrompt(basePrompt: string, characterDescription: string, attempt: number): string {
@@ -434,7 +470,8 @@ export async function generatePanelImage(
     sanitizationConfig?: {
         episode?: EpisodeSanitizationConfig | null;
         series?: SeriesSanitizationConfig | null;
-    }
+    },
+    episodeId?: string
 ): Promise<ImageGenerationResult> {
     const shouldUsePreviousPanel = usePreviousPanel !== false && previousPanelData !== undefined;
     const style = styleContext ? composeStylePrompt(styleContext) : null;
@@ -574,7 +611,7 @@ export async function generatePanelImage(
 
     try {
         // Use pre-sanitized inputs if lazy sanitize is disabled, otherwise use original inputs
-        return await executeGeneration(
+        const result = await executeGeneration(
             sanitizedAction,
             sanitizedCharDesc,
             sanitizedDialogue || null,
@@ -582,6 +619,8 @@ export async function generatePanelImage(
             sanitizedGlobalNegativePrompt || null,
             sanitizedConstraints || null
         );
+        await logImageAudit(episodeId, "generate_panel", result.prompt || "unknown", "Image generated", { attempt: retryAttempt });
+        return result;
     } catch (error) {
         const err = error as Error;
         // Check for sensitive content error - sanitize and retry (only if lazy sanitize was enabled, otherwise inputs were already sanitized)
@@ -612,8 +651,10 @@ export async function generatePanelImage(
                 // Also sanitize positive prompts if they exist
                 const retrySanitizedConstraints = promptConstraints ? await sanitizePromptConstraints(promptConstraints, episodeConfig, seriesConfig) : null;
 
+                // Also sanitize positive prompts if they exist
                 console.log("[generatePanelImage] Retrying with sanitized content");
-                return await executeGeneration(
+                const startTime = Date.now();
+                const result = await executeGeneration(
                     retrySanitizedAction,
                     retrySanitizedCharDesc,
                     retrySanitizedDialogue || null,
@@ -621,6 +662,8 @@ export async function generatePanelImage(
                     retrySanitizedGlobalNegativePrompt || null,
                     retrySanitizedConstraints
                 );
+                await logImageAudit(episodeId, "generate_panel", result.prompt || "unknown", "Image generated (retry)", { attempt: retryAttempt, sanitized: true, durationMs: Date.now() - startTime });
+                return result;
 
             } catch (retryErr) {
                 console.error("[generatePanelImage] Retry with sanitized content failed:", retryErr);
@@ -641,7 +684,8 @@ export async function generateEndFrameImage(
     imageGenModel?: string,
     enrichment?: EndFrameEnrichment,
     duration?: number,
-    keyframeContext?: KeyframeGenerationContext
+    keyframeContext?: KeyframeGenerationContext,
+    episodeId?: string
 ): Promise<ImageGenerationResult> {
     const motionPromptMap: Record<string, string> = {
         "zoom_in": "The camera executes a zoom in. The subject should appear noticeably closer/larger.",
@@ -762,6 +806,7 @@ Key Requirements:
     const aspect = aspectRatio || IMAGE_GENERATION_CONFIG.aspectRatio;
 
     const targetModel = getTargetModel(imageGenModel);
+    const startTime = Date.now();
 
     const result = await unifiedAI.models.generateImage({
         prompt,
@@ -771,9 +816,11 @@ Key Requirements:
         aspectRatio: aspect
     });
 
-    return {
+    const res = {
         imageData: result.imageData,
         mimeType: result.mimeType,
         prompt,
     };
+    await logImageAudit(episodeId, "generate_end_frame", prompt, "Image generated", { model: targetModel, durationMs: Date.now() - startTime });
+    return res;
 }

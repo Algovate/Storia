@@ -54,7 +54,8 @@ export async function processSceneGenerationTask(task: AsyncTask, metadata: Reco
             styleDetail: episode.styleDetail
         }),
         imageGenModel,
-        aspectRatio
+        aspectRatio,
+        task.episodeId
     );
 
     // 2. Save File

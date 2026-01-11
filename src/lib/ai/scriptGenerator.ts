@@ -254,6 +254,7 @@ export async function generateScript(
     tone?: string;
     representationType?: RepresentationType;
     enhanced?: boolean; // Request enhanced output with quality scores
+    episodeId?: string; // For audit logging
   }
 ): Promise<ScriptResult | EnhancedScriptResult> {
   const detailLevel = options?.detailLevel || "medium";
@@ -272,6 +273,24 @@ export async function generateScript(
   try {
     const response = await requestScript(prompt);
     const text = response.text || "";
+
+    // Audit Logging
+    if (options?.episodeId) {
+      const { logDirectorAudit } = await import("@/lib/audit/directorAudit");
+      logDirectorAudit({
+        episodeId: options.episodeId,
+        type: "story_director",
+        action: "generate_script",
+        input: prompt,
+        output: text, // Log raw output for debugging/audit
+        metadata: {
+          detailLevel,
+          enhanced,
+          tone: options?.tone
+        }
+      });
+    }
+
     if (!text.trim()) {
       throw new Error("Empty script response");
     }

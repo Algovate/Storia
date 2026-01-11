@@ -103,7 +103,8 @@ export async function processCharacterRefTask(task: AsyncTask, metadata: Record<
                 stylePreset: episode.stylePreset,
                 styleDetail: episode.styleDetail
             }),
-            imageEditModel || episode.imageEditModel || episode.series?.imageEditModel || undefined
+            imageEditModel || episode.imageEditModel || episode.series?.imageEditModel || undefined,
+            task.episodeId
         );
     } else {
         console.log(`[processCharacterRefTask] Using standard image GENERATION model`);
@@ -122,7 +123,8 @@ export async function processCharacterRefTask(task: AsyncTask, metadata: Record<
             }),
             styleReferenceImageData,
             imageGenModel,
-            improvementNote // Still pass it for text-based hint if no existing image
+            improvementNote, // Still pass it for text-based hint if no existing image
+            task.episodeId
         );
     }
 

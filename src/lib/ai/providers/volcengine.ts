@@ -1,7 +1,7 @@
 
 
 import { AIProvider, GenerateContentParams, UnifiedResponse, ImageGenerationInput, ImageGenerationOutput, ImageEditInput } from "./types";
-import { getServicesConfig } from "@/lib/config/server";
+import { getProvidersConfig } from "@/lib/config/server";
 
 const VOLCENGINE_API_BASE = "https://ark.cn-beijing.volces.com/api/v3";
 
@@ -127,7 +127,7 @@ export class VolcengineProvider implements AIProvider {
         }
 
         // Get default model from config if not provided
-        const volcengineImageConfig = getServicesConfig().volcengine.image;
+        const volcengineImageConfig = getProvidersConfig().volcengine.image;
         const DEFAULT_MODEL = volcengineImageConfig.default_model;
         const DOUBAO_API_BASE = volcengineImageConfig.api_url; // Use URL from config for images
 
@@ -211,7 +211,7 @@ export class VolcengineProvider implements AIProvider {
             throw new Error("VOLCENGINE_ARK_API_KEY is not set");
         }
 
-        const volcengineImageConfig = getServicesConfig().volcengine.image;
+        const volcengineImageConfig = getProvidersConfig().volcengine.image;
         const DOUBAO_API_BASE = volcengineImageConfig.api_url;
 
         const { sourceImage, prompt, guidanceScale, size } = input;
@@ -288,7 +288,7 @@ export class VolcengineProvider implements AIProvider {
     }
 
     private mapAspectRatioToSize(aspectRatio?: string): string {
-        const volcengineImageConfig = getServicesConfig().volcengine.image;
+        const volcengineImageConfig = getProvidersConfig().volcengine.image;
         const resolutionMap = volcengineImageConfig.resolution_map || {};
 
         // Use config-based mapping with fallback to old values

@@ -10,12 +10,12 @@ import { v4 as uuidv4 } from "uuid";
 import type { TTSAdapter, TTSRequest, TTSResult, TTSVoice } from "./types";
 import { VOLCENGINE_VOICES, DEFAULT_VOLCENGINE_VOICE, getVolcengineVoice } from "./volcengineVoices";
 import { sanitizeTextForTTS } from "../tts/utils";
-import { getServicesConfig } from "@/lib/config/server";
+import { getProvidersConfig } from "@/lib/config/server";
 
 /**
  * Volcengine TTS API endpoint from config
  */
-const volcengineTTSConfig = getServicesConfig().volcengine.tts;
+const volcengineTTSConfig = getProvidersConfig().volcengine.tts;
 const VOLCENGINE_API_URL = volcengineTTSConfig.api_url;
 
 /**

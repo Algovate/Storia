@@ -302,6 +302,7 @@ export async function handleStoryParsingTask(task: AsyncTask) {
                     detailLevel: requestedDetailLevel,
                     representationType: episode.representationType,
                     enhanced: true, // Request enhanced beats with quality scores
+                    episodeId: task.episodeId,
                 }),
                 scriptTimeout,
                 "剧本生成超时（5分钟）"

@@ -18,6 +18,31 @@ const BGM_PREFIX = 'bgm_';
 const SFX_PREFIX = 'sfx_';
 const AUDIO_EXTENSION = '.mp3';
 
+async function logAudioAudit(
+    episodeId: string,
+    panelId: string,
+    type: "BGM" | "SFX",
+    action: string,
+    prompt: string,
+    output: any,
+    metadata?: any
+) {
+    try {
+        const { logDirectorAudit } = await import("@/lib/audit/directorAudit");
+        logDirectorAudit({
+            episodeId,
+            panelId,
+            type: "audio_director",
+            action,
+            input: prompt,
+            output,
+            metadata: { ...metadata, audioType: type }
+        });
+    } catch (e) {
+        console.warn("Failed to log audio audit", e);
+    }
+}
+
 export interface GenerationTask {
     id: string;
     type: 'BGM' | 'SFX';
@@ -135,15 +160,29 @@ async function generateAudioAndCreateTasks(
             trackId: `cache-${contentHash}`,
         });
 
+        // Log audit for cache hit
+        await logAudioAudit(
+            panel.episodeId,
+            panel.id,
+            taskType,
+            "generate_audio_cache_hit",
+            prompt,
+            { resultUrl, cached: true },
+            { contentHash }
+        );
+
         return tasks;
     }
 
     // 3. Generate if not cached
+    const startTime = Date.now();
     try {
         const results = await suno.generate(prompt, true, {
             model: SUNO_MODEL,
             customMode: SUNO_CUSTOM_MODE,
         });
+
+        const successfulTasks: Array<typeof tasks[0]> = [];
 
         for (const result of results) {
             const taskId = await createSunoTask(
@@ -154,13 +193,27 @@ async function generateAudioAndCreateTasks(
                 { ...metadata, contentHash } // Pass hash to allow storage to rename it
             );
 
-            tasks.push({
+            const genTask = {
                 id: taskId,
                 type: taskType,
                 panelId: panel.id,
-                status: result.status === 'submitted' ? 'submitted' : 'processing',
+                status: (result.status === 'submitted' ? 'submitted' : 'processing') as "submitted" | "processing" | "complete" | "error",
                 trackId: result.id,
-            });
+            };
+            tasks.push(genTask);
+            successfulTasks.push(genTask);
+        }
+
+        if (successfulTasks.length > 0) {
+            await logAudioAudit(
+                panel.episodeId,
+                panel.id,
+                taskType,
+                "generate_audio_submitted",
+                prompt,
+                { taskIds: successfulTasks.map(t => t.id) },
+                { durationMs: Date.now() - startTime, contentHash, model: SUNO_MODEL }
+            );
         }
     } catch (error) {
         const errorMessage = error instanceof Error ? error.message : String(error);
@@ -172,6 +225,17 @@ async function generateAudioAndCreateTasks(
             status: 'error',
             error: errorMessage,
         });
+
+        // Log audit for error
+        await logAudioAudit(
+            panel.episodeId,
+            panel.id,
+            taskType,
+            "generate_audio_failed",
+            prompt,
+            { error: error instanceof Error ? error.message : String(error) },
+            { durationMs: Date.now() - startTime, contentHash, model: SUNO_MODEL }
+        );
     }
 
     return tasks;

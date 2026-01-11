@@ -52,7 +52,7 @@ export interface AppConfig {
     style_presets: StylePreset[];
 }
 
-// Services Config Types
+// Providers Config Types
 export interface VolcengineTTSConfig {
     api_url: string;
     default_cluster: string;
@@ -97,7 +97,7 @@ export interface GptprotoSora2Config {
     default_duration: number;
 }
 
-export interface ServicesConfig {
+export interface ProvidersConfig {
     volcengine: {
         tts: VolcengineTTSConfig;
         video: VolcengineVideoConfig;
@@ -328,7 +328,7 @@ function loadYaml<T>(filename: string): T {
 
 // Lazy-loaded config cache
 let _appConfig: AppConfig | null = null;
-let _servicesConfig: ServicesConfig | null = null;
+let _providersConfig: ProvidersConfig | null = null;
 let _aiConfig: AIConfig | null = null;
 let _audioConfig: AudioConfig | null = null;
 let _analysisConfig: AnalysisConfig | null = null;
@@ -345,13 +345,13 @@ export function getAppConfig(): AppConfig {
 }
 
 /**
- * Get services configuration
+ * Get providers configuration
  */
-export function getServicesConfig(): ServicesConfig {
-    if (!_servicesConfig) {
-        _servicesConfig = loadYaml<ServicesConfig>("services.yaml");
+export function getProvidersConfig(): ProvidersConfig {
+    if (!_providersConfig) {
+        _providersConfig = loadYaml<ProvidersConfig>("providers.yaml");
     }
-    return _servicesConfig;
+    return _providersConfig;
 }
 
 /**
@@ -574,7 +574,7 @@ export function getEffectiveModel(
  */
 export function reloadConfig(): void {
     _appConfig = null;
-    _servicesConfig = null;
+    _providersConfig = null;
     _aiConfig = null;
     _audioConfig = null;
     _analysisConfig = null;

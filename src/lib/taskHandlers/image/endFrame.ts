@@ -112,7 +112,8 @@ export async function processEndFrameTask(task: AsyncTask, metadata: Record<stri
         imageGenModel,
         enrichment,
         duration,
-        { timeRatio: ratio, timeSec }
+        { timeRatio: ratio, timeSec },
+        task.episodeId
     );
 
     // Save

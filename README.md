@@ -104,5 +104,45 @@ npm run dev
 
 ---
 
+## 🚀 生产部署
+
+### 快速部署指南
+
+查看 [部署快速指南](./docs/deployment-quickstart.md) 了解快速部署步骤。
+
+### 完整部署文档
+
+查看 [完整部署方案](./docs/deployment.md) 了解：
+- 架构设计
+- Docker 部署
+- 传统部署
+- 数据库迁移
+- 文件存储方案
+- CI/CD 配置
+- 监控和日志
+- 性能优化
+- 安全配置
+- 备份和恢复
+
+### 部署方式
+
+**推荐方式**: Docker Compose（包含应用、数据库、Redis、Nginx）
+
+```bash
+# 1. 配置环境变量
+cp .env.example .env.production
+# 编辑 .env.production
+
+# 2. 启动所有服务
+docker-compose up -d --build
+
+# 3. 初始化数据库
+docker-compose exec app npx prisma db push
+```
+
+详细步骤请参考 [部署文档](./docs/deployment.md)。
+
+---
+
 **好剧工坊**  
 让系统分担复杂，让创作者专注创作。

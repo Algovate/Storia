@@ -6,6 +6,7 @@ import { parseSoundDesignSpec, serializeSoundDesignSpec } from "@/lib/audio/soun
 import type { AudioDirectorPlan, AudioDirectorSegment } from "@/types/audioDirectorPlan";
 import type { SoundDesignSpec, BGMPlan } from "@/types/episode";
 import type { PanelKeyframe } from "@/types/keyframes";
+import { logDirectorAudit } from "@/lib/audit/directorAudit";
 
 export interface AudioDirectorInputPanel {
     id: string;
@@ -125,6 +126,7 @@ function buildPrompt(panels: AudioDirectorInputPanel[], targetDuration: number):
 }
 
 export async function generateAudioDirectorPlan(
+    episodeId: string,
     panels: AudioDirectorInputPanel[],
     targetDuration: number
 ): Promise<AudioDirectorPlan> {
@@ -141,6 +143,20 @@ export async function generateAudioDirectorPlan(
             },
         });
         const rawText = response.text || "";
+
+        // Audit Log
+        logDirectorAudit({
+            episodeId,
+            type: "audio_director",
+            action: "generate_plan",
+            input: prompt,
+            output: rawText,
+            metadata: {
+                model: getEffectiveModel("audio_director", "text"),
+                modelParams: { temperature: 0.4 }
+            }
+        });
+
         const parsed = JSON.parse(rawText) as AudioDirectorPlan;
         if (parsed?.segments?.length) {
             return normalizePlan(parsed, panels);

@@ -511,7 +511,8 @@ export async function processSinglePanel(
                 allCharacterRefs,
                 highFidelityOptions,
                 imageGenModel,
-                sanitizationConfig
+                sanitizationConfig,
+                episodeId
             );
             latestImagePrompt = result.prompt ?? null;
             const fxConfigs = resolvedFxConfigs;

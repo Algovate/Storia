@@ -475,7 +475,7 @@ async function applyAudioDirectorPlanForEpisode(
         keyframes: parsePanelKeyframes(panel.keyframes),
     }));
 
-    const audioDirectorPlan = await generateAudioDirectorPlan(directorPanels, targetDuration);
+    const audioDirectorPlan = await generateAudioDirectorPlan(episodeId, directorPanels, targetDuration);
     const panelUpdates = applyAudioDirectorPlanToPanels(
         audioDirectorPlan,
         directorPanels,

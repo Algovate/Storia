@@ -9,7 +9,7 @@
 
 import { VideoAdapter, GenerationResult, TaskStatus, AdapterCapabilities, registerAdapter } from './index';
 import { VideoShotSpec, VolcengineParams } from '@/types/shotSpec';
-import { getServicesConfig } from '@/lib/config/server';
+import { getProvidersConfig } from '@/lib/config/server';
 import { getVideoModelCapabilities, snapDuration } from '@/lib/modelCapabilities';
 // import * as fs from 'node:fs';
 // import * as path from 'node:path';
@@ -67,7 +67,7 @@ export class VolcengineAdapter implements VideoAdapter {
 
     private apiKey?: string;
     private baseUrl: string;
-    private config = getServicesConfig().volcengine.video;
+    private config = getProvidersConfig().volcengine.video;
 
     constructor() {
         this.apiKey = process.env.VOLCENGINE_API_KEY;

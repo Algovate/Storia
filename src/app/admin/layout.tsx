@@ -37,6 +37,13 @@ export default function AdminLayout({
                         <Settings className="h-4 w-4" />
                         Settings
                     </Link>
+                    <Link
+                        href="/admin/audit"
+                        className="flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-md hover:bg-muted transition-colors text-foreground/80 hover:text-foreground"
+                    >
+                        <ShieldAlert className="h-4 w-4" />
+                        AI Audit Log
+                    </Link>
                 </nav>
 
                 <div className="p-4 border-t text-xs text-muted-foreground text-center">

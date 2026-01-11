@@ -1,7 +1,7 @@
 import fs from 'fs';
 import { Readable } from 'stream';
 import { pipeline } from 'stream/promises';
-import { getServicesConfig } from '@/lib/config/server';
+import { getProvidersConfig } from '@/lib/config/server';
 
 
 
@@ -46,7 +46,7 @@ interface SunoApiResponse {
 export class SunoAdapter {
     private apiKey: string;
     private baseUrl: string;
-    private config = getServicesConfig().suno;
+    private config = getProvidersConfig().suno;
 
     constructor(apiKey: string) {
         this.apiKey = apiKey;

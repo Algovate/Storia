@@ -5,7 +5,7 @@
  * import { RHYTHM_TAGS, CAMERA_ANGLES, SHOT_TYPES } from "@/lib/config";
  * 
  * For server-side YAML configuration, use:
- * import { getAppConfig, getAIConfig, getServicesConfig } from "@/lib/config/server";
+ * import { getAppConfig, getAIConfig, getProvidersConfig } from "@/lib/config/server";
  */
 
 // =============================================================================

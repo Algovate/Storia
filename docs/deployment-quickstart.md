@@ -1,0 +1,222 @@
+# 生产部署快速指南
+
+本文档提供好剧工坊（Storia）的快速部署步骤。
+
+## 前置要求
+
+- Node.js 18+
+- Docker 和 Docker Compose（推荐）或 PM2
+- PostgreSQL 14+（生产环境）
+- FFmpeg（已包含在 Docker 镜像中）
+- 域名和 SSL 证书（生产环境推荐）
+
+## 快速部署（Docker）
+
+### 1. 准备环境变量
+
+```bash
+# 复制环境变量模板
+cp .env.example .env.production
+
+# 编辑并填入实际值
+nano .env.production
+```
+
+**必需的环境变量**:
+- `DATABASE_URL`: PostgreSQL 连接字符串
+- `LLM_API_KEY`: Gemini API 密钥
+
+### 2. 启动服务
+
+```bash
+# 构建并启动所有服务
+docker-compose up -d --build
+
+# 查看日志
+docker-compose logs -f app
+```
+
+### 3. 初始化数据库
+
+```bash
+# 等待数据库就绪后，执行迁移
+docker-compose exec app npx prisma db push
+docker-compose exec app npx prisma generate
+```
+
+### 4. 配置 SSL（生产环境）
+
+```bash
+# 使用 Let's Encrypt
+sudo certbot --nginx -d your-domain.com
+
+# 或手动配置 SSL 证书
+mkdir -p ssl
+# 将证书文件放入 ssl/ 目录
+# cert.pem 和 key.pem
+```
+
+### 5. 验证部署
+
+```bash
+# 检查健康状态
+curl http://localhost:3000/api/health
+
+# 或通过浏览器访问
+open http://localhost:3000
+```
+
+## 传统部署（不使用 Docker）
+
+### 1. 安装系统依赖
+
+```bash
+# Ubuntu/Debian
+sudo apt-get update
+sudo apt-get install -y nodejs npm ffmpeg postgresql
+
+# macOS
+brew install node@18 ffmpeg postgresql@14
+```
+
+### 2. 配置数据库
+
+```bash
+# 创建数据库
+sudo -u postgres psql
+CREATE DATABASE storia;
+CREATE USER storia WITH PASSWORD 'your-password';
+GRANT ALL PRIVILEGES ON DATABASE storia TO storia;
+\q
+```
+
+### 3. 配置应用
+
+```bash
+# 克隆代码
+git clone <repo-url> /var/www/storia
+cd /var/www/storia
+
+# 安装依赖
+npm ci --only=production
+
+# 配置环境变量
+cp .env.example .env
+nano .env  # 编辑环境变量
+
+# 更新数据库 URL
+# DATABASE_URL="postgresql://storia:your-password@localhost:5432/storia"
+```
+
+### 4. 更新 Prisma Schema
+
+编辑 `prisma/schema.prisma`:
+
+```prisma
+datasource db {
+  provider = "postgresql"  // 从 sqlite 改为 postgresql
+  url      = env("DATABASE_URL")
+}
+```
+
+### 5. 构建和迁移
+
+```bash
+# 生成 Prisma Client
+npx prisma generate
+
+# 迁移数据库
+npx prisma db push
+
+# 构建应用
+npm run build
+```
+
+### 6. 启动应用（使用 PM2）
+
+```bash
+# 安装 PM2
+npm install -g pm2
+
+# 启动应用
+pm2 start ecosystem.config.js
+
+# 保存配置
+pm2 save
+
+# 设置开机自启
+pm2 startup
+```
+
+### 7. 配置 Nginx
+
+```bash
+# 复制 Nginx 配置
+sudo cp nginx.conf /etc/nginx/sites-available/storia
+sudo ln -s /etc/nginx/sites-available/storia /etc/nginx/sites-enabled/
+
+# 测试配置
+sudo nginx -t
+
+# 重载 Nginx
+sudo systemctl reload nginx
+```
+
+## 部署检查清单
+
+部署完成后，请确认以下项目：
+
+- [ ] 应用可以正常启动
+- [ ] 数据库连接成功
+- [ ] 健康检查端点返回 200
+- [ ] 静态资源可以正常访问
+- [ ] WebSocket 连接正常
+- [ ] SSL 证书配置正确（生产环境）
+- [ ] 防火墙规则已设置
+- [ ] 备份策略已配置
+
+## 常见问题
+
+### 端口冲突
+
+如果 3000 端口被占用，修改 `docker-compose.yml` 或 `.env` 文件中的端口配置。
+
+### 数据库连接失败
+
+检查：
+1. 数据库服务是否运行
+2. 连接字符串是否正确
+3. 防火墙是否允许连接
+
+### WebSocket 连接失败
+
+检查 Nginx 配置中的 WebSocket 代理设置，确保：
+- `Upgrade` 和 `Connection` 头正确设置
+- `proxy_read_timeout` 设置足够大
+
+### 磁盘空间不足
+
+定期清理生成的媒体文件：
+```bash
+# 清理 30 天前的文件
+find public/images -type f -mtime +30 -delete
+find public/video -type f -mtime +30 -delete
+```
+
+## 下一步
+
+- 查看 [完整部署文档](./deployment.md) 了解更多细节
+- 配置监控和日志系统
+- 设置自动备份
+- 优化性能
+
+## 获取帮助
+
+如遇问题，请查看：
+- 项目 README
+- GitHub Issues
+- 团队文档
+
+---
+
+**最后更新**: 2025-01-XX

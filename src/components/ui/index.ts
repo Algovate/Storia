@@ -24,3 +24,4 @@ export { ChipSelector } from "./ChipSelector";
 export * from "./LockedBadge";
 export { RelativeTime } from "./RelativeTime";
 export { EmptyState } from "./EmptyState";
+export { Sheet, SheetTrigger, SheetContent, SheetHeader, SheetFooter, SheetTitle, SheetDescription } from "./sheet";

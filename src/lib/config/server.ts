@@ -10,7 +10,7 @@
 export {
     // Config getters (server-side only)
     getAppConfig,
-    getServicesConfig,
+    getProvidersConfig,
     getAIConfig,
     getAudioConfig,
     getLoggingConfig,
@@ -30,7 +30,7 @@ export {
 
     // Types
     type AppConfig,
-    type ServicesConfig,
+    type ProvidersConfig,
     type AIConfig,
     type AudioConfig,
     type AnalysisConfig,

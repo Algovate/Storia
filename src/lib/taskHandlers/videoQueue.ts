@@ -18,6 +18,30 @@ import { claimAsyncTask } from "@/lib/taskHandlers/taskClaim";
 import { DEFAULT_VIDEO_MODEL } from "@/lib/constants";
 import { getVideoModelCapabilities, snapDuration } from "@/lib/modelCapabilities";
 
+async function logVideoAudit(
+    episodeId: string,
+    panelId: string | null,
+    action: string,
+    input: any,
+    output: any,
+    metadata?: any
+) {
+    try {
+        const { logDirectorAudit } = await import("@/lib/audit/directorAudit");
+        logDirectorAudit({
+            episodeId,
+            panelId: panelId || undefined,
+            type: "video_director",
+            action,
+            input,
+            output,
+            metadata
+        });
+    } catch (e) {
+        console.warn("Failed to log video audit", e);
+    }
+}
+
 interface TaskResult {
     taskId: string;
     status: string;
@@ -376,14 +400,16 @@ export async function handleQueuedVideoTask(task: {
         // Record generation start time for timeout tracking
         const generationStartTime = Date.now();
 
+
         const genResult = await adapter.generate(currentSegmentShotSpec);
+        const durationMs = Date.now() - generationStartTime;
 
         if (!genResult.success) {
             console.error(`[VideoQueue] Video generation failed for task ${task.id}:`, genResult.error);
             throw new Error(genResult.error || "Video generation failed");
         }
 
-        const { videoUrl } = await updatePanelForGeneration(
+        const { videoUrl, aiVideoUrl } = await updatePanelForGeneration(
             task.episodeId,
             panel,
             selectedModel,
@@ -393,6 +419,14 @@ export async function handleQueuedVideoTask(task: {
         );
 
         if (capabilities.asyncGeneration && genResult.taskId) {
+            await logVideoAudit(
+                task.episodeId,
+                task.panelId,
+                "generate_video_async_start",
+                currentSegmentShotSpec,
+                genResult,
+                { model: selectedModel, taskId: genResult.taskId }
+            );
             await prisma.asyncTask.update({
                 where: { id: task.id },
                 data: {
@@ -408,6 +442,14 @@ export async function handleQueuedVideoTask(task: {
                 },
             });
         } else {
+            await logVideoAudit(
+                task.episodeId,
+                task.panelId,
+                "generate_video_sync",
+                currentSegmentShotSpec,
+                { videoUrl, aiVideoUrl, ...genResult },
+                { model: selectedModel, durationMs }
+            );
             await prisma.asyncTask.update({
                 where: { id: task.id },
                 data: {

@@ -13,7 +13,7 @@
 
 import { VideoAdapter, GenerationResult, TaskStatus, AdapterCapabilities, registerAdapter } from './index';
 import { VideoShotSpec } from '@/types/shotSpec';
-import { getServicesConfig } from '@/lib/config/server';
+import { getProvidersConfig } from '@/lib/config/server';
 import { getVideoModelCapabilities, snapDuration } from '@/lib/modelCapabilities';
 // import * as fs from 'node:fs';
 // import * as path from 'node:path';
@@ -52,7 +52,7 @@ export class Sora2Adapter implements VideoAdapter {
 
     private apiKey?: string;
     private baseUrl: string;
-    private config = getServicesConfig().openai.sora2;
+    private config = getProvidersConfig().openai.sora2;
 
     constructor() {
         this.apiKey = process.env.OPENAI_API_KEY;

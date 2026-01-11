@@ -1,9 +1,9 @@
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/Card";
-import { getAIConfig, getServicesConfig, getAppConfig } from "@/lib/config/server";
+import { getAIConfig, getProvidersConfig, getAppConfig } from "@/lib/config/server";
 
 export default function AdminSettingsPage() {
     const aiConfig = getAIConfig();
-    const servicesConfig = getServicesConfig();
+    const providersConfig = getProvidersConfig();
     const appConfig = getAppConfig();
 
     return (
@@ -45,12 +45,12 @@ export default function AdminSettingsPage() {
                 {/* Services Config */}
                 <Card>
                     <CardHeader>
-                        <CardTitle>Services Configuration</CardTitle>
+                        <CardTitle>Providers Configuration</CardTitle>
                         <CardDescription>External service connections</CardDescription>
                     </CardHeader>
                     <CardContent>
                         <pre className="bg-muted p-4 rounded-md overflow-auto text-xs font-mono max-h-[300px]">
-                            {JSON.stringify(servicesConfig, null, 2)}
+                            {JSON.stringify(providersConfig, null, 2)}
                         </pre>
                     </CardContent>
                 </Card>

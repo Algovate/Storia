@@ -83,6 +83,7 @@ model Episode {
   characters Character[]
   panels     Panel[]
   asyncTasks AsyncTask[]
+  directorAuditLogs DirectorAuditLog[]
 
   @@index([seriesId])
 }
@@ -545,6 +546,7 @@ model Panel {
 
   generations GenerationHistory[]
   asyncTasks  AsyncTask[]
+  directorAuditLogs DirectorAuditLog[]
 
   @@index([episodeId, order])
   @@index([sceneId])
@@ -624,4 +626,24 @@ model AsyncTask {
   @@index([panelId])
   @@index([status])
   @@index([type, status])
+}
+
+// Audit log for Smart Director (Video/Audio)
+model DirectorAuditLog {
+  id        String   @id @default(cuid())
+  episodeId String
+  panelId   String?  // Optional, if decision is per-panel
+  type      String   // "video_director" | "audio_director" | "story_director"
+  action    String   // "analyze_panel", "generate_prompt", "decision_made"
+  input     String?  // Prompt or input context
+  output    String?  // Raw AI response or parsed decision
+  metadata  String?  // JSON: Latency, model config, token usage
+  createdAt DateTime @default(now())
+
+  episode   Episode @relation(fields: [episodeId], references: [id], onDelete: Cascade)
+  panel     Panel?  @relation(fields: [panelId], references: [id], onDelete: SetNull)
+
+  @@index([episodeId])
+  @@index([type])
+  @@index([createdAt])
 }

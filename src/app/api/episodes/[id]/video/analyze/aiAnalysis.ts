@@ -26,11 +26,12 @@ export { loadPanelDataForAnalysis, createDefaultConfig } from "./configMapper";
 export { parseAIBatchConfigs } from "@/lib/ai/videoConfigBuilder";
 import { LogTimer } from "@/lib/performance-logger";
 import { logger } from "@/lib/logger"; // Import logger
+import { logDirectorAudit } from "@/lib/audit/directorAudit";
 
 /**
  * Call AI model to generate video configurations
  */
-export async function callVideoDirectorAI(prompt: string): Promise<string> {
+export async function callVideoDirectorAI(prompt: string, episodeId: string): Promise<string> {
     const contents = [{ parts: buildContentArray(prompt) }];
 
     const response = await unifiedAI.models.generateContent({
@@ -42,7 +43,22 @@ export async function callVideoDirectorAI(prompt: string): Promise<string> {
         }
     });
 
-    return response.text || "";
+    const responseText = response.text || "";
+
+    // Audit Log
+    logDirectorAudit({
+        episodeId,
+        type: "video_director",
+        action: "generate_config",
+        input: prompt,
+        output: responseText,
+        metadata: {
+            model: getEffectiveModel("video_director", "text"),
+            modelParams: { temperature: 0.3 }
+        }
+    });
+
+    return responseText;
 }
 
 /**
@@ -73,7 +89,7 @@ export async function performBatchAnalysis(
     // Call AI
     try {
         const timer = LogTimer.start("CallVideoDirectorAI");
-        const aiResponseText = await callVideoDirectorAI(prompt);
+        const aiResponseText = await callVideoDirectorAI(prompt, episodeId);
         timer.end();
         const batchConfigs = parseAIBatchConfigs(aiResponseText);
 
