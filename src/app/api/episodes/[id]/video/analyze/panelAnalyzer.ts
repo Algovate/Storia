@@ -8,6 +8,8 @@ import type { Character } from "@/types/episode";
 import type { PanelAnalysisInput, PanelAnalysisResult } from "./types";
 import { getAnalysisConfig } from "@/lib/config/server";
 import { enrichPanel } from "@/lib/ai/panelEnricher";
+import { LogTimer } from "@/lib/performance-logger";
+import { logger } from "@/lib/logger"; // Import logger
 
 function hasCompleteVoiceConfig(rawVoiceConfig: string | null | undefined): boolean {
     if (!rawVoiceConfig) return false;
@@ -56,6 +58,7 @@ export async function analyzePanel(
 
     // Combined visual analysis (single model call)
     if (panel.imageData && (scope === "all" || scope === "video" || scope === "audio")) {
+        const timer = LogTimer.start(`VisualAnalysis-${panel.id}`);
         const combined = await analyzeImageForVideoAndAudioParams(
             panel.imageData,
             {
@@ -68,9 +71,10 @@ export async function analyzePanel(
             },
             panel.imageMimeType || undefined
         ).catch(err => {
-            console.error(`Visual analysis failed for panel ${panel.id}:`, err);
+            logger.error(`Visual analysis failed for panel ${panel.id}:`, err);
             return null;
         });
+        timer.end();
         if (combined) {
             visualVideoResult = combined.video;
             visualAudioResult = combined.audio;
@@ -85,6 +89,7 @@ export async function analyzePanel(
         (panel.action?.trim().length || 0) >= Math.max(1, enrichCfg.min_action_len || 0)
     );
     if (shouldEnrich) {
+        const timer = LogTimer.start(`EnrichPanel-${panel.id}`);
         visualEnrichment = await enrichPanel({
             action: panel.action,
             emotion: panel.emotion,
@@ -95,9 +100,10 @@ export async function analyzePanel(
             cameraAngle: panel.cameraAngle,
             rhythmTag: panel.rhythmTag,
         }).catch(err => {
-            console.error(`Panel enrichment failed for panel ${panel.id}:`, err);
+            logger.error(`Panel enrichment failed for panel ${panel.id}:`, err);
             return null;
         });
+        timer.end();
     }
 
     // Dialogue analysis for voice parameters
@@ -138,14 +144,16 @@ export async function analyzePanel(
                 }
             })() : null,
         };
+        const timer = LogTimer.start(`DialogueAnalysis-${panel.id}`);
         dialogueAnalysisResult = await analyzeDialogueForVoiceParams(
             panel.dialogue || "",
             character,
             panel.emotion
         ).catch(err => {
-            console.error(`Dialogue analysis failed for panel ${panel.id}:`, err);
+            logger.error(`Dialogue analysis failed for panel ${panel.id}:`, err);
             return null;
         });
+        timer.end();
     }
 
     return {
@@ -169,5 +177,8 @@ export async function analyzePanelBatch(
     const analysisConfig = getAnalysisConfig().ai_analysis;
     const concurrency = Math.max(1, Math.floor(analysisConfig.concurrency || 4));
 
-    return mapWithConcurrency(panels, concurrency, (panel) => analyzePanel(panel, scope, episodeId, enableEnrichment));
+    const timer = LogTimer.start(`BatchPanelAnalysis-${panels.length}panels`);
+    const results = await mapWithConcurrency(panels, concurrency, (panel) => analyzePanel(panel, scope, episodeId, enableEnrichment));
+    timer.end();
+    return results;
 }

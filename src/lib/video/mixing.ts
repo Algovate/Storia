@@ -4,6 +4,7 @@ import path from "path";
 import { resolveSFXPath } from "../audio/sfxResolver";
 import { calculateSFXVolume, getTriggerTime, parseSoundDesignSpec } from "../audio/sfxUtils";
 import type { SoundEffectTrigger } from "@/types/episode";
+import { logger } from "@/lib/logger"; // Import logger
 
 /**
  * Mixes audio layers (Dialogue, BGM, SFX) into a raw video file.
@@ -21,7 +22,7 @@ export async function mixVideoForPanel(
         });
 
         if (!panel) {
-            console.error(`[VideoMixing] Panel ${panelId} not found`);
+            logger.error(`[VideoMixing] Panel ${panelId} not found`);
             return rawVideoUrl;
         }
 
@@ -66,7 +67,7 @@ export async function mixVideoForPanel(
                 const sfxPath = resolveSFXPath(sfx.trackId, sfx.type || 'impact');
 
                 if (!sfxPath) {
-                    console.warn(`[VideoMixing] SFX not found: type=${sfx.type || 'unknown'}, trackId=${sfx.trackId || 'none'}`);
+                    logger.warn(`[VideoMixing] SFX not found: type=${sfx.type || 'unknown'}, trackId=${sfx.trackId || 'none'}`);
                     return;
                 }
 
@@ -79,7 +80,7 @@ export async function mixVideoForPanel(
         }
 
         if (audioLayers.length === 0) {
-            console.log(`[VideoMixing] No audio layers to mix, returning raw video.`);
+            logger.info(`[VideoMixing] No audio layers to mix, returning raw video.`);
             return rawVideoUrl;
         }
 
@@ -94,11 +95,11 @@ export async function mixVideoForPanel(
             outputDir
         );
 
-        console.log(`[VideoMixing] Successfully mixed video: ${mixedVideoUrl}`);
+        logger.info(`[VideoMixing] Successfully mixed video: ${mixedVideoUrl}`);
         return mixedVideoUrl;
 
     } catch (error) {
-        console.error("[VideoMixing] Failed to mix audio:", error);
+        logger.error("[VideoMixing] Failed to mix audio:", error as Error);
         return rawVideoUrl; // Fallback to raw video
     }
 }

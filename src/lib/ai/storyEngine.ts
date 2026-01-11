@@ -8,6 +8,7 @@ import { DEFAULT_TEXT_SAFETY_SETTINGS } from "./safetySettings";
 import { parseJsonFromText } from "./jsonUtils";
 import { getRepresentationTypeLabel, type RepresentationType } from "@/lib/style/profiles";
 import type { ScriptBeat, ScriptDetailLevel } from "@/types/script";
+import { logger } from "@/lib/logger"; // Import logger
 
 const MAX_SCRIPT_PROMPT_LENGTH = 1600;
 const MAX_BEATS_IN_PROMPT = 6;
@@ -287,16 +288,16 @@ export async function parseStory(
 
     const isDev = process.env.NODE_ENV !== "production";
     if (isDev) {
-      console.log("[parseStory] Full response object:", JSON.stringify({
+      logger.debug("[parseStory] Full response object:", {
         hasResponse: !!response,
         hasCandidates: !!response.candidates,
         candidatesLength: response.candidates?.length,
         textLength: response.text?.length,
         usageMetadata: response.usageMetadata,
         promptFeedback: response.promptFeedback,
-      }, null, 2));
+      });
     } else {
-      console.log("[parseStory] Response summary:", {
+      logger.info("[parseStory] Response summary:", {
         hasResponse: !!response,
         candidatesLength: response.candidates?.length,
         usageMetadata: response.usageMetadata,
@@ -306,7 +307,7 @@ export async function parseStory(
 
     const text = response.text || "";
     if (!text.trim()) {
-      console.error("[parseStory] Empty response from AI:", {
+      logger.error("[parseStory] Empty response from AI:", {
         model: getEffectiveModel("story_parse", "text"),
         hasResponse: !!response,
         candidatesLength: response.candidates?.length,
@@ -328,11 +329,11 @@ export async function parseStory(
     const err = error as Error;
     // Check if the error is due to blocked content
     if (err.message?.includes("PROHIBITED_CONTENT") || err.message?.includes("Empty response")) {
-      console.warn("[parseStory] Content blocked by safety filters. Attempting to sanitize...");
+      logger.warn("[parseStory] Content blocked by safety filters. Attempting to sanitize...");
 
       try {
         const sanitizedText = await sanitizeContent(storyText);
-        console.log("[parseStory] Retrying with sanitized content...");
+        logger.info("[parseStory] Retrying with sanitized content...");
 
         // Re-construct the prompt with sanitized text
         const sanitizedPrompt = prompt.replace(storyText, sanitizedText);
@@ -361,12 +362,12 @@ export async function parseStory(
         return normalizedRetry;
 
       } catch (sanitizeError) {
-        console.error("[parseStory] Sanitization failed or retry failed:", sanitizeError);
+        logger.error("[parseStory] Sanitization failed or retry failed:", sanitizeError as Error);
         throw error; // Throw original error if sanitization fails
       }
     }
 
-    console.error("Error parsing story:", error);
+    logger.error("Error parsing story:", error as Error);
     throw error;
   }
 }
@@ -503,7 +504,7 @@ function normalizeParsedStory(
     options.panelCountRange
   );
   if (panelCount > 0 && (panelCount < min || panelCount > max)) {
-    console.warn(
+    logger.warn(
       `[parseStory] Panel count (${panelCount}) outside target range ${min}-${max} for duration ${options.targetDuration}s.`
     );
   }
@@ -511,7 +512,7 @@ function normalizeParsedStory(
   if (options.narrationPreference === "low" && panelCount > 0) {
     const ratio = narrationCount / panelCount;
     if (ratio > 0.2) {
-      console.warn(
+      logger.warn(
         `[parseStory] Narration ratio ${(ratio * 100).toFixed(1)}% exceeds 20% target for low narration.`
       );
     }
@@ -556,7 +557,7 @@ export async function generateStory(
 
   const text = response.text || "";
   if (!text.trim()) {
-    console.error("[generateStory] Empty response from AI");
+    logger.error("[generateStory] Empty response from AI");
     throw new Error("Failed to generate story: Empty response");
   }
 
@@ -594,7 +595,7 @@ export async function improveStory(
 
   const text = response.text || "";
   if (!text.trim()) {
-    console.error("[improveStory] Empty response from AI");
+    logger.error("[improveStory] Empty response from AI");
     throw new Error("Failed to improve story: Empty response");
   }
 
@@ -758,19 +759,19 @@ export async function expandPanelAction(
 
     // Check for prompt blocking before processing candidates
     if (response.promptFeedback?.blockReason) {
-      console.warn(`[expandPanelAction] Content blocked: ${response.promptFeedback.blockReason}`);
+      logger.warn(`[expandPanelAction] Content blocked: ${response.promptFeedback.blockReason}`);
       throw new Error(`Content blocked by safety filters (${response.promptFeedback.blockReason}). Please adjust the action description.`);
     }
 
     const text = response.text || "";
     if (!text.trim()) {
-      console.error("[expandPanelAction] Empty response received. Full response:", JSON.stringify(response, null, 2));
+      logger.error("[expandPanelAction] Empty response received. Full response:", { response: JSON.stringify(response, null, 2) });
       const candidate = response.candidates?.[0];
-      console.error("[expandPanelAction] Candidate details:", JSON.stringify({
+      logger.error("[expandPanelAction] Candidate details:", {
         finishReason: candidate?.finishReason,
         safetyRatings: candidate?.safetyRatings,
         content: candidate?.content
-      }, null, 2));
+      });
       throw new Error(`Failed to expand action: Empty response (Finish Reason: ${response.candidates?.[0]?.finishReason || 'Unknown'})`);
     }
 
@@ -779,13 +780,13 @@ export async function expandPanelAction(
     const err = error as Error;
     // Retry logic for safety blocks or empty responses
     if (err.message?.includes("blocked") || err.message?.includes("Empty response") || err.message?.includes("PROHIBITED_CONTENT")) {
-      console.warn("[expandPanelAction] Content issue detected. Attempting to sanitize and retry...");
+      logger.warn("[expandPanelAction] Content issue detected. Attempting to sanitize and retry...");
 
       try {
         // Sanitize the input action
         const sanitizedAction = await sanitizeContent(currentAction);
         if (sanitizedAction === currentAction) {
-          console.log("[expandPanelAction] Sanitized text is identical to original.");
+          logger.info("[expandPanelAction] Sanitized text is identical to original.");
         }
 
         // Re-build prompt with sanitized content
@@ -831,10 +832,10 @@ export async function expandPanelAction(
         return retryText.trim();
 
       } catch (retryError) {
-        console.error("[expandPanelAction] Retry failed:", retryError);
+        logger.error("[expandPanelAction] Retry failed:", retryError as Error);
         // Fallback to template expansion if retry fails
         if (retryError instanceof Error && retryError.message.includes("blocked")) {
-          console.warn("[expandPanelAction] Content blocked, using template expansion fallback");
+          logger.warn("[expandPanelAction] Content blocked, using template expansion fallback");
           return expandWithTemplate(currentAction, context);
         }
         throw new Error(`Action expansion failed: Content may violate safety policies. (${(retryError as Error).message})`);
@@ -843,11 +844,11 @@ export async function expandPanelAction(
 
     // If error is not related to content blocking, try template fallback as last resort
     if (!err.message?.includes("blocked") && !err.message?.includes("PROHIBITED_CONTENT")) {
-      console.warn("[expandPanelAction] AI expansion failed with non-blocking error, using template fallback:", err.message);
+      logger.warn("[expandPanelAction] AI expansion failed with non-blocking error, using template fallback:", err.message);
       return expandWithTemplate(currentAction, context);
     }
 
-    console.error("[expandPanelAction] Error calling Gemini API:", error);
+    logger.error("[expandPanelAction] Error calling Gemini API:", error as Error);
     throw error;
   }
 }
@@ -866,11 +867,11 @@ export async function expandPanelActionIfNeeded(
   const assessment = assessActionQuality(currentAction);
 
   if (assessment.needsExpansion) {
-    console.log(`[expandPanelActionIfNeeded] 自动扩展 action (质量评分: ${assessment.score.toFixed(2)}, 原因: ${assessment.reasons.join(', ')})`);
+    logger.info(`[expandPanelActionIfNeeded] 自动扩展 action (质量评分: ${assessment.score.toFixed(2)}, 原因: ${assessment.reasons.join(', ')})`);
     try {
       return await expandPanelAction(currentAction, context);
     } catch (error) {
-      console.warn("[expandPanelActionIfNeeded] AI 扩展失败，使用模板扩展", error);
+      logger.warn("[expandPanelActionIfNeeded] AI 扩展失败，使用模板扩展", error as Error);
       return expandWithTemplate(currentAction, context);
     }
   }

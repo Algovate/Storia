@@ -7,6 +7,7 @@ import { StoryService } from "@/lib/services/storyService";
 import { emitTaskComplete, emitTaskUpdate } from "@/lib/socket";
 import { claimAsyncTask } from "@/lib/taskHandlers/taskClaim";
 import { getAnalysisConfig } from "@/lib/config/server";
+import { logger } from "@/lib/logger"; // Import logger
 import type { ScriptDetailLevel, ScriptResult } from "@/types/script";
 
 interface StoryGenerationMetadata {
@@ -187,7 +188,7 @@ export async function handleStoryGenerationTask(task: AsyncTask) {
                     });
                 }
             } catch (dbError) {
-                console.error("[StoryTask] Failed to save result to DB:", dbError);
+                logger.error("[StoryTask] Failed to save result to DB:", dbError as Error);
                 // Don't fail the task if save fails, user still gets result in metadata
             }
         }
@@ -213,7 +214,7 @@ export async function handleStoryGenerationTask(task: AsyncTask) {
         return { taskId: task.id, status: "SUCCEEDED", updated: true };
 
     } catch (error) {
-        console.error(`[StoryTask] Generation failed for task ${task.id}:`, error);
+        logger.error(`[StoryTask] Generation failed for task ${task.id}:`, error as Error);
         const errorMessage = getUserFriendlyError(error);
 
         await prisma.asyncTask.update({
@@ -318,7 +319,7 @@ export async function handleStoryParsingTask(task: AsyncTask) {
                     metrics.scriptValidationTime = Date.now() - validationStartTime;
 
                     if (validation.failed.length > 0) {
-                        console.warn(`[StoryTask] ${validation.failed.length}/${scriptResult.beats.length} beats failed validation`);
+                        logger.warn(`[StoryTask] ${validation.failed.length}/${scriptResult.beats.length} beats failed validation`);
 
                         // Use only passed beats, or fall back to all beats if too many failed
                         if (validation.passed.length >= Math.ceil(scriptResult.beats.length * 0.7)) {
@@ -327,18 +328,18 @@ export async function handleStoryParsingTask(task: AsyncTask) {
                                 ...scriptResult,
                                 beats: validation.passed
                             };
-                            console.log(`[StoryTask] Using ${validation.passed.length} validated beats`);
+                            logger.info(`[StoryTask] Using ${validation.passed.length} validated beats`);
                         } else {
                             // Too many failed, keep all but log warning
-                            console.warn(`[StoryTask] Too many beats failed validation (${validation.failed.length}), using all beats anyway`);
+                            logger.warn(`[StoryTask] Too many beats failed validation (${validation.failed.length}), using all beats anyway`);
                         }
                     } else {
-                        console.log(`[StoryTask] All ${scriptResult.beats.length} beats passed validation`);
+                        logger.info(`[StoryTask] All ${scriptResult.beats.length} beats passed validation`);
                     }
                 }
             }
         } catch (error) {
-            console.warn(`[StoryTask] Script generation failed, falling back to raw story:`, error);
+            logger.warn(`[StoryTask] Script generation failed, falling back to raw story:`, { error });
             // Continue without script
         }
 
@@ -410,19 +411,19 @@ export async function handleStoryParsingTask(task: AsyncTask) {
                 metrics.mappingValidationTime = Date.now() - mappingStartTime;
 
                 if (!mappingValidation.isValid && mappingValidation.issues.length > 0) {
-                    console.warn(`[StoryTask] Beat-Panel mapping validation found issues:`, mappingValidation.issues);
+                    logger.warn(`[StoryTask] Beat-Panel mapping validation found issues:`, { issues: mappingValidation.issues });
                 } else {
-                    console.log(`[StoryTask] Beat-Panel mapping validation passed`);
+                    logger.info(`[StoryTask] Beat-Panel mapping validation passed`);
                 }
             } catch (validationError) {
-                console.warn(`[StoryTask] Beat-Panel mapping validation failed:`, validationError);
+                logger.warn(`[StoryTask] Beat-Panel mapping validation failed:`, { validationError });
                 // Don't fail the task, just log the warning
             }
         }
 
         // 7. Auto-expand low-quality panel actions if enabled (50-60%)
         if (analysisConfig.action_expansion?.auto_expand && typedParsedData.scenes) {
-            console.log("[StoryTask] Auto-expanding low-quality panel actions...");
+            logger.info("[StoryTask] Auto-expanding low-quality panel actions...");
 
             // Collect all panels that need expansion
             type Scenes = NonNullable<typeof typedParsedData.scenes>;
@@ -490,7 +491,7 @@ export async function handleStoryParsingTask(task: AsyncTask) {
                         } else if (result.status === 'rejected') {
                             failedCount++;
                             const errorMsg = result.reason instanceof Error ? result.reason.message : String(result.reason);
-                            console.warn(`[StoryTask] Failed to expand action for panel:`, errorMsg);
+                            logger.warn(`[StoryTask] Failed to expand action for panel:`, { errorMsg });
                         }
                     });
                 }
@@ -500,7 +501,7 @@ export async function handleStoryParsingTask(task: AsyncTask) {
                 metrics.actionExpansionFailed = failedCount;
 
                 if (expandedCount > 0) {
-                    console.log(`[StoryTask] Expanded ${expandedCount} panel actions (${failedCount} failed)`);
+                    logger.info(`[StoryTask] Expanded ${expandedCount} panel actions (${failedCount} failed)`);
                 }
 
                 await updateProgress(task, 60, `完成动作描述扩展（${expandedCount} 个成功，${failedCount} 个失败）`);
@@ -530,7 +531,7 @@ export async function handleStoryParsingTask(task: AsyncTask) {
         metrics.totalTime = Date.now() - startTime;
 
         // Log performance metrics
-        console.log(`[StoryTask] Performance metrics:`, {
+        logger.info(`[StoryTask] Performance metrics:`, {
             totalTime: `${(metrics.totalTime / 1000).toFixed(2)}s`,
             seriesContext: metrics.seriesContextTime ? `${(metrics.seriesContextTime / 1000).toFixed(2)}s` : 'N/A',
             scriptGeneration: metrics.scriptGenerationTime ? `${(metrics.scriptGenerationTime / 1000).toFixed(2)}s` : 'N/A',
@@ -541,10 +542,10 @@ export async function handleStoryParsingTask(task: AsyncTask) {
 
         // Warn if any step took too long
         if (metrics.parseStoryTime && metrics.parseStoryTime > 300000) {
-            console.warn(`[StoryTask] Parse story took ${(metrics.parseStoryTime / 1000).toFixed(2)}s, consider optimizing`);
+            logger.warn(`[StoryTask] Parse story took ${(metrics.parseStoryTime / 1000).toFixed(2)}s, consider optimizing`);
         }
         if (metrics.actionExpansionTime && metrics.actionExpansionTime > 120000) {
-            console.warn(`[StoryTask] Action expansion took ${(metrics.actionExpansionTime / 1000).toFixed(2)}s, consider increasing batch size`);
+            logger.warn(`[StoryTask] Action expansion took ${(metrics.actionExpansionTime / 1000).toFixed(2)}s, consider increasing batch size`);
         }
 
         const completionResult = {
@@ -597,7 +598,7 @@ export async function handleStoryParsingTask(task: AsyncTask) {
         return { taskId: task.id, status: "SUCCEEDED", updated: true };
 
     } catch (error) {
-        console.error(`[StoryTask] Parsing failed for task ${task.id}:`, error);
+        logger.error(`[StoryTask] Parsing failed for task ${task.id}:`, error as Error);
         const errorMessage = getUserFriendlyError(error);
 
         await prisma.asyncTask.update({

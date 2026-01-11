@@ -12,6 +12,7 @@ import { extractFrame, stitchVideos } from "@/lib/video";
 import path from "path";
 import { generateShotSpecFromPanel } from "@/lib/story/motionPlanner";
 import { parseBatchMetadata, updateBatchProgress as updateBatchProgressUtil } from "./batchUtils";
+import { logger } from "@/lib/logger"; // Import logger
 
 // Time to wait for file system/server to sync new files before next chain segment
 const CHAIN_FILE_SYNC_DELAY_MS = 3000;
@@ -141,10 +142,10 @@ async function handleVideoCompletion(
             const localPath = await downloadEpisodeVideo(resultUrl, episodeId, task.panelId);
             if (localPath) {
                 videoUrlToSave = localPath;
-                console.log(`[handleVideoCompletion] Successfully downloaded video to ${localPath}`);
+                logger.info(`[handleVideoCompletion] Successfully downloaded video to ${localPath}`);
             } else {
                 const errorMsg = `Failed to download video from ${resultUrl}. The video cannot be processed without local file.`;
-                console.error(`[handleVideoCompletion] ${errorMsg}`);
+                logger.error(`[handleVideoCompletion] ${errorMsg}`);
                 throw new Error(errorMsg);
             }
         }
@@ -161,7 +162,7 @@ async function handleVideoCompletion(
         if (videoUrlToSave && !videoUrlToSave.startsWith('http')) {
             originalDuration = await getVideoDuration(videoUrlToSave);
             if (originalDuration) {
-                console.log(`[handleVideoCompletion] Original video duration before mixing: ${originalDuration}s`);
+                logger.info(`[handleVideoCompletion] Original video duration before mixing: ${originalDuration}s`);
             }
         }
 
@@ -179,11 +180,11 @@ async function handleVideoCompletion(
         if (mixedVideoUrl) {
             actualDuration = await getVideoDuration(mixedVideoUrl);
             if (actualDuration) {
-                console.log(`[handleVideoCompletion] Extracted duration: ${actualDuration}s from ${mixedVideoUrl}`);
+                logger.info(`[handleVideoCompletion] Extracted duration: ${actualDuration}s from ${mixedVideoUrl}`);
 
                 // Warn if duration was truncated during mixing
                 if (originalDuration && actualDuration < originalDuration - 0.5) {
-                    console.warn(`[handleVideoCompletion] WARNING: Video duration was truncated during mixing! Original: ${originalDuration}s, Mixed: ${actualDuration}s (diff: ${(originalDuration - actualDuration).toFixed(2)}s)`);
+                    logger.warn(`[handleVideoCompletion] WARNING: Video duration was truncated during mixing! Original: ${originalDuration}s, Mixed: ${actualDuration}s (diff: ${(originalDuration - actualDuration).toFixed(2)}s)`);
                 }
 
                 // Check against target duration if available
@@ -191,9 +192,9 @@ async function handleVideoCompletion(
                 if (targetDuration) {
                     const diff = Math.abs(actualDuration - targetDuration);
                     if (diff > 2.0) {
-                        console.warn(`[handleVideoCompletion] WARNING: Final video duration (${actualDuration}s) differs significantly from target (${targetDuration}s)!`);
+                        logger.warn(`[handleVideoCompletion] WARNING: Final video duration (${actualDuration}s) differs significantly from target (${targetDuration}s)!`);
                     } else {
-                        console.log(`[handleVideoCompletion] Final duration verified against target: ${actualDuration}s (Target: ${targetDuration}s)`);
+                        logger.info(`[handleVideoCompletion] Final duration verified against target: ${actualDuration}s (Target: ${targetDuration}s)`);
                     }
                 }
             } else {
@@ -201,7 +202,7 @@ async function handleVideoCompletion(
                 if (aiVideoUrl && !aiVideoUrl.startsWith('http')) {
                     actualDuration = await getVideoDuration(aiVideoUrl);
                     if (actualDuration) {
-                        console.log(`[handleVideoCompletion] Extracted duration: ${actualDuration}s from AI video ${aiVideoUrl}`);
+                        logger.info(`[handleVideoCompletion] Extracted duration: ${actualDuration}s from AI video ${aiVideoUrl}`);
                     }
                 }
             }
@@ -219,7 +220,7 @@ async function handleVideoCompletion(
             updateData.videoUrl = mixedVideoUrl; // Confirmed good
         } else {
             // Mixed video failed validation (0 duration or unreadable)
-            console.warn(`[handleVideoCompletion] Mixed video ${mixedVideoUrl} has invalid duration. Falling back to raw AI video.`);
+            logger.warn(`[handleVideoCompletion] Mixed video ${mixedVideoUrl} has invalid duration. Falling back to raw AI video.`);
             // Use the raw AI video as the main videoUrl if mixed fails
             if (aiVideoUrl && !aiVideoUrl.startsWith('http')) {
                 updateData.videoUrl = aiVideoUrl;
@@ -243,7 +244,7 @@ async function handleVideoCompletion(
 
     } catch (err) {
         const errorMessage = err instanceof Error ? err.message : String(err);
-        console.error(`[handleVideoCompletion] Failed to process video for panel ${task.panelId}:`, errorMessage);
+        logger.error(`[handleVideoCompletion] Failed to process video for panel ${task.panelId}:`, { errorMessage });
 
         // Update panel with error information
         if (task.panelId) {
@@ -254,7 +255,7 @@ async function handleVideoCompletion(
                     // Don't set videoUrl/aiVideoUrl if processing failed
                 } as Record<string, unknown>,
             }).catch(updateErr => {
-                console.error(`[handleVideoCompletion] Failed to update panel error state:`, updateErr);
+                logger.error(`[handleVideoCompletion] Failed to update panel error state:`, updateErr as Error);
             });
         }
 
@@ -281,19 +282,19 @@ async function finalizeChain(
 ): Promise<{ status: string; resultUrl: string | null; error: string | null; updated: boolean }> {
     // === FINALIZE CHAIN ===
     // Stitch segments
-    console.log(`[ChainProcessing] Task ${task.id}: All segments completed (${chain.segmentUrls.length}/${chain.totalSegments}). Starting stitch...`);
-    console.log(`[ChainProcessing] Task ${task.id}: Segment URLs:`, chain.segmentUrls);
+    logger.info(`[ChainProcessing] Task ${task.id}: All segments completed (${chain.segmentUrls.length}/${chain.totalSegments}). Starting stitch...`);
+    logger.info(`[ChainProcessing] Task ${task.id}: Segment URLs:`, chain.segmentUrls);
 
     if (chain.segmentUrls.length !== chain.totalSegments) {
         const errorMsg = `Segment count mismatch: expected ${chain.totalSegments} segments, but only have ${chain.segmentUrls.length}`;
-        console.error(`[ChainProcessing] Task ${task.id}: ${errorMsg}`);
+        logger.error(`[ChainProcessing] Task ${task.id}: ${errorMsg}`);
         return { status: "FAILED", resultUrl: null, error: errorMsg, updated: true };
     }
 
     const stitchName = `stitched_${task.id}.mp4`;
     try {
         const stitchedUrl = await stitchVideos(chain.segmentUrls, stitchName, 'generated_videos');
-        console.log(`[ChainProcessing] Task ${task.id}: Successfully stitched ${chain.segmentUrls.length} segments into: ${stitchedUrl}`);
+        logger.info(`[ChainProcessing] Task ${task.id}: Successfully stitched ${chain.segmentUrls.length} segments into: ${stitchedUrl}`);
 
         // Verify stitched video duration matches expected
         try {
@@ -307,19 +308,19 @@ async function finalizeChain(
             if (actualDuration && expectedDuration) {
                 const durationDiff = Math.abs(actualDuration - expectedDuration);
                 if (durationDiff > 2) { // Allow 2s tolerance
-                    console.warn(`[ChainProcessing] Task ${task.id}: Stitched video duration mismatch! Expected ~${expectedDuration}s, got ${actualDuration}s (diff: ${durationDiff.toFixed(2)}s)`);
+                    logger.warn(`[ChainProcessing] Task ${task.id}: Stitched video duration mismatch! Expected ~${expectedDuration}s, got ${actualDuration}s (diff: ${durationDiff.toFixed(2)}s)`);
                 } else {
-                    console.log(`[ChainProcessing] Task ${task.id}: Stitched video duration verified: ${actualDuration}s (expected ~${expectedDuration}s)`);
+                    logger.info(`[ChainProcessing] Task ${task.id}: Stitched video duration verified: ${actualDuration}s (expected ~${expectedDuration}s)`);
                 }
             }
         } catch (verifyErr) {
-            console.warn(`[ChainProcessing] Task ${task.id}: Failed to verify stitched video duration:`, verifyErr);
+            logger.warn(`[ChainProcessing] Task ${task.id}: Failed to verify stitched video duration:`, verifyErr as Error);
         }
 
         return { status: "SUCCEEDED", resultUrl: stitchedUrl, error: null, updated: true };
     } catch (stitchErr) {
         const errorMsg = "Stitching failed: " + (stitchErr instanceof Error ? stitchErr.message : String(stitchErr));
-        console.error(`[ChainProcessing] Task ${task.id}: ${errorMsg}`, stitchErr);
+        logger.error(`[ChainProcessing] Task ${task.id}: ${errorMsg}`, stitchErr as Error);
         return { status: "FAILED", resultUrl: null, error: errorMsg, updated: true };
     }
 }
@@ -337,7 +338,7 @@ async function processNextChainSegment(
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     chain: any
 ): Promise<{ status: string; resultUrl: string | null; error: string | null; updated: boolean }> {
-    console.log(`[ChainProcessing] Task ${task.id}: More segments needed (${chain.currentSegment} < ${chain.totalSegments}), preparing next segment...`);
+    logger.info(`[ChainProcessing] Task ${task.id}: More segments needed (${chain.currentSegment} < ${chain.totalSegments}), preparing next segment...`);
 
     const isKeyframeChain = chain.mode === "keyframes";
     let startImageUrl: string;
@@ -348,7 +349,7 @@ async function processNextChainSegment(
         const nextSegment = chain.segments?.[chain.currentSegment];
         if (!nextSegment) {
             const errorMsg = `Missing keyframe segment for index ${chain.currentSegment}`;
-            console.error(`[ChainProcessing] Task ${task.id}: ${errorMsg}`);
+            logger.error(`[ChainProcessing] Task ${task.id}: ${errorMsg}`);
             return { status: "FAILED", resultUrl: null, error: errorMsg, updated: true };
         }
         startImageUrl = nextSegment.startImageUrl;
@@ -357,14 +358,14 @@ async function processNextChainSegment(
     } else {
         // 1. Extract Last Frame from current segment to use as start for next
         const frameName = `frame_${task.id}_${chain.currentSegment}.png`;
-        console.log(`[ChainProcessing] Task ${task.id}: Extracting last frame from segment ${chain.currentSegment} for next segment...`);
+        logger.info(`[ChainProcessing] Task ${task.id}: Extracting last frame from segment ${chain.currentSegment} for next segment...`);
 
         try {
             startImageUrl = await extractFrame(currentResultUrl, 'last', frameName, 'temp_frames');
-            console.log(`[ChainProcessing] Task ${task.id}: Extracted frame: ${startImageUrl}`);
+            logger.info(`[ChainProcessing] Task ${task.id}: Extracted frame: ${startImageUrl}`);
         } catch (frameErr) {
             const errorMsg = `Failed to extract frame: ${frameErr instanceof Error ? frameErr.message : String(frameErr)}`;
-            console.error(`[ChainProcessing] Task ${task.id}: ${errorMsg}`);
+            logger.error(`[ChainProcessing] Task ${task.id}: ${errorMsg}`);
             return { status: "FAILED", resultUrl: null, error: errorMsg, updated: true };
         }
 
@@ -375,7 +376,7 @@ async function processNextChainSegment(
     // 2. Fetch Panel Data to build next spec
     if (!task.panelId) {
         const errorMsg = "Panel ID missing for chain segment generation";
-        console.error(`[ChainProcessing] Task ${task.id}: ${errorMsg}`);
+        logger.error(`[ChainProcessing] Task ${task.id}: ${errorMsg}`);
         return { status: "FAILED", resultUrl: null, error: errorMsg, updated: true };
     }
 
@@ -386,7 +387,7 @@ async function processNextChainSegment(
 
     if (!panel) {
         const errorMsg = `Panel ${task.panelId} not found for chain segment generation`;
-        console.error(`[ChainProcessing] Task ${task.id}: ${errorMsg}`);
+        logger.error(`[ChainProcessing] Task ${task.id}: ${errorMsg}`);
         return { status: "FAILED", resultUrl: null, error: errorMsg, updated: true };
     }
 
@@ -405,26 +406,26 @@ async function processNextChainSegment(
                 endImageUrl,
             }
         );
-        console.log(`[ChainProcessing] Task ${task.id}: Generated shot spec for segment ${chain.currentSegment + 1}, duration: ${nextSpec.parameters?.duration}s`);
+        logger.info(`[ChainProcessing] Task ${task.id}: Generated shot spec for segment ${chain.currentSegment + 1}, duration: ${nextSpec.parameters?.duration}s`);
     } catch (specError) {
         const errorMsg = `Failed to prepare next segment spec: ${specError instanceof Error ? specError.message : String(specError)}`;
-        console.error(`[ChainProcessing] Task ${task.id}: ${errorMsg}`, specError);
+        logger.error(`[ChainProcessing] Task ${task.id}: ${errorMsg}`, specError as Error);
         return { status: "FAILED", resultUrl: null, error: errorMsg, updated: true };
     }
 
     // 4. Submit Next Segment Generation
-    console.log(`[ChainProcessing] Task ${task.id}: Submitting next segment generation (segment ${chain.currentSegment + 1}/${chain.totalSegments})...`);
+    logger.info(`[ChainProcessing] Task ${task.id}: Submitting next segment generation (segment ${chain.currentSegment + 1}/${chain.totalSegments})...`);
     let nextGen;
     try {
         nextGen = await adapter.generate(nextSpec);
     } catch (genError) {
         const errorMsg = `Failed to submit next segment generation: ${genError instanceof Error ? genError.message : String(genError)}`;
-        console.error(`[ChainProcessing] Task ${task.id}: ${errorMsg}`, genError);
+        logger.error(`[ChainProcessing] Task ${task.id}: ${errorMsg}`, genError as Error);
         return { status: "FAILED", resultUrl: null, error: errorMsg, updated: true };
     }
 
     if (nextGen.success && nextGen.taskId) {
-        console.log(`[ChainProcessing] Task ${task.id}: Next segment task submitted successfully: ${nextGen.taskId}`);
+        logger.info(`[ChainProcessing] Task ${task.id}: Next segment task submitted successfully: ${nextGen.taskId}`);
         // UPDATE TASK TO CONTINUE RUNNING
         chain.currentSegment += 1;
 
@@ -455,7 +456,7 @@ async function processNextChainSegment(
         return { status: "CHAIN_CONTINUE", resultUrl: null, error: null, updated: true };
     } else {
         const errorMsg = `Chain generation failed for segment ${chain.currentSegment + 1}: ${nextGen.error || "Unknown error"}`;
-        console.error(`[ChainProcessing] Task ${task.id}: ${errorMsg}`);
+        logger.error(`[ChainProcessing] Task ${task.id}: ${errorMsg}`);
         return { status: "FAILED", resultUrl: null, error: errorMsg, updated: true };
     }
 }
@@ -482,17 +483,17 @@ async function handleChainProcessing(
         const chain = metadata.chain;
 
         const modeLabel = chain.mode ? `mode=${chain.mode}` : "mode=duration";
-        console.log(`[ChainProcessing] Task ${task.id}: Processing segment ${chain.currentSegment}/${chain.totalSegments}, targetDuration: ${chain.targetDuration}s, segmentDuration: ${chain.segmentDuration}s (${modeLabel})`);
+        logger.info(`[ChainProcessing] Task ${task.id}: Processing segment ${chain.currentSegment}/${chain.totalSegments}, targetDuration: ${chain.targetDuration}s, segmentDuration: ${chain.segmentDuration}s (${modeLabel})`);
 
         if (!currentResultUrl) {
             const errorMsg = `No result URL provided for chain segment ${chain.currentSegment}`;
-            console.error(`[ChainProcessing] Task ${task.id}: ${errorMsg}`);
+            logger.error(`[ChainProcessing] Task ${task.id}: ${errorMsg}`);
             return { status: "FAILED", resultUrl: null, error: errorMsg, updated: true };
         }
 
         // Add to segments list
         chain.segmentUrls.push(currentResultUrl);
-        console.log(`[ChainProcessing] Task ${task.id}: Added segment ${chain.currentSegment} URL to chain. Total segments collected: ${chain.segmentUrls.length}`);
+        logger.info(`[ChainProcessing] Task ${task.id}: Added segment ${chain.currentSegment} URL to chain. Total segments collected: ${chain.segmentUrls.length}`);
 
         // Check if there are more segments
         if (chain.currentSegment < chain.totalSegments) {
@@ -503,7 +504,7 @@ async function handleChainProcessing(
 
     } catch (e) {
         const errorMessage = e instanceof Error ? e.message : String(e);
-        console.error(`[ChainProcessing] Task ${task.id}: Chain processing error:`, errorMessage, e);
+        logger.error(`[ChainProcessing] Task ${task.id}: Chain processing error:`, { errorMessage, error: e });
         return { status: "FAILED", resultUrl: null, error: `Chain processing error: ${errorMessage}`, updated: true };
     }
 }
@@ -549,7 +550,7 @@ export async function handleVideoTaskPoll(
         const actualTaskAge = Date.now() - taskCreatedAt;
 
         if (actualTaskAge > TASK_TIMEOUT_MS) {
-            console.warn(`[TaskPoll] Task ${task.id} has timed out (age: ${Math.round(actualTaskAge / 1000 / 60)} minutes)`);
+            logger.warn(`[TaskPoll] Task ${task.id} has timed out (age: ${Math.round(actualTaskAge / 1000 / 60)} minutes)`);
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
             await prisma.asyncTask.update({
                 where: { id: task.id },
@@ -613,7 +614,7 @@ export async function handleVideoTaskPoll(
                 newStatus = "FAILED";
                 error = statusResult.error || "Unknown error";
                 progress = 100;
-                console.error(`[TaskPoll] Task ${task.id} failed:`, error);
+                logger.error(`[TaskPoll] Task ${task.id} failed:`, { error });
                 break;
             }
         }
@@ -662,7 +663,7 @@ export async function handleVideoTaskPoll(
                 } catch (completionError) {
                     // If video completion fails (e.g., download failed), mark task as failed
                     const errorMessage = completionError instanceof Error ? completionError.message : String(completionError);
-                    console.error(`[TaskPoll] Video completion failed for task ${task.id}:`, errorMessage);
+                    logger.error(`[TaskPoll] Video completion failed for task ${task.id}:`, { errorMessage });
 
                     newStatus = "FAILED";
                     error = errorMessage;
@@ -741,7 +742,7 @@ export async function handleVideoTaskPoll(
         return { taskId: task.id, status: "unchanged", updated: progress !== undefined };
     } catch (err) {
         const errorMessage = err instanceof Error ? err.message : "Unknown error";
-        console.error(`[TaskPoll] Error polling task ${task.id}:`, err);
+        logger.error(`[TaskPoll] Error polling task ${task.id}:`, err as Error);
 
         // Update task with error if we can't check status
         try {
@@ -754,7 +755,7 @@ export async function handleVideoTaskPoll(
                 },
             });
         } catch (updateErr) {
-            console.error(`[TaskPoll] Failed to update task error:`, updateErr);
+            logger.error(`[TaskPoll] Failed to update task error:`, updateErr as Error);
         }
 
         return { taskId: task.id, status: "error", error: errorMessage };

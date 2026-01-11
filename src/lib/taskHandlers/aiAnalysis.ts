@@ -17,6 +17,8 @@ import type { SoundDesignSpec } from "@/types/episode";
 import { generateBatchFromEpisode } from "@/lib/audio/sunoSoundDesignGenerator";
 import type { Panel, Character } from "@/types/episode";
 import { estimateDuration } from "@/lib/audio/speechTimeline";
+import { LogTimer } from "@/lib/performance-logger";
+import { logger } from "@/lib/logger"; // Import logger
 
 interface AnalysisTaskMetadata {
     target: string;
@@ -56,7 +58,9 @@ export async function handleAIAnalysisTask(task: AsyncTask) {
 
     try {
         // 3. Fetch Data
+        const fetchTimer = LogTimer.start("FetchEpisodeData");
         const episode = await fetchEpisodeData(episodeId);
+        fetchTimer.end();
         if (!episode) throw new Error("Episode not found");
 
         const analysisConfig = getAnalysisConfig().ai_analysis;
@@ -111,7 +115,7 @@ export async function handleAIAnalysisTask(task: AsyncTask) {
         }
 
     } catch (error) {
-        console.error(`AI Analysis failed for task ${task.id}:`, error);
+        logger.error(`AI Analysis failed for task ${task.id}:`, error as Error);
         const errorMsg = error instanceof Error ? error.message : "Unknown error";
         await markTaskAsFailed(task, episodeId, errorMsg);
         return { taskId: task.id, status: AsyncTaskStatus.FAILED, updated: true, error: errorMsg };
@@ -133,7 +137,7 @@ async function parseTaskMetadata(task: AsyncTask): Promise<{ success: boolean; m
 
         return { success: true, metadata };
     } catch (e) {
-        console.error(`Invalid metadata for task ${task.id}:`, e);
+        logger.error(`Invalid metadata for task ${task.id}:`, e as Error);
         await markTaskAsFailed(task, task.episodeId, "Invalid task metadata");
         return { success: false };
     }
@@ -343,15 +347,18 @@ async function handleGenericAnalysisTask(
     // Cast to any to bypass strict compatibility check with configMapper's stricter type definition
     // which expects SoundDesignSpec object but implementation handles string.
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const loadTimer = LogTimer.start("LoadPanelDataForAnalysis");
     const panelsData = await loadPanelDataForAnalysis(
         episode as any,
         currentBatchPanels as any[],
         { perceptionImage: metadata.perceptionImage }
     );
+    loadTimer.end();
 
     // 2. Perform Analysis
     const enableEnrichment = analysisConfig.enrich_panel?.enabled ?? true;
 
+    const performTimer = LogTimer.start("PerformBatchAnalysis");
     const newConfigs = await performBatchAnalysis(
         panelsData,
         scope,
@@ -361,6 +368,7 @@ async function handleGenericAnalysisTask(
         episode.videoModel,
         enableEnrichment
     );
+    performTimer.end();
 
     // 3. Update Metadata
     const nextIndex = lastProcessedIndex + currentBatchPanels.length;

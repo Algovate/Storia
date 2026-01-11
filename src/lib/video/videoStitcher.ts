@@ -9,6 +9,7 @@ import {
     checkVideoAudioPerInput,
     cleanupTempFiles,
 } from "./videoStitcherUtils";
+import { logger } from "@/lib/logger"; // Import logger
 
 // ============================================================================
 // Constants
@@ -69,10 +70,10 @@ async function fetchEpisodeBGMConfig(episodeId: string): Promise<EpisodeBGMOptio
             };
         }
 
-        console.warn(`[Stitch] Episode BGM trackId ${bgmConfig.trackId} not found or not ready`);
+        logger.warn(`[Stitch] Episode BGM trackId ${bgmConfig.trackId} not found or not ready`);
         return undefined;
     } catch (parseErr) {
-        console.warn('[Stitch] Failed to parse bgmConfig:', parseErr);
+        logger.warn('[Stitch] Failed to parse bgmConfig:', parseErr as Error);
         return undefined;
     }
 }
@@ -91,7 +92,7 @@ async function fetchEpisodeTransitionDuration(episodeId: string): Promise<number
             return config.transitionDuration;
         }
     } catch {
-        console.warn("[Stitch] Failed to parse videoGenerationConfig for transitionDuration");
+        logger.warn("[Stitch] Failed to parse videoGenerationConfig for transitionDuration");
     }
 
     return null;
@@ -179,7 +180,7 @@ function buildVideoOutput(
 
         // Validate offset before building filter
         if (offset < 0) {
-            console.error(`[Stitch] Invalid offset at segment ${i}: offset=${offset}, currentDuration=${currentDuration}, transitionDuration=${transitionDuration}`);
+            logger.error(`[Stitch] Invalid offset at segment ${i}: offset=${offset}, currentDuration=${currentDuration}, transitionDuration=${transitionDuration}`);
             throw new Error(`Invalid transition offset: ${offset.toFixed(3)}s. Video ${i - 1} (${currentDuration.toFixed(3)}s) is too short for transition (${transitionDuration.toFixed(3)}s).`);
         }
 
@@ -384,8 +385,8 @@ function executeFfmpegCommand(
             })
             .on('error', (err, _stdout, stderr) => {
                 cleanup();
-                console.error('[Stitch] Error:', err.message);
-                console.error('[Stitch] Ffmpeg stderr:', stderr);
+                logger.error('[Stitch] Error:', err as Error);
+                logger.error('[Stitch] Ffmpeg stderr:', { stderr });
                 cleanupTempFiles(tempFiles);
                 if (mixedAudioPath && fs.existsSync(mixedAudioPath)) {
                     cleanupTempFiles([mixedAudioPath]);
@@ -446,7 +447,7 @@ export async function stitchVideo(
             const episodeBGM = await fetchEpisodeBGMConfig(episodeId);
             mixedAudioPath = await generateMixedAudioTrack(panels, episodeId, workDir, episodeBGM);
         } catch (e) {
-            console.error("[Stitch] Global mixing failed, falling back to concat:", e);
+            logger.error("[Stitch] Global mixing failed, falling back to concat:", e as Error);
         }
     }
 
@@ -480,7 +481,7 @@ export async function stitchVideo(
     // Validate all durations before proceeding
     const invalidDurations = inputDurations.map((d, i) => ({ index: i, duration: d })).filter(item => {
         if (item.duration === null || item.duration === undefined || item.duration <= 0 || !Number.isFinite(item.duration)) {
-            console.error(`[Stitch] Invalid duration for input ${item.index}: ${item.duration}`);
+            logger.error(`[Stitch] Invalid duration for input ${item.index}: ${item.duration}`);
             return true;
         }
         return false;
@@ -506,9 +507,9 @@ export async function stitchVideo(
         const reason = transitionDuration <= 0 ? 'transitionDuration=0' :
             maxTransitionDuration <= 0 ? 'no valid transitions' :
                 'insufficient video durations for safe transitions';
-        console.warn(`[Stitch] Transitions disabled. Reason: ${reason}. Will use simple concat.`);
+        logger.warn(`[Stitch] Transitions disabled. Reason: ${reason}. Will use simple concat.`);
     } else if (useTransitions) {
-        console.log(`[Stitch] Using transitions: duration=${transitionDuration}s, maxTransition=${maxTransitionDuration}s`);
+        logger.info(`[Stitch] Using transitions: duration=${transitionDuration}s, maxTransition=${maxTransitionDuration}s`);
     }
 
     buildVideoOutput(videoNodes, inputDurations as number[], filterParts, useTransitions, transitionSpecs);
@@ -516,14 +517,14 @@ export async function stitchVideo(
     const filterComplexStr = filterParts.join(';');
 
     // Log the complete filter for debugging
-    console.log(`[Stitch] Filter complex (${filterParts.length} parts, ${filterComplexStr.length} chars)`);
+    logger.info(`[Stitch] Filter complex (${filterParts.length} parts, ${filterComplexStr.length} chars)`);
     if (process.env.NODE_ENV === 'development' || filterComplexStr.length > 10000) {
-        console.log(`[Stitch] Filter string: ${filterComplexStr}`);
+        logger.debug(`[Stitch] Filter string: ${filterComplexStr}`);
     }
 
     // Validate filter string length (FFmpeg has limits)
     if (filterComplexStr.length > 50000) {
-        console.warn(`[Stitch] Very long filter string: ${filterComplexStr.length} chars. This may cause issues.`);
+        logger.warn(`[Stitch] Very long filter string: ${filterComplexStr.length} chars. This may cause issues.`);
     }
 
     // 6. Configure audio output options

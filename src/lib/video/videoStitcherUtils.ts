@@ -3,6 +3,7 @@ import fs from "fs";
 import ffmpeg from "fluent-ffmpeg";
 import { PanelData } from "@/types/episode";
 import { downloadEpisodeVideo } from "@/lib/utils/fileUtils";
+import { logger } from "@/lib/logger"; // Import logger
 
 /**
  * Resolve a video URL to an absolute local path
@@ -58,11 +59,11 @@ async function prepareEpisodeInputs(
                     validInputs.push(absPath);
                     downloadedVideos.push({ panelId: panel.id, localPath });
                 } else {
-                    console.warn(`[Stitch] Failed to download video for panel ${panel.id}, using remote URL`);
+                    logger.warn(`[Stitch] Failed to download video for panel ${panel.id}, using remote URL`);
                     validInputs.push(url);
                 }
             } catch (err) {
-                console.error(`[Stitch] Error downloading video for panel ${panel.id}:`, err);
+                logger.error(`[Stitch] Error downloading video for panel ${panel.id}:`, err as Error);
                 validInputs.push(url); // Fallback to remote URL
             }
         } else {
@@ -88,13 +89,13 @@ async function prepareSimpleInputs(
         try {
             if (url.startsWith('http://') || url.startsWith('https://')) {
                 if (workDir) {
-                    console.log(`[Stitch] Downloading segment ${i + 1}/${videoUrls.length} from remote URL...`);
+                    logger.info(`[Stitch] Downloading segment ${i + 1}/${videoUrls.length} from remote URL...`);
                     const localPath = await downloadToTempFile(url, workDir);
                     tempFiles.push(localPath);
                     validInputs.push(localPath);
-                    console.log(`[Stitch] Successfully downloaded segment ${i + 1} to ${localPath}`);
+                    logger.info(`[Stitch] Successfully downloaded segment ${i + 1} to ${localPath}`);
                 } else {
-                    console.warn(`[Stitch] No workDir provided, using remote URL for segment ${i + 1} (may cause issues with concat)`);
+                    logger.warn(`[Stitch] No workDir provided, using remote URL for segment ${i + 1} (may cause issues with concat)`);
                     validInputs.push(url); // Use remote URL if no workDir
                 }
             } else {
@@ -107,7 +108,7 @@ async function prepareSimpleInputs(
             }
         } catch (err) {
             const errorMsg = err instanceof Error ? err.message : String(err);
-            console.error(`[Stitch] Failed to process segment ${i + 1}/${videoUrls.length} (${url}):`, errorMsg);
+            logger.error(`[Stitch] Failed to process segment ${i + 1}/${videoUrls.length} (${url}):`, { errorMsg });
             // Don't silently skip - this will cause segment count mismatch
             throw new Error(`Failed to prepare segment ${i + 1}/${videoUrls.length}: ${errorMsg}`);
         }
@@ -193,7 +194,7 @@ export async function checkVideoAudioPerInput(
                 duration = probeData.format.duration;
             }
         } catch (e) {
-            console.warn(`[Stitch] Failed to probe audio for ${inputPath}:`, e);
+            logger.warn(`[Stitch] Failed to probe audio for ${inputPath}:`, e as Error);
         }
 
         results.push({ hasAudio, duration });
@@ -219,7 +220,7 @@ export function cleanupTempFiles(files: string[]): void {
                 fs.unlinkSync(file);
             }
         } catch (err) {
-            console.warn(`[Stitch] Failed to cleanup temp file ${file}:`, err);
+            logger.warn(`[Stitch] Failed to cleanup temp file ${file}:`, err as Error);
         }
     });
 }

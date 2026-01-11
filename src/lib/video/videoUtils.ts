@@ -6,6 +6,7 @@
 import path from "path";
 import fs from "fs";
 import ffmpeg, { FfmpegCommand } from "fluent-ffmpeg";
+import { logger } from "@/lib/logger"; // Import logger
 
 // ============================================================================
 // Constants
@@ -70,7 +71,7 @@ export function createTempFileManager(prefix: string = "video"): TempFileManager
                         fs.unlinkSync(file);
                     }
                 } catch (e) {
-                    console.warn("[VideoUtils] Failed to cleanup temp file:", file, e);
+                    logger.warn("[VideoUtils] Failed to cleanup temp file:", { file, error: e });
                 }
             }
 
@@ -80,7 +81,7 @@ export function createTempFileManager(prefix: string = "video"): TempFileManager
                     fs.rmSync(tempDir, { recursive: true, force: true });
                 }
             } catch (e) {
-                console.warn("[VideoUtils] Failed to cleanup temp directory:", tempDir, e);
+                logger.warn("[VideoUtils] Failed to cleanup temp directory:", { tempDir, error: e });
             }
         },
     };
@@ -194,8 +195,7 @@ export function executeFfmpegCommand(
             })
             .on('error', (err, _stdout, stderr) => {
                 cleanup();
-                console.error('[FFmpeg] Error:', err.message);
-                console.error('[FFmpeg] Stderr:', stderr);
+                logger.error('[FFmpeg] Error:', { message: err.message, stderr: stderr });
                 reject(err);
             })
             .on('end', () => {

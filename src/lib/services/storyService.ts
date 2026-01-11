@@ -5,6 +5,7 @@ import { recommendVoicesBatch, VoiceRecommendParams } from "@/lib/voice/recommen
 import { ParsedStoryData, ParsedCharacter, ParsedScene, EvidenceRef } from "@/lib/types/story";
 import { SeriesService } from "@/lib/services/seriesService";
 import type { ScriptResult } from "@/types/script";
+import { logger } from "@/lib/logger"; // Import logger
 
 export class StoryService {
     /**
@@ -174,14 +175,14 @@ export class StoryService {
                 : undefined;
 
             if (seriesLocation) {
-                // console.log(`[StoryService] Bound scene "${sceneData.name}" to series location "${seriesLocation.name}" (Explicit Ref)`);
+                logger.info(`[StoryService] Bound scene "${sceneData.name}" to series location "${seriesLocation.name}" (Explicit Ref)`);
             }
 
             // Priority 2: Exact Name Match
             if (!seriesLocation && sceneData.seriesLocationName) {
                 seriesLocation = seriesLocationMap.get(sceneData.seriesLocationName);
                 if (seriesLocation) {
-                    // console.log(`[StoryService] Bound scene "${sceneData.name}" to series location "${seriesLocation.name}" (Exact Name)`);
+                    logger.info(`[StoryService] Bound scene "${sceneData.name}" to series location "${seriesLocation.name}" (Exact Name)`);
                 }
             }
 
@@ -194,7 +195,7 @@ export class StoryService {
 
                     if (bestMatchName) {
                         seriesLocation = seriesLocationMap.get(bestMatchName);
-                        // console.log(`[StoryService] Bound scene "${sceneData.name}" to series location "${seriesLocation?.name}" (Fuzzy Name: ${searchName} -> ${bestMatchName})`);
+                        logger.info(`[StoryService] Bound scene "${sceneData.name}" to series location "${seriesLocation?.name}" (Fuzzy Name: ${searchName} -> ${bestMatchName})`);
                     }
                 }
             }
@@ -205,7 +206,7 @@ export class StoryService {
                 const bestMatchSetting = this.findBestMatch(sceneData.setting, Array.from(seriesLocationMap.keys()));
                 if (bestMatchSetting) {
                     seriesLocation = seriesLocationMap.get(bestMatchSetting);
-                    // console.log(`[StoryService] Bound scene "${sceneData.name}" to series location "${seriesLocation?.name}" (Fuzzy Setting: ${sceneData.setting} -> ${bestMatchSetting})`);
+                    logger.info(`[StoryService] Bound scene "${sceneData.name}" to series location "${seriesLocation?.name}" (Fuzzy Setting: ${sceneData.setting} -> ${bestMatchSetting})`);
                 }
             }
 
@@ -228,7 +229,7 @@ export class StoryService {
             if (seriesLocation && (seriesLocation.imageUrl || seriesLocation.imageData)) {
                 // Only clone if specifically requested or if it's a high-confidence match
                 // For now, consistent with logic: if matched, we clone.
-                // console.log(`[StoryService] Lazy cloning location image for "${scene.name}" from series.`);
+                logger.info(`[StoryService] Lazy cloning location image for "${scene.name}" from series.`);
                 await tx.sceneReferenceImage.create({
                     data: {
                         sceneId: scene.id,
@@ -298,12 +299,12 @@ export class StoryService {
         dbCharacters: Character[],
         parsedCharacters: ParsedCharacter[]
     ) {
-        console.log(`[Story Service] Auto-configuring voices for ${dbCharacters.length} characters...`);
+        logger.info(`[Story Service] Auto-configuring voices for ${dbCharacters.length} characters...`);
         const startTime = Date.now();
 
         const charactersNeedingVoice = dbCharacters.filter((char) => !char.voiceConfig);
         if (charactersNeedingVoice.length === 0) {
-            console.log("[Story Service] Voice configuration skipped - all characters already configured.");
+            logger.info("[Story Service] Voice configuration skipped - all characters already configured.");
             return;
         }
 
@@ -339,14 +340,14 @@ export class StoryService {
                                 voiceConfig: JSON.stringify(voiceConfig),
                             },
                         });
-                        // console.log(`[Story Service] Voice: ${char.name} → ${voice.voiceName} (${voice.reason})`);
+                        logger.debug(`[Story Service] Voice: ${char.name} → ${voice.voiceName} (${voice.reason})`);
                     }
                 })
             );
 
-            console.log(`[Story Service] Voice configuration completed in ${Date.now() - startTime}ms`);
+            logger.info(`[Story Service] Voice configuration completed in ${Date.now() - startTime}ms`);
         } catch (error) {
-            console.error("[Story Service] Voice configuration failed:", error);
+            logger.error("[Story Service] Voice configuration failed:", error as Error);
             // Don't fail the whole parsing if voice config fails
         }
     }
@@ -392,7 +393,7 @@ export class StoryService {
         }
 
         if (seriesCharacter) {
-            // console.log(`[StoryService] Bound "${char.name}" to series character "${seriesCharacter.name}" via ${matchMethod}`);
+            logger.info(`[StoryService] Bound "${char.name}" to series character "${seriesCharacter.name}" via ${matchMethod}`);
         }
 
         const existing = existingMap.get(char.name);
@@ -437,7 +438,7 @@ export class StoryService {
 
         // Lazy Clone: If we matched a Series Character and they have an image, copy it.
         if (seriesCharacter && (seriesCharacter.imageUrl || seriesCharacter.imageData)) {
-            // console.log(`[StoryService] Lazy cloning reference image for "${newChar.name}" from series.`);
+            logger.info(`[StoryService] Lazy cloning reference image for "${newChar.name}" from series.`);
             await tx.referenceImage.create({
                 data: {
                     characterId: newChar.id,

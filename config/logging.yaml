@@ -1,0 +1,14 @@
+# Logging Configuration
+
+# Default log level (error, warn, info, http, verbose, debug, silly)
+# Can be overridden by LOG_LEVEL environment variable
+level: info
+
+# Directory to store log files
+directory: logs
+
+# Log rotation settings
+rotation:
+  max_size: 20m
+  max_files: 14d
+  zipped_archive: true

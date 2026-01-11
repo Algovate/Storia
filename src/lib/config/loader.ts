@@ -293,6 +293,19 @@ export interface AnalysisConfig {
     ai_analysis: AIAnalysisConfig;
 }
 
+// Logging Config Types
+export interface LogRotationConfig {
+    max_size: string;
+    max_files: string;
+    zipped_archive: boolean;
+}
+
+export interface LoggingConfig {
+    level: string;
+    directory: string;
+    rotation: LogRotationConfig;
+}
+
 // =============================================================================
 // Configuration Loading
 // =============================================================================
@@ -319,6 +332,7 @@ let _servicesConfig: ServicesConfig | null = null;
 let _aiConfig: AIConfig | null = null;
 let _audioConfig: AudioConfig | null = null;
 let _analysisConfig: AnalysisConfig | null = null;
+let _loggingConfig: LoggingConfig | null = null;
 
 /**
  * Get application configuration
@@ -398,6 +412,36 @@ export function getAnalysisConfig(): AnalysisConfig {
         }
     }
     return _analysisConfig;
+}
+
+/**
+ * Get logging configuration
+ */
+export function getLoggingConfig(): LoggingConfig {
+    if (!_loggingConfig) {
+        try {
+            _loggingConfig = loadYaml<LoggingConfig>("logging.yaml");
+        } catch (e) {
+            // Fallback defaults if file is missing (maintain backward compatibility during migration)
+            console.warn("Failed to load logging.yaml, using defaults", e);
+            _loggingConfig = {
+                level: "info",
+                directory: "logs",
+                rotation: {
+                    max_size: "20m",
+                    max_files: "14d",
+                    zipped_archive: true
+                }
+            };
+        }
+
+        // Environment variable override
+        const envLevel = process.env.LOG_LEVEL;
+        if (envLevel) {
+            _loggingConfig.level = envLevel;
+        }
+    }
+    return _loggingConfig;
 }
 
 // =============================================================================
@@ -534,4 +578,5 @@ export function reloadConfig(): void {
     _aiConfig = null;
     _audioConfig = null;
     _analysisConfig = null;
+    _loggingConfig = null;
 }

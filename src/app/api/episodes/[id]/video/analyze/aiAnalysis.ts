@@ -24,6 +24,8 @@ export { analyzePanel, analyzePanelBatch } from "./panelAnalyzer";
 export { buildAnalysisPrompt, buildDurationContext, buildPanelPromptSection } from "./promptBuilder";
 export { loadPanelDataForAnalysis, createDefaultConfig } from "./configMapper";
 export { parseAIBatchConfigs } from "@/lib/ai/videoConfigBuilder";
+import { LogTimer } from "@/lib/performance-logger";
+import { logger } from "@/lib/logger"; // Import logger
 
 /**
  * Call AI model to generate video configurations
@@ -70,7 +72,9 @@ export async function performBatchAnalysis(
 
     // Call AI
     try {
+        const timer = LogTimer.start("CallVideoDirectorAI");
         const aiResponseText = await callVideoDirectorAI(prompt);
+        timer.end();
         const batchConfigs = parseAIBatchConfigs(aiResponseText);
 
         const configs: VideoDirectorConfig[] = [];
@@ -118,7 +122,7 @@ export async function performBatchAnalysis(
 
         return configs;
     } catch (error) {
-        console.error("AI Analysis Batch Error:", error);
+        logger.error("AI Analysis Batch Error:", error as Error);
         // Fill with defaults on error
         return analysisResults.map(({ panel }) =>
             createDefaultConfig(panel, scope, "默认配置（处理错误）")
