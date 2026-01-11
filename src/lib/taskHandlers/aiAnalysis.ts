@@ -138,44 +138,67 @@ async function parseTaskMetadata(task: AsyncTask): Promise<{ success: boolean; m
         return { success: true, metadata };
     } catch (e) {
         logger.error(`Invalid metadata for task ${task.id}:`, e as Error);
-        await markTaskAsFailed(task, task.episodeId, "Invalid task metadata");
+        try {
+            await markTaskAsFailed(task, task.episodeId, "Invalid task metadata");
+        } catch (markError: any) {
+            // Task might have been deleted - safe to ignore
+            if (markError?.code !== 'P2025') throw markError;
+        }
         return { success: false };
     }
 }
 
 async function markTaskAsSucceeded(task: AsyncTask, episodeId: string, progress: number, resultUrl: string | null = null) {
-    await prisma.asyncTask.update({
-        where: { id: task.id },
-        data: {
+    try {
+        await prisma.asyncTask.update({
+            where: { id: task.id },
+            data: {
+                status: AsyncTaskStatus.SUCCEEDED,
+                progress
+            }
+        });
+        emitTaskComplete({
+            episodeId,
+            taskId: task.id,
             status: AsyncTaskStatus.SUCCEEDED,
-            progress
+            progress,
+            resultUrl
+        });
+    } catch (error: any) {
+        // P2025: Task was deleted/cancelled by another process - safe to ignore
+        if (error?.code === 'P2025') {
+            logger.info(`Task ${task.id} was already deleted/cancelled, skipping success update`);
+            return;
         }
-    });
-    emitTaskComplete({
-        episodeId,
-        taskId: task.id,
-        status: AsyncTaskStatus.SUCCEEDED,
-        progress,
-        resultUrl
-    });
+        throw error;
+    }
 }
 
 async function markTaskAsFailed(task: AsyncTask, episodeId: string, errorMsg: string) {
-    await prisma.asyncTask.update({
-        where: { id: task.id },
-        data: {
+    try {
+        await prisma.asyncTask.update({
+            where: { id: task.id },
+            data: {
+                status: AsyncTaskStatus.FAILED,
+                error: errorMsg,
+                progress: 100
+            }
+        });
+        emitTaskUpdate({
+            episodeId,
+            taskId: task.id,
             status: AsyncTaskStatus.FAILED,
-            error: errorMsg,
-            progress: 100
+            progress: 100,
+            error: errorMsg
+        });
+    } catch (error: any) {
+        // P2025: Task was deleted/cancelled by another process - safe to ignore
+        if (error?.code === 'P2025') {
+            logger.info(`Task ${task.id} was already deleted/cancelled, skipping failure update`);
+            return;
         }
-    });
-    emitTaskUpdate({
-        episodeId,
-        taskId: task.id,
-        status: AsyncTaskStatus.FAILED,
-        progress: 100,
-        error: errorMsg
-    });
+        throw error;
+    }
 }
 
 // Type that matches what we get from Prisma.
@@ -303,29 +326,38 @@ async function handleAudioDirectorTarget(
     const newStatus = isComplete ? AsyncTaskStatus.SUCCEEDED : AsyncTaskStatus.RUNNING;
     const finalProgress = isComplete ? 100 : progress;
 
-    await prisma.asyncTask.update({
-        where: { id: task.id },
-        data: {
-            status: newStatus,
-            progress: finalProgress,
-            metadata: JSON.stringify(updatedMetadata),
-        }
-    });
+    try {
+        await prisma.asyncTask.update({
+            where: { id: task.id },
+            data: {
+                status: newStatus,
+                progress: finalProgress,
+                metadata: JSON.stringify(updatedMetadata),
+            }
+        });
 
-    if (isComplete) {
-        emitTaskComplete({
-            episodeId: task.episodeId,
-            taskId: task.id,
-            status: AsyncTaskStatus.SUCCEEDED,
-            progress: 100
-        });
-    } else {
-        emitTaskUpdate({
-            episodeId: task.episodeId,
-            taskId: task.id,
-            status: AsyncTaskStatus.RUNNING,
-            progress: finalProgress
-        });
+        if (isComplete) {
+            emitTaskComplete({
+                episodeId: task.episodeId,
+                taskId: task.id,
+                status: AsyncTaskStatus.SUCCEEDED,
+                progress: 100
+            });
+        } else {
+            emitTaskUpdate({
+                episodeId: task.episodeId,
+                taskId: task.id,
+                status: AsyncTaskStatus.RUNNING,
+                progress: finalProgress
+            });
+        }
+    } catch (error: any) {
+        // P2025: Task was deleted/cancelled by another process - safe to ignore
+        if (error?.code === 'P2025') {
+            logger.info(`Task ${task.id} was already deleted/cancelled, skipping audio director update`);
+            return { taskId: task.id, status: AsyncTaskStatus.CANCELLED, updated: false };
+        }
+        throw error;
     }
 
     return { taskId: task.id, status: newStatus, updated: true };
@@ -387,45 +419,62 @@ async function handleGenericAnalysisTask(
     const newStatus = isComplete ? AsyncTaskStatus.SUCCEEDED : AsyncTaskStatus.RUNNING;
     const finalProgress = isComplete ? 100 : progress;
 
-    await prisma.asyncTask.update({
-        where: { id: task.id },
-        data: {
-            status: newStatus,
-            progress: finalProgress,
-            metadata: JSON.stringify(updatedMetadata)
-        }
-    });
+    try {
+        await prisma.asyncTask.update({
+            where: { id: task.id },
+            data: {
+                status: newStatus,
+                progress: finalProgress,
+                metadata: JSON.stringify(updatedMetadata)
+            }
+        });
 
-    if (isComplete) {
-        if (scope === "audio" || scope === "all") {
-            const audioDirectorPlan = await applyAudioDirectorPlanForEpisode(
-                task.episodeId,
-                episode,
-                targetDuration,
-                durationBudgetByPanelId
-            );
-            updatedMetadata.audioDirectorPlan = audioDirectorPlan;
+        if (isComplete) {
+            if (scope === "audio" || scope === "all") {
+                const audioDirectorPlan = await applyAudioDirectorPlanForEpisode(
+                    task.episodeId,
+                    episode,
+                    targetDuration,
+                    durationBudgetByPanelId
+                );
+                updatedMetadata.audioDirectorPlan = audioDirectorPlan;
 
-            await prisma.asyncTask.update({
-                where: { id: task.id },
-                data: {
-                    metadata: JSON.stringify(updatedMetadata)
+                try {
+                    await prisma.asyncTask.update({
+                        where: { id: task.id },
+                        data: {
+                            metadata: JSON.stringify(updatedMetadata)
+                        }
+                    });
+                } catch (metadataError: any) {
+                    if (metadataError?.code === 'P2025') {
+                        logger.info(`Task ${task.id} was deleted during audio director plan update`);
+                        return { taskId: task.id, status: AsyncTaskStatus.CANCELLED, updated: false };
+                    }
+                    throw metadataError;
                 }
+            }
+            emitTaskComplete({
+                episodeId: task.episodeId,
+                taskId: task.id,
+                status: AsyncTaskStatus.SUCCEEDED,
+                progress: 100
+            });
+        } else {
+            emitTaskUpdate({
+                episodeId: task.episodeId,
+                taskId: task.id,
+                status: AsyncTaskStatus.RUNNING,
+                progress: finalProgress
             });
         }
-        emitTaskComplete({
-            episodeId: task.episodeId,
-            taskId: task.id,
-            status: AsyncTaskStatus.SUCCEEDED,
-            progress: 100
-        });
-    } else {
-        emitTaskUpdate({
-            episodeId: task.episodeId,
-            taskId: task.id,
-            status: AsyncTaskStatus.RUNNING,
-            progress: finalProgress
-        });
+    } catch (error: any) {
+        // P2025: Task was deleted/cancelled by another process - safe to ignore
+        if (error?.code === 'P2025') {
+            logger.info(`Task ${task.id} was already deleted/cancelled, skipping generic analysis update`);
+            return { taskId: task.id, status: AsyncTaskStatus.CANCELLED, updated: false };
+        }
+        throw error;
     }
 
     return { taskId: task.id, status: newStatus, updated: true };
