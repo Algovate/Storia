@@ -1,7 +1,6 @@
 import { Button } from "@/components/ui/Button";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/Card";
-import { TaskItem } from "@/components/episode/task-queue/TaskItem";
-import { ChevronLeft, ChevronRight, RefreshCw } from "lucide-react";
+import { TasksTable } from "@/components/admin/TasksTable";
+import { ChevronLeft, ChevronRight, RefreshCw, LayoutList, Activity } from "lucide-react";
 import prisma from "@/lib/db";
 import type { AsyncTask } from "@/types/task";
 
@@ -15,7 +14,6 @@ async function getTasks(page: number) {
             orderBy: { createdAt: "desc" },
             skip,
             take: PAGE_SIZE,
-            // Include related data if needed for display? TaskItem mainly uses flat fields.
         }),
         prisma.asyncTask.count(),
     ]);
@@ -34,50 +32,39 @@ export default async function AdminTasksPage({
     const totalPages = Math.ceil(total / PAGE_SIZE);
 
     return (
-        <div className="space-y-6">
+        <div className="flex flex-col h-full space-y-4">
             <div className="flex items-center justify-between">
                 <div>
-                    <h1 className="text-2xl font-bold tracking-tight">Global Task Queue</h1>
-                    <p className="text-muted-foreground mt-1">
+                    <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
+                        <LayoutList className="h-6 w-6 text-primary" />
+                        Global Task Queue
+                    </h1>
+                    <p className="text-muted-foreground text-sm mt-1">
                         View and manage tasks across all episodes.
                     </p>
                 </div>
-                <Button variant="outline" size="sm" href={`/admin/tasks?page=${page}`}>
-                    <RefreshCw className="mr-2 h-4 w-4" />
-                    Refresh
-                </Button>
+                <div className="flex items-center gap-3">
+                    <div className="flex items-center bg-muted/50 px-3 py-1 rounded-full text-xs text-muted-foreground border">
+                        <Activity className="h-3.5 w-3.5 mr-2 text-green-500" />
+                        {total} Total Tasks
+                    </div>
+                    <Button variant="outline" size="sm" href={`/admin/tasks?page=${page}`}>
+                        <RefreshCw className="mr-2 h-4 w-4" />
+                        Refresh
+                    </Button>
+                </div>
             </div>
 
-            <Card>
-                <CardHeader>
-                    <CardTitle>All Tasks ({total})</CardTitle>
-                    <CardDescription>
-                        Latest tasks sorted by creation time.
-                    </CardDescription>
-                </CardHeader>
-                <CardContent>
-                    <div className="space-y-0 divide-y border rounded-md">
-                        {tasks.map(task => (
-                            <TaskItem
-                                key={task.id}
-                                task={task}
-                            // We don't have an onCancel handler here yet that works globally without client interaction logic.
-                            // But TaskItem might require it or use it optionally?
-                            // TaskItem: onCancel?: (taskId: string) => void;
-                            // If undefined, the cancel button might not show.
-                            />
-                        ))}
-                        {tasks.length === 0 && (
-                            <div className="p-8 text-center text-muted-foreground">
-                                No tasks found.
-                            </div>
-                        )}
-                    </div>
+            <div className="flex flex-col gap-4">
+                <div className="rounded-md border bg-card shadow-sm">
+                    <TasksTable tasks={tasks} />
+                </div>
 
-                    {/* Pagination */}
-                    <div className="flex items-center justify-between mt-4">
+                {/* Pagination */}
+                {totalPages > 1 && (
+                    <div className="flex items-center justify-between px-2">
                         <div className="text-sm text-muted-foreground">
-                            Page {page} of {totalPages}
+                            Page {page} of {totalPages} • {total} total tasks
                         </div>
                         <div className="flex items-center gap-2">
                             <Button
@@ -100,8 +87,8 @@ export default async function AdminTasksPage({
                             </Button>
                         </div>
                     </div>
-                </CardContent>
-            </Card>
+                )}
+            </div>
         </div>
     );
 }

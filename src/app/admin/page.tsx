@@ -1,5 +1,5 @@
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/Card";
-import { Activity, Users, CheckCircle2, XCircle } from "lucide-react";
+import { Activity, Users, CheckCircle2, XCircle, LayoutDashboard, Zap } from "lucide-react";
 
 import prisma from "@/lib/db";
 
@@ -53,19 +53,30 @@ export default async function AdminDashboard() {
     const stats = await getStats();
 
     return (
-        <div className="space-y-6">
-            <div>
-                <h1 className="text-2xl font-bold tracking-tight">System Overview</h1>
-                <p className="text-muted-foreground mt-1">Monitor global system status and performance.</p>
+        <div className="flex flex-col h-full space-y-4">
+            <div className="flex items-center justify-between">
+                <div>
+                    <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
+                        <LayoutDashboard className="h-6 w-6 text-primary" />
+                        System Overview
+                    </h1>
+                    <p className="text-muted-foreground text-sm mt-1">
+                        Monitor global system status and performance.
+                    </p>
+                </div>
+                <div className="flex items-center bg-muted/50 px-3 py-1 rounded-full text-xs text-muted-foreground border">
+                    <Zap className="h-3.5 w-3.5 mr-2 text-green-500" />
+                    {stats.activeTasks} Active Tasks
+                </div>
             </div>
 
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-                <Card>
+                <Card className="shadow-sm hover:shadow-md transition-shadow">
                     <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                         <CardTitle className="text-sm font-medium">
                             Active Tasks
                         </CardTitle>
-                        <Activity className="h-4 w-4 text-muted-foreground" />
+                        <Activity className="h-4 w-4 text-amber-500" />
                     </CardHeader>
                     <CardContent>
                         <div className="text-2xl font-bold">{stats.activeTasks}</div>
@@ -75,12 +86,12 @@ export default async function AdminDashboard() {
                     </CardContent>
                 </Card>
 
-                <Card>
+                <Card className="shadow-sm hover:shadow-md transition-shadow">
                     <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                         <CardTitle className="text-sm font-medium">
                             Total Episodes
                         </CardTitle>
-                        <Users className="h-4 w-4 text-muted-foreground" />
+                        <Users className="h-4 w-4 text-blue-500" />
                     </CardHeader>
                     <CardContent>
                         <div className="text-2xl font-bold">{stats.totalEpisodes}</div>
@@ -90,12 +101,12 @@ export default async function AdminDashboard() {
                     </CardContent>
                 </Card>
 
-                <Card>
+                <Card className="shadow-sm hover:shadow-md transition-shadow">
                     <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                         <CardTitle className="text-sm font-medium">
                             Tasks Today
                         </CardTitle>
-                        <CheckCircle2 className="h-4 w-4 text-muted-foreground" />
+                        <CheckCircle2 className="h-4 w-4 text-green-500" />
                     </CardHeader>
                     <CardContent>
                         <div className="text-2xl font-bold">{stats.todayTasks}</div>
@@ -105,17 +116,17 @@ export default async function AdminDashboard() {
                     </CardContent>
                 </Card>
 
-                <Card>
+                <Card className="shadow-sm hover:shadow-md transition-shadow">
                     <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                         <CardTitle className="text-sm font-medium">
                             Failure Rate
                         </CardTitle>
-                        <XCircle className="h-4 w-4 text-muted-foreground" />
+                        <XCircle className="h-4 w-4 text-red-500" />
                     </CardHeader>
                     <CardContent>
                         <div className="text-2xl font-bold">{(100 - stats.successRate).toFixed(1)}%</div>
                         <p className="text-xs text-muted-foreground">
-                            Compared to last week
+                            All-time failure rate
                         </p>
                     </CardContent>
                 </Card>
