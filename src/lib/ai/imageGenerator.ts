@@ -278,6 +278,12 @@ export interface HighFidelityOptions {
     resolution?: "1K" | "2K" | "4K";
 }
 
+export interface SceneContext {
+    description?: string | null;
+    mood?: string | null;
+    location?: string | null;
+}
+
 function calculateCameraPrompt(
     actionSemantic: { camera: string } | null | undefined,
     cameraType: string | null,
@@ -373,11 +379,23 @@ function buildPanelPrompt(
     style: { positive: string; negative: string } | null,
     retryAttempt: number | undefined,
     globalNegativePrompt: string | null,
-    sceneReferenceImageData: string | undefined
+    sceneReferenceImageData: string | undefined,
+    sceneContext?: SceneContext | null
 ): { prompt: string; images: Array<{ data: string; mimeType?: string; label?: string }> } {
     let prompt = `Create a storyboard panel image:
 Scene: ${action}
 Character: ${characterDescription}`;
+
+    // Inject Scene Context (Environment/Atmosphere)
+    if (sceneContext?.description) {
+        prompt += `\nSetting: ${sceneContext.description}`;
+    }
+    if (sceneContext?.location) {
+        prompt += `\nLocation: ${sceneContext.location}`;
+    }
+    if (sceneContext?.mood) {
+        prompt += `\nAtmosphere: ${sceneContext.mood}`;
+    }
 
     if (charactersOnScreen && charactersOnScreen.length > 0) {
         prompt += `\nCharacters on screen: ${charactersOnScreen.join(", ")}`;
@@ -484,7 +502,8 @@ export async function generatePanelImage(
         episode?: EpisodeSanitizationConfig | null;
         series?: SeriesSanitizationConfig | null;
     },
-    episodeId?: string
+    episodeId?: string,
+    sceneContext?: SceneContext | null
 ): Promise<ImageGenerationResult> {
     const shouldUsePreviousPanel = usePreviousPanel !== false && previousPanelData !== undefined;
     const style = styleContext ? composeStylePrompt(styleContext) : null;
@@ -513,7 +532,8 @@ export async function generatePanelImage(
             style,
             retryAttempt,
             currentGlobalNegativePrompt,
-            sceneReferenceImageData
+            sceneReferenceImageData,
+            sceneContext
         );
 
         const images: Array<{ data: string; mimeType?: string; label?: string }> = [];

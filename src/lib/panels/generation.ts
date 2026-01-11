@@ -1,5 +1,5 @@
 import prisma from "@/lib/db";
-import { generatePanelImage, type CharacterReferenceInput, type HighFidelityOptions } from "@/lib/ai/imageGenerator";
+import { generatePanelImage, type CharacterReferenceInput, type HighFidelityOptions, type SceneContext } from "@/lib/ai/imageGenerator";
 import { saveImageToFile, generateThumbnail } from "@/lib/image/operations";
 import { calculateImageSimilarity, type SimilarityResult } from "@/lib/ai/visionAnalysis";
 import {
@@ -431,6 +431,13 @@ export async function processSinglePanel(
         sceneReferenceImageData = await loadImageAsBase64(panel.scene.referenceImage.imageUrl);
     }
 
+    // Build Scene Context
+    const sceneContext: SceneContext | null = panel.scene ? {
+        description: panel.scene.description,
+        mood: panel.scene.mood,
+        location: panel.scene.setting
+    } : null;
+
     const charactersOnScreen = parseStringArray(panel.charactersOnScreen);
 
     // Parse and normalize CharacterConstraints
@@ -512,7 +519,8 @@ export async function processSinglePanel(
                 highFidelityOptions,
                 imageGenModel,
                 sanitizationConfig,
-                episodeId
+                episodeId,
+                sceneContext
             );
             latestImagePrompt = result.prompt ?? null;
             const fxConfigs = resolvedFxConfigs;
