@@ -138,6 +138,7 @@ export async function analyzeImageForVideoParams(
 
 只返回 JSON，不要其他文字。`;
 
+    const startTime = performance.now();
     try {
         const response = await unifiedAI.models.generateContent({
             model: modelName,
@@ -167,6 +168,7 @@ export async function analyzeImageForVideoParams(
         );
 
         const result = normalizeVisualVideoParams(parsed);
+        const durationMs = performance.now() - startTime;
 
         // Audit Log
         if (episodeId) {
@@ -177,7 +179,12 @@ export async function analyzeImageForVideoParams(
                 action: "visual_analysis_video",
                 input: { panelContext },
                 output: result,
-                metadata: { confidence: result.confidence, reasoning: result.reasoning }
+                metadata: {
+                    confidence: result.confidence,
+                    reasoning: result.reasoning,
+                    durationMs: Math.round(durationMs),
+                    model: modelName
+                }
             });
         }
 
@@ -245,6 +252,7 @@ export async function analyzeImageForAudioParams(
 
 只返回 JSON，不要其他文字。`;
 
+    const startTime = performance.now();
     try {
         const response = await unifiedAI.models.generateContent({
             model: modelName,
@@ -274,6 +282,7 @@ export async function analyzeImageForAudioParams(
         );
 
         const result = normalizeVisualAudioParams(parsed);
+        const durationMs = performance.now() - startTime;
 
         // Audit Log
         if (episodeId) {
@@ -284,7 +293,12 @@ export async function analyzeImageForAudioParams(
                 action: "visual_analysis_audio",
                 input: { panelContext },
                 output: result,
-                metadata: { confidence: result.confidence, reasoning: result.reasoning }
+                metadata: {
+                    confidence: result.confidence,
+                    reasoning: result.reasoning,
+                    durationMs: Math.round(durationMs),
+                    model: modelName
+                }
             });
         }
 
@@ -342,6 +356,7 @@ export async function analyzeImageForVideoAndAudioParams(
 
 只返回 JSON，不要其他文字。`;
 
+    const startTime = performance.now();
     try {
         const response = await unifiedAI.models.generateContent({
             model: modelName,
@@ -373,6 +388,7 @@ export async function analyzeImageForVideoAndAudioParams(
         const audio = normalizeVisualAudioParams((parsed as CombinedVisualParams | { audio?: Partial<VisualAudioParams> }).audio || (parsed as Partial<VisualAudioParams>));
 
         const sortedResult = { video, audio };
+        const durationMs = performance.now() - startTime;
 
         // Audit Log
         if (episodeId) {
@@ -385,7 +401,9 @@ export async function analyzeImageForVideoAndAudioParams(
                 output: sortedResult,
                 metadata: {
                     videoConfidence: video.confidence,
-                    audioConfidence: audio.confidence
+                    audioConfidence: audio.confidence,
+                    durationMs: Math.round(durationMs),
+                    model: modelName
                 }
             });
         }

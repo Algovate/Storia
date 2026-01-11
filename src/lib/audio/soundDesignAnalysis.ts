@@ -92,6 +92,7 @@ export async function analyzePanelSoundDesign(
     order: number;
     soundDesignSpec: SoundDesignSpec;
 }> {
+    const startTime = performance.now();
     const character = extractCharacterFromDialogue(panel.dialogue, characters);
     const existingSpec = parseSoundDesignSpec(panel.soundDesignSpec);
 
@@ -120,6 +121,8 @@ export async function analyzePanelSoundDesign(
         data: { soundDesignSpec: serialized },
     });
 
+    const durationMs = performance.now() - startTime;
+
     // Audit Log, since episode is passed partially, we need to ensure we have episodeId
     // The calling function `analyzePanelsSynchronously` passes episode which likely has ID, 
     // but the type definition strictly picks styleDetail/stylePreset.
@@ -137,7 +140,10 @@ export async function analyzePanelSoundDesign(
                 existingSpec
             },
             output: mergedSpec,
-            metadata: { method: "rule_based" }
+            metadata: {
+                method: "rule_based",
+                durationMs: Math.round(durationMs)
+            }
         });
     }
 

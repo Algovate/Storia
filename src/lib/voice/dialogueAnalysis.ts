@@ -63,9 +63,12 @@ ${dialogue}
 
 只返回 JSON，不要其他文字。`;
 
+    const startTime = performance.now();
+    const modelName = getEffectiveModel("video_perception", "text");
+
     try {
         const response = await unifiedAI.models.generateContent({
-            model: getEffectiveModel("video_perception", "text"),
+            model: modelName,
             contents: [{ parts: [{ text: prompt }] }],
             config: {
                 temperature: 0.3,
@@ -100,6 +103,8 @@ ${dialogue}
             reasoning: typeof parsed.reasoning === 'string' ? parsed.reasoning : "对话分析解析失败，使用默认值"
         };
 
+        const durationMs = performance.now() - startTime;
+
         // Audit Log
         if (episodeId) {
             logDirectorAudit({
@@ -109,7 +114,12 @@ ${dialogue}
                 action: "dialogue_analysis",
                 input: { dialogue, characterName: character.name, emotion },
                 output: result,
-                metadata: { confidence: result.confidence, reasoning: result.reasoning }
+                metadata: {
+                    confidence: result.confidence,
+                    reasoning: result.reasoning,
+                    durationMs: Math.round(durationMs),
+                    model: modelName
+                }
             });
         }
 
