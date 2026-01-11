@@ -33,6 +33,7 @@ import { logDirectorAudit } from "@/lib/audit/directorAudit";
  */
 export async function callVideoDirectorAI(prompt: string, episodeId: string): Promise<string> {
     const contents = [{ parts: buildContentArray(prompt) }];
+    const startTime = performance.now();
 
     const response = await unifiedAI.models.generateContent({
         model: getEffectiveModel("video_director", "text"),
@@ -46,17 +47,18 @@ export async function callVideoDirectorAI(prompt: string, episodeId: string): Pr
     const responseText = response.text || "";
 
     // Audit Log
-    logDirectorAudit({
+    const { videoAudit } = await import("@/lib/audit/auditHelper");
+    videoAudit.log(
+        "generate_config",
         episodeId,
-        type: "video_director",
-        action: "generate_config",
-        input: prompt,
-        output: responseText,
-        metadata: {
+        startTime,
+        prompt,
+        responseText,
+        {
             model: getEffectiveModel("video_director", "text"),
             modelParams: { temperature: 0.3 }
         }
-    });
+    );
 
     return responseText;
 }

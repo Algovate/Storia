@@ -27,16 +27,26 @@ async function logVideoAudit(
     metadata?: any
 ) {
     try {
-        const { logDirectorAudit } = await import("@/lib/audit/directorAudit");
-        logDirectorAudit({
-            episodeId,
-            panelId: panelId || undefined,
-            type: "video_director",
-            action,
-            input,
-            output,
-            metadata
-        });
+        // Extract durationMs if present, otherwise use old behavior
+        const durationMs = metadata?.durationMs as number | undefined;
+        if (!durationMs) {
+            const { logDirectorAudit } = await import("@/lib/audit/directorAudit");
+            logDirectorAudit({
+                episodeId,
+                panelId: panelId || undefined,
+                type: "video_director",
+                action,
+                input,
+                output,
+                metadata
+            });
+            return;
+        }
+
+        const startTime = performance.now() - durationMs;
+        const { videoAudit } = await import("@/lib/audit/auditHelper");
+        const { durationMs: _unused, ...restMetadata } = metadata || {};
+        videoAudit.log(action, episodeId, startTime, input, output, restMetadata, panelId || undefined);
     } catch (e) {
         console.warn("Failed to log video audit", e);
     }

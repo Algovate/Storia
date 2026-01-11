@@ -21,6 +21,8 @@ interface AuditLog {
     id: string;
     episodeId: string;
     episode?: { name: string };
+    panelId?: string | null;
+    panel?: { order: number } | null;
     type: string;
     action: string;
     input: string | object | null;
@@ -47,6 +49,7 @@ export function AuditLogTable({ logs }: AuditLogTableProps) {
                             <th className="h-9 px-4 align-middle w-[180px]">Model</th>
                             <th className="h-9 px-4 align-middle w-[140px]">Type</th>
                             <th className="h-9 px-4 align-middle">Action</th>
+                            <th className="h-9 px-4 align-middle w-[80px]">Panel</th>
                             <th className="h-9 px-4 align-middle hidden md:table-cell">Episode</th>
                             <th className="h-9 px-4 align-middle text-right w-[80px]"></th>
                         </tr>
@@ -54,7 +57,7 @@ export function AuditLogTable({ logs }: AuditLogTableProps) {
                     <tbody className="divide-y divide-border/50">
                         {logs.length === 0 ? (
                             <tr>
-                                <td colSpan={7} className="p-8 text-center text-muted-foreground">
+                                <td colSpan={8} className="p-8 text-center text-muted-foreground">
                                     <div className="flex flex-col items-center gap-2">
                                         <Database className="h-8 w-8 opacity-20" />
                                         <p>No audit logs found matching criteria.</p>
@@ -85,6 +88,13 @@ export function AuditLogTable({ logs }: AuditLogTableProps) {
                                     </td>
                                     <td className="p-2 px-4 align-middle font-medium text-sm">
                                         {log.action}
+                                    </td>
+                                    <td className="p-2 px-4 align-middle">
+                                        {log.panel?.order !== undefined ? (
+                                            <Badge variant="outline" className="text-[10px] font-mono px-1.5 py-0 h-5 bg-slate-50 dark:bg-slate-950/20">#{log.panel.order + 1}</Badge>
+                                        ) : (
+                                            <span className="text-muted-foreground text-xs opacity-50">-</span>
+                                        )}
                                     </td>
                                     <td className="p-2 px-4 align-middle text-muted-foreground text-xs hidden md:table-cell max-w-[200px] truncate">
                                         {log.episode?.name || log.episodeId.slice(0, 8)}
@@ -126,9 +136,9 @@ function LogDetailsPanel({ log, onClose }: { log: AuditLog; onClose: () => void 
                     <TypeBadge type={log.type} />
                     <span className="text-xs text-muted-foreground font-mono">{log.id}</span>
                 </div>
-                <SheetTitle className="text-xl flex items-center justify-between">
-                    {log.action}
-                    <DurationBadge metadata={log.metadata} className="ml-2 text-sm px-2 py-0.5" />
+                <SheetTitle className="text-xl flex items-center gap-2">
+                    <Badge variant="outline" className="text-xs font-mono px-2 py-1">{log.action}</Badge>
+                    <DurationBadge metadata={log.metadata} className="ml-auto text-sm px-2 py-0.5" />
                 </SheetTitle>
                 <SheetDescription className="flex items-center gap-4 text-xs mt-2">
                     <span className="flex items-center gap-1">
@@ -229,6 +239,7 @@ function TypeBadge({ type }: { type: string }) {
 
     if (type.includes("video")) className = "border-blue-500/30 text-blue-600 bg-blue-50 dark:bg-blue-950/20";
     if (type.includes("audio")) className = "border-purple-500/30 text-purple-600 bg-purple-50 dark:bg-purple-950/20";
+    if (type.includes("voice")) className = "border-pink-500/30 text-pink-600 bg-pink-50 dark:bg-pink-950/20";
     if (type.includes("image")) className = "border-green-500/30 text-green-600 bg-green-50 dark:bg-green-950/20";
     if (type.includes("story")) className = "border-amber-500/30 text-amber-600 bg-amber-50 dark:bg-amber-950/20";
 

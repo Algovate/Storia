@@ -21,15 +21,27 @@ async function logImageAudit(
 ) {
     if (!episodeId) return;
     try {
-        const { logDirectorAudit } = await import("@/lib/audit/directorAudit");
-        logDirectorAudit({
-            episodeId,
-            type: "image_director",
-            action,
-            input,
-            output: output || undefined,
-            metadata
-        });
+        // Extract durationMs and startTime from metadata
+        const durationMs = metadata?.durationMs as number | undefined;
+        if (!durationMs) {
+            // No duration tracking, fall back to old behavior
+            const { logDirectorAudit } = await import("@/lib/audit/directorAudit");
+            logDirectorAudit({
+                episodeId,
+                type: "image_director",
+                action,
+                input,
+                output: output || undefined,
+                metadata
+            });
+            return;
+        }
+
+        // Use audit helper with calculated start time
+        const startTime = performance.now() - durationMs;
+        const { imageAudit } = await import("@/lib/audit/auditHelper");
+        const { durationMs: _unused, ...restMetadata } = metadata || {};
+        imageAudit.log(action, episodeId, startTime, input, output, restMetadata);
     } catch (e) {
         console.warn("Failed to log image audit", e);
     }
@@ -211,6 +223,7 @@ Requirements:
 
     const targetAspectRatio = aspectRatio || IMAGE_GENERATION_CONFIG.aspectRatio;
     const targetModel = getTargetModel(imageGenModel);
+    const startTime = Date.now();
 
     const result = await unifiedAI.models.generateImage({
         prompt,
@@ -224,7 +237,7 @@ Requirements:
         mimeType: result.mimeType,
         prompt: style ? `${safeDescription}, ${style.positive} --ar ${aspectRatio || "16:9"}` : safeDescription,
     };
-    await logImageAudit(episodeId, "generate_scene", res.prompt, "Image generated", { model: targetModel, setting: setting || "none", mood: mood || "none" });
+    await logImageAudit(episodeId, "generate_scene", res.prompt, "Image generated", { model: targetModel, durationMs: Date.now() - startTime, setting: setting || "none", mood: mood || "none" });
     return res;
 }
 
@@ -609,6 +622,9 @@ export async function generatePanelImage(
         sanitizedConstraints = sConstraints || promptConstraints;
     }
 
+    const targetModel = getTargetModel(imageGenModel);
+    const startTime = Date.now();
+
     try {
         // Use pre-sanitized inputs if lazy sanitize is disabled, otherwise use original inputs
         const result = await executeGeneration(
@@ -619,7 +635,7 @@ export async function generatePanelImage(
             sanitizedGlobalNegativePrompt || null,
             sanitizedConstraints || null
         );
-        await logImageAudit(episodeId, "generate_panel", result.prompt || "unknown", "Image generated", { attempt: retryAttempt });
+        await logImageAudit(episodeId, "generate_panel", result.prompt || "unknown", "Image generated", { model: targetModel, durationMs: Date.now() - startTime, attempt: retryAttempt });
         return result;
     } catch (error) {
         const err = error as Error;
@@ -662,7 +678,7 @@ export async function generatePanelImage(
                     retrySanitizedGlobalNegativePrompt || null,
                     retrySanitizedConstraints
                 );
-                await logImageAudit(episodeId, "generate_panel", result.prompt || "unknown", "Image generated (retry)", { attempt: retryAttempt, sanitized: true, durationMs: Date.now() - startTime });
+                await logImageAudit(episodeId, "generate_panel", result.prompt || "unknown", "Image generated (retry)", { model: targetModel, durationMs: Date.now() - startTime, attempt: retryAttempt, sanitized: true });
                 return result;
 
             } catch (retryErr) {

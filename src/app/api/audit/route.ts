@@ -20,6 +20,9 @@ export async function GET(request: Request) {
             include: {
                 episode: {
                     select: { name: true }
+                },
+                panel: {
+                    select: { order: true }
                 }
             }
         });

@@ -61,8 +61,10 @@ export interface SimilarityResult {
 
 export async function calculateImageSimilarity(
     image1Data: string,
-    image2Data: string
+    image2Data: string,
+    episodeId?: string
 ): Promise<SimilarityResult> {
+    const startTime = performance.now();
     const visionPrompt = `You are a character consistency checker for comic generation.Compare these two images and evaluate how similar the main character appears between them.
   
   Focus on these key aspects:
@@ -159,13 +161,41 @@ export async function calculateImageSimilarity(
 
     const combinedScore = visionScore * 0.7 + colorScore * 0.3;
 
-    return {
+    const result: SimilarityResult = {
         vision: visionScore,
         color: colorScore,
         combined: Math.min(1.0, Math.max(0.0, combinedScore)),
         ...(visionError && { visionError }),
         ...(colorError && { colorError }),
     };
+
+    // Audit logging
+    if (episodeId) {
+        try {
+            const { imageAudit } = await import("@/lib/audit/auditHelper");
+            imageAudit.log(
+                "image_similarity_check",
+                episodeId,
+                startTime,
+                { prompt: "Image similarity comparison" },
+                result,
+                {
+                    model: getEffectiveModel("similarity_check", "image"),
+                    visionScore,
+                    colorScore,
+                    combinedScore: result.combined,
+                    visionCalculationFailed,
+                    colorCalculationFailed,
+                    ...(visionError && { visionError: visionError.type }),
+                    ...(colorError && { colorError: colorError.type })
+                }
+            );
+        } catch (e) {
+            console.warn("Failed to log vision analysis audit", e);
+        }
+    }
+
+    return result;
 }
 
 export async function calculateImageSimilarityLegacy(

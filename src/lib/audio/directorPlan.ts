@@ -131,6 +131,7 @@ export async function generateAudioDirectorPlan(
     targetDuration: number
 ): Promise<AudioDirectorPlan> {
     const prompt = buildPrompt(panels, targetDuration);
+    const startTime = performance.now();
     try {
         const parts = buildContentArray(prompt);
         const contents = [{ parts }];
@@ -145,17 +146,18 @@ export async function generateAudioDirectorPlan(
         const rawText = response.text || "";
 
         // Audit Log
-        logDirectorAudit({
+        const { audioAudit } = await import("@/lib/audit/auditHelper");
+        audioAudit.log(
+            "generate_plan",
             episodeId,
-            type: "audio_director",
-            action: "generate_plan",
-            input: prompt,
-            output: rawText,
-            metadata: {
+            startTime,
+            prompt,
+            rawText,
+            {
                 model: getEffectiveModel("audio_director", "text"),
                 modelParams: { temperature: 0.4 }
             }
-        });
+        );
 
         const parsed = JSON.parse(rawText) as AudioDirectorPlan;
         if (parsed?.segments?.length) {

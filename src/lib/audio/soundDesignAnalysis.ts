@@ -128,23 +128,23 @@ export async function analyzePanelSoundDesign(
     // but the type definition strictly picks styleDetail/stylePreset.
     // We updated the type definition above to include 'id'.
     if (episode.id) {
-        logDirectorAudit({
-            episodeId: episode.id,
-            panelId: panel.id,
-            type: "AudioDirector",
-            action: "sound_design_spec_generation",
-            input: {
+        const { audioAudit } = await import("@/lib/audit/auditHelper");
+        audioAudit.log(
+            "sound_design_spec_generation",
+            episode.id,
+            startTime,
+            {
                 action: panel.action,
                 emotion: panel.emotion,
                 sceneMood: panel.scene?.mood,
                 existingSpec
             },
-            output: mergedSpec,
-            metadata: {
-                method: "rule_based",
-                durationMs: Math.round(durationMs)
-            }
-        });
+            mergedSpec,
+            {
+                method: "rule_based"
+            },
+            panel.id
+        );
     }
 
     return {

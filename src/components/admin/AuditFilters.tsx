@@ -32,6 +32,7 @@ export function AuditFilters({ currentType }: { currentType?: string }) {
                     <TabsTrigger value="image_director">Image</TabsTrigger>
                     <TabsTrigger value="video_director">Video</TabsTrigger>
                     <TabsTrigger value="audio_director">Audio</TabsTrigger>
+                    <TabsTrigger value="voice_director">Voice</TabsTrigger>
                 </TabsList>
             </Tabs>
 

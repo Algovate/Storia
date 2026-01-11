@@ -107,20 +107,20 @@ ${dialogue}
 
         // Audit Log
         if (episodeId) {
-            logDirectorAudit({
+            const { voiceAudit } = await import("@/lib/audit/auditHelper");
+            voiceAudit.log(
+                "dialogue_analysis",
                 episodeId,
-                panelId,
-                type: "VoiceDirector",
-                action: "dialogue_analysis",
-                input: { dialogue, characterName: character.name, emotion },
-                output: result,
-                metadata: {
+                startTime,
+                { dialogue, characterName: character.name, emotion },
+                result,
+                {
+                    model: modelName,
                     confidence: result.confidence,
-                    reasoning: result.reasoning,
-                    durationMs: Math.round(durationMs),
-                    model: modelName
-                }
-            });
+                    reasoning: result.reasoning
+                },
+                panelId
+            );
         }
 
         return result;

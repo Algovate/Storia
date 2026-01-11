@@ -172,20 +172,20 @@ export async function analyzeImageForVideoParams(
 
         // Audit Log
         if (episodeId) {
-            logDirectorAudit({
+            const { videoAudit } = await import("@/lib/audit/auditHelper");
+            videoAudit.log(
+                "visual_analysis_video",
                 episodeId,
-                panelId,
-                type: "VideoDirector",
-                action: "visual_analysis_video",
-                input: { panelContext },
-                output: result,
-                metadata: {
+                startTime,
+                { panelContext },
+                result,
+                {
+                    model: modelName,
                     confidence: result.confidence,
-                    reasoning: result.reasoning,
-                    durationMs: Math.round(durationMs),
-                    model: modelName
-                }
-            });
+                    reasoning: result.reasoning
+                },
+                panelId
+            );
         }
 
         return result;
@@ -286,20 +286,20 @@ export async function analyzeImageForAudioParams(
 
         // Audit Log
         if (episodeId) {
-            logDirectorAudit({
+            const { audioAudit } = await import("@/lib/audit/auditHelper");
+            audioAudit.log(
+                "visual_analysis_audio",
                 episodeId,
-                panelId,
-                type: "AudioDirector",
-                action: "visual_analysis_audio",
-                input: { panelContext },
-                output: result,
-                metadata: {
+                startTime,
+                { panelContext },
+                result,
+                {
+                    model: modelName,
                     confidence: result.confidence,
-                    reasoning: result.reasoning,
-                    durationMs: Math.round(durationMs),
-                    model: modelName
-                }
-            });
+                    reasoning: result.reasoning
+                },
+                panelId
+            );
         }
 
         return result;
@@ -392,20 +392,20 @@ export async function analyzeImageForVideoAndAudioParams(
 
         // Audit Log
         if (episodeId) {
-            logDirectorAudit({
+            const { videoAudit } = await import("@/lib/audit/auditHelper");
+            videoAudit.log(
+                "visual_analysis_combined",
                 episodeId,
-                panelId,
-                type: "Director",
-                action: "visual_analysis_combined",
-                input: { panelContext },
-                output: sortedResult,
-                metadata: {
+                startTime,
+                { panelContext },
+                sortedResult,
+                {
+                    model: modelName,
                     videoConfidence: video.confidence,
-                    audioConfidence: audio.confidence,
-                    durationMs: Math.round(durationMs),
-                    model: modelName
-                }
-            });
+                    audioConfidence: audio.confidence
+                },
+                panelId
+            );
         }
 
         return sortedResult;

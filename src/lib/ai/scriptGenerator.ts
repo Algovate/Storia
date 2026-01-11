@@ -271,24 +271,26 @@ export async function generateScript(
   );
 
   try {
+    const startTime = performance.now();
     const response = await requestScript(prompt);
     const text = response.text || "";
 
     // Audit Logging
     if (options?.episodeId) {
-      const { logDirectorAudit } = await import("@/lib/audit/directorAudit");
-      logDirectorAudit({
-        episodeId: options.episodeId,
-        type: "story_director",
-        action: "generate_script",
-        input: prompt,
-        output: text, // Log raw output for debugging/audit
-        metadata: {
+      const { storyAudit } = await import("@/lib/audit/auditHelper");
+      storyAudit.log(
+        "generate_script",
+        options.episodeId,
+        startTime,
+        prompt,
+        text,
+        {
+          model: getEffectiveModel("story_script", "text"),
           detailLevel,
           enhanced,
           tone: options?.tone
         }
-      });
+      );
     }
 
     if (!text.trim()) {

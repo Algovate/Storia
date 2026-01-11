@@ -28,16 +28,26 @@ async function logAudioAudit(
     metadata?: any
 ) {
     try {
-        const { logDirectorAudit } = await import("@/lib/audit/directorAudit");
-        logDirectorAudit({
-            episodeId,
-            panelId,
-            type: "audio_director",
-            action,
-            input: prompt,
-            output,
-            metadata: { ...metadata, audioType: type }
-        });
+        // Extract durationMs if present
+        const durationMs = metadata?.durationMs as number | undefined;
+        if (!durationMs) {
+            const { logDirectorAudit } = await import("@/lib/audit/directorAudit");
+            logDirectorAudit({
+                episodeId,
+                panelId,
+                type: "audio_director",
+                action,
+                input: prompt,
+                output,
+                metadata: { ...metadata, audioType: type }
+            });
+            return;
+        }
+
+        const startTime = performance.now() - durationMs;
+        const { audioAudit } = await import("@/lib/audit/auditHelper");
+        const { durationMs: _unused, ...restMetadata } = metadata || {};
+        audioAudit.log(action, episodeId, startTime, prompt, output, { ...restMetadata, audioType: type }, panelId);
     } catch (e) {
         console.warn("Failed to log audio audit", e);
     }
