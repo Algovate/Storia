@@ -1,0 +1,47 @@
+import { NextRequest, NextResponse } from "next/server";
+import prisma from "@/lib/db";
+
+/**
+ * GET /api/audit/panel-media/[panelId]
+ * Fetch media URLs for a specific panel (for audit log media preview)
+ */
+export async function GET(
+    request: NextRequest,
+    { params }: { params: Promise<{ panelId: string }> }
+) {
+    try {
+        const { panelId } = await params;
+
+        const panel = await prisma.panel.findUnique({
+            where: { id: panelId },
+            select: {
+                imageUrl: true,
+                videoUrl: true,
+                aiVideoUrl: true,
+                audioUrl: true,
+                order: true,
+            },
+        });
+
+        if (!panel) {
+            return NextResponse.json(
+                { error: "Panel not found" },
+                { status: 404 }
+            );
+        }
+
+        return NextResponse.json({
+            imageUrl: panel.imageUrl,
+            videoUrl: panel.videoUrl,
+            aiVideoUrl: panel.aiVideoUrl,
+            audioUrl: panel.audioUrl,
+            order: panel.order,
+        });
+    } catch (error) {
+        console.error("[API] Error fetching panel media:", error);
+        return NextResponse.json(
+            { error: "Failed to fetch panel media" },
+            { status: 500 }
+        );
+    }
+}

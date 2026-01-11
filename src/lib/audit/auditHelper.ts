@@ -5,6 +5,7 @@ import { logDirectorAudit } from "./directorAudit";
  */
 export interface ImageAuditMetadata {
     model?: string;
+    imageUrl?: string;
     [key: string]: unknown;
 }
 

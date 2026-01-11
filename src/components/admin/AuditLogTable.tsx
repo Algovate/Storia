@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { format } from "date-fns";
-import { Eye, Copy, Check, AlertCircle, Clock, Database, ChevronRight } from "lucide-react";
+import { Eye, Copy, Check, AlertCircle, Clock, Database, ChevronRight, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import {
     Sheet,
@@ -175,13 +175,13 @@ function LogDetailsPanel({ log, onClose }: { log: AuditLog; onClose: () => void 
                         </TabsList>
 
                         <TabsContent value="metadata" className="mt-0">
-                            <JsonViewer data={log.metadata} title="Metadata" onCopy={() => copyToClipboard(JSON.stringify(log.metadata, null, 2), "Metadata")} />
+                            <JsonViewer data={log.metadata} title="Metadata" logId={log.id} onCopy={() => copyToClipboard(JSON.stringify(log.metadata, null, 2), "Metadata")} />
                         </TabsContent>
                         <TabsContent value="input" className="mt-0">
-                            <JsonViewer data={log.input} title="Input Parameters" onCopy={() => copyToClipboard(JSON.stringify(log.input, null, 2), "Input")} />
+                            <JsonViewer data={log.input} title="Input Parameters" logId={log.id} onCopy={() => copyToClipboard(JSON.stringify(log.input, null, 2), "Input")} />
                         </TabsContent>
                         <TabsContent value="output" className="mt-0">
-                            <JsonViewer data={log.output} title="Execution Result" onCopy={() => copyToClipboard(JSON.stringify(log.output, null, 2), "Output")} />
+                            <JsonViewer data={log.output} title="Execution Result" logId={log.id} onCopy={() => copyToClipboard(JSON.stringify(log.output, null, 2), "Output")} />
                         </TabsContent>
                     </Tabs>
                 </div>
@@ -194,7 +194,10 @@ function LogDetailsPanel({ log, onClose }: { log: AuditLog; onClose: () => void 
     );
 }
 
-function JsonViewer({ data, title, onCopy }: { data: any, title?: string, onCopy?: () => void }) {
+function JsonViewer({ data, title, onCopy, logId }: { data: any, title?: string, onCopy?: () => void, logId?: string }) {
+    const [auditMedia, setAuditMedia] = useState<string[]>([]);
+    const [isLoadingMedia, setIsLoadingMedia] = useState(false);
+
     const jsonString = typeof data === 'string' ? data : JSON.stringify(data, null, 2);
     // Try to prettify if it was a string
     let displayString = jsonString;
@@ -213,14 +216,42 @@ function JsonViewer({ data, title, onCopy }: { data: any, title?: string, onCopy
     // Check if this is output data that might contain media URLs
     const mediaUrls = extractMediaUrls(data);
 
+    // Fetch audit media if logId is available and not already loaded
+    useEffect(() => {
+        if (logId && auditMedia.length === 0 && !isLoadingMedia && mediaUrls.length === 0) {
+            setIsLoadingMedia(true);
+            fetch(`/api/audit/media/${logId}`)
+                .then(res => res.ok ? res.json() : null)
+                .then(data => {
+                    if (data?.mediaUrls) {
+                        setAuditMedia(data.mediaUrls);
+                    }
+                })
+                .catch(err => console.warn('Failed to load audit media:', err))
+                .finally(() => setIsLoadingMedia(false));
+        }
+    }, [logId, auditMedia, isLoadingMedia, mediaUrls.length]);
+
+    // Combine extracted URLs with loaded audit media URLs
+    const allMediaUrls = [
+        ...mediaUrls,
+        ...auditMedia,
+    ].filter(Boolean);
+
     return (
         <div className="space-y-4">
-            {/* Show media preview if URLs are detected */}
-            {mediaUrls.length > 0 && (
+            {/* Show media preview if URLs are detected or loaded */}
+            {(allMediaUrls.length > 0 || isLoadingMedia) && (
                 <div className="space-y-3">
                     <label className="text-sm font-semibold block">Generated Media</label>
+                    {isLoadingMedia && (
+                        <div className="text-sm text-muted-foreground flex items-center gap-2 p-4 border rounded">
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                            Loading panel media...
+                        </div>
+                    )}
                     <div className="grid gap-3">
-                        {mediaUrls.map((url, idx) => (
+                        {allMediaUrls.map((url, idx) => (
                             <MediaPreview key={idx} url={url} />
                         ))}
                     </div>
