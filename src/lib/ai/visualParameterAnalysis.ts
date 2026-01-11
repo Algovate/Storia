@@ -1,6 +1,7 @@
 import { unifiedAI } from "./unifiedClient";
 import { getEffectiveModel } from "@/lib/config/server";
 import { parseAIResponse, clamp, isValidEnum } from "./aiResponseParser";
+import { logDirectorAudit } from "@/lib/audit/directorAudit";
 
 export interface VisualVideoParams {
     cameraMotion?: string;
@@ -85,7 +86,9 @@ function getVideoPerceptionModel(): string {
 export async function analyzeImageForVideoParams(
     imageData: string,
     panelContext: PanelContext,
-    imageMimeType?: string
+    imageMimeType?: string,
+    episodeId?: string,
+    panelId?: string
 ): Promise<VisualVideoParams> {
     const modelName = getVideoPerceptionModel();
 
@@ -163,7 +166,22 @@ export async function analyzeImageForVideoParams(
             (val): val is Partial<VisualVideoParams> => typeof val === 'object' && val !== null
         );
 
-        return normalizeVisualVideoParams(parsed);
+        const result = normalizeVisualVideoParams(parsed);
+
+        // Audit Log
+        if (episodeId) {
+            logDirectorAudit({
+                episodeId,
+                panelId,
+                type: "VideoDirector",
+                action: "visual_analysis_video",
+                input: { panelContext },
+                output: result,
+                metadata: { confidence: result.confidence, reasoning: result.reasoning }
+            });
+        }
+
+        return result;
     } catch (error) {
         console.error("Visual video parameter analysis failed:", error);
         return {
@@ -179,7 +197,9 @@ export async function analyzeImageForVideoParams(
 export async function analyzeImageForAudioParams(
     imageData: string,
     panelContext: PanelContext,
-    imageMimeType?: string
+    imageMimeType?: string,
+    episodeId?: string,
+    panelId?: string
 ): Promise<VisualAudioParams> {
     const modelName = getVideoPerceptionModel();
 
@@ -253,7 +273,22 @@ export async function analyzeImageForAudioParams(
             (val): val is Partial<VisualAudioParams> => typeof val === 'object' && val !== null
         );
 
-        return normalizeVisualAudioParams(parsed);
+        const result = normalizeVisualAudioParams(parsed);
+
+        // Audit Log
+        if (episodeId) {
+            logDirectorAudit({
+                episodeId,
+                panelId,
+                type: "AudioDirector",
+                action: "visual_analysis_audio",
+                input: { panelContext },
+                output: result,
+                metadata: { confidence: result.confidence, reasoning: result.reasoning }
+            });
+        }
+
+        return result;
     } catch (error) {
         console.error("Visual audio parameter analysis failed:", error);
         return {
@@ -269,7 +304,9 @@ export async function analyzeImageForAudioParams(
 export async function analyzeImageForVideoAndAudioParams(
     imageData: string,
     panelContext: PanelContext,
-    imageMimeType?: string
+    imageMimeType?: string,
+    episodeId?: string,
+    panelId?: string
 ): Promise<CombinedVisualParams> {
     const modelName = getVideoPerceptionModel();
 
@@ -335,7 +372,25 @@ export async function analyzeImageForVideoAndAudioParams(
         const video = normalizeVisualVideoParams((parsed as CombinedVisualParams | { video?: Partial<VisualVideoParams> }).video || (parsed as Partial<VisualVideoParams>));
         const audio = normalizeVisualAudioParams((parsed as CombinedVisualParams | { audio?: Partial<VisualAudioParams> }).audio || (parsed as Partial<VisualAudioParams>));
 
-        return { video, audio };
+        const sortedResult = { video, audio };
+
+        // Audit Log
+        if (episodeId) {
+            logDirectorAudit({
+                episodeId,
+                panelId,
+                type: "Director",
+                action: "visual_analysis_combined",
+                input: { panelContext },
+                output: sortedResult,
+                metadata: {
+                    videoConfidence: video.confidence,
+                    audioConfidence: audio.confidence
+                }
+            });
+        }
+
+        return sortedResult;
     } catch (error) {
         console.error("Combined visual parameter analysis failed:", error);
         const fallbackVideo = normalizeVisualVideoParams({});

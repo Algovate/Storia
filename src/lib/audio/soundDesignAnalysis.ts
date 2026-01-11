@@ -7,6 +7,7 @@ import {
     serializeSoundDesignSpec,
 } from "@/lib/audio/soundDesign";
 import prisma from "@/lib/db";
+import { logDirectorAudit } from "@/lib/audit/directorAudit";
 
 /**
  * Panel subset needed for sound design analysis
@@ -85,7 +86,7 @@ export function mergeSoundDesignSpecs(
 export async function analyzePanelSoundDesign(
     panel: PanelForAnalysis,
     characters: PrismaCharacter[],
-    episode: Pick<Episode, "styleDetail" | "stylePreset">
+    episode: Pick<Episode, "styleDetail" | "stylePreset" | "id">
 ): Promise<{
     panelId: string;
     order: number;
@@ -119,6 +120,27 @@ export async function analyzePanelSoundDesign(
         data: { soundDesignSpec: serialized },
     });
 
+    // Audit Log, since episode is passed partially, we need to ensure we have episodeId
+    // The calling function `analyzePanelsSynchronously` passes episode which likely has ID, 
+    // but the type definition strictly picks styleDetail/stylePreset.
+    // We updated the type definition above to include 'id'.
+    if (episode.id) {
+        logDirectorAudit({
+            episodeId: episode.id,
+            panelId: panel.id,
+            type: "AudioDirector",
+            action: "sound_design_spec_generation",
+            input: {
+                action: panel.action,
+                emotion: panel.emotion,
+                sceneMood: panel.scene?.mood,
+                existingSpec
+            },
+            output: mergedSpec,
+            metadata: { method: "rule_based" }
+        });
+    }
+
     return {
         panelId: panel.id,
         order: panel.order,
@@ -132,7 +154,7 @@ export async function analyzePanelSoundDesign(
 export async function analyzePanelsSynchronously(
     panels: PanelForAnalysis[],
     characters: PrismaCharacter[],
-    episode: Pick<Episode, "styleDetail" | "stylePreset">
+    episode: Pick<Episode, "styleDetail" | "stylePreset" | "id">
 ) {
     const results = await Promise.all(
         panels.map((panel) => analyzePanelSoundDesign(panel, characters, episode))

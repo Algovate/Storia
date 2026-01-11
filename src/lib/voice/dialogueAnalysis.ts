@@ -2,6 +2,7 @@ import { Character, VoiceConfig } from "@/types/episode";
 import { parseAIResponse, clamp, isValidEnum } from '../ai/aiResponseParser';
 import { unifiedAI } from "@/lib/ai/unifiedClient";
 import { getEffectiveModel } from "@/lib/config/server";
+import { logDirectorAudit } from "@/lib/audit/directorAudit";
 
 /**
  * Analyze dialogue content to recommend voice parameters
@@ -9,7 +10,9 @@ import { getEffectiveModel } from "@/lib/config/server";
 export async function analyzeDialogueForVoiceParams(
     dialogue: string,
     character: Character,
-    emotion: string | null
+    emotion: string | null,
+    episodeId?: string,
+    panelId?: string
 ): Promise<Partial<VoiceConfig> & { confidence: number; reasoning: string }> {
 
     const prompt = `你是一位专业的语音参数分析师。分析这段对话，推荐语音参数。
@@ -96,6 +99,19 @@ ${dialogue}
             confidence: clamp(parsed.confidence ?? 0.7, 0.0, 1.0),
             reasoning: typeof parsed.reasoning === 'string' ? parsed.reasoning : "对话分析解析失败，使用默认值"
         };
+
+        // Audit Log
+        if (episodeId) {
+            logDirectorAudit({
+                episodeId,
+                panelId,
+                type: "VoiceDirector",
+                action: "dialogue_analysis",
+                input: { dialogue, characterName: character.name, emotion },
+                output: result,
+                metadata: { confidence: result.confidence, reasoning: result.reasoning }
+            });
+        }
 
         return result;
     } catch (error) {
