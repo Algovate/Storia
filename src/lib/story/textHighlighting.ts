@@ -38,106 +38,141 @@ function normalizeForMatch(text: string): string {
 export function findTextRange(fullText: string, reference: string): TextRange | null {
     if (!reference || !fullText) return null;
 
+    let rawRange: TextRange | null = null;
+    let matchStrategy = 'None';
+
     // Strategy 1: Exact match
     const exactIndex = fullText.indexOf(reference);
     if (exactIndex !== -1) {
-        console.log('[findTextRange] Strategy 1: Exact match found');
-        return rangeFromOffset(fullText, exactIndex, reference.length);
+        matchStrategy = 'Exact';
+        rawRange = rangeFromOffset(fullText, exactIndex, reference.length);
     }
 
-    // Strategy 2: Normalized whitespace match (Standard)
-    const normalizedRef = reference.replace(/\s+/g, " ").trim();
-    const normalizedFull = fullText.replace(/\s+/g, " ").trim();
-    const fuzzyIndex = normalizedFull.indexOf(normalizedRef);
-
-    if (fuzzyIndex !== -1) {
-        console.log('[findTextRange] Strategy 2: Normalized whitespace match found');
-        // We need to map back to original offset. 
-        // Simply finding the index in normalized text isn't enough to map back cleanly without a map.
-        // So we fallback to a "Skeletal Match" search in the original text.
-        return findSkeletalMatch(fullText, reference);
-    }
-
-    // Strategy 3: Skeletal Match (Ignore punctuation and whitespace completely)
-    const skeletalMatch = findSkeletalMatch(fullText, reference);
-    if (skeletalMatch) {
-        console.log('[findTextRange] Strategy 3: Skeletal match found');
-        return skeletalMatch;
-    }
-
-    // Strategy 4: Prefix match (first 20 chars - reduced from 50 to be more lenient)
-    // Often AI generates slightly different endings but correct beginnings.
-    const prefixLength = Math.min(20, reference.length);
-    const prefix = reference.substring(0, prefixLength);
-    const prefixIndex = fullText.indexOf(prefix);
-
-    if (prefixIndex !== -1) {
-        // Found prefix, extend to find a reasonable end
-        // We assume the length is similar to reference length
-        const startPos = prefixIndex;
-        // Search for the end of the reference in a window around expected length
-        const expectedEndWindowStart = startPos + reference.length - 10;
-        const expectedEndWindowEnd = startPos + reference.length + 30;
-
-        // Try to find the last few characters of reference
-        const suffix = reference.substring(reference.length - 5);
-        const suffixIndex = fullText.indexOf(suffix, expectedEndWindowStart);
-
-        let endPos;
-        if (suffixIndex !== -1 && suffixIndex < expectedEndWindowEnd) {
-            endPos = suffixIndex + suffix.length;
-        } else {
-            // Fallback to purely length-based
-            endPos = Math.min(startPos + reference.length, fullText.length);
+    // Strategy 2: Skeletal Match (Priority over fuzzy normalized)
+    if (!rawRange) {
+        const skeletalMatch = findSkeletalMatch(fullText, reference);
+        if (skeletalMatch) {
+            matchStrategy = 'Skeletal';
+            rawRange = skeletalMatch;
         }
+    }
 
-        console.log('[findTextRange] Strategy 4: Prefix match found');
-        return rangeFromOffset(fullText, startPos, endPos - startPos);
+    // Strategy 3: Normalized whitespace match
+    if (!rawRange) {
+        const normalizedRef = reference.replace(/\s+/g, " ").trim();
+        const normalizedFull = fullText.replace(/\s+/g, " ").trim();
+        const fuzzyIndex = normalizedFull.indexOf(normalizedRef);
+        if (fuzzyIndex !== -1) {
+            // Fallback to skeletal if normalized found (mapping back is hard otherwise)
+            rawRange = findSkeletalMatch(fullText, reference);
+            if (rawRange) matchStrategy = 'Normalized+Skeletal';
+        }
+    }
+
+    // Strategy 4: Prefix match
+    if (!rawRange) {
+        const prefixLength = Math.min(20, reference.length);
+        const prefix = reference.substring(0, prefixLength);
+        const prefixIndex = fullText.indexOf(prefix);
+
+        if (prefixIndex !== -1) {
+            const startPos = prefixIndex;
+            const expectedEndWindowStart = startPos + reference.length - 10;
+            const expectedEndWindowEnd = startPos + reference.length + 30;
+            const suffix = reference.substring(reference.length - 5);
+            const suffixIndex = fullText.indexOf(suffix, expectedEndWindowStart);
+
+            let endPos;
+            if (suffixIndex !== -1 && suffixIndex < expectedEndWindowEnd) {
+                endPos = suffixIndex + suffix.length;
+            } else {
+                endPos = Math.min(startPos + reference.length, fullText.length);
+            }
+            matchStrategy = 'Prefix';
+            rawRange = rangeFromOffset(fullText, startPos, endPos - startPos);
+        }
     }
 
     // Strategy 5: Anchor Match (Head & Tail)
-    // If strict sequence fails, maybe the middle is rewritten but start/end are similar?
-    // We use "Skeletal" versions of head/tail for maximum robustness.
-    const skeleton = normalizeForMatch(reference);
-    if (skeleton.length > 20) {
-        const head = skeleton.substring(0, 8);
-        const tail = skeleton.substring(skeleton.length - 8);
-
-        // Find head in full text skeleton? No, map back is hard.
-        // Find head in full text (fuzzy)? 
-        // Let's use `findSkeletalMatch` for just the head and tail!
-
-        const headRange = findSkeletalMatch(fullText, reference.substring(0, 15)); // Try first 15 chars loosely
-        if (headRange) {
-            // Look for tail after head
-            // We can't easily restrict findSkeletalMatch to a range without substringing, which messes up offsets.
-            // Instead, let's just search for the tail using a simple index scan if it's exact, or a simplified scan.
-
-            // Let's keep it simple: strict skeletal search for Head (short) and Tail (short).
-            // If unique match for both, and they are in order, we have a winner.
-
-            const tailRef = reference.substring(reference.length - 15);
-            const tailRange = findSkeletalMatch(fullText, tailRef);
-
-            if (tailRange && tailRange.startLine * 10000 + tailRange.startChar > headRange.startLine * 10000 + headRange.startChar) {
-                // Check if distance is reasonable (e.g. within 3x reference length)
-                // This is hard to calc perfectly without converting to offsets.
-                // Let's assume valid.
-                console.log('[findTextRange] Strategy 5: Head/Tail Anchor match found');
-
-                // Combine ranges: Start of Head -> End of Tail
-                return {
-                    startLine: headRange.startLine,
-                    startChar: headRange.startChar,
-                    endLine: tailRange.endLine,
-                    endChar: tailRange.endChar
-                };
+    if (!rawRange) {
+        const skeleton = normalizeForMatch(reference);
+        if (skeleton.length > 20) {
+            const headRange = findSkeletalMatch(fullText, reference.substring(0, 15));
+            if (headRange) {
+                const tailRef = reference.substring(reference.length - 15);
+                const tailRange = findSkeletalMatch(fullText, tailRef);
+                if (tailRange && (tailRange.startLine * 10000 + tailRange.startChar) > (headRange.startLine * 10000 + headRange.startChar)) {
+                    matchStrategy = 'Head/Tail';
+                    rawRange = {
+                        startLine: headRange.startLine,
+                        startChar: headRange.startChar,
+                        endLine: tailRange.endLine,
+                        endChar: tailRange.endChar
+                    };
+                }
             }
         }
     }
 
+    if (rawRange) {
+        console.log(`[findTextRange] Strategy: ${matchStrategy}`);
+        return extendRangeToSentenceEnd(fullText, rawRange);
+    }
+
     console.warn('[findTextRange] No match found for reference:', reference.substring(0, 30) + '...');
     return null;
+}
+
+/**
+ * Smartly extend the range to the nearest sentence punctuation if it ends prematurely.
+ * This fixes cases where the AI reference snippet is slightly shorter than the actual sentence.
+ */
+function extendRangeToSentenceEnd(fullText: string, range: TextRange): TextRange {
+    const endOffset = getCharacterOffset(fullText, range.endLine, range.endChar);
+
+    // Look ahead up to 15 characters for a proper sentence terminator
+    const lookAheadWindow = fullText.substring(endOffset, endOffset + 15);
+    const separators = ['，', '、', ',', ' ']; // Soft separators that shouldn't end a highlight
+    const terminators = ['。', '！', '？', '!', '?', '\n'];
+
+    // Check key conditions:
+    // 1. We ended on a comma/separator? -> Must extend
+    // 2. We are very close to a terminator? -> Snap to it
+
+    // If the *current* highlight ends exactly BEFORE a terminator, we want to include it.
+    // e.g. "Text" [cursor] "。" -> We should include "。"
+
+    let extendBy = 0;
+
+    // Scan ahead
+    for (let i = 0; i < lookAheadWindow.length; i++) {
+        const char = lookAheadWindow[i];
+
+        // If found terminator, extend up to and including it, then STOP.
+        if (terminators.includes(char)) {
+            extendBy = i + 1; // Include the terminator
+            break;
+        }
+
+        // If we hit a non-separator, non-terminator, check if we should keep going.
+        // If we started on a comma, we definitely keep going until terminator or end of window.
+        if (separators.includes(char)) {
+            continue;
+        }
+
+        // If we hit random text char, and we haven't found a terminator yet...
+        // If we weren't forced to extend (e.g. by starting on a comma), maybe we just stop?
+        // But the user issue is "missing text".
+        // Let's be aggressive: If we find a terminator within 10 chars, snap to it.
+        // If the window runs out without terminator, don't extend randomly.
+    }
+
+    if (extendBy > 0) {
+        console.log(`[findTextRange] Auto-extending highlight by ${extendBy} chars to capture punctuation.`);
+        return rangeFromOffset(fullText, getCharacterOffset(fullText, range.startLine, range.startChar), (endOffset - getCharacterOffset(fullText, range.startLine, range.startChar)) + extendBy);
+    }
+
+    return range;
 }
 
 /**

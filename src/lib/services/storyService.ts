@@ -258,7 +258,7 @@ export class StoryService {
                         shotReason: panelData.shotReason || null,
                         emotion: panelData.emotion,
                         cameraType: panelData.cameraType,
-                        cameraAngle: "eye-level",
+                        cameraAngle: panelData.cameraAngle || "eye-level",
                         rhythmTag: "normal",
                         dialogue,
                         narration,

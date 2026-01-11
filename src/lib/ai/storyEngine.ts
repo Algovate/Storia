@@ -233,6 +233,7 @@ export async function parseStory(
             "action": "极度详细的视觉画面描述。不要只写‘两人聊天’，要写‘A神情紧张地看着B，手指不自觉地敲击桌面，B则靠在椅背上冷笑’。包含对光影、微表情、肢体语言的描写。",
             "emotion": "角色情绪",
             "cameraType": "景别（close-up/medium-close/medium/medium-wide/wide）",
+            "cameraAngle": "机位角度（eye-level/high-angle/low-angle/dutch/bird-eye/worm-eye）",
             "evidenceRefs": [
               {
                 "id": "E3",
@@ -268,7 +269,7 @@ export async function parseStory(
   6. **Action 纯净性**：Action 字段只能描述画面、动作和神态。**绝对禁止**将 dialogue 或 narration 的具体文本内容抄写到 action 中。不要出现“说着‘...’”这样的描述。
   7. **重要**：生成 dialogue 时，必须包含说话角色的名字，格式为 "角色名：台词內容"
   8. ${narrationInstruction}
-  8. **来源追溯**：为每个场景/分镜提供 evidenceRefs（原文片段引用），格式为对象数组：[{ "id": "E1", "content": "完整原文片段（60-80字）" }]。必须包含实际原文内容，不要只写编号。
+  8. **来源追溯**：为每个场景/分镜提供 evidenceRefs（原文片段引用），格式为对象数组：[{ "id": "E1", "content": "完整原文片段（60-80字）" }]。**关键：id 必须严格对应提供的 scriptBeats id (如 beat-01)，不要自创 E1/E2 这种编号，除非 beat 本身就是 E 开头。**
   9. **角色与画面控制**：
       - \`charactersOnScreen\`: 必须准确列出当前分镜实际出现的角色名字。
       - \`promptConstraints\`: 可选。\`positive\` 为强制包含的画面关键词（如：特写, 逆光），\`negative\` 为强制排除的元素。
