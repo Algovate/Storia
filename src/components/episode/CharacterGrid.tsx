@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { cn } from "@/lib/utils";
 import type { Character } from "@/types/episode";
 import { CharacterCard } from "./character/CharacterCard";
 import { EmptyState } from "./character/EmptyState";
@@ -19,6 +20,8 @@ interface CharacterGridProps {
     onAddCharacter?: () => void;
     compact?: boolean;
     ttsModel?: string;
+    onSelect?: (character: Character) => void;
+    selectedId?: string;
 }
 
 export function CharacterGrid(props: CharacterGridProps) {
@@ -30,6 +33,8 @@ export function CharacterGrid(props: CharacterGridProps) {
         onImageClick,
         onCharacterUpdate,
         ttsModel,
+        onSelect,
+        selectedId
     } = props;
     const [expandedId, setExpandedId] = useState<string | null>(null);
 
@@ -65,19 +70,28 @@ export function CharacterGrid(props: CharacterGridProps) {
             {/* Character List */}
             <div className="space-y-2">
                 {characters.map((character) => (
-                    <CharacterCard
+                    <div
                         key={character.id}
-                        character={character}
-                        isGenerating={generatingId === character.id}
-                        isExpanded={expandedId === character.id}
-                        onGenerate={(appearanceData) => onGenerate(character.id, appearanceData)}
-                        onConfirm={(imageId) => onConfirm(character.id, imageId)}
-                        onImageClick={onImageClick ? () => onImageClick(character.id) : undefined}
-                        onToggleExpand={() => setExpandedId(expandedId === character.id ? null : character.id)}
-                        onUpdate={onCharacterUpdate ? (updates) => onCharacterUpdate(character.id, updates) : undefined}
-                        onRevert={props.onRevertToConfirmed ? () => props.onRevertToConfirmed!(character.id) : undefined}
-                        ttsModel={ttsModel}
-                    />
+                        onClick={(e) => {
+                            // Prevent selection if clicking buttons inside card
+                            // Only select if clicking the card container
+                            onSelect?.(character);
+                        }}
+                        className={cn("transition-all rounded-lg", selectedId === character.id ? "ring-2 ring-primary ring-offset-2" : "")}
+                    >
+                        <CharacterCard
+                            character={character}
+                            isGenerating={generatingId === character.id}
+                            isExpanded={expandedId === character.id}
+                            onGenerate={(appearanceData) => onGenerate(character.id, appearanceData)}
+                            onConfirm={(imageId) => onConfirm(character.id, imageId)}
+                            onImageClick={onImageClick ? () => onImageClick(character.id) : undefined}
+                            onToggleExpand={() => setExpandedId(expandedId === character.id ? null : character.id)}
+                            onUpdate={onCharacterUpdate ? (updates) => onCharacterUpdate(character.id, updates) : undefined}
+                            onRevert={props.onRevertToConfirmed ? () => props.onRevertToConfirmed!(character.id) : undefined}
+                            ttsModel={ttsModel}
+                        />
+                    </div>
                 ))}
             </div>
 

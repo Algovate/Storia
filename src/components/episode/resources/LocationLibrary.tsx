@@ -23,13 +23,17 @@ interface LocationLibraryProps {
     onAddLocation: (name: string, description: string) => Promise<void>;
     onUpdateLocation: (id: string, updates: Partial<EpisodeLocation>) => Promise<void>;
     isLoading?: boolean;
+    onSelect?: (location: EpisodeLocation) => void;
+    selectedId?: string;
 }
 
 export function LocationLibrary({
     locations,
     onAddLocation,
     onUpdateLocation,
-    isLoading
+    isLoading,
+    onSelect,
+    selectedId
 }: LocationLibraryProps) {
     const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
     const [newLocationName, setNewLocationName] = useState("");
@@ -81,35 +85,45 @@ export function LocationLibrary({
                 </div>
             ) : (
                 <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 overflow-y-auto pb-4 flex-1 content-start custom-scrollbar">
-                    {locations.map((loc) => (
-                        <Card key={loc.id} className="group relative border overflow-hidden hover:shadow-md transition-all">
-                            <div className="aspect-video bg-muted relative">
-                                {loc.imageUrl ? (
-                                    <Image
-                                        src={loc.imageUrl}
-                                        alt={loc.name}
-                                        fill
-                                        className="object-cover"
-                                    />
-                                ) : (
-                                    <div className="absolute inset-0 flex items-center justify-center text-muted-foreground/30">
-                                        <ImageIcon className="w-8 h-8" />
-                                    </div>
+                    {locations.map((loc) => {
+                        const isSelected = selectedId === loc.id;
+                        return (
+                            <Card
+                                key={loc.id}
+                                className={cn(
+                                    "group relative border overflow-hidden hover:shadow-md transition-all cursor-pointer",
+                                    isSelected ? "ring-2 ring-primary border-primary" : "border-border"
                                 )}
-                            </div>
-                            <div className="p-3">
-                                <h4 className="font-medium truncate text-sm" title={loc.name}>{loc.name}</h4>
-                                <p className="text-xs text-muted-foreground truncate" title={loc.setting || ""}>
-                                    {loc.setting || "未指定设置"}
-                                </p>
-                                {loc.description && (
-                                    <p className="text-xs text-muted-foreground line-clamp-2 mt-1 opacity-70">
-                                        {loc.description}
+                                onClick={() => onSelect?.(loc)}
+                            >
+                                <div className="aspect-video bg-muted relative">
+                                    {loc.imageUrl ? (
+                                        <Image
+                                            src={loc.imageUrl}
+                                            alt={loc.name}
+                                            fill
+                                            className="object-cover"
+                                        />
+                                    ) : (
+                                        <div className="absolute inset-0 flex items-center justify-center text-muted-foreground/30">
+                                            <ImageIcon className="w-8 h-8" />
+                                        </div>
+                                    )}
+                                </div>
+                                <div className="p-3">
+                                    <h4 className="font-medium truncate text-sm" title={loc.name}>{loc.name}</h4>
+                                    <p className="text-xs text-muted-foreground truncate" title={loc.setting || ""}>
+                                        {loc.setting || "未指定设置"}
                                     </p>
-                                )}
-                            </div>
-                        </Card>
-                    ))}
+                                    {loc.description && (
+                                        <p className="text-xs text-muted-foreground line-clamp-2 mt-1 opacity-70">
+                                            {loc.description}
+                                        </p>
+                                    )}
+                                </div>
+                            </Card>
+                        );
+                    })}
                 </div>
             )}
 

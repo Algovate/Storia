@@ -212,6 +212,10 @@ export interface Character {
     seriesCharacterId?: string | null;
     seriesCharacter?: SeriesCharacter | null;
     referenceImages?: ReferenceImage[];
+    createdAt?: Date;
+    updatedAt?: Date;
+    lastSyncedAt?: Date | null;
+    lastSyncDirection?: string | null;
 }
 
 export interface ReferenceImage {

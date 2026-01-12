@@ -476,6 +476,7 @@ model SeriesLocation {
   updatedAt    DateTime @updatedAt
 
   scenes Scene[]
+  episodeLocations EpisodeLocation[]
 
   @@index([seriesId])
 }
@@ -497,6 +498,10 @@ model EpisodeLocation {
   updatedAt    DateTime @updatedAt
 
   scenes Scene[]
+  seriesLocationId String?
+  seriesLocation SeriesLocation? @relation(fields: [seriesLocationId], references: [id])
+
+  @@index([seriesLocationId])
 
   @@index([episodeId])
 }

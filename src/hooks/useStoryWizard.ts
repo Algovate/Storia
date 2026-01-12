@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect } from "react";
 import type { AnalyzedCharacter, AnalyzedScene } from "@/lib/ai/story/types";
 import type { ScriptBeat } from "@/types/script";
 import * as wizardApi from "@/lib/wizard/wizardApiClient";
@@ -62,6 +62,42 @@ const initialState: WizardState = {
  */
 export function useStoryWizard(episodeId: string) {
     const [state, setState] = useState<WizardState>(initialState);
+
+    // Fetch initial story data
+    useEffect(() => {
+        const fetchEpisodeData = async () => {
+            try {
+                const response = await fetch(`/api/episodes/${episodeId}`);
+                if (response.ok) {
+                    const data = await response.json();
+                    console.log("[StoryWizard] Fetched episode data:", data);
+
+                    // Try to finding story content from various sources
+                    let content = "";
+
+                    // 1. Try Story model (raw script content) if available
+                    if (data?.story?.rawText || data?.story?.scriptText) {
+                        content = data.story.rawText || data.story.scriptText;
+                    }
+                    // 2. Fallback to Episode title/description
+                    else if (data?.title || data?.description) {
+                        content = [data.title, data.description].filter(Boolean).join("\n\n");
+                    }
+
+                    if (content) {
+                        setState(prev => ({
+                            ...prev,
+                            storyText: prev.storyText || content
+                        }));
+                    }
+                }
+            } catch (error) {
+                console.error("Failed to fetch episode data:", error);
+            }
+        };
+
+        fetchEpisodeData();
+    }, [episodeId]);
 
     const setStoryText = useCallback((text: string) => {
         setState((prev) => ({ ...prev, storyText: text }));

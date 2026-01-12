@@ -2,6 +2,7 @@
 
 import { useMemo } from "react";
 import { Card } from "@/components/ui/Card";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/Button";
 import { MapPin, Image as ImageIcon, Check, ArrowDownToLine, Search } from "lucide-react";
 import Image from "next/image";
@@ -14,13 +15,17 @@ interface SeriesLocationLibraryProps {
     episodeLocations: EpisodeLocation[];
     onUseLocation: (location: SeriesLocation) => void;
     isLoading?: boolean;
+    onSelect?: (location: SeriesLocation) => void;
+    selectedId?: string;
 }
 
 export function SeriesLocationLibrary({
     seriesLocations,
     episodeLocations,
     onUseLocation,
-    isLoading
+    isLoading,
+    onSelect,
+    selectedId
 }: SeriesLocationLibraryProps) {
     const [searchQuery, setSearchQuery] = useState("");
 
@@ -69,10 +74,18 @@ export function SeriesLocationLibrary({
 
             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 overflow-y-auto pb-4 custom-scrollbar flex-1 content-start">
                 {filteredLocations.map((loc) => {
+                    const isSelected = selectedId === loc.id;
                     const isUsed = usedLocationNames.has(loc.name);
 
                     return (
-                        <Card key={loc.id} className="group relative border overflow-hidden hover:shadow-md transition-all flex flex-col">
+                        <Card
+                            key={loc.id}
+                            className={cn(
+                                "group relative border overflow-hidden hover:shadow-md transition-all flex flex-col cursor-pointer",
+                                isSelected ? "ring-2 ring-primary border-primary" : "border-border"
+                            )}
+                            onClick={() => onSelect?.(loc)}
+                        >
                             <div className="aspect-video bg-muted relative">
                                 {loc.imageUrl ? (
                                     <Image
