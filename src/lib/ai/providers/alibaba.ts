@@ -328,8 +328,19 @@ export class AlibabaProvider implements AIProvider {
             if (data.output.choices && data.output.choices.length > 0 && data.output.choices[0].message.content.length > 0) {
                 const imageContent = data.output.choices[0].message.content.find(c => c.type === "image");
                 if (imageContent && imageContent.image) {
+                    const imageUrl = imageContent.image;
+                    console.log(`[AlibabaProvider] Downloading image from: ${imageUrl}`);
+
+                    const imgResponse = await fetch(imageUrl);
+                    if (!imgResponse.ok) {
+                        throw new Error(`Failed to download image from Alibaba: ${imgResponse.statusText}`);
+                    }
+
+                    const arrayBuffer = await imgResponse.arrayBuffer();
+                    const base64 = Buffer.from(arrayBuffer).toString("base64");
+
                     return {
-                        imageData: imageContent.image,
+                        imageData: base64,
                         mimeType: "image/png"
                     };
                 }
@@ -498,7 +509,18 @@ export class AlibabaProvider implements AIProvider {
                     }
                 } else {
                     if (data.output.results && data.output.results.length > 0) {
-                        return { imageData: data.output.results[0].url, mimeType: "image/png" };
+                        const imageUrl = data.output.results[0].url;
+                        console.log(`[AlibabaProvider] Downloading image results from: ${imageUrl}`);
+
+                        const imgResponse = await fetch(imageUrl);
+                        if (!imgResponse.ok) {
+                            throw new Error(`Failed to download result image: ${imgResponse.statusText}`);
+                        }
+
+                        const arrayBuffer = await imgResponse.arrayBuffer();
+                        const base64 = Buffer.from(arrayBuffer).toString("base64");
+
+                        return { imageData: base64, mimeType: "image/png" };
                     }
                 }
                 throw new Error("Task succeeded but no results returned");

@@ -23,9 +23,12 @@ export class UnifiedAIClient {
             const requestedModel = input.modelOverride || DEFAULT_IMAGE_MODEL;
             const { providerId, realModelId } = resolveModelProvider(requestedModel);
 
+            console.log(`[UnifiedClient] generateImage request. Input model: ${requestedModel}, Resolved Provider: ${providerId}, Real Model: ${realModelId}`);
+
             const provider = getProvider(providerId);
 
             if (!provider.generateImage) {
+                console.error(`[UnifiedClient] Provider ${providerId} does not support image generation`);
                 throw new Error(`Provider ${providerId} does not support image generation`);
             }
 
