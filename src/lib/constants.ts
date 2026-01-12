@@ -144,36 +144,13 @@ export const STYLE_PRESETS = [
 ] as const;
 
 
-export const IMAGE_GEN_MODELS = [
-    { value: "doubao", label: "豆包·即梦 4.5", badge: "默认", description: "风格化能力强 (T2I)" },
-    { value: "wan2.6-t2i", label: "Wan 2.6 T2I", badge: "写实", description: "通义万相 2.6 (T2I)" },
-    { value: "models/gemini-3-flash-preview", label: "Gemini 3 Flash", badge: "快速", description: "快速生成 (T2I)" },
-    { value: "models/gemini-3-pro-image-preview", label: "Gemini 3 Pro Image", badge: "高质量", description: "高保真 (T2I)" },
-];
+export const IMAGE_GEN_MODELS: { value: string; label: string; badge?: string; description?: string }[] = [];
 
-export const IMAGE_EDIT_MODELS = [
-    { value: "doubao-seededit-3-0-i2i", label: "豆包·即梦 3.0 编辑", badge: "推荐", description: "定向编辑，保持一致性 (I2I)" },
-];
+export const IMAGE_EDIT_MODELS: { value: string; label: string; badge?: string; description?: string }[] = [];
 
+export const VIDEO_MODELS: { value: string; label: string; badge?: string; description?: string }[] = [];
 
-export const VIDEO_MODELS = [
-    { value: "wan2.6-i2v", label: "Wan 2.6 I2V", badge: "推荐", description: "通义万相 2.6 (高保真)" },
-    { value: "volcengine-seedance", label: "豆包 Seedance 1.5", badge: "推荐", description: "最高品质，首尾帧约束" },
-    { value: "seedance-1-0-pro", label: "豆包 Seedance 1.0", badge: "极速", description: "快速生成" },
-    { value: "volcengine-seedance-pro-fast", label: "豆包 Seedance Fast", badge: "极速", description: "极速生成，无首尾帧" },
-    { value: "sora-2", label: "OpenAI Sora 2", badge: "4-12s", description: "官方 Sora 2" },
-    { value: "gptproto-sora2", label: "Sora 2 Pro 智能", badge: "智能", description: "Sora 2 代理服务" },
-    { value: "gptproto-sora2-pro", label: "Sora 2 Pro 智能", badge: "高质量", description: "自动选择最优 API 格式" },
-    { value: "gptproto-sora2-reverse", label: "Sora 2 Reverse", badge: "长视频", description: "支持角色参考 (10-15s)" },
-    { value: "gptproto-sora2-pro-reverse", label: "Sora 2 Pro Reverse", badge: "长视频", description: "最长 25 秒 + 角色一致性" },
-    { value: "local-ffmpeg", label: "镜头动效 (本地)", badge: "基础", description: "基于图片生成运镜" },
-];
-
-export const TTS_MODELS = [
-    { value: "volcengine", label: "火山引擎", badge: "推荐", description: "豆包语音大模型" },
-    { value: "qwen3-tts-flash", label: "Qwen3 TTS", badge: "多方言", description: "通义千问语音 (多语言/方言)" },
-    { value: "gemini", label: "Gemini", badge: "多语言", description: "Google Gemini TTS" },
-];
+export const TTS_MODELS: { value: string; label: string; badge?: string; description?: string }[] = [];
 
 export const DEFAULT_VIDEO_MODEL = "volcengine-seedance";
 export const DEFAULT_IMAGE_MODEL = "doubao";

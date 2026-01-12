@@ -4,6 +4,7 @@ import "@/lib/videoAdapters/localAdapter";
 import "@/lib/videoAdapters/volcengineAdapter";
 import "@/lib/videoAdapters/sora2Adapter";
 import "@/lib/videoAdapters/gptproto";
+import "@/lib/videoAdapters/yunwu";
 import { emitTaskUpdate, emitTaskComplete, emitPanelUpdate } from "@/lib/socket";
 import { downloadEpisodeVideo } from "@/lib/export/utils";
 import { mixVideoForPanel } from "@/lib/video/mixing";

@@ -5,9 +5,10 @@ import {
     VIDEO_MODELS,
     TTS_MODELS,
     IMAGE_GEN_MODELS,
-    IMAGE_RESOLUTIONS
+    IMAGE_RESOLUTIONS,
+    IMAGE_EDIT_MODELS
 } from "@/lib/constants";
-import { useModelConfig } from "@/hooks/useModelConfig";
+import { useActiveModels } from "@/hooks/useActiveModels";
 
 
 
@@ -17,7 +18,28 @@ interface SeriesProductionRulesProps {
 }
 
 export function SeriesProductionRules({ formState, updateField }: SeriesProductionRulesProps) {
-    const { imageEditModels } = useModelConfig();
+    // Dynamic Model Loading
+    const { models: activeImageGenModels } = useActiveModels("image");
+    const { models: activeImageEditModels } = useActiveModels("image_edit");
+    const { models: activeVideoModels } = useActiveModels("video");
+    const { models: activeTTSModels } = useActiveModels("tts");
+
+    const imageGenOptions = activeImageGenModels.length > 0
+        ? activeImageGenModels.map(m => ({ value: m.id, label: m.name, badge: m.badge, description: m.description }))
+        : IMAGE_GEN_MODELS;
+
+    const imageEditOptions = activeImageEditModels.length > 0
+        ? activeImageEditModels.map(m => ({ value: m.id, label: m.name, badge: m.badge, description: m.description }))
+        : IMAGE_EDIT_MODELS;
+
+    const videoOptions = activeVideoModels.length > 0
+        ? activeVideoModels.map(m => ({ value: m.id, label: m.name, badge: m.badge, description: m.description }))
+        : VIDEO_MODELS;
+
+    const ttsOptions = activeTTSModels.length > 0
+        ? activeTTSModels.map(m => ({ value: m.id, label: m.name, badge: m.badge, description: m.description }))
+        : TTS_MODELS;
+
     const isVideoDisabled = formState.sandiaoMode;
 
     return (
@@ -43,7 +65,7 @@ export function SeriesProductionRules({ formState, updateField }: SeriesProducti
                     <CompactSelect
                         label="图像生成模型"
                         value={formState.imageGenModel}
-                        options={IMAGE_GEN_MODELS}
+                        options={imageGenOptions}
                         onChange={(v) => updateField("imageGenModel", v)}
                     />
                     <SwitchRow
@@ -60,7 +82,7 @@ export function SeriesProductionRules({ formState, updateField }: SeriesProducti
                     <CompactSelect
                         label="图像编辑模型"
                         value={formState.imageEditModel || "doubao-seededit-3-0-i2i"}
-                        options={imageEditModels}
+                        options={imageEditOptions}
                         onChange={(v) => updateField("imageEditModel", v)}
                     />
                     <SwitchRow
@@ -77,7 +99,7 @@ export function SeriesProductionRules({ formState, updateField }: SeriesProducti
                     <CompactSelect
                         label="视频生成模型"
                         value={formState.videoModel}
-                        options={VIDEO_MODELS}
+                        options={videoOptions}
                         onChange={(v) => updateField("videoModel", v)}
                         disabled={isVideoDisabled}
                     />
@@ -195,7 +217,7 @@ export function SeriesProductionRules({ formState, updateField }: SeriesProducti
                 <CompactSelect
                     label="默认 TTS 模型"
                     value={formState.ttsModel}
-                    options={TTS_MODELS}
+                    options={ttsOptions}
                     onChange={(v) => updateField("ttsModel", v)}
                 />
                 <div className="space-y-3">

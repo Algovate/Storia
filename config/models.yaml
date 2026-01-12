@@ -369,6 +369,57 @@ video_models:
     supported_aspect_ratios: null
     default_aspect_ratio: "16:9"
 
+  # Yunwu Sora 2
+  yunwu-sora-2:
+    name: "Yunwu Sora 2"
+    provider: "yunwu"
+    model_id: "sora-2-all"
+    description: "Yunwu Sora 2视频生成模型，支持起始帧控制，提供5秒默认时长，最高1080p分辨率。"
+    supports_start_frame: true
+    supports_end_frame: false
+    supports_character_ref: false
+    min_duration: 4
+    max_duration: 15
+    default_duration: 5
+    supported_durations:
+      - 5
+    async_generation: true
+    resolutions:
+      - "720p"
+      - "1080p"
+    default_resolution: "1080p"
+    supports_audio: false
+    supported_aspect_ratios:
+      - "16:9"
+      - "9:16"
+    default_aspect_ratio: "16:9"
+
+  # Yunwu Sora 2 OpenAI
+  yunwu-sora-2-openai:
+    name: "Yunwu Sora 2 OpenAI"
+    provider: "yunwu"
+    model_id: "sora-2-all"
+    description: "Yunwu Sora 2 OpenAI视频生成模型，支持5秒时长，最高1080p分辨率。"
+    supports_start_frame: true
+    supports_end_frame: false
+    supports_character_ref: false
+    min_duration: 5
+    max_duration: 5
+    default_duration: 5
+    supported_durations:
+      - 5
+    async_generation: true
+    resolutions:
+      - "720p"
+      - "1080p"
+    default_resolution: "1080p"
+    supports_audio: false
+    supported_aspect_ratios:
+      - "16:9"
+      - "9:16"
+      - "1:1"
+    default_aspect_ratio: "16:9"
+
 # ------------------------------------------------------------------------------
 # TTS 语音合成模型
 # ------------------------------------------------------------------------------

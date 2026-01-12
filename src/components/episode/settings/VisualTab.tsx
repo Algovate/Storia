@@ -3,8 +3,8 @@
 import { CompactSelect, SwitchRow, ChipSelector, Separator, LockedBadge } from "@/components/ui";
 import { Laugh, Wand2, ShieldCheck, ShieldOff } from "lucide-react";
 import { REPRESENTATION_TYPES, STYLE_PRESET_CATALOG, type RepresentationType } from "@/lib/style/profiles";
-import { IMAGE_GEN_MODELS } from "@/lib/constants";
-import { useModelConfig } from "@/hooks/useModelConfig";
+import { IMAGE_GEN_MODELS, IMAGE_EDIT_MODELS } from "@/lib/constants";
+import { useActiveModels } from "@/hooks/useActiveModels";
 
 import { SettingsFormState } from "@/hooks/useEpisodeSettings";
 
@@ -15,7 +15,16 @@ interface VisualTabProps {
 }
 
 export function VisualTab({ formState, seriesLocks, updateField }: VisualTabProps) {
-    const { imageEditModels } = useModelConfig();
+    const { models: activeImageGenModels } = useActiveModels("image");
+    const { models: activeImageEditModels } = useActiveModels("image_edit");
+
+    const imageGenOptions = activeImageGenModels.length > 0
+        ? activeImageGenModels.map(m => ({ value: m.id, label: m.name, badge: m.badge, description: m.description }))
+        : IMAGE_GEN_MODELS;
+
+    const imageEditOptions = activeImageEditModels.length > 0
+        ? activeImageEditModels.map(m => ({ value: m.id, label: m.name, badge: m.badge, description: m.description }))
+        : IMAGE_EDIT_MODELS;
 
     return (
         <div className="space-y-6">
@@ -69,7 +78,7 @@ export function VisualTab({ formState, seriesLocks, updateField }: VisualTabProp
                     <CompactSelect
                         label=""
                         value={formState.imageGenModel}
-                        options={IMAGE_GEN_MODELS}
+                        options={imageGenOptions}
                         onChange={(v) => updateField("imageGenModel", v)}
                         disabled={!!seriesLocks.imageGenModel}
                     />
@@ -84,7 +93,7 @@ export function VisualTab({ formState, seriesLocks, updateField }: VisualTabProp
                     <CompactSelect
                         label=""
                         value={formState.imageEditModel || "doubao-seededit-3-0-i2i"}
-                        options={imageEditModels}
+                        options={imageEditOptions}
                         onChange={(v) => updateField("imageEditModel", v)}
                         disabled={!!seriesLocks.imageEditModel}
                     />

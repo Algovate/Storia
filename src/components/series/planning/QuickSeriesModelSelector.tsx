@@ -3,6 +3,7 @@
 import { Palette, Lock, Unlock } from "lucide-react";
 import { useSeriesData } from "@/hooks/useSeriesData";
 import { IMAGE_GEN_MODELS } from "@/lib/constants";
+import { useActiveModels } from "@/hooks/useActiveModels";
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -22,11 +23,16 @@ export function QuickSeriesModelSelector({ seriesId }: QuickSeriesModelSelectorP
 
     const toast = useToast();
 
+    const { models: activeImageModels } = useActiveModels("image");
+    const imageOptions = activeImageModels.length > 0
+        ? activeImageModels.map(m => ({ value: m.id, label: m.name }))
+        : IMAGE_GEN_MODELS;
+
     if (!formState) return null;
 
     const currentModel = formState.imageGenModel || "gemini";
     const isLocked = formState.lockImageGenModel;
-    const selectedModelLabel = IMAGE_GEN_MODELS.find(m => m.value === currentModel)?.label || currentModel;
+    const selectedModelLabel = imageOptions.find(m => m.value === currentModel)?.label || currentModel;
 
     const handleModelChange = async (value: string) => {
         // Optimistically update field
@@ -80,7 +86,7 @@ export function QuickSeriesModelSelector({ seriesId }: QuickSeriesModelSelectorP
                     </button>
                 </div>
                 <DropdownMenuSeparator />
-                {IMAGE_GEN_MODELS.map((model) => (
+                {imageOptions.map((model) => (
                     <DropdownMenuItem
                         key={model.value}
                         onClick={() => handleModelChange(model.value)}

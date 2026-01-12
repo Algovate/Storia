@@ -33,6 +33,11 @@ const MODEL_MAX_DURATIONS: Record<string, number> = {
 
     // Local FFmpeg
     'local-ffmpeg': 60,
+
+    // Yunwu Sora 2
+    // Yunwu Sora 2
+    'yunwu-sora-2': 15,
+    'yunwu-sora-2-openai': 5,
 };
 
 /**

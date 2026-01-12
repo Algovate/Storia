@@ -34,6 +34,8 @@ export type VideoModel =
     | 'gptproto-sora2-reverse'    // GPTProto Sora 2 Reverse (10-15s)
     | 'gptproto-sora2-pro'        // GPTProto Sora 2 Pro Official
     | 'gptproto-sora2-pro-reverse'// GPTProto Sora 2 Pro Reverse (10-25s)
+    | 'yunwu-sora-2'              // Yunwu Sora 2
+    | 'yunwu-sora-2-openai'       // Yunwu Sora 2 OpenAI
     | 'veo-beta';                 // Google Veo (future)
 
 // =============================================================================

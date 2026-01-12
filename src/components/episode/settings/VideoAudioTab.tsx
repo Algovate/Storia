@@ -10,12 +10,13 @@ import type { Episode } from "@/types/episode";
 import type { ScriptDetailLevel } from "@/types/script";
 import { VOLCENGINE_VOICES } from "@/lib/ttsAdapters/volcengineVoices";
 import { useScriptDetailLevel } from "@/hooks/useScriptDetailLevel";
+import { useActiveModels } from "@/hooks/useActiveModels";
 
 import { SettingsFormState } from "@/hooks/useEpisodeSettings";
 
 interface VideoAudioTabProps {
     formState: SettingsFormState;
-    seriesLocks: any;
+    seriesLocks: Record<string, any>;
     updateField: <K extends keyof SettingsFormState>(field: K, value: SettingsFormState[K]) => void;
     episode: Episode | null;
 }
@@ -46,6 +47,27 @@ export function VideoAudioTab({ formState, seriesLocks, updateField, episode }: 
 
     const displayedVoices = showAllVoices ? NARRATOR_VOICES : NARRATOR_VOICES.slice(0, 4);
     const { detailLevel, setDetailLevel } = useScriptDetailLevel(episode?.id);
+
+    // Fetch active video models dynamically
+    const { models: activeVideoModels, isLoading: isLoadingVideo } = useActiveModels("video");
+    const videoOptions = activeVideoModels.length > 0
+        ? activeVideoModels.map(m => ({
+            value: m.id,
+            label: m.name,
+            badge: m.badge,
+            description: m.description
+        }))
+        : VIDEO_MODELS;
+
+    const { models: activeTTSModels, isLoading: isLoadingTTS } = useActiveModels("tts");
+    const ttsOptions = activeTTSModels.length > 0
+        ? activeTTSModels.map(m => ({
+            value: m.id,
+            label: m.name,
+            badge: m.badge,
+            description: m.description
+        }))
+        : TTS_MODELS;
 
     function getAspectRatioIcon(ratio: string) {
         if (ratio === "16:9") return Monitor;
@@ -172,12 +194,15 @@ export function VideoAudioTab({ formState, seriesLocks, updateField, episode }: 
                                 {seriesLocks.videoModel && <LockedBadge />}
                             </div>
                         </div>
+
+
+
                         <CompactSelect
                             label=""
                             value={formState.videoModel}
-                            options={VIDEO_MODELS}
+                            options={videoOptions}
                             onChange={(v) => updateField("videoModel", v)}
-                            disabled={!!seriesLocks.videoModel || isVideoDisabled}
+                            disabled={!!seriesLocks.videoModel || isVideoDisabled || isLoadingVideo}
                         />
                         {isVideoDisabled && (
                             <p className="text-xs text-muted-foreground">
@@ -243,7 +268,7 @@ export function VideoAudioTab({ formState, seriesLocks, updateField, episode }: 
                     <div className="space-y-4">
                         <h4 className="font-medium flex items-center gap-2 text-sm"><Mic className="h-4 w-4" /> 配音与旁白</h4>
 
-                        <CompactSelect label="语音底模" value={formState.ttsModel} options={TTS_MODELS} onChange={() => { }} disabled badge="创建后不可改" />
+                        <CompactSelect label="语音底模" value={formState.ttsModel} options={ttsOptions} onChange={() => { }} disabled badge="创建后不可改" />
                         <ChipSelector label="旁白密度" options={NARRATION_PREFERENCES} value={formState.narrationPreference} onChange={(v) => updateField("narrationPreference", v as "auto" | "low" | "none")} />
 
                         <div className="space-y-3 pt-2">
