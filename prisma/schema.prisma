@@ -147,6 +147,7 @@ model Episode {
   series     Series?    @relation(fields: [seriesId], references: [id])
   story      Story?
   characters Character[]
+  locations  EpisodeLocation[]
   panels     Panel[]
   asyncTasks AsyncTask[]
   directorAuditLogs DirectorAuditLog[]
@@ -438,9 +439,12 @@ model Scene {
   referenceImage SceneReferenceImage?
   seriesLocation SeriesLocation? @relation(fields: [seriesLocationId], references: [id])
   seriesLocationId String?
+  episodeLocation EpisodeLocation? @relation(fields: [episodeLocationId], references: [id])
+  episodeLocationId String?
 
   @@index([storyId, order])
   @@index([seriesLocationId])
+  @@index([episodeLocationId])
 }
 
 // Scene reference image - 场景母图 for visual consistency
@@ -474,6 +478,27 @@ model SeriesLocation {
   scenes Scene[]
 
   @@index([seriesId])
+}
+
+// Episode-level location resource (Scenes link to this for consistency)
+model EpisodeLocation {
+  id           String   @id @default(cuid())
+  episodeId    String
+  episode      Episode  @relation(fields: [episodeId], references: [id], onDelete: Cascade)
+  name         String
+  description  String?
+  setting      String?  // Original setting string from script
+  mood         String?
+  imageUrl     String?
+  thumbnailUrl String?
+  imageData    Bytes?
+  isConfirmed  Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  scenes Scene[]
+
+  @@index([episodeId])
 }
 
 // Series-level character template (角色母模)

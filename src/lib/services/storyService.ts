@@ -34,6 +34,7 @@ export class StoryService {
             // 1. Clear existing data
             await tx.story.deleteMany({ where: { episodeId } });
             await tx.panel.deleteMany({ where: { episodeId } });
+            await tx.episodeLocation.deleteMany({ where: { episodeId } });
 
             // 2. Create story
             const storyData: Parameters<typeof tx.story.create>[0]["data"] = {
@@ -165,6 +166,7 @@ export class StoryService {
     ) {
         let panelOrder = 0;
         let totalPanels = 0;
+        const createdLocations = new Map<string, string>(); // setting string -> episodeLocationId
 
         for (let i = 0; i < scenes.length; i++) {
             const sceneData = scenes[i];
@@ -210,6 +212,34 @@ export class StoryService {
                 }
             }
 
+            // --- Episode Location Logic (New: Auto-create local resources) ---
+            let episodeLocationId: string | null = null;
+            const settingKey = sceneData.setting?.trim();
+
+            if (settingKey) {
+                // Check if we already created an EpisodeLocation for this setting string in this batch
+                if (createdLocations.has(settingKey)) {
+                    episodeLocationId = createdLocations.get(settingKey)!;
+                } else {
+                    // Create new EpisodeLocation
+                    // If we matched a SeriesLocation, use its metadata
+                    const locData = {
+                        episodeId,
+                        name: seriesLocation ? seriesLocation.name : settingKey, // Use Series name if matched, else raw setting
+                        description: seriesLocation?.description || `From scene setting: ${settingKey}`,
+                        setting: settingKey, // The raw trigger
+                        seriesLocationId: seriesLocation?.id || null, // Link to source if available
+                        imageUrl: seriesLocation?.imageUrl || null,
+                        imageData: seriesLocation?.imageData || null, // Clone image data immediately for local use
+                    };
+
+                    const newLoc = await tx.episodeLocation.create({ data: locData });
+                    episodeLocationId = newLoc.id;
+                    createdLocations.set(settingKey, newLoc.id);
+                    logger.info(`[StoryService] Created auto-location "${newLoc.name}" for setting "${settingKey}"`);
+                }
+            }
+
             const scene = await tx.scene.create({
                 data: {
                     storyId: storyId,
@@ -219,17 +249,33 @@ export class StoryService {
                     mood: sceneData.mood,
                     setting: sceneData.setting || seriesLocation?.setting,
                     seriesLocationId: seriesLocation?.id,
+                    episodeLocationId: episodeLocationId, // Link to local resource
                     evidenceRefs: this.serializeList(sceneData.evidenceRefs),
                     evidenceNote: sceneData.evidenceNote || null,
                     sceneReason: sceneData.sceneReason || null,
                 },
             });
 
-            // Lazy Clone: Copy Series Location image if available
+            // Note: We no longer need to clone SceneReferenceImage if we cloned the data into EpisodeLocation.
+            // However, older logic used SceneReferenceImage. If the frontend still relies on SceneReferenceImage for SCENES (not locations), keep it?
+            // The new architecture uses EpisodeLocation as the source of truth for the "Location" image.
+            // But the Scene might have a "Reference Image" that is specific to *that scene's composition*.
+            // Let's keep the explicit "Scene Reference Image" logic for now if it serves a "Composition Guide" purpose,
+            // but for "Setting/Background" it should rely on EpisodeLocation.
+            // ... Actually, the prompt: "Lazy Clone: Copy Series Location image if available" was for the SCENE.
+            // If we have EpisodeLocation, that now holds the image.
+            // Let's keep the explicit SceneReferenceImage creation ONLY if meaningful, but maybe we don't need it if EpisodeLocation covers it.
+            // For safety in transition, I will NOT remove the SceneReferenceImage code yet, but verify if it conflicts.
+            // Wait, I am replacing the block including the "Lazy Clone".
+            // Since I populated `imageUrl` in `EpisodeLocation`, the `Scene` can look it up via `episodeLocation`.
+            // But the UI might expect `scene.referenceImage`.
+            // Let's RE-ADD the SceneReferenceImage creation logic for backward compatibility/specific scene overrides,
+            // OR decide that Scene now purely relies on EpisodeLocation.
+            // Given the task "Promote Characters and Scenes to Series Level", we want unified resources.
+            // If I create EpisodeLocation with the image, I don't strictly *need* a separate SceneReferenceImage unless the scene overrides it.
+            // For safety, I'll allow the SceneReferenceImage to exist as a "Snapshot" of the location for this scene.
+
             if (seriesLocation && (seriesLocation.imageUrl || seriesLocation.imageData)) {
-                // Only clone if specifically requested or if it's a high-confidence match
-                // For now, consistent with logic: if matched, we clone.
-                logger.info(`[StoryService] Lazy cloning location image for "${scene.name}" from series.`);
                 await tx.sceneReferenceImage.create({
                     data: {
                         sceneId: scene.id,

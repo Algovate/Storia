@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Button, CompactSelect } from "@/components/ui";
 import {
     FileText, Pencil, Eye, Maximize2, Minimize2,
-    Sparkles, Wand2, Loader2, Import
+    Sparkles, Wand2, Loader2, Import, Users
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -38,8 +38,9 @@ interface StoryEditorToolbarProps {
     hasParsed: boolean;
     characterCount: number;
     sceneCount: number;
-    viewMode: "text" | "board" | "split" | "enhanced";
-    setViewMode: (mode: "text" | "board" | "split" | "enhanced") => void;
+    viewMode: "text" | "enhanced";
+    setViewMode: (mode: "text" | "enhanced") => void;
+    onOpenResourceLibrary?: () => void;
 }
 
 const DETAIL_LEVEL_OPTIONS = [
@@ -57,6 +58,7 @@ export function StoryEditorToolbar({
     sceneCount,
     viewMode,
     setViewMode,
+    onOpenResourceLibrary,
 }: StoryEditorToolbarProps) {
     const {
         isPreviewMode,
@@ -119,33 +121,9 @@ export function StoryEditorToolbar({
                                 ? "bg-background shadow-sm text-foreground"
                                 : "text-muted-foreground hover:text-foreground"
                         )}
-                        title="纯文本视图"
+                        title="专注写作模式"
                     >
-                        正文
-                    </button>
-                    <button
-                        onClick={() => setViewMode("split")}
-                        className={cn(
-                            "px-3 py-1.5 rounded-md text-xs font-medium transition-all",
-                            viewMode === "split"
-                                ? "bg-background shadow-sm text-foreground"
-                                : "text-muted-foreground hover:text-foreground"
-                        )}
-                        title="分屏对照视图"
-                    >
-                        分屏
-                    </button>
-                    <button
-                        onClick={() => setViewMode("board")}
-                        className={cn(
-                            "px-3 py-1.5 rounded-md text-xs font-medium transition-all",
-                            viewMode === "board"
-                                ? "bg-background shadow-sm text-foreground"
-                                : "text-muted-foreground hover:text-foreground"
-                        )}
-                        title="节拍板视图"
-                    >
-                        节拍
+                        专注
                     </button>
                     <button
                         onClick={() => setViewMode("enhanced")}
@@ -155,9 +133,9 @@ export function StoryEditorToolbar({
                                 ? "bg-background shadow-sm text-foreground"
                                 : "text-muted-foreground hover:text-foreground"
                         )}
-                        title="增强三栏视图"
+                        title="工作台模式 (大纲/正文/分镜)"
                     >
-                        增强
+                        工作台
                     </button>
                 </div>
 
@@ -247,6 +225,18 @@ export function StoryEditorToolbar({
                 </div>
 
                 <div className="h-4 w-[1px] bg-border/40 mx-1" />
+
+                {/* Resource Library Button */}
+                <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-7 text-xs mr-1"
+                    onClick={onOpenResourceLibrary}
+                    title="打开资源库 (角色与场景)"
+                >
+                    <Users className="h-3.5 w-3.5 mr-1.5" />
+                    资源库
+                </Button>
 
                 {/* Wizard Entry Button */}
                 <Link href={`/episodes/${episodeId}/wizard`}>

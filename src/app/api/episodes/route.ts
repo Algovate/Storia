@@ -105,6 +105,20 @@ export async function POST(request: NextRequest) {
             };
         }
 
+        // Verify valid user in DB to prevent foreign key constraint violation (stale session)
+        let validUserId: string | undefined = undefined;
+        if (user?.id) {
+            const dbUser = await prisma.user.findUnique({
+                where: { id: user.id },
+                select: { id: true }
+            });
+            if (dbUser) {
+                validUserId = dbUser.id;
+            } else {
+                console.warn(`[CreateEpisode] Stale session detected for user ID: ${user.id}. Proceeding as anonymous/unlinked.`);
+            }
+        }
+
         const episodeNumber = data.episodeNumber ?? 1;
         if (data.seriesId) {
             const existingEpisode = await prisma.episode.findFirst({
@@ -122,7 +136,7 @@ export async function POST(request: NextRequest) {
             data: {
                 name: data.name,
                 description: data.description,
-                userId: user?.id ?? undefined, // 关联当前用户
+                userId: validUserId, // Use verified user ID
                 seriesId: data.seriesId ?? undefined,
                 episodeNumber,
                 representationType: data.representationType,

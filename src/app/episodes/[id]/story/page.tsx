@@ -19,6 +19,8 @@ import { useScenes } from "@/hooks/useScenes";
 import { useEpisode } from "@/hooks/useEpisode";
 import { useParseResultSync } from "@/hooks/useParseResultSync";
 import { useCollapsibleSidebars } from "@/hooks/useCollapsibleSidebars";
+import { useLocations } from "@/hooks/useLocations";
+import { ResourceLibraryDialog } from "@/components/episode/resources/ResourceLibraryDialog";
 import type { ScriptDetailLevel, ScriptResult } from "@/types/script";
 
 interface StoryPageProps {
@@ -40,8 +42,6 @@ export default function StoryPage({ params }: StoryPageProps) {
     const {
         isLeftOpen: isCharacterSidebarOpen,
         setIsLeftOpen: setIsCharacterSidebarOpen,
-        isRightOpen: isSceneSidebarOpen,
-        setIsRightOpen: setIsSceneSidebarOpen,
     } = useCollapsibleSidebars({ episodeId: episodeId, defaultRightOpen: false });
 
     // New assets from parsing (for promotion to series)
@@ -65,6 +65,12 @@ export default function StoryPage({ params }: StoryPageProps) {
         onUpdate: refreshEpisode,
         setTaskLastUpdate,
     });
+
+    const locations = useLocations({
+        episodeId: episodeId,
+    });
+
+    const [isResourceLibraryOpen, setIsResourceLibraryOpen] = useState(false);
 
     const { setParseResult, hasParsed } = useParseResultSync({
         characters,
@@ -190,22 +196,6 @@ export default function StoryPage({ params }: StoryPageProps) {
             </EpisodeHeader>
 
             <main className="flex-1 flex overflow-hidden relative">
-                {isCharacterSidebarOpen ? (
-                    <CharacterSidebar
-                        characters={characters}
-                        hasParsed={hasParsed}
-                        onImageClick={setExpandedImage}
-                        ttsModel={episode?.ttsModel}
-                        onCollapse={() => setIsCharacterSidebarOpen(false)}
-                    />
-                ) : (
-                    <CollapsedSidebarToggle
-                        side="left"
-                        onClick={() => setIsCharacterSidebarOpen(true)}
-                        label="展开角色列表"
-                    />
-                )}
-
                 <StoryEditor
                     storyEditor={storyEditor}
                     hasParsed={hasParsed}
@@ -216,25 +206,21 @@ export default function StoryPage({ params }: StoryPageProps) {
                     episodeNumber={episode?.episodeNumber || null}
                     characterCount={characters.characters.length}
                     sceneCount={scenes.scenes.length}
-                    scenes={scenes.scenes}
-                    showScenePreview={!isSceneSidebarOpen}
+                    scenes={scenes}
+                    onOpenResourceLibrary={() => setIsResourceLibraryOpen(true)}
                 />
-
-                {isSceneSidebarOpen ? (
-                    <SceneSidebar
-                        scenes={scenes}
-                        hasParsed={hasParsed}
-                        onCollapse={() => setIsSceneSidebarOpen(false)}
-                        onImageClick={setExpandedSceneId}
-                    />
-                ) : (
-                    <CollapsedSidebarToggle
-                        side="right"
-                        onClick={() => setIsSceneSidebarOpen(true)}
-                        label="展开场景大纲"
-                    />
-                )}
             </main>
+
+            <ResourceLibraryDialog
+                isOpen={isResourceLibraryOpen}
+                onOpenChange={setIsResourceLibraryOpen}
+                episodeId={episodeId}
+                seriesId={episode?.seriesId || null}
+                locations={locations.locations}
+                characters={characters}
+                onAddLocation={locations.handleAddLocation}
+                onUpdateLocation={locations.handleUpdateLocation}
+            />
 
             <CharacterImageModal
                 characters={characters.characters}
