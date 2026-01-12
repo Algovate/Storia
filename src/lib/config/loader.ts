@@ -605,4 +605,37 @@ export function reloadConfig(): void {
     _audioConfig = null;
     _analysisConfig = null;
     _loggingConfig = null;
+    _modelsConfig = null;
+}
+
+// =============================================================================
+// Models Config Loading (New)
+// =============================================================================
+
+export interface ModelConfig {
+    name?: string;
+    provider: string;
+    model_id: string;
+    badge?: string;     // Added for UI
+    description?: string; // Added for UI
+    enabled?: boolean;  // Future proofing
+    [key: string]: any;
+}
+
+export interface ModelsConfig {
+    image_models: Record<string, ModelConfig>;
+    video_models: Record<string, ModelConfig>;
+    tts_models: Record<string, ModelConfig>;
+    text_models: Record<string, ModelConfig>;
+    image_edit_models?: Record<string, ModelConfig>;
+    aliases?: Record<string, string>;
+}
+
+let _modelsConfig: ModelsConfig | null = null;
+
+export function getModelsConfig(): ModelsConfig {
+    if (!_modelsConfig) {
+        _modelsConfig = loadYaml<ModelsConfig>("models.yaml");
+    }
+    return _modelsConfig;
 }

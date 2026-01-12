@@ -10,8 +10,10 @@
 image_models:
   # Doubao Seedream 4.5 - 火山引擎豆包即梦模型
   doubao:
+    name: "Doubao Seedream 4.5"
     provider: "volcengine"
     model_id: "doubao-seedream-4-5-251128"
+    description: "火山引擎豆包即梦模型，支持多种宽高比和参考图像，适合高质量的图像生成需求。"
     supports_aspect_ratio: true
     supports_resolution: true
     supports_reference_images: true
@@ -30,8 +32,12 @@ image_models:
     name: "Wan 2.6 Text to Image"
     provider: "alibaba"
     model_id: "wan2.6-t2i" # Validated model ID from documentation
+    description: "阿里云通义万相文本生成图像模型，支持多种宽高比和负面提示词，适合商业场景的图像生成。"
     features: ["aspect_ratio", "negative_prompt"]
+    supports_aspect_ratio: true
     supports_resolution: true
+    supports_reference_images: false
+    max_reference_images: 0
     default_aspect_ratio: "1024*1024"
     supported_aspect_ratios:
       - "1024*1024"
@@ -40,8 +46,10 @@ image_models:
 
   # Gemini 2.5 Flash Image - 高速图像生成模型
   gemini-2-5-flash-image:
+    name: "Gemini 2.5 Flash Image"
     provider: "google"
     model_id: "models/gemini-2.5-flash-image"
+    description: "Google Gemini 2.5 高速图像生成模型，支持参考图像和多宽高比，生成速度快，适合快速原型设计。"
     supports_aspect_ratio: true
     supports_resolution: true
     supports_reference_images: true
@@ -56,8 +64,10 @@ image_models:
 
   # Gemini 3 Pro Image - 专业图像模型
   gemini-3-pro-image-preview:
+    name: "Gemini 3 Pro Image"
     provider: "google"
     model_id: "models/gemini-3-pro-image-preview"
+    description: "Google Gemini 3 Pro 专业图像生成模型，提供最高质量的图像生成能力，支持参考图像和多宽高比。"
     supports_aspect_ratio: true
     supports_resolution: true
     supports_reference_images: true
@@ -71,8 +81,10 @@ image_models:
 image_edit_models:
   # SeedEdit 3.0 - 火山引擎图像编辑模型
   doubao-seededit-3-0-i2i:
+    name: "SeedEdit 3.0"
     provider: "volcengine"
     model_id: "doubao-seededit-3-0-i2i-250628"
+    description: "火山引擎图像编辑模型，支持人像编辑、背景更改、视角转换等多种编辑功能，适用于广告设计、电商等场景。"
     supports_prompt: true
     supports_source_image: true
     max_prompt_length: 500
@@ -109,8 +121,10 @@ image_edit_models:
 video_models:
   # Wan 2.6 I2V - 阿里云通义万相
   wan2.6-i2v:
+    name: "Wan 2.6 I2V"
     provider: "alibaba"
     model_id: "wan2.6-i2v"
+    description: "阿里云通义万相图像转视频模型，支持角色参考，固定5秒时长，适合短视频生成。"
     supports_start_frame: false
     supports_end_frame: false
     supports_character_ref: true
@@ -131,8 +145,10 @@ video_models:
 
   # Volcengine Seedance 1.5 Pro - 完整功能
   seedance-1-5-pro:
+    name: "Seedance 1.5 Pro"
     provider: "volcengine"
     model_id: "seedance-1-5-pro"
+    description: "火山引擎Seedance专业视频生成模型，支持起始帧和结束帧控制，4-12秒连续时长，支持音频生成和多宽高比。"
     supports_start_frame: true
     supports_end_frame: true
     supports_character_ref: false
@@ -151,8 +167,10 @@ video_models:
 
   # Volcengine Seedance 1.0 Pro
   seedance-1-0-pro:
+    name: "Seedance 1.0 Pro"
     provider: "volcengine"
     model_id: "seedance-1-0-pro"
+    description: "火山引擎Seedance 1.0专业版，支持起始帧和结束帧控制，4-10秒连续时长，支持多宽高比，适合中长度视频生成。"
     supports_start_frame: true
     supports_end_frame: true
     supports_character_ref: false
@@ -171,8 +189,10 @@ video_models:
 
   # Volcengine Seedance Pro Fast - 不支持结束帧
   seedance-pro-fast:
+    name: "Seedance Pro Fast"
     provider: "volcengine"
     model_id: "seedance-pro-fast"
+    description: "火山引擎Seedance快速版，支持起始帧控制，4-6秒连续时长，生成速度快，适合快速视频生成场景。"
     supports_start_frame: true
     supports_end_frame: false
     supports_character_ref: false
@@ -190,8 +210,10 @@ video_models:
 
   # OpenAI Sora 2 - 只支持离散时长
   sora-2:
+    name: "Sora 2"
     provider: "openai"
     model_id: "sora-2"
+    description: "OpenAI Sora 2视频生成模型，支持起始帧控制，提供4/8/12秒三种时长选择，最高1080p分辨率。"
     supports_start_frame: true
     supports_end_frame: false
     supports_character_ref: false
@@ -216,8 +238,10 @@ video_models:
 
   # GPTProto Sora 2 - 同 sora-2 能力 (Updated for Reverse capability)
   gptproto-sora-2:
+    name: "GPTProto Sora 2"
     provider: "gptproto"
     model_id: "sora-2"
+    description: "GPTProto Sora 2视频生成模型，支持起始帧控制，提供4/8/12/15秒时长选择，最高1080p分辨率。"
     supports_start_frame: true
     supports_end_frame: false
     supports_character_ref: false
@@ -242,8 +266,10 @@ video_models:
 
   # GPTProto Sora 2 Pro - 高质量版本
   gptproto-sora-2-pro:
+    name: "GPTProto Sora 2 Pro"
     provider: "gptproto"
     model_id: "sora-2-pro"
+    description: "GPTProto Sora 2专业版，支持起始帧控制，提供4-25秒多种时长选择，最高质量视频生成，适合专业视频制作。"
     supports_start_frame: true
     supports_end_frame: false
     supports_character_ref: false
@@ -270,8 +296,10 @@ video_models:
 
   # GPTProto Sora 2 Reverse - 长视频格式
   gptproto-sora-2-reverse:
+    name: "GPTProto Sora 2 Reverse"
     provider: "gptproto"
     model_id: "sora-2-reverse"
+    description: "GPTProto Sora 2长视频格式，支持起始帧和角色参考，10-15秒时长，适合长视频内容生成。"
     supports_start_frame: true
     supports_end_frame: false
     supports_character_ref: true
@@ -293,8 +321,10 @@ video_models:
 
   # GPTProto Sora 2 Pro Reverse - 最长 25 秒
   gptproto-sora-2-pro-reverse:
+    name: "GPTProto Sora 2 Pro Reverse"
     provider: "gptproto"
     model_id: "sora-2-pro-reverse"
+    description: "GPTProto Sora 2专业长视频版，支持起始帧和角色参考，最长25秒，最高1080p分辨率，适合专业长视频制作。"
     supports_start_frame: true
     supports_end_frame: false
     supports_character_ref: true
@@ -318,8 +348,10 @@ video_models:
 
   # Local FFmpeg (fallback)
   local-ffmpeg:
+    name: "Local FFmpeg"
     provider: "local"
     model_id: "ffmpeg"
+    description: "本地FFmpeg视频处理工具，支持1-60秒时长，支持多种分辨率和宽高比，适合视频编辑和处理。"
     supports_start_frame: true
     supports_end_frame: false
     supports_character_ref: false
@@ -343,7 +375,10 @@ video_models:
 tts_models:
   # Volcengine Doubao TTS
   doubao-tts:
+    name: "Doubao TTS"
     provider: "volcengine"
+    model_id: "doubao-tts"
+    description: "火山引擎豆包语音合成模型，支持中英文，提供300种音色，支持流式输出，适合多场景语音合成。"
     max_text_length: 5000  # 单次最大字符数
     supported_languages:
       - "zh-CN"  # 中文
@@ -360,8 +395,10 @@ tts_models:
 
   # Gemini 2.5 Flash TTS
   gemini-2-5-flash-tts:
+    name: "Gemini 2.5 Flash TTS"
     provider: "google"
     model_id: "models/gemini-2.5-flash-preview-tts"
+    description: "Google Gemini 2.5快速语音合成模型，支持中英日韩法西等多种语言，支持流式输出，适合多语言场景。"
     max_text_length: 5000
     supported_languages:
       - "zh-CN"
@@ -380,8 +417,10 @@ tts_models:
 
   # Qwen3 TTS Flash - 阿里云通义千问语音合成
   qwen3-tts-flash:
+    name: "Qwen3 TTS Flash"
     provider: "alibaba"
     model_id: "qwen3-tts-flash"
+    description: "阿里云通义千问快速语音合成模型，支持多种中文方言和国际化语言，支持音色克隆和情感控制，首包延迟低至97ms。"
     max_text_length: 2000  # 建议单次最大字符数
     supported_languages:
       - "zh-CN"      # 普通话
@@ -421,8 +460,10 @@ text_models:
 
   # Doubao 1.8 - 火山引擎最新版大模型
   doubao-1-8:
+    name: "Doubao 1.8"
     provider: "volcengine"
     model_id: "doubao-seed-1-8-251228"
+    description: "火山引擎豆包1.8大语言模型，128K上下文窗口，支持函数调用、JSON模式和思维链推理，适合复杂任务处理。"
     context_window: 128000
     max_output_tokens: 4096
     supports_vision: false
@@ -435,8 +476,10 @@ text_models:
 
   # Gemini 3 Flash - Fast preview model
   gemini-3-flash:
+    name: "Gemini 3 Flash"
     provider: "google"
     model_id: "models/gemini-3-flash-preview"
+    description: "Google Gemini 3快速预览模型，1M tokens超长上下文，支持多模态视觉输入，推理速度快，适合实时对话和快速问答。"
     context_window: 1000000  # 1M tokens
     max_output_tokens: 8192
     supports_vision: true
@@ -448,8 +491,10 @@ text_models:
 
   # Gemini 3 Pro - High quality preview model
   gemini-3-pro:
+    name: "Gemini 3 Pro"
     provider: "google"
     model_id: "models/gemini-3-pro-preview"
+    description: "Google Gemini 3专业预览模型，2M tokens超长上下文，支持多模态视觉输入，提供最高质量的推理能力，适合复杂任务和深度分析。"
     context_window: 2000000  # 2M tokens
     max_output_tokens: 8192
     supports_vision: true
@@ -461,8 +506,10 @@ text_models:
 
   # Qwen Flash - 阿里云通义千问快速模型
   qwen-flash:
+    name: "Qwen Flash"
     provider: "alibaba"
     model_id: "qwen-flash"
+    description: "阿里云通义千问快速模型，1M tokens超长上下文，支持函数调用和结构化输出，推理速度快，适合实时对话和内容生成。"
     context_window: 1000000  # 1M tokens 超长上下文
     max_output_tokens: 8192
     supports_vision: false
@@ -490,8 +537,10 @@ text_models:
 
   # Qwen Plus - 阿里云通义千问增强模型
   qwen-plus:
+    name: "Qwen Plus"
     provider: "alibaba"
     model_id: "qwen-plus"
+    description: "阿里云通义千问增强模型，1M tokens超长上下文，平衡性能与准确性，适合复杂推理、长文档分析和专业写作。"
     context_window: 1000000  # 1M tokens 超长上下文
     max_output_tokens: 8192
     supports_vision: false
@@ -521,8 +570,10 @@ text_models:
 
   # Qwen3 Max - 阿里云通义千问3旗舰模型
   qwen3-max:
+    name: "Qwen3 Max"
     provider: "alibaba"
     model_id: "qwen-max"
+    description: "阿里云通义千问3旗舰模型，MoE架构超过1万亿参数，支持65K tokens超大输出，提供顶级推理能力，适合深度推理和长篇创作。"
     context_window: 262144  # 262K tokens
     max_output_tokens: 65536  # 65K tokens 超大输出
     supports_vision: false
