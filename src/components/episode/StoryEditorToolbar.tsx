@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Button, CompactSelect } from "@/components/ui";
 import {
     FileText, Pencil, Eye, Maximize2, Minimize2,
-    Sparkles, Wand2, Loader2, Import, Users
+    Sparkles, Wand2, Loader2, Import, Users, Library
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -142,7 +142,7 @@ export function StoryEditorToolbar({
                 {/* Status Indicator - Icon only with tooltip */}
                 {(isSaving || showSavedHint || isDirty) && (
                     <div
-                        className="flex items-center"
+                        className="flex items-center ml-2"
                         title={isSaving ? "保存中..." : showSavedHint ? "已保存" : "有未保存的更改"}
                     >
                         {isSaving ? (
@@ -225,18 +225,6 @@ export function StoryEditorToolbar({
                 </div>
 
                 <div className="h-4 w-[1px] bg-border/40 mx-1" />
-
-                {/* Resource Library Button */}
-                <Button
-                    variant="outline"
-                    size="sm"
-                    className="h-7 text-xs mr-1"
-                    onClick={onOpenResourceLibrary}
-                    title="打开资源库 (角色与场景)"
-                >
-                    <Users className="h-3.5 w-3.5 mr-1.5" />
-                    资源库
-                </Button>
 
                 {/* Wizard Entry Button */}
                 <Link href={`/episodes/${episodeId}/wizard`}>

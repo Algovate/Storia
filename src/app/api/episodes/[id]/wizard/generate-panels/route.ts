@@ -32,10 +32,36 @@ export async function POST(
             return successResponse({ error: "Episode not found" }, 404);
         }
 
+        // Process scenes to ensure they have panels
+        // If a scene has no panels, generate them using AI
+        const processedScenes = await Promise.all(
+            (scenes as AnalyzedScene[]).map(async (scene) => {
+                if (scene.panels && Array.isArray(scene.panels) && scene.panels.length > 0) {
+                    return scene;
+                }
+
+                try {
+                    // Generate panels for this scene
+                    const panels = await import("@/lib/ai/story/panelGeneration").then(m =>
+                        m.generatePanelsForScene(scene, {
+                            characters: characters as AnalyzedCharacter[],
+                            scriptBeats: beats,
+                            // Optional: Pass target duration or style preference if available in request
+                            // For now using defaults
+                        })
+                    );
+                    return { ...scene, panels };
+                } catch (error) {
+                    console.error(`Failed to generate panels for scene "${scene.name}":`, error);
+                    return scene; // Return original with empty panels
+                }
+            })
+        );
+
         // Convert wizard data to StoryService format using utility
         const parsedData = convertWizardData(
             characters as AnalyzedCharacter[],
-            scenes as AnalyzedScene[]
+            processedScenes
         );
 
         // Build script result from beats if available

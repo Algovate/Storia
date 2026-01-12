@@ -14,7 +14,8 @@ import {
 } from "@/components/episode";
 import { PlanDrawer } from "@/components/episode/PlanDrawer";
 import { TaskQueueMiniBar } from "@/components/episode/TaskQueueMiniBar";
-import { ChevronLeft, Loader2, LayoutGrid } from "lucide-react";
+import { ChevronLeft, Loader2, LayoutGrid, Library } from "lucide-react";
+import { ResourceLibraryDialog } from "@/components/episode/resources/ResourceLibraryDialog";
 
 import type { Episode, Panel } from "@/types/episode";
 import { useSocket } from "@/hooks/useSocket";
@@ -30,6 +31,8 @@ import { useActionExpansion } from "@/hooks/panels/useActionExpansion";
 import { useVideoConfig } from "@/hooks/panels/useVideoConfig";
 import { PanelPreviewCard } from "@/components/episode/panels";
 import { calculatePanelStatistics } from "@/lib/panels/utils";
+import { useLocations } from "@/hooks/useLocations";
+import { useCharacters } from "@/hooks/useCharacters";
 
 
 interface PanelsPageProps {
@@ -49,6 +52,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
     const [taskLastUpdate, setTaskLastUpdate] = useState<number>(0);
     const [isDetailPanelOpen, setIsDetailPanelOpen] = useState(true);
     const [isPlanDrawerOpen, setIsPlanDrawerOpen] = useState(false);
+    const [isResourceLibraryOpen, setIsResourceLibraryOpen] = useState(false);
 
     // Refs
     const toast = useToast();
@@ -58,6 +62,28 @@ export default function PanelsPage({ params }: PanelsPageProps) {
 
     // Derived state needed by hooks
     const selectedPanel = panels[selectedPanelIndex];
+
+    const refreshEpisodeData = useCallback(() => {
+        if (!episodeId) return;
+        fetch(`/api/episodes/${episodeId}`)
+            .then(res => res.json())
+            .then(data => {
+                setEpisode(data);
+                if (data.panels) setPanels(data.panels);
+            })
+            .catch(console.error);
+    }, [episodeId]);
+
+    const locations = useLocations({
+        episodeId: episodeId,
+    });
+
+    const characters = useCharacters({
+        episodeId: episodeId,
+        initialCharacters: episode?.characters || [],
+        onUpdate: refreshEpisodeData,
+        setTaskLastUpdate,
+    });
 
     // Hooks
     const {
@@ -604,7 +630,17 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                         }}
                     />
                 }
-            />
+            >
+                <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => setIsResourceLibraryOpen(true)}
+                    className="mr-2"
+                >
+                    <Library className="mr-1.5 h-4 w-4" />
+                    资源库
+                </Button>
+            </EpisodeHeader>
 
             <div className="flex flex-1 overflow-hidden min-h-0">
                 <main className="flex-1 flex flex-col h-full min-h-0 overflow-hidden">
@@ -871,6 +907,19 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                         episodeId={episodeId}
                         audioDirectorPlan={episode?.audioDirectorPlan}
                     />
+                    {/* Resource Library Dialog */}
+                    <ResourceLibraryDialog
+                        isOpen={isResourceLibraryOpen}
+                        onOpenChange={setIsResourceLibraryOpen}
+                        episodeId={episodeId}
+                        seriesId={episode?.seriesId || null}
+                        locations={locations.locations}
+                        characters={characters}
+                        onAddLocation={locations.handleAddLocation}
+                        onUpdateLocation={locations.handleUpdateLocation}
+                    />
+
+                    {/* Plan Drawer */}
                     <PlanDrawer
                         isOpen={isPlanDrawerOpen}
                         onClose={() => setIsPlanDrawerOpen(false)}
