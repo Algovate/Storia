@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { LayoutDashboard, ListCheck, Settings, ShieldAlert, Database } from "lucide-react";
+import { LayoutDashboard, ListCheck, Settings, ShieldAlert, Database, Play } from "lucide-react";
 
 export default function AdminLayout({
     children,
@@ -43,6 +43,13 @@ export default function AdminLayout({
                     >
                         <Database className="h-4 w-4" />
                         Model Management
+                    </Link>
+                    <Link
+                        href="/admin/playground"
+                        className="flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-md hover:bg-muted transition-colors text-foreground/80 hover:text-foreground"
+                    >
+                        <Play className="h-4 w-4" />
+                        Model Playground
                     </Link>
                     <Link
                         href="/admin/audit"

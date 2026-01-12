@@ -1,0 +1,168 @@
+import { NextResponse } from "next/server";
+import type { NextRequest } from "next/server";
+import { UnifiedAIClient } from "@/lib/ai/unifiedClient";
+import { getTTSAdapter } from "@/lib/ttsAdapters";
+import { z } from "zod";
+
+const unifiedAI = new UnifiedAIClient();
+
+const testSchema = z.object({
+    modelId: z.string(),
+    modelType: z.enum(["image", "text", "tts"]),
+    prompt: z.string().optional(),
+    text: z.string().optional(),
+    aspectRatio: z.string().optional(),
+    temperature: z.number().optional(),
+    maxTokens: z.number().optional(),
+    voiceId: z.string().optional(),
+});
+
+export async function POST(request: NextRequest): Promise<NextResponse> {
+        try {
+            const body = (await request.json()) as Record<string, unknown>;
+            const params = testSchema.parse(body);
+
+            const { modelId, modelType } = params;
+
+            switch (modelType) {
+            case "image": {
+                    if (!params.prompt) {
+                        return NextResponse.json(
+                            { error: "Prompt is required for image generation" },
+                            { status: 400 }
+                        );
+                    }
+
+                try {
+                    const result = await unifiedAI.models.generateImage({
+                        prompt: params.prompt,
+                        aspectRatio: params.aspectRatio || "1:1",
+                        modelOverride: modelId,
+                    });
+
+                    return NextResponse.json({
+                        success: true,
+                        type: "image",
+                        data: {
+                            imageData: result.imageData,
+                            mimeType: result.mimeType,
+                        },
+                    });
+                } catch (error: unknown) {
+                    const errorMessage = error instanceof Error ? error.message : "Image generation failed";
+                    return NextResponse.json(
+                        { error: errorMessage },
+                        { status: 500 }
+                    );
+                }
+            }
+
+            case "text": {
+                if (!params.prompt && !params.text) {
+                    return NextResponse.json(
+                        { error: "Prompt or text is required for text generation" },
+                        { status: 400 }
+                    );
+                }
+
+                try {
+                    const result = await unifiedAI.models.generateContent({
+                        model: modelId,
+                        contents: [{ role: "user", parts: [{ text: params.prompt || params.text || "" }] }],
+                        config: {
+                            temperature: params.temperature ?? 0.7,
+                            maxOutputTokens: params.maxTokens ?? 1024,
+                        },
+                    });
+
+                    const text = result.text || "No response";
+
+                    return NextResponse.json({
+                        success: true,
+                        type: "text",
+                        data: {
+                            text,
+                        },
+                    });
+                } catch (error: unknown) {
+                    const errorMessage = error instanceof Error ? error.message : "Text generation failed";
+                    return NextResponse.json(
+                        { error: errorMessage },
+                        { status: 500 }
+                    );
+                }
+            }
+
+            case "tts": {
+                if (!params.text) {
+                    return NextResponse.json(
+                        { error: "Text is required for TTS" },
+                        { status: 400 }
+                    );
+                }
+
+                if (!params.voiceId) {
+                    return NextResponse.json(
+                        { error: "Voice ID is required for TTS" },
+                        { status: 400 }
+                    );
+                }
+
+                try {
+                    // Determine TTS engine from model ID
+                    let ttsEngine: "volcengine" | "gemini" | "alibaba" = "volcengine";
+                    if (modelId.includes("gemini")) {
+                        ttsEngine = "gemini";
+                    } else if (modelId.includes("qwen") || modelId.includes("wan")) {
+                        ttsEngine = "alibaba";
+                    }
+
+                    const adapter = getTTSAdapter(ttsEngine);
+                    const result = await adapter.generateSpeech({
+                        text: params.text,
+                        voiceId: params.voiceId,
+                    });
+
+                    // Convert Buffer to base64 string
+                    const audioDataBase64 = result.audioData.toString("base64");
+                    const mimeType = result.format === "mp3" ? "audio/mpeg" : result.format === "wav" ? "audio/wav" : "audio/pcm";
+
+                    return NextResponse.json({
+                        success: true,
+                        type: "tts",
+                        data: {
+                            audioData: audioDataBase64,
+                            mimeType,
+                        },
+                    });
+                } catch (error: unknown) {
+                    const errorMessage = error instanceof Error ? error.message : "TTS generation failed";
+                    return NextResponse.json(
+                        { error: errorMessage },
+                        { status: 500 }
+                    );
+                }
+            }
+
+            default:
+                return NextResponse.json(
+                    { error: `Unsupported model type: ${modelType}` },
+                    { status: 400 }
+                );
+        }
+    } catch (error: unknown) {
+        if (error instanceof z.ZodError) {
+            return NextResponse.json(
+                { error: "Invalid request", details: error.errors },
+                { status: 400 }
+            );
+        }
+
+        console.error("[Playground] Test error:", error);
+        const errorMessage = error instanceof Error ? error.message : "Internal server error";
+        return NextResponse.json(
+            { error: errorMessage },
+            { status: 500 }
+        );
+    }
+}

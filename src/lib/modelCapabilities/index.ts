@@ -40,8 +40,10 @@ export {
 export {
     getImageModelCapabilities,
     getVideoModelCapabilities,
+    getImageEditModelCapabilities,
     isKnownImageModel,
     isKnownVideoModel,
+    isKnownImageEditModel,
     getRegisteredImageModels,
     getRegisteredVideoModels,
     clearCapabilitiesCache,

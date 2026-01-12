@@ -6,12 +6,15 @@
 import type { TTSAdapter, TTSEngine, TTSVoice } from "./types";
 import { VolcengineAdapter, isVolcengineConfigured } from "./volcengineAdapter";
 import { GeminiAdapter, isGeminiConfigured } from "./geminiAdapter";
+import { AlibabaAdapter, isAlibabaConfigured } from "./alibabaAdapter";
 import { VOLCENGINE_VOICES, DEFAULT_VOLCENGINE_VOICE } from "./volcengineVoices";
 import { VOICES as GEMINI_VOICES, DEFAULT_VOICE as DEFAULT_GEMINI_VOICE } from "../voice/constants";
+import { ALIBABA_VOICES, DEFAULT_ALIBABA_VOICE } from "./alibabaVoices";
 
 // Adapter instances (cached)
 let volcengineAdapter: VolcengineAdapter | null = null;
 let geminiAdapter: GeminiAdapter | null = null;
+let alibabaAdapter: AlibabaAdapter | null = null;
 
 /**
  * Get TTS adapter by engine type
@@ -29,6 +32,11 @@ export function getTTSAdapter(engine: TTSEngine = "volcengine"): TTSAdapter {
                 geminiAdapter = new GeminiAdapter();
             }
             return geminiAdapter;
+        case "alibaba":
+            if (!alibabaAdapter) {
+                alibabaAdapter = new AlibabaAdapter();
+            }
+            return alibabaAdapter;
         default:
             // Default to Volcengine
             if (!volcengineAdapter) {
@@ -53,6 +61,8 @@ export function getVoicesForEngine(engine: TTSEngine): TTSVoice[] {
                 language: "en-US",
                 engine: "gemini" as const,
             }));
+        case "alibaba":
+            return ALIBABA_VOICES;
         default:
             return VOLCENGINE_VOICES;
     }
@@ -67,6 +77,8 @@ export function getDefaultVoiceForEngine(engine: TTSEngine): string {
             return DEFAULT_VOLCENGINE_VOICE;
         case "gemini":
             return DEFAULT_GEMINI_VOICE;
+        case "alibaba":
+            return DEFAULT_ALIBABA_VOICE;
         default:
             return DEFAULT_VOLCENGINE_VOICE;
     }
@@ -81,6 +93,8 @@ export function isTTSEngineConfigured(engine: TTSEngine): boolean {
             return isVolcengineConfigured();
         case "gemini":
             return isGeminiConfigured();
+        case "alibaba":
+            return isAlibabaConfigured();
         default:
             return false;
     }
@@ -93,6 +107,7 @@ export function getAvailableTTSEngines(): { engine: TTSEngine; configured: boole
     return [
         { engine: "volcengine", configured: isVolcengineConfigured() },
         { engine: "gemini", configured: isGeminiConfigured() },
+        { engine: "alibaba", configured: isAlibabaConfigured() },
     ];
 }
 
@@ -117,3 +132,4 @@ export * from "./types";
 export { VOLCENGINE_VOICES, DEFAULT_VOLCENGINE_VOICE } from "./volcengineVoices";
 export { VolcengineAdapter, isVolcengineConfigured } from "./volcengineAdapter";
 export { GeminiAdapter, isGeminiConfigured } from "./geminiAdapter";
+export { AlibabaAdapter, isAlibabaConfigured } from "./alibabaAdapter";

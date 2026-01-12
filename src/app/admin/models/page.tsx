@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/Button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/Tabs";
 import { Switch } from "@/components/ui/switch";
-import { Loader2, RefreshCw, CheckCircle, XCircle } from "lucide-react";
+import { Loader2, RefreshCw, ChevronDown, ChevronUp } from "lucide-react";
 
 interface ModelDefinition {
     id: string;
@@ -17,6 +17,7 @@ interface ModelDefinition {
     badge?: string;
     enabled: boolean;
     capabilities?: string[];
+    detailedCapabilities?: Record<string, unknown>;
 }
 
 export default function ModelsAdminPage() {
@@ -27,8 +28,8 @@ export default function ModelsAdminPage() {
     const fetchModels = async () => {
         setIsLoading(true);
         try {
-            // Fetch all models including disabled ones
-            const res = await fetch("/api/models?admin=true");
+            // Fetch all models including disabled ones with detailed capabilities
+            const res = await fetch("/api/models?admin=true&capabilities=true");
             const data = await res.json();
             setModels(data.models);
         } catch (error) {
@@ -71,6 +72,73 @@ export default function ModelsAdminPage() {
         }
     };
 
+    const [expandedModels, setExpandedModels] = useState<Set<string>>(new Set());
+
+    const toggleExpand = (modelId: string) => {
+        setExpandedModels(prev => {
+            const next = new Set(prev);
+            if (next.has(modelId)) {
+                next.delete(modelId);
+            } else {
+                next.add(modelId);
+            }
+            return next;
+        });
+    };
+
+    const renderCapabilityValue = (value: unknown): string => {
+        if (value === null || value === undefined) return "N/A";
+        if (typeof value === "boolean") return value ? "✓" : "✗";
+        if (Array.isArray(value)) return value.join(", ") || "None";
+        if (typeof value === "object") {
+            const obj = value as Record<string, unknown>;
+            if (obj.min !== undefined && obj.max !== undefined) {
+                return `${obj.min} - ${obj.max}`;
+            }
+            return JSON.stringify(value);
+        }
+        return String(value);
+    };
+
+    const renderCapabilities = (model: ModelDefinition) => {
+        if (!model.detailedCapabilities) return null;
+
+        const capabilities = model.detailedCapabilities;
+        const isExpanded = expandedModels.has(model.id);
+
+        return (
+            <div className="mt-2 border-t pt-2">
+                <Button
+                    variant="ghost"
+                    size="sm"
+                    className="w-full justify-between h-7 text-xs"
+                    onClick={() => toggleExpand(model.id)}
+                >
+                    <span>能力详情</span>
+                    {isExpanded ? (
+                        <ChevronUp className="h-3 w-3" />
+                    ) : (
+                        <ChevronDown className="h-3 w-3" />
+                    )}
+                </Button>
+                {isExpanded && (
+                    <div className="mt-2 space-y-1.5 text-xs">
+                        {Object.entries(capabilities).map(([key, value]) => (
+                            <div key={key} className="flex justify-between items-start gap-2">
+                                <span className="text-muted-foreground font-medium capitalize">
+                                    {key.replace(/([A-Z])/g, " $1").trim()}:
+                                </span>
+                                <span className="text-right font-mono text-[10px] break-words max-w-[60%]">
+                                    {renderCapabilityValue(value)}
+                                </span>
+                            </div>
+                        ))}
+                    </div>
+                )}
+            </div>
+        );
+    };
+
     const renderModelList = (type: string) => {
         const filtered = models.filter(m => m.type === type);
         if (filtered.length === 0) return <div className="text-muted-foreground p-4">No models found.</div>;
@@ -102,6 +170,7 @@ export default function ModelsAdminPage() {
                                         <Badge key={cap} variant="secondary" className="text-[10px] h-5">{cap}</Badge>
                                     ))}
                                 </div>
+                                {renderCapabilities(model)}
                                 <div className="pt-2 flex justify-end">
                                     <Button
                                         variant="ghost"
