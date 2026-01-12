@@ -6,6 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/Tabs";
 import { Input } from "@/components/ui/Input";
 import { Textarea } from "@/components/ui/Textarea";
+import { Slider } from "@/components/ui/slider";
 import { Loader2, Play, Download, AlertCircle } from "lucide-react";
 
 interface ModelDefinition {
@@ -15,6 +16,7 @@ interface ModelDefinition {
     type: "image" | "video" | "tts" | "text" | "image_edit";
     description?: string;
     enabled: boolean;
+    detailedCapabilities?: Record<string, any>;
 }
 
 export default function ModelPlaygroundPage() {
@@ -23,18 +25,18 @@ export default function ModelPlaygroundPage() {
     const [selectedModel, setSelectedModel] = useState<ModelDefinition | null>(null);
     const [isGenerating, setIsGenerating] = useState(false);
     const [error, setError] = useState<string | null>(null);
-    
+
     // Image generation state
     const [imagePrompt, setImagePrompt] = useState("A beautiful landscape with mountains and a lake at sunset");
     const [aspectRatio, setAspectRatio] = useState("1:1");
     const [imageResult, setImageResult] = useState<{ imageData: string; mimeType: string } | null>(null);
-    
+
     // Text generation state
     const [textPrompt, setTextPrompt] = useState("Write a short story about a robot learning to paint.");
     const [temperature, setTemperature] = useState(0.7);
     const [maxTokens, setMaxTokens] = useState(1024);
     const [textResult, setTextResult] = useState<string | null>(null);
-    
+
     // TTS state
     const [ttsText, setTtsText] = useState("你好，这是一个语音合成测试。");
     const [voiceId, setVoiceId] = useState("vc_cancan");
@@ -43,7 +45,8 @@ export default function ModelPlaygroundPage() {
     const fetchModels = async () => {
         setIsLoading(true);
         try {
-            const res = await fetch("/api/models?admin=true");
+            // Fetch models with capabilities
+            const res = await fetch("/api/models?admin=true&capabilities=true");
             const data = await res.json();
             setModels(data.models.filter((m: ModelDefinition) => m.enabled));
         } catch (error) {
@@ -56,6 +59,25 @@ export default function ModelPlaygroundPage() {
     useEffect(() => {
         fetchModels();
     }, []);
+
+    // Effect to update defaults when model changes
+    useEffect(() => {
+        if (selectedModel?.type === "text" && selectedModel.detailedCapabilities) {
+            const caps = selectedModel.detailedCapabilities;
+
+            // Set Temperature
+            if (typeof caps.defaultTemperature === 'number') {
+                setTemperature(caps.defaultTemperature);
+            }
+
+            // Set Max Tokens
+            if (typeof caps.maxOutputTokens === 'number') {
+                // If the model supports very large context, default to something reasonable but high
+                // e.g. if max is 8192, default to 8192. 
+                setMaxTokens(Math.min(caps.maxOutputTokens, 8192));
+            }
+        }
+    }, [selectedModel]);
 
     const handleTest = async () => {
         if (!selectedModel) {
@@ -315,27 +337,55 @@ export default function ModelPlaygroundPage() {
                                 />
                             </div>
 
-                            <div className="grid grid-cols-2 gap-4">
-                                <div className="space-y-2">
-                                    <label className="text-sm font-medium">Temperature</label>
-                                    <Input
-                                        type="number"
-                                        min="0"
-                                        max="2"
-                                        step="0.1"
-                                        value={temperature}
-                                        onChange={(e) => setTemperature(parseFloat(e.target.value))}
-                                    />
+                            <div className="grid grid-cols-2 gap-8">
+                                {/* Temperature */}
+                                <div className="space-y-4">
+                                    <div className="flex justify-between items-center">
+                                        <label className="text-sm font-medium">Temperature</label>
+                                        <span className="text-xs text-muted-foreground w-12 text-right">{temperature}</span>
+                                    </div>
+                                    <div className="flex items-center gap-4">
+                                        <Slider
+                                            defaultValue={[temperature]}
+                                            max={2}
+                                            step={0.1}
+                                            value={[temperature]}
+                                            onValueChange={(val) => setTemperature(val[0])}
+                                            className="flex-1"
+                                        />
+                                    </div>
+                                    <p className="text-xs text-muted-foreground">
+                                        Higher values make output more random, lower values more deterministic.
+                                    </p>
                                 </div>
-                                <div className="space-y-2">
-                                    <label className="text-sm font-medium">Max Tokens</label>
-                                    <Input
-                                        type="number"
-                                        min="1"
-                                        max="8192"
-                                        value={maxTokens}
-                                        onChange={(e) => setMaxTokens(parseInt(e.target.value))}
-                                    />
+
+                                {/* Max Tokens */}
+                                <div className="space-y-4">
+                                    <div className="flex justify-between items-center">
+                                        <label className="text-sm font-medium">Max Tokens</label>
+                                        <div className="flex items-center gap-2">
+                                            <Input
+                                                type="number"
+                                                className="h-6 w-20 text-xs text-right"
+                                                value={maxTokens}
+                                                onChange={(e) => setMaxTokens(parseInt(e.target.value) || 0)}
+                                            />
+                                        </div>
+                                    </div>
+                                    <div className="flex items-center gap-4">
+                                        <Slider
+                                            defaultValue={[maxTokens]}
+                                            max={selectedModel?.detailedCapabilities?.maxOutputTokens || 8192}
+                                            step={1}
+                                            min={1}
+                                            value={[maxTokens]}
+                                            onValueChange={(val) => setMaxTokens(val[0])}
+                                            className="flex-1"
+                                        />
+                                    </div>
+                                    <p className="text-xs text-muted-foreground">
+                                        Max output limit. Model max: {selectedModel?.detailedCapabilities?.maxOutputTokens || 8192}
+                                    </p>
                                 </div>
                             </div>
 

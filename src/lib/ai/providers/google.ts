@@ -10,7 +10,59 @@ export class GoogleProvider implements AIProvider {
     async generateContent(params: GenerateContentParams): Promise<UnifiedResponse> {
         try {
             const response = await genAI.models.generateContent(params);
-            return response as unknown as UnifiedResponse;
+
+            // Extract text safely
+            let text = "";
+            // The NEW Google GenAI SDK (0.0.1+) response has a .text() method
+            // heavily relying on correct typing here, but runtime check is safer
+            if (response && typeof (response as any).text === 'function') {
+                try {
+                    text = (response as any).text();
+                } catch (e) {
+                    // Fallback or ignore if text() throws (e.g. safety blocks)
+                    console.warn("[GoogleProvider] response.text() failed", e);
+                }
+            } else if (response?.candidates?.[0]?.content?.parts?.[0]?.text) {
+                // Fallback for raw objects or older SDK interactions
+                text = response.candidates[0].content.parts[0].text;
+            }
+
+            // If text is still empty, check for other reasons
+            if (!text) {
+                // 1. Check if prompt was blocked
+                if (response.promptFeedback?.blockReason) {
+                    text = `[Prompt Blocked: ${response.promptFeedback.blockReason}]`;
+                }
+                // 2. Check candidates
+                else if (response?.candidates?.[0]) {
+                    const candidate = response.candidates[0];
+                    text = `[No text generated. FinishReason: ${candidate.finishReason}]`;
+
+                    if (candidate.finishReason === "MAX_TOKENS") {
+                        text += " (Try increasing Max Tokens)";
+                    }
+
+                    if (candidate.safetyRatings) {
+                        const safetyInfo = candidate.safetyRatings
+                            .filter((r: any) => r.probability !== "NEGLIGIBLE")
+                            .map((r: any) => `${r.category}: ${r.probability}`)
+                            .join(", ");
+                        if (safetyInfo) text += ` | Safety: ${safetyInfo}`;
+                    }
+                }
+                // 3. No candidates
+                else {
+                    text = "[No response candidates returned]";
+                }
+            }
+
+
+            return {
+                text,
+                candidates: response.candidates,
+                usageMetadata: response.usageMetadata,
+                promptFeedback: response.promptFeedback
+            } as UnifiedResponse;
         } catch (error) {
             console.error("[GoogleProvider] API Error:", error);
             throw error;
