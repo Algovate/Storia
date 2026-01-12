@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import prisma from "@/lib/db";
 import { handleApiError, successResponse } from "@/lib/apiUtils";
 import { createSeriesSchema } from "@/lib/schemas/seriesSchemas";
+import { getCurrentUser } from "@/lib/authUtils";
 
 function toJsonString(value: unknown) {
     if (value === undefined) return undefined;
@@ -14,10 +15,18 @@ function toJsonString(value: unknown) {
     }
 }
 
-// GET /api/series - List all series with basic counts
+// GET /api/series - List all series with basic counts (filtered by user)
 export async function GET() {
     try {
+        const user = await getCurrentUser();
+
+        // 构建查询条件：已登录用户只看自己的，未登录或管理员看全部
+        const whereClause = user && user.role !== "admin"
+            ? { userId: user.id }
+            : {};
+
         const series = await prisma.series.findMany({
+            where: whereClause,
             orderBy: { updatedAt: "desc" },
             include: {
                 _count: {
@@ -34,6 +43,8 @@ export async function GET() {
 // POST /api/series - Create a new series
 export async function POST(request: NextRequest) {
     try {
+        const user = await getCurrentUser();
+
         const body = await request.json();
         const data = createSeriesSchema.parse(body);
 
@@ -41,6 +52,7 @@ export async function POST(request: NextRequest) {
             data: {
                 name: data.name,
                 description: data.description,
+                userId: user?.id ?? undefined, // 关联当前用户
                 stylePreset: data.stylePreset,
                 styleDetail: data.styleDetail,
                 globalNegativePrompt: data.globalNegativePrompt,

@@ -60,7 +60,12 @@ export interface GeneratePanelsRequest {
  * Response from panel generation API
  */
 export interface GeneratePanelsResponse {
-    taskId: string;
+    success: boolean;
+    story?: any;
+    sceneCount?: number;
+    panelCount?: number;
+    message?: string;
+    taskId?: string; // Optional for backward compatibility if needed, but we're moving away from it
 }
 
 /**
@@ -214,17 +219,17 @@ export async function splitScenes(
 }
 
 /**
- * Generates panels from scenes (creates async task)
+ * Generates panels from scenes (synchronous parse & save)
  * 
  * @param episodeId - The episode ID
  * @param payload - The full generation payload
- * @returns Promise resolving to task ID for tracking
+ * @returns Promise resolving to boolean success status
  * @throws {WizardApiError} If the API request fails
  */
 export async function generatePanels(
     episodeId: string,
     payload: GeneratePanelsRequest
-): Promise<string | null> {
+): Promise<boolean> {
     try {
         const response = await fetch(`/api/episodes/${episodeId}/wizard/generate-panels`, {
             method: "POST",
@@ -242,7 +247,7 @@ export async function generatePanels(
         }
 
         const data: GeneratePanelsResponse = await response.json();
-        return data.taskId || null;
+        return data.success === true;
     } catch (error) {
         if (error instanceof WizardApiError) {
             throw error;

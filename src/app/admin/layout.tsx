@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { LayoutDashboard, ListCheck, Settings, ShieldAlert, Database, Play, ChevronLeft, ChevronRight } from "lucide-react";
+import { LayoutDashboard, ListCheck, Settings, ShieldAlert, Database, Play, ChevronLeft, ChevronRight, Users } from "lucide-react";
 
 export default function AdminLayout({
     children,
@@ -85,6 +85,14 @@ export default function AdminLayout({
                     >
                         <ShieldAlert className="h-4 w-4 shrink-0" />
                         {!isCollapsed && <span>AI Audit Log</span>}
+                    </Link>
+                    <Link
+                        href="/admin/users"
+                        className="flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-md hover:bg-muted transition-colors text-foreground/80 hover:text-foreground"
+                        title={isCollapsed ? "User Management" : ""}
+                    >
+                        <Users className="h-4 w-4 shrink-0" />
+                        {!isCollapsed && <span>User Management</span>}
                     </Link>
                 </nav>
 

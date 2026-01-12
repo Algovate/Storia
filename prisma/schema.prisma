@@ -10,6 +10,70 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+// ============================================================================
+// 用户认证模型 (Auth.js / NextAuth)
+// ============================================================================
+
+// 用户模型
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  name          String?
+  password      String?   // 密码哈希 (用于邮箱登录)
+  image         String?   // 头像 URL
+  emailVerified DateTime?
+  role          String    @default("user") // "admin" | "user"
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  accounts      Account[]
+  sessions      Session[]
+  episodes      Episode[]
+  series        Series[]
+}
+
+// OAuth 账户关联
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+}
+
+// 会话管理
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+// 邮箱验证令牌
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
 // Episode status enum - tracks workflow progression
 enum EpisodeStatus {
   INIT        // New episode created
@@ -42,6 +106,7 @@ enum RepresentationType {
 // Main episode model - represents a comic episode
 model Episode {
   id                String        @id @default(cuid())
+  userId            String?       // 所有者用户ID (可选以支持现有数据迁移)
   seriesId          String?
   name              String
   description       String?
@@ -78,6 +143,7 @@ model Episode {
   createdAt         DateTime      @default(now())
   updatedAt         DateTime      @updatedAt
 
+  user       User?      @relation(fields: [userId], references: [id])
   series     Series?    @relation(fields: [seriesId], references: [id])
   story      Story?
   characters Character[]
@@ -85,12 +151,14 @@ model Episode {
   asyncTasks AsyncTask[]
   directorAuditLogs DirectorAuditLog[]
 
+  @@index([userId])
   @@index([seriesId])
 }
 
 // Series - groups multiple episodes and stores reusable assets
 model Series {
   id                   String             @id @default(cuid())
+  userId               String?            // 所有者用户ID (可选以支持现有数据迁移)
   name                 String
   description          String?
   stylePreset          String?
@@ -132,6 +200,9 @@ model Series {
   outline         SeriesOutline?
   usedElements    UsedElement[]
   timelineEvents  TimelineEvent[]
+  user            User?            @relation(fields: [userId], references: [id])
+
+  @@index([userId])
 }
 
 // Series story template - reusable story structure/constraints for episodes

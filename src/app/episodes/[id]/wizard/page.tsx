@@ -30,11 +30,15 @@ export default function StoryWizardPage({ params }: PageProps) {
      * Handles wizard completion and redirects to story editor
      * Generates panels as an async task and redirects with task ID for tracking
      */
-    const handleComplete = async () => {
-        const taskId = await wizard.generatePanels();
-        if (taskId) {
-            // Redirect to editor with task tracking
-            router.push(`/episodes/${episodeId}/story?task=${taskId}`);
+    /**
+     * Handles wizard completion and redirects to story editor
+     * Generates panels and redirects to editor on success
+     */
+    const handleComplete = async (selectedIndices: number[]) => {
+        const success = await wizard.generatePanels(selectedIndices);
+        if (success) {
+            // Redirect to editor (synchronous success, no task tracking needed)
+            router.push(`/episodes/${episodeId}/story`);
         }
     };
 

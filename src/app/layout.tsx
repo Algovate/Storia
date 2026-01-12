@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { Inter, Noto_Serif_SC } from "next/font/google";
 import "./globals.css";
 import { ToastProvider } from "@/components/ui/Toast";
+import { SessionProvider } from "@/components/auth/SessionProvider";
+import { ThemeProvider } from "@/components/ThemeProvider";
 
 const inter = Inter({
     subsets: ["latin"],
@@ -37,9 +39,18 @@ export default function RootLayout({
                 suppressHydrationWarning
             >
                 <div className="relative flex min-h-screen flex-col">
-                    <ToastProvider>
-                        {children}
-                    </ToastProvider>
+                    <SessionProvider>
+                        <ThemeProvider
+                            attribute="class"
+                            defaultTheme="system"
+                            enableSystem
+                            disableTransitionOnChange
+                        >
+                            <ToastProvider>
+                                {children}
+                            </ToastProvider>
+                        </ThemeProvider>
+                    </SessionProvider>
                 </div>
             </body>
         </html>

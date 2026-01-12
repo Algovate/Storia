@@ -5,6 +5,7 @@ import { Button } from "@/components/ui";
 import { Plus, Settings, Menu, X } from "lucide-react";
 import { useState } from "react";
 import { UnifiedTopBar, TopBarDivider, Branding } from "./";
+import { UserMenu } from "@/components/auth/UserMenu";
 
 export interface NavItem {
     label: string;
@@ -73,7 +74,7 @@ export function Header({
     );
 
     const rightActions = (
-        <>
+        <div className="flex items-center gap-3">
             {rightContent ? (
                 rightContent
             ) : (
@@ -100,6 +101,11 @@ export function Header({
                 </>
             )}
 
+            {/* User Menu */}
+            <div className="hidden sm:block">
+                <UserMenu />
+            </div>
+
             {/* Mobile menu button */}
             <Button
                 variant="ghost"
@@ -113,7 +119,7 @@ export function Header({
                     <Menu className="h-5 w-5" />
                 )}
             </Button>
-        </>
+        </div>
     );
 
     return (

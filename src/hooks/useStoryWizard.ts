@@ -185,20 +185,20 @@ export function useStoryWizard(episodeId: string) {
     }, [episodeId, state.storyText, state.characters, state.beats]);
 
     /**
-     * Generates panels from scenes (creates async background task)
+     * Generates panels from scenes (synchronous parse & save)
      * 
      * @param sceneIndices - Optional array of scene indices to generate panels for.
      *                       If not provided, generates panels for all scenes.
-     * @returns Task ID for tracking the background generation, or null on error
+     * @returns Promise resolving to success boolean
      */
-    const generatePanels = useCallback(async (sceneIndices?: number[]): Promise<string | null> => {
+    const generatePanels = useCallback(async (sceneIndices?: number[]): Promise<boolean> => {
         setState((prev) => ({ ...prev, isGeneratingPanels: true, error: null }));
         try {
             const scenesToGenerate = sceneIndices
                 ? sceneIndices.map((i) => state.scenes[i])
                 : state.scenes;
 
-            const taskId = await wizardApi.generatePanels(episodeId, {
+            const success = await wizardApi.generatePanels(episodeId, {
                 storyText: state.storyText,
                 characters: state.characters,
                 beats: state.beats,
@@ -206,14 +206,14 @@ export function useStoryWizard(episodeId: string) {
             });
 
             setState((prev) => ({ ...prev, isGeneratingPanels: false }));
-            return taskId;
+            return success;
         } catch (error) {
             setState((prev) => ({
                 ...prev,
                 isGeneratingPanels: false,
                 error: error instanceof wizardApi.WizardApiError ? error.message : "分镜生成失败",
             }));
-            return null;
+            return false;
         }
     }, [episodeId, state.storyText, state.characters, state.beats, state.scenes]);
 

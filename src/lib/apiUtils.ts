@@ -24,6 +24,13 @@ export function successResponse<T extends object>(data: T, status: number = 200)
 }
 
 /**
+ * Create a standardized JSON unauthorized response
+ */
+export function unauthorizedResponse() {
+    return errorResponse("Unauthorized", 401);
+}
+
+/**
  * Create an empty success response (204 No Content)
  */
 export function noContentResponse() {

@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 interface PanelStepProps {
     scenes: AnalyzedScene[];
     isGenerating: boolean;
-    onGenerate: () => void;
+    onGenerate: (indices: number[]) => void;
     onBack: () => void;
 }
 
@@ -121,7 +121,7 @@ export function PanelStep({
                             返回
                         </Button>
                         <Button
-                            onClick={onGenerate}
+                            onClick={() => onGenerate(Array.from(selectedScenes).sort((a, b) => a - b))}
                             disabled={!canGenerate || isGenerating}
                             size="lg"
                         >
