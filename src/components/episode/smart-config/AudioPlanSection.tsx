@@ -1,10 +1,12 @@
 "use client";
 
+import { useState, useRef, useEffect } from "react";
 import { Button } from "@/components/ui";
-import { Loader2, Music } from "lucide-react";
+import { Loader2, Play, Square, Music } from "lucide-react";
 import type { Panel } from "@/types/episode";
 import type { AudioDirectorSegment } from "@/types/audioDirectorPlan";
 import { parseSoundDesignSpec } from "@/lib/audio/sfxUtils";
+import { logger } from "@/lib/client-logger";
 import { useBGMPreview } from "./hooks/useBGMPreview";
 import { BGMPreviewButton } from "./components/BGMPreviewButton";
 
@@ -88,22 +90,19 @@ export function AudioPlanSection({
                                             </span>
                                         </div>
 
-                                        <Button
-                                            variant="ghost"
-                                            size="icon"
-                                            className={`h-5 w-5 ml-1 ${isPlaying ? 'text-primary bg-primary/10' : 'hover:text-primary hover:bg-primary/10'} ${!hasGeneratedTrack ? 'opacity-40 cursor-not-allowed' : ''}`}
-                                            onClick={() => hasGeneratedTrack && handlePreview(segment)}
-                                            disabled={isLoading || !hasGeneratedTrack}
-                                            title={buttonTooltip}
-                                        >
-                                            {isLoading ? (
-                                                <Loader2 className="h-3 w-3 animate-spin" />
-                                            ) : isPlaying ? (
-                                                <Square className="h-3 w-3 fill-current" />
-                                            ) : (
-                                                <Play className="h-3 w-3 fill-current" />
-                                            )}
-                                        </Button>
+                                        <BGMPreviewButton
+                                            segmentId={segment.segmentId}
+                                            isPlaying={isPlaying}
+                                            isLoading={isLoading}
+                                            hasGeneratedTrack={hasGeneratedTrack}
+                                            onPreview={() => {
+                                                const url = spec?.bgm?.trackId
+                                                    ? `/music/bgm_${spec.bgm.trackId}.mp3`
+                                                    : "";
+                                                handlePreview(segment.segmentId, url, segment.mood);
+                                            }}
+                                            tooltip={buttonTooltip}
+                                        />
                                     </div>
                                 </div>
                             );
