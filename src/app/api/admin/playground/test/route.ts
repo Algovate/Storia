@@ -18,20 +18,20 @@ const testSchema = z.object({
 });
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
-        try {
-            const body = (await request.json()) as Record<string, unknown>;
-            const params = testSchema.parse(body);
+    try {
+        const body = (await request.json()) as Record<string, unknown>;
+        const params = testSchema.parse(body);
 
-            const { modelId, modelType } = params;
+        const { modelId, modelType } = params;
 
-            switch (modelType) {
+        switch (modelType) {
             case "image": {
-                    if (!params.prompt) {
-                        return NextResponse.json(
-                            { error: "Prompt is required for image generation" },
-                            { status: 400 }
-                        );
-                    }
+                if (!params.prompt) {
+                    return NextResponse.json(
+                        { error: "Prompt is required for image generation" },
+                        { status: 400 }
+                    );
+                }
 
                 try {
                     const result = await unifiedAI.models.generateImage({
@@ -46,6 +46,10 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
                         data: {
                             imageData: result.imageData,
                             mimeType: result.mimeType,
+                        },
+                        debug: {
+                            request: params,
+                            response: { imageSize: result.imageData.length, mimeType: result.mimeType },
                         },
                     });
                 } catch (error: unknown) {
@@ -82,6 +86,10 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
                         type: "text",
                         data: {
                             text,
+                        },
+                        debug: {
+                            request: params,
+                            response: result,
                         },
                     });
                 } catch (error: unknown) {
@@ -133,6 +141,10 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
                         data: {
                             audioData: audioDataBase64,
                             mimeType,
+                        },
+                        debug: {
+                            request: params,
+                            response: { audioSize: result.audioData.length, duration: result.duration, format: result.format },
                         },
                     });
                 } catch (error: unknown) {
