@@ -1,3 +1,8 @@
 {
-  "gemini-3-pro-image-preview": false
+  "gemini-3-pro-image-preview": false,
+  "gptproto-sora-2": false,
+  "gptproto-sora-2-pro": false,
+  "gptproto-sora-2-reverse": false,
+  "gptproto-sora-2-pro-reverse": false,
+  "yunwu-sora-2": false
 }
