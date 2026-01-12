@@ -133,7 +133,26 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
                     // Convert Buffer to base64 string
                     const audioDataBase64 = result.audioData.toString("base64");
-                    const mimeType = result.format === "mp3" ? "audio/mpeg" : result.format === "wav" ? "audio/wav" : "audio/pcm";
+
+                    // Map format to proper MIME type
+                    let mimeType: string;
+                    switch (result.format) {
+                        case "mp3":
+                            mimeType = "audio/mpeg";
+                            break;
+                        case "wav":
+                            mimeType = "audio/wav";
+                            break;
+                        case "ogg":
+                            mimeType = "audio/ogg";
+                            break;
+                        default:
+                            // Fallback to MP3 for unknown formats
+                            console.warn(`[TTS] Unknown audio format: ${result.format}, defaulting to audio/mpeg`);
+                            mimeType = "audio/mpeg";
+                    }
+
+                    console.log(`[TTS Playground] Generated audio: format=${result.format}, mimeType=${mimeType}, size=${result.audioData.length}bytes`);
 
                     return NextResponse.json({
                         success: true,
@@ -144,7 +163,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
                         },
                         debug: {
                             request: params,
-                            response: { audioSize: result.audioData.length, duration: result.duration, format: result.format },
+                            response: { audioSize: result.audioData.length, duration: result.duration, format: result.format, mimeType },
                         },
                     });
                 } catch (error: unknown) {

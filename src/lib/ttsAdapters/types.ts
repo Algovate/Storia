@@ -1,8 +1,11 @@
 /**
  * TTS Adapter Types
- * Common interfaces for Text-to-Speech engines
+ * 
+ * Common interfaces and utilities for Text-to-Speech engines.
+ * Provides type safety and validation for TTS operations.
  */
 
+/** Supported TTS engine types */
 export type TTSEngine = "volcengine" | "gemini" | "alibaba";
 
 /**
@@ -55,13 +58,19 @@ export interface TTSRequest {
     volume?: number;     // 0.1-3.0, default 1.0
 }
 
+/** Supported audio output formats */
+export type AudioFormat = "mp3" | "pcm" | "wav" | "ogg";
+
 /**
  * TTS generation result
  */
 export interface TTSResult {
+    /** Raw audio data */
     audioData: Buffer;
-    duration?: number;   // milliseconds
-    format: "mp3" | "pcm" | "wav";
+    /** Duration in milliseconds */
+    duration?: number;
+    /** Audio format */
+    format: AudioFormat;
 }
 
 /**
@@ -73,4 +82,45 @@ export interface TTSAdapter {
     generateSpeech(request: TTSRequest): Promise<TTSResult>;
     getAvailableVoices(): TTSVoice[];
     isVoiceAvailable(voiceId: string): boolean;
+}
+
+// ============================================================================
+// Type Guards and Validators
+// ============================================================================
+
+/**
+ * Check if a value is a valid audio format
+ * @param format - Value to check
+ * @returns True if valid audio format
+ */
+export function isValidAudioFormat(format: unknown): format is AudioFormat {
+    return typeof format === 'string' && 
+        ['mp3', 'pcm', 'wav', 'ogg'].includes(format);
+}
+
+/**
+ * Type guard for TTSResult
+ * @param value - Value to check
+ * @returns True if value is a valid TTSResult
+ */
+export function isTTSResult(value: unknown): value is TTSResult {
+    if (typeof value !== 'object' || value === null) return false;
+    const obj = value as Partial<TTSResult>;
+    return Buffer.isBuffer(obj.audioData) && 
+        isValidAudioFormat(obj.format);
+}
+
+/**
+ * Get MIME type for audio format
+ * @param format - Audio format
+ * @returns MIME type string
+ */
+export function getAudioMimeType(format: AudioFormat): string {
+    const mimeTypes: Record<AudioFormat, string> = {
+        mp3: 'audio/mpeg',
+        wav: 'audio/wav',
+        pcm: 'audio/pcm',
+        ogg: 'audio/ogg',
+    };
+    return mimeTypes[format];
 }

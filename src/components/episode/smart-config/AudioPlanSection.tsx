@@ -1,24 +1,14 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
 import { Button } from "@/components/ui";
-import { Loader2, Play, Square, Music } from "lucide-react";
+import { Loader2, Music } from "lucide-react";
 import type { Panel } from "@/types/episode";
 import type { AudioDirectorSegment } from "@/types/audioDirectorPlan";
 import { parseSoundDesignSpec } from "@/lib/audio/sfxUtils";
+import { useBGMPreview } from "./hooks/useBGMPreview";
+import { BGMPreviewButton } from "./components/BGMPreviewButton";
 
-// Mood to sample audio mapping (using existing generated BGM samples)
-const MOOD_SAMPLE_MAP: Record<string, string> = {
-    tense: "/music/bgm_sample_tense.mp3",
-    sad: "/music/bgm_sample_sad.mp3",
-    epic: "/music/bgm_sample_epic.mp3",
-    calm: "/music/bgm_sample_calm.mp3",
-    mysterious: "/music/bgm_sample_mysterious.mp3",
-    happy: "/music/bgm_sample_happy.mp3",
-    romantic: "/music/bgm_sample_romantic.mp3",
-    action: "/music/bgm_sample_epic.mp3", // fallback to epic
-    suspense: "/music/bgm_sample_tense.mp3", // fallback to tense
-};
+
 
 interface AudioPlanSectionProps {
     audioSegments: AudioDirectorSegment[];
@@ -37,82 +27,7 @@ export function AudioPlanSection({
     onApplyAudioPlan,
     onGenerateAudioBgm,
 }: AudioPlanSectionProps) {
-    const [playingSegmentId, setPlayingSegmentId] = useState<string | null>(null);
-    const [loadingSegmentId, setLoadingSegmentId] = useState<string | null>(null);
-    const audioRef = useRef<HTMLAudioElement | null>(null);
-
-    // Stop audio when unmounting
-    useEffect(() => {
-        return () => {
-            if (audioRef.current) {
-                audioRef.current.pause();
-                audioRef.current = null;
-            }
-        };
-    }, []);
-
-    const handlePreview = (segment: AudioDirectorSegment) => {
-        if (playingSegmentId === segment.segmentId) {
-            // Stop
-            if (audioRef.current) {
-                audioRef.current.pause();
-                audioRef.current = null;
-            }
-            setPlayingSegmentId(null);
-            return;
-        }
-
-        // First, check if there's a generated trackId
-        const startPanel = panelMap.get(segment.startPanelId);
-        const rawSpec = startPanel?.soundDesignSpec;
-        const spec = typeof rawSpec === 'string' ? parseSoundDesignSpec(rawSpec) : rawSpec;
-        const trackId = spec?.bgm?.trackId;
-
-        let url: string;
-        if (trackId) {
-            // Use generated BGM
-            url = `/music/bgm_${trackId}.mp3`;
-        } else {
-            // Use mood-based sample
-            const mood = segment.mood?.toLowerCase() || "calm";
-            url = MOOD_SAMPLE_MAP[mood] || MOOD_SAMPLE_MAP.calm;
-        }
-
-        if (audioRef.current) {
-            audioRef.current.pause();
-        }
-
-        setLoadingSegmentId(segment.segmentId);
-
-        const audio = new Audio(url);
-        audio.oncanplaythrough = () => {
-            setLoadingSegmentId(null);
-            setPlayingSegmentId(segment.segmentId);
-        };
-        audio.onended = () => setPlayingSegmentId(null);
-        audio.onerror = () => {
-            setLoadingSegmentId(null);
-            setPlayingSegmentId(null);
-            // If generated BGM failed, try mood sample
-            if (trackId) {
-                const mood = segment.mood?.toLowerCase() || "calm";
-                const fallbackUrl = MOOD_SAMPLE_MAP[mood] || MOOD_SAMPLE_MAP.calm;
-                const fallbackAudio = new Audio(fallbackUrl);
-                fallbackAudio.onended = () => setPlayingSegmentId(null);
-                fallbackAudio.onerror = () => setPlayingSegmentId(null);
-                audioRef.current = fallbackAudio;
-                fallbackAudio.play().catch(() => setPlayingSegmentId(null));
-                setPlayingSegmentId(segment.segmentId);
-            }
-        };
-
-        audioRef.current = audio;
-        audio.play().catch(e => {
-            console.error("Play failed", e);
-            setLoadingSegmentId(null);
-            setPlayingSegmentId(null);
-        });
-    };
+    const { playingSegmentId, loadingSegmentId, handlePreview } = useBGMPreview();
 
     return (
         <div className="mt-3 border rounded-lg p-3 bg-muted/10">
@@ -137,13 +52,21 @@ export function AudioPlanSection({
                                 ? `#${startOrder! + 1} - #${endOrder! + 1}`
                                 : "分镜范围未知";
 
-                            // Check if there's a generated track
                             const rawSpec = startPanel?.soundDesignSpec;
                             const spec = typeof rawSpec === 'string' ? parseSoundDesignSpec(rawSpec) : rawSpec;
                             const hasGeneratedTrack = !!spec?.bgm?.trackId;
 
                             const isPlaying = playingSegmentId === segment.segmentId;
                             const isLoading = loadingSegmentId === segment.segmentId;
+
+                            // Determine button tooltip based on availability
+                            let buttonTooltip = "BGM 文件不可用";
+                            if (hasGeneratedTrack) {
+                                buttonTooltip = "播放已生成 BGM";
+                            } else {
+                                // Note: Sample files may not exist, disable for now
+                                buttonTooltip = "BGM 未生成（点击\"生成分段 BGM\"）";
+                            }
 
                             return (
                                 <div key={segment.segmentId} className="flex items-center justify-between text-xs bg-background/70 px-2 py-1.5 rounded-md group hover:bg-background transition-colors">
@@ -168,10 +91,10 @@ export function AudioPlanSection({
                                         <Button
                                             variant="ghost"
                                             size="icon"
-                                            className={`h-5 w-5 ml-1 ${isPlaying ? 'text-primary bg-primary/10' : 'hover:text-primary hover:bg-primary/10'}`}
-                                            onClick={() => handlePreview(segment)}
-                                            disabled={isLoading}
-                                            title={hasGeneratedTrack ? "播放已生成BGM" : "试听参考音乐"}
+                                            className={`h-5 w-5 ml-1 ${isPlaying ? 'text-primary bg-primary/10' : 'hover:text-primary hover:bg-primary/10'} ${!hasGeneratedTrack ? 'opacity-40 cursor-not-allowed' : ''}`}
+                                            onClick={() => hasGeneratedTrack && handlePreview(segment)}
+                                            disabled={isLoading || !hasGeneratedTrack}
+                                            title={buttonTooltip}
                                         >
                                             {isLoading ? (
                                                 <Loader2 className="h-3 w-3 animate-spin" />
