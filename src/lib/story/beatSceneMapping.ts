@@ -23,10 +23,39 @@ export function mapBeatsToScenes(
         if (beat.sourceRange && storyText) {
             scenes.forEach(scene => {
                 // Try to match using scene's evidenceRefs
-                if (scene.evidenceRefs && scene.evidenceRefs.length > 0) {
-                    const sceneRange = findTextRange(storyText, scene.evidenceRefs);
-                    if (sceneRange && rangesOverlap(beat.sourceRange!, sceneRange)) {
-                        matchedScenes.push(scene.id);
+                if (scene.evidenceRefs) {
+                    // Parse evidenceRefs - it can be a JSON string or already parsed
+                    let evidenceRefsArray: Array<{ id: string; content: string } | string> = [];
+                    
+                    if (typeof scene.evidenceRefs === 'string') {
+                        try {
+                            const parsed = JSON.parse(scene.evidenceRefs);
+                            evidenceRefsArray = Array.isArray(parsed) ? parsed : [];
+                        } catch {
+                            // If parsing fails, treat as plain string
+                            evidenceRefsArray = [scene.evidenceRefs];
+                        }
+                    } else if (Array.isArray(scene.evidenceRefs)) {
+                        evidenceRefsArray = scene.evidenceRefs;
+                    }
+                    
+                    // Try to find a match using each evidence reference
+                    for (const ref of evidenceRefsArray) {
+                        let refContent: string;
+                        
+                        if (typeof ref === 'object' && ref !== null && 'content' in ref) {
+                            refContent = String(ref.content);
+                        } else {
+                            refContent = String(ref);
+                        }
+                        
+                        if (refContent.trim()) {
+                            const sceneRange = findTextRange(storyText, refContent);
+                            if (sceneRange && rangesOverlap(beat.sourceRange!, sceneRange)) {
+                                matchedScenes.push(scene.id);
+                                break; // Found a match, no need to check other refs
+                            }
+                        }
                     }
                 }
             });

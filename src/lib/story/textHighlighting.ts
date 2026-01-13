@@ -115,11 +115,9 @@ export function findTextRange(fullText: string, reference: string): TextRange | 
     }
 
     if (rawRange) {
-        console.log(`[findTextRange] Strategy: ${matchStrategy}`);
         return extendRangeToSentenceEnd(fullText, rawRange);
     }
 
-    console.warn('[findTextRange] No match found for reference:', reference.substring(0, 30) + '...');
     return null;
 }
 
@@ -168,7 +166,6 @@ function extendRangeToSentenceEnd(fullText: string, range: TextRange): TextRange
     }
 
     if (extendBy > 0) {
-        console.log(`[findTextRange] Auto-extending highlight by ${extendBy} chars to capture punctuation.`);
         return rangeFromOffset(fullText, getCharacterOffset(fullText, range.startLine, range.startChar), (endOffset - getCharacterOffset(fullText, range.startLine, range.startChar)) + extendBy);
     }
 
