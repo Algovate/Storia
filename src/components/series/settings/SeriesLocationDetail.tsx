@@ -77,7 +77,7 @@ export function SeriesLocationDetail({ location, onEdit, onBack }: SeriesLocatio
                             <CardContent className="p-5 space-y-4">
                                 <div className="space-y-2">
                                     <div className="text-sm font-medium flex items-center gap-1.5">
-                                        场景名称 <span className="text-destructive">*</span>
+                                        地点名称 <span className="text-destructive">*</span>
                                     </div>
                                     <div className="h-11 rounded-lg border border-input/50 bg-muted/20 px-4 flex items-center text-base">
                                         {location.name}
@@ -89,7 +89,7 @@ export function SeriesLocationDetail({ location, onEdit, onBack }: SeriesLocatio
                                         <span className="text-[11px] text-muted-foreground">用于列表与搜索</span>
                                     </div>
                                     <div className="min-h-[90px] rounded-xl border border-input/50 bg-muted/20 px-4 py-3 text-sm text-foreground/90 whitespace-pre-line">
-                                        {location.description || "暂未补充描述。填写场景一句话说明。"}
+                                        {location.description || "暂未补充描述。填写地点一句话说明。"}
                                     </div>
                                 </div>
                             </CardContent>
@@ -98,7 +98,7 @@ export function SeriesLocationDetail({ location, onEdit, onBack }: SeriesLocatio
                         <Card className="bg-card/70 border-border/70 shadow-sm">
                             <CardContent className="p-5 space-y-4">
                                 <div className="flex items-center justify-between">
-                                    <div className="text-sm font-medium">场景类型 (Setting)</div>
+                                    <div className="text-sm font-medium">地点类型 (Setting)</div>
                                     <Badge variant="secondary" className="h-6 px-2 text-[11px]">桌面优先</Badge>
                                 </div>
                                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -212,7 +212,7 @@ export function SeriesLocationDetail({ location, onEdit, onBack }: SeriesLocatio
                                 </div>
                                 <div className="grid grid-cols-2 gap-3 text-sm">
                                     <div className="p-3 rounded-lg bg-muted/60 border border-border/60">
-                                        <div className="text-[11px] text-muted-foreground">场景类型</div>
+                                        <div className="text-[11px] text-muted-foreground">地点类型</div>
                                         <div className="font-medium">{location.setting || "未选择"}</div>
                                     </div>
                                     <div className="p-3 rounded-lg bg-muted/60 border border-border/60">

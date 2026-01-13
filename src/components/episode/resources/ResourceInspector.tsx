@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/Button";
 import { ScrollArea, Separator, Badge } from "@/components/ui";
 import type { EpisodeLocation, SeriesLocation, SeriesCharacter } from "@prisma/client";
 import type { Character } from "@/types/episode";
-import { MapPin, Users, Edit2, Trash2, ArrowDownToLine, Upload, Image as ImageIcon, Library } from "lucide-react";
+import { MapPin, Users, Edit2, Trash2, ArrowDownToLine, ArrowUpToLine, Upload, Image as ImageIcon, Library, Loader2 } from "lucide-react";
 import Image from "next/image";
 
 // Union type for all possible selectable items
@@ -15,16 +15,22 @@ export type InspectableItem =
 
 interface ResourceInspectorProps {
     item: InspectableItem | null;
+    seriesId?: string | null;
     onUse?: (item: InspectableItem) => void;
     onEdit?: (item: InspectableItem) => void;
     onDelete?: (item: InspectableItem) => void;
+    onPromote?: (item: InspectableItem) => void;
+    isPromoting?: boolean;
 }
 
 export function ResourceInspector({
     item,
+    seriesId,
     onUse,
     onEdit,
-    onDelete
+    onDelete,
+    onPromote,
+    isPromoting = false
 }: ResourceInspectorProps) {
     if (!item) {
         return (
@@ -55,6 +61,12 @@ export function ResourceInspector({
     // Type guards/helpers
     const isSeries = item.type.startsWith("series-");
     const isCharacter = item.type.includes("character");
+    
+    // Check if this episode location can be promoted
+    const canPromote = item.type === "episode-location" && 
+                       seriesId && 
+                       !isSeries && 
+                       (item as EpisodeLocation).seriesLocationId === null;
 
     return (
         <div className="w-80 border-l bg-background h-full flex flex-col">
@@ -143,6 +155,28 @@ export function ResourceInspector({
                     <Button onClick={() => onUse(item)} className="w-full gap-2" size="sm">
                         <ArrowDownToLine className="w-4 h-4" />
                         引入本集
+                    </Button>
+                )}
+
+                {canPromote && onPromote && (
+                    <Button 
+                        onClick={() => onPromote(item)} 
+                        className="w-full gap-2" 
+                        size="sm" 
+                        variant="default"
+                        disabled={isPromoting}
+                    >
+                        {isPromoting ? (
+                            <>
+                                <Loader2 className="w-4 h-4 animate-spin" />
+                                提升中...
+                            </>
+                        ) : (
+                            <>
+                                <ArrowUpToLine className="w-4 h-4" />
+                                提升到系列
+                            </>
+                        )}
                     </Button>
                 )}
 

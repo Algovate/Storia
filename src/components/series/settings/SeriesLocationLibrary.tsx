@@ -58,19 +58,19 @@ export function SeriesLocationLibrary({ locations, seriesId, onAddLocation, isAd
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-card/50 p-4 rounded-xl border shadow-sm">
                 <div>
                     <h3 className="text-lg font-semibold flex items-center gap-2">
-                        系列场景库
+                        系列地点库
                         <Badge variant="secondary" className="rounded-full px-2 h-5 text-xs">
                             {locations.length}
                         </Badge>
                     </h3>
-                    <p className="text-xs text-muted-foreground mt-1">管理系列常驻场景，将在所有关联剧集中保持一致。</p>
+                    <p className="text-xs text-muted-foreground mt-1">管理系列常驻地点，将在所有关联剧集中保持一致。</p>
                 </div>
 
                 <div className="flex items-center gap-2 w-full sm:w-auto">
                     <div className="relative flex-1 sm:w-64">
                         <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                         <Input
-                            placeholder="搜索场景..."
+                            placeholder="搜索地点..."
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
                             className="pl-9 h-9 bg-background/50"
@@ -84,7 +84,7 @@ export function SeriesLocationLibrary({ locations, seriesId, onAddLocation, isAd
                             </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
-                            <DropdownMenuItem onClick={() => setSettingFilter("all")}>全部场景</DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => setSettingFilter("all")}>全部地点</DropdownMenuItem>
                             <DropdownMenuSeparator />
                             <DropdownMenuItem onClick={() => setSettingFilter("indoor")}>室内 (Indoor)</DropdownMenuItem>
                             <DropdownMenuItem onClick={() => setSettingFilter("outdoor")}>室外 (Outdoor)</DropdownMenuItem>
@@ -104,7 +104,7 @@ export function SeriesLocationLibrary({ locations, seriesId, onAddLocation, isAd
                         <DropdownMenuContent align="end">
                             <DropdownMenuItem onClick={() => setSortBy("recent")}>最近添加</DropdownMenuItem>
                             <DropdownMenuItem onClick={() => setSortBy("name")}>名称 (A-Z)</DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => setSortBy("setting")}>场景类型</DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => setSortBy("setting")}>地点类型</DropdownMenuItem>
                         </DropdownMenuContent>
                     </DropdownMenu>
                 </div>
@@ -115,7 +115,7 @@ export function SeriesLocationLibrary({ locations, seriesId, onAddLocation, isAd
                 <Plus className="h-4 w-4 text-muted-foreground ml-2" />
                 <input
                     type="text"
-                    placeholder="快速添加新场景..."
+                    placeholder="快速添加新地点..."
                     value={newLocName}
                     onChange={(e) => setNewLocName(e.target.value)}
                     onKeyDown={(e) => e.key === "Enter" && handleAdd()}
@@ -139,11 +139,11 @@ export function SeriesLocationLibrary({ locations, seriesId, onAddLocation, isAd
                         <div className="h-16 w-16 rounded-full bg-muted flex items-center justify-center mb-4">
                             <MapPin className="h-8 w-8 text-muted-foreground/50" />
                         </div>
-                        <h3 className="font-semibold text-foreground">没有找到场景</h3>
+                        <h3 className="font-semibold text-foreground">没有找到地点</h3>
                         <p className="text-sm text-muted-foreground max-w-xs mt-2">
                             {searchQuery || settingFilter !== "all"
                                 ? "尝试调整搜索关键词或过滤器"
-                                : "开始添加你的第一个系列场景，它们将自动同步到所有关联剧集中。"}
+                                : "开始添加你的第一个系列地点，它们将自动同步到所有关联剧集中。"}
                         </p>
                     </div>
                 ) : (

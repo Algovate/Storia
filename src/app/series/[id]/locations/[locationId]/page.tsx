@@ -81,6 +81,7 @@ export default function SeriesLocationPage({ params }: PageProps) {
             <div className="h-screen w-full bg-background overflow-hidden flex flex-col">
                 <SeriesLocationEditForm
                     location={location}
+                    seriesId={seriesId}
                     onSave={handleSave}
                     onCancel={() => setIsEditing(false)}
                     isSaving={isSaving}

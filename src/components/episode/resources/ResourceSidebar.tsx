@@ -76,7 +76,7 @@ export function ResourceSidebar({
                 <div className="space-y-1">
                     {renderItem(
                         "episode-locations",
-                        "本集场景",
+                        "本集地点",
                         <MapPin className="w-4 h-4 text-orange-500" />
                     )}
                     {renderItem(

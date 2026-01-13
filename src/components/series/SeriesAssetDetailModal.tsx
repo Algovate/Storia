@@ -205,6 +205,7 @@ export function SeriesAssetDetailModal({
                         ) : assetType === "location" && locationForEdit ? (
                             <SeriesLocationEditForm
                                 location={locationForEdit}
+                                seriesId={seriesId}
                                 onSave={handleSaveLocation}
                                 onCancel={() => setIsEditing(false)}
                                 isSaving={isSaving}

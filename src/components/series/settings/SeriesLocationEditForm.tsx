@@ -1,13 +1,15 @@
-import { useState } from "react";
-import { Save, MapPin, Image as ImageIcon, Loader2, Home, Trees, Building2, Ticket, Tent, Globe, Zap, Box } from "lucide-react";
+import { useState, useRef } from "react";
+import { Save, MapPin, Image as ImageIcon, Loader2, Home, Trees, Building2, Ticket, Tent, Globe, Zap, Box, Upload, X } from "lucide-react";
 import { Badge, Button, Card, CardContent, ScrollArea } from "@/components/ui";
 import { Input } from "@/components/ui/Input";
 import Image from "next/image";
 import type { SeriesLocation } from "@/types/episode";
 import { cn } from "@/lib/utils";
+import { useToast } from "@/components/ui";
 
 interface SeriesLocationEditFormProps {
     location: SeriesLocation;
+    seriesId: string;
     onSave: (data: Partial<SeriesLocation>) => void;
     onCancel: () => void;
     isSaving: boolean;
@@ -37,10 +39,12 @@ const MOOD_OPTIONS = [
 
 export function SeriesLocationEditForm({
     location,
+    seriesId,
     onSave,
     onCancel,
     isSaving
 }: SeriesLocationEditFormProps) {
+    const toast = useToast();
     const [formData, setFormData] = useState({
         name: location.name,
         description: location.description || "",
@@ -51,6 +55,9 @@ export function SeriesLocationEditForm({
 
     // Image validation state
     const [isValidImage, setIsValidImage] = useState(true);
+    const [isUploadingImage, setIsUploadingImage] = useState(false);
+    const [isDeletingImage, setIsDeletingImage] = useState(false);
+    const fileInputRef = useRef<HTMLInputElement>(null);
 
     const handleChange = (field: string, value: string) => {
         setFormData(prev => ({ ...prev, [field]: value }));
@@ -58,6 +65,104 @@ export function SeriesLocationEditForm({
 
     const handleSave = () => {
         onSave(formData);
+    };
+
+    const handleImageUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+        const file = event.target.files?.[0];
+        if (!file) return;
+
+        if (!file.type.startsWith("image/")) {
+            toast.error("请选择图片文件");
+            return;
+        }
+
+        setIsUploadingImage(true);
+        try {
+            const formDataToUpload = new FormData();
+            formDataToUpload.append("file", file);
+
+            const res = await fetch(`/api/series/${seriesId}/locations/${location.id}/image`, {
+                method: "POST",
+                body: formDataToUpload,
+            });
+
+            if (!res.ok) {
+                const data = await res.json();
+                throw new Error(data.error || "上传失败");
+            }
+
+            const result = await res.json();
+            setFormData(prev => ({ ...prev, imageUrl: result.imageUrl || "" }));
+            setIsValidImage(true);
+            toast.success("图片上传成功");
+        } catch (err) {
+            toast.error(err instanceof Error ? err.message : "上传失败");
+        } finally {
+            setIsUploadingImage(false);
+            if (fileInputRef.current) {
+                fileInputRef.current.value = "";
+            }
+        }
+    };
+
+    const handleImageUrlChange = async (imageUrl: string) => {
+        setFormData(prev => ({ ...prev, imageUrl }));
+
+        // If URL is empty, it means user is clearing it, but we don't auto-delete
+        // User needs to explicitly click delete button or clear the field and save
+        if (!imageUrl.trim()) {
+            return;
+        }
+
+        // Auto-save URL if it's different from current
+        if (imageUrl !== location.imageUrl) {
+            try {
+                const res = await fetch(`/api/series/${seriesId}/locations/${location.id}/image`, {
+                    method: "PATCH",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ imageUrl }),
+                });
+
+                if (!res.ok) {
+                    const data = await res.json();
+                    throw new Error(data.error || "更新失败");
+                }
+
+                const result = await res.json();
+                setFormData(prev => ({ ...prev, imageUrl: result.imageUrl || "" }));
+                setIsValidImage(true);
+                toast.success("图片 URL 已更新");
+            } catch (err) {
+                toast.error(err instanceof Error ? err.message : "更新失败");
+                // Revert on error
+                setFormData(prev => ({ ...prev, imageUrl: location.imageUrl || "" }));
+            }
+        }
+    };
+
+    const handleDeleteImage = async () => {
+        if (!location.imageUrl) return;
+
+        if (!confirm("确定要删除这张图片吗？")) return;
+
+        setIsDeletingImage(true);
+        try {
+            const res = await fetch(`/api/series/${seriesId}/locations/${location.id}/image`, {
+                method: "DELETE",
+            });
+
+            if (!res.ok) {
+                const data = await res.json();
+                throw new Error(data.error || "删除失败");
+            }
+
+            setFormData(prev => ({ ...prev, imageUrl: "" }));
+            toast.success("图片已删除");
+        } catch (err) {
+            toast.error(err instanceof Error ? err.message : "删除失败");
+        } finally {
+            setIsDeletingImage(false);
+        }
     };
 
     return (
@@ -69,8 +174,8 @@ export function SeriesLocationEditForm({
                         <MapPin className="h-5 w-5" />
                     </div>
                     <div>
-                        <h3 className="text-lg font-semibold tracking-tight">编辑场景</h3>
-                        <p className="text-xs text-muted-foreground">配置场景详情，这会影响故事的一致性</p>
+                        <h3 className="text-lg font-semibold tracking-tight">编辑地点</h3>
+                        <p className="text-xs text-muted-foreground">配置地点详情，这会影响故事的一致性</p>
                     </div>
                 </div>
                 <div className="flex gap-2">
@@ -107,7 +212,7 @@ export function SeriesLocationEditForm({
                                 <CardContent className="p-5 space-y-4">
                                     <div className="space-y-2">
                                         <label className="text-sm font-medium flex items-center gap-1.5">
-                                            场景名称 <span className="text-destructive">*</span>
+                                            地点名称 <span className="text-destructive">*</span>
                                         </label>
                                         <Input
                                             value={formData.name}
@@ -124,7 +229,7 @@ export function SeriesLocationEditForm({
                                         <textarea
                                             value={formData.description}
                                             onChange={(e) => handleChange("description", e.target.value)}
-                                            placeholder="场景视觉特征、布局、光照、色彩等..."
+                                            placeholder="地点视觉特征、布局、光照、色彩等..."
                                             className="w-full min-h-[90px] p-4 rounded-xl border border-input/50 bg-muted/20 text-sm focus:ring-1 focus:ring-orange-500 focus:border-orange-500 resize-y leading-relaxed"
                                         />
                                     </div>
@@ -134,7 +239,7 @@ export function SeriesLocationEditForm({
                             <Card className="bg-card/70 border-border/70 shadow-sm">
                                 <CardContent className="p-5 space-y-4">
                                     <div className="flex items-center justify-between">
-                                        <label className="text-sm font-medium">场景类型 (Setting)</label>
+                                        <label className="text-sm font-medium">地点类型 (Setting)</label>
                                         <Badge variant="secondary" className="h-6 px-2 text-[11px]">桌面优先</Badge>
                                     </div>
                                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -237,25 +342,81 @@ export function SeriesLocationEditForm({
                                                     onLoad={() => setIsValidImage(true)}
                                                     onError={() => setIsValidImage(false)}
                                                     sizes="(max-width: 768px) 100vw, 50vw"
+                                                    unoptimized
                                                 />
                                                 <div className="absolute inset-x-0 bottom-0 p-3 bg-gradient-to-t from-black/60 to-transparent">
                                                     <p className="text-white text-xs truncate opacity-80">{formData.name}</p>
                                                 </div>
+                                                {location.imageUrl && (
+                                                    <div className="absolute top-2 right-2">
+                                                        <Button
+                                                            size="icon"
+                                                            variant="destructive"
+                                                            className="h-8 w-8"
+                                                            onClick={handleDeleteImage}
+                                                            disabled={isDeletingImage}
+                                                            title="删除图片"
+                                                        >
+                                                            {isDeletingImage ? (
+                                                                <Loader2 className="h-4 w-4 animate-spin" />
+                                                            ) : (
+                                                                <X className="h-4 w-4" />
+                                                            )}
+                                                        </Button>
+                                                    </div>
+                                                )}
                                             </>
                                         ) : (
                                             <div className="absolute inset-0 flex flex-col items-center justify-center text-muted-foreground/50 gap-3">
                                                 <ImageIcon className="h-12 w-12 opacity-50" />
-                                                <span className="text-xs font-medium">输入链接预览图片</span>
+                                                <span className="text-xs font-medium">上传图片或输入链接</span>
                                             </div>
                                         )}
                                     </div>
 
-                                    <Input
-                                        value={formData.imageUrl}
-                                        onChange={(e) => handleChange("imageUrl", e.target.value)}
-                                        placeholder="输入图片 URL..."
-                                        className="bg-muted/30 font-mono text-xs text-muted-foreground"
-                                    />
+                                    {/* Upload Controls */}
+                                    <div className="flex gap-2">
+                                        <input
+                                            ref={fileInputRef}
+                                            type="file"
+                                            accept="image/*"
+                                            onChange={handleImageUpload}
+                                            className="hidden"
+                                        />
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            size="sm"
+                                            onClick={() => fileInputRef.current?.click()}
+                                            disabled={isUploadingImage || isDeletingImage}
+                                            className="flex-1"
+                                        >
+                                            {isUploadingImage ? (
+                                                <>
+                                                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                                                    上传中...
+                                                </>
+                                            ) : (
+                                                <>
+                                                    <Upload className="h-4 w-4 mr-2" />
+                                                    上传本地图片
+                                                </>
+                                            )}
+                                        </Button>
+                                    </div>
+
+                                    {/* URL Input */}
+                                    <div className="space-y-1">
+                                        <label className="text-xs text-muted-foreground">或输入图片 URL</label>
+                                        <Input
+                                            value={formData.imageUrl}
+                                            onChange={(e) => handleImageUrlChange(e.target.value)}
+                                            placeholder="https://example.com/image.png"
+                                            className="bg-muted/30 font-mono text-xs text-muted-foreground"
+                                            disabled={isUploadingImage || isDeletingImage}
+                                        />
+                                    </div>
+
                                     <p className="text-[11px] text-muted-foreground leading-tight">
                                         桌面端建议用高清参考图，避免拉伸。可放透视/构图草图。
                                     </p>
@@ -270,7 +431,7 @@ export function SeriesLocationEditForm({
                                     </div>
                                     <div className="grid grid-cols-2 gap-3 text-sm">
                                         <div className="p-3 rounded-lg bg-muted/60 border border-border/60">
-                                            <div className="text-[11px] text-muted-foreground">场景类型</div>
+                                            <div className="text-[11px] text-muted-foreground">地点类型</div>
                                             <div className="font-medium">{formData.setting || "未选择"}</div>
                                         </div>
                                         <div className="p-3 rounded-lg bg-muted/60 border border-border/60">

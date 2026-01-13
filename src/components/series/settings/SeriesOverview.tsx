@@ -53,7 +53,7 @@ export function SeriesOverview({ series, formState, updateField, characters, loc
                 <div className="p-4 rounded-xl border bg-card/50 flex flex-col items-center justify-center text-center">
                     <MapPin className="h-6 w-6 text-green-500 mb-2" />
                     <span className="text-2xl font-bold">{locations.length}</span>
-                    <span className="text-xs text-muted-foreground mt-1">系列场景</span>
+                    <span className="text-xs text-muted-foreground mt-1">系列地点</span>
                 </div>
             </div>
         </div>

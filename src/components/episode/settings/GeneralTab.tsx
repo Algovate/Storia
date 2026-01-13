@@ -97,7 +97,7 @@ export function GeneralTab({
                 <Layers className="h-4 w-4 text-primary" />
                 <div>
                     <h4 className="text-lg font-semibold">系列归属</h4>
-                    <p className="text-sm text-muted-foreground">选择的系列会影响角色/场景库、风格与视觉锁定。</p>
+                    <p className="text-sm text-muted-foreground">选择的系列会影响角色/地点库、风格与视觉锁定。</p>
                 </div>
             </div>
 
@@ -121,7 +121,7 @@ export function GeneralTab({
                         <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
                     </div>
                     <p className="text-[11px] text-muted-foreground">
-                        关联系列后，剧集自动继承系列的角色库、场景库与统一风格。
+                        关联系列后，剧集自动继承系列的角色库、地点库与统一风格。
                     </p>
                 </div>
 

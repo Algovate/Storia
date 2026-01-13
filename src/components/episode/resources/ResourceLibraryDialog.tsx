@@ -55,6 +55,7 @@ export function ResourceLibraryDialog({
     const [editImageUrl, setEditImageUrl] = useState("");
     const [isUploadingImage, setIsUploadingImage] = useState(false);
     const [isDeletingImage, setIsDeletingImage] = useState(false);
+    const [isPromoting, setIsPromoting] = useState(false);
     const fileInputRef = useRef<HTMLInputElement>(null);
 
     const handleUseSeriesLocation = async (seriesLoc: SeriesLocation) => {
@@ -114,7 +115,7 @@ export function ResourceLibraryDialog({
 
             const result = await res.json();
             setEditImageUrl(result.imageUrl || "");
-            
+
             // Update selected item if it's the one being edited
             if (selectedItem?.id === editingLocation.id) {
                 setSelectedItem((prev: InspectableItem | null) => prev ? {
@@ -167,7 +168,7 @@ export function ResourceLibraryDialog({
                 }
 
                 const result = await res.json();
-                
+
                 // Update selected item
                 if (selectedItem?.id === editingLocation.id) {
                     setSelectedItem((prev: InspectableItem | null) => prev ? {
@@ -256,6 +257,64 @@ export function ResourceLibraryDialog({
             toast.error("更新失败，请重试");
         } finally {
             setIsSubmitting(false);
+        }
+    };
+
+    const handlePromoteEpisodeLocation = async (item: InspectableItem) => {
+        if (item.type !== "episode-location" || !seriesId) return;
+
+        const episodeLocation = item as EpisodeLocation;
+        
+        // Check if already linked
+        if (episodeLocation.seriesLocationId) {
+            toast.error("该地点已关联到系列地点，无需提升");
+            return;
+        }
+
+        // Double check with user for confirmation
+        if (!confirm(`确定要将地点「${episodeLocation.name}」提升到系列级别吗？`)) {
+            return;
+        }
+
+        setIsPromoting(true);
+        try {
+            const res = await fetch(`/api/series/${seriesId}/locations/promote-episode-location`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ episodeLocationId: episodeLocation.id }),
+            });
+
+            if (!res.ok) {
+                const data = await res.json();
+                const errorMessage = data.error || data.message || "提升失败";
+                throw new Error(errorMessage);
+            }
+
+            const result = await res.json();
+
+            // Update the episode location via parent component to refresh the list
+            await onUpdateLocation(episodeLocation.id, {
+                seriesLocationId: result.seriesLocation.id,
+            });
+
+            // Update selected item to reflect the new association
+            if (selectedItem?.id === episodeLocation.id) {
+                setSelectedItem((prev: InspectableItem | null) => prev ? {
+                    ...prev,
+                    seriesLocationId: result.seriesLocation.id,
+                } as InspectableItem : null);
+            }
+
+            // Refresh series locations list
+            await refreshSeries();
+
+            toast.success(`地点「${episodeLocation.name}」已提升到系列`);
+        } catch (err) {
+            const errorMessage = err instanceof Error ? err.message : "提升失败";
+            toast.error(errorMessage);
+            console.error("Failed to promote episode location:", err);
+        } finally {
+            setIsPromoting(false);
         }
     };
 
@@ -348,12 +407,15 @@ export function ResourceLibraryDialog({
             {/* 3. Inspector Panel */}
             <ResourceInspector
                 item={selectedItem}
+                seriesId={seriesId}
                 onUse={handleUseItem}
                 onEdit={handleEdit}
                 onDelete={async (item) => {
                     // TODO: Confirm and delete
                     console.log("Delete requested for", item.id);
                 }}
+                onPromote={handlePromoteEpisodeLocation}
+                isPromoting={isPromoting}
             />
 
             {/* Edit Location Dialog */}
@@ -361,7 +423,7 @@ export function ResourceLibraryDialog({
                 <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
                     <div className="space-y-4 py-4">
                         <h3 className="text-lg font-medium">编辑地点</h3>
-                        
+
                         {/* Image Upload Section */}
                         <div className="space-y-2">
                             <label className="text-sm font-medium">参考图片</label>
@@ -460,7 +522,7 @@ export function ResourceLibraryDialog({
                             />
                         </div>
                         <div className="space-y-2">
-                            <label className="text-sm font-medium">Setting (场景设置)</label>
+                            <label className="text-sm font-medium">Setting (地点设置)</label>
                             <Input
                                 value={editSetting}
                                 onChange={e => setEditSetting(e.target.value)}
@@ -474,7 +536,7 @@ export function ResourceLibraryDialog({
                                 className="flex min-h-[60px] w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
                                 value={editDesc}
                                 onChange={e => setEditDesc(e.target.value)}
-                                placeholder="场景的视觉描述..."
+                                placeholder="地点的视觉描述..."
                             />
                         </div>
                         <div className="flex justify-end gap-2 pt-2">

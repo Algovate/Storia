@@ -52,7 +52,7 @@ const NAV_ITEMS_MAP = {
     style: { label: "美术风格", icon: Palette, description: "系列视觉基调与调色板" },
     production: { label: "生产规范", icon: Lock, description: "模型锁定与技术参数" },
     characters: { label: "角色库", icon: Users, description: "管理系列常驻角色" },
-    locations: { label: "场景库", icon: MapPin, description: "管理系列常用场景" },
+    locations: { label: "地点库", icon: MapPin, description: "管理系列常用地点" },
     plotthreads: { label: "剧情线", icon: GitBranch, description: "跟踪主线、支线和角色弧" },
     bible: { label: "系列圣经", icon: BookOpen, description: "世界观、主题与叙事规则" },
     outline: { label: "大纲规划", icon: FileText, description: "系列大纲与剧集规划" },
