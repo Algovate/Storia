@@ -14,11 +14,13 @@ export interface StyleContext {
     representationType: RepresentationType;
     stylePreset?: string | null;
     styleDetail?: string | null;
-    // Series baseline fields
+    // Series baseline fields (full styleConfig parity)
     globalNegativePrompt?: string | null;
     colorPalette?: ColorPalette | null;
     lightingStyle?: string | null;
     textureStyle?: string | null;
+    cameraLanguage?: string | null;  // Camera framing/angle guidance
+    toneGuideline?: string | null;   // Overall mood/atmosphere
 }
 
 const BASE_STYLE: Record<RepresentationType, { positive: string; negative: string }> = {
@@ -54,14 +56,48 @@ export function composeStylePrompt(style: StyleContext): { positive: string; neg
     const positiveParts = [base.positive];
     const negativeParts = [base.negative];
 
-    // Preset style
+    // Preset style (existing image presets)
     if (preset?.prompt) positiveParts.push(preset.prompt);
     if (preset?.negativePrompt) negativeParts.push(preset.negativePrompt);
+
+    // NEW: Try to expand stylePreset using video preset system (for unified preset support)
+    // This allows using presets like "monochrome", "anime", etc. across both image and video
+    if (style.stylePreset) {
+        try {
+            // Dynamically import video presets (avoid circular dependency)
+            const { getStylePreset: getVideoPreset } = require('@/lib/video/stylePresets');
+            const videoPreset = getVideoPreset(style.stylePreset);
+
+            if (videoPreset) {
+                // Add video preset fields as fallbacks if not already specified
+                if (videoPreset.colorPalette && !style.colorPalette) {
+                    positiveParts.push(videoPreset.colorPalette);
+                }
+                if (videoPreset.lightingStyle && !style.lightingStyle) {
+                    positiveParts.push(videoPreset.lightingStyle);
+                }
+                if (videoPreset.textureStyle && !style.textureStyle) {
+                    positiveParts.push(videoPreset.textureStyle);
+                }
+                if (videoPreset.toneGuideline && !style.toneGuideline) {
+                    positiveParts.push(videoPreset.toneGuideline);
+                }
+                // Note: cameraLanguage is less relevant for static images, but we could include framing hints
+            }
+        } catch (e) {
+            // Silently fail if video presets not available (e.g., during migration)
+        }
+    }
 
     // Episode-level style detail
     if (style.styleDetail) positiveParts.push(style.styleDetail);
 
-    // Series baseline: color palette
+    // Series/Episode baseline: tone (add early for mood setting)
+    if (style.toneGuideline) {
+        positiveParts.splice(1, 0, style.toneGuideline); // Insert after base style
+    }
+
+    // Series/Episode baseline: color palette
     if (style.colorPalette?.hex?.length) {
         const colorDesc = style.colorPalette.name
             ? `${style.colorPalette.name} color palette (${style.colorPalette.hex.join(", ")})`
@@ -69,17 +105,29 @@ export function composeStylePrompt(style: StyleContext): { positive: string; neg
         positiveParts.push(colorDesc);
     }
 
-    // Series baseline: lighting style
+    // Series/Episode baseline: lighting style
     if (style.lightingStyle) {
         positiveParts.push(style.lightingStyle);
     }
 
-    // Series baseline: texture style
+    // Series/Episode baseline: texture style
     if (style.textureStyle) {
         positiveParts.push(style.textureStyle);
     }
 
-    // Series baseline: global negative prompt
+    // Series/Episode baseline: camera language (for framing/composition hints)
+    if (style.cameraLanguage) {
+        // Parse camera language for static image composition hints
+        // e.g., "Handheld dynamic" -> "dynamic composition"
+        const cameraHint = style.cameraLanguage.toLowerCase().includes('close')
+            ? 'intimate framing, tight composition'
+            : style.cameraLanguage.toLowerCase().includes('wide')
+                ? 'wide framing, environmental context'
+                : `composition style: ${style.cameraLanguage}`;
+        positiveParts.push(cameraHint);
+    }
+
+    // Series/Episode baseline: global negative prompt
     if (style.globalNegativePrompt) {
         negativeParts.push(style.globalNegativePrompt);
     }
@@ -103,10 +151,14 @@ export function getStyleContext(episode: {
     stylePreset?: string | null;
     styleDetail?: string | null;
     globalNegativePrompt?: string | null;
+    cameraLanguage?: string | null;
+    toneGuideline?: string | null;
     series?: {
         colorPalette?: string | null;
         lightingStyle?: string | null;
         textureStyle?: string | null;
+        cameraLanguage?: string | null;
+        toneGuideline?: string | null;
         globalNegativePrompt?: string | null;
     } | null;
 }): StyleContext {
@@ -124,10 +176,12 @@ export function getStyleContext(episode: {
         representationType: episode.representationType,
         stylePreset: episode.stylePreset ?? null,
         styleDetail: episode.styleDetail ?? null,
-        // Merge episode + series globalNegativePrompt
+        // Merge episode + series fields (Episode takes priority)
         globalNegativePrompt: episode.globalNegativePrompt ?? episode.series?.globalNegativePrompt ?? null,
         colorPalette,
         lightingStyle: episode.series?.lightingStyle ?? null,
         textureStyle: episode.series?.textureStyle ?? null,
+        cameraLanguage: episode.cameraLanguage ?? episode.series?.cameraLanguage ?? null,
+        toneGuideline: episode.toneGuideline ?? episode.series?.toneGuideline ?? null,
     };
 }
