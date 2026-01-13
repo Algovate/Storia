@@ -1,5 +1,5 @@
 import prisma from "@/lib/db";
-import { SeriesCharacter, SeriesLocation } from "@prisma/client";
+import { SeriesCharacter, SeriesLocation, SeriesItem } from "@prisma/client";
 
 export class SeriesService {
     /**
@@ -26,5 +26,13 @@ export class SeriesService {
         }
         const locations = await prisma.seriesLocation.findMany({ where: { seriesId } });
         return new Map(locations.map((loc) => [loc.name, loc]));
+    }
+
+    static async getSeriesItemMap(seriesId?: string | null): Promise<Map<string, SeriesItem>> {
+        if (!seriesId) {
+            return new Map();
+        }
+        const items = await prisma.seriesItem.findMany({ where: { seriesId } });
+        return new Map(items.map((item) => [item.name, item]));
     }
 }

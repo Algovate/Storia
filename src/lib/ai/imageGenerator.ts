@@ -394,7 +394,11 @@ function buildPanelPrompt(
     retryAttempt: number | undefined,
     globalNegativePrompt: string | null,
     sceneReferenceImageData: string | undefined,
-    sceneContext?: SceneContext | null
+    sceneContext?: SceneContext | null,
+    itemContext?: {
+        name: string;
+        description: string;
+    } | null
 ): { prompt: string; images: Array<{ data: string; mimeType?: string; label?: string }> } {
     let prompt = `Create a storyboard panel image:
 Scene: ${action}
@@ -449,6 +453,13 @@ Character: ${characterDescription}`;
     }
     if (characterDescription.includes('Personality:')) {
         prompt += `\n\nPersonality Expression: Reflect the character's personality in their facial expression, body language, and overall demeanor.`;
+    }
+
+    if (itemContext) {
+        prompt += `\n\n[ITEM/PROP EMPHASIS]:
+Prop Name: ${itemContext.name}
+Description: ${itemContext.description}
+Requirement: This item MUST appear in the panel and match the description.`;
     }
 
     if (style) {
@@ -517,7 +528,12 @@ export async function generatePanelImage(
         series?: SeriesSanitizationConfig | null;
     },
     episodeId?: string,
-    sceneContext?: SceneContext | null
+    sceneContext?: SceneContext | null,
+    itemContext?: {
+        name: string;
+        description: string;
+        referenceImage?: string; // Base64
+    } | null
 ): Promise<ImageGenerationResult> {
     const shouldUsePreviousPanel = usePreviousPanel !== false && previousPanelData !== undefined;
     const style = styleContext ? composeStylePrompt(styleContext) : null;
@@ -547,7 +563,8 @@ export async function generatePanelImage(
             retryAttempt,
             currentGlobalNegativePrompt,
             sceneReferenceImageData,
-            sceneContext
+            sceneContext,
+            itemContext
         );
 
         const images: Array<{ data: string; mimeType?: string; label?: string }> = [];
@@ -579,8 +596,13 @@ export async function generatePanelImage(
             images.push({ data: sceneReferenceImageData, mimeType: "image/png", label: "ref_scene" });
         }
 
-        if (shouldUsePreviousPanel && previousPanelData) {
+        if (previousPanelData) {
             images.push({ data: previousPanelData, mimeType: "image/png", label: "ref_prev_panel" });
+        }
+
+
+        if (itemContext?.referenceImage) {
+            images.push({ data: itemContext.referenceImage, mimeType: "image/png", label: "ref_prop" });
         }
 
         // Re-calculate prompt with suffix if needed (duplicating some logic for safety refactor speed)
@@ -722,6 +744,8 @@ export async function generatePanelImage(
         }
         throw error;
     }
+
+
 }
 
 export async function generateEndFrameImage(

@@ -1,12 +1,24 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { Sidebar } from "./Sidebar";
 import { EmptyState } from "./EmptyState";
 import { CharacterGrid } from "./CharacterGrid";
-import { Check, ChevronLeft, Plus, Users, Zap, X, Loader2 } from "lucide-react";
+import { Check, ChevronLeft, Plus, Users, Zap, X, Loader2, Upload, Image as ImageIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { useCharacters } from "@/hooks/useCharacters";
+import {
+    Dialog,
+    DialogContent,
+    DialogHeader,
+    DialogTitle,
+    DialogFooter,
+} from "@/components/ui/Dialog";
+import { Input } from "@/components/ui/Input";
+import { Label } from "@/components/ui/Label";
+import { Button } from "@/components/ui/Button";
+import Image from "next/image";
+import { useToast } from "@/components/ui";
 
 interface CharacterSidebarProps {
     characters: ReturnType<typeof useCharacters>;
@@ -17,9 +29,15 @@ interface CharacterSidebarProps {
 }
 
 export function CharacterSidebar({ characters, hasParsed, onImageClick, ttsModel, onCollapse }: CharacterSidebarProps) {
+    const toast = useToast();
     const [showNameInput, setShowNameInput] = useState(false);
+    const [showAddDialog, setShowAddDialog] = useState(false);
     const [newCharacterName, setNewCharacterName] = useState("");
+    const [newCharacterImageUrl, setNewCharacterImageUrl] = useState("");
     const [isAddingCharacter, setIsAddingCharacter] = useState(false);
+    const [isUploadingImage, setIsUploadingImage] = useState(false);
+    const [isValidImage, setIsValidImage] = useState(true);
+    const fileInputRef = useRef<HTMLInputElement>(null);
 
     const confirmedCount = characters.characters.filter((c) => c.referenceImages?.some(img => img.isConfirmed)).length;
     const allConfirmed = characters.characters.length > 0
@@ -29,26 +47,58 @@ export function CharacterSidebar({ characters, hasParsed, onImageClick, ttsModel
 
     const handleOpenNameInput = () => {
         setNewCharacterName("");
+        setNewCharacterImageUrl("");
         setShowNameInput(true);
+        setShowAddDialog(true);
     };
 
     const handleSubmitNewCharacter = async () => {
         if (!newCharacterName.trim()) return;
         setIsAddingCharacter(true);
         try {
-            await characters.handleAddCharacter(newCharacterName.trim());
+            await characters.handleAddCharacter(
+                newCharacterName.trim(),
+                newCharacterImageUrl || undefined
+            );
             setShowNameInput(false);
+            setShowAddDialog(false);
             setNewCharacterName("");
+            setNewCharacterImageUrl("");
         } finally {
             setIsAddingCharacter(false);
         }
     };
 
+    const handleImageUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+        const file = event.target.files?.[0];
+        if (!file) return;
+
+        if (!file.type.startsWith("image/")) {
+            toast.error("请选择图片文件");
+            return;
+        }
+
+        setIsUploadingImage(true);
+        try {
+            // For now, we'll just set the image URL after character creation
+            // Or we can create a temporary character first
+            toast.error("请先创建角色，然后编辑添加参考图");
+        } catch (err) {
+            toast.error(err instanceof Error ? err.message : "上传失败");
+        } finally {
+            setIsUploadingImage(false);
+            if (fileInputRef.current) {
+                fileInputRef.current.value = "";
+            }
+        }
+    };
+
     const handleKeyDown = (e: React.KeyboardEvent) => {
-        if (e.key === "Enter" && !isAddingCharacter) {
+        if (e.key === "Enter" && !isAddingCharacter && (e.ctrlKey || e.metaKey)) {
             handleSubmitNewCharacter();
         } else if (e.key === "Escape") {
             setShowNameInput(false);
+            setShowAddDialog(false);
         }
     };
 
@@ -128,48 +178,140 @@ export function CharacterSidebar({ characters, hasParsed, onImageClick, ttsModel
                 ),
             }}
         >
-            {/* Name input dialog */}
-            {showNameInput && (
-                <div className="mb-3 p-3 rounded-lg border border-primary/30 bg-primary/5">
-                    <div className="flex items-center gap-2 mb-2">
-                        <span className="text-xs font-medium text-foreground">输入角色名称</span>
-                        <span className="text-[10px] text-muted-foreground">(AI 将从故事中提取角色信息)</span>
+            {/* Add Character Dialog */}
+            <Dialog open={showAddDialog} onOpenChange={(open) => {
+                setShowAddDialog(open);
+                if (!open) {
+                    setShowNameInput(false);
+                    setNewCharacterName("");
+                    setNewCharacterImageUrl("");
+                }
+            }}>
+                <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+                    <DialogHeader>
+                        <DialogTitle>创建新角色</DialogTitle>
+                    </DialogHeader>
+                    <div className="space-y-4 py-4">
+                        <div>
+                            <Label htmlFor="character-name">角色名称 *</Label>
+                            <Input
+                                id="character-name"
+                                value={newCharacterName}
+                                onChange={(e) => setNewCharacterName(e.target.value)}
+                                onKeyDown={handleKeyDown}
+                                placeholder="如：李雷、韩梅梅..."
+                                className="mt-1"
+                                autoFocus
+                                disabled={isAddingCharacter}
+                            />
+                            <p className="text-xs text-muted-foreground mt-1">
+                                AI 将从故事中提取角色信息（外观、服装、色彩等）
+                            </p>
+                        </div>
+                        <div>
+                            <Label htmlFor="character-image">参考图片（可选）</Label>
+                            <div className="space-y-2 mt-1">
+                                <div className="flex gap-2">
+                                    <input
+                                        ref={fileInputRef}
+                                        type="file"
+                                        accept="image/*"
+                                        onChange={handleImageUpload}
+                                        className="hidden"
+                                    />
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() => fileInputRef.current?.click()}
+                                        disabled={isUploadingImage || isAddingCharacter}
+                                        className="flex-1"
+                                    >
+                                        {isUploadingImage ? (
+                                            <>
+                                                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                                                上传中...
+                                            </>
+                                        ) : (
+                                            <>
+                                                <Upload className="h-4 w-4 mr-2" />
+                                                上传本地图片
+                                            </>
+                                        )}
+                                    </Button>
+                                </div>
+                                <div className="space-y-1">
+                                    <Label htmlFor="character-image-url" className="text-xs text-muted-foreground">或输入图片 URL</Label>
+                                    <Input
+                                        id="character-image-url"
+                                        value={newCharacterImageUrl}
+                                        onChange={(e) => {
+                                            setNewCharacterImageUrl(e.target.value);
+                                            if (e.target.value) {
+                                                setIsValidImage(true);
+                                            }
+                                        }}
+                                        placeholder="https://example.com/image.png"
+                                        className="font-mono text-xs"
+                                        disabled={isAddingCharacter}
+                                    />
+                                </div>
+                                {newCharacterImageUrl && (
+                                    <div className="relative aspect-square w-full max-w-xs rounded-lg border overflow-hidden bg-muted">
+                                        <Image
+                                            src={newCharacterImageUrl}
+                                            alt="Preview"
+                                            fill
+                                            className="object-cover"
+                                            onLoad={() => setIsValidImage(true)}
+                                            onError={() => setIsValidImage(false)}
+                                            unoptimized
+                                        />
+                                        {!isValidImage && (
+                                            <div className="absolute inset-0 flex items-center justify-center bg-destructive/10 text-destructive text-xs">
+                                                无效的图片链接
+                                            </div>
+                                        )}
+                                    </div>
+                                )}
+                            </div>
+                            <p className="text-xs text-muted-foreground mt-2">
+                                也可以稍后通过"生成参考图"功能创建
+                            </p>
+                        </div>
                     </div>
-                    <div className="flex gap-2">
-                        <input
-                            type="text"
-                            value={newCharacterName}
-                            onChange={(e) => setNewCharacterName(e.target.value)}
-                            onKeyDown={handleKeyDown}
-                            placeholder="如：李雷、韩梅梅..."
-                            className="flex-1 h-8 px-3 text-sm rounded-md border border-border bg-background focus:outline-none focus:ring-1 focus:ring-primary/50"
-                            autoFocus
+                    <DialogFooter>
+                        <Button
+                            variant="outline"
+                            onClick={() => {
+                                setShowAddDialog(false);
+                                setShowNameInput(false);
+                                setNewCharacterName("");
+                                setNewCharacterImageUrl("");
+                            }}
                             disabled={isAddingCharacter}
-                        />
-                        <button
-                            type="button"
+                        >
+                            取消
+                        </Button>
+                        <Button
                             onClick={handleSubmitNewCharacter}
                             disabled={!newCharacterName.trim() || isAddingCharacter}
-                            className="h-8 px-3 rounded-md bg-primary text-primary-foreground text-xs font-medium hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1"
                         >
                             {isAddingCharacter ? (
-                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                <>
+                                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                                    创建中...
+                                </>
                             ) : (
-                                <Plus className="h-3.5 w-3.5" />
+                                <>
+                                    <Plus className="h-4 w-4 mr-2" />
+                                    创建角色
+                                </>
                             )}
-                            添加
-                        </button>
-                        <button
-                            type="button"
-                            onClick={() => setShowNameInput(false)}
-                            className="h-8 w-8 rounded-md border border-border text-muted-foreground hover:text-foreground hover:bg-muted flex items-center justify-center"
-                            disabled={isAddingCharacter}
-                        >
-                            <X className="h-3.5 w-3.5" />
-                        </button>
-                    </div>
-                </div>
-            )}
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
 
             {!hasParsed ? (
                 <EmptyState

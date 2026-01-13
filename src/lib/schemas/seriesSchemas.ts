@@ -77,3 +77,16 @@ export const updateSeriesLocationSchema = createSeriesLocationSchema.partial();
 
 export type CreateSeriesLocationInput = z.infer<typeof createSeriesLocationSchema>;
 export type UpdateSeriesLocationInput = z.infer<typeof updateSeriesLocationSchema>;
+
+export const createSeriesItemSchema = z.object({
+    name: z.string().min(1).max(100),
+    description: z.string().max(500).optional().nullable(),
+    category: z.string().max(50).optional().nullable(),
+    imageUrl: z.string().url().optional().nullable(),
+    thumbnailUrl: z.string().url().optional().nullable(),
+});
+
+export const updateSeriesItemSchema = createSeriesItemSchema.partial();
+
+export type CreateSeriesItemInput = z.infer<typeof createSeriesItemSchema>;
+export type UpdateSeriesItemInput = z.infer<typeof updateSeriesItemSchema>;

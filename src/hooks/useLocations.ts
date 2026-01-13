@@ -1,6 +1,6 @@
 import { useState, useCallback, useEffect } from "react";
 import { useToast } from "@/components/ui";
-import type { EpisodeLocation } from "@prisma/client";
+import type { EpisodeLocation } from "@/types/episode";
 
 interface UseLocationsOptions {
     episodeId: string;
@@ -35,12 +35,24 @@ export function useLocations({ episodeId, initialLocations = [] }: UseLocationsO
         }
     }, [episodeId, fetchLocations, initialLocations.length]);
 
-    const handleAddLocation = useCallback(async (name: string, description: string, seriesLocationId?: string) => {
+    const handleAddLocation = useCallback(async (
+        name: string,
+        description: string,
+        imageUrl?: string,
+        seriesLocationId?: string,
+        imageFile?: File
+    ) => {
         try {
+            // 1. Create the location first
             const res = await fetch(`/api/episodes/${episodeId}/locations`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ name, description, seriesLocationId }),
+                body: JSON.stringify({
+                    name,
+                    description: description || undefined,
+                    imageUrl: imageUrl || undefined,
+                    seriesLocationId: seriesLocationId || undefined,
+                }),
             });
 
             if (!res.ok) {
@@ -48,9 +60,39 @@ export function useLocations({ episodeId, initialLocations = [] }: UseLocationsO
                 throw new Error(data.error || "创建场景失败");
             }
 
-            const newLocation = await res.json();
+            let newLocation = await res.json();
+
+            // 2. If there is a file, upload it
+            if (imageFile) {
+                try {
+                    const formData = new FormData();
+                    formData.append("file", imageFile);
+
+                    const uploadRes = await fetch(`/api/episodes/${episodeId}/locations/${newLocation.id}/image`, {
+                        method: "POST",
+                        body: formData,
+                    });
+
+                    if (!uploadRes.ok) {
+                        toast.warning("场景已创建，但图片上传失败");
+                    } else {
+                        const uploadData = await uploadRes.json();
+                        // Update the local object with the new image URLs
+                        newLocation = {
+                            ...newLocation,
+                            imageUrl: uploadData.imageUrl,
+                            thumbnailUrl: uploadData.thumbnailUrl,
+                        };
+                    }
+                } catch (uploadErr) {
+                    console.error("Image upload error:", uploadErr);
+                    toast.warning("场景已创建，但图片上传出错");
+                }
+            }
+
             setLocations(prev => [...prev, newLocation]);
             toast.success(`已添加场景「${newLocation.name}」`);
+            return newLocation;
         } catch (error) {
             toast.error(error instanceof Error ? error.message : "创建场景失败");
             throw error; // Re-throw to let component handle state
@@ -78,11 +120,29 @@ export function useLocations({ episodeId, initialLocations = [] }: UseLocationsO
         }
     }, [episodeId, toast]);
 
+    const handleDeleteLocation = useCallback(async (id: string) => {
+        try {
+            const res = await fetch(`/api/episodes/${episodeId}/locations/${id}`, {
+                method: "DELETE",
+            });
+
+            if (!res.ok) throw new Error("Delete failed");
+
+            setLocations(prev => prev.filter(loc => loc.id !== id));
+            toast.success("场景已删除");
+        } catch (error) {
+            console.error(error);
+            toast.error("删除场景失败");
+            throw error;
+        }
+    }, [episodeId, toast]);
+
     return {
         locations,
         isLoading,
         fetchLocations,
         handleAddLocation,
-        handleUpdateLocation
+        handleUpdateLocation,
+        handleDeleteLocation
     };
 }

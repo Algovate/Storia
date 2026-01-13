@@ -1,23 +1,17 @@
 import { useState, useEffect } from "react";
 import { Badge, Button, Card, CardContent, useToast } from "@/components/ui";
 import { Dialog, DialogContent } from "@/components/ui/Dialog";
-import { Users, MapPin, Loader2, X, Film, ArrowRight, Edit } from "lucide-react";
+import { Users, MapPin, Package, Loader2, X, Film, ArrowRight, Edit } from "lucide-react";
 import Link from "next/link";
 import Image from "next/image";
 import { SeriesCharacterEditForm } from "@/components/series/settings/SeriesCharacterEditForm";
 import { SeriesLocationEditForm } from "@/components/series/settings/SeriesLocationEditForm";
-import type { SeriesCharacter, SeriesLocation } from "@/types/episode";
+import { SeriesItemEditForm } from "@/components/series/settings/SeriesItemEditForm";
+import type { SeriesCharacter, SeriesLocation, SeriesItem, AssetUsage } from "@/types/episode";
 import { cn } from "@/lib/utils";
+import { getItemCategoryLabel } from "@/lib/utils/itemCategories";
 
-interface AssetUsage {
-    characterId?: string;
-    characterName?: string;
-    sceneId?: string;
-    sceneName?: string;
-    episodeId: string;
-    episodeName: string;
-    episodeNumber: number | null;
-}
+// AssetUsage is imported from @/types/episode
 
 interface SeriesCharacterDetail {
     id: string;
@@ -51,9 +45,35 @@ interface SeriesLocationDetail {
     usageCount: number;
 }
 
+interface SeriesItemDetail {
+    id: string;
+    name: string;
+    description?: string | null;
+    category?: string | null;
+    imageUrl?: string | null;
+    thumbnailUrl?: string | null;
+    usages?: {
+        panels: Array<{
+            panelId: string;
+            panelOrder: number;
+            episodeId: string;
+            episodeName: string;
+            episodeNumber: number | null;
+        }>;
+        scenes: Array<{
+            sceneId: string;
+            sceneName: string;
+            episodeId: string;
+            episodeName: string;
+            episodeNumber: number | null;
+        }>;
+    };
+    usageCount: number;
+}
+
 interface SeriesAssetDetailModalProps {
     seriesId: string;
-    assetType: "character" | "location";
+    assetType: "character" | "location" | "item";
     assetId: string | null;
     onClose: () => void;
 }
@@ -68,6 +88,7 @@ export function SeriesAssetDetailModal({
     const [isLoading, setIsLoading] = useState(true);
     const [character, setCharacter] = useState<SeriesCharacterDetail | null>(null);
     const [location, setLocation] = useState<SeriesLocationDetail | null>(null);
+    const [item, setItem] = useState<SeriesItemDetail | null>(null);
     const [isEditing, setIsEditing] = useState(false);
     const [isSaving, setIsSaving] = useState(false);
 
@@ -80,18 +101,29 @@ export function SeriesAssetDetailModal({
         async function fetchDetail() {
             setIsLoading(true);
             try {
-                const endpoint = assetType === "character"
-                    ? `/api/series/${seriesId}/characters/${assetId}`
-                    : `/api/series/${seriesId}/locations/${assetId}`;
+                let endpoint = "";
+                if (assetType === "character") {
+                    endpoint = `/api/series/${seriesId}/characters/${assetId}`;
+                } else if (assetType === "location") {
+                    endpoint = `/api/series/${seriesId}/locations/${assetId}`;
+                } else if (assetType === "item") {
+                    endpoint = `/api/series/${seriesId}/items/${assetId}`;
+                }
                 const res = await fetch(endpoint);
                 if (!res.ok) throw new Error("Failed to fetch");
                 const data = await res.json();
                 if (assetType === "character") {
                     setCharacter(data);
                     setLocation(null);
-                } else {
+                    setItem(null);
+                } else if (assetType === "location") {
                     setLocation(data);
                     setCharacter(null);
+                    setItem(null);
+                } else if (assetType === "item") {
+                    setItem(data);
+                    setCharacter(null);
+                    setLocation(null);
                 }
             } catch (error) {
                 toast.error("加载资产详情失败");
@@ -150,8 +182,52 @@ export function SeriesAssetDetailModal({
         }
     };
 
-    const asset = character || location;
-    const usages = asset?.usages || [];
+    const handleSaveItem = async (data: Partial<SeriesItem>) => {
+        if (!item) return;
+        setIsSaving(true);
+        try {
+            const res = await fetch(`/api/series/${seriesId}/items/${item.id}`, {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(data),
+            });
+
+            if (!res.ok) throw new Error("Failed to update item");
+
+            const updated = await res.json();
+            setItem(prev => prev ? { ...prev, ...updated } : null);
+            setIsEditing(false);
+            toast.success("物品信息已更新");
+        } catch (error) {
+            toast.error("更新失败");
+        } finally {
+            setIsSaving(false);
+        }
+    };
+
+    const asset = character || location || item;
+    // Handle usages: can be AssetUsage[] or { panels: [...], scenes: [...] }
+    let usages: AssetUsage[] = [];
+    if (asset?.usages) {
+        if (Array.isArray(asset.usages)) {
+            usages = asset.usages;
+        } else if (item?.usages && 'panels' in item.usages) {
+            usages = [
+                ...(item.usages.panels || []).map((p: any) => ({
+                    episodeId: p.episodeId,
+                    episodeName: p.episodeName,
+                    episodeNumber: p.episodeNumber,
+                })),
+                ...(item.usages.scenes || []).map((s: any) => ({
+                    episodeId: s.episodeId,
+                    episodeName: s.episodeName,
+                    episodeNumber: s.episodeNumber,
+                    sceneId: s.sceneId,
+                    sceneName: s.sceneName,
+                })),
+            ];
+        }
+    }
 
     const characterForEdit = character ? {
         ...character,
@@ -162,6 +238,10 @@ export function SeriesAssetDetailModal({
         ...location,
     } as unknown as SeriesLocation : null;
 
+    const itemForEdit = item ? {
+        ...item,
+    } as unknown as SeriesItem : null;
+
     const metadataChips = assetType === "character" && character ? [
         { label: "性别", value: character.gender },
         { label: "年龄段", value: character.ageRange },
@@ -171,6 +251,8 @@ export function SeriesAssetDetailModal({
     ].filter(chip => chip.value) : assetType === "location" && location ? [
         { label: "类型", value: location.setting },
         { label: "氛围", value: location.mood },
+    ].filter(chip => chip.value) : assetType === "item" && item ? [
+        { label: "类别", value: item.category ? getItemCategoryLabel(item.category) : null },
     ].filter(chip => chip.value) : [];
 
     const InfoTile = ({ title, content }: { title: string; content?: string | null }) => (
@@ -210,6 +292,14 @@ export function SeriesAssetDetailModal({
                                 onCancel={() => setIsEditing(false)}
                                 isSaving={isSaving}
                             />
+                        ) : assetType === "item" && itemForEdit ? (
+                            <SeriesItemEditForm
+                                item={itemForEdit}
+                                seriesId={seriesId}
+                                onSave={handleSaveItem}
+                                onCancel={() => setIsEditing(false)}
+                                isSaving={isSaving}
+                            />
                         ) : null}
                     </div>
                 ) : asset ? (
@@ -228,9 +318,11 @@ export function SeriesAssetDetailModal({
                                         "h-12 w-12 rounded-xl flex items-center justify-center border shadow-sm",
                                         assetType === "character"
                                             ? "bg-blue-500/10 text-blue-500 border-blue-500/30"
-                                            : "bg-amber-500/10 text-amber-600 border-amber-500/30"
+                                            : assetType === "location"
+                                                ? "bg-amber-500/10 text-amber-600 border-amber-500/30"
+                                                : "bg-purple-500/10 text-purple-600 border-purple-500/30"
                                     )}>
-                                        {assetType === "character" ? <Users className="h-5 w-5" /> : <MapPin className="h-5 w-5" />}
+                                        {assetType === "character" ? <Users className="h-5 w-5" /> : assetType === "location" ? <MapPin className="h-5 w-5" /> : <Package className="h-5 w-5" />}
                                     </div>
                                     <div className="space-y-2">
                                         <div className="flex flex-wrap items-center gap-3">
@@ -243,6 +335,11 @@ export function SeriesAssetDetailModal({
                                                             "bg-blue-500/15 text-blue-100 border border-blue-500/30"
                                                 )}>
                                                     {character.storyRole}
+                                                </span>
+                                            )}
+                                            {assetType === "item" && item?.category && (
+                                                <span className="px-2 py-1 rounded-full text-[11px] font-semibold bg-purple-500/20 text-purple-200 border border-purple-500/40">
+                                                    {getItemCategoryLabel(item.category)}
                                                 </span>
                                             )}
                                             {assetType === "location" && location?.setting && (
@@ -319,7 +416,7 @@ export function SeriesAssetDetailModal({
                                     <Card className="bg-card/70 border-border/60 shadow-sm">
                                         <CardContent className="p-5 space-y-3">
                                             <div className="flex items-center gap-2 text-[11px] uppercase tracking-[0.08em] text-muted-foreground">
-                                                {assetType === "character" ? "人物小传" : "视觉描述"}
+                                                {assetType === "character" ? "人物小传" : assetType === "location" ? "视觉描述" : "物品描述"}
                                                 <span className="h-px w-10 bg-border" />
                                             </div>
                                             <div className="text-sm leading-relaxed text-foreground/90 whitespace-pre-line bg-muted/50 border border-border/50 rounded-xl p-4">
@@ -386,7 +483,7 @@ export function SeriesAssetDetailModal({
                                                     />
                                                 ) : (
                                                     <div className="w-full h-full flex flex-col items-center justify-center text-muted-foreground bg-muted/50">
-                                                        {assetType === "character" ? <Users className="h-16 w-16 mb-2 opacity-20" /> : <MapPin className="h-16 w-16 mb-2 opacity-20" />}
+                                                        {assetType === "character" ? <Users className="h-16 w-16 mb-2 opacity-20" /> : assetType === "location" ? <MapPin className="h-16 w-16 mb-2 opacity-20" /> : <Package className="h-16 w-16 mb-2 opacity-20" />}
                                                         <span className="text-sm opacity-50">暂无参考图</span>
                                                     </div>
                                                 )}
@@ -432,6 +529,14 @@ export function SeriesAssetDetailModal({
                                                             </div>
                                                         )}
                                                     </>
+                                                )}
+                                                {assetType === "item" && item && (
+                                                    <div className="space-y-2">
+                                                        <div className="text-xs text-muted-foreground">物品描述</div>
+                                                        <div className="text-sm text-foreground/90 leading-relaxed">
+                                                            {item.description || "暂无描述"}
+                                                        </div>
+                                                    </div>
                                                 )}
                                                 {assetType === "location" && location && (
                                                     <>

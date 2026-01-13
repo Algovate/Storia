@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/Button";
 import { MapPin, Image as ImageIcon, Check, ArrowDownToLine, Search } from "lucide-react";
 import Image from "next/image";
-import type { SeriesLocation, EpisodeLocation } from "@prisma/client";
+import type { SeriesLocation, EpisodeLocation } from "@/types/episode";
 import { Input } from "@/components/ui/Input";
 import { useState } from "react";
 

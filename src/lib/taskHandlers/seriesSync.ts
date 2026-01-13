@@ -1,5 +1,5 @@
 import prisma from "@/lib/db";
-import { AsyncTask, Prisma, Episode, Series, SeriesCharacter, SeriesLocation, Character } from "@prisma/client";
+import { AsyncTask, Prisma, Episode, Series, SeriesCharacter, SeriesLocation, SeriesItem, Character, EpisodeItem } from "@prisma/client";
 import { emitTaskComplete, emitTaskUpdate } from "@/lib/socket";
 import { claimAsyncTask } from "@/lib/taskHandlers/taskClaim";
 
@@ -43,6 +43,10 @@ interface SeriesSyncMetadata {
         locationsLinked: number;
         createdLocationNames: string[];
         linkedLocationNames: string[];
+        itemsCreated: number;
+        itemsLinked: number;
+        createdItemNames: string[];
+        linkedItemNames: string[];
     };
 }
 
@@ -396,6 +400,79 @@ async function syncLocations(
     return { createdLocationNames, linkedLocationNames };
 }
 
+/**
+ * Synchronize Items from Series to Episode
+ */
+async function syncItems(
+    episodeId: string,
+    seriesItems: SeriesItem[],
+    episodeItems: EpisodeItem[]
+): Promise<{ createdItemNames: string[], linkedItemNames: string[] }> {
+    const episodeMap = new Map(episodeItems.map((item) => [item.name, item]));
+    const createdItemNames: string[] = [];
+    const linkedItemNames: string[] = [];
+
+    // Avoid empty transaction
+    if (seriesItems.length === 0) {
+        return { createdItemNames, linkedItemNames };
+    }
+
+    await prisma.$transaction(async (tx) => {
+        for (const si of seriesItems) {
+            const existing = episodeMap.get(si.name);
+            if (existing) {
+                if (!existing.seriesItemId) {
+                    await tx.episodeItem.update({
+                        where: { id: existing.id },
+                        data: {
+                            seriesItemId: si.id,
+                            description: existing.description ?? si.description ?? undefined,
+                            category: existing.category ?? si.category ?? undefined,
+                        },
+                    });
+
+                    // Copy series item's image if episode item has none
+                    if (si.imageUrl && !existing.imageUrl) {
+                        await tx.episodeItem.update({
+                            where: { id: existing.id },
+                            data: {
+                                imageUrl: si.imageUrl,
+                                thumbnailUrl: si.thumbnailUrl || undefined,
+                                imageData: si.imageData || undefined,
+                                isConfirmed: si.isConfirmed,
+                            },
+                        });
+                    }
+
+                    linkedItemNames.push(si.name);
+                }
+                continue;
+            }
+
+            await tx.episodeItem.create({
+                data: {
+                    episodeId,
+                    seriesItemId: si.id,
+                    name: si.name,
+                    description: si.description,
+                    category: si.category,
+                    imageUrl: si.imageUrl,
+                    thumbnailUrl: si.thumbnailUrl,
+                    imageData: si.imageData,
+                    isConfirmed: si.isConfirmed,
+                },
+            });
+
+            createdItemNames.push(si.name);
+        }
+    }, {
+        maxWait: 5000,
+        timeout: 30000 // 30s timeout
+    });
+
+    return { createdItemNames, linkedItemNames };
+}
+
 // ============================================================================
 // Main Task Handler
 // ============================================================================
@@ -421,14 +498,16 @@ export async function handleSeriesSyncTask(task: AsyncTask) {
 
         await updateTaskProgress(task.id, task.episodeId, 20);
 
-        const [series, seriesCharacters, episodeCharacters, seriesLocations] = await Promise.all([
+        const [series, seriesCharacters, episodeCharacters, seriesLocations, seriesItems, episodeItems] = await Promise.all([
             prisma.series.findUnique({ where: { id: episode.seriesId } }),
             prisma.seriesCharacter.findMany({ where: { seriesId: episode.seriesId } }),
             prisma.character.findMany({
                 where: { episodeId: task.episodeId },
                 include: { referenceImages: true },
             }),
-            prisma.seriesLocation.findMany({ where: { seriesId: episode.seriesId } })
+            prisma.seriesLocation.findMany({ where: { seriesId: episode.seriesId } }),
+            prisma.seriesItem.findMany({ where: { seriesId: episode.seriesId } }),
+            prisma.episodeItem.findMany({ where: { episodeId: task.episodeId } })
         ]);
 
         if (!series) throw new Error("Series not found");
@@ -445,9 +524,13 @@ export async function handleSeriesSyncTask(task: AsyncTask) {
 
         // 4. Sync Locations
         const locResult = await syncLocations(task.episodeId, seriesLocations);
+        await updateTaskProgress(task.id, task.episodeId, 80);
+
+        // 5. Sync Items
+        const itemResult = await syncItems(task.episodeId, seriesItems, episodeItems);
         await updateTaskProgress(task.id, task.episodeId, 90);
 
-        // 5. Complete
+        // 6. Complete
         const result: SeriesSyncMetadata = {
             result: {
                 charactersCreated: charResult.createdNames.length,
@@ -459,12 +542,16 @@ export async function handleSeriesSyncTask(task: AsyncTask) {
                 locationsLinked: locResult.linkedLocationNames.length,
                 createdLocationNames: locResult.createdLocationNames,
                 linkedLocationNames: locResult.linkedLocationNames,
+                itemsCreated: itemResult.createdItemNames.length,
+                itemsLinked: itemResult.linkedItemNames.length,
+                createdItemNames: itemResult.createdItemNames,
+                linkedItemNames: itemResult.linkedItemNames,
             }
         };
 
         console.log(
             `[SeriesSync] Completed for episode ${task.episodeId}: ` +
-            `${charResult.createdNames.length} chars created, ${locResult.createdLocationNames.length} locs created.`
+            `${charResult.createdNames.length} chars created, ${locResult.createdLocationNames.length} locs created, ${itemResult.createdItemNames.length} items created.`
         );
 
         await updateTaskProgress(task.id, task.episodeId, 100, "SUCCEEDED", result);

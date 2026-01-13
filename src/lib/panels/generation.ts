@@ -13,7 +13,7 @@ import { applyComicFX, FXConfig, FXType } from "@/lib/style/comicFxEngine";
 import { type ConsistencyProfile } from "@/lib/style/consistencyProfiles";
 import { getAIConfig } from "@/lib/config/server";
 import { type StyleContext, shouldAnalyzeAction } from "@/lib/style/composer";
-import type { Character, ReferenceImage, Panel, Scene } from "@prisma/client";
+import type { Character, ReferenceImage, Panel, Scene, EpisodeItem, SeriesItem } from "@prisma/client";
 import { updateEpisodeStatusFromPanels } from "@/lib/panels/utils";
 
 // Types
@@ -44,6 +44,8 @@ export type PanelWithScene = Panel & {
         referenceImage: SceneRefImage | null;
         episodeLocation: SimpleEpisodeLocation | null;
     }) | null;
+    episodeItem?: EpisodeItem | null;
+    seriesItem?: SeriesItem | null;
 };
 
 export interface PanelGenerationResult {
@@ -456,6 +458,22 @@ export async function processSinglePanel(
         location: (panel.scene.episodeLocation?.setting || panel.scene.episodeLocation?.name) || panel.scene.setting // Prefer linked location setting, then name, then scene setting
     } : null;
 
+    // Build Item Context
+    let itemContext: { name: string; description: string; referenceImage?: string } | null = null;
+    const activeItem = panel.episodeItem || panel.seriesItem;
+    if (activeItem) {
+        let itemRefImage: string | undefined;
+        if (activeItem.imageUrl) {
+            itemRefImage = await loadImageAsBase64(activeItem.imageUrl);
+        }
+        itemContext = {
+            name: activeItem.name,
+            description: activeItem.description || "",
+            referenceImage: itemRefImage
+        };
+        console.log(`[panels/generate] Using item context: ${activeItem.name}`);
+    }
+
     const charactersOnScreen = parseStringArray(panel.charactersOnScreen);
 
     // Parse and normalize CharacterConstraints
@@ -538,7 +556,8 @@ export async function processSinglePanel(
                 imageGenModel,
                 sanitizationConfig,
                 episodeId,
-                sceneContext
+                sceneContext,
+                itemContext
             );
             latestImagePrompt = result.prompt ?? null;
             const fxConfigs = resolvedFxConfigs;

@@ -5,6 +5,7 @@ import {
     Library,
     MapPin,
     Users,
+    Package,
     Layers,
     Film,
     ChevronRight,
@@ -14,8 +15,10 @@ import {
 export type ResourceCategory =
     | "series-locations"
     | "series-characters"
+    | "series-items"
     | "episode-locations"
-    | "episode-characters";
+    | "episode-characters"
+    | "episode-items";
 
 interface ResourceSidebarProps {
     selectedCategory: ResourceCategory;
@@ -66,6 +69,11 @@ export function ResourceSidebar({
                         "系列角色库",
                         <Users className="w-4 h-4 text-purple-500" />
                     )}
+                    {renderItem(
+                        "series-items",
+                        "系列物品库",
+                        <Package className="w-4 h-4 text-blue-500" />
+                    )}
                 </div>
             </div>
 
@@ -83,6 +91,11 @@ export function ResourceSidebar({
                         "episode-characters",
                         "本集选角",
                         <Users className="w-4 h-4 text-green-500" />
+                    )}
+                    {renderItem(
+                        "episode-items",
+                        "本集物品",
+                        <Package className="w-4 h-4 text-green-500" />
                     )}
                 </div>
             </div>

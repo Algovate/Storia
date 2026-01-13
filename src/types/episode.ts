@@ -76,6 +76,8 @@ export interface Episode {
 
     story?: Story | null;
     characters?: Character[];
+    locations?: EpisodeLocation[];
+    items?: EpisodeItem[];
     panels?: Panel[];
     createdAt: Date;
     updatedAt: Date;
@@ -112,6 +114,7 @@ export interface Series {
     sanitizationConfig?: SeriesSanitizationConfig | null; // Series-level sanitization settings
     characters?: SeriesCharacter[];
     locations?: SeriesLocation[];
+    items?: SeriesItem[];
     episodes?: Episode[];
     _count?: { episodes: number } | null;
 }
@@ -145,7 +148,10 @@ export interface SeriesLocation {
     mood?: string | null;
     imageUrl?: string | null;
     thumbnailUrl?: string | null;
+    imageData?: Uint8Array | null;
     isConfirmed?: boolean;
+    createdAt?: Date | string;
+    updatedAt?: Date | string;
 }
 
 export interface EpisodeLocation {
@@ -157,8 +163,40 @@ export interface EpisodeLocation {
     mood?: string | null;
     imageUrl?: string | null;
     thumbnailUrl?: string | null;
+    imageData?: Uint8Array | null;
     isConfirmed?: boolean;
     seriesLocationId?: string | null;
+    createdAt?: Date | string;
+    updatedAt?: Date | string;
+}
+
+export interface SeriesItem {
+    id: string;
+    seriesId: string;
+    name: string;
+    description?: string | null;
+    category?: string | null;
+    imageUrl?: string | null;
+    thumbnailUrl?: string | null;
+    imageData?: Uint8Array | null;
+    isConfirmed?: boolean;
+    createdAt?: Date | string;
+    updatedAt?: Date | string;
+}
+
+export interface EpisodeItem {
+    id: string;
+    episodeId: string;
+    name: string;
+    description?: string | null;
+    category?: string | null;
+    imageUrl?: string | null;
+    thumbnailUrl?: string | null;
+    imageData?: Uint8Array | null;
+    isConfirmed?: boolean;
+    seriesItemId?: string | null;
+    createdAt?: Date | string;
+    updatedAt?: Date | string;
 }
 
 export interface Story {
@@ -183,6 +221,10 @@ export interface Scene {
     seriesLocation?: SeriesLocation | null;
     episodeLocationId?: string | null;
     episodeLocation?: EpisodeLocation | null;
+    seriesItemId?: string | null;
+    seriesItem?: SeriesItem | null;
+    episodeItemId?: string | null;
+    episodeItem?: EpisodeItem | null;
     evidenceRefs?: string | null;
     evidenceNote?: string | null;
     sceneReason?: string | null;
@@ -432,6 +474,10 @@ export interface Panel {
 
     // Generation history
     generations?: GenerationHistory[];
+    seriesItemId?: string | null;
+    seriesItem?: SeriesItem | null;
+    episodeItemId?: string | null;
+    episodeItem?: EpisodeItem | null;
     createdAt?: Date;
     updatedAt?: Date;
 }

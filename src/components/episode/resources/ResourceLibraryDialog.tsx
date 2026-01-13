@@ -8,10 +8,15 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { LocationLibrary } from "./LocationLibrary";
 import { SeriesLocationLibrary } from "./SeriesLocationLibrary";
-import type { EpisodeLocation, SeriesLocation } from "@prisma/client";
+import { ItemLibrary } from "./ItemLibrary";
+import { SeriesItemLibrary } from "./SeriesItemLibrary";
+import { SeriesCharacterLibrary } from "./SeriesCharacterLibrary";
+import type { EpisodeLocation, SeriesLocation, EpisodeItem, SeriesItem, SeriesCharacter } from "@/types/episode";
 import { CharacterGrid } from "../CharacterGrid";
 import type { useCharacters } from "@/hooks/useCharacters";
 import { useSeriesLocations } from "@/hooks/useSeriesLocations";
+import { useSeriesItems } from "@/hooks/useSeriesItems";
+import { useSeriesCharacters } from "@/hooks/useSeriesCharacters";
 import { useToast } from "@/components/ui";
 import { ResourceSidebar, ResourceCategory } from "./ResourceSidebar";
 import { ResourceInspector, InspectableItem } from "./ResourceInspector";
@@ -22,9 +27,14 @@ interface ResourceLibraryDialogProps {
     episodeId: string;
     seriesId: string | null;
     locations: EpisodeLocation[];
+    items?: EpisodeItem[];
     characters: ReturnType<typeof useCharacters>;
-    onAddLocation: (name: string, description: string, seriesLocationId?: string) => Promise<void>;
+    onAddLocation: (name: string, description: string, imageUrl?: string, seriesLocationId?: string, imageFile?: File) => Promise<void>;
     onUpdateLocation: (id: string, updates: Partial<EpisodeLocation>) => Promise<void>;
+    onAddItem?: (name: string, description?: string, category?: string, imageUrl?: string, seriesItemId?: string, imageFile?: File) => Promise<EpisodeItem | void>;
+    onUpdateItem?: (id: string, updates: Partial<EpisodeItem>) => Promise<EpisodeItem | void>;
+    onDeleteLocation?: (id: string) => Promise<void>;
+    onDeleteItem?: (id: string) => Promise<void>;
     title?: string;
 }
 
@@ -32,20 +42,27 @@ export function ResourceLibraryDialog({
     isOpen,
     onOpenChange,
     locations,
+    items = [],
     characters,
     seriesId,
     episodeId,
     onAddLocation,
     onUpdateLocation,
+    onAddItem = async () => { },
+    onUpdateItem = async () => { },
+    onDeleteLocation,
+    onDeleteItem,
     title = "资源库"
 }: ResourceLibraryDialogProps) {
     const { seriesLocations, isLoading: isSeriesLoading, refresh: refreshSeries } = useSeriesLocations({ seriesId });
+    const { seriesItems, isLoading: isSeriesItemsLoading, refresh: refreshSeriesItems } = useSeriesItems({ seriesId });
+    const { seriesCharacters, isLoading: isSeriesCharactersLoading, refresh: refreshSeriesCharacters } = useSeriesCharacters({ seriesId });
     const toast = useToast();
 
     // State
     const [selectedCategory, setSelectedCategory] = useState<ResourceCategory>("series-locations");
     const [selectedItem, setSelectedItem] = useState<InspectableItem | null>(null);
-    const [editingLocation, setEditingLocation] = useState<EpisodeLocation | null>(null);
+    const [editingResource, setEditingResource] = useState<InspectableItem | null>(null);
     const [isSubmitting, setIsSubmitting] = useState(false);
 
     // Edit Form State
@@ -58,9 +75,20 @@ export function ResourceLibraryDialog({
     const [isPromoting, setIsPromoting] = useState(false);
     const fileInputRef = useRef<HTMLInputElement>(null);
 
+    // Type guard for resources that have an image URL
+    const hasImageUrl = (item: InspectableItem | null): item is InspectableItem & { imageUrl: string | null } => {
+        if (!item) return false;
+        return "imageUrl" in item;
+    };
+
     const handleUseSeriesLocation = async (seriesLoc: SeriesLocation) => {
         try {
-            await onAddLocation(seriesLoc.name, seriesLoc.description || "", seriesLoc.id);
+            await onAddLocation(
+                seriesLoc.name,
+                seriesLoc.description || "",
+                seriesLoc.imageUrl || undefined,
+                seriesLoc.id
+            );
             toast.success(`已引入地点「${seriesLoc.name}」`);
             // Switch to local view to show it? Or just stay.
         } catch (error) {
@@ -68,21 +96,78 @@ export function ResourceLibraryDialog({
         }
     };
 
+    const handleUseSeriesItem = async (seriesItem: SeriesItem) => {
+        try {
+            if (onAddItem) {
+                await onAddItem(seriesItem.name, seriesItem.description || "", seriesItem.id);
+                toast.success(`已引入物品「${seriesItem.name}」`);
+            }
+        } catch (error) {
+            // Error managed by onAddItem
+        }
+    };
+
+    const handleUseSeriesCharacter = async (seriesCharacter: SeriesCharacter) => {
+        try {
+            const res = await fetch(`/api/episodes/${episodeId}/characters/use-series-character`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ seriesCharacterId: seriesCharacter.id }),
+            });
+
+            if (!res.ok) {
+                const data = await res.json();
+                throw new Error(data.error || data.message || "引入失败");
+            }
+
+            const newCharacter = await res.json();
+
+            // Update characters list
+            if (newCharacter && newCharacter.id) {
+                // Check if character already exists in the list
+                const exists = characters.characters.some(c => c.id === newCharacter.id);
+                if (!exists) {
+                    // Add new character to the list
+                    characters.setCharacters(prev => [...prev, newCharacter]);
+                } else {
+                    // Update existing character (in case it was just linked)
+                    characters.setCharacters(prev =>
+                        prev.map(c => c.id === newCharacter.id ? { ...c, ...newCharacter } : c)
+                    );
+                }
+            }
+
+            toast.success(`已引入角色「${seriesCharacter.name}」`);
+        } catch (error) {
+            toast.error(error instanceof Error ? error.message : "引入角色失败");
+        }
+    };
+
     const handleUseItem = (item: InspectableItem) => {
         if (item.type === "series-location") {
             handleUseSeriesLocation(item as SeriesLocation);
+        } else if (item.type === "series-item") {
+            handleUseSeriesItem(item as SeriesItem);
+        } else if (item.type === "series-character") {
+            handleUseSeriesCharacter(item as SeriesCharacter);
         }
-        // Future: Handle Series Character -> Episode Character promotion here
     };
 
     const handleEdit = (item: InspectableItem) => {
         if (item.type === "episode-location") {
             const loc = item as EpisodeLocation;
-            setEditingLocation(loc);
+            setEditingResource({ ...loc, type: "episode-location" });
             setEditName(loc.name);
             setEditDesc(loc.description || "");
             setEditSetting(loc.setting || "");
             setEditImageUrl(loc.imageUrl || "");
+        } else if (item.type === "episode-item") {
+            const itm = item as EpisodeItem;
+            setEditingResource({ ...itm, type: "episode-item" });
+            setEditName(itm.name);
+            setEditDesc(itm.description || "");
+            setEditSetting(""); // Items don't have setting
+            setEditImageUrl(itm.imageUrl || "");
         } else {
             console.log("Edit not implemented for type:", item.type);
             toast.info("此类型资源暂不支持编辑");
@@ -91,7 +176,7 @@ export function ResourceLibraryDialog({
 
     const handleImageUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
         const file = event.target.files?.[0];
-        if (!file || !editingLocation) return;
+        if (!file || !editingResource) return;
 
         if (!file.type.startsWith("image/")) {
             toast.error("请选择图片文件");
@@ -103,7 +188,16 @@ export function ResourceLibraryDialog({
             const formData = new FormData();
             formData.append("file", file);
 
-            const res = await fetch(`/api/episodes/${episodeId}/locations/${editingLocation.id}/image`, {
+            let apiUrl = "";
+            if (editingResource.type === "episode-location") {
+                apiUrl = `/api/episodes/${episodeId}/locations/${editingResource.id}/image`;
+            } else if (editingResource.type === "episode-item") {
+                apiUrl = `/api/episodes/${episodeId}/items/${editingResource.id}/image`;
+            } else {
+                throw new Error("Unsupported resource type for image upload");
+            }
+
+            const res = await fetch(apiUrl, {
                 method: "POST",
                 body: formData,
             });
@@ -117,7 +211,7 @@ export function ResourceLibraryDialog({
             setEditImageUrl(result.imageUrl || "");
 
             // Update selected item if it's the one being edited
-            if (selectedItem?.id === editingLocation.id) {
+            if (selectedItem?.id === editingResource.id) {
                 setSelectedItem((prev: InspectableItem | null) => prev ? {
                     ...prev,
                     imageUrl: result.imageUrl,
@@ -125,11 +219,18 @@ export function ResourceLibraryDialog({
                 } as InspectableItem : null);
             }
 
-            // Update location in parent component
-            await onUpdateLocation(editingLocation.id, {
-                imageUrl: result.imageUrl,
-                thumbnailUrl: result.thumbnailUrl,
-            });
+            // Update parent component
+            if (editingResource.type === "episode-location") {
+                await onUpdateLocation(editingResource.id, {
+                    imageUrl: result.imageUrl,
+                    thumbnailUrl: result.thumbnailUrl,
+                });
+            } else if (editingResource.type === "episode-item" && onUpdateItem) {
+                await onUpdateItem(editingResource.id, {
+                    imageUrl: result.imageUrl,
+                    thumbnailUrl: result.thumbnailUrl,
+                });
+            }
 
             toast.success("图片上传成功");
         } catch (err) {
@@ -143,7 +244,7 @@ export function ResourceLibraryDialog({
     };
 
     const handleImageUrlChange = async (imageUrl: string) => {
-        if (!editingLocation) return;
+        if (!editingResource) return;
 
         setEditImageUrl(imageUrl);
 
@@ -153,10 +254,20 @@ export function ResourceLibraryDialog({
             return;
         }
 
+        const currentImageUrl = hasImageUrl(editingResource) ? editingResource.imageUrl : null;
         // Auto-save URL if it's different from current
-        if (imageUrl !== editingLocation.imageUrl) {
+        if (imageUrl !== currentImageUrl) {
             try {
-                const res = await fetch(`/api/episodes/${episodeId}/locations/${editingLocation.id}/image`, {
+                let apiUrl = "";
+                if (editingResource.type === "episode-location") {
+                    apiUrl = `/api/episodes/${episodeId}/locations/${editingResource.id}/image`;
+                } else if (editingResource.type === "episode-item") {
+                    apiUrl = `/api/episodes/${episodeId}/items/${editingResource.id}/image`;
+                } else {
+                    return;
+                }
+
+                const res = await fetch(apiUrl, {
                     method: "PATCH",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({ imageUrl }),
@@ -170,34 +281,53 @@ export function ResourceLibraryDialog({
                 const result = await res.json();
 
                 // Update selected item
-                if (selectedItem?.id === editingLocation.id) {
+                if (selectedItem?.id === editingResource.id) {
                     setSelectedItem((prev: InspectableItem | null) => prev ? {
                         ...prev,
                         imageUrl: result.imageUrl,
                     } as InspectableItem : null);
                 }
 
-                // Update location in parent component
-                await onUpdateLocation(editingLocation.id, {
-                    imageUrl: result.imageUrl,
-                    thumbnailUrl: result.thumbnailUrl,
-                });
+                // Update parent component
+                if (editingResource.type === "episode-location") {
+                    await onUpdateLocation(editingResource.id, {
+                        imageUrl: result.imageUrl,
+                        thumbnailUrl: result.thumbnailUrl,
+                    });
+                } else if (editingResource.type === "episode-item" && onUpdateItem) {
+                    await onUpdateItem(editingResource.id, {
+                        imageUrl: result.imageUrl,
+                        thumbnailUrl: result.thumbnailUrl,
+                    });
+                }
             } catch (err) {
                 toast.error(err instanceof Error ? err.message : "更新失败");
                 // Revert on error
-                setEditImageUrl(editingLocation.imageUrl || "");
+                setEditImageUrl(hasImageUrl(editingResource) ? editingResource.imageUrl || "" : "");
             }
         }
     };
 
     const handleDeleteImage = async () => {
-        if (!editingLocation || !editingLocation.imageUrl) return;
+        if (!editingResource) return;
+        const imageUrl = hasImageUrl(editingResource) ? editingResource.imageUrl : null;
+        if (!imageUrl) return;
 
         if (!confirm("确定要删除这张图片吗？")) return;
 
         setIsDeletingImage(true);
+        setIsDeletingImage(true);
         try {
-            const res = await fetch(`/api/episodes/${episodeId}/locations/${editingLocation.id}/image`, {
+            let apiUrl = "";
+            if (editingResource.type === "episode-location") {
+                apiUrl = `/api/episodes/${episodeId}/locations/${editingResource.id}/image`;
+            } else if (editingResource.type === "episode-item") {
+                apiUrl = `/api/episodes/${episodeId}/items/${editingResource.id}/image`;
+            } else {
+                throw new Error("Unsupported resource type");
+            }
+
+            const res = await fetch(apiUrl, {
                 method: "DELETE",
             });
 
@@ -209,7 +339,7 @@ export function ResourceLibraryDialog({
             setEditImageUrl("");
 
             // Update selected item
-            if (selectedItem?.id === editingLocation.id) {
+            if (selectedItem?.id === editingResource.id) {
                 setSelectedItem((prev: InspectableItem | null) => prev ? {
                     ...prev,
                     imageUrl: null,
@@ -217,11 +347,18 @@ export function ResourceLibraryDialog({
                 } as InspectableItem : null);
             }
 
-            // Update location in parent component
-            await onUpdateLocation(editingLocation.id, {
-                imageUrl: null,
-                thumbnailUrl: null,
-            });
+            // Update parent component
+            if (editingResource.type === "episode-location") {
+                await onUpdateLocation(editingResource.id, {
+                    imageUrl: null,
+                    thumbnailUrl: null,
+                });
+            } else if (editingResource.type === "episode-item" && onUpdateItem) {
+                await onUpdateItem(editingResource.id, {
+                    imageUrl: null,
+                    thumbnailUrl: null,
+                });
+            }
 
             toast.success("图片已删除");
         } catch (err) {
@@ -231,19 +368,74 @@ export function ResourceLibraryDialog({
         }
     };
 
+    const handleDeleteResource = async (item: InspectableItem) => {
+        if (!confirm(`确定要删除「${item.name}」吗？此操作无法撤销。`)) return;
+
+        try {
+            if (item.type === "episode-location") {
+                if (onDeleteLocation) {
+                    await onDeleteLocation(item.id);
+                } else {
+                    toast.error("不支持删除此类型资源");
+                }
+            } else if (item.type === "episode-item") {
+                if (onDeleteItem) {
+                    await onDeleteItem(item.id);
+                } else {
+                    toast.error("不支持删除此类型资源");
+                }
+            } else if (item.type === "episode-character") {
+                if (characters.handleDeleteCharacter) {
+                    await characters.handleDeleteCharacter(item.id);
+                } else {
+                    toast.error("不支持删除此类型资源");
+                }
+            } else if (item.type === "series-location") {
+                const res = await fetch(`/api/series/${seriesId}/locations/${item.id}`, { method: "DELETE" });
+                if (!res.ok) throw new Error("删除失败");
+                await refreshSeries();
+                toast.success("系列地点已删除");
+            } else if (item.type === "series-item") {
+                const res = await fetch(`/api/series/${seriesId}/items/${item.id}`, { method: "DELETE" });
+                if (!res.ok) throw new Error("删除失败");
+                await refreshSeriesItems();
+                toast.success("系列物品已删除");
+            } else if (item.type === "series-character") {
+                const res = await fetch(`/api/series/${seriesId}/characters/${item.id}`, { method: "DELETE" });
+                if (!res.ok) throw new Error("删除失败");
+                await refreshSeriesCharacters();
+                toast.success("系列角色已删除");
+            }
+
+            setSelectedItem(null);
+        } catch (error) {
+            console.error("Delete failed:", error);
+            toast.error("删除失败");
+        }
+    };
+
     const handleUpdateSubmit = async () => {
-        if (!editingLocation || !editName.trim()) return;
+        if (!editingResource || !editName.trim()) return;
         setIsSubmitting(true);
         try {
-            await onUpdateLocation(editingLocation.id, {
-                name: editName,
-                description: editDesc,
-                setting: editSetting,
-            });
-            setEditingLocation(null);
+            if (editingResource.type === "episode-location") {
+                await onUpdateLocation(editingResource.id, {
+                    name: editName,
+                    description: editDesc,
+                    setting: editSetting,
+                });
+            } else if (editingResource.type === "episode-item" && onUpdateItem) {
+                await onUpdateItem(editingResource.id, {
+                    name: editName,
+                    description: editDesc,
+                });
+            }
+
+            const currentId = editingResource.id;
+            setEditingResource(null); // Close dialog
 
             // Also update selected item if it's the one being edited
-            if (selectedItem?.id === editingLocation.id) {
+            if (selectedItem?.id === currentId) {
                 setSelectedItem((prev: InspectableItem | null) => prev ? {
                     ...prev,
                     name: editName,
@@ -252,7 +444,7 @@ export function ResourceLibraryDialog({
                 } as InspectableItem : null);
             }
 
-            toast.success("地点更新成功");
+            toast.success("更新成功");
         } catch (error) {
             toast.error("更新失败，请重试");
         } finally {
@@ -264,7 +456,7 @@ export function ResourceLibraryDialog({
         if (item.type !== "episode-location" || !seriesId) return;
 
         const episodeLocation = item as EpisodeLocation;
-        
+
         // Check if already linked
         if (episodeLocation.seriesLocationId) {
             toast.error("该地点已关联到系列地点，无需提升");
@@ -318,6 +510,65 @@ export function ResourceLibraryDialog({
         }
     };
 
+    const handlePromoteEpisodeItem = async (item: InspectableItem) => {
+        if (item.type !== "episode-item" || !seriesId) return;
+
+        const episodeItem = item as EpisodeItem;
+
+        // Check if already linked
+        if (episodeItem.seriesItemId) {
+            toast.error("该物品已关联到系列物品，无需提升");
+            return;
+        }
+
+        // Double check with user for confirmation
+        if (!confirm(`确定要将物品「${episodeItem.name}」提升到系列级别吗？`)) {
+            return;
+        }
+
+        setIsPromoting(true);
+        try {
+            const res = await fetch(`/api/episodes/${episodeId}/items/${episodeItem.id}/promote`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+            });
+
+            if (!res.ok) {
+                const data = await res.json();
+                const errorMessage = data.error || data.message || "提升失败";
+                throw new Error(errorMessage);
+            }
+
+            const result = await res.json();
+
+            // Update the episode item via parent component to refresh the list
+            if (onUpdateItem) {
+                await onUpdateItem(episodeItem.id, {
+                    seriesItemId: result.seriesItem.id,
+                });
+            }
+
+            // Update selected item to reflect the new association
+            if (selectedItem?.id === episodeItem.id) {
+                setSelectedItem((prev: InspectableItem | null) => prev ? {
+                    ...prev,
+                    seriesItemId: result.seriesItem.id,
+                } as InspectableItem : null);
+            }
+
+            // Refresh series items list
+            await refreshSeriesItems();
+
+            toast.success(`物品「${episodeItem.name}」已提升到系列`);
+        } catch (err) {
+            const errorMessage = err instanceof Error ? err.message : "提升失败";
+            toast.error(errorMessage);
+            console.error("Failed to promote episode item:", err);
+        } finally {
+            setIsPromoting(false);
+        }
+    };
+
     // Prepare content for each view
     // We wrap item selection logic here to adapt the specific component callbacks to our generic inspector
     const renderContent = () => {
@@ -344,15 +595,19 @@ export function ResourceLibraryDialog({
                         onUpdateLocation={onUpdateLocation}
                         onSelect={(loc) => setSelectedItem({ ...loc, type: "episode-location" })}
                         selectedId={selectedItem?.id}
+                        episodeId={episodeId}
                     />
                 );
             case "series-characters":
-                // Placeholder for Series Characters if we had a dedicated component
                 return (
-                    <div className="p-8 text-center text-muted-foreground">
-                        <p>系列角色库功能开发中...</p>
-                        <p className="text-xs mt-2">（此处将展示可复用的系列角色母模）</p>
-                    </div>
+                    <SeriesCharacterLibrary
+                        seriesCharacters={seriesCharacters as any}
+                        episodeCharacters={characters.characters}
+                        onUseCharacter={handleUseSeriesCharacter}
+                        isLoading={isSeriesCharactersLoading}
+                        onSelect={(char) => setSelectedItem({ ...char, type: "series-character" } as any)}
+                        selectedId={selectedItem?.id}
+                    />
                 );
             case "episode-characters":
                 // We need to verify if CharacterGrid supports onSelect or refactor it
@@ -374,6 +629,28 @@ export function ResourceLibraryDialog({
                             selectedId={selectedItem?.id}
                         />
                     </div>
+                );
+            case "series-items":
+                return (
+                    <SeriesItemLibrary
+                        seriesItems={seriesItems}
+                        episodeItems={items}
+                        onUseItem={handleUseSeriesItem}
+                        isLoading={isSeriesItemsLoading}
+                        onSelect={(item) => setSelectedItem({ ...item, type: "series-item" })}
+                        selectedId={selectedItem?.id}
+                    />
+                );
+            case "episode-items":
+                return (
+                    <ItemLibrary
+                        items={items}
+                        onAddItem={onAddItem}
+                        onUpdateItem={onUpdateItem}
+                        onSelect={(item) => setSelectedItem({ ...item, type: "episode-item" })}
+                        selectedId={selectedItem?.id}
+                        episodeId={episodeId}
+                    />
                 );
             default:
                 return null;
@@ -410,19 +687,22 @@ export function ResourceLibraryDialog({
                 seriesId={seriesId}
                 onUse={handleUseItem}
                 onEdit={handleEdit}
-                onDelete={async (item) => {
-                    // TODO: Confirm and delete
-                    console.log("Delete requested for", item.id);
+                onDelete={handleDeleteResource}
+                onPromote={(item) => {
+                    if (item.type === "episode-location") {
+                        handlePromoteEpisodeLocation(item);
+                    } else if (item.type === "episode-item") {
+                        handlePromoteEpisodeItem(item);
+                    }
                 }}
-                onPromote={handlePromoteEpisodeLocation}
                 isPromoting={isPromoting}
             />
 
-            {/* Edit Location Dialog */}
-            <Dialog open={!!editingLocation} onOpenChange={(open) => !open && setEditingLocation(null)}>
+            {/* Edit Resource Dialog */}
+            <Dialog open={!!editingResource} onOpenChange={(open) => !open && setEditingResource(null)}>
                 <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
                     <div className="space-y-4 py-4">
-                        <h3 className="text-lg font-medium">编辑地点</h3>
+                        <h3 className="text-lg font-medium">编辑{editingResource?.type === "episode-item" ? "物品" : "地点"}</h3>
 
                         {/* Image Upload Section */}
                         <div className="space-y-2">
@@ -434,13 +714,13 @@ export function ResourceLibraryDialog({
                                         <>
                                             <Image
                                                 src={editImageUrl}
-                                                alt={editName || "Location preview"}
+                                                alt={editName || "Resource preview"}
                                                 fill
                                                 className="object-cover transition-opacity duration-300"
                                                 sizes="(max-width: 768px) 100vw, 50vw"
                                                 unoptimized
                                             />
-                                            {editingLocation?.imageUrl && (
+                                            {hasImageUrl(editingResource) && editingResource.imageUrl && (
                                                 <div className="absolute top-2 right-2">
                                                     <Button
                                                         size="icon"
@@ -481,7 +761,7 @@ export function ResourceLibraryDialog({
                                         variant="outline"
                                         size="sm"
                                         onClick={() => fileInputRef.current?.click()}
-                                        disabled={isUploadingImage || !editingLocation}
+                                        disabled={isUploadingImage || !editingResource}
                                         className="flex-1"
                                     >
                                         {isUploadingImage ? (
@@ -517,32 +797,34 @@ export function ResourceLibraryDialog({
                             <Input
                                 value={editName}
                                 onChange={e => setEditName(e.target.value)}
-                                placeholder="地点名称"
+                                placeholder="名称"
                                 className="h-9"
                             />
                         </div>
-                        <div className="space-y-2">
-                            <label className="text-sm font-medium">Setting (地点设置)</label>
-                            <Input
-                                value={editSetting}
-                                onChange={e => setEditSetting(e.target.value)}
-                                placeholder="例如：昏暗的地下室，由火把照亮"
-                                className="h-9"
-                            />
-                        </div>
+                        {editingResource?.type === "episode-location" && (
+                            <div className="space-y-2">
+                                <label className="text-sm font-medium">Setting (地点设置)</label>
+                                <Input
+                                    value={editSetting}
+                                    onChange={e => setEditSetting(e.target.value)}
+                                    placeholder="例如：昏暗的地下室，由火把照亮"
+                                    className="h-9"
+                                />
+                            </div>
+                        )}
                         <div className="space-y-2">
                             <label className="text-sm font-medium">描述</label>
                             <textarea
                                 className="flex min-h-[60px] w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
                                 value={editDesc}
                                 onChange={e => setEditDesc(e.target.value)}
-                                placeholder="地点的视觉描述..."
+                                placeholder="视觉描述..."
                             />
                         </div>
                         <div className="flex justify-end gap-2 pt-2">
                             <Button
                                 variant="outline"
-                                onClick={() => setEditingLocation(null)}
+                                onClick={() => setEditingResource(null)}
                             >
                                 取消
                             </Button>

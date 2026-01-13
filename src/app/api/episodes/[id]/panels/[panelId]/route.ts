@@ -81,6 +81,9 @@ const updatePanelSchema = z.object({
     timelineStart: z.number().optional().nullable(),
     subtitleInTime: z.number().optional().nullable(),
     subtitleOutTime: z.number().optional().nullable(),
+    // Item associations
+    seriesItemId: z.string().optional().nullable(),
+    episodeItemId: z.string().optional().nullable(),
 });
 
 // GET /api/episodes/[id]/panels/[panelId] - Get panel details

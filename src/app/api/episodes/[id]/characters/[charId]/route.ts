@@ -97,3 +97,20 @@ export async function GET(
         return handleApiError(error, "fetch character");
     }
 }
+// DELETE /api/episodes/[id]/characters/[charId] - Delete character
+export async function DELETE(
+    request: NextRequest,
+    { params }: { params: Promise<{ id: string; charId: string }> }
+) {
+    try {
+        const { charId } = await getRouteParams(params);
+
+        await prisma.character.delete({
+            where: { id: charId },
+        });
+
+        return successResponse({ success: true });
+    } catch (error) {
+        return handleApiError(error, "delete character");
+    }
+}

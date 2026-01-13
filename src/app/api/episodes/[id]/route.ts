@@ -162,7 +162,11 @@ export async function GET(
         const episode = await prisma.episode.findUnique({
             where: { id },
             include: {
-                series: true,
+                series: {
+                    include: {
+                        items: true
+                    }
+                },
                 story: {
                     include: {
                         scenes: {
@@ -195,6 +199,11 @@ export async function GET(
                             orderBy: { createdAt: "desc" }
                         },
                         seriesCharacter: true
+                    },
+                },
+                items: {
+                    include: {
+                        seriesItem: true
                     },
                 },
                 panels: {

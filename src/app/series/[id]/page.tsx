@@ -11,6 +11,7 @@ import { SeriesStyleSettings } from "@/components/series/settings/SeriesStyleSet
 import { SeriesProductionRules } from "@/components/series/settings/SeriesProductionRules";
 import { SeriesCharacterLibrary } from "@/components/series/settings/SeriesCharacterLibrary";
 import { SeriesLocationLibrary } from "@/components/series/settings/SeriesLocationLibrary";
+import { SeriesItemLibrary } from "@/components/series/settings/SeriesItemLibrary";
 import { SeriesTemplates } from "@/components/series/settings/SeriesTemplates";
 import { SeriesDangerZone } from "@/components/series/settings/SeriesDangerZone";
 import { PlotThreadPanel } from "@/components/series/settings/PlotThreadPanel";
@@ -22,12 +23,12 @@ import { UsedElementsPanel } from "@/components/series/settings/UsedElementsPane
 import { ConsistencyPanel } from "@/components/series/settings/ConsistencyPanel";
 import { SeriesHeader, SeriesMode } from "@/components/series/SeriesHeader";
 import {
-    Loader2, Save, Palette, Users, MapPin,
+    Loader2, Save, Palette, Users, MapPin, Package,
     ArrowLeft, AlertTriangle, Lock, FileText,
     LayoutDashboard, BookOpen, GitBranch, Clock, Copy, ShieldCheck,
     Clapperboard
 } from "lucide-react";
-import type { SeriesCharacter, SeriesLocation } from "@/types/episode";
+import type { SeriesCharacter, SeriesLocation, SeriesItem } from "@/types/episode";
 import { useSeriesData } from "@/hooks/useSeriesData";
 import { useSeriesTemplates } from "@/hooks/useSeriesTemplates";
 import { useSeriesPlotThreads } from "@/hooks/useSeriesPlotThreads";
@@ -36,14 +37,14 @@ interface SeriesPageProps {
     params: Promise<{ id: string }>;
 }
 
-type SettingsTab = "overview" | "style" | "production" | "characters" | "locations" | "plotthreads" | "bible" | "outline" | "timeline" | "used-elements" | "consistency" | "templates" | "danger" | "production-tools";
+type SettingsTab = "overview" | "style" | "production" | "characters" | "locations" | "items" | "plotthreads" | "bible" | "outline" | "timeline" | "used-elements" | "consistency" | "templates" | "danger" | "production-tools";
 
 // ... (SeriesPageProps interface and SettingsTab type remain same)
 
 // Nav Items Grouped by Mode
 const NAV_GROUPS: Record<SeriesMode, string[]> = {
     planning: ["outline", "production-tools", "plotthreads", "bible", "timeline", "consistency"],
-    assets: ["characters", "locations", "used-elements", "templates"],
+    assets: ["characters", "locations", "items", "used-elements", "templates"],
     settings: ["overview", "style", "production", "danger"],
 };
 
@@ -53,6 +54,7 @@ const NAV_ITEMS_MAP = {
     production: { label: "生产规范", icon: Lock, description: "模型锁定与技术参数" },
     characters: { label: "角色库", icon: Users, description: "管理系列常驻角色" },
     locations: { label: "地点库", icon: MapPin, description: "管理系列常用地点" },
+    items: { label: "物品库", icon: Package, description: "管理系列常用物品" },
     plotthreads: { label: "剧情线", icon: GitBranch, description: "跟踪主线、支线和角色弧" },
     bible: { label: "系列圣经", icon: BookOpen, description: "世界观、主题与叙事规则" },
     outline: { label: "大纲规划", icon: FileText, description: "系列大纲与剧集规划" },
@@ -84,9 +86,10 @@ export default function SeriesPage({ params }: SeriesPageProps) {
 
     const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
 
-    // Character/Location state (kept inline as quick operations)
+    // Character/Location/Item state (kept inline as quick operations)
     const [isAddingCharacter, setIsAddingCharacter] = useState(false);
     const [isAddingLocation, setIsAddingLocation] = useState(false);
+    const [isAddingItem, setIsAddingItem] = useState(false);
 
     // Use extracted hooks
     const {
@@ -168,6 +171,28 @@ export default function SeriesPage({ params }: SeriesPageProps) {
         }
     }
 
+    async function handleAddItem(name: string) {
+        if (!name.trim()) return;
+        setIsAddingItem(true);
+        try {
+            const res = await fetch(`/api/series/${seriesId}/items`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    name: name.trim(),
+                }),
+            });
+            if (!res.ok) throw new Error("Failed to add item");
+            const newItem = await res.json();
+            toast.success(`物品 "${name}" 已添加`);
+            router.push(`/series/${seriesId}/items/${newItem.id}`);
+        } catch {
+            toast.error("添加物品失败");
+        } finally {
+            setIsAddingItem(false);
+        }
+    }
+
     async function handleDelete() {
         setIsDeleting(true);
         const success = await deleteSeries();
@@ -196,6 +221,7 @@ export default function SeriesPage({ params }: SeriesPageProps) {
 
     const characters = (series?.characters || []) as SeriesCharacter[];
     const locations = (series?.locations || []) as SeriesLocation[];
+    const items = (series?.items || []) as SeriesItem[];
 
     const currentNavItems = NAV_GROUPS[currentMode];
 
@@ -304,6 +330,16 @@ export default function SeriesPage({ params }: SeriesPageProps) {
                                     seriesId={seriesId}
                                     onAddLocation={handleAddLocation}
                                     isAdding={isAddingLocation}
+                                />
+                            )}
+
+                            {/* Items Tab */}
+                            {activeTab === "items" && (
+                                <SeriesItemLibrary
+                                    items={items}
+                                    seriesId={seriesId}
+                                    onAddItem={handleAddItem}
+                                    isAdding={isAddingItem}
                                 />
                             )}
 

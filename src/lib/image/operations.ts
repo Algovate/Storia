@@ -148,7 +148,7 @@ export async function generateThumbnail(
     filename: string,
     directory: string = "public/images",
     width: number = 400,
-    height: number = 500
+    height: number = 300  // Default to 16:9 aspect ratio for horizontal display
 ): Promise<string> {
     const fullDir = path.join(process.cwd(), directory);
     await fs.mkdir(fullDir, { recursive: true });
@@ -160,8 +160,8 @@ export async function generateThumbnail(
 
     await sharp(buffer)
         .resize(width, height, {
-            fit: "contain",
-            background: { r: 255, g: 255, b: 255, alpha: 1 },
+            fit: "cover", // Use cover to fill the entire thumbnail area without white borders
+            position: "center", // Center the image when cropping
         })
         .png()
         .toFile(filePath);

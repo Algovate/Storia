@@ -32,6 +32,7 @@ import { useVideoConfig } from "@/hooks/panels/useVideoConfig";
 import { PanelPreviewCard } from "@/components/episode/panels";
 import { calculatePanelStatistics } from "@/lib/panels/utils";
 import { useLocations } from "@/hooks/useLocations";
+import { useItems } from "@/hooks/useItems";
 import { useCharacters } from "@/hooks/useCharacters";
 
 
@@ -76,6 +77,11 @@ export default function PanelsPage({ params }: PanelsPageProps) {
 
     const locations = useLocations({
         episodeId: episodeId,
+    });
+
+    const items = useItems({
+        episodeId: episodeId,
+        initialItems: episode?.items || [],
     });
 
     const characters = useCharacters({
@@ -825,6 +831,8 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                             panel={selectedPanel}
                                             videoModel={episode?.videoModel}
                                             characters={episode?.characters || []}
+                                            seriesItems={episode?.series?.items || []}
+                                            episodeItems={items.items}
                                             onPanelChange={handlePanelChange}
                                             onSavePanel={handleSavePanel}
                                             hasUnsavedChanges={hasUnsavedChanges(selectedPanel.id)}
@@ -914,9 +922,14 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                         episodeId={episodeId}
                         seriesId={episode?.seriesId || null}
                         locations={locations.locations}
+                        items={items.items}
                         characters={characters}
                         onAddLocation={locations.handleAddLocation}
                         onUpdateLocation={locations.handleUpdateLocation}
+                        onAddItem={items.handleAddItem}
+                        onUpdateItem={items.handleUpdateItem}
+                        onDeleteLocation={locations.handleDeleteLocation}
+                        onDeleteItem={items.handleDeleteItem}
                     />
 
                     {/* Plan Drawer */}

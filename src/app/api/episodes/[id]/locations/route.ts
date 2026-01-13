@@ -24,22 +24,30 @@ export async function POST(
     try {
         const { id: episodeId } = await params;
         const body = await req.json();
-        const { name, description, seriesLocationId } = body;
+        const { name, description, imageUrl, seriesLocationId } = body;
 
         if (!name) {
             return errorResponse("Location name is required", 400);
         }
 
         // Use findOrCreate to avoid duplicates
-        const location = await LocationService.findOrCreateLocation(episodeId, name, seriesLocationId);
+        const location = await LocationService.findOrCreateLocation(episodeId, name, seriesLocationId, imageUrl);
 
-        // Check if we need to update description (if it was just created or empty)
+        // Check if we need to update description or imageUrl (if it was just created or empty)
+        const updates: { description?: string; imageUrl?: string } = {};
         if (description && (!location.description || location.description.startsWith("Location derived"))) {
-            await prisma.episodeLocation.update({
+            updates.description = description;
+        }
+        if (imageUrl && !location.imageUrl) {
+            updates.imageUrl = imageUrl;
+        }
+
+        if (Object.keys(updates).length > 0) {
+            const updated = await prisma.episodeLocation.update({
                 where: { id: location.id },
-                data: { description }
+                data: updates
             });
-            location.description = description;
+            return NextResponse.json(updated);
         }
 
         return NextResponse.json(location);

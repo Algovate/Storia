@@ -1,6 +1,6 @@
 import { useState, useCallback, useEffect } from "react";
 import { useToast } from "@/components/ui";
-import type { SeriesLocation } from "@prisma/client";
+import type { SeriesLocation } from "@/types/episode";
 
 interface UseSeriesLocationsOptions {
     seriesId: string | null;

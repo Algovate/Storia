@@ -5,7 +5,7 @@ import { Info, Loader2, CheckCircle2, XCircle, AlertCircle, Wand2, ChevronDown, 
 import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { PANEL_STATUS_CONFIG } from "@/lib/constants";
-import type { Panel, GenerationHistory } from "@/types/episode";
+import type { Panel, GenerationHistory, SeriesItem, EpisodeItem } from "@/types/episode";
 import { TraceabilitySection } from "./edit-tab/TraceabilitySection";
 import type { PanelStatus } from "@prisma/client";
 
@@ -124,6 +124,8 @@ interface InfoTabProps {
     onApprove?: () => Promise<void>;
     isApproving?: boolean;
     onPanelChange?: (field: string, value: string) => void;
+    seriesItems?: SeriesItem[];
+    episodeItems?: EpisodeItem[];
 }
 
 function StatusCard({ panel, canManuallyApprove, onApprove, isApproving }: InfoTabProps) {
@@ -326,7 +328,7 @@ function AIGenerationDetailsCard({ panel }: { panel: Panel }) {
 }
 
 export function InfoTab(props: InfoTabProps) {
-    const { panel, onPanelChange } = props;
+    const { panel, onPanelChange, seriesItems = [], episodeItems = [] } = props;
 
     return (
         <div className="space-y-2.5">
@@ -339,7 +341,12 @@ export function InfoTab(props: InfoTabProps) {
                     defaultOpen={true}
                 >
                     <div className="-m-3 pt-3">
-                        <TraceabilitySection panel={panel} onPanelChange={onPanelChange} />
+                        <TraceabilitySection 
+                            panel={panel} 
+                            onPanelChange={onPanelChange}
+                            seriesItems={seriesItems}
+                            episodeItems={episodeItems}
+                        />
                     </div>
                 </CollapsibleCard>
             )}

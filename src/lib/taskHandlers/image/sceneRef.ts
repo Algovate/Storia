@@ -61,7 +61,8 @@ export async function processSceneGenerationTask(task: AsyncTask, metadata: Reco
     // 2. Save File
     const filename = `scene_ref_${sceneId}_${Date.now()}.png`;
     const saveFilePromise = saveImageToFile(result.imageData, filename);
-    const thumbnailPromise = generateThumbnail(result.imageData, filename)
+    // Generate thumbnail with 16:9 aspect ratio to match display containers
+    const thumbnailPromise = generateThumbnail(result.imageData, filename, "public/images", 400, 300)
         .catch((e: unknown) => {
             console.error("Thumbnail generation failed:", e);
             return null;

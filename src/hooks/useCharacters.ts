@@ -246,13 +246,16 @@ export function useCharacters({ episodeId, initialCharacters = [], onUpdate, set
         }
     }, [episodeId, toast]);
 
-    const handleAddCharacter = useCallback(async (characterName?: string) => {
+    const handleAddCharacter = useCallback(async (characterName?: string, referenceImageUrl?: string) => {
         const name = characterName?.trim() || "新角色";
         try {
             const res = await fetch(`/api/episodes/${episodeId}/characters`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ name }),
+                body: JSON.stringify({
+                    name,
+                    referenceImageUrl: referenceImageUrl || undefined,
+                }),
             });
 
             if (!res.ok) {
@@ -279,6 +282,26 @@ export function useCharacters({ episodeId, initialCharacters = [], onUpdate, set
         }
     }, [episodeId, toast, onUpdate]);
 
+    const handleDeleteCharacter = useCallback(async (characterId: string) => {
+        try {
+            const res = await fetch(`/api/episodes/${episodeId}/characters/${characterId}`, {
+                method: "DELETE",
+            });
+
+            if (!res.ok) {
+                const data = await res.json();
+                throw new Error(data.error || "删除角色失败");
+            }
+
+            setCharacters((prev) => prev.filter((c) => c.id !== characterId));
+            toast.success("角色已删除");
+            onUpdate?.();
+        } catch (err) {
+            toast.error(err instanceof Error ? err.message : "删除角色失败");
+            throw err;
+        }
+    }, [episodeId, toast, onUpdate]);
+
     const allConfirmed = characters.length > 0 && characters.every((c) => c.referenceImages?.some((img) => img.isConfirmed));
     const confirmedCount = characters.filter((c) => c.referenceImages?.some(img => img.isConfirmed)).length;
     const badge = characters.length > 0 ? `${confirmedCount}/${characters.length}` : undefined;
@@ -298,5 +321,6 @@ export function useCharacters({ episodeId, initialCharacters = [], onUpdate, set
         handleAddCharacter,
         handleRevertToConfirmed,
         handleDeleteImage,
+        handleDeleteCharacter,
     };
 }

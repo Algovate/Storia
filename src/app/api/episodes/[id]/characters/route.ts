@@ -14,7 +14,7 @@ export async function POST(
     try {
         const { id: episodeId } = await getRouteParams(params);
         const body = await request.json();
-        const { name: characterName } = body;
+        const { name: characterName, referenceImageUrl } = body;
 
         if (!characterName || typeof characterName !== "string" || !characterName.trim()) {
             return successResponse({ error: "请输入角色名称" }, 400);
@@ -116,6 +116,23 @@ export async function POST(
             }
         } catch (err) {
             console.error(`[Character Create] Voice recommendation failed:`, err);
+        }
+
+        // If referenceImageUrl is provided, create a reference image record
+        if (referenceImageUrl) {
+            try {
+                await prisma.referenceImage.create({
+                    data: {
+                        characterId: character.id,
+                        imageUrl: referenceImageUrl,
+                        imageType: "sheet",
+                        isConfirmed: false,
+                    },
+                });
+            } catch (err) {
+                console.error(`[Character Create] Failed to create reference image:`, err);
+                // Don't fail the whole request if image creation fails
+            }
         }
 
         // Fetch updated character

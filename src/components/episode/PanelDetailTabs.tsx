@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { Video, Info, Volume2, Loader2 } from "lucide-react";
-import type { Panel, Character } from "@/types/episode";
+import type { Panel, Character, SeriesItem, EpisodeItem } from "@/types/episode";
 import type { PanelKeyframe } from "@/types/keyframes";
 
 // Sub-components
@@ -19,6 +19,8 @@ interface PanelDetailTabsProps {
     panel: Panel;
     videoModel?: string | null;
     characters?: Character[]; // For sound design
+    seriesItems?: SeriesItem[];
+    episodeItems?: EpisodeItem[];
     // Edit
     onPanelChange: (field: string, value: string, targetPanelId?: string) => void;
     onSavePanel: (manual?: boolean) => Promise<void>;
@@ -61,6 +63,8 @@ export function PanelDetailTabs({
     panel,
     characters,
     videoModel,
+    seriesItems = [],
+    episodeItems = [],
 
     onPanelChange,
     onSavePanel,
@@ -234,6 +238,8 @@ export function PanelDetailTabs({
                             onApprove={onApprove}
                             isApproving={isApproving}
                             onPanelChange={onPanelChange}
+                            seriesItems={seriesItems}
+                            episodeItems={episodeItems}
                         />
                     </div>
                 )}

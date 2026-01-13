@@ -148,6 +148,7 @@ model Episode {
   story      Story?
   characters Character[]
   locations  EpisodeLocation[]
+  items      EpisodeItem[]
   panels     Panel[]
   asyncTasks AsyncTask[]
   directorAuditLogs DirectorAuditLog[]
@@ -195,6 +196,7 @@ model Series {
   episodes        Episode[]
   characters      SeriesCharacter[]
   locations       SeriesLocation[]
+  items           SeriesItem[]
   storyTemplates  SeriesStoryTemplate[]
   plotThreads     PlotThread[]
   bible           SeriesBible?
@@ -441,10 +443,16 @@ model Scene {
   seriesLocationId String?
   episodeLocation EpisodeLocation? @relation(fields: [episodeLocationId], references: [id])
   episodeLocationId String?
+  seriesItem SeriesItem? @relation(fields: [seriesItemId], references: [id])
+  seriesItemId String?
+  episodeItem EpisodeItem? @relation(fields: [episodeItemId], references: [id])
+  episodeItemId String?
 
   @@index([storyId, order])
   @@index([seriesLocationId])
   @@index([episodeLocationId])
+  @@index([seriesItemId])
+  @@index([episodeItemId])
 }
 
 // Scene reference image - 场景母图 for visual consistency
@@ -503,6 +511,52 @@ model EpisodeLocation {
 
   @@index([seriesLocationId])
 
+  @@index([episodeId])
+}
+
+// Series-level item template (物品母模)
+model SeriesItem {
+  id           String   @id @default(cuid())
+  seriesId     String
+  series       Series   @relation(fields: [seriesId], references: [id], onDelete: Cascade)
+  name         String
+  description  String?
+  category     String?  // 物品类别：如"武器"、"道具"、"装饰"等
+  imageUrl     String?
+  thumbnailUrl String?
+  imageData    Bytes?
+  isConfirmed  Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  episodeItems EpisodeItem[]
+  panels       Panel[]
+  scenes       Scene[]
+
+  @@index([seriesId])
+}
+
+// Episode-level item resource (Panels/Scenes link to this for consistency)
+model EpisodeItem {
+  id           String   @id @default(cuid())
+  episodeId    String
+  episode      Episode  @relation(fields: [episodeId], references: [id], onDelete: Cascade)
+  name         String
+  description  String?
+  category     String?
+  imageUrl     String?
+  thumbnailUrl String?
+  imageData    Bytes?
+  isConfirmed  Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  panels       Panel[]
+  scenes       Scene[]
+  seriesItemId String?
+  seriesItem   SeriesItem? @relation(fields: [seriesItemId], references: [id])
+
+  @@index([seriesItemId])
   @@index([episodeId])
 }
 
@@ -648,9 +702,15 @@ model Panel {
   generations GenerationHistory[]
   asyncTasks  AsyncTask[]
   directorAuditLogs DirectorAuditLog[]
+  seriesItem SeriesItem? @relation(fields: [seriesItemId], references: [id])
+  seriesItemId String?
+  episodeItem EpisodeItem? @relation(fields: [episodeItemId], references: [id])
+  episodeItemId String?
 
   @@index([episodeId, order])
   @@index([sceneId])
+  @@index([seriesItemId])
+  @@index([episodeItemId])
 }
 
 // Track all generation attempts for a panel

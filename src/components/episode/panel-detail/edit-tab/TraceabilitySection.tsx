@@ -1,7 +1,7 @@
 "use client";
 
-import { Textarea, Input } from "@/components/ui";
-import type { Panel } from "@/types/episode";
+import { Textarea, Input, CompactSelect } from "@/components/ui";
+import type { Panel, SeriesItem, EpisodeItem } from "@/types/episode";
 
 // =============================================================================
 // Utility Functions
@@ -113,11 +113,15 @@ const serializePromptConstraints = (constraints: PromptConstraints): string => {
 interface TraceabilitySectionProps {
     panel: Panel;
     onPanelChange: (field: string, value: string) => void;
+    seriesItems?: SeriesItem[];
+    episodeItems?: EpisodeItem[];
 }
 
 export function TraceabilitySection({
     panel,
     onPanelChange,
+    seriesItems = [],
+    episodeItems = [],
 }: TraceabilitySectionProps) {
 
 
@@ -179,7 +183,37 @@ export function TraceabilitySection({
                 />
             </div>
 
-
+            <div className="space-y-0.5">
+                <CompactSelect
+                    label="关联物品"
+                    value={panel.episodeItemId || panel.seriesItemId || ""}
+                    options={[
+                        { value: "", label: "无" },
+                        ...episodeItems.map(item => ({
+                            value: item.id,
+                            label: item.name,
+                            description: item.category ? `[${item.category}]` : undefined
+                        })),
+                        ...seriesItems.map(item => ({
+                            value: item.id,
+                            label: item.name,
+                            description: item.category ? `[系列-${item.category}]` : "[系列]"
+                        }))
+                    ]}
+                    onChange={(value) => {
+                        if (value === "") {
+                            onPanelChange("episodeItemId", "");
+                            onPanelChange("seriesItemId", "");
+                        } else if (episodeItems.find(i => i.id === value)) {
+                            onPanelChange("episodeItemId", value);
+                            onPanelChange("seriesItemId", "");
+                        } else if (seriesItems.find(i => i.id === value)) {
+                            onPanelChange("seriesItemId", value);
+                            onPanelChange("episodeItemId", "");
+                        }
+                    }}
+                />
+            </div>
 
             <div className="grid grid-cols-2 gap-2">
                 <div className="space-y-0.5">

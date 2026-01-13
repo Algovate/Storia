@@ -132,10 +132,10 @@ export async function processCharacterRefTask(task: AsyncTask, metadata: Record<
     const filename = `ref_${characterId}_${Date.now()}.png`;
     const savedImageUrl = await saveImageToFile(result.imageData, filename);
 
-    // Generate thumbnail
+    // Generate thumbnail (use 16:9 aspect ratio to match display containers)
     let thumbnailUrl: string | null = null;
     try {
-        thumbnailUrl = await generateThumbnail(result.imageData, filename);
+        thumbnailUrl = await generateThumbnail(result.imageData, filename, "public/images", 400, 300);
     } catch (e) {
         console.error("Thumbnail generation failed:", e);
     }

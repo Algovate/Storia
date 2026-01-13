@@ -7,7 +7,12 @@ export class LocationService {
      * If a location with the same name (case-insensitive) exists for the episode, return it.
      * Otherwise, create a new one.
      */
-    static async findOrCreateLocation(episodeId: string, setting: string, seriesLocationId?: string): Promise<EpisodeLocation> {
+    static async findOrCreateLocation(
+        episodeId: string,
+        setting: string,
+        seriesLocationId?: string,
+        imageUrl?: string
+    ): Promise<EpisodeLocation> {
         const normalizedName = setting.trim();
 
         // Try to find existing location
@@ -24,6 +29,18 @@ export class LocationService {
             return existing;
         }
 
+        // If we have a seriesLocationId but no imageUrl, try to get it from the series location
+        let finalImageUrl = imageUrl;
+        if (seriesLocationId && !finalImageUrl) {
+            const seriesLocation = await prisma.seriesLocation.findUnique({
+                where: { id: seriesLocationId },
+                select: { imageUrl: true, thumbnailUrl: true },
+            });
+            if (seriesLocation?.imageUrl) {
+                finalImageUrl = seriesLocation.imageUrl;
+            }
+        }
+
         // Create new location
         return await prisma.episodeLocation.create({
             data: {
@@ -31,7 +48,8 @@ export class LocationService {
                 name: normalizedName,
                 setting: normalizedName,
                 description: `Location derived from scene setting: ${normalizedName}`,
-                seriesLocationId: seriesLocationId,
+                seriesLocationId: seriesLocationId || undefined,
+                imageUrl: finalImageUrl || undefined,
             },
         });
     }

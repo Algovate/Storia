@@ -230,6 +230,7 @@ export default function StoryPage({ params }: StoryPageProps) {
                 characters={characters}
                 onAddLocation={locations.handleAddLocation}
                 onUpdateLocation={locations.handleUpdateLocation}
+                onDeleteLocation={locations.handleDeleteLocation}
             />
 
             <CharacterImageModal
