@@ -205,11 +205,17 @@ function ReferencePanel({ data }: { data: DryRunResult }) {
                             {data.referenceImages.map((img, i) => (
                                 <div key={i} className="group relative border rounded-lg overflow-hidden bg-background">
                                     <div className="aspect-[3/4] relative">
+                                        {/* Handle base64, url, or relative path */}
                                         <Image
-                                            src={img.data.startsWith('http') ? img.data : `data:${img.mimeType || 'image/png'};base64,${img.data}`}
+                                            src={
+                                                img.data.startsWith('http') || img.data.startsWith('/') || img.data.startsWith('blob:')
+                                                    ? img.data
+                                                    : `data:${img.mimeType || 'image/png'};base64,${img.data}`
+                                            }
                                             alt={img.label || `Ref ${i}`}
                                             fill
                                             className="object-cover"
+                                            unoptimized // Bypass Next.js optimization to avoid domain config issues
                                         />
                                     </div>
                                     <div className="p-2 border-t">
@@ -225,16 +231,42 @@ function ReferencePanel({ data }: { data: DryRunResult }) {
                         <div className="space-y-4">
                             <h4 className="text-sm font-semibold">视频输入 (Video Inputs)</h4>
                             <div className="grid grid-cols-1 gap-2">
-                                {Object.entries(data.inputs).map(([key, value]) => (
-                                    <div key={key} className="flex flex-col text-xs border rounded p-2">
-                                        <span className="font-semibold mb-1 text-muted-foreground capitalize">{key}</span>
-                                        {typeof value === 'string' && (value.startsWith('http') || value.length > 100) ? (
-                                            <div className="truncate text-blue-500">{value.substring(0, 50)}...</div>
-                                        ) : (
-                                            <pre className="whitespace-pre-wrap">{JSON.stringify(value, null, 2)}</pre>
-                                        )}
-                                    </div>
-                                ))}
+                                {Object.entries(data.inputs).map(([key, value]) => {
+                                    const isImageField = (key.toLowerCase().includes('image') || key.toLowerCase().includes('url')) &&
+                                        typeof value === 'string' &&
+                                        (value.startsWith('/') || value.startsWith('http') || value.startsWith('blob:'));
+
+                                    if (isImageField && typeof value === 'string') {
+                                        return (
+                                            <div key={key} className="flex flex-col text-xs border rounded p-2 gap-2">
+                                                <span className="font-semibold text-muted-foreground capitalize">{key}</span>
+                                                <div className="relative aspect-video w-full max-w-[200px] rounded-md overflow-hidden border bg-muted">
+                                                    <Image
+                                                        src={value}
+                                                        alt={key}
+                                                        fill
+                                                        className="object-cover"
+                                                        unoptimized
+                                                    />
+                                                </div>
+                                                <div className="text-[10px] text-muted-foreground break-all bg-muted/30 p-1 rounded">
+                                                    {value}
+                                                </div>
+                                            </div>
+                                        );
+                                    }
+
+                                    return (
+                                        <div key={key} className="flex flex-col text-xs border rounded p-2">
+                                            <span className="font-semibold mb-1 text-muted-foreground capitalize">{key}</span>
+                                            {typeof value === 'string' && (value.startsWith('http') || value.length > 100) ? (
+                                                <div className="truncate text-blue-500 break-all">{value}</div>
+                                            ) : (
+                                                <pre className="whitespace-pre-wrap">{JSON.stringify(value, null, 2)}</pre>
+                                            )}
+                                        </div>
+                                    );
+                                })}
                             </div>
                         </div>
                     )}

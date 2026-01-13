@@ -7,6 +7,7 @@
 
 import { genAI, buildContentArray } from '../geminiConfig';
 import { getEffectiveModel } from "@/lib/config/server";
+import { resolveModelProvider } from "@/lib/ai/modelRegistry";
 import {
     VideoShotSpec,
     createDefaultVideoShotSpec,
@@ -14,6 +15,7 @@ import {
 } from '@/types/shotSpec';
 import { buildVideoPrompt } from '@/lib/video/videoPromptBuilder';
 import { generateSoraPromptWithAI } from '@/lib/video/aiSoraPrompt';
+import { generateStandardVideoPromptWithAI } from '@/lib/video/aiStandardPrompt';
 import { sanitizeGenerationText } from '@/lib/ai/generationSanitizer';
 import type { EpisodeSanitizationConfig, SeriesSanitizationConfig } from '@/types/episode';
 import { getVideoModelCapabilities, snapDuration } from '@/lib/modelCapabilities';
@@ -174,8 +176,11 @@ export async function inferMotionFromAction(
 
     try {
         const contents = buildContentArray(prompt);
+        // Resolve model alias to full model ID
+        const modelAlias = getEffectiveModel("action_analysis", "text");
+        const { realModelId } = resolveModelProvider(modelAlias);
         const response = await genAI.models.generateContent({
-            model: getEffectiveModel("action_analysis", "text"),
+            model: realModelId,
             contents,
             config: {
                 responseMimeType: 'application/json',
@@ -380,6 +385,7 @@ export async function generateShotSpecFromPanel(
         fps: 24,
         motionLevel: motionInference.motionLevel,
         cameraMotion,
+        aspectRatio: panel.aspectRatio as VideoModelParameters['aspectRatio'],
     };
 
     // Build enhanced prompt for Sora/GPTProto models
@@ -390,6 +396,7 @@ export async function generateShotSpecFromPanel(
 
     let finalPrompt = motionInference.motionPrompt;
     let finalNegativePrompt = currentNegativePrompt || motionInference.negativePrompt;
+    let useFallback = false;
 
     if (isSoraModel && !options.skipInference) {
         // Use AI to generate optimized Sora prompt
@@ -480,13 +487,56 @@ export async function generateShotSpecFromPanel(
                 });
             }
         }
+    } else if (!options.skipInference) {
+        // Non-Sora models with AI enabled (Standard Video Models)
+        // Use the Standard Prompt Generator (No time-codes, visual focus)
+        try {
+            // Merge global negative prompt with panel-specific negative prompt
+            const mergedNegativePrompt = [
+                panel.globalNegativePrompt,
+                currentNegativePrompt
+            ].filter(Boolean).join(', ') || null;
+
+            const aiResult = await generateStandardVideoPromptWithAI({
+                action: panel.action,
+                cameraMotion: cameraMotion,
+                cameraType: panel.cameraType,
+                emotion: panel.emotion,
+                rhythmTag: panel.rhythmTag,
+                duration: panel.videoDuration || undefined,
+                enrichmentContext: panel.visualEnrichment || null,
+                characterContext: currentCharactersOnScreen,
+                settingContext: currentSceneDescription,
+                previousShotContext: panel.previousShotContext,
+                negativePrompt: mergedNegativePrompt,
+                styleConfig: panel.styleConfig,
+                aspectRatio: panel.aspectRatio,
+                styleDetail: panel.styleDetail,
+                // Panel cinematic params
+                timeOfDay: panel.timeOfDay,
+                focalLength: panel.focalLength,
+                depthOfField: panel.depthOfField,
+            });
+
+            finalPrompt = aiResult.prompt;
+            finalNegativePrompt = aiResult.negativePrompt;
+
+            console.log('[MotionPlanner] Standard AI prompt:', finalPrompt.substring(0, 100));
+
+        } catch (error) {
+            console.warn('[MotionPlanner] Standard AI prompt generation failed, falling back:', error);
+            // Fallback to manual injection below
+            useFallback = true;
+        }
+    } else {
+        useFallback = true;
     }
 
-    // [DEPRECATED] Manual context appending is now handled inside generateSoraPromptWithAI
-    // The context is passed as structured data above.
 
-    // Fallback context appending and style injection for non-Sora models
-    if (!isSoraModel || options.skipInference) {
+
+    // Fallback context appending and style injection for non-Sora models (or if AI failed)
+    // Also used when skipInference is true
+    if (useFallback) {
         // Apply style injection for non-Sora models (simple concatenation)
         const { injectStyleToPrompt } = await import('@/lib/video/aiSoraPrompt');
 
@@ -552,6 +602,11 @@ export async function generateShotSpecFromPanel(
     // Set character reference URL
     if (panel.characterReferenceUrl) {
         spec.inputs.characterReferenceUrl = panel.characterReferenceUrl;
+    }
+
+    // Set aspect ratio if available (crucial for accurate generation)
+    if (panel.aspectRatio) {
+        spec.inputs.aspectRatio = panel.aspectRatio;
     }
 
     return spec;

@@ -65,6 +65,13 @@ export async function prepareVideoGenerationContext(
 ) {
     const panel = await prisma.panel.findUnique({
         where: { id: panelId },
+        include: {
+            scene: {
+                include: {
+                    episodeLocation: true
+                }
+            }
+        }
     });
 
     if (!panel) {
@@ -200,9 +207,41 @@ export async function prepareVideoGenerationContext(
     const capabilities = adapter.getCapabilities(selectedModel);
     const modelCaps = getVideoModelCapabilities(selectedModel);
 
+    // Resolve Scene Context
+    const sceneDescription = panel.scene?.episodeLocation
+        ? `${panel.scene.episodeLocation.name}: ${panel.scene.episodeLocation.setting}`
+        : null;
+
+    // Resolve Characters On Screen (Heuristic: Name match in Action or Dialogue)
+    // Note: Video generation relies on action, but we check text to identify who is present
+    let charactersOnScreen = null;
+    if (episode?.characters) {
+        const textToAnalyze = ((panel.action || "") + " " + (panel.dialogue || "")).toLowerCase();
+        const foundNames = episode.characters
+            .filter(c => textToAnalyze.includes(c.name.toLowerCase()))
+            .map(c => c.name);
+
+        // If no names found but we have a main character constraint, assume main char
+        if (foundNames.length === 0 && characterReferenceUrl) {
+            // We don't have main character name handy here easily without more lookup, 
+            // but we can try to find the character matching characterReferenceUrl
+            // Re-finding is cheap since we have the array
+            const match = episode.characters.find(c =>
+                c.referenceImages.some(img => img.imageUrl === characterReferenceUrl) || c.seriesCharacter?.imageUrl === characterReferenceUrl
+            );
+            if (match) foundNames.push(match.name);
+        }
+
+        if (foundNames.length > 0) {
+            charactersOnScreen = [...new Set(foundNames)].join(", ");
+        }
+    }
+
     const panelInput = {
         ...toPanelInput(panel, selectedModel, episodeVideoConfig, allPanels, styleConfig, aspectRatio, styleDetail, mergedNegativePrompt),
         characterReferenceUrl,
+        charactersOnScreen,
+        sceneDescription,
     };
 
     const targetDuration = panelInput.videoDuration || 4;
@@ -275,11 +314,17 @@ export async function prepareVideoGenerationContext(
         imageUrl: panelInput.imageUrl,
         videoDuration: panelInput.videoDuration,
     };
+    if (initialEndImageUrl) {
+        inputs.endImageUrl = initialEndImageUrl;
+    }
     if (characterReferenceUrl) {
         inputs.characterReferenceUrl = characterReferenceUrl;
     }
     if (hasKeyframeSegments) {
         inputs.keyframes = keyframeSegments;
+    }
+    if (panelInput.aspectRatio) {
+        inputs.aspectRatio = panelInput.aspectRatio;
     }
 
     return {

@@ -56,6 +56,8 @@ export interface VideoInputs {
     negativePrompt?: string;
     /** Character reference image URL for consistency */
     characterReferenceUrl?: string;
+    /** Output aspect ratio (optional, e.g. "16:9") */
+    aspectRatio?: string;
 }
 
 /**

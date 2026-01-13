@@ -338,5 +338,8 @@ export class VolcengineAdapter implements VideoAdapter {
 // =============================================================================
 
 registerAdapter('volcengine-seedance', () => new VolcengineAdapter());
+registerAdapter('seedance', () => new VolcengineAdapter()); // Alias
 registerAdapter('volcengine-seedance-1-5-pro', () => new VolcengineAdapter());
+registerAdapter('seedance-1-5-pro', () => new VolcengineAdapter()); // Alias
 registerAdapter('volcengine-seedance-pro-fast', () => new VolcengineAdapter());
+registerAdapter('seedance-pro-fast', () => new VolcengineAdapter()); // Alias

@@ -12,21 +12,7 @@ import { emitTaskComplete, emitTaskUpdate } from "@/lib/socket";
 const generateShotSchema = z.object({
     panelId: z.string().optional(),
     panelIds: z.array(z.string()).optional(),
-    model: z.enum([
-        'local-ffmpeg',
-        'volcengine-seedance',
-        'volcengine-seedance-1-5-pro',
-        'volcengine-seedance-pro-fast',
-        'sora2',
-        'gptproto-sora2',
-        'gptproto-sora2-pro',
-        'gptproto-sora2-official',
-        'gptproto-sora2-pro-official',
-        'gptproto-sora2-v3',
-        'gptproto-sora2-pro-v3',
-        'gptproto-sora2-reverse',
-        'gptproto-sora2-pro-reverse',
-    ]).optional(),
+    model: z.string().optional(),
     skipInference: z.boolean().optional(),
     dryRun: z.boolean().optional(),
 }).refine(data => data.panelId || (data.panelIds && data.panelIds.length > 0), {

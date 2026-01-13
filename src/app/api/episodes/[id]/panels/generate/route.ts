@@ -10,6 +10,8 @@ import {
     type PanelWithScene,
 } from "@/lib/panels/generation";
 import { emitBatchProgress } from "@/lib/socket";
+import { getStyleContext } from "@/lib/style/composer";
+import { RepresentationType } from "@/lib/style/profiles";
 
 const generatePanelSchema = z.object({
     panelId: z.string().optional(),
@@ -120,115 +122,72 @@ export async function POST(
             const panel = panelsToGenerate[0];
             const { preparePanelGenerationContext } = await import("@/lib/ai/imageGenerator");
 
-            // Load all necessary context for this panel
-            // NOTE: Logic duplicated/adapted from generatePanelTask or similar. 
-            // Better to match exactly what the Task Handler does, but here we run in identifying context.
-            // Actually, we should match `src/lib/taskHandlers/image/generatePanelTask.ts` context gathering.
-            // Since we don't have that handy here, we will reconstruct it from Episode/Panel data we already fetched.
+            // 1. Resolve Style Context
+            const styleContext = getStyleContext({
+                ...episode,
+                representationType: episode.representationType as RepresentationType,
+                series: episode.series
+            });
 
-            // Fix: 'imageGenerationConfig' does not exist on Episode type, removed invalid access.
-            // Using episode sanitization config instead if needed for later.
-            const sanitizationConfig = {
-                episode: episode.sanitizationConfig,
-                series: (episode.series as any)?.sanitizationConfig // Cast series to any to avoid strict type checks if fields missing
-            };
-            const episodeStyle = episode.stylePreset; // Or resolve robustly
-
-            // Re-fetch panel/scene/char detail might be needed if `panelsToGenerate` doesn't have it all.
-            // But `episode.include` above (lines 50-70) seems comprehensive? 
-            // It includes `scene`, `referenceRef`? No.
-            // The route fetches `episode` with `characters` and `panels.scene`.
-            // We need `allCharacterRefs`.
-
-            // Map characters to generic CharacterReferenceInput
+            // 2. Resolve Character References (Using URLs for preview speed)
             const allCharacterRefs = (episode.characters as CharacterWithRef[]).map(c => ({
                 name: c.name,
-                referenceImages: (c.referenceImages || []).map(img => ({
-                    data: img.imageUrl, // We assume URL is valid (loadImageAsBase64 happens inside if needed, or we pass URL and let helper handle? Helper expects Base64 often? Check helper signature.)
-                    // ImageGenerator expects `data` (string). If it's URL, we might need to fetch.
-                    // But for Dry Run, maybe we just pass URL and label it?
-                    // preparePanelGenerationContext expects `referenceImageData`? 
-                    // No, it expects `allCharacterRefs` with `data`.
-                    // Ideally we pass URLs for Dry Run to avoid fetching heavy images just for preview?
-                    // The Helper returns `images` array.
-                    type: img.imageType
-                })),
+                referenceImages: c.referenceImages?.map(img => ({
+                    data: img.imageUrl, // Pass URL
+                    type: img.imageType, // 'portrait' | 'sheet'
+                    label: `${c.name} - ${img.imageType}`
+                })) || [],
                 isMain: c.isMain
             }));
 
-            // For Dry Run, we might skip fetching the actual Base64 strings to be fast?
-            // If we pass URLs, `selectCharacterReferenceImages` will just return them.
-            // The Frontend doesn't need Base64 to show preview, URL is better.
+            // 3. Identify Characters On Screen (Heuristic)
+            const combinText = `${panel.action || ""} ${panel.dialogue || ""} ${panel.narration || ""}`;
+            const charactersOnScreen = (episode.characters as CharacterWithRef[])
+                .filter(c => combinText.includes(c.name))
+                .map(c => c.name);
 
-            // Resolve previous panel data?
-            // If user wants to see "Previous Panel Ref", we need it.
-            // For now, pass undefined or check if we can get URL.
+            // Fallback: If no known characters found but Main Char exists, include Main Char
+            if (charactersOnScreen.length === 0 && mainCharacter) {
+                charactersOnScreen.push(mainCharacter.name);
+            }
 
-            // Resolve Action Semantic
+            // 4. Resolve Scene Context
+            const sceneContext = panel.scene?.episodeLocation ? {
+                name: panel.scene.episodeLocation.name,
+                setting: panel.scene.episodeLocation.setting,
+                visuals: null
+            } as any : null;
+
+            // 5. Resolve Action Semantic
             const actionSemantic = panel.actionSemantic ? JSON.parse(panel.actionSemantic as string) : null;
 
-            // Resolve Cinematic params
-            // This logic is usually in Task Handler.
-
+            // 6. Generate Prompt Context
             const result = await preparePanelGenerationContext(
                 panel.action || "",
                 panel.emotion || null,
                 panel.cameraType || null,
                 panel.cameraAngle || null,
-                (panel as any).dialogue || null, // Dialogue might not be on Panel type in Schema? Check schema.
-                (panel as any).characterDescription || "", // cast to any as characterDescription might be missing in PanelWithScene type definition
-                undefined, // referenceImageData (Main Char Legacy) - we use allCharacterRefs now
-                undefined, // sceneRef
-                undefined, // prevPanel
+                panel.dialogue || null,
+                (panel as any).characterDescription || "",
+                selectedImage.imageUrl, // referenceImageData (Main Legacy fallback)
+                panel.scene?.referenceImage?.imageUrl, // sceneReferenceImageData
+                undefined, // prevPanel (Skip for speed)
                 actionSemantic,
-                undefined, // StyleContext
-                // ... we need to construct StyleContext ...
-                // This is getting complex to duplicate "Context Resolution" here.
-                // ideally "Context Resolution" should also be shared.
-                // But for now, we do a best-effort resolution.
-            );
-
-            // Wait, I need to pass MANY args to preparePanelGenerationContext.
-            // It might be better to return a "Simulated" response if I can't easily gather all args.
-            // Or... I should move the "Context Gathering" to a shared helper too.
-            // But I am in the middle of editing the Route.
-
-            // Let's look at `generatePanelTask` logic.
-            // If I can't perfectly replicate it, Dry Run might be inaccurate.
-
-            // Alternative:
-            // Return what I CAN resolve easily.
-            // Prompt construction is the main thing.
-
-            // Let's assume simpler Context for now:
-            const { buildPanelPrompt } = await import("@/lib/ai/imageGenerator");
-            const promptRes = buildPanelPrompt(
-                panel.action || "",
-                panel.emotion,
-                panel.cameraType,
-                panel.cameraAngle,
-                null, // dialogue
-                (panel as any).characterDescription || "", // Cast to any to avoid TS error on missing type definition
-                null, // narration
-                null, // chars on screen
-                null, // char constraints
-                null, // prompt constraints
-                actionSemantic,
-                null, // style
-                1,
-                null, // global neg
-                undefined,
-                undefined,
-                undefined,
-                null // cinematic
+                styleContext,
+                episode.aspectRatio || (episode.series as any)?.aspectRatio,
+                panel.narration || null,
+                episode.globalNegativePrompt || null,
+                null, // promptConstraints
+                null, // characterConstraints
+                charactersOnScreen,
+                allCharacterRefs,
+                episode.imageGenModel || (episode.series as any)?.defaultImageModel || "flux-pro-1.1",
+                sceneContext
             );
 
             return successResponse({
                 dryRun: true,
-                prompt: promptRes.prompt,
-                model: episode.imageGenModel || (episode.series as any)?.defaultImageModel || "flux-pro-1.1",
-                aspectRatio: episode.aspectRatio || (episode.series as any)?.aspectRatio || "16:9",
-                // ... other debugging info
+                ...result
             });
         }
         // --- DRY RUN LOGIC END ---
