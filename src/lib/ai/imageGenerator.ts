@@ -324,7 +324,8 @@ function calculateCameraPrompt(
     return cameraPrompt;
 }
 
-function selectCharacterReferenceImages(
+// Exported for Dry Run usage
+export function selectCharacterReferenceImages(
     allCharacterRefs: CharacterReferenceInput[] | null | undefined,
     charactersOnScreen: string[] | null | undefined,
     cameraType: string | null | undefined,
@@ -378,7 +379,8 @@ function selectCharacterReferenceImages(
 
     return { images, promptSuffix };
 }
-function buildPanelPrompt(
+// Exported for Dry Run usage
+export function buildPanelPrompt(
     action: string,
     emotion: string | null,
     cameraType: string | null,
@@ -767,6 +769,132 @@ export async function generatePanelImage(
 
 
 }
+
+/**
+ * Prepares the generation context (prompt, inputs) without executing the API call.
+ * This is used for "Dry Run" preview.
+ */
+export async function preparePanelGenerationContext(
+    action: string,
+    emotion: string | null,
+    cameraType: string | null,
+    cameraAngle: string | null,
+    dialogue: string | null,
+    characterDescription: string,
+    referenceImageData?: string,
+    sceneReferenceImageData?: string,
+    previousPanelData?: string,
+    actionSemantic?: {
+        category: string;
+        phase: string;
+        intensity: string;
+        camera: string;
+        fx_profile: string;
+    } | null,
+    styleContext?: StyleContext,
+    aspectRatio?: string,
+    narration?: string | null,
+    globalNegativePrompt?: string | null,
+    promptConstraints?: PromptConstraints | null,
+    characterConstraints?: CharacterConstraints | null,
+    charactersOnScreen?: string[] | null,
+    allCharacterRefs?: CharacterReferenceInput[] | null,
+    imageGenModel?: string,
+    sceneContext?: SceneContext | null,
+    itemContext?: {
+        name: string;
+        description: string;
+        referenceImage?: string;
+    } | null,
+    panelCinematicParams?: {
+        timeOfDay?: string | null;
+        focalLength?: string | null;
+        depthOfField?: string | null;
+    } | null
+) {
+    const style = styleContext ? await composeStylePrompt(styleContext) : null;
+    const targetModel = getTargetModel(imageGenModel);
+
+    // Generate panel-specific cinematic prompt
+    let panelCinematicPrompt: string | null = null;
+    if (panelCinematicParams) {
+        const { getPanelCinematicPrompt } = await import('@/types/cinematic');
+        // @ts-expect-error - dynamic import types might be slightly off
+        panelCinematicPrompt = getPanelCinematicPrompt(panelCinematicParams);
+    }
+
+    // Sanitize inputs (using defaults for Dry Run to be safe, or skip if we assume trusted preview)
+    // For Dry Run, we use "Simple Sanitize" to mimic real flow without heavy retries
+    const safeAction = (await sanitizeGenerationText(action)) || action;
+    const safeCharDesc = (await sanitizeGenerationText(characterDescription)) || characterDescription;
+    const safeDialogue = dialogue ? ((await sanitizeGenerationText(dialogue)) ?? null) : null;
+    const safeNarration = narration ? ((await sanitizeGenerationText(narration)) ?? null) : null;
+
+    const { prompt } = buildPanelPrompt(
+        safeAction,
+        emotion,
+        cameraType,
+        cameraAngle,
+        safeDialogue,
+        safeCharDesc,
+        safeNarration,
+        charactersOnScreen || null,
+        characterConstraints || null,
+        promptConstraints || null,
+        actionSemantic,
+        style,
+        undefined, // retryAttempt
+        globalNegativePrompt ?? null,
+        sceneReferenceImageData,
+        sceneContext,
+        itemContext,
+        panelCinematicPrompt
+    );
+
+    const images: Array<{ data: string; mimeType?: string; label?: string }> = [];
+    let finalPrompt = prompt;
+
+    // Select reference images
+    if (charactersOnScreen && charactersOnScreen.length > 0) {
+        const effectiveCamera = actionSemantic?.camera || cameraType;
+        const selectedRefs = selectCharacterReferenceImages(
+            allCharacterRefs,
+            charactersOnScreen,
+            effectiveCamera ?? null,
+            safeDialogue ?? null
+        );
+        images.push(...selectedRefs.images);
+
+        if (selectedRefs.promptSuffix) {
+            finalPrompt += selectedRefs.promptSuffix;
+        }
+    } else {
+        if (referenceImageData) {
+            images.push({ data: referenceImageData, mimeType: "image/png", label: "ref_main" });
+        }
+    }
+
+    if (sceneReferenceImageData) {
+        images.push({ data: sceneReferenceImageData, mimeType: "image/png", label: "ref_scene" });
+    }
+
+    if (previousPanelData) {
+        images.push({ data: previousPanelData, mimeType: "image/png", label: "ref_prev_panel" });
+    }
+
+    if (itemContext?.referenceImage) {
+        images.push({ data: itemContext.referenceImage, mimeType: "image/png", label: "ref_prop" });
+    }
+
+    return {
+        prompt: finalPrompt,
+        referenceImages: images,
+        model: targetModel,
+        aspectRatio: aspectRatio || IMAGE_GENERATION_CONFIG.aspectRatio,
+        styleContext: style
+    };
+}
+
 
 export async function generateEndFrameImage(
     startFrameData: string,

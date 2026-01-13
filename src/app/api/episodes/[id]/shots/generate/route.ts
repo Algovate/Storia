@@ -28,6 +28,7 @@ const generateShotSchema = z.object({
         'gptproto-sora2-pro-reverse',
     ]).optional(),
     skipInference: z.boolean().optional(),
+    dryRun: z.boolean().optional(),
 }).refine(data => data.panelId || (data.panelIds && data.panelIds.length > 0), {
     message: "Either panelId or panelIds must be provided",
 });
@@ -43,7 +44,7 @@ export async function POST(
     try {
         const episodeId = await getEpisodeId(params);
         const body = await request.json();
-        const { panelId, panelIds, model, skipInference } = generateShotSchema.parse(body);
+        const { panelId, panelIds, model, skipInference, dryRun } = generateShotSchema.parse(body);
 
         // Get panel IDs to process
         const targetPanelIds = panelIds || (panelId ? [panelId] : []);
@@ -79,6 +80,32 @@ export async function POST(
         // Create batch identifier for grouping child tasks
         const { generateBatchId } = await import("@/lib/taskHandlers/batchUtils");
         const batchId = panels.length > 0 ? generateBatchId() : null;
+
+        if (dryRun) {
+            const { prepareVideoGenerationContext } = await import("@/lib/video/contextBuilder");
+            const dryRunResults = [];
+
+            for (const panel of panels) {
+                try {
+                    const context = await prepareVideoGenerationContext(panel.id, selectedModel);
+                    dryRunResults.push({
+                        panelId: panel.id,
+                        ...context
+                    });
+                } catch (e: any) {
+                    console.error("Dry run failed for panel", panel.id, e);
+                    dryRunResults.push({
+                        panelId: panel.id,
+                        error: e.message || "Unknown error"
+                    });
+                }
+            }
+
+            return successResponse({
+                dryRun: true,
+                results: dryRunResults
+            });
+        }
 
         let tasks: any[] = [];
         if (panels.length > 0) {

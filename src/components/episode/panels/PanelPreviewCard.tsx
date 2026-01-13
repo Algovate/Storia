@@ -2,7 +2,7 @@
 "use client";
 
 import Image from "next/image";
-import { Button, Badge, ConfirmDialog } from "@/components/ui";
+import { Button, Badge, ConfirmDialog, useToast } from "@/components/ui";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/Dialog";
 import {
     Loader2, Music, Video, ChevronLeft, ChevronRight,
@@ -15,6 +15,7 @@ import { willTriggerChainGeneration, getChainGenerationTooltip } from "@/lib/vid
 import { resolvePanelAudioUrl } from "@/lib/panels/audioUtils";
 import { ImageTab } from "../panel-detail/ImageTab";
 import { NarrativeContentSection } from "../panel-detail/sections/NarrativeContentSection";
+import { DryRunDialog } from "@/components/common/DryRunDialog";
 
 interface PanelPreviewCardProps {
     // Panel data
@@ -85,9 +86,16 @@ export function PanelPreviewCard({
     onDeletePanel,
     isDeletingPanel = false,
 }: PanelPreviewCardProps) {
+    const { error: toastError } = useToast();
     const [showDeleteDialog, setShowDeleteDialog] = useState(false);
     const [isScriptEditorOpen, setIsScriptEditorOpen] = useState(false);
     const [isSummaryVisible, setIsSummaryVisible] = useState(true);
+
+    // Dry Run State
+    const [isDryRunOpen, setIsDryRunOpen] = useState(false);
+    const [dryRunData, setDryRunData] = useState<any>(null);
+    const [isDryRunLoading, setIsDryRunLoading] = useState(false);
+
     const containerRef = useRef<HTMLDivElement>(null);
     const dragStateRef = useRef<{ startX: number; startY: number; startXPercent: number; startYPercent: number } | null>(null);
     const [toolbarPos, setToolbarPos] = useState({ x: 50, y: 82 });
@@ -162,6 +170,60 @@ export function PanelPreviewCard({
             dragStateRef.current = null;
         }
         event.currentTarget.releasePointerCapture(event.pointerId);
+    };
+
+    const handleDryRun = async (type: 'image' | 'video') => {
+        if (!panel || !panel.episodeId) return;
+        setIsDryRunOpen(true);
+        setIsDryRunLoading(true);
+        setDryRunData(null);
+
+        try {
+            let url = '';
+            let body = {};
+
+            if (type === 'image') {
+                url = `/api/episodes/${panel.episodeId}/panels/generate`;
+                body = {
+                    panelId: panel.id,
+                    dryRun: true
+                };
+            } else {
+                url = `/api/episodes/${panel.episodeId}/shots/generate`;
+                body = {
+                    panelId: panel.id,
+                    dryRun: true,
+                    model: selectedGenerationModel
+                };
+            }
+
+            const res = await fetch(url, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(body)
+            });
+
+            if (!res.ok) {
+                const err = await res.json();
+                throw new Error(err.error || 'Dry run failed');
+            }
+
+            const data = await res.json();
+
+            // Normalize result for Dialog
+            if (type === 'video' && data.results && data.results[0]) {
+                setDryRunData(data.results[0]);
+            } else {
+                setDryRunData(data);
+            }
+
+        } catch (error) {
+            console.error("Dry run error:", error);
+            setDryRunData({ error: (error as Error).message });
+            toastError("Dry Run Failed: " + (error as Error).message);
+        } finally {
+            setIsDryRunLoading(false);
+        }
     };
 
     if (!panel) return null;
@@ -438,8 +500,12 @@ export function PanelPreviewCard({
                                     size="icon"
                                     className="h-8 w-8 rounded-full text-white/70 hover:bg-white/20 hover:text-white"
                                     onClick={onRegenerateImage}
+                                    onContextMenu={(e) => {
+                                        e.preventDefault();
+                                        handleDryRun('image');
+                                    }}
                                     disabled={isRegeneratingImage}
-                                    title="重新生成画面"
+                                    title="重新生成画面 (右键预览)"
                                 >
                                     {isRegeneratingImage ? (
                                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -577,8 +643,12 @@ export function PanelPreviewCard({
                                 size="icon"
                                 className="h-8 w-8 rounded-full text-white hover:bg-white/20 hover:text-white"
                                 onClick={() => onGenerateVideo(selectedGenerationModel)}
+                                onContextMenu={(e) => {
+                                    e.preventDefault();
+                                    handleDryRun('video');
+                                }}
                                 disabled={generatingVideoPanel === panel.id || isGenerating}
-                                title={`生成视频(${selectedGenerationModel.startsWith('volcengine') ? 'AI' : '动效'})${generationProgress ? ` ${generationProgress}%` : ''}`}
+                                title={`生成视频(${selectedGenerationModel.startsWith('volcengine') ? 'AI' : '动效'})${generationProgress ? ` ${generationProgress}%` : ''} (右键预览)`}
                             >
                                 {generatingVideoPanel === panel.id ? (
                                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -688,6 +758,13 @@ export function PanelPreviewCard({
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
+
+            <DryRunDialog
+                open={isDryRunOpen}
+                onOpenChange={setIsDryRunOpen}
+                data={dryRunData}
+                isLoading={isDryRunLoading}
+            />
         </div>
     );
 }
