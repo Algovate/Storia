@@ -5,6 +5,7 @@ import { logger } from "@/lib/logger";
 import { parseJsonFromText } from "../jsonUtils";
 import { DEFAULT_TEXT_SAFETY_SETTINGS } from "../safetySettings";
 import { sanitizeContent } from "../contentSanitizer";
+import { safeGenerateContent } from "../safeGenerator";
 import type { AnalyzedCharacter, AnalyzedScene } from "./types";
 import { getRepresentationTypeLabel, type RepresentationType } from "@/lib/style/profiles";
 
@@ -29,28 +30,46 @@ export async function splitScenes(
     options?: SplitScenesOptions
 ): Promise<AnalyzedScene[]> {
     const characters = options?.characters || [];
+    const scriptBeats = options?.scriptBeats || [];
     const representationLabel = options?.representationType
         ? getRepresentationTypeLabel(options.representationType)
         : "通用";
 
-    // Build character context string
-    let characterContext = "";
-    if (characters.length > 0) {
-        const charList = characters.map(c => `- ${c.name}: ${c.description}`).join('\n');
-        characterContext = `
+    const createPrompt = (text: string) => {
+        // Build character context string
+        let characterContext = "";
+        if (characters.length > 0) {
+            const charList = characters.map(c => `- ${c.name}: ${c.description}`).join('\n');
+            characterContext = `
     **【已知角色列表】**：
     ${charList}
     
     **重要**：请在拆分场景时，参考上述角色列表，确保场景描述中出现的人物名字与列表中保持一致。不要随意创造新名字。`;
-    }
+        }
 
-    const prompt = `你是一个专业的影视编剧。请分析以下故事内容，将其拆分为一系列独立的场景（Scenes）。
+        // Build script beats context string
+        let beatsContext = "";
+        if (scriptBeats.length > 0) {
+            // We assume scriptBeats is an array of objects with a summary or title
+            // Type is unknown[] in interface but logically ScriptBeat[]
+            const beatsSummary = scriptBeats.map((b: any, i) =>
+                `${i + 1}. ${(b.title || "")} ${(b.summary || "").substring(0, 50)}...`
+            ).join('\n');
+
+            beatsContext = `
+    **【参考剧本 Beats】**：
+    以下是故事的参考节奏点（Beats），你可以参考这些点的划分来确定场景边界，但不必严格一一对应（一个场景可能包含多个 Beat）：
+    ${beatsSummary}`;
+        }
+
+        return `你是一个专业的影视编剧。请分析以下故事内容，将其拆分为一系列独立的场景（Scenes）。
   
   故事内容：
-  ${storyText}
+  ${text}
 
   表现类型：${representationLabel}
   ${characterContext}
+  ${beatsContext}
 
   请以 JSON 格式输出，格式如下：
   {
@@ -74,54 +93,13 @@ export async function splitScenes(
   3. **角色一致性**：使用【已知角色列表】中的名字。
   4. **不要生成分镜（Panels）**，只关注场景层面的结构。
   5. 只输出 JSON，不要其他解释。`;
+    };
 
-    const contents = buildContentArray(prompt);
+    const responseText = await safeGenerateContent(storyText, createPrompt, {
+        modelKey: "story_parse",
+        logPrefix: "[splitScenes]"
+    });
 
-    try {
-        const response = await genAI.models.generateContent({
-            model: getEffectiveModel("story_parse", "text"),
-            contents,
-            config: {
-                responseMimeType: "application/json",
-                safetySettings: DEFAULT_TEXT_SAFETY_SETTINGS,
-            },
-        });
-
-        const text = response.text || "";
-        if (!text.trim()) {
-            throw new Error("Empty response from AI");
-        }
-
-        const parsed = parseJsonFromText(text) as { scenes: AnalyzedScene[] };
-        return parsed.scenes || [];
-
-    } catch (error) {
-        const err = error as Error;
-        if (err.message?.includes("PROHIBITED_CONTENT") || err.message?.includes("Empty response")) {
-            logger.warn("[splitScenes] Content blocked. Attempting to sanitize...");
-            try {
-                const sanitizedText = await sanitizeContent(storyText);
-                const sanitizedPrompt = prompt.replace(storyText, sanitizedText);
-                const retryContents = buildContentArray(sanitizedPrompt);
-
-                const retryResponse = await genAI.models.generateContent({
-                    model: getEffectiveModel("story_parse", "text"),
-                    contents: retryContents,
-                    config: {
-                        responseMimeType: "application/json",
-                        safetySettings: DEFAULT_TEXT_SAFETY_SETTINGS,
-                    },
-                });
-                const retryText = retryResponse.text || "";
-                if (!retryText.trim()) throw new Error("Empty response after sanitization");
-
-                const parsedRetry = parseJsonFromText(retryText) as { scenes: AnalyzedScene[] };
-                return parsedRetry.scenes || [];
-            } catch (sanitizeError) {
-                logger.error("[splitScenes] Sanitization failed:", sanitizeError as Error);
-                throw error;
-            }
-        }
-        throw error;
-    }
+    const parsed = parseJsonFromText(responseText) as { scenes: AnalyzedScene[] };
+    return parsed.scenes || [];
 }

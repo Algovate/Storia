@@ -33,6 +33,14 @@ export async function POST(
             return notFoundResponse("Episode");
         }
 
+        // Require episode to be part of a series to use series characters
+        if (!episode.seriesId) {
+            return errorResponse(
+                "Episode must be part of a series to use series characters",
+                400
+            );
+        }
+
         // Get the series character
         const seriesCharacter = await prisma.seriesCharacter.findUnique({
             where: { id: seriesCharacterId },
@@ -40,6 +48,14 @@ export async function POST(
 
         if (!seriesCharacter) {
             return notFoundResponse("Series character");
+        }
+
+        // Validate that the series character belongs to the same series as the episode
+        if (seriesCharacter.seriesId !== episode.seriesId) {
+            return errorResponse(
+                "Series character does not belong to the same series as the episode",
+                400
+            );
         }
 
         // Check if an episode character with the same name already exists

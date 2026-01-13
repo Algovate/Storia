@@ -23,6 +23,7 @@ export async function POST(
                     include: {
                         characters: true,
                         locations: true,
+                        items: true,
                     },
                 },
             },
@@ -39,6 +40,11 @@ export async function POST(
                     name: l.name,
                     description: l.description,
                     setting: l.setting,
+                })),
+                items: episode.series.items.map((i) => ({
+                    name: i.name,
+                    description: i.description,
+                    type: i.category,
                 })),
             }
             : undefined;

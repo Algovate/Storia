@@ -267,7 +267,7 @@ export async function handleStoryParsingTask(task: AsyncTask) {
         if (episode.seriesId) {
             await updateProgress(task, 20, "获取系列上下文");
 
-            const [seriesCharacters, seriesLocations] = await Promise.all([
+            const [seriesCharacters, seriesLocations, seriesItems] = await Promise.all([
                 prisma.seriesCharacter.findMany({
                     where: { seriesId: episode.seriesId },
                     select: { name: true, description: true, appearance: true }
@@ -276,12 +276,21 @@ export async function handleStoryParsingTask(task: AsyncTask) {
                     where: { seriesId: episode.seriesId },
                     select: { name: true, description: true, setting: true }
                 }),
+                prisma.seriesItem.findMany({
+                    where: { seriesId: episode.seriesId },
+                    select: { name: true, description: true, category: true }
+                }),
             ]);
 
-            if (seriesCharacters.length > 0 || seriesLocations.length > 0) {
+            if (seriesCharacters.length > 0 || seriesLocations.length > 0 || seriesItems.length > 0) {
                 seriesContext = {
                     characters: seriesCharacters,
                     locations: seriesLocations,
+                    items: seriesItems.map((i) => ({
+                        name: i.name,
+                        description: i.description,
+                        type: i.category,
+                    })),
                 };
             }
         }

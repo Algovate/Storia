@@ -18,6 +18,15 @@ export interface SeriesContextLocation {
 }
 
 /**
+ * Item information from series context (for multi-episode continuity)
+ */
+export interface SeriesContextItem {
+    name: string;
+    description: string | null;
+    type: string | null;
+}
+
+/**
  * Scene structure parsed from story by AI
  */
 export interface AnalyzedScene {
@@ -76,6 +85,7 @@ export interface AnalyzedPanel {
 export interface SeriesContext {
     characters: SeriesContextCharacter[];
     locations: SeriesContextLocation[];
+    items: SeriesContextItem[];
 }
 
 /**
@@ -104,4 +114,22 @@ export interface AnalyzedCharacter {
     personality?: string;
     /** Reference to series character if applicable */
     seriesCharacterRef?: string;
+}
+
+/**
+ * Item (Prop/Object) information extracted from story by AI
+ */
+export interface AnalyzedItem {
+    /** Item name */
+    name: string;
+    /** Item description */
+    description: string;
+    /** Item type (e.g., "weapon", "vehicle", "clothing", "prop") */
+    type: string;
+    /** Visual appearance details */
+    appearance: string;
+    /** Item's role or purpose in the story */
+    storyRole?: string;
+    /** Reference to series item if applicable */
+    seriesItemRef?: string;
 }

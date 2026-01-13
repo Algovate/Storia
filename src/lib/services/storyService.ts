@@ -1,8 +1,8 @@
 import prisma from "@/lib/db";
-import { Prisma, Character, SeriesCharacter, SeriesLocation } from "@prisma/client";
+import { Prisma, Character, SeriesCharacter, SeriesLocation, SeriesItem } from "@prisma/client";
 import { transformCharacters, voiceIdToVoiceConfig } from "@/lib/characters/utils";
 import { recommendVoicesBatch, VoiceRecommendParams } from "@/lib/voice/recommender";
-import { ParsedStoryData, ParsedCharacter, ParsedScene, EvidenceRef } from "@/lib/types/story";
+import { ParsedStoryData, ParsedCharacter, ParsedScene, EvidenceRef, ParsedItem } from "@/lib/types/story";
 import { SeriesService } from "@/lib/services/seriesService";
 import type { ScriptResult } from "@/types/script";
 import { logger } from "@/lib/logger"; // Import logger
@@ -24,6 +24,7 @@ export class StoryService {
         });
         const seriesCharacterMap = await SeriesService.getSeriesCharacterMap(episode?.seriesId);
         const seriesLocationMap = await SeriesService.getSeriesLocationMap(episode?.seriesId);
+        const seriesItemMap = await SeriesService.getSeriesItemMap(episode?.seriesId);
         const existingCharacters = await prisma.character.findMany({
             where: { episodeId },
         });
@@ -35,6 +36,7 @@ export class StoryService {
             await tx.story.deleteMany({ where: { episodeId } });
             await tx.panel.deleteMany({ where: { episodeId } });
             await tx.episodeLocation.deleteMany({ where: { episodeId } });
+            await tx.episodeItem.deleteMany({ where: { episodeId } });
 
             // 2. Create story
             const storyData: Parameters<typeof tx.story.create>[0]["data"] = {
@@ -56,6 +58,17 @@ export class StoryService {
                 seriesCharacterMap,
                 existingCharacters
             );
+
+            // 3.1 Create items
+            if (parsedData.items) {
+                // Not saving return value for now as we don't have downstream dependencies yet
+                await this.createItems(
+                    tx,
+                    episodeId,
+                    parsedData.items,
+                    seriesItemMap
+                );
+            }
 
             // 4. Create scenes and panels
             const { sceneCount, panelCount } = await this.createScenesAndPanels(
@@ -125,6 +138,7 @@ export class StoryService {
             // New: assets that can be promoted to series
             newCharacters,
             newScenes,
+            newItems: [], // Placeholder for now
         };
     }
 
@@ -567,5 +581,59 @@ export class StoryService {
         }
 
         return bestMatch;
+    }
+
+
+    private static async createItems(
+        tx: Prisma.TransactionClient,
+        episodeId: string,
+        items: ParsedItem[],
+        seriesItemMap: Map<string, SeriesItem>
+    ) {
+        await Promise.all(
+            items.map(async (item) => {
+                let seriesItem: SeriesItem | undefined;
+                let matchMethod = "none";
+
+                // 1. Explicit Ref
+                if (item.seriesItemRef) {
+                    seriesItem = seriesItemMap.get(item.seriesItemRef);
+                    if (seriesItem) matchMethod = "explicit_ref";
+                }
+
+                // 2. Exact Name Match
+                if (!seriesItem) {
+                    seriesItem = seriesItemMap.get(item.name);
+                    if (seriesItem) matchMethod = "exact_name";
+                }
+
+                // 3. Fuzzy Match
+                if (!seriesItem) {
+                    const bestMatch = this.findBestMatch(item.name, Array.from(seriesItemMap.keys()));
+                    if (bestMatch) {
+                        seriesItem = seriesItemMap.get(bestMatch);
+                        matchMethod = `fuzzy_match (${bestMatch})`;
+                    }
+                }
+
+                if (seriesItem) {
+                    logger.info(`[StoryService] Bound item "${item.name}" to series item "${seriesItem.name}" via ${matchMethod}`);
+                }
+
+                await tx.episodeItem.create({
+                    data: {
+                        episodeId,
+                        name: item.name,
+                        description: item.description,
+                        category: item.type,
+                        seriesItemId: seriesItem?.id,
+                        imageUrl: seriesItem?.imageUrl,
+                        thumbnailUrl: seriesItem?.thumbnailUrl,
+                        imageData: seriesItem?.imageData,
+                        isConfirmed: !!seriesItem // If bound to series resource, consider it tentatively confirmed or at least backed
+                    }
+                });
+            })
+        );
     }
 }

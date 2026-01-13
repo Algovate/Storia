@@ -15,6 +15,8 @@ export {
     improveStory,
 } from "./storyEngine";
 
+export { analyzeItems } from "./story/itemAnalysis";
+
 // Re-export image generation functions
 export {
     generateReferenceImage,

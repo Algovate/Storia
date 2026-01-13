@@ -18,6 +18,15 @@ export interface ParsedCharacter {
     seriesCharacterRef?: string; // Reference to SeriesCharacter name for binding
 }
 
+export interface ParsedItem {
+    name: string;
+    description: string;
+    type: string;
+    appearance: string;
+    storyRole?: string;
+    seriesItemRef?: string;
+}
+
 export interface ParsedPanel {
     action: string;
     evidenceRefs?: string | string[] | EvidenceRef[]; // Support legacy and new structured format
@@ -48,5 +57,6 @@ export interface ParsedScene {
 
 export interface ParsedStoryData {
     characters: ParsedCharacter[];
+    items?: ParsedItem[];
     scenes: ParsedScene[];
 }

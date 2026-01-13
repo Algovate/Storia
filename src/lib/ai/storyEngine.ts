@@ -10,6 +10,7 @@ import { getRepresentationTypeLabel, type RepresentationType } from "@/lib/style
 import type { ScriptBeat, ScriptDetailLevel } from "@/types/script";
 import { logger } from "@/lib/logger";
 import { analyzeCharacters, type AnalyzeCharactersOptions } from "./story/characterAnalysis";
+import { analyzeItems, type AnalyzeItemsOptions } from "@/lib/ai/story/itemAnalysis";
 import { splitScenes, type SplitScenesOptions } from "./story/sceneSegmentation";
 import { generatePanelsForScene, type GeneratePanelsOptions } from "./story/panelGeneration";
 import { buildEnhancedPrompt } from "@/lib/story/templates";
@@ -39,7 +40,14 @@ export async function parseStory(
   const characters = await analyzeCharacters(storyText, charOptions);
   logger.info(`[parseStory] Analyzed ${characters.length} characters.`);
 
-  // Step 2: Split Scenes
+  // Step 2: Analyze Items
+  const itemOptions: AnalyzeItemsOptions = {
+    seriesContext: options?.seriesContext
+  };
+  const items = await analyzeItems(storyText, itemOptions);
+  logger.info(`[parseStory] Analyzed ${items.length} items.`);
+
+  // Step 3: Split Scenes
   // Use scriptText as input context if available, but splitScenes primary input is "storyText".
   // Note: legacy parseStory used storyText input.
   const splitOptions: SplitScenesOptions = {
@@ -93,6 +101,7 @@ export async function parseStory(
 
   return {
     characters,
+    items,
     scenes: scenesWithPanels
   };
 }

@@ -4,6 +4,7 @@ import { getEffectiveModel } from "@/lib/config/server";
 import { sanitizeContent } from "./contentSanitizer";
 import { DEFAULT_TEXT_SAFETY_SETTINGS } from "./safetySettings";
 import { parseJsonFromText } from "./jsonUtils";
+import { safeGenerateContent } from "./safeGenerator";
 import { getRepresentationTypeLabel, type RepresentationType } from "@/lib/style/profiles";
 import type { ScriptBeat, ScriptDetailLevel, ScriptResult, EnhancedScriptBeat, EnhancedScriptResult, QualityScore } from "@/types/script";
 import { findTextRange } from "@/lib/story/textHighlighting";
@@ -156,8 +157,8 @@ export async function validateBeatQuality(beats: ScriptBeat[]): Promise<BeatVali
     const issues: string[] = [];
 
     // Check required fields
-    if (!beat.summary || beat.summary.trim().length < 40) {
-      issues.push('summary 过短（至少需要40字符）');
+    if (!beat.summary || beat.summary.trim().length < 20) {
+      issues.push('summary 过短（至少需要20字符）');
     }
 
     // Check reference fragment if provided
@@ -234,18 +235,7 @@ function normalizeEnhancedScriptResult(
   return { scriptText, beats, detailLevel: outputDetailLevel };
 }
 
-async function requestScript(prompt: string) {
-  const parts = buildContentArray(prompt);
-  const contents = [{ parts }];
-  return genAI.models.generateContent({
-    model: getEffectiveModel("story_script", "text"),
-    contents,
-    config: {
-      responseMimeType: "application/json",
-      safetySettings: DEFAULT_TEXT_SAFETY_SETTINGS,
-    },
-  });
-}
+
 
 export async function generateScript(
   storyText: string,
@@ -262,18 +252,23 @@ export async function generateScript(
   const representationLabel = options?.representationType
     ? getRepresentationTypeLabel(options.representationType)
     : "通用";
-  const prompt = buildScriptPrompt(
-    storyText,
+
+  const createPrompt = (text: string) => buildScriptPrompt(
+    text,
     detailLevel,
     representationLabel,
     options?.tone,
     enhanced
   );
 
+  const initialPrompt = createPrompt(storyText);
+  const startTime = performance.now();
+
   try {
-    const startTime = performance.now();
-    const response = await requestScript(prompt);
-    const text = response.text || "";
+    const responseText = await safeGenerateContent(storyText, createPrompt, {
+      modelKey: "story_script",
+      logPrefix: "[generateScript]"
+    });
 
     // Audit Logging
     if (options?.episodeId) {
@@ -282,8 +277,8 @@ export async function generateScript(
         "generate_script",
         options.episodeId,
         startTime,
-        prompt,
-        text,
+        initialPrompt,
+        responseText,
         {
           model: getEffectiveModel("story_script", "text"),
           detailLevel,
@@ -293,41 +288,12 @@ export async function generateScript(
       );
     }
 
-    if (!text.trim()) {
-      throw new Error("Empty script response");
-    }
-
     if (enhanced) {
-      return normalizeEnhancedScriptResult(parseJsonFromText(text), detailLevel, storyText);
+      return normalizeEnhancedScriptResult(parseJsonFromText(responseText), detailLevel, storyText);
     } else {
-      return normalizeScriptResult(parseJsonFromText(text), detailLevel);
+      return normalizeScriptResult(parseJsonFromText(responseText), detailLevel);
     }
   } catch (error) {
-    const err = error as Error;
-    if (
-      err.message?.includes("PROHIBITED_CONTENT") ||
-      err.message?.includes("Empty response")
-    ) {
-      const sanitizedText = await sanitizeContent(storyText);
-      const sanitizedPrompt = buildScriptPrompt(
-        sanitizedText,
-        detailLevel,
-        representationLabel,
-        options?.tone,
-        enhanced
-      );
-      const retryResponse = await requestScript(sanitizedPrompt);
-      const retryText = retryResponse.text || "";
-      if (!retryText.trim()) {
-        throw new Error("Empty script response after sanitization");
-      }
-
-      if (enhanced) {
-        return normalizeEnhancedScriptResult(parseJsonFromText(retryText), detailLevel, sanitizedText);
-      } else {
-        return normalizeScriptResult(parseJsonFromText(retryText), detailLevel);
-      }
-    }
-    throw err;
+    throw error;
   }
 }
