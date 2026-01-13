@@ -37,6 +37,8 @@ const DEFAULT_FORM_STATE: SeriesFormState = {
     lockTargetDuration: false,
     aspectRatio: "16:9",
     lockAspectRatio: false,
+    productionStrategy: "balanced",
+    lockProductionStrategy: false,
 };
 
 export function useSeriesData({ seriesId }: UseSeriesDataOptions) {
@@ -109,6 +111,8 @@ export function useSeriesData({ seriesId }: UseSeriesDataOptions) {
                 lockTargetDuration: locks.targetDuration !== undefined,
                 aspectRatio: data.aspectRatio || "16:9",
                 lockAspectRatio: locks.aspectRatio !== undefined,
+                productionStrategy: data.productionStrategy || "balanced", // Added default
+                lockProductionStrategy: locks.productionStrategy !== undefined, // Added lock check
             });
         } catch (error) {
             console.error("Failed to fetch series:", error);
@@ -144,6 +148,7 @@ export function useSeriesData({ seriesId }: UseSeriesDataOptions) {
             if (stateToSave.lockHighFidelityMode) productionLocks.highFidelityMode = true;
             if (stateToSave.lockTargetDuration) productionLocks.targetDuration = true;
             if (stateToSave.lockAspectRatio) productionLocks.aspectRatio = true;
+            if (stateToSave.lockProductionStrategy) productionLocks.productionStrategy = true; // Added lock
 
             // Build color palette object
             let colorPalette = null;
@@ -169,13 +174,14 @@ export function useSeriesData({ seriesId }: UseSeriesDataOptions) {
                     ttsModel: stateToSave.ttsModel,
                     toneGuideline: stateToSave.toneGuideline || null,
                     imageGenModel: stateToSave.imageGenModel,
-                    imageEditModel: stateToSave.imageEditModel, // NEW
+                    imageEditModel: stateToSave.imageEditModel,
                     videoModel: stateToSave.videoModel,
                     imageResolution: stateToSave.imageResolution,
                     highFidelityMode: stateToSave.highFidelityMode,
                     productionLocks: Object.keys(productionLocks).length > 0 ? productionLocks : null,
                     targetDuration: stateToSave.targetDuration,
                     aspectRatio: stateToSave.aspectRatio,
+                    productionStrategy: stateToSave.productionStrategy, // Added field
                 }),
             });
 

@@ -11,6 +11,7 @@ import type { ScriptDetailLevel } from "@/types/script";
 import { VOLCENGINE_VOICES } from "@/lib/ttsAdapters/volcengineVoices";
 import { useScriptDetailLevel } from "@/hooks/useScriptDetailLevel";
 import { useActiveModels } from "@/hooks/useActiveModels";
+import { ProductionStrategySelector } from "@/components/common/ProductionStrategySelector";
 
 import { SettingsFormState } from "@/hooks/useEpisodeSettings";
 
@@ -147,6 +148,25 @@ export function VideoAudioTab({ formState, seriesLocks, updateField, episode }: 
                         </div>
                         <span className="text-[10px] text-muted-foreground">越高保留越多台词与 beat</span>
                     </div>
+
+                    <ProductionStrategySelector
+                        currentAspectRatio={formState.aspectRatio}
+                        // Use local episode value, or inherit if not set (though hooks usually set defaults)
+                        value={formState.productionStrategy}
+                        onChange={(v) => updateField("productionStrategy", v)}
+                        // Locked if series has locked it
+                        disabled={!!seriesLocks.productionStrategy}
+                        onApply={(specs) => {
+                            // If locked, Apply might be disabled in UI, but double check logic if needed
+                            if (seriesLocks.productionStrategy) return;
+
+                            // Apply logic for episode
+                            if (specs.videoModel) updateField("videoModel", specs.videoModel);
+                            // Note: imageResolution might need to be handled if added to episode form
+                            toast.success("已应用优化配置");
+                        }}
+                        className="bg-card border-none shadow-none p-0"
+                    />
                     <CompactSelect
                         label="等级"
                         value={detailLevel}

@@ -11,7 +11,7 @@ import {
 import { useActiveModels } from "@/hooks/useActiveModels";
 
 
-
+import { ProductionStrategySelector } from "@/components/common/ProductionStrategySelector";
 interface SeriesProductionRulesProps {
     formState: SeriesFormState;
     updateField: <K extends keyof SeriesFormState>(key: K, value: SeriesFormState[K]) => void;
@@ -58,6 +58,26 @@ export function SeriesProductionRules({ formState, updateField }: SeriesProducti
                     </p>
                 </div>
             </div>
+            {/* Production Strategy Selector */}
+            <div className="p-6 rounded-xl border bg-card shadow-sm space-y-4">
+                <ProductionStrategySelector
+                    currentAspectRatio={formState.aspectRatio}
+                    value={formState.productionStrategy}
+                    onChange={(v) => updateField("productionStrategy", v)}
+                    onApply={(specs) => {
+                        updateField("imageResolution", specs.imageResolution);
+                        if (specs.videoModel) updateField("videoModel", specs.videoModel);
+                    }}
+                />
+                <SwitchRow
+                    icon={Lock}
+                    label="锁定优化策略"
+                    description="强制所有剧集使用此优化策略"
+                    checked={formState.lockProductionStrategy}
+                    onCheckedChange={(v) => updateField("lockProductionStrategy", v)}
+                />
+            </div>
+
 
             <div className="p-6 rounded-xl border bg-card shadow-sm grid grid-cols-1 lg:grid-cols-2 gap-8">
                 {/* Image Model Lock */}

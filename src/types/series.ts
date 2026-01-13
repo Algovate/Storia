@@ -27,4 +27,6 @@ export interface SeriesFormState {
     lockTargetDuration: boolean;
     aspectRatio: string;
     lockAspectRatio: boolean;
+    productionStrategy: string;
+    lockProductionStrategy: boolean;
 }

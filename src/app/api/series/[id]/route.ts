@@ -103,6 +103,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
                 representationType: data.representationType ?? undefined,
                 sandiaoMode: data.sandiaoMode ?? existing.sandiaoMode,
                 sanitizationConfig: toJsonString(data.sanitizationConfig),
+                productionStrategy: data.productionStrategy ?? undefined, // Added productionStrategy
             },
         });
 

@@ -34,6 +34,7 @@ export const createSeriesSchema = z.object({
         enabled: z.boolean().optional(),
         whitelistEnabled: z.boolean().optional(),
     }).optional().nullable(), // Series sanitization config
+    productionStrategy: z.string().optional().nullable(), // Added productionStrategy
 });
 
 export type CreateSeriesInput = z.infer<typeof createSeriesSchema>;

@@ -140,6 +140,7 @@ model Episode {
   seasonNumber      Int?      // Optional season number for virtual grouping
   arcName           String?   // Optional story arc name (e.g., "复仇篇")
   sanitizationConfig String?  // JSON: EpisodeSanitizationConfig - episode-level sanitize settings
+  productionStrategy String?  // Optimization strategy: "cost-saving" | "balanced" | "quality"
   createdAt         DateTime      @default(now())
   updatedAt         DateTime      @updatedAt
 
@@ -190,6 +191,7 @@ model Series {
   representationType   RepresentationType? // Optional default visual paradigm
   sandiaoMode          Boolean            @default(false) // Long-strip comedy format (9-12 panels)
   sanitizationConfig   String?            // JSON: SeriesSanitizationConfig - series-level sanitize settings
+  productionStrategy   String?            // Default optimization strategy for the series
   createdAt            DateTime           @default(now())
   updatedAt            DateTime           @updatedAt
 

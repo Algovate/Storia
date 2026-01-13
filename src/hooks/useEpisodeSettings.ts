@@ -23,6 +23,7 @@ export interface SettingsFormState {
     transitionDuration: number;
     targetDuration: number;
     sandiaoMode: boolean;
+    productionStrategy: string;
 }
 
 const defaultFormState: SettingsFormState = {
@@ -43,6 +44,7 @@ const defaultFormState: SettingsFormState = {
     transitionDuration: 0.35,
     targetDuration: 180,
     sandiaoMode: false,
+    productionStrategy: "balanced",
 };
 
 
@@ -109,6 +111,7 @@ export function useEpisodeSettings(episodeId: string) {
                 skipConsistencyCheck: data.skipConsistencyCheck ?? true,
                 audioDirectorAutoGenerateBgm: data.audioDirectorAutoGenerateBgm ?? true,
                 sandiaoMode: data.sandiaoMode ?? false,
+                productionStrategy: data.productionStrategy || "balanced",
             };
 
             setFormState(values);
@@ -193,6 +196,7 @@ export function useEpisodeSettings(episodeId: string) {
                     skipConsistencyCheck: updatedEpisode.skipConsistencyCheck ?? true,
                     audioDirectorAutoGenerateBgm: updatedEpisode.audioDirectorAutoGenerateBgm ?? true,
                     sandiaoMode: updatedEpisode.sandiaoMode ?? false,
+                    productionStrategy: updatedEpisode.productionStrategy || "balanced",
                 };
                 setFormState(values);
                 setOriginalValues(values);
@@ -270,7 +274,9 @@ export function useEpisodeSettings(episodeId: string) {
                     },
                     targetDuration: formState.targetDuration,
                     skipConsistencyCheck: formState.skipConsistencyCheck,
+
                     audioDirectorAutoGenerateBgm: formState.audioDirectorAutoGenerateBgm,
+                    productionStrategy: formState.productionStrategy,
                 }),
             });
 
