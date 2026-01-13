@@ -240,6 +240,7 @@ export function PanelDetailTabs({
                             onPanelChange={onPanelChange}
                             seriesItems={seriesItems}
                             episodeItems={episodeItems}
+                            characters={characters}
                         />
                     </div>
                 )}

@@ -12,6 +12,7 @@ import {
     Loader2,
     ChevronDown,
     ChevronRight,
+    Users,
 } from "lucide-react";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
@@ -20,6 +21,7 @@ import { Button, Badge, Card, CardContent } from "@/components/ui";
 import type { Panel, GenerationHistory, SeriesItem, EpisodeItem, Character } from "@/types/episode";
 import { TraceabilitySection } from "./edit-tab/TraceabilitySection";
 import { ContextSummaryCard } from "./info-tab/ContextSummaryCard";
+import { CharactersAndResourcesCard } from "./info-tab/CharactersAndResourcesCard";
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -367,6 +369,23 @@ export function InfoTab(props: InfoTabProps) {
 
             {onPanelChange && (
                 <CollapsibleCard
+                    title="角色与资源"
+                    icon={<Users className="h-3.5 w-3.5" />}
+                    defaultOpen={false}
+                >
+                    <div className="-m-3 pt-3">
+                        <CharactersAndResourcesCard
+                            panel={panel}
+                            onPanelChange={onPanelChange}
+                            seriesItems={seriesItems}
+                            episodeItems={episodeItems}
+                        />
+                    </div>
+                </CollapsibleCard>
+            )}
+
+            {onPanelChange && (
+                <CollapsibleCard
                     title="来源与约束 (Traceability)"
                     icon={<LinkIcon className="h-3.5 w-3.5" />}
                     defaultOpen={true}
@@ -375,8 +394,6 @@ export function InfoTab(props: InfoTabProps) {
                         <TraceabilitySection
                             panel={panel}
                             onPanelChange={onPanelChange}
-                            seriesItems={seriesItems}
-                            episodeItems={episodeItems}
                         />
                     </div>
                 </CollapsibleCard>
