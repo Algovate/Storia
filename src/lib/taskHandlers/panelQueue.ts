@@ -43,7 +43,7 @@ export async function handleQueuedPanelTask(task: AsyncTask) {
                 characters: { include: { referenceImages: true } },
                 panels: {
                     orderBy: { order: "asc" },
-                    include: { scene: { include: { referenceImage: true } } }
+                    include: { scene: { include: { referenceImage: true, episodeLocation: true } } }
                 }
             },
         });
@@ -53,7 +53,7 @@ export async function handleQueuedPanelTask(task: AsyncTask) {
 
         const panel = await prisma.panel.findUnique({
             where: { id: task.panelId },
-            include: { scene: { include: { referenceImage: true } } }
+            include: { scene: { include: { referenceImage: true, episodeLocation: true } } }
         });
 
         if (!episode || !panel) {

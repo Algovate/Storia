@@ -30,8 +30,20 @@ interface SceneRefImage {
     createdAt: Date;
 }
 
+// Minimal EpisodeLocation type to avoid circular dependencies if full type is complex
+// or just match what Prisma returns
+interface SimpleEpisodeLocation {
+    id: string;
+    name: string;
+    setting: string | null;
+    imageUrl: string | null;
+}
+
 export type PanelWithScene = Panel & {
-    scene: (Scene & { referenceImage: SceneRefImage | null }) | null;
+    scene: (Scene & {
+        referenceImage: SceneRefImage | null;
+        episodeLocation: SimpleEpisodeLocation | null;
+    }) | null;
 };
 
 export interface PanelGenerationResult {
@@ -426,16 +438,22 @@ export async function processSinglePanel(
     }
 
     // Get scene reference
+    // Priority: 1. Specific Scene Reference (if confirmed) 2. Linked Episode Location Image
     let sceneReferenceImageData: string | undefined;
+
     if (panel.scene?.referenceImage?.imageUrl && panel.scene.referenceImage.isConfirmed) {
         sceneReferenceImageData = await loadImageAsBase64(panel.scene.referenceImage.imageUrl);
+        console.log(`[panels/generate] Using specific scene reference image for panel ${panel.id}`);
+    } else if (panel.scene?.episodeLocation?.imageUrl) {
+        sceneReferenceImageData = await loadImageAsBase64(panel.scene.episodeLocation.imageUrl);
+        console.log(`[panels/generate] Using linked location image for panel ${panel.id} (Location: ${panel.scene.episodeLocation.name})`);
     }
 
     // Build Scene Context
     const sceneContext: SceneContext | null = panel.scene ? {
         description: panel.scene.description,
         mood: panel.scene.mood,
-        location: panel.scene.setting
+        location: (panel.scene.episodeLocation?.setting || panel.scene.episodeLocation?.name) || panel.scene.setting // Prefer linked location setting, then name, then scene setting
     } : null;
 
     const charactersOnScreen = parseStringArray(panel.charactersOnScreen);

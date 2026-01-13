@@ -217,6 +217,7 @@ export default function StoryPage({ params }: StoryPageProps) {
                     sceneCount={scenes.scenes.length}
                     scenes={scenes}
                     onOpenResourceLibrary={() => setIsResourceLibraryOpen(true)}
+                    locations={locations.locations}
                 />
             </main>
 

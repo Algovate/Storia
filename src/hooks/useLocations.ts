@@ -35,12 +35,12 @@ export function useLocations({ episodeId, initialLocations = [] }: UseLocationsO
         }
     }, [episodeId, fetchLocations, initialLocations.length]);
 
-    const handleAddLocation = useCallback(async (name: string, description: string) => {
+    const handleAddLocation = useCallback(async (name: string, description: string, seriesLocationId?: string) => {
         try {
             const res = await fetch(`/api/episodes/${episodeId}/locations`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ name, description }),
+                body: JSON.stringify({ name, description, seriesLocationId }),
             });
 
             if (!res.ok) {

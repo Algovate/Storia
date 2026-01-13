@@ -7,7 +7,7 @@ export class LocationService {
      * If a location with the same name (case-insensitive) exists for the episode, return it.
      * Otherwise, create a new one.
      */
-    static async findOrCreateLocation(episodeId: string, setting: string): Promise<EpisodeLocation> {
+    static async findOrCreateLocation(episodeId: string, setting: string, seriesLocationId?: string): Promise<EpisodeLocation> {
         const normalizedName = setting.trim();
 
         // Try to find existing location
@@ -19,6 +19,8 @@ export class LocationService {
         });
 
         if (existing) {
+            // If we have a seriesLocationId but the existing one doesn't, we might want to link it?
+            // For now, let's just return the existing one to be safe/idempotent.
             return existing;
         }
 
@@ -29,6 +31,7 @@ export class LocationService {
                 name: normalizedName,
                 setting: normalizedName,
                 description: `Location derived from scene setting: ${normalizedName}`,
+                seriesLocationId: seriesLocationId,
             },
         });
     }

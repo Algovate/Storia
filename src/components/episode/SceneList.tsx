@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { MapPin } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { SceneCard, type Scene, type SceneCardProps } from "./scene/SceneCard";
+import { SceneCard, type SceneCardProps } from "./scene/SceneCard";
+import type { Scene, EpisodeLocation } from "@/types/episode";
 
 // ============================================================================
 // Types
@@ -17,11 +18,12 @@ interface SceneListProps {
     onEdit: (sceneId: string) => void;
     onCancel: () => void;
     onSave: (sceneId: string) => void;
-    onChange: (sceneId: string, field: string, value: string | null) => void;
+    onChange: (sceneId: string, field: string | Partial<Scene>, value?: string | null) => void;
     hasChanges: (sceneId: string) => boolean;
     onGenerateRef?: (sceneId: string) => void;
     onConfirmRef?: (sceneId: string) => void;
     onImageClick?: (sceneId: string) => void;
+    locations?: EpisodeLocation[];
 }
 
 // ============================================================================
@@ -58,6 +60,7 @@ export function SceneList({
     onGenerateRef,
     onConfirmRef,
     onImageClick,
+    locations = [], // Default to empty
 }: SceneListProps) {
     const [expandedId, setExpandedId] = useState<string | null>(null);
 
@@ -103,6 +106,7 @@ export function SceneList({
                         onGenerateRef={onGenerateRef ? () => onGenerateRef(scene.id) : undefined}
                         onConfirmRef={onConfirmRef ? () => onConfirmRef(scene.id) : undefined}
                         onImageClick={onImageClick ? () => onImageClick(scene.id) : undefined}
+                        locations={locations}
                     />
                 ))}
             </div>

@@ -12,7 +12,7 @@ import { STORY_EDITOR_PLACEHOLDER } from "@/constants/storyEditor";
 import { detectSceneBoundaries, getLineOffset } from "@/lib/story/sceneDetection";
 import type { useStoryEditor } from "@/hooks/useStoryEditor";
 import type { EnhancedScriptBeat } from "@/types/script";
-import type { Scene } from "@/types/episode";
+import type { Scene, EpisodeLocation } from "@/types/episode";
 import type { useScenes } from "@/hooks/useScenes";
 
 // New enhanced components
@@ -35,6 +35,7 @@ interface StoryEditorProps {
     isSyncingSeries?: boolean;
     scenes: ReturnType<typeof useScenes>;
     onOpenResourceLibrary?: () => void;
+    locations?: EpisodeLocation[]; // Added locations prop
 }
 
 export type StoryViewMode = "text" | "enhanced";
@@ -53,6 +54,7 @@ export function StoryEditor({
     isSyncingSeries,
     scenes,
     onOpenResourceLibrary,
+    locations = [], // Default to empty array
 }: StoryEditorProps) {
     // Track expanded scene markers
     const [expandedScenes, setExpandedScenes] = useState<Set<string>>(new Set());
@@ -321,6 +323,7 @@ export function StoryEditor({
                                             onGenerateRef={scenes.handleGenerateSceneRef}
                                             onConfirmRef={scenes.handleConfirmSceneRef}
                                             onImageClick={handleSceneClick}
+                                            locations={locations}
                                         />
                                     )}
                                 </div>

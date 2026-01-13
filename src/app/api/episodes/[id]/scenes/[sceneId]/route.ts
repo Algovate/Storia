@@ -15,6 +15,7 @@ const updateSceneSchema = z.object({
     evidenceRefs: z.string().nullable().optional(),
     evidenceNote: z.string().nullable().optional(),
     sceneReason: z.string().nullable().optional(),
+    episodeLocationId: z.string().optional(), // Added episodeLocationId to schema
 });
 
 // GET /api/episodes/[id]/scenes/[sceneId] - Get scene details

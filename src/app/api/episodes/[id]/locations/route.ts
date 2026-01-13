@@ -24,14 +24,14 @@ export async function POST(
     try {
         const { id: episodeId } = await params;
         const body = await req.json();
-        const { name, description } = body;
+        const { name, description, seriesLocationId } = body;
 
         if (!name) {
             return errorResponse("Location name is required", 400);
         }
 
         // Use findOrCreate to avoid duplicates
-        const location = await LocationService.findOrCreateLocation(episodeId, name);
+        const location = await LocationService.findOrCreateLocation(episodeId, name, seriesLocationId);
 
         // Check if we need to update description (if it was just created or empty)
         if (description && (!location.description || location.description.startsWith("Location derived"))) {

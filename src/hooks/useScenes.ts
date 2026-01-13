@@ -23,9 +23,15 @@ export function useScenes({ episodeId, initialScenes = [], onUpdate, setTaskLast
     const { waitForTask } = useAsyncTaskWaiter({ episodeId, timeoutMs: 180000 });
 
 
-    const handleSceneChange = useCallback((sceneId: string, field: string, value: string | null) => {
+    const handleSceneChange = useCallback((sceneId: string, field: string | Partial<Scene>, value?: string | null) => {
         setScenes((prev) =>
-            prev.map((s) => (s.id === sceneId ? { ...s, [field]: value } : s))
+            prev.map((s) => {
+                if (s.id !== sceneId) return s;
+                if (typeof field === "object") {
+                    return { ...s, ...field };
+                }
+                return { ...s, [field]: value };
+            })
         );
     }, []);
 
@@ -56,6 +62,7 @@ export function useScenes({ episodeId, initialScenes = [], onUpdate, setTaskLast
                     evidenceRefs: scene.evidenceRefs ?? null,
                     evidenceNote: scene.evidenceNote ?? null,
                     sceneReason: scene.sceneReason ?? null,
+                    episodeLocationId: scene.episodeLocationId ?? null,
                 }),
             });
 
@@ -83,7 +90,8 @@ export function useScenes({ episodeId, initialScenes = [], onUpdate, setTaskLast
             scene.setting !== original.setting ||
             scene.evidenceRefs !== original.evidenceRefs ||
             scene.evidenceNote !== original.evidenceNote ||
-            scene.sceneReason !== original.sceneReason
+            scene.sceneReason !== original.sceneReason ||
+            scene.episodeLocationId !== original.episodeLocationId
         );
     }, [scenes, originalScenes]);
 

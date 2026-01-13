@@ -1,0 +1,19 @@
+graph TD
+    User[User] -->|Selects Location| SceneCard[Scene Card]
+    SceneCard -->|Updates| DB["Database (Scene)"]
+    DB -->|Links| EL[EpisodeLocation]
+
+    subgraph Generation Pipeline
+        Worker[Panel Worker] -->|Fetches| DB
+        Worker -->|Reads| EL_Image[EpisodeLocation Image]
+        Worker -->|Reads| Scene_Image[Scene Reference Image]
+
+        Logic{Image Selection}
+        Scene_Image -->|Preferred| Logic
+        EL_Image -->|Fallback| Logic
+
+        Logic -->|Selected Image| AI[AI Generator]
+        EL -->|Name/Setting| AI
+
+        AI -->|Generates| PanelImage[Panel Image]
+    end

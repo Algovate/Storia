@@ -2,12 +2,14 @@
 
 import Image from "next/image";
 import { Button, Badge, Textarea, Input } from "@/components/ui";
+import { CompactSelect } from "@/components/ui/CompactSelect";
 import {
     MapPin, Edit2, Save, Loader2, Check, Wand2,
     ChevronDown, ChevronUp, X, Eye, Film, ShieldCheck
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { CAMERA_TYPES } from "@/lib/constants";
+import type { Scene, EpisodeLocation } from "@/types/episode";
 
 // ============================================================================
 // Types
@@ -18,31 +20,6 @@ export interface SceneReferenceImage {
     imageUrl: string;
     thumbnailUrl?: string | null;
     isConfirmed: boolean;
-}
-
-export interface Scene {
-    id: string;
-    order: number;
-    name?: string | null;
-    description: string;
-    mood?: string | null;
-    setting?: string | null;
-    evidenceRefs?: string | null;
-    evidenceNote?: string | null;
-    sceneReason?: string | null;
-    panels?: Array<{
-        id: string;
-        imageUrl?: string | null;
-        action?: string;
-        emotion?: string | null;
-        cameraType?: string | null;
-        dialogue?: string | null;
-        narration?: string | null;
-        shotReason?: string | null;
-        evidenceRefs?: string | null;
-        charactersOnScreen?: string | null;
-    }>;
-    referenceImage?: SceneReferenceImage | null;
 }
 
 export interface SceneCardProps {
@@ -57,10 +34,11 @@ export interface SceneCardProps {
     onEdit: () => void;
     onCancel: () => void;
     onSave: () => void;
-    onChange: (field: string, value: string | null) => void;
+    onChange: (field: string | Partial<Scene>, value?: string | null) => void;
     onGenerateRef?: () => void;
     onConfirmRef?: () => void;
     onImageClick?: () => void;
+    locations?: EpisodeLocation[];
 }
 
 // ============================================================================
@@ -155,12 +133,28 @@ export function SceneCard({
     onGenerateRef,
     onConfirmRef,
     onImageClick,
+    locations = [],
 }: SceneCardProps) {
     const hasRef = !!scene.referenceImage?.imageUrl;
     const refConfirmed = scene.referenceImage?.isConfirmed;
     const panelCount = scene.panels?.length || 0;
     const generatedPanels = scene.panels?.filter(p => p.imageUrl).length || 0;
     const evidenceRefs = parseEvidenceRefs(scene.evidenceRefs);
+    // Temporary state for UI only?
+    // No, we use Popover component which has its own state if controlled, or we can use local state.
+    // We need to import useState if we want to control the popover open state?
+    // But in the previous edit I used an Uncontrolled Popover or passed open state?
+    // Ah, I missed adding `useState` for the popover if I wanted a controlled one, OR I just use the default.
+    // In the replacement content I wrote: `<Popover ...>` without state props? 
+    // Wait, I wrote `<Popover open={openLocationCombobox} onOpenChange={setOpenLocationCombobox}>` but I didn't verify if I have that state variable.
+    // I probably DON'T have `openLocationCombobox`. I need to add it.
+
+    // BUT, for the second implementation (Input + Button), I didn't use state for `Popover`. I just used `<Popover>`. 
+    // Wait, let's check the previous tool call content "ReplacementContent".
+    // "Content contains ... <Popover> ... <PopoverTrigger> ... </Popover>".
+    // So it's uncontrolled. That works.
+
+    // However, I still need `locations` in the signature.
 
     return (
         <div
@@ -326,13 +320,50 @@ export function SceneCard({
                                     />
                                 </div>
                                 <div>
-                                    <label className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">地点</label>
-                                    <Input
-                                        value={scene.setting || ""}
-                                        onChange={(e) => onChange("setting", e.target.value || null)}
-                                        placeholder="如: 街道、教室..."
-                                        className="h-8 text-sm mt-1"
-                                    />
+                                    <div className="flex gap-2 items-start">
+                                        <div className="flex-1">
+                                            <label className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">地点名称</label>
+                                            <Input
+                                                value={scene.setting || ""}
+                                                onChange={(e) => {
+                                                    onChange("setting", e.target.value || null);
+                                                    // Automatically unlink if user manually edits the text, 
+                                                    // unless it still matches the linked location (too complex, just unlink)
+                                                    if (scene.episodeLocationId) {
+                                                        onChange("episodeLocationId", null);
+                                                    }
+                                                }}
+                                                placeholder="如: 街道、教室..."
+                                                className="h-9 text-sm mt-1.5"
+                                            />
+                                        </div>
+                                        <div className="w-[140px]">
+                                            <CompactSelect
+                                                label="关联库 (可选)"
+                                                value={scene.episodeLocationId || ""}
+                                                options={[
+                                                    { value: "", label: "不关联" },
+                                                    ...locations.map((l: any) => ({
+                                                        value: l.id,
+                                                        label: l.name,
+                                                        description: l.description ? (l.description.slice(0, 15) + (l.description.length > 15 ? "..." : "")) : undefined
+                                                    }))
+                                                ]}
+                                                onChange={(val) => {
+                                                    if (val) {
+                                                        const loc = locations.find((l: any) => l.id === val);
+                                                        // Use batch update to ensure both fields are updated together
+                                                        onChange({
+                                                            episodeLocationId: val,
+                                                            setting: loc ? (loc.setting || loc.name) : (scene.setting || "")
+                                                        });
+                                                    } else {
+                                                        onChange("episodeLocationId", null);
+                                                    }
+                                                }}
+                                            />
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
                             <div>

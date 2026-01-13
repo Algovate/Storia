@@ -148,6 +148,19 @@ export interface SeriesLocation {
     isConfirmed?: boolean;
 }
 
+export interface EpisodeLocation {
+    id: string;
+    episodeId: string;
+    name: string;
+    description?: string | null;
+    setting?: string | null;
+    mood?: string | null;
+    imageUrl?: string | null;
+    thumbnailUrl?: string | null;
+    isConfirmed?: boolean;
+    seriesLocationId?: string | null;
+}
+
 export interface Story {
     id: string;
     episodeId: string;
@@ -168,6 +181,8 @@ export interface Scene {
     setting: string | null;
     seriesLocationId?: string | null;
     seriesLocation?: SeriesLocation | null;
+    episodeLocationId?: string | null;
+    episodeLocation?: EpisodeLocation | null;
     evidenceRefs?: string | null;
     evidenceNote?: string | null;
     sceneReason?: string | null;

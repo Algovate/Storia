@@ -55,7 +55,17 @@ export async function POST(
                     orderBy: { order: "asc" },
                     include: {
                         scene: {
-                            include: { referenceImage: true }
+                            include: {
+                                referenceImage: true,
+                                episodeLocation: {
+                                    select: {
+                                        id: true,
+                                        name: true,
+                                        setting: true,
+                                        imageUrl: true,
+                                    }
+                                }
+                            }
                         }
                     }
                 },
