@@ -77,7 +77,7 @@ export interface Episode {
     colorPalette?: unknown; // JSON: palette/name/hex[]
     lightingStyle?: string | null; // Preferred lighting description
     textureStyle?: string | null; // Texture/finish description
-    cameraLanguage?: unknown; // JSON: preferred/forbidden shots, rhythm tags
+    cinematicStyle?: string | null; // Shooting style: cinematic, documentary, music_video, vlog, surveillance
     toneGuideline?: string | null; // Text guideline for tone
 
     story?: Story | null;
@@ -105,7 +105,7 @@ export interface Series {
     ttsModel?: string | null;
     dialogueRules?: unknown;
     propsConfig?: unknown;
-    cameraLanguage?: unknown;
+    cinematicStyle?: string | null; // Shooting style: cinematic, documentary, music_video, vlog, surveillance
     terminology?: unknown;
     toneGuideline?: string | null;
     productionLocks?: unknown;
@@ -477,6 +477,11 @@ export interface Panel {
     timelineStart?: number | null;    // Panel start time in video timeline (seconds)
     subtitleInTime?: number | null;   // Subtitle fade-in time relative to panel start (seconds)
     subtitleOutTime?: number | null;  // Subtitle fade-out time relative to panel start (seconds)
+
+    // Cinematic Parameters (panel-specific, shot-level control)
+    timeOfDay?: string | null;        // golden_hour, blue_hour, noon, night, overcast
+    focalLength?: string | null;      // 16mm, 24mm, 35mm, 50mm, 85mm, macro
+    depthOfField?: string | null;     // shallow, medium, deep, bokeh
 
     // Generation history
     generations?: GenerationHistory[];

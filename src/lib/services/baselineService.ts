@@ -49,7 +49,7 @@ export interface EffectiveBaseline {
 
     // Content
     propsConfig: unknown;
-    cameraLanguage: unknown;
+    cinematicStyle: string | null;  // Changed from cameraLanguage
     terminology: unknown;
     toneGuideline: string | null;
 
@@ -110,7 +110,7 @@ export class BaselineService {
 
             // Content
             propsConfig: parseJson(series?.propsConfig),
-            cameraLanguage: parseJson(series?.cameraLanguage),
+            cinematicStyle: series?.cinematicStyle || null,
             terminology: parseJson(series?.terminology),
             toneGuideline: series?.toneGuideline ?? null,
 

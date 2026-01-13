@@ -90,6 +90,10 @@ export interface PanelInput {
     styleDetail?: string | null;
     // Global negative prompt from Episode/Series
     globalNegativePrompt?: string | null;
+    // Panel-specific cinematic parameters (shot-level control)
+    timeOfDay?: string | null;
+    focalLength?: string | null;
+    depthOfField?: string | null;
 }
 
 // =============================================================================
@@ -409,8 +413,12 @@ export async function generateShotSpecFromPanel(
                 previousShotContext: panel.previousShotContext,
                 negativePrompt: mergedNegativePrompt,
                 styleConfig: panel.styleConfig,
-                aspectRatio: panel.aspectRatio, // New
-                styleDetail: panel.styleDetail, // New
+                aspectRatio: panel.aspectRatio,
+                styleDetail: panel.styleDetail,
+                // Panel cinematic params
+                timeOfDay: panel.timeOfDay,
+                focalLength: panel.focalLength,
+                depthOfField: panel.depthOfField,
             });
 
             finalPrompt = aiResult.prompt;
@@ -439,6 +447,10 @@ export async function generateShotSpecFromPanel(
                         styleConfig: panel.styleConfig,
                         aspectRatio: panel.aspectRatio,
                         styleDetail: panel.styleDetail,
+                        // Panel cinematic params
+                        timeOfDay: panel.timeOfDay,
+                        focalLength: panel.focalLength,
+                        depthOfField: panel.depthOfField,
                     });
                     finalPrompt = aiResult.prompt;
                     finalNegativePrompt = aiResult.negativePrompt;
@@ -482,7 +494,13 @@ export async function generateShotSpecFromPanel(
             finalPrompt,
             panel.styleConfig,
             panel.aspectRatio,
-            panel.styleDetail
+            panel.styleDetail,
+            // Panel cinematic params
+            {
+                timeOfDay: panel.timeOfDay,
+                focalLength: panel.focalLength,
+                depthOfField: panel.depthOfField
+            }
         );
 
         // Merge global negative prompt for non-Sora models

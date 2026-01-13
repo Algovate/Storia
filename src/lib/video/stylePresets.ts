@@ -1,97 +1,98 @@
 /**
- * Style Preset Configurations
- * Maps stylePreset identifiers to default style parameter values
- * These can be overridden by explicit Episode/Series style fields
+ * Style preset configuration
+ * Maps preset IDs to default values for granular style parameters
  */
-
 export interface StylePresetConfig {
     colorPalette?: string;
     lightingStyle?: string;
     textureStyle?: string;
-    cameraLanguage?: string;
+    cinematicStyle?: string;  // Changed from cameraLanguage - now abstract shooting style
     toneGuideline?: string;
 }
 
+/**
+ * Predefined style presets
+ */
 export const STYLE_PRESETS: Record<string, StylePresetConfig> = {
     // 黑白漫画
     'monochrome': {
-        colorPalette: 'Monochrome, high contrast black and white, film noir palette',
-        lightingStyle: 'Hard lighting, dramatic shadows, film noir chiaroscuro',
-        textureStyle: 'Ink wash, halftone dots, comic book texture',
-        cameraLanguage: 'Classic comic framing, dutch angles for drama',
-        toneGuideline: 'Dramatic, noir atmosphere, suspenseful'
+        colorPalette: 'Monochrome, high contrast B&W, dramatic shadows',
+        lightingStyle: 'Hard lighting, film noir shadows, dramatic contrast',
+        textureStyle: 'Ink wash, halftone dots, gritty texture',
+        cinematicStyle: 'cinematic',  // Professional filmmaking
+        toneGuideline: 'Dramatic, noir atmosphere, intense'
     },
 
     // 轻彩漫画
     'light_color': {
-        colorPalette: 'Soft pastel colors, watercolor palette, gentle saturation',
-        lightingStyle: 'Soft, diffused lighting, gentle shadows',
-        textureStyle: 'Watercolor texture, soft grain, hand-drawn feel',
-        cameraLanguage: 'Steady, traditional comic panels',
-        toneGuideline: 'Light-hearted, whimsical, gentle'
+        colorPalette: 'Pastel tones, soft watercolor palette',
+        lightingStyle: 'Soft, diffused natural light',
+        textureStyle: 'Watercolor texture, gentle linework',
+        cinematicStyle: 'documentary',  // Natural, observational
+        toneGuideline: 'Gentle, heartwarming, slice-of-life'
     },
 
     // 美漫风格
     'american_comic': {
-        colorPalette: 'Bold primary colors, high saturation, comic book palette',
-        lightingStyle: 'Sharp lighting, strong rim lights, heroic highlights',
-        textureStyle: 'Bold outlines, Ben-Day dots, comic book texture',
-        cameraLanguage: 'Dynamic angles, hero shots, action emphasis',
-        toneGuideline: 'Epic, heroic, action-packed'
+        colorPalette: 'Bold primary colors, pop art vibrancy',
+        lightingStyle: 'High contrast, dramatic shadows, comic book inking',
+        textureStyle: 'Ben-Day dots, bold ink lines, comic texture',
+        cinematicStyle: 'music_video',  // Dynamic, creative angles
+        toneGuideline: 'Action-packed, heroic, dynamic'
     },
 
     // 水墨质感
     'ink_wash': {
-        colorPalette: 'Monochrome ink gradients, traditional Chinese palette',
-        lightingStyle: 'Soft, atmospheric, misty lighting',
-        textureStyle: 'Ink wash, rice paper texture, brush strokes',
-        cameraLanguage: 'Traditional Chinese painting composition, scroll-like framing',
-        toneGuideline: 'Poetic, contemplative, traditional'
+        colorPalette: 'Traditional Chinese ink gradations, sepia tones',
+        lightingStyle: 'Soft ambient light, misty atmosphere',
+        textureStyle: 'Traditional Chinese ink wash, rice paper texture',
+        cinematicStyle: 'documentary',  // Observational, traditional
+        toneGuideline: 'Contemplative, traditional, poetic'
     },
 
     // 动作漫画
     'action_comic': {
-        colorPalette: 'High contrast, saturated colors, explosive palette',
-        lightingStyle: 'Dynamic lighting, motion blur highlights, impact flashes',
-        textureStyle: 'Speed lines, motion blur, kinetic texture',
-        cameraLanguage: 'Extreme angles, crash zooms, dynamic movement',
-        toneGuideline: 'Intense, fast-paced, explosive'
+        colorPalette: 'Saturated colors, high energy palette',
+        lightingStyle: 'Dynamic lighting, motion blur, speed lines',
+        textureStyle: 'Sharp inking, dynamic effects, action lines',
+        cinematicStyle: 'music_video',  // Extreme angles, dynamic
+        toneGuideline: 'High-octane, explosive, intense action'
     },
 
     // Anime/动画
     'anime': {
         colorPalette: 'Vibrant anime colors, cel-shaded palette',
-        lightingStyle: 'Anime-style lighting, soft shadows, glowing highlights',
-        textureStyle: 'Cel-shaded, smooth gradients, anime aesthetic',
-        cameraLanguage: 'Anime camera work, dramatic zooms, sakuga moments',
-        toneGuideline: 'Expressive, dramatic, anime-style emotion'
+        lightingStyle: 'Anime-style lighting, dramatic backlighting',
+        textureStyle: 'Cel-shaded, clean digital finish',
+        cinematicStyle: 'cinematic',  // Anime cinematography
+        toneGuideline: 'Dramatic, emotional, anime storytelling'
     },
 
     // Live Action/真人
     'live_action': {
-        colorPalette: 'Naturalistic color grading, cinematic LUT',
-        lightingStyle: 'Cinematic three-point lighting, naturalistic',
-        textureStyle: 'Film grain, photorealistic texture',
-        cameraLanguage: 'Cinematic camera movement, professional filmmaking',
+        colorPalette: 'Naturalistic, realistic color grading',
+        lightingStyle: 'Three-point lighting, professional cinematography',
+        textureStyle: 'Film grain, subtle texture',
+        cinematicStyle: 'cinematic',  // Professional filmmaking
         toneGuideline: 'Realistic, grounded, cinematic'
     },
 
     // Illustration/插画
     'illustration': {
-        colorPalette: 'Artistic palette, illustrative colors',
-        lightingStyle: 'Painterly lighting, artistic atmosphere',
-        textureStyle: 'Digital painting texture, brush strokes',
-        cameraLanguage: 'Artistic composition, illustration framing',
-        toneGuideline: 'Artistic, expressive, illustrative'
+        colorPalette: 'Artistic palette, illustrated colors',
+        lightingStyle: 'Painterly lighting, artistic interpretation',
+        textureStyle: 'Brush strokes, illustrative texture',
+        cinematicStyle: 'documentary',  // Natural artistic feel
+        toneGuideline: 'Artistic, expressive, illustrated storytelling'
     },
 
     // 3D
     'three_d': {
-        colorPalette: 'Rendered colors, PBR materials',
-        lightingStyle: 'CG lighting, HDRI environment',
-        textureStyle: '3D rendered, realistic materials, PBR textures',
-        cameraLanguage: 'Virtual camera, CG cinematography',
-        toneGuideline: 'Polished, rendered, 3D aesthetic'
+        colorPalette: 'CG render colors, digital palette',
+        lightingStyle: 'Volumetric CG lighting, rendered quality',
+        textureStyle: 'High-res textures, 3D render quality',
+        cinematicStyle: 'cinematic',  // Virtual camera work
+        toneGuideline: 'Modern, digital, next-gen visuals'
     }
 };
 

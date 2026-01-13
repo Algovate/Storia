@@ -59,6 +59,22 @@ export function SeriesStyleSettings({ formState, updateField }: SeriesStyleSetti
                     />
                 </div>
 
+                <ChipSelector
+                    label="拍摄风格 (Cinematic Style)"
+                    options={[
+                        { value: '', label: '默认' },
+                        { value: 'cinematic', label: '🎬 电影化' },
+                        { value: 'documentary', label: '📹 纪录片' },
+                        { value: 'music_video', label: '🎵 MV风格' },
+                        { value: 'vlog', label: '📱 Vlog' },
+                        { value: 'surveillance', label: '📷 监控' },
+                    ]}
+                    value={formState.cinematicStyle || ''}
+                    onChange={(v) => updateField("cinematicStyle", v || null)}
+                    allowNull
+                    note="全局摄影语言，影响所有镜头的拍摄风格"
+                />
+
                 <Separator />
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6">

@@ -70,7 +70,7 @@ export async function generateReferenceImage(
     improvementNote?: string,
     episodeId?: string
 ): Promise<ImageGenerationResult> {
-    const style = composeStylePrompt(styleContext);
+    const style = await composeStylePrompt(styleContext);
     // Merge improvement note into appearance if provided
     const finalAppearance = improvementNote
         ? `${appearance}。改进要求：${improvementNote}`
@@ -163,7 +163,7 @@ export async function editReferenceImage(
     // Optionally add style context to instruction
     let finalPrompt = safeInstruction;
     if (styleContext) {
-        const style = composeStylePrompt(styleContext);
+        const style = await composeStylePrompt(styleContext);
         // Strengthened prompt for consistency
         finalPrompt = `保持原图人物、构图和细节完全不变，仅执行以下修改：${safeInstruction}。
 注意：这是对现有图片的局部修改，不要重绘整个图片。
@@ -206,7 +206,7 @@ export async function generateSceneImage(
     aspectRatio?: string,
     episodeId?: string
 ): Promise<ImageGenerationResult> {
-    const style = styleContext ? composeStylePrompt(styleContext) : null;
+    const style = styleContext ? await composeStylePrompt(styleContext) : null;
     const safeDescription = (await sanitizeGenerationText(description)) || description;
     const safeSetting = (await sanitizeGenerationText(setting)) || setting;
     const safeMood = (await sanitizeGenerationText(mood)) || mood;
@@ -398,7 +398,8 @@ function buildPanelPrompt(
     itemContext?: {
         name: string;
         description: string;
-    } | null
+    } | null,
+    panelCinematicPrompt?: string | null
 ): { prompt: string; images: Array<{ data: string; mimeType?: string; label?: string }> } {
     let prompt = `Create a storyboard panel image:
 Scene: ${action}
@@ -467,6 +468,10 @@ Requirement: This item MUST appear in the panel and match the description.`;
 Avoid: ${style.negative}.`;
     }
 
+    if (panelCinematicPrompt) {
+        prompt += `\nCinematic Shot: ${panelCinematicPrompt}`;
+    }
+
     if (sceneReferenceImageData) {
         prompt += `\nIMPORTANT: Use the provided scene reference image for the background/environment. Adapt the angle/perspective as needed for the shot, but keep the architectural/environmental details consistent.`;
     }
@@ -533,10 +538,24 @@ export async function generatePanelImage(
         name: string;
         description: string;
         referenceImage?: string; // Base64
+    } | null,
+    // Panel-specific cinematic parameters
+    panelCinematicParams?: {
+        timeOfDay?: string | null;
+        focalLength?: string | null;
+        depthOfField?: string | null;
     } | null
 ): Promise<ImageGenerationResult> {
     const shouldUsePreviousPanel = usePreviousPanel !== false && previousPanelData !== undefined;
-    const style = styleContext ? composeStylePrompt(styleContext) : null;
+    const style = styleContext ? await composeStylePrompt(styleContext) : null;
+
+    // Generate panel-specific cinematic prompt
+    let panelCinematicPrompt: string | null = null;
+    if (panelCinematicParams) {
+        const { getPanelCinematicPrompt } = await import('@/types/cinematic');
+        // @ts-expect-error - dynamic import types might be slightly off
+        panelCinematicPrompt = getPanelCinematicPrompt(panelCinematicParams);
+    }
 
     // Helper to run generation (removed pre-sanitize, will sanitize on error only)
     const executeGeneration = async (
@@ -564,7 +583,8 @@ export async function generatePanelImage(
             currentGlobalNegativePrompt,
             sceneReferenceImageData,
             sceneContext,
-            itemContext
+            itemContext,
+            panelCinematicPrompt
         );
 
         const images: Array<{ data: string; mimeType?: string; label?: string }> = [];
@@ -840,7 +860,7 @@ export async function generateEndFrameImage(
         ? `Keep the same composition but introduce ${changeDescription} that match the time position.`
         : `Introduce ${changeDescription} that reflect the camera movement and action progression for this time position. The frame must be visually distinct from the start frame.`;
 
-    const style = styleContext ? composeStylePrompt(styleContext) : null;
+    const style = styleContext ? await composeStylePrompt(styleContext) : null;
     const isEndFrame = keyframeRatio !== null ? keyframeRatio >= 0.999 : true;
     const keyframeKind = isEndFrame ? "END FRAME" : "KEYFRAME";
     const timePosition = keyframeRatio !== null

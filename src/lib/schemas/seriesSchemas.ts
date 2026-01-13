@@ -17,7 +17,7 @@ export const createSeriesSchema = z.object({
     textureStyle: z.string().optional().nullable(),
     dialogueRules: jsonish,
     propsConfig: jsonish,
-    cameraLanguage: jsonish,
+    cinematicStyle: z.string().optional().nullable(),
     terminology: jsonish,
     toneGuideline: z.string().optional().nullable(),
     productionLocks: jsonish,

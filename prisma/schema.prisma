@@ -145,7 +145,7 @@ model Episode {
   colorPalette       String?   // JSON: palette/name/hex[]
   lightingStyle      String?   // Preferred lighting description
   textureStyle       String?   // Texture/finish description
-  cameraLanguage     String?   // JSON: preferred/forbidden shots, rhythm tags
+  cinematicStyle     String?   // Shooting style: cinematic, documentary, music_video, vlog, surveillance
   toneGuideline      String?   // Text guideline for tone
   createdAt         DateTime      @default(now())
   updatedAt         DateTime      @updatedAt
@@ -182,7 +182,7 @@ model Series {
   textureStyle         String?            // Texture/finish description
   dialogueRules        String?            // JSON: dialogue speed/emotion rules
   propsConfig          String?            // JSON list: props/symbols
-  cameraLanguage       String?            // JSON: preferred/forbidden shots, rhythm tags
+  cinematicStyle       String?  // Shooting style: cinematic, documentary, music_video, vlog, surveillance
   terminology          String?            // JSON: glossary/banned words/names
   toneGuideline        String?            // Text guideline for narration/dialogue tone
   productionLocks      String?            // JSON: locked models/resolution/thresholds
@@ -673,6 +673,11 @@ model Panel {
   actionSemantic  String?     // JSON: { category, phase, intensity, camera, fx_profile }
   fxConfig        String?     // JSON: [{ type, strength, direction }]
   sfxConfig       String?     // JSON: { text, style, position }
+
+  // Cinematic Parameters (panel-specific, shot-level control)
+  timeOfDay       String?     // golden_hour, blue_hour, noon, night, overcast
+  focalLength     String?     // 16mm, 24mm, 35mm, 50mm, 85mm, macro
+  depthOfField    String?     // shallow, medium, deep, bokeh
 
   
   // Audio/Video Generation

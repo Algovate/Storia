@@ -557,7 +557,12 @@ export async function processSinglePanel(
                 sanitizationConfig,
                 episodeId,
                 sceneContext,
-                itemContext
+                itemContext,
+                {
+                    timeOfDay: panel.timeOfDay,
+                    focalLength: panel.focalLength,
+                    depthOfField: panel.depthOfField
+                }
             );
             latestImagePrompt = result.prompt ?? null;
             const fxConfigs = resolvedFxConfigs;

@@ -214,6 +214,7 @@ export function PanelDetailTabs({
                             isAnalyzingVideo={isAnalyzingVideo}
                             isGeneratingKeyframe={isGeneratingKeyframe}
                             onPreviewImageChange={onPreviewImageChange}
+                            onPanelChange={onPanelChange}
                             characters={characters || []}
                         />
                     </div>

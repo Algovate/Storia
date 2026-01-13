@@ -11,6 +11,7 @@ export interface SeriesFormState {
     colorPalette: string;
     lightingStyle: string;
     textureStyle: string;
+    cinematicStyle: string | null;
     ttsModel: string;
     toneGuideline: string;
     imageGenModel: string;

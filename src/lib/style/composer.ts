@@ -3,6 +3,7 @@ import {
     getStylePreset,
     isActionComicStyle,
 } from "@/lib/style/profiles";
+import { CinematicStyle, getCinematicStylePrompt } from "@/types/style";
 
 // Color palette structure from series baseline
 export interface ColorPalette {
@@ -19,7 +20,7 @@ export interface StyleContext {
     colorPalette?: ColorPalette | null;
     lightingStyle?: string | null;
     textureStyle?: string | null;
-    cameraLanguage?: string | null;  // Camera framing/angle guidance
+    cinematicStyle?: CinematicStyle;  // Renamed from cameraLanguage
     toneGuideline?: string | null;   // Overall mood/atmosphere
 }
 
@@ -50,7 +51,7 @@ const BASE_STYLE: Record<RepresentationType, { positive: string; negative: strin
  * Compose style prompt by merging base style, preset, episode detail, and series baseline.
  * Now includes colorPalette, lightingStyle, textureStyle, and globalNegativePrompt from series.
  */
-export function composeStylePrompt(style: StyleContext): { positive: string; negative: string } {
+export async function composeStylePrompt(style: StyleContext): Promise<{ positive: string; negative: string }> {
     const base = BASE_STYLE[style.representationType];
     const preset = getStylePreset(style.representationType, style.stylePreset);
     const positiveParts = [base.positive];
@@ -65,7 +66,7 @@ export function composeStylePrompt(style: StyleContext): { positive: string; neg
     if (style.stylePreset) {
         try {
             // Dynamically import video presets (avoid circular dependency)
-            const { getStylePreset: getVideoPreset } = require('@/lib/video/stylePresets');
+            const { getStylePreset: getVideoPreset } = await import('@/lib/video/stylePresets');
             const videoPreset = getVideoPreset(style.stylePreset);
 
             if (videoPreset) {
@@ -115,16 +116,12 @@ export function composeStylePrompt(style: StyleContext): { positive: string; neg
         positiveParts.push(style.textureStyle);
     }
 
-    // Series/Episode baseline: camera language (for framing/composition hints)
-    if (style.cameraLanguage) {
-        // Parse camera language for static image composition hints
-        // e.g., "Handheld dynamic" -> "dynamic composition"
-        const cameraHint = style.cameraLanguage.toLowerCase().includes('close')
-            ? 'intimate framing, tight composition'
-            : style.cameraLanguage.toLowerCase().includes('wide')
-                ? 'wide framing, environmental context'
-                : `composition style: ${style.cameraLanguage}`;
-        positiveParts.push(cameraHint);
+    // Series/Episode baseline: cinematic style (abstract shooting style)
+    if (style.cinematicStyle) {
+        const stylePrompt = getCinematicStylePrompt(style.cinematicStyle);
+        if (stylePrompt) {
+            positiveParts.push(stylePrompt);
+        }
     }
 
     // Series/Episode baseline: global negative prompt
@@ -151,13 +148,13 @@ export function getStyleContext(episode: {
     stylePreset?: string | null;
     styleDetail?: string | null;
     globalNegativePrompt?: string | null;
-    cameraLanguage?: string | null;
+    cinematicStyle?: string | null;
     toneGuideline?: string | null;
     series?: {
         colorPalette?: string | null;
         lightingStyle?: string | null;
         textureStyle?: string | null;
-        cameraLanguage?: string | null;
+        cinematicStyle?: string | null;
         toneGuideline?: string | null;
         globalNegativePrompt?: string | null;
     } | null;
@@ -181,7 +178,7 @@ export function getStyleContext(episode: {
         colorPalette,
         lightingStyle: episode.series?.lightingStyle ?? null,
         textureStyle: episode.series?.textureStyle ?? null,
-        cameraLanguage: episode.cameraLanguage ?? episode.series?.cameraLanguage ?? null,
+        cinematicStyle: (episode.cinematicStyle ?? episode.series?.cinematicStyle ?? null) as CinematicStyle,
         toneGuideline: episode.toneGuideline ?? episode.series?.toneGuideline ?? null,
     };
 }

@@ -9,6 +9,7 @@
 import { unifiedAI as genAI } from '@/lib/ai/unifiedClient';
 import { buildContentArray } from '@/lib/geminiConfig';
 import { getEffectiveModel } from '@/lib/config/server';
+import { getPanelCinematicPrompt, type TimeOfDay, type FocalLength, type DepthOfField } from '@/types/cinematic';
 
 // =============================================================================
 // Types
@@ -49,6 +50,11 @@ export interface SoraPromptInput {
     aspectRatio?: string | null;
     /** Additional style details as free-form supplement */
     styleDetail?: string | null;
+
+    /** Panel-specific cinematic parameters (shot-level control) */
+    timeOfDay?: string | null;      // golden_hour, blue_hour, noon, night, overcast
+    focalLength?: string | null;    // 16mm, 24mm, 35mm, 50mm, 85mm, macro
+    depthOfField?: string | null;   // shallow, medium, deep, bokeh
 }
 
 export interface SoraPromptResult {
@@ -203,9 +209,14 @@ export function injectStyleToPrompt(
         globalTone?: string | null;
     } | null,
     aspectRatio?: string | null,
-    styleDetail?: string | null
+    styleDetail?: string | null,
+    panelParams?: {
+        timeOfDay?: string | null;
+        focalLength?: string | null;
+        depthOfField?: string | null;
+    } | null
 ): string {
-    if (!styleConfig && !aspectRatio && !styleDetail) {
+    if (!styleConfig && !aspectRatio && !styleDetail && !panelParams) {
         return basePrompt;
     }
 
@@ -219,6 +230,16 @@ export function injectStyleToPrompt(
     if (styleConfig?.lightingContext) styleElements.push(styleConfig.lightingContext);
     if (styleConfig?.textureContext) styleElements.push(styleConfig.textureContext);
     if (styleConfig?.cameraContext) styleElements.push(styleConfig.cameraContext);
+
+    // Add panel-specific cinematic params
+    if (panelParams) {
+        const panelPrompt = getPanelCinematicPrompt({
+            timeOfDay: panelParams.timeOfDay as TimeOfDay | undefined,
+            focalLength: panelParams.focalLength as FocalLength | undefined,
+            depthOfField: panelParams.depthOfField as DepthOfField | undefined,
+        });
+        if (panelPrompt) styleElements.push(panelPrompt);
+    }
 
     // Add aspect ratio hint
     if (aspectRatio) styleElements.push(`${aspectRatio} composition`);

@@ -17,6 +17,7 @@ import '@/lib/videoAdapters/gptproto';
 import { claimAsyncTask } from "@/lib/taskHandlers/taskClaim";
 import { DEFAULT_VIDEO_MODEL } from "@/lib/constants";
 import { getVideoModelCapabilities, snapDuration } from "@/lib/modelCapabilities";
+import { getCinematicStylePrompt } from "@/types/style";
 
 async function logVideoAudit(
     episodeId: string,
@@ -257,7 +258,7 @@ export async function handleQueuedVideoTask(task: {
                 colorPalette: true,
                 lightingStyle: true,
                 textureStyle: true,
-                cameraLanguage: true,
+                cinematicStyle: true,
                 toneGuideline: true,
                 characters: {
                     include: {
@@ -274,7 +275,7 @@ export async function handleQueuedVideoTask(task: {
                         colorPalette: true,
                         lightingStyle: true,
                         textureStyle: true,
-                        cameraLanguage: true,
+                        cinematicStyle: true,
                         toneGuideline: true,
                     }
                 }
@@ -310,11 +311,15 @@ export async function handleQueuedVideoTask(task: {
                 || episodePreset?.textureStyle
                 || seriesPreset?.textureStyle
                 || null,
-            cameraContext: (typeof episode?.cameraLanguage === 'string' ? episode.cameraLanguage : null)
-                || (typeof seriesData?.cameraLanguage === 'string' ? seriesData.cameraLanguage : null)
-                || episodePreset?.cameraLanguage
-                || seriesPreset?.cameraLanguage
-                || null,
+            cameraContext: (() => {
+                // Use cinematicStyle and expand to prompt
+                const style = episode?.cinematicStyle
+                    || seriesData?.cinematicStyle
+                    || episodePreset?.cinematicStyle
+                    || seriesPreset?.cinematicStyle
+                    || null;
+                return style ? getCinematicStylePrompt(style as any) : null;
+            })(),
             globalTone: episode?.toneGuideline
                 || seriesData?.toneGuideline
                 || episodePreset?.toneGuideline

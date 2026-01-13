@@ -91,7 +91,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
                 textureStyle: data.textureStyle ?? undefined,
                 dialogueRules: toJsonString(data.dialogueRules),
                 propsConfig: toJsonString(data.propsConfig),
-                cameraLanguage: toJsonString(data.cameraLanguage),
+                cinematicStyle: data.cinematicStyle as string | undefined,
                 terminology: toJsonString(data.terminology),
                 toneGuideline: data.toneGuideline ?? undefined,
                 productionLocks: toJsonString(data.productionLocks),
