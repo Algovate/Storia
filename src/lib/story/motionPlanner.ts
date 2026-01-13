@@ -299,13 +299,13 @@ export async function generateShotSpecFromPanel(
     const seriesConfig = sanitizationConfig?.series;
     const { getEffectiveSanitizationConfig } = await import("@/lib/ai/contentSanitizer");
     const { enableLazySanitize } = getEffectiveSanitizationConfig(episodeConfig, seriesConfig);
-    
+
     // Pre-sanitize inputs if lazy sanitize is disabled
     let currentAction = panel.action;
     let currentNegativePrompt = panel.negativePrompt || null;
     let currentCharactersOnScreen = panel.charactersOnScreen || null;
     let currentSceneDescription = panel.sceneDescription || null;
-    
+
     if (!enableLazySanitize) {
         console.log("[MotionPlanner] Pre-sanitizing inputs (enableLazySanitize = false)");
         [currentAction, currentNegativePrompt, currentCharactersOnScreen, currentSceneDescription] = await Promise.all([
@@ -364,7 +364,9 @@ export async function generateShotSpecFromPanel(
 
     // Build enhanced prompt for Sora/GPTProto models
     // These models benefit from more explicit motion and camera descriptions
-    const isSoraModel = modelName.includes('sora') || modelName.includes('gptproto');
+    // const isSoraModel = modelName.includes('sora') || modelName.includes('gptproto');
+    // Use explicit model family check
+    const isSoraModel = ['sora2', 'sora2-pro'].includes(modelCaps.modelFamily);
 
     let finalPrompt = motionInference.motionPrompt;
     let finalNegativePrompt = currentNegativePrompt || motionInference.negativePrompt;

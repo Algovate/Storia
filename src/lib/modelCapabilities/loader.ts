@@ -15,6 +15,7 @@ import {
     DEFAULT_IMAGE_CAPABILITIES,
     DEFAULT_VIDEO_CAPABILITIES,
     DEFAULT_IMAGE_EDIT_CAPABILITIES,
+    VideoModelFamily,
 } from './types';
 
 // =============================================================================
@@ -30,6 +31,7 @@ interface ImageModelYaml {
 }
 
 interface VideoModelYaml {
+    model_family?: string;
     supports_start_frame: boolean;
     supports_end_frame: boolean;
     min_duration: number;
@@ -39,6 +41,7 @@ interface VideoModelYaml {
     resolutions: string[];
     supports_audio: boolean;
     supported_aspect_ratios: string[] | null;
+    supports_character_ref?: boolean;
 }
 
 interface ImageEditModelYaml {
@@ -272,6 +275,7 @@ export function isKnownImageEditModel(modelName: string): boolean {
 function parseVideoCapabilities(yamlConfig: VideoModelYaml): VideoModelCapabilities {
     return {
         type: 'video',
+        modelFamily: (yamlConfig.model_family || 'other') as VideoModelFamily,
         supportsStartFrame: yamlConfig.supports_start_frame,
         supportsEndFrame: yamlConfig.supports_end_frame,
         minDuration: yamlConfig.min_duration,
@@ -281,6 +285,7 @@ function parseVideoCapabilities(yamlConfig: VideoModelYaml): VideoModelCapabilit
         resolutions: yamlConfig.resolutions,
         supportsAudio: yamlConfig.supports_audio,
         supportedAspectRatios: yamlConfig.supported_aspect_ratios || undefined,
+        supportsCharacterRef: yamlConfig.supports_character_ref,
     };
 }
 

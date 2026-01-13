@@ -1,5 +1,6 @@
 import { getModelsConfig } from "@/lib/config/loader";
 import { getModelStatus } from "./status";
+import { getModelBadge } from "../video/modelFamily";
 
 export interface ModelDefinition {
     id: string;
@@ -37,7 +38,7 @@ export function getAllModels(): ModelDefinition[] {
                 provider: value.provider,
                 type: type,
                 description: value.description || "",
-                badge: value.badge || (key.includes("pro") ? "Pro" : "Std"), // Simple heuristic
+                badge: getModelBadge(value, key),
                 enabled: isEnabled,
                 capabilities: value.features || [],
             });

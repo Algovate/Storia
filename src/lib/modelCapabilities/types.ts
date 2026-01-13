@@ -37,8 +37,20 @@ export interface ImageModelCapabilities extends BaseCapabilities {
 // Video Model Capabilities
 // =============================================================================
 
+/**
+ * Video Model Family
+ * Used for explicit model family identification
+ */
+export type VideoModelFamily =
+    | 'sora2'           // Sora 2 family (including Reverse / Yunwu variants)
+    | 'sora2-pro'       // Sora 2 Pro family
+    | 'seedance'        // Volcengine Seedance family
+    | 'other';          // Other models
+
 export interface VideoModelCapabilities extends BaseCapabilities {
     type: 'video';
+    /** Explicit model family identification */
+    modelFamily: VideoModelFamily;
     /** Whether the model supports start frame (image-to-video) */
     supportsStartFrame: boolean;
     /** Whether the model supports end frame constraint */
@@ -57,6 +69,8 @@ export interface VideoModelCapabilities extends BaseCapabilities {
     supportsAudio: boolean;
     /** Supported aspect ratios */
     supportedAspectRatios?: string[];
+    /** Whether the model supports character reference */
+    supportsCharacterRef?: boolean;
 }
 
 // =============================================================================
@@ -137,6 +151,7 @@ export const DEFAULT_IMAGE_CAPABILITIES: ImageModelCapabilities = {
 
 export const DEFAULT_VIDEO_CAPABILITIES: VideoModelCapabilities = {
     type: 'video',
+    modelFamily: 'other',
     supportsStartFrame: true,
     supportsEndFrame: false,
     minDuration: 4,
