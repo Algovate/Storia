@@ -81,7 +81,22 @@ interface ExtendedPanel extends Panel {
     visualEnrichment?: string;
 }
 
-function toPanelInput(panel: Panel, model: string, episodeConfig?: { enableModelAudio?: boolean }, allPanels?: Panel[]) {
+function toPanelInput(
+    panel: Panel,
+    model: string,
+    episodeConfig?: { enableModelAudio?: boolean },
+    allPanels?: Panel[],
+    styleConfig?: {
+        colorContext?: string | null;
+        lightingContext?: string | null;
+        textureContext?: string | null;
+        cameraContext?: string | null;
+        globalTone?: string | null;
+    },
+    aspectRatio?: string | null,
+    styleDetail?: string | null,
+    globalNegativePrompt?: string | null
+) {
     const soundSpec = panel.soundDesignSpec ? JSON.parse(panel.soundDesignSpec as string) : {};
     const enableModelAudio = soundSpec.enableModelAudio !== undefined
         ? soundSpec.enableModelAudio
@@ -98,6 +113,10 @@ function toPanelInput(panel: Panel, model: string, episodeConfig?: { enableModel
         videoModel: model,
         enableModelAudio,
         visualEnrichment: (panel as ExtendedPanel).visualEnrichment ? JSON.parse((panel as ExtendedPanel).visualEnrichment!) : null,
+        styleConfig,
+        aspectRatio,
+        styleDetail,
+        globalNegativePrompt,
     };
 }
 
@@ -230,6 +249,16 @@ export async function handleQueuedVideoTask(task: {
                 videoGenerationConfig: true,
                 sanitizationConfig: true,
                 seriesId: true,
+                // Episode-level style fields
+                stylePreset: true,
+                styleDetail: true,
+                aspectRatio: true,
+                globalNegativePrompt: true,
+                colorPalette: true,
+                lightingStyle: true,
+                textureStyle: true,
+                cameraLanguage: true,
+                toneGuideline: true,
                 characters: {
                     include: {
                         referenceImages: true,
@@ -239,6 +268,14 @@ export async function handleQueuedVideoTask(task: {
                 series: {
                     select: {
                         sanitizationConfig: true,
+                        stylePreset: true,
+                        styleDetail: true,
+                        globalNegativePrompt: true,
+                        colorPalette: true,
+                        lightingStyle: true,
+                        textureStyle: true,
+                        cameraLanguage: true,
+                        toneGuideline: true,
                     }
                 }
             }
@@ -247,6 +284,52 @@ export async function handleQueuedVideoTask(task: {
         const episodeVideoConfig = episode?.videoGenerationConfig
             ? JSON.parse(episode.videoGenerationConfig as string)
             : null;
+
+        // Import preset configuration
+        const { getStylePreset } = await import('@/lib/video/stylePresets');
+
+        // Expand presets to default configs (Episode preset takes priority)
+        const episodePreset = getStylePreset(episode?.stylePreset);
+        const seriesPreset = getStylePreset(episode?.series?.stylePreset);
+
+        // Merge styleConfig with priority: Episode fields > Series fields > Episode preset > Series preset
+        const seriesData = episode?.series;
+        const styleConfig = {
+            colorContext: (typeof episode?.colorPalette === 'string' ? episode.colorPalette : null)
+                || (typeof seriesData?.colorPalette === 'string' ? seriesData.colorPalette : null)
+                || episodePreset?.colorPalette
+                || seriesPreset?.colorPalette
+                || null,
+            lightingContext: episode?.lightingStyle
+                || seriesData?.lightingStyle
+                || episodePreset?.lightingStyle
+                || seriesPreset?.lightingStyle
+                || null,
+            textureContext: episode?.textureStyle
+                || seriesData?.textureStyle
+                || episodePreset?.textureStyle
+                || seriesPreset?.textureStyle
+                || null,
+            cameraContext: (typeof episode?.cameraLanguage === 'string' ? episode.cameraLanguage : null)
+                || (typeof seriesData?.cameraLanguage === 'string' ? seriesData.cameraLanguage : null)
+                || episodePreset?.cameraLanguage
+                || seriesPreset?.cameraLanguage
+                || null,
+            globalTone: episode?.toneGuideline
+                || seriesData?.toneGuideline
+                || episodePreset?.toneGuideline
+                || seriesPreset?.toneGuideline
+                || null,
+        };
+
+        // Merge globalNegativePrompt: Episode > Series
+        const mergedNegativePrompt = episode?.globalNegativePrompt || seriesData?.globalNegativePrompt || null;
+
+        // Use Episode aspectRatio (Series doesn't have aspectRatio at runtime, it's a default)
+        const aspectRatio = episode?.aspectRatio || null;
+
+        // Use styleDetail: Episode > Series
+        const styleDetail = episode?.styleDetail || seriesData?.styleDetail || null;
 
         // Fetch all panels for chain context computation
         const allPanels = await prisma.panel.findMany({
@@ -282,7 +365,7 @@ export async function handleQueuedVideoTask(task: {
         const modelCaps = getVideoModelCapabilities(selectedModel);
 
         const panelInput = {
-            ...toPanelInput(panel, selectedModel, episodeVideoConfig, allPanels),
+            ...toPanelInput(panel, selectedModel, episodeVideoConfig, allPanels, styleConfig, aspectRatio, styleDetail, mergedNegativePrompt),
             characterReferenceUrl,
         };
         const isTransitionEnabled = ['fade', 'dissolve', 'wipe'].includes(panel.transitionType || 'cut');

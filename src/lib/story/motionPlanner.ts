@@ -74,6 +74,22 @@ export interface PanelInput {
     characterReferenceUrl?: string | null;
     // Scene consistency for chain generation
     sceneDescription?: string | null;
+    // Previous shot context for narrative flow
+    previousShotContext?: string | null;
+    // Style configuration from Series/Episode
+    styleConfig?: {
+        colorContext?: string | null;
+        lightingContext?: string | null;
+        textureContext?: string | null;
+        cameraContext?: string | null;
+        globalTone?: string | null;
+    };
+    // Aspect ratio for composition hints
+    aspectRatio?: string | null;
+    // Additional style details
+    styleDetail?: string | null;
+    // Global negative prompt from Episode/Series
+    globalNegativePrompt?: string | null;
 }
 
 // =============================================================================
@@ -372,16 +388,29 @@ export async function generateShotSpecFromPanel(
     let finalNegativePrompt = currentNegativePrompt || motionInference.negativePrompt;
 
     if (isSoraModel && !options.skipInference) {
-        // Use AI to generate optimized Sora prompt (with lazy sanitize on error)
+        // Use AI to generate optimized Sora prompt
         try {
+            // Merge global negative prompt with panel-specific negative prompt
+            const mergedNegativePrompt = [
+                panel.globalNegativePrompt,
+                currentNegativePrompt // This is the pre-sanitized panel.negativePrompt
+            ].filter(Boolean).join(', ') || null;
+
             const aiResult = await generateSoraPromptWithAI({
-                action: currentAction,
-                cameraMotion: panel.cameraMotion,
+                action: panel.action, // Use original action for AI, it will be sanitized if needed
+                cameraMotion: cameraMotion, // Use the resolved cameraMotion
                 cameraType: panel.cameraType,
                 emotion: panel.emotion,
                 rhythmTag: panel.rhythmTag,
-                duration: baseDuration,
-                enrichmentContext: panel.visualEnrichment,
+                duration: panel.videoDuration || undefined, // Use original videoDuration for AI
+                enrichmentContext: panel.visualEnrichment || null,
+                characterContext: currentCharactersOnScreen,
+                settingContext: currentSceneDescription,
+                previousShotContext: panel.previousShotContext,
+                negativePrompt: mergedNegativePrompt,
+                styleConfig: panel.styleConfig,
+                aspectRatio: panel.aspectRatio, // New
+                styleDetail: panel.styleDetail, // New
             });
 
             finalPrompt = aiResult.prompt;
@@ -396,13 +425,20 @@ export async function generateShotSpecFromPanel(
                 try {
                     const retrySanitizedAction = (await sanitizeGenerationText(currentAction, episodeConfig, seriesConfig)) || currentAction;
                     const aiResult = await generateSoraPromptWithAI({
-                        action: retrySanitizedAction,
-                        cameraMotion: panel.cameraMotion,
+                        action: panel.action,
+                        cameraMotion: cameraMotion,
                         cameraType: panel.cameraType,
                         emotion: panel.emotion,
                         rhythmTag: panel.rhythmTag,
-                        duration: baseDuration,
-                        enrichmentContext: panel.visualEnrichment,
+                        duration: panel.videoDuration || undefined,
+                        enrichmentContext: panel.visualEnrichment || null,
+                        characterContext: currentCharactersOnScreen,
+                        settingContext: currentSceneDescription,
+                        previousShotContext: panel.previousShotContext,
+                        negativePrompt: currentNegativePrompt,
+                        styleConfig: panel.styleConfig,
+                        aspectRatio: panel.aspectRatio,
+                        styleDetail: panel.styleDetail,
                     });
                     finalPrompt = aiResult.prompt;
                     finalNegativePrompt = aiResult.negativePrompt;
@@ -434,19 +470,41 @@ export async function generateShotSpecFromPanel(
         }
     }
 
-    // Enhance prompt with consistency context for chain generation
-    // This ensures characters and settings remain consistent even if visual continuity drifts
-    const contextPrompts: string[] = [];
-    if (currentCharactersOnScreen) {
-        contextPrompts.push(`Characters: ${currentCharactersOnScreen}`);
-    }
-    if (currentSceneDescription) {
-        contextPrompts.push(`Setting: ${currentSceneDescription}`);
-    }
+    // [DEPRECATED] Manual context appending is now handled inside generateSoraPromptWithAI
+    // The context is passed as structured data above.
 
-    if (contextPrompts.length > 0) {
-        // Append context to prompt without overriding the action description
-        finalPrompt = `${finalPrompt}. ${contextPrompts.join('. ')}`;
+    // Fallback context appending and style injection for non-Sora models
+    if (!isSoraModel || options.skipInference) {
+        // Apply style injection for non-Sora models (simple concatenation)
+        const { injectStyleToPrompt } = await import('@/lib/video/aiSoraPrompt');
+
+        finalPrompt = injectStyleToPrompt(
+            finalPrompt,
+            panel.styleConfig,
+            panel.aspectRatio,
+            panel.styleDetail
+        );
+
+        // Merge global negative prompt for non-Sora models
+        const mergedNegativePrompt = [
+            panel.globalNegativePrompt,
+            currentNegativePrompt
+        ].filter(Boolean).join(', ') || null;
+
+        finalNegativePrompt = mergedNegativePrompt || motionInference.negativePrompt;
+
+        // Append context information as before
+        const contextPrompts: string[] = [];
+        if (currentCharactersOnScreen) {
+            contextPrompts.push(`Characters: ${currentCharactersOnScreen}`);
+        }
+        if (currentSceneDescription) {
+            contextPrompts.push(`Setting: ${currentSceneDescription}`);
+        }
+
+        if (contextPrompts.length > 0) {
+            finalPrompt = `${finalPrompt}. ${contextPrompts.join('. ')}`;
+        }
     }
 
     // Final sanitize before creating spec (these are the final prompts sent to video API)
@@ -494,8 +552,15 @@ export async function generateShotSpecsForEpisode(
 ): Promise<VideoShotSpec[]> {
     const specs: VideoShotSpec[] = [];
 
+    let previousPanel: PanelInput | null = null;
+
     for (let i = 0; i < panels.length; i++) {
         const panel = panels[i];
+
+        // Inject previous shot context if available
+        if (previousPanel) {
+            panel.previousShotContext = `[Previous Action]: ${previousPanel.action}. [Setting]: ${previousPanel.sceneDescription || 'Same location'}`;
+        }
 
         const spec = await generateShotSpecFromPanel(panel, {
             ...options,
@@ -503,6 +568,7 @@ export async function generateShotSpecsForEpisode(
         }, sanitizationConfig);
 
         specs.push(spec);
+        previousPanel = panel;
     }
 
     return specs;

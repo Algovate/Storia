@@ -141,6 +141,12 @@ model Episode {
   arcName           String?   // Optional story arc name (e.g., "复仇篇")
   sanitizationConfig String?  // JSON: EpisodeSanitizationConfig - episode-level sanitize settings
   productionStrategy String?  // Optimization strategy: "cost-saving" | "balanced" | "quality"
+  // Global Style Parameters (match Series for standalone episodes)
+  colorPalette       String?   // JSON: palette/name/hex[]
+  lightingStyle      String?   // Preferred lighting description
+  textureStyle       String?   // Texture/finish description
+  cameraLanguage     String?   // JSON: preferred/forbidden shots, rhythm tags
+  toneGuideline      String?   // Text guideline for tone
   createdAt         DateTime      @default(now())
   updatedAt         DateTime      @updatedAt
 
