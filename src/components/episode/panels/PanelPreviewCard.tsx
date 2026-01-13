@@ -13,9 +13,8 @@ import { useState, useRef } from "react";
 import type { Panel } from "@/types/episode";
 import { willTriggerChainGeneration, getChainGenerationTooltip } from "@/lib/video/modelCapabilities";
 import { resolvePanelAudioUrl } from "@/lib/panels/audioUtils";
-import { EditTab } from "../panel-detail/EditTab";
-import { NarrativeContentSection } from "../panel-detail/edit-tab/NarrativeContentSection";
-import { VisualPropertiesSection } from "../panel-detail/edit-tab/VisualPropertiesSection";
+import { ImageTab } from "../panel-detail/ImageTab";
+import { NarrativeContentSection } from "../panel-detail/sections/NarrativeContentSection";
 
 interface PanelPreviewCardProps {
     // Panel data
@@ -656,16 +655,12 @@ export function PanelPreviewCard({
                     </DialogHeader>
                     <div className="flex-1 overflow-y-auto pr-2 scrollbar-thin scrollbar-thumb-muted scrollbar-track-transparent space-y-4">
                         <div>
-                            <div className="text-xs text-muted-foreground mb-2">动作描述</div>
-                            <EditTab panel={panel} onPanelChange={onPanelChange || (() => { })} />
+                            <div className="text-xs text-muted-foreground mb-2">画面与镜头</div>
+                            <ImageTab panel={panel} onPanelChange={onPanelChange || (() => { })} />
                         </div>
                         <div>
                             <div className="text-xs text-muted-foreground mb-2">对白与旁白</div>
                             <NarrativeContentSection panel={panel} onPanelChange={onPanelChange || (() => { })} />
-                        </div>
-                        <div>
-                            <div className="text-xs text-muted-foreground mb-2">镜头与情绪</div>
-                            <VisualPropertiesSection panel={panel} onPanelChange={onPanelChange || (() => { })} />
                         </div>
                     </div>
                     <DialogFooter className="border-t pt-3">

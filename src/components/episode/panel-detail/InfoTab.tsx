@@ -19,7 +19,7 @@ import { cn } from "@/lib/utils";
 import { Button, Badge, Card, CardContent } from "@/components/ui";
 
 import type { Panel, GenerationHistory, SeriesItem, EpisodeItem, Character } from "@/types/episode";
-import { TraceabilitySection } from "./edit-tab/TraceabilitySection";
+import { TraceabilitySection } from "./sections/TraceabilitySection";
 import { ContextSummaryCard } from "./info-tab/ContextSummaryCard";
 import { CharactersAndResourcesCard } from "./info-tab/CharactersAndResourcesCard";
 

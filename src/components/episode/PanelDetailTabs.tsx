@@ -2,14 +2,16 @@
 
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
-import { Video, Info, Volume2, Loader2 } from "lucide-react";
+import { Video, Info, Volume2, Loader2, Image } from "lucide-react";
 import type { Panel, Character, SeriesItem, EpisodeItem } from "@/types/episode";
 import type { PanelKeyframe } from "@/types/keyframes";
 
 // Sub-components
+// Sub-components
 import { InfoTab } from "./panel-detail/InfoTab";
 import { VideoTab } from "./panel-detail/VideoTab";
 import { SoundTab } from "./panel-detail/SoundTab";
+import { ImageTab } from "./panel-detail/ImageTab";
 import { PanelDetailHeader } from "./panel-detail/PanelDetailHeader";
 import { PanelTimelineSection } from "./panel-detail/PanelTimelineSection";
 
@@ -57,7 +59,7 @@ interface PanelDetailTabsProps {
     onPlayChange?: (playing: boolean) => void;
 }
 
-type TabType = "video" | "sound" | "info";
+type TabType = "image" | "video" | "sound" | "info";
 
 export function PanelDetailTabs({
     panel,
@@ -88,7 +90,7 @@ export function PanelDetailTabs({
     isPlaying,
     onPlayChange,
 }: PanelDetailTabsProps) {
-    const [activeTab, setActiveTab] = useState<TabType>("video");
+    const [activeTab, setActiveTab] = useState<TabType>("image");
     const [isTimelineExpanded, setIsTimelineExpanded] = useState(false);
     const [showSavedHint, setShowSavedHint] = useState(false);
     const wasSavingRef = useRef(false);
@@ -103,6 +105,8 @@ export function PanelDetailTabs({
     }, [isSaving, hasUnsavedChanges]);
 
     const hasImage = !!panel.imageUrl;
+    const hasAudio = !!panel.audioUrl;
+    const hasVideo = !!panel.videoUrl;
     const canManuallyApprove = (panel.status === "REJECTED" || panel.status === "FAILED") && hasImage && !!onApprove;
 
     // Use custom hook for logic
@@ -118,9 +122,10 @@ export function PanelDetailTabs({
         onPanelChange
     });
 
-    const tabs: { id: TabType; label: string; icon: React.ElementType }[] = [
-        { id: "video", label: "视频", icon: Video },
-        { id: "sound", label: "声音", icon: Volume2 },
+    const tabs: { id: TabType; label: string; icon: React.ElementType; isReady?: boolean }[] = [
+        { id: "image", label: "画面", icon: Image, isReady: hasImage },
+        { id: "sound", label: "声音", icon: Volume2, isReady: hasAudio },
+        { id: "video", label: "视频", icon: Video, isReady: hasVideo },
         { id: "info", label: "信息", icon: Info },
     ];
 
@@ -183,15 +188,25 @@ export function PanelDetailTabs({
                             key={tab.id}
                             onClick={() => setActiveTab(tab.id)}
                             className={cn(
-                                "flex-1 flex items-center justify-center gap-1 rounded-md border px-1 py-0.5 text-[10px] font-medium transition-all whitespace-nowrap min-w-0 h-6",
+                                "flex-1 flex items-center justify-center gap-1.5 rounded-md border px-1 py-0.5 text-[10px] font-medium transition-all whitespace-nowrap min-w-0 h-6 relative",
                                 activeTab === tab.id
                                     ? "bg-primary/10 text-primary border-primary/40"
                                     : "bg-muted/30 text-muted-foreground border-transparent hover:text-foreground hover:bg-muted/60"
                             )}
                             title={tab.label}
                         >
-                            <tab.icon className="h-3 w-3 shrink-0" />
-                            <span className="truncate">{tab.label}</span>
+                            <div className="flex items-center gap-1">
+                                <tab.icon className="h-3 w-3 shrink-0" />
+                                <span className="truncate">{tab.label}</span>
+                            </div>
+                            {tab.isReady !== undefined && (
+                                <span
+                                    className={cn(
+                                        "h-1.5 w-1.5 rounded-full",
+                                        tab.isReady ? "bg-emerald-500" : "bg-muted-foreground/30"
+                                    )}
+                                />
+                            )}
                         </button>
                     ))}
                 </div>
@@ -199,6 +214,15 @@ export function PanelDetailTabs({
 
             {/* Tab content */}
             <div className="flex-1 overflow-y-auto px-3 py-2.5 scrollbar-thin scrollbar-thumb-muted scrollbar-track-transparent">
+
+                {activeTab === "image" && (
+                    <div className="animate-in fade-in slide-in-from-bottom-2 duration-300">
+                        <ImageTab
+                            panel={panel}
+                            onPanelChange={onPanelChange}
+                        />
+                    </div>
+                )}
 
                 {activeTab === "video" && (
                     <div className="animate-in fade-in slide-in-from-bottom-2 duration-300">
@@ -214,7 +238,6 @@ export function PanelDetailTabs({
                             isAnalyzingVideo={isAnalyzingVideo}
                             isGeneratingKeyframe={isGeneratingKeyframe}
                             onPreviewImageChange={onPreviewImageChange}
-                            onPanelChange={onPanelChange}
                             characters={characters || []}
                         />
                     </div>

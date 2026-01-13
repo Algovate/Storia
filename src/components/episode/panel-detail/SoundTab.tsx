@@ -6,7 +6,7 @@ import type { Panel, SoundDesignSpec } from "@/types/episode";
 import { parseSoundDesignSpec, serializeSoundDesignSpec } from "@/lib/audio/soundDesign";
 import { SoundEffectEditor } from "../SoundEffectEditor";
 import { BGMPlanEditor } from "../BGMPlanEditor";
-import { NarrativeContentSection } from "./edit-tab/NarrativeContentSection";
+import { NarrativeContentSection } from "./sections/NarrativeContentSection";
 import { Button, Separator } from "@/components/ui";
 import { useSunoGeneration } from "@/hooks/useSunoGeneration";
 import { useToast } from "@/components/ui";
