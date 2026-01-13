@@ -126,8 +126,8 @@ export const EXPORT_FORMATS: ExportFormatOption[] = [
 // Aspect ratios with resolutions for export and generation
 export const ASPECT_RATIOS = [
     { label: "1:1 (正方形)", value: "1:1", width: 1024, height: 1024 },
-    { label: "16:9 (横屏)", value: "16:9", width: 1280, height: 720 },
-    { label: "9:16 (竖屏)", value: "9:16", width: 720, height: 1280 },
+    { label: "16:9 (横屏)", value: "16:9", width: 1024, height: 576 },
+    { label: "9:16 (竖屏)", value: "9:16", width: 576, height: 1024 },
     { label: "4:3 (标准)", value: "4:3", width: 1024, height: 768 },
     { label: "3:4 (纵向)", value: "3:4", width: 768, height: 1024 },
 ] as const;

@@ -468,9 +468,24 @@ export class AlibabaProvider implements AIProvider {
     // ========================================================================
 
     private mapResolutionToWanSize(input: ImageGenerationInput, parameters: any) {
+        // Try to get from config first
+        const resolutionMap = this.imageConfig?.resolution_map;
+        if (resolutionMap && input.aspectRatio) {
+            const mappedSize = resolutionMap[input.aspectRatio];
+            if (mappedSize) {
+                console.log(`[AlibabaProvider] Using configured size for ${input.aspectRatio}: ${mappedSize}`);
+                parameters.size = mappedSize;
+                return;
+            }
+        }
+
+        // Fallback to hardcoded defaults (legacy)
         if (input.aspectRatio) {
             if (input.aspectRatio === "16:9") parameters.size = "1280*720";
             else if (input.aspectRatio === "9:16") parameters.size = "720*1280";
+            else if (input.aspectRatio === "1:1") parameters.size = "1024*1024";
+            else if (input.aspectRatio === "4:3") parameters.size = "1024*768";
+            else if (input.aspectRatio === "3:4") parameters.size = "768*1024";
         } else if (input.resolution) {
             // Try to match "1024x1024" -> "1024*1024"
             parameters.size = input.resolution.replace("x", "*");

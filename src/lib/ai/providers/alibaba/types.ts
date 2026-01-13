@@ -71,6 +71,8 @@ export interface AlibabaTTSConfig {
 // Image Generation Types
 export interface AlibabaImageConfig {
     api_url: string;
+    default_model?: string; // Should match usage in provider
+    resolution_map?: Record<string, string>;
 }
 
 export interface WanImageRequest {
