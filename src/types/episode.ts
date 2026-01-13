@@ -478,6 +478,7 @@ export interface Panel {
     seriesItem?: SeriesItem | null;
     episodeItemId?: string | null;
     episodeItem?: EpisodeItem | null;
+    scene?: Scene | null;
     createdAt?: Date;
     updatedAt?: Date;
 }

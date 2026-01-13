@@ -212,6 +212,15 @@ export async function GET(
                         generations: {
                             orderBy: { attemptNumber: "desc" },
                         },
+                        scene: {
+                            include: {
+                                episodeLocation: true,
+                                seriesLocation: true,
+                                referenceImage: true,
+                            },
+                        },
+                        episodeItem: true,
+                        seriesItem: true,
                     },
                 },
             },

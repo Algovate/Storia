@@ -1,13 +1,25 @@
 "use client";
 
-import { Button, Card, CardContent, Badge } from "@/components/ui";
-import { Info, Loader2, CheckCircle2, XCircle, AlertCircle, Wand2, ChevronDown, ChevronRight, Link as LinkIcon, Calendar } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import {
+    Info,
+    Wand2,
+    CheckCircle2,
+    XCircle,
+    AlertCircle,
+    Calendar,
+    Link as LinkIcon,
+    Loader2,
+    ChevronDown,
+    ChevronRight,
+} from "lucide-react";
+import { format } from "date-fns";
 import { cn } from "@/lib/utils";
-import { PANEL_STATUS_CONFIG } from "@/lib/constants";
-import type { Panel, GenerationHistory, SeriesItem, EpisodeItem } from "@/types/episode";
+import { Button, Badge, Card, CardContent } from "@/components/ui";
+
+import type { Panel, GenerationHistory, SeriesItem, EpisodeItem, Character } from "@/types/episode";
 import { TraceabilitySection } from "./edit-tab/TraceabilitySection";
-import type { PanelStatus } from "@prisma/client";
+import { ContextSummaryCard } from "./info-tab/ContextSummaryCard";
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -15,6 +27,13 @@ import type { PanelStatus } from "@prisma/client";
 
 type StatusMessageVariant = "error" | "warning" | "success";
 
+const PANEL_STATUS_CONFIG: Record<string, { label: string; color: string }> = {
+    PENDING: { label: "待生成", color: "bg-gray-400" },
+    GENERATING: { label: "生成中", color: "bg-blue-500" },
+    CHECKING: { label: "检查中", color: "bg-yellow-500" },
+    APPROVED: { label: "已批准", color: "bg-green-500" },
+    FAILED: { label: "失败", color: "bg-red-500" },
+};
 const STATUS_DESCRIPTIONS: Record<string, string> = {
     PENDING: "等待生成",
     GENERATING: "正在生成中",
@@ -54,7 +73,7 @@ const GENERATION_STATUS_STYLES: Record<string, string> = {
     RETRY: "bg-yellow-500/10 text-yellow-600",
 };
 
-function getStatusMessageVariant(status: PanelStatus): StatusMessageVariant {
+function getStatusMessageVariant(status: string): StatusMessageVariant {
     if (status === "FAILED") return "error";
     if (status === "REJECTED") return "warning";
     return "success";
@@ -117,16 +136,6 @@ function CollapsibleCard({ title, children, defaultOpen = false, icon }: Collaps
 // ---------------------------------------------------------------------------
 // Sub-components as Collapsible Cards
 // ---------------------------------------------------------------------------
-
-interface InfoTabProps {
-    panel: Panel;
-    canManuallyApprove: boolean;
-    onApprove?: () => Promise<void>;
-    isApproving?: boolean;
-    onPanelChange?: (field: string, value: string) => void;
-    seriesItems?: SeriesItem[];
-    episodeItems?: EpisodeItem[];
-}
 
 function StatusCard({ panel, canManuallyApprove, onApprove, isApproving }: InfoTabProps) {
     const statusConfig = PANEL_STATUS_CONFIG[panel.status];
@@ -327,11 +336,33 @@ function AIGenerationDetailsCard({ panel }: { panel: Panel }) {
     );
 }
 
+// ...
+
+interface InfoTabProps {
+    panel: Panel;
+    canManuallyApprove: boolean;
+    onApprove?: () => Promise<void>;
+    isApproving?: boolean;
+    onPanelChange?: (field: string, value: string) => void;
+    seriesItems?: SeriesItem[];
+    episodeItems?: EpisodeItem[];
+    characters?: Character[];
+}
+
+// ...
+
 export function InfoTab(props: InfoTabProps) {
-    const { panel, onPanelChange, seriesItems = [], episodeItems = [] } = props;
+    const { panel, onPanelChange, seriesItems = [], episodeItems = [], characters = [] } = props;
 
     return (
         <div className="space-y-2.5">
+            <ContextSummaryCard
+                panel={panel}
+                characters={characters || []}
+                seriesItems={seriesItems}
+                episodeItems={episodeItems}
+            />
+
             <StatusCard {...props} />
 
             {onPanelChange && (
@@ -341,8 +372,8 @@ export function InfoTab(props: InfoTabProps) {
                     defaultOpen={true}
                 >
                     <div className="-m-3 pt-3">
-                        <TraceabilitySection 
-                            panel={panel} 
+                        <TraceabilitySection
+                            panel={panel}
                             onPanelChange={onPanelChange}
                             seriesItems={seriesItems}
                             episodeItems={episodeItems}
