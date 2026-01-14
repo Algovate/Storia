@@ -36,6 +36,8 @@ export const createSeriesSchema = z.object({
         whitelistEnabled: z.boolean().optional(),
     }).optional().nullable(), // Series sanitization config
     productionStrategy: z.string().optional().nullable(), // Added productionStrategy
+    targetDuration: z.number().int().min(30).max(600).optional().nullable(), // Target duration in seconds
+    aspectRatio: z.string().optional().nullable(), // Aspect ratio (e.g., "16:9")
 });
 
 export type CreateSeriesInput = z.infer<typeof createSeriesSchema>;

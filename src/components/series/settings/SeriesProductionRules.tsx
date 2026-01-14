@@ -215,12 +215,21 @@ export function SeriesProductionRules({ formState, updateField, series, seriesId
 
                 {/* Target Duration */}
                 <div className="space-y-4">
-                    <CompactSelect
-                        label="默认目标时长"
-                        value={String(formState.targetDuration || 180)}
-                        options={[...DURATION_OPTIONS]}
-                        onChange={(v) => updateField("targetDuration", parseInt(v, 10))}
-                    />
+                    <div>
+                        <CompactSelect
+                            label="默认目标时长"
+                            value={String(formState.targetDuration ?? 90)}
+                            options={DURATION_OPTIONS.map(opt => ({
+                                value: opt.value,
+                                label: `${opt.label} (${opt.sublabel})`,
+                                badge: opt.badge,
+                            }))}
+                            onChange={(v) => updateField("targetDuration", parseInt(v, 10))}
+                        />
+                        <div className="mt-1.5 text-xs text-muted-foreground">
+                            当前设置: {formState.targetDuration ?? 90} 秒 ({((formState.targetDuration ?? 90) / 60).toFixed(1)} 分钟)
+                        </div>
+                    </div>
                     <SwitchRow
                         icon={Lock}
                         label="锁定目标时长"

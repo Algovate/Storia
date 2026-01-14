@@ -57,6 +57,7 @@ export default function NewEpisodePage() {
         setStyleDetail,
         targetDuration,
         setTargetDuration,
+        isTargetDurationLocked,
         sandiaoMode,
         setSandiaoMode,
         handleSubmit,
@@ -436,16 +437,22 @@ export default function NewEpisodePage() {
                                             <div className="flex items-center gap-2">
                                                 <Clock className="h-4 w-4 text-muted-foreground" />
                                                 <label className="text-sm font-medium">目标时长</label>
+                                                {isSeriesSelected && isTargetDurationLocked && (
+                                                    <LockedBadge className="border-amber-500/30 bg-amber-500/10 text-amber-600" />
+                                                )}
                                             </div>
                                             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                                                 {DURATION_OPTIONS.map((opt) => (
                                                     <button
                                                         key={opt.value}
                                                         type="button"
-                                                        onClick={() => setTargetDuration(opt.value)}
+                                                        onClick={() => !isTargetDurationLocked && setTargetDuration(opt.value)}
+                                                        disabled={isTargetDurationLocked}
                                                         className={cn(
                                                             "relative p-3 rounded-xl text-left transition-all duration-200",
-                                                            "hover:scale-[1.01] active:scale-[0.99]",
+                                                            isTargetDurationLocked
+                                                                ? "opacity-60 cursor-not-allowed"
+                                                                : "hover:scale-[1.01] active:scale-[0.99]",
                                                             targetDuration === opt.value
                                                                 ? "bg-primary/10 border border-primary/20"
                                                                 : "bg-muted/30 hover:bg-muted/50 border border-transparent"
@@ -466,6 +473,14 @@ export default function NewEpisodePage() {
                                                     </button>
                                                 ))}
                                             </div>
+                                            <div className="text-xs text-muted-foreground">
+                                                当前设置: {targetDuration} 秒 ({(parseInt(targetDuration) / 60).toFixed(1)} 分钟)
+                                            </div>
+                                            {isSeriesSelected && isTargetDurationLocked && (
+                                                <p className="text-xs text-amber-600 dark:text-amber-400">
+                                                    该系列已锁定目标时长，无法修改
+                                                </p>
+                                            )}
                                         </div>
 
                                         {isSeriesSelected ? (

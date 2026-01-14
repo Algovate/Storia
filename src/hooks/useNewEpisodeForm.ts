@@ -12,6 +12,8 @@ interface Series {
     styleDetail?: string | null;
     ttsModel?: string | null;
     imageGenModel?: string | null;
+    targetDuration?: number | null;
+    productionLocks?: string | Record<string, unknown> | null;
 }
 
 interface UseNewEpisodeFormOptions {
@@ -45,8 +47,9 @@ export function useNewEpisodeForm(options?: UseNewEpisodeFormOptions) {
     const [representationType, setRepresentationType] = useState<RepresentationType>("comic");
     const [stylePreset, setStylePreset] = useState<string | null>(null);
     const [styleDetail, setStyleDetail] = useState("");
-    const [targetDuration, setTargetDuration] = useState("180");
+    const [targetDuration, setTargetDuration] = useState("90");
     const [sandiaoMode, setSandiaoMode] = useState(false);
+    const [isTargetDurationLocked, setIsTargetDurationLocked] = useState(false);
 
     // Fetch series list on mount
     useEffect(() => {
@@ -112,6 +115,22 @@ export function useNewEpisodeForm(options?: UseNewEpisodeFormOptions) {
                 if (series.imageGenModel) {
                     setImageGenModel(series.imageGenModel);
                 }
+                // Inherit target duration from series
+                if (series.targetDuration !== undefined && series.targetDuration !== null) {
+                    setTargetDuration(String(series.targetDuration));
+                }
+                // Check if target duration is locked
+                let locks: Record<string, unknown> = {};
+                if (series.productionLocks) {
+                    try {
+                        locks = typeof series.productionLocks === "string"
+                            ? JSON.parse(series.productionLocks)
+                            : series.productionLocks;
+                    } catch {
+                        // ignore parse errors
+                    }
+                }
+                setIsTargetDurationLocked(locks.targetDuration === true);
                 if (!hasCustomName) {
                     const autoName = buildAutoName(series.name, null);
                     setName(autoName);
@@ -125,6 +144,7 @@ export function useNewEpisodeForm(options?: UseNewEpisodeFormOptions) {
             setHasCustomEpisode(false);
             setSuggestedEpisodeNumber(null);
             setSandiaoMode(false);
+            setIsTargetDurationLocked(false);
             if (!hasCustomName) {
                 setName("");
                 setLastAutoName(null);
@@ -284,6 +304,7 @@ export function useNewEpisodeForm(options?: UseNewEpisodeFormOptions) {
         setStyleDetail,
         targetDuration,
         setTargetDuration,
+        isTargetDurationLocked,
         sandiaoMode,
         setSandiaoMode,
 

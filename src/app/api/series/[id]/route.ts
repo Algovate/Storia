@@ -105,6 +105,8 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
                 sandiaoMode: data.sandiaoMode ?? existing.sandiaoMode,
                 sanitizationConfig: toJsonString(data.sanitizationConfig),
                 productionStrategy: data.productionStrategy ?? undefined, // Added productionStrategy
+                targetDuration: data.targetDuration ?? undefined,
+                aspectRatio: data.aspectRatio ?? undefined,
             },
         });
 
