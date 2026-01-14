@@ -12,6 +12,7 @@ export interface SettingsFormState {
     representationType: RepresentationType;
     stylePreset: string | null;
     styleDetail: string;
+    soraGenerationStyle: string | null;
     globalNegativePrompt: string;
     narratorVoiceId: string;
     enableModelAudio: boolean;
@@ -34,6 +35,7 @@ const defaultFormState: SettingsFormState = {
     representationType: "comic",
     stylePreset: null,
     styleDetail: "",
+    soraGenerationStyle: "NARRATIVE_CINEMA",
     globalNegativePrompt: "",
     narratorVoiceId: "",
     enableModelAudio: true,
@@ -101,6 +103,7 @@ export function useEpisodeSettings(episodeId: string) {
                 representationType: data.representationType || "comic",
                 stylePreset: data.stylePreset || null,
                 styleDetail: data.styleDetail || "",
+                soraGenerationStyle: data.soraGenerationStyle || null,
                 globalNegativePrompt: data.globalNegativePrompt || "",
                 narratorVoiceId: data.narratorVoiceConfig?.voiceId || "",
                 enableModelAudio: data.videoGenerationConfig?.enableModelAudio ?? true,
@@ -187,6 +190,7 @@ export function useEpisodeSettings(episodeId: string) {
                     representationType: updatedEpisode.representationType || "comic",
                     stylePreset: updatedEpisode.stylePreset || null,
                     styleDetail: updatedEpisode.styleDetail || "",
+                    soraGenerationStyle: updatedEpisode.soraGenerationStyle || null,
                     globalNegativePrompt: updatedEpisode.globalNegativePrompt || "",
                     narratorVoiceId: updatedEpisode.narratorVoiceConfig?.voiceId || "",
                     enableModelAudio: updatedEpisode.videoGenerationConfig?.enableModelAudio ?? true,
@@ -268,6 +272,7 @@ export function useEpisodeSettings(episodeId: string) {
                     representationType: formState.representationType,
                     stylePreset: formState.stylePreset,
                     styleDetail: formState.styleDetail,
+                    soraGenerationStyle: formState.soraGenerationStyle,
                     imageGenModel: formState.imageGenModel,
                     globalNegativePrompt: formState.globalNegativePrompt,
                     narratorVoiceConfig,

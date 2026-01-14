@@ -79,7 +79,9 @@ export async function generateVideoPrompt(
         styleDetail: inputContext.styleDetail,
         timeOfDay: inputContext.timeOfDay,
         focalLength: inputContext.focalLength,
+
         depthOfField: inputContext.depthOfField
+        // targetStyle is ignored by standard builder
     });
 
     // Handle Negative Prompt Merging for Standard Strategy

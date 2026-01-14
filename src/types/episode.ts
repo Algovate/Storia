@@ -78,6 +78,7 @@ export interface Episode {
     lightingStyle?: string | null; // Preferred lighting description
     textureStyle?: string | null; // Texture/finish description
     cinematicStyle?: string | null; // Shooting style: cinematic, documentary, music_video, vlog, surveillance
+    soraGenerationStyle?: string | null; // Sora-specific style override
     toneGuideline?: string | null; // Text guideline for tone
     globalNegativePrompt?: string | null; // Negative prompt applied to all panels
 
@@ -107,6 +108,7 @@ export interface Series {
     dialogueRules?: unknown;
     propsConfig?: unknown;
     cinematicStyle?: string | null; // Shooting style: cinematic, documentary, music_video, vlog, surveillance
+    soraGenerationStyle?: string | null; // Sora-specific style override
     terminology?: unknown;
     toneGuideline?: string | null;
     productionLocks?: unknown;

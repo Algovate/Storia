@@ -12,6 +12,7 @@ export interface SeriesFormState {
     lightingStyle: string;
     textureStyle: string;
     cinematicStyle: string | null;
+    soraGenerationStyle: string | null;
     ttsModel: string;
     toneGuideline: string;
     imageGenModel: string;

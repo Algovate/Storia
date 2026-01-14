@@ -6,10 +6,13 @@
  * movements that Sora can understand and execute.
  */
 
-import { unifiedAI as genAI } from '@/lib/ai/unifiedClient';
 import { buildContentArray } from '@/lib/geminiConfig';
 import { getEffectiveModel } from '@/lib/config/server';
 import { getPanelCinematicPrompt, type TimeOfDay, type FocalLength, type DepthOfField } from '@/types/cinematic';
+import { SORA_STYLES } from './soraStyles';
+
+// Re-export for backward compatibility
+export { SORA_STYLES };
 
 // =============================================================================
 // Types
@@ -55,7 +58,16 @@ export interface SoraPromptInput {
     timeOfDay?: string | null;      // golden_hour, blue_hour, noon, night, overcast
     focalLength?: string | null;    // 16mm, 24mm, 35mm, 50mm, 85mm, macro
     depthOfField?: string | null;   // shallow, medium, deep, bokeh
+    /** Manual Sora Generation Style Override */
+    targetStyle?: SoraGenerationStyle | null;
 }
+
+export type SoraGenerationStyle =
+    | 'PRODUCT_MACRO'
+    | 'ABSTRACT_DYNAMIC'
+    | 'NARRATIVE_CINEMA'
+    | 'VINTAGE_REALISM'
+    | 'WORLD_ENVIRONMENT';
 
 export interface SoraPromptResult {
     /** Optimized prompt for Sora */
@@ -78,6 +90,9 @@ export interface SoraPromptResult {
 export async function generateSoraPromptWithAI(
     input: SoraPromptInput
 ): Promise<SoraPromptResult> {
+    // Dynamic import to avoid loading fs module in client bundle
+    const { unifiedAI } = await import('@/lib/ai/unifiedClient');
+    const genAI = unifiedAI;
     const enrichmentStr = input.enrichmentContext
         ? JSON.stringify(input.enrichmentContext, null, 2)
         : "None";
@@ -95,10 +110,11 @@ ${input.styleConfig?.cameraContext ? `Camera Language: ${input.styleConfig.camer
 ${input.aspectRatio ? `Target Aspect Ratio: ${input.aspectRatio} (Compose accordingly)` : ""}
 ${input.styleDetail ? `Additional Style Notes: ${input.styleDetail}` : ""}
 
-STRUCTURED OUTPUT REQUIRED:
-Select the most appropriate STYLE based on the content type:
-
-STYLE: PRODUCT_MACRO (For Object/Food/Product - Focus on Physics/Texture):
+98: STRUCTURED OUTPUT REQUIRED:
+99: ${input.targetStyle ? `REQUIRED STYLE: ${input.targetStyle}
+100: You MUST use the ${input.targetStyle} style defined below. Do not select a different style.` : "Select the most appropriate STYLE based on the content type:"}
+101: 
+102: STYLE: PRODUCT_MACRO (For Object/Food/Product - Focus on Physics/Texture):
 "Subject Description: Detailed appearance...
 Visuals & Camera: Macro/Close-up, specific lens (e.g. 100mm), depth of field...
 Lighting: ${input.styleConfig?.lightingContext ? input.styleConfig.lightingContext : "Studio lighting, softbox, rim light"}...

@@ -146,6 +146,7 @@ model Episode {
   lightingStyle      String?   // Preferred lighting description
   textureStyle       String?   // Texture/finish description
   cinematicStyle     String?   // Shooting style: cinematic, documentary, music_video, vlog, surveillance
+  soraGenerationStyle String?   // Sora-specific generation style override
   toneGuideline      String?   // Text guideline for tone
   createdAt         DateTime      @default(now())
   updatedAt         DateTime      @updatedAt
@@ -183,6 +184,7 @@ model Series {
   dialogueRules        String?            // JSON: dialogue speed/emotion rules
   propsConfig          String?            // JSON list: props/symbols
   cinematicStyle       String?  // Shooting style: cinematic, documentary, music_video, vlog, surveillance
+  soraGenerationStyle   String?  // Sora-specific generation style override
   terminology          String?            // JSON: glossary/banned words/names
   toneGuideline        String?            // Text guideline for narration/dialogue tone
   productionLocks      String?            // JSON: locked models/resolution/thresholds

@@ -5,6 +5,7 @@ import { Laugh, Wand2, ShieldCheck, ShieldOff } from "lucide-react";
 import { REPRESENTATION_TYPES, STYLE_PRESET_CATALOG, type RepresentationType } from "@/lib/style/profiles";
 import { IMAGE_GEN_MODELS, IMAGE_EDIT_MODELS } from "@/lib/constants";
 import { useActiveModels } from "@/hooks/useActiveModels";
+import { SORA_STYLES } from "@/lib/video/soraStyles";
 
 import { SettingsFormState } from "@/hooks/useEpisodeSettings";
 
@@ -66,6 +67,19 @@ export function VisualTab({ formState, seriesLocks, updateField }: VisualTabProp
                         className="w-full h-10 px-3 rounded-lg border border-input bg-background/50 focus:bg-background text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
                     />
                     <p className="text-[11px] text-muted-foreground">这些提示词将叠加在预设风格之上。</p>
+                </div>
+
+                <Separator />
+
+                <div className="space-y-3">
+                    <ChipSelector
+                        label="Sora 导演风格 (Sora Director Style)"
+                        options={Object.entries(SORA_STYLES).map(([k, v]) => ({ value: k, label: v }))}
+                        value={formState.soraGenerationStyle || null}
+                        onChange={(v) => updateField("soraGenerationStyle", v || null)}
+                        allowNull
+                        note="强制指定 Sora 生成视频时的导演风格，覆盖 AI 自动选择"
+                    />
                 </div>
 
                 <Separator />

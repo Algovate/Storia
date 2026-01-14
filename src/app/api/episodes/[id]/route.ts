@@ -63,6 +63,7 @@ const updateEpisodeSchema = z.object({
     representationType: z.enum(["comic", "live_action", "anime", "illustration", "three_d"]).optional(),
     stylePreset: z.string().optional().nullable(),
     styleDetail: z.string().optional().nullable(),
+    soraGenerationStyle: z.string().optional().nullable(),
     aspectRatio: z.string().optional(), // Aspect ratio for all panels (e.g., "16:9", "1:1", "9:16")
     videoModel: z.string().optional(), // Video generation model (e.g., "local-ffmpeg", "volcengine-v2")
     ttsModel: z.enum(["volcengine", "gemini", "qwen3-tts-flash"]).optional(), // TTS model

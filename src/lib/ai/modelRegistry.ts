@@ -1,7 +1,7 @@
 
-import * as fs from "node:fs";
+import * as fs from "fs";
 // Reload config trigger
-import * as path from "node:path";
+import * as path from "path";
 import yaml from "js-yaml";
 
 interface ModelConfig {

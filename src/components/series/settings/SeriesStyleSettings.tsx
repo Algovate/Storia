@@ -1,6 +1,7 @@
 import { Laugh, Wand2 } from "lucide-react";
 import { ChipSelector, Separator, SwitchRow } from "@/components/ui";
 import { REPRESENTATION_TYPES, STYLE_PRESET_CATALOG, type RepresentationType } from "@/lib/style/profiles";
+import { SORA_STYLES } from "@/lib/video/soraStyles";
 
 import type { SeriesFormState } from "@/types/series";
 
@@ -73,6 +74,15 @@ export function SeriesStyleSettings({ formState, updateField }: SeriesStyleSetti
                     onChange={(v) => updateField("cinematicStyle", v || null)}
                     allowNull
                     note="全局摄影语言，影响所有镜头的拍摄风格"
+                />
+
+                <ChipSelector
+                    label="Sora 导演风格 (Sora Director Style)"
+                    options={Object.entries(SORA_STYLES).map(([k, v]) => ({ value: k, label: v }))}
+                    value={formState.soraGenerationStyle || null}
+                    onChange={(v) => updateField("soraGenerationStyle", v || null)}
+                    allowNull
+                    note="强制指定 Sora 生成视频时的导演风格，覆盖 AI 自动选择"
                 />
 
                 <Separator />
