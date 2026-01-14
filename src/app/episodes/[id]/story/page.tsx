@@ -20,6 +20,7 @@ import { useEpisode } from "@/hooks/useEpisode";
 import { useParseResultSync } from "@/hooks/useParseResultSync";
 import { useCollapsibleSidebars } from "@/hooks/useCollapsibleSidebars";
 import { useLocations } from "@/hooks/useLocations";
+import { useItems } from "@/hooks/useItems";
 import { ResourceLibraryDialog } from "@/components/episode/resources/ResourceLibraryDialog";
 import type { ScriptDetailLevel, ScriptResult } from "@/types/script";
 
@@ -70,6 +71,11 @@ export default function StoryPage({ params }: StoryPageProps) {
         episodeId: episodeId,
     });
 
+    const items = useItems({
+        episodeId: episodeId,
+        initialItems: episode?.items || [],
+    });
+
     const [isResourceLibraryOpen, setIsResourceLibraryOpen] = useState(false);
 
     const { setParseResult, hasParsed } = useParseResultSync({
@@ -111,6 +117,8 @@ export default function StoryPage({ params }: StoryPageProps) {
                 setNewScenes(data.newScenes || []);
                 setShowNewAssetsPanel(true);
             }
+            // Refresh items as parsing might have extracted new items
+            items.refresh();
         },
     });
 
@@ -228,9 +236,13 @@ export default function StoryPage({ params }: StoryPageProps) {
                 seriesId={episode?.seriesId || null}
                 locations={locations.locations}
                 characters={characters}
+                items={items.items}
                 onAddLocation={locations.handleAddLocation}
                 onUpdateLocation={locations.handleUpdateLocation}
                 onDeleteLocation={locations.handleDeleteLocation}
+                onAddItem={items.handleAddItem}
+                onUpdateItem={items.handleUpdateItem}
+                onDeleteItem={items.handleDeleteItem}
             />
 
             <CharacterImageModal
