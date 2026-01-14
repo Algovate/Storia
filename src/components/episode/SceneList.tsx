@@ -24,6 +24,7 @@ interface SceneListProps {
     onConfirmRef?: (sceneId: string) => void;
     onImageClick?: (sceneId: string) => void;
     locations?: EpisodeLocation[];
+    episodeId?: string;
 }
 
 // ============================================================================
@@ -61,6 +62,7 @@ export function SceneList({
     onConfirmRef,
     onImageClick,
     locations = [], // Default to empty
+    episodeId,
 }: SceneListProps) {
     const [expandedId, setExpandedId] = useState<string | null>(null);
 
@@ -107,6 +109,7 @@ export function SceneList({
                         onConfirmRef={onConfirmRef ? () => onConfirmRef(scene.id) : undefined}
                         onImageClick={onImageClick ? () => onImageClick(scene.id) : undefined}
                         locations={locations}
+                        episodeId={episodeId}
                     />
                 ))}
             </div>

@@ -26,6 +26,22 @@ export function ItemCard(props: ItemCardProps) {
             episodeId={episodeId}
             usageApiPath={episodeId ? `/api/episodes/${episodeId}/items/${item.id}/usage` : undefined}
             editButtonLabel="编辑物品资料"
+            onUpload={async (file) => {
+                if (!episodeId) return;
+                const formData = new FormData();
+                formData.append("file", file);
+
+                try {
+                    const res = await fetch(`/api/episodes/${episodeId}/items/${item.id}/image`, {
+                        method: "POST",
+                        body: formData,
+                    });
+                    if (!res.ok) throw new Error("Upload failed");
+                    // See note in LocationCard about UI refresh.
+                } catch (error) {
+                    console.error("Upload failed:", error);
+                }
+            }}
             {...restProps}
             renderHeader={(resource) => (
                 <>

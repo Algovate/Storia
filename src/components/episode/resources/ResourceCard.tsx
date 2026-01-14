@@ -27,6 +27,7 @@ interface ResourceCardProps<T> {
     onImageClick?: () => void;
     onToggleExpand: () => void;
     onEdit?: () => void;
+    onUpload?: (file: File) => Promise<void>;
     episodeId?: string;
 
     // Customization
@@ -47,6 +48,7 @@ export function ResourceCard<T extends Record<string, any>>({
     onImageClick,
     onToggleExpand,
     onEdit,
+    onUpload,
     episodeId,
     icon: Icon,
     renderHeader,
@@ -59,6 +61,7 @@ export function ResourceCard<T extends Record<string, any>>({
     const isConfirmed = resource.isConfirmed || false;
     const [usage, setUsage] = useState<ResourceUsage | null>(null);
     const [loadingUsage, setLoadingUsage] = useState(false);
+    const [isUploading, setIsUploading] = useState(false);
 
     // 加载使用情况
     useEffect(() => {
@@ -71,6 +74,20 @@ export function ResourceCard<T extends Record<string, any>>({
                 .finally(() => setLoadingUsage(false));
         }
     }, [isExpanded, episodeId, usageApiPath, usage, loadingUsage]);
+
+    const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (file && onUpload) {
+            try {
+                setIsUploading(true);
+                await onUpload(file);
+            } finally {
+                setIsUploading(false);
+                // Clear the input value so the same file can be selected again if needed
+                e.target.value = "";
+            }
+        }
+    };
 
     return (
         <div
@@ -99,7 +116,7 @@ export function ResourceCard<T extends Record<string, any>>({
                         />
                     ) : (
                         <div className="absolute inset-0 flex items-center justify-center bg-muted/30">
-                            {isGenerating ? (
+                            {isGenerating || isUploading ? (
                                 <Loader2 className="h-5 w-5 animate-spin text-primary" />
                             ) : (
                                 <Icon className="h-6 w-6 text-muted-foreground/20" />
@@ -126,6 +143,35 @@ export function ResourceCard<T extends Record<string, any>>({
 
                 {/* Actions */}
                 <div className="flex items-center gap-1 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+                    {onUpload && (
+                        <>
+                            <input
+                                type="file"
+                                id={`upload-${resource.id}`}
+                                className="hidden"
+                                accept="image/*"
+                                onChange={handleFileChange}
+                                disabled={isUploading || isGenerating}
+                            />
+                            <Button
+                                size="icon"
+                                variant="ghost"
+                                className="h-8 w-8 rounded-full hover:bg-muted"
+                                onClick={(e) => {
+                                    e.stopPropagation();
+                                    document.getElementById(`upload-${resource.id}`)?.click();
+                                }}
+                                disabled={isUploading || isGenerating}
+                                title="上传参考图"
+                            >
+                                {isUploading ? (
+                                    <Loader2 className="h-4 w-4 animate-spin" />
+                                ) : (
+                                    <Edit2 className="h-4 w-4" /> // Using Edit2 as Upload icon alternative if Link2 is confuse, or we should import "Upload"
+                                )}
+                            </Button>
+                        </>
+                    )}
                     {onGenerate && (
                         <Button
                             size="icon"
@@ -135,7 +181,7 @@ export function ResourceCard<T extends Record<string, any>>({
                                 e.stopPropagation();
                                 onGenerate();
                             }}
-                            disabled={isGenerating}
+                            disabled={isGenerating || isUploading}
                             title={hasImage ? "重新生成" : "AI 生成图片"}
                         >
                             {isGenerating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Wand2 className="h-4 w-4" />}

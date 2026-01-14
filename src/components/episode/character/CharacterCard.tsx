@@ -158,6 +158,51 @@ export function CharacterCard({
             onImageClick={onImageClick}
             onToggleExpand={onToggleExpand}
             onEdit={() => setIsEditing(true)}
+            onUpload={async (file) => {
+                const formData = new FormData();
+                formData.append("file", file);
+
+                try {
+                    const res = await fetch(`/api/episodes/${character.episodeId}/characters/${character.id}/image`, {
+                        method: "POST",
+                        body: formData,
+                    });
+
+                    if (!res.ok) throw new Error("Upload failed");
+
+                    const data = await res.json();
+
+                    // Call onUpdate to refresh the UI with new image
+                    if (onUpdate && data.referenceImage) {
+                        // Create a partial update with the new reference image included
+                        // Note: The onUpdate callback usually expects Partial<Character>
+                        // We might need to trigger a full refresh or manually construct the update
+                        // For now, let's try to pass the new reference image array (optimistic update of sorts)
+
+                        // Actually, the best way might be to just call onUpdate with no args if it supported it to trigger refresh,
+                        // but it expects Partial<Character>.
+                        // Let's rely on the parent (CharacterSidebar/Grid) to re-fetch or let's try to update the referenceImages locally if possible?
+                        // But props are read-only. We call onUpdate to tell parent.
+
+                        // Let's pass the new referenceImages array if we can construct it, 
+                        // OR just trigger a specific "refresh" if onUpdate handles that.
+                        // Looking at CharacterCard usage, onUpdate updates the character state in the parent list.
+
+                        const newImages = character.referenceImages ? [...character.referenceImages] : [];
+                        // Unconfirm others
+                        newImages.forEach(img => img.isConfirmed = false);
+                        // Add new one
+                        newImages.push(data.referenceImage);
+
+                        onUpdate({
+                            referenceImages: newImages
+                        });
+                    }
+                } catch (error) {
+                    console.error("Upload failed:", error);
+                    // potentially show toast error here
+                }
+            }}
             editButtonLabel="编辑角色资料"
             renderHeader={(resource) => (
                 <>

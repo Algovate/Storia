@@ -324,6 +324,7 @@ export function StoryEditor({
                                             onConfirmRef={scenes.handleConfirmSceneRef}
                                             onImageClick={handleSceneClick}
                                             locations={locations}
+                                            episodeId={episodeId}
                                         />
                                     )}
                                 </div>

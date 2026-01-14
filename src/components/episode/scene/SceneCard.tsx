@@ -22,6 +22,7 @@ export interface SceneCardProps {
     onConfirmRef?: () => void;
     onImageClick?: () => void;
     locations?: EpisodeLocation[];
+    episodeId?: string;
 }
 
 const CAMERA_OPTIONS = [
@@ -54,6 +55,7 @@ export function SceneCard({
     onConfirmRef,
     onImageClick,
     locations = [],
+    episodeId,
 }: SceneCardProps) {
     const hasRef = !!scene.referenceImage?.imageUrl;
     const refConfirmed = scene.referenceImage?.isConfirmed;
@@ -80,6 +82,37 @@ export function SceneCard({
             onImageClick={onImageClick}
             onToggleExpand={onToggleExpand}
             onEdit={onEdit}
+            onUpload={async (file) => {
+                const formData = new FormData();
+                formData.append("file", file);
+
+                try {
+                    // Try to resolve episodeId from props or location data or scene structure if available
+                    const targetEpisodeId = episodeId || locations?.[0]?.episodeId || (scene as any).story?.episodeId || (scene as any).episodeId;
+
+                    if (!targetEpisodeId) {
+                        console.error("Episode ID missing for Scene upload");
+                        return;
+                    }
+
+                    const res = await fetch(`/api/episodes/${targetEpisodeId}/scenes/${scene.id}/image`, {
+                        method: "POST",
+                        body: formData,
+                    });
+
+                    if (!res.ok) throw new Error("Upload failed");
+
+                    const data = await res.json();
+
+                    if (onChange && data.referenceImage) {
+                        onChange({
+                            referenceImage: data.referenceImage,
+                        });
+                    }
+                } catch (error) {
+                    console.error("Upload failed:", error);
+                }
+            }}
             editButtonLabel="编辑场景"
             renderHeader={(resource) => (
                 <>

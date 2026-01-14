@@ -13,9 +13,10 @@ interface SceneSidebarProps {
     hasParsed: boolean;
     onCollapse?: () => void;
     onImageClick?: (sceneId: string) => void;
+    episodeId: string;
 }
 
-export function SceneSidebar({ scenes, hasParsed, onCollapse, onImageClick }: SceneSidebarProps) {
+export function SceneSidebar({ scenes, hasParsed, onCollapse, onImageClick, episodeId }: SceneSidebarProps) {
     const confirmedCount = scenes.scenes.filter((s) => s.referenceImage?.isConfirmed).length;
     const allConfirmed = scenes.scenes.length > 0 && scenes.scenes.every((s) => s.referenceImage?.isConfirmed);
     const hasAnyImage = scenes.scenes.some((s) => s.referenceImage?.imageUrl);
@@ -70,6 +71,7 @@ export function SceneSidebar({ scenes, hasParsed, onCollapse, onImageClick }: Sc
                     onGenerateRef={scenes.handleGenerateSceneRef}
                     onConfirmRef={scenes.handleConfirmSceneRef}
                     onImageClick={onImageClick}
+                    episodeId={episodeId}
                 />
             )}
         </Sidebar>
