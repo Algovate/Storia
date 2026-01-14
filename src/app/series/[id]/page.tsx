@@ -4,8 +4,9 @@ import { useState, use } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
-    Button, useToast, ConfirmDialog
+    Button, useToast
 } from "@/components/ui";
+import { DeleteSeriesDialog } from "@/components/series/DeleteSeriesDialog";
 import { SeriesOverview } from "@/components/series/settings/SeriesOverview";
 import { SeriesStyleSettings } from "@/components/series/settings/SeriesStyleSettings";
 import { SeriesProductionRules } from "@/components/series/settings/SeriesProductionRules";
@@ -81,8 +82,15 @@ export default function SeriesPage({ params }: SeriesPageProps) {
         // Switch to first tab of new mode
         setActiveTab(NAV_GROUPS[mode][0] as SettingsTab);
     }
-    const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
-    const [isDeleting, setIsDeleting] = useState(false);
+    const [deleteDialogState, setDeleteDialogState] = useState<{
+        isOpen: boolean;
+        requiresForce: boolean;
+        isDeleting: boolean;
+    }>({
+        isOpen: false,
+        requiresForce: false,
+        isDeleting: false,
+    });
 
     const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
 
@@ -194,12 +202,22 @@ export default function SeriesPage({ params }: SeriesPageProps) {
         }
     }
 
-    async function handleDelete() {
-        setIsDeleting(true);
-        const success = await deleteSeries();
-        if (!success) {
-            setIsDeleting(false);
-            setIsDeleteDialogOpen(false);
+    async function handleDelete(force = false) {
+        setDeleteDialogState(prev => ({ ...prev, isDeleting: true }));
+
+        const result = await deleteSeries(force);
+
+        if (result.success) {
+            setDeleteDialogState(prev => ({ ...prev, isOpen: false, isDeleting: false }));
+            // Router push is handled in useSeriesData
+        } else {
+            setDeleteDialogState(prev => ({ ...prev, isDeleting: false }));
+
+            if (result.status === 400 && !force) {
+                setDeleteDialogState(prev => ({ ...prev, requiresForce: true }));
+            } else {
+                toast.error(result.message || "删除失败");
+            }
         }
     }
 
@@ -403,7 +421,11 @@ export default function SeriesPage({ params }: SeriesPageProps) {
 
                             {/* Danger Zone */}
                             {activeTab === "danger" && (
-                                <SeriesDangerZone onDelete={() => setIsDeleteDialogOpen(true)} />
+                                <SeriesDangerZone onDelete={() => setDeleteDialogState({
+                                    isOpen: true,
+                                    requiresForce: false,
+                                    isDeleting: false
+                                })} />
                             )}
                         </div>
                     </div>
@@ -427,16 +449,18 @@ export default function SeriesPage({ params }: SeriesPageProps) {
                 </div>
             </div>
 
-            <ConfirmDialog
-                open={isDeleteDialogOpen}
-                onClose={() => setIsDeleteDialogOpen(false)}
-                onConfirm={handleDelete}
-                title="确认删除系列？"
-                message="此操作将永久删除该系列及其所有角色和场景。已关联的剧集不会被删除，但会失去系列关联。此操作无法撤销。"
-                confirmText="确认删除"
-                cancelText="取消"
-                variant="destructive"
-                isLoading={isDeleting}
+            <DeleteSeriesDialog
+                isOpen={deleteDialogState.isOpen}
+                onOpenChange={(open) => {
+                    if (!open) {
+                        setDeleteDialogState(prev => ({ ...prev, isOpen: false }));
+                    }
+                }}
+                seriesName={series?.name || "此系列"}
+                onDelete={() => handleDelete(false)}
+                onForceDelete={() => handleDelete(true)}
+                isDeleting={deleteDialogState.isDeleting}
+                requiresForceDelete={deleteDialogState.requiresForce}
             />
         </div >
     );

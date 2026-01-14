@@ -212,20 +212,27 @@ export function useSeriesData({ seriesId }: UseSeriesDataOptions) {
         }
     }, [seriesId, formState, router]);
 
-    const deleteSeries = useCallback(async (): Promise<boolean> => {
+    const deleteSeries = useCallback(async (force: boolean = false): Promise<{ success: boolean; status?: number; message?: string }> => {
         try {
-            const res = await fetch(`/api/series/${seriesId}`, { method: "DELETE" });
+            const url = force ? `/api/series/${seriesId}?force=true` : `/api/series/${seriesId}`;
+            const res = await fetch(url, { method: "DELETE" });
+
             if (!res.ok) {
                 const data = await res.json();
-                throw new Error(data.message || "Failed to delete");
+                return {
+                    success: false,
+                    status: res.status,
+                    message: data.message || "Failed to delete"
+                };
             }
+
             toastRef.current.success("系列已删除");
             router.push("/");
-            return true;
+            return { success: true };
         } catch (error) {
             const msg = error instanceof Error ? error.message : "删除失败";
             toastRef.current.error(msg);
-            return false;
+            return { success: false, message: msg };
         }
     }, [seriesId, router]);
 
