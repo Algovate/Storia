@@ -5,14 +5,13 @@ import { useRouter } from "next/navigation";
 import { Button, useToast, ConfirmDialog } from "@/components/ui";
 import { EpisodeHeader } from "@/components/episode";
 import {
-    LayoutDashboard, Palette, FileAudio, Database, AlertTriangle, Loader2
+    LayoutDashboard, Palette, FileAudio, AlertTriangle, Loader2
 } from "lucide-react";
 import { useEpisodeSettings } from "@/hooks/useEpisodeSettings";
 import {
     GeneralTab,
     VisualTab,
     VideoAudioTab,
-    AssetsTab,
     DangerTab
 } from "@/components/episode/settings";
 
@@ -26,7 +25,6 @@ const NAV_ITEMS = [
     { id: "general", label: "基本设置", icon: LayoutDashboard, description: "剧集信息与系列关联" },
     { id: "visual", label: "视觉风格", icon: Palette, description: "画面与一致性设置" },
     { id: "video_audio", label: "视听体验", icon: FileAudio, description: "视频生成与配音旁白" },
-    { id: "assets", label: "系列资产", icon: Database, description: "同步与关联资产" },
     { id: "danger", label: "危险区域", icon: AlertTriangle, description: "重置与删除" },
 ];
 
@@ -65,10 +63,7 @@ export default function SettingsPage({ params }: SettingsPageProps) {
         );
     }
 
-    const navItems = NAV_ITEMS.filter((item) => {
-        if (item.id === "assets" && !episode?.seriesId) return false;
-        return true;
-    });
+    const navItems = NAV_ITEMS;
 
     return (
         <div className="h-screen w-full bg-background flex flex-col overflow-hidden">
@@ -161,13 +156,7 @@ export default function SettingsPage({ params }: SettingsPageProps) {
                                     />
                                 )}
 
-                                {activeTab === "assets" && episode && episode.seriesId && (
-                                    <AssetsTab
-                                        episode={episode}
-                                        seriesList={seriesList}
-                                        refreshEpisode={refreshEpisode}
-                                    />
-                                )}
+
 
                                 {activeTab === "danger" && (
                                     <DangerTab onReset={() => setIsResetDialogOpen(true)} />
