@@ -1,0 +1,94 @@
+import type { NextRequest } from "next/server";
+import prisma from "@/lib/db";
+import { z } from "zod";
+import { AsyncTaskType } from "@prisma/client";
+import {
+    getRouteParams,
+    handleApiError,
+    successResponse,
+    notFoundResponse,
+} from "@/lib/apiUtils";
+
+const generateLocationSchema = z.object({
+    regenerate: z.boolean().optional(),
+    description: z.string().optional(),
+    setting: z.string().optional(),
+    mood: z.string().optional(),
+    locationName: z.string().optional(),
+});
+
+// POST /api/episodes/[id]/locations/[locationId]/generate - Generate location image (async)
+export async function POST(
+    request: NextRequest,
+    { params }: { params: Promise<{ id: string; locationId: string }> }
+) {
+    try {
+        const { id: episodeId, locationId } = await getRouteParams(params);
+        const body = await request.json().catch(() => ({}));
+        const requestData = generateLocationSchema.parse(body);
+
+        const location = await prisma.episodeLocation.findFirst({
+            where: { id: locationId, episodeId },
+        });
+
+        if (!location) {
+            return notFoundResponse("EpisodeLocation");
+        }
+
+        // Fetch episode config
+        const episode = await prisma.episode.findUnique({
+            where: { id: episodeId },
+        });
+
+        if (!episode) {
+            return notFoundResponse("Episode");
+        }
+
+        // Use update data if provided
+        const description = requestData.description !== undefined ? requestData.description : location.description;
+        const setting = requestData.setting !== undefined ? requestData.setting : location.setting;
+        const mood = requestData.mood !== undefined ? requestData.mood : location.mood;
+        const locationName = requestData.locationName !== undefined ? requestData.locationName : location.name;
+
+        // If data updated, save to DB
+        if (requestData.description !== undefined || requestData.setting !== undefined || 
+            requestData.mood !== undefined || requestData.locationName !== undefined) {
+            await prisma.episodeLocation.update({
+                where: { id: locationId },
+                data: {
+                    name: locationName,
+                    description: description || undefined,
+                    setting: setting || undefined,
+                    mood: mood || undefined,
+                }
+            });
+        }
+
+        // Create async task
+        const task = await prisma.asyncTask.create({
+            data: {
+                episodeId,
+                type: AsyncTaskType.IMAGE_GENERATION,
+                status: "PENDING",
+                metadata: JSON.stringify({
+                    subType: "LOCATION_REF",
+                    locationId,
+                    locationName,
+                    description: description || "",
+                    setting: setting || "",
+                    mood: mood || "",
+                    imageGenModel: (episode as { imageGenModel?: string } | null)?.imageGenModel,
+                    aspectRatio: (episode as { aspectRatio?: string } | null)?.aspectRatio,
+                }),
+            },
+        });
+
+        return successResponse({
+            taskId: task.id,
+            message: "Location image generation started",
+        }, 202);
+
+    } catch (error) {
+        return handleApiError(error, "generate location image");
+    }
+}

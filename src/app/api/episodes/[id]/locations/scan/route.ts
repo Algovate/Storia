@@ -56,18 +56,111 @@ export async function POST(
             }
         }
 
-        // 2. Fetch existing locations to avoid duplicates
+        // 2. Fetch existing locations and series locations to avoid duplicates and enable matching
         const existingLocations = await prisma.episodeLocation.findMany({
             where: { episodeId },
         });
         const existingSettingNames = new Set(existingLocations.map(l => l.setting || l.name));
 
+
+
+        let seriesLocations: Array<{ id: string; name: string; setting?: string | null }> = [];
+        if (episode?.seriesId) {
+            seriesLocations = await prisma.seriesLocation.findMany({
+                where: { seriesId: episode.seriesId },
+                select: { id: true, name: true, setting: true }
+            });
+        }
+
+        // Helper function for fuzzy matching (similar to StoryService.findBestMatch)
+        const findBestLocationMatch = (setting: string, candidates: Array<{ id: string; name: string; setting?: string | null }>): { id: string; name: string } | null => {
+            if (!setting || !candidates.length) return null;
+
+            const normalize = (s: string) => s.toLowerCase().replace(/\s+/g, '');
+            const target = normalize(setting);
+
+            let bestMatch: { id: string; name: string } | null = null;
+            let minDistance = Infinity;
+            const maxDistance = Math.max(2, Math.floor(target.length / 3));
+
+            // Levenshtein distance helper
+            const levenshteinDistance = (a: string, b: string): number => {
+                const matrix: number[][] = [];
+                for (let i = 0; i <= b.length; i++) {
+                    matrix[i] = [i];
+                }
+                for (let j = 0; j <= a.length; j++) {
+                    matrix[0][j] = j;
+                }
+                for (let i = 1; i <= b.length; i++) {
+                    for (let j = 1; j <= a.length; j++) {
+                        if (b[i - 1] === a[j - 1]) {
+                            matrix[i][j] = matrix[i - 1][j - 1];
+                        } else {
+                            matrix[i][j] = Math.min(
+                                matrix[i - 1][j - 1] + 1,
+                                matrix[i][j - 1] + 1,
+                                matrix[i - 1][j] + 1
+                            );
+                        }
+                    }
+                }
+                return matrix[b.length][a.length];
+            };
+
+            for (const candidate of candidates) {
+                const candidateText = candidate.setting || candidate.name;
+                const normalizedCandidate = normalize(candidateText);
+
+                // Check substring inclusion first
+                if (normalizedCandidate.includes(target) || target.includes(normalizedCandidate)) {
+                    if (Math.abs(normalizedCandidate.length - target.length) <= 3) {
+                        return { id: candidate.id, name: candidate.name };
+                    }
+                }
+
+                const dist = levenshteinDistance(target, normalizedCandidate);
+                if (dist < minDistance && dist <= maxDistance) {
+                    minDistance = dist;
+                    bestMatch = { id: candidate.id, name: candidate.name };
+                }
+            }
+
+            return bestMatch;
+        };
+
         let createdCount = 0;
         let updatedSceneCount = 0;
+        let matchedSeriesCount = 0;
 
-        // 3. Create missing locations
+        // 3. Create missing locations with series matching
         for (const setting of uniqueSettings) {
+            // Check exact match first
             if (existingSettingNames.has(setting)) continue;
+
+            // Try to match with existing episode locations (fuzzy)
+            const existingMatch = findBestLocationMatch(
+                setting,
+                existingLocations.map(loc => ({ id: loc.id, name: loc.name, setting: loc.setting }))
+            );
+            if (existingMatch) {
+                // Link scenes to existing location
+                const sceneIds = settingToScenes.get(setting) || [];
+                if (sceneIds.length > 0) {
+                    await prisma.scene.updateMany({
+                        where: { id: { in: sceneIds } },
+                        data: { episodeLocationId: existingMatch.id }
+                    });
+                    updatedSceneCount += sceneIds.length;
+                }
+                continue;
+            }
+
+            // Try to match with series locations
+            const seriesMatch = findBestLocationMatch(
+                setting,
+                seriesLocations
+            );
 
             // Check if there is a SeriesLocation match (optional, but good for consistency)
             // For simplicity in this backfill script, we might skip complex fuzzy matching 
@@ -78,14 +171,17 @@ export async function POST(
             const newLoc = await prisma.episodeLocation.create({
                 data: {
                     episodeId,
-                    name: setting,
+                    name: seriesMatch ? seriesMatch.name : setting,
                     setting: setting,
-                    description: `Extracted from scene setting: ${setting}`,
-                    // We leave seriesLocationId null for now in this simple scan
+                    description: seriesMatch
+                        ? `Extracted from scene setting: ${setting} (matched to series location: ${seriesMatch.name})`
+                        : `Extracted from scene setting: ${setting}`,
+                    seriesLocationId: seriesMatch ? seriesMatch.id : null,
                 }
             });
 
             createdCount++;
+            if (seriesMatch) matchedSeriesCount++;
 
             // 4. Update linked scenes
             const sceneIds = settingToScenes.get(setting) || [];
@@ -102,6 +198,7 @@ export async function POST(
             message: "Location scan completed",
             createdLocations: createdCount,
             updatedScenes: updatedSceneCount,
+            matchedSeriesLocations: matchedSeriesCount,
             totalUniqueSettings: uniqueSettings.size
         });
 

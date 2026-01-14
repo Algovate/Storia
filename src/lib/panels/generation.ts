@@ -445,13 +445,19 @@ export async function processSinglePanel(
         }
     }
 
-    // Get scene reference
-    // Priority: 1. Specific Scene Reference (if confirmed) 2. Linked Episode Location Image
+    // Get scene reference image
+    // Priority and responsibility:
+    // 1. SceneReferenceImage (if confirmed): Scene-specific composition guide (for scene-specific visual composition)
+    // 2. EpisodeLocation.imageUrl: Location consistency reference (preferred for location/environment consistency)
+    //
+    // Architecture:
+    // - EpisodeLocation: Shared location resources across multiple scenes (primary for location consistency)
+    // - SceneReferenceImage: Scene-specific visual composition guide (only when scene needs unique composition)
     let sceneReferenceImageData: string | undefined;
 
     if (panel.scene?.referenceImage?.imageUrl && panel.scene.referenceImage.isConfirmed) {
         sceneReferenceImageData = await loadImageAsBase64(panel.scene.referenceImage.imageUrl);
-        console.log(`[panels/generate] Using specific scene reference image for panel ${panel.id}`);
+        console.log(`[panels/generate] Using specific scene reference image for panel ${panel.id} (scene-specific composition)`);
     } else if (panel.scene?.episodeLocation?.imageUrl) {
         sceneReferenceImageData = await loadImageAsBase64(panel.scene.episodeLocation.imageUrl);
         console.log(`[panels/generate] Using linked location image for panel ${panel.id} (Location: ${panel.scene.episodeLocation.name})`);

@@ -200,6 +200,69 @@ export async function editReferenceImage(
     return res;
 }
 
+export async function generateLocationImage(
+    locationName: string,
+    description?: string,
+    setting?: string,
+    mood?: string,
+    styleContext?: StyleContext,
+    imageGenModel?: string,
+    aspectRatio?: string,
+    episodeId?: string
+): Promise<ImageGenerationResult> {
+    const style = styleContext ? await composeStylePrompt(styleContext) : null;
+    const safeName = (await sanitizeGenerationText(locationName)) || locationName;
+    const safeDescription = (await sanitizeGenerationText(description)) || description;
+    const safeSetting = (await sanitizeGenerationText(setting)) || setting;
+    const safeMood = (await sanitizeGenerationText(mood)) || mood;
+    
+    let prompt = `Create a background/environment illustration for a location.
+
+Location name: ${safeName}`;
+
+    if (safeDescription) prompt += `\nDescription: ${safeDescription}`;
+    if (safeSetting) prompt += `\nLocation type/Setting: ${safeSetting}`;
+    if (safeMood) prompt += `\nMood/Atmosphere: ${safeMood}`;
+
+    if (style) {
+        prompt += `\n\nStyle: ${style.positive}.
+Avoid: ${style.negative}.`;
+    }
+    
+    prompt += `
+  
+Requirements:
+- NO characters or people in the image
+- Focus on environment, architecture, and atmosphere
+- Establish the visual tone and lighting for this location
+- Professional quality background art suitable for story panels
+- This location may be reused across multiple scenes, so create a versatile and consistent visual reference
+
+NEGATIVE PROMPT / RESTRICTIONS:
+- NO text, NO subtitles, NO captions
+- NO signs, NO labels
+- NO watermarks, NO signature
+- The image must be completely text-free`;
+
+    const targetAspectRatio = aspectRatio || IMAGE_GENERATION_CONFIG.aspectRatio;
+    const targetModel = getTargetModel(imageGenModel);
+    const startTime = Date.now();
+
+    const result = await unifiedAI.models.generateImage({
+        prompt,
+        usageContext: "location_reference",
+        modelOverride: targetModel,
+        aspectRatio: targetAspectRatio
+    });
+
+    const res = {
+        imageData: result.imageData,
+        mimeType: result.mimeType,
+        prompt,
+    };
+    await logImageAudit(episodeId, "generate_location_ref", prompt, "Image generated", { model: targetModel, durationMs: Date.now() - startTime });
+    return res;
+}
 
 export async function generateSceneImage(
     description: string,

@@ -18,6 +18,7 @@ import { Textarea } from "@/components/ui/Textarea";
 import { useToast } from "@/components/ui";
 import { ImageUploadInput } from "@/components/common/ImageUploadInput";
 import { LocationCard } from "./LocationCard";
+import { useAsyncTaskWaiter } from "@/hooks/useAsyncTaskWaiter";
 
 interface LocationLibraryProps {
     locations: EpisodeLocation[];
@@ -48,6 +49,15 @@ export function LocationLibrary({
     const [selectedFile, setSelectedFile] = useState<File | null>(null);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [expandedId, setExpandedId] = useState<string | null>(null);
+    const [generatingLocationIds, setGeneratingLocationIds] = useState<Set<string>>(new Set());
+
+    // Hook to wait for async task completion
+    const { waitForTask } = useAsyncTaskWaiter({
+        episodeId: episodeId || "",
+        resolveResult: (payload) => payload.resultUrl,
+        timeoutMs: 180000, // 3 minutes
+        enabled: !!episodeId,
+    });
 
     const handleAddSubmit = async () => {
         if (!newName.trim()) return;
@@ -71,8 +81,67 @@ export function LocationLibrary({
     };
 
     const handleGenerateImage = async (locationId: string) => {
-        toast.info("地点图片生成功能即将推出");
-        // 占位，待后端 API 实现
+        if (!episodeId) {
+            toast.error("无法生成图片：缺少剧集ID");
+            return;
+        }
+
+        const location = locations.find(loc => loc.id === locationId);
+        if (!location) {
+            toast.error("地点不存在");
+            return;
+        }
+
+        // Mark as generating
+        setGeneratingLocationIds(prev => new Set(prev).add(locationId));
+
+        try {
+            // Call the generate API
+            const res = await fetch(`/api/episodes/${episodeId}/locations/${locationId}/generate`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    locationName: location.name,
+                    description: location.description,
+                    setting: location.setting,
+                    mood: location.mood,
+                }),
+            });
+
+            if (!res.ok) {
+                const data = await res.json();
+                throw new Error(data.error || "生成任务创建失败");
+            }
+
+            const data = await res.json();
+            const taskId = data.taskId;
+
+            toast.success("地点图片生成任务已启动");
+
+            // Wait for task completion via WebSocket
+            try {
+                await waitForTask(taskId);
+                toast.success(`地点「${location.name}」的图片已生成`);
+                
+                // Refresh locations to show new image
+                if (onRefresh) {
+                    await onRefresh();
+                }
+            } catch (error) {
+                const errorMessage = error instanceof Error ? error.message : "生成失败";
+                toast.error(errorMessage);
+            }
+        } catch (error) {
+            const errorMessage = error instanceof Error ? error.message : "启动生成任务失败";
+            toast.error(errorMessage);
+        } finally {
+            // Remove from generating set
+            setGeneratingLocationIds(prev => {
+                const next = new Set(prev);
+                next.delete(locationId);
+                return next;
+            });
+        }
     };
 
     const handleConfirm = async (locationId: string) => {
@@ -91,7 +160,7 @@ export function LocationLibrary({
         <div className="flex flex-col h-full space-y-4">
             {/* Header / Explanation */}
             <div className="flex justify-between items-start bg-muted/20 p-3 rounded-lg border">
-                <div className="space-y-1">
+                <div className="space-y-1 flex-1">
                     <h3 className="text-sm font-medium flex items-center gap-2">
                         <MapPin className="w-4 h-4 text-primary" />
                         本集使用的地点 ({locations.length})
@@ -99,12 +168,22 @@ export function LocationLibrary({
                     <p className="text-xs text-muted-foreground">
                         这些是已分配给本集的地点实例。通常从系列库引入，也可以创建本集专用的临时地点。
                     </p>
+                    {locations.length > 0 && (
+                        <div className="flex items-center gap-3 mt-2 text-[10px] text-muted-foreground">
+                            <span>
+                                已确认: {confirmedCount}/{locations.length}
+                            </span>
+                            {allConfirmed && (
+                                <span className="text-green-600 dark:text-green-400">✓ 全部确认</span>
+                            )}
+                        </div>
+                    )}
                 </div>
                 <Button
                     variant="ghost"
                     size="sm"
                     onClick={() => setIsAddDialogOpen(true)}
-                    className="text-xs h-7"
+                    className="text-xs h-7 shrink-0"
                 >
                     <Plus className="w-3.5 h-3.5 mr-1" />
                     创建临时地点
@@ -139,6 +218,7 @@ export function LocationLibrary({
                             <LocationCard
                                 location={location}
                                 isExpanded={expandedId === location.id}
+                                isGenerating={generatingLocationIds.has(location.id)}
                                 onToggleExpand={() => setExpandedId(expandedId === location.id ? null : location.id)}
                                 onGenerate={() => handleGenerateImage(location.id)}
                                 onConfirm={() => handleConfirm(location.id)}

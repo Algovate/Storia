@@ -289,35 +289,42 @@ export class StoryService {
                 },
             });
 
-            // Note: We no longer need to clone SceneReferenceImage if we cloned the data into EpisodeLocation.
-            // However, older logic used SceneReferenceImage. If the frontend still relies on SceneReferenceImage for SCENES (not locations), keep it?
-            // The new architecture uses EpisodeLocation as the source of truth for the "Location" image.
-            // But the Scene might have a "Reference Image" that is specific to *that scene's composition*.
-            // Let's keep the explicit "Scene Reference Image" logic for now if it serves a "Composition Guide" purpose,
-            // but for "Setting/Background" it should rely on EpisodeLocation.
-            // ... Actually, the prompt: "Lazy Clone: Copy Series Location image if available" was for the SCENE.
-            // If we have EpisodeLocation, that now holds the image.
-            // Let's keep the explicit SceneReferenceImage creation ONLY if meaningful, but maybe we don't need it if EpisodeLocation covers it.
-            // For safety in transition, I will NOT remove the SceneReferenceImage code yet, but verify if it conflicts.
-            // Wait, I am replacing the block including the "Lazy Clone".
-            // Since I populated `imageUrl` in `EpisodeLocation`, the `Scene` can look it up via `episodeLocation`.
-            // But the UI might expect `scene.referenceImage`.
-            // Let's RE-ADD the SceneReferenceImage creation logic for backward compatibility/specific scene overrides,
-            // OR decide that Scene now purely relies on EpisodeLocation.
-            // Given the task "Promote Characters and Scenes to Series Level", we want unified resources.
-            // If I create EpisodeLocation with the image, I don't strictly *need* a separate SceneReferenceImage unless the scene overrides it.
-            // For safety, I'll allow the SceneReferenceImage to exist as a "Snapshot" of the location for this scene.
-
-            if (seriesLocation && (seriesLocation.imageUrl || seriesLocation.imageData)) {
-                await tx.sceneReferenceImage.create({
-                    data: {
-                        sceneId: scene.id,
-                        imageUrl: seriesLocation.imageUrl || "",
-                        thumbnailUrl: seriesLocation.thumbnailUrl,
-                        imageData: seriesLocation.imageData,
-                        isConfirmed: true,
-                    }
+            // SceneReferenceImage vs EpisodeLocation:
+            // - EpisodeLocation: Stores location resources that can be shared across multiple scenes (primary source for location consistency)
+            // - SceneReferenceImage: Only for scene-specific composition references (scene-specific visual guide), not for location consistency
+            // 
+            // Priority in panel generation (see panels/generation.ts:448-458):
+            // 1. SceneReferenceImage (if confirmed) - for scene-specific composition
+            // 2. EpisodeLocation.imageUrl - for location consistency (preferred for location references)
+            //
+            // We only create SceneReferenceImage if:
+            // - The series location has an image AND
+            // - We want to create a scene-specific snapshot (for backward compatibility or special composition needs)
+            // Otherwise, the EpisodeLocation image (already created above) will be used as the location reference.
+            //
+            // Note: For new scenes, we prioritize EpisodeLocation. SceneReferenceImage is kept for backward compatibility
+            // and for cases where a scene needs a specific composition guide that differs from the shared location image.
+            if (seriesLocation && (seriesLocation.imageUrl || seriesLocation.imageData) && episodeLocationId) {
+                // Only create SceneReferenceImage if EpisodeLocation doesn't already have the image
+                // This avoids redundancy while maintaining backward compatibility
+                const episodeLocation = await tx.episodeLocation.findUnique({
+                    where: { id: episodeLocationId },
+                    select: { imageUrl: true }
                 });
+                
+                // If EpisodeLocation doesn't have an image yet, create SceneReferenceImage as a snapshot
+                // This ensures backward compatibility for UI that expects scene.referenceImage
+                if (!episodeLocation?.imageUrl) {
+                    await tx.sceneReferenceImage.create({
+                        data: {
+                            sceneId: scene.id,
+                            imageUrl: seriesLocation.imageUrl || "",
+                            thumbnailUrl: seriesLocation.thumbnailUrl,
+                            imageData: seriesLocation.imageData,
+                            isConfirmed: true,
+                        }
+                    });
+                }
             }
 
             for (const panelData of sceneData.panels) {

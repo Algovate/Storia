@@ -16,7 +16,8 @@ export type ImageUsageContext =
     | "character_reference"
     | "scene_reference"
     | "panel"
-    | "end_frame";
+    | "end_frame"
+    | "location_reference";
 
 export interface ImageGenerationInput {
     prompt: string;

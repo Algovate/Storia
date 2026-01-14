@@ -1,17 +1,18 @@
 
 import prisma from "@/lib/db";
-import { AsyncTask } from "@prisma/client";
+import type { AsyncTask } from "@prisma/client";
 import { claimAsyncTask } from "@/lib/taskHandlers/taskClaim";
 import { processEndFrameTask } from "./image/endFrame";
 import { processCharacterRefTask } from "./image/characterRef";
 import { processItemRefTask } from "./image/itemRef";
 import { processSceneGenerationTask } from "./image/sceneRef";
+import { processLocationRefTask } from "./image/locationRef";
 
 /**
  * Handle execution of queued image generation tasks
  */
 interface ImageTaskMetadata {
-    subType?: 'END_FRAME' | 'CHARACTER_REF' | 'ITEM_REF' | 'SCENE_GENERATION';
+    subType?: 'END_FRAME' | 'CHARACTER_REF' | 'ITEM_REF' | 'SCENE_GENERATION' | 'LOCATION_REF';
     [key: string]: unknown;
 }
 
@@ -33,11 +34,11 @@ export async function handleQueuedImageTask(task: AsyncTask) {
     try {
         // Parse metadata to get params
         const metadata = (task.metadata ? JSON.parse(task.metadata as string) : {}) as ImageTaskMetadata;
-        const { subType } = metadata;
+        const { subType } = metadata as ImageTaskMetadata;
 
         console.time(`image-task-${task.id}`);
 
-        let result;
+        let result: { taskId: string; status: string; error?: string; updated?: boolean; resultUrl?: string } | null = null;
 
         // Dispatch based on subType
         if (subType === "END_FRAME") {
@@ -46,6 +47,8 @@ export async function handleQueuedImageTask(task: AsyncTask) {
             result = await processCharacterRefTask(task, metadata);
         } else if (subType === "ITEM_REF") {
             result = await processItemRefTask(task, metadata);
+        } else if (subType === "LOCATION_REF") {
+            result = await processLocationRefTask(task, metadata);
         } else {
             // Default: Scene Generation
             result = await processSceneGenerationTask(task, metadata);
