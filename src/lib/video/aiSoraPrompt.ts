@@ -159,104 +159,137 @@ function calculateTimeSegments(duration: number | undefined): string[] {
  * - ${enrichment.visualDetails} - extract from enrichmentContext object
  */
 function resolveTemplate(template: string, input: SoraPromptInput): string {
-    // First pass: resolve nested defaults that reference other fields
-    let resolved = template.replace(/\$\{([^}]+)\}/g, (_match, expr) => {
-        const parts = expr.split('|');
-        const fieldPath = parts[0].trim();
-        let defaultValue = parts[1]?.trim() || "";
+    let result = "";
+    let i = 0;
 
-        // Resolve nested ${field} references in default value
-        if (defaultValue.includes('${')) {
-            defaultValue = defaultValue.replace(/\$\{([^}]+)\}/g, (_m: string, nestedExpr: string) => {
-                const nestedPath = nestedExpr.trim();
-                let nestedValue: unknown;
-                if (nestedPath.includes('.')) {
-                    nestedValue = getNestedValue(input as unknown as Record<string, unknown>, nestedPath);
-                } else {
-                    nestedValue = (input as unknown as Record<string, unknown>)[nestedPath];
+    while (i < template.length) {
+        if (template[i] === '$' && template[i + 1] === '{') {
+            // Found start of placeholder
+            const start = i;
+            i += 2;
+            let braceDepth = 1;
+            const contentStart = i;
+
+            while (i < template.length && braceDepth > 0) {
+                if (template[i] === '{') braceDepth++;
+                else if (template[i] === '}') braceDepth--;
+                i++;
+            }
+
+            if (braceDepth === 0) {
+                // Found balanced closing brace
+                const content = template.substring(contentStart, i - 1);
+
+                // Parse field|default
+                // We need to respect nested pipes, so we only split on the first pipe at depth 0 relative to content
+                let separatorIndex = -1;
+                let innerDepth = 0;
+                for (let j = 0; j < content.length; j++) {
+                    if (content[j] === '{') innerDepth++;
+                    else if (content[j] === '}') innerDepth--;
+                    else if (content[j] === '|' && innerDepth === 0) {
+                        separatorIndex = j;
+                        break;
+                    }
                 }
-                return fmt(nestedValue as string | null | undefined, "");
-            });
-        }
 
-        // Handle nested paths (e.g., styleConfig.colorContext)
-        let value: unknown;
-        if (fieldPath.includes('.')) {
-            value = getNestedValue(input as unknown as Record<string, unknown>, fieldPath);
+                const fieldPath = separatorIndex !== -1 ? content.substring(0, separatorIndex).trim() : content.trim();
+                let defaultValue = separatorIndex !== -1 ? content.substring(separatorIndex + 1).trim() : "";
+
+                // Recursively resolve defaults if they contain placeholders
+                if (defaultValue.includes('${')) {
+                    defaultValue = resolveTemplate(defaultValue, input);
+                }
+
+                // Get value
+                let value: unknown;
+
+                // Handle special fields
+                if (fieldPath.startsWith('enrichment.')) {
+                    const enrichmentField = fieldPath.replace('enrichment.', '');
+                    const enrichmentFields = extractEnrichmentFields(input.enrichmentContext as Record<string, unknown> | null);
+                    value = enrichmentFields[enrichmentField as keyof typeof enrichmentFields];
+                } else if (fieldPath === 'enrichmentContext' && value) {
+                    const enrichmentFields = extractEnrichmentFields(value as Record<string, unknown>);
+                    // ... logic reused ...
+                    const parts: string[] = [];
+                    if (enrichmentFields.visualDetails) parts.push(enrichmentFields.visualDetails);
+                    if (enrichmentFields.atmosphere) parts.push(enrichmentFields.atmosphere);
+                    if (enrichmentFields.lighting) parts.push(enrichmentFields.lighting);
+                    if (enrichmentFields.mood) parts.push(enrichmentFields.mood);
+                    if (enrichmentFields.texture) parts.push(enrichmentFields.texture);
+                    value = parts.length > 0 ? parts.join(', ') : null;
+                } else if (fieldPath === 'timeSegments') {
+                    const segments = calculateTimeSegments(input.duration);
+                    value = segments.join(', ');
+                } else if (fieldPath === 'enrichmentContext') {
+                    // Fix: Previous logic for enrichmentContext check was flawed (checked value before assignment)
+                    // Re-implement correctly
+                    if (input.enrichmentContext) {
+                        const enrichmentFields = extractEnrichmentFields(input.enrichmentContext);
+                        const parts: string[] = [];
+                        if (enrichmentFields.visualDetails) parts.push(enrichmentFields.visualDetails);
+                        if (enrichmentFields.atmosphere) parts.push(enrichmentFields.atmosphere);
+                        if (enrichmentFields.lighting) parts.push(enrichmentFields.lighting);
+                        if (enrichmentFields.mood) parts.push(enrichmentFields.mood);
+                        if (enrichmentFields.texture) parts.push(enrichmentFields.texture);
+                        value = parts.length > 0 ? parts.join(', ') : null;
+                    } else {
+                        value = null;
+                    }
+                } else if (fieldPath.includes('.')) {
+                    value = getNestedValue(input as unknown as Record<string, unknown>, fieldPath);
+                } else {
+                    value = (input as unknown as Record<string, unknown>)[fieldPath];
+                }
+
+                // convert to string safely
+                const strValue = fmt(value, "");
+                const hasValue = strValue.length > 0;
+
+                // HEURISTIC: Wrapper Pattern
+                // If default value contains the resolved value of the field (or the field placeholder), 
+                // we treat it as a "Wrapper" pattern: Use default ONLY if value exists.
+                // Since we recursively resolved default value, it might already contain the value string or "null".
+
+                // Actually, the placeholder logic in default value was: "Time: ${timeOfDay}"
+                // If we resolved default value above, it became "Time: ". (if timeOfDay missing).
+                // Or "Time: Noon" (if present).
+
+                // New Logic:
+                // Check if the ORIGINAL default string (before recursive resolve) referenced the field
+                const originalDefault = separatorIndex !== -1 ? content.substring(separatorIndex + 1).trim() : "";
+                const isWrapperPattern = originalDefault.includes(`\${${fieldPath}}`);
+
+                if (isWrapperPattern) {
+                    // Pattern: ${field|Prefix ${field} Suffix}
+                    // If field has value -> Use Resolved Default (which contains the value)
+                    // If field missing -> Return "" (Ignore default)
+                    result += hasValue ? defaultValue : "";
+                } else {
+                    // Pattern: ${field|Fallback}
+                    // If field has value -> Use Value
+                    // If field missing -> Use Default
+                    result += hasValue ? strValue : defaultValue;
+                }
+            } else {
+                // Unclosed brace, treat as literal
+                result += template.substring(start, i);
+            }
         } else {
-            value = (input as unknown as Record<string, unknown>)[fieldPath];
+            result += template[i];
+            i++;
         }
+    }
 
-        // Handle special cases for enrichmentContext fields
-        if (fieldPath.startsWith('enrichment.')) {
-            const enrichmentField = fieldPath.replace('enrichment.', '');
-            const enrichmentFields = extractEnrichmentFields(input.enrichmentContext as Record<string, unknown> | null);
-            value = enrichmentFields[enrichmentField as keyof typeof enrichmentFields];
-        } else if (fieldPath === 'enrichmentContext' && value) {
-            // If used directly, extract all fields as a combined string
-            const enrichmentFields = extractEnrichmentFields(value as Record<string, unknown>);
-            const parts: string[] = [];
-            if (enrichmentFields.visualDetails) parts.push(enrichmentFields.visualDetails);
-            if (enrichmentFields.atmosphere) parts.push(enrichmentFields.atmosphere);
-            if (enrichmentFields.lighting) parts.push(enrichmentFields.lighting);
-            if (enrichmentFields.mood) parts.push(enrichmentFields.mood);
-            if (enrichmentFields.texture) parts.push(enrichmentFields.texture);
-            value = parts.length > 0 ? parts.join(', ') : null;
-        }
-
-        // Handle time segments based on duration
-        if (fieldPath === 'timeSegments') {
-            const segments = calculateTimeSegments(input.duration);
-            value = segments.join(', ');
-        }
-
-        // Special handling for timeOfDay with prefix
-        if (fieldPath === 'timeOfDay' && value && defaultValue.includes('Time:')) {
-            // Replace the placeholder in the default value
-            // Use string concatenation to avoid template literal lint warning
-            const placeholder = '$' + '{timeOfDay}';
-            return defaultValue.replace(placeholder, String(value));
-        }
-
-        // Format the value
-        return fmt(value as string | null | undefined, defaultValue);
-    });
-
-    // Second pass: clean up any remaining unresolved placeholders in defaults
-    resolved = resolved.replace(/\$\{([^}]+)\}/g, (_match, expr) => {
-        const parts = expr.split('|');
-        const fieldPath = parts[0].trim();
-        const defaultValue = parts[1]?.trim() || "";
-
-        let value: unknown;
-
-        // Handle enrichment fields
-        if (fieldPath.startsWith('enrichment.')) {
-            const enrichmentField = fieldPath.replace('enrichment.', '');
-            const enrichmentFields = extractEnrichmentFields(input.enrichmentContext as Record<string, unknown> | null);
-            value = enrichmentFields[enrichmentField as keyof typeof enrichmentFields];
-        } else if (fieldPath === 'timeSegments') {
-            const segments = calculateTimeSegments(input.duration);
-            value = segments.join(', ');
-        } else if (fieldPath.includes('.')) {
-            value = getNestedValue(input as unknown as Record<string, unknown>, fieldPath);
-        } else {
-            value = (input as unknown as Record<string, unknown>)[fieldPath];
-        }
-
-        return fmt(value as string | null | undefined, defaultValue);
-    });
-
-    // Third pass: clean up empty lines and lines with only labels
-    // Remove lines that are empty or only contain labels without values (e.g., "Character: " or "Time: ")
-    const lines = resolved.split('\n');
+    // Post-processing: cleanup empty lines
+    const lines = result.split('\n');
     const cleanedLines = lines.filter(line => {
         const trimmed = line.trim();
-        // Skip empty lines
         if (!trimmed) return false;
-        // Skip lines that are just labels without values (e.g., "Character: ", "Time: ", "Camera Style: ")
-        // This pattern matches lines ending with ": " or ": " followed by nothing meaningful
         if (/^[A-Za-z\s]+:\s*$/.test(trimmed)) return false;
+        // Also filter lines that became just punctuation due to empty insertions (e.g. ", " or "()")
+        if (/^[,.\s]+$/.test(trimmed)) return false;
         return true;
     });
 

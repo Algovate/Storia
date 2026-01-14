@@ -2,12 +2,12 @@
 # Sora 2 视频生成模板配置
 # ==============================================================================
 # 定义不同风格（Style）的 Sora 2 视频生成提示词模板
-# 
+#
 # 模板语法说明：
 # - ${field} 或 ${field|default} 表示字段占位符
 # - 支持嵌套字段：${styleConfig.colorContext|default}
 # - 条件表达式：${timeOfDay ? `Time: ${timeOfDay}. ` : ""}
-# 
+#
 # 可用字段：
 # - action: 场景/动作描述（必需）
 # - cameraMotion: 镜头运动类型
@@ -41,6 +41,8 @@ templates:
     STYLE: PRODUCT_MACRO
     Subject: ${action}
     ${characterContext|Character: ${characterContext}}
+    ${settingContext|Environment: ${settingContext}}
+    ${emotion|Emotion: ${emotion}}
     Camera: ${cameraType|Close-up}, ${focalLength|100mm macro lens}, ${depthOfField|shallow depth of field}, ${cameraMotion|slow parallax movement}
     ${styleConfig.cameraContext|Camera Style: ${styleConfig.cameraContext}}
     Lighting: ${enrichment.lighting|${styleConfig.lightingContext|Studio lighting, softbox, rim light}}
@@ -50,6 +52,7 @@ templates:
     ${enrichment.texture|Texture: ${enrichment.texture}}
     ${aspectRatio|Aspect Ratio: ${aspectRatio}}
     Action: [0s-${duration|5}s] ${action}
+    ${negativePrompt|Quality & Constraints: ${negativePrompt}}
 
   ABSTRACT_DYNAMIC: |
     STYLE: ABSTRACT_DYNAMIC
@@ -61,12 +64,14 @@ templates:
     ${rhythmTag|Rhythm: ${rhythmTag}}
     Color: ${enrichment.visualDetails|${styleConfig.colorContext|High saturation}}${enrichment.mood|, ${enrichment.mood}}
     Atmosphere: ${enrichment.atmosphere|Psychedelic, monochrome, duotone}
-    Camera: ${cameraMotion|Disorienting, fast-paced, non-traditional angles}
+    ${timeOfDay|Time: ${timeOfDay}. }
+    Camera: ${cameraType|Dynamic angles}, ${cameraMotion|Disorienting, fast-paced, non-traditional angles}, ${focalLength|Wide angle}, ${depthOfField|variable depth}
     ${styleConfig.cameraContext|Camera Style: ${styleConfig.cameraContext}}
     ${aspectRatio|Aspect Ratio: ${aspectRatio}}
     Sequence:
     - [0s-2s]: ${action} (Fast cut, ${rhythmTag|intense})
     - [2s-${duration|5}s]: Evolving variations, ${enrichment.visualDetails|dynamic transformations}
+    ${negativePrompt|Quality & Constraints: ${negativePrompt}}
 
   NARRATIVE_CINEMA: |
     STYLE: NARRATIVE_CINEMA
@@ -85,6 +90,7 @@ templates:
     Action Timeline:
     - [0s-2s]: ${action} (Start, ${emotion|${emotion}})
     - [2s-${duration|5}s]: Continuation and reaction${enrichment.visualDetails|, ${enrichment.visualDetails}}
+    ${negativePrompt|Quality & Constraints: ${negativePrompt}}
 
   VINTAGE_REALISM: |
     STYLE: VINTAGE_REALISM
@@ -96,11 +102,11 @@ templates:
     ${emotion|Mood: ${emotion}}
     ${rhythmTag|Rhythm: ${rhythmTag}}
     Lighting: ${enrichment.lighting|${styleConfig.lightingContext|Natural, unscripted}}${enrichment.atmosphere|, ${enrichment.atmosphere}}
-    Camera: ${cameraMotion|Handheld, raw, imperfect framing}
+    Camera: ${cameraType|Handheld shot}, ${cameraMotion|Handheld, raw, imperfect framing}, ${focalLength|Standard lens}, ${depthOfField|variable depth}
     ${styleConfig.cameraContext|Camera Style: ${styleConfig.cameraContext}}
-    ${focalLength|Lens: ${focalLength}}
     ${aspectRatio|Aspect Ratio: ${aspectRatio}}
     Action: ${action} (Candid, unscripted feel)
+    ${negativePrompt|Quality & Constraints: ${negativePrompt}}
 
   WORLD_ENVIRONMENT: |
     STYLE: WORLD_ENVIRONMENT
@@ -116,3 +122,4 @@ templates:
     ${emotion|Mood: ${emotion}}
     ${rhythmTag|Pacing: ${rhythmTag}}
     Action: ${action}
+    ${negativePrompt|Quality & Constraints: ${negativePrompt}}

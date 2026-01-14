@@ -198,8 +198,8 @@ export function DryRunDialog({
                                         {(() => {
                                             // Collect reference images from referenceImages array (primary source)
                                             // Note: inputs object may also contain the same images, so we only use referenceImages to avoid duplicates
-                                            const allRefImages: Array<{ data: string; label: string; type: 'char' | 'scene' | 'prop' | 'other' }> = [];
-                                            
+                                            const allRefImages: Array<{ data: string; label: string; type: 'start' | 'char' | 'scene' | 'prop' | 'other' }> = [];
+
                                             // Use referenceImages array as the primary source
                                             if (data.referenceImages && data.referenceImages.length > 0) {
                                                 data.referenceImages.forEach((img) => {
@@ -214,17 +214,47 @@ export function DryRunDialog({
                                                     }
                                                     allRefImages.push({ data: img.data, label, type });
                                                 });
-                                            } else if (data.inputs) {
-                                                // Fallback: if referenceImages is not available, extract from inputs
+                                            }
+
+                                            // Explicitly check for Start Frame in inputs
+                                            if (data.inputs) {
+                                                const startImage = (data.inputs.imageUrl || data.inputs.startImage) as string;
+                                                const endImage = (data.inputs.endImageUrl || data.inputs.endImage) as string;
+
+                                                if (startImage && typeof startImage === 'string' && !allRefImages.some(img => img.data === startImage)) {
+                                                    allRefImages.unshift({
+                                                        data: startImage,
+                                                        label: '起始帧 (Start Frame)',
+                                                        type: 'start' as any // Temporary cast until we update type definition
+                                                    });
+                                                }
+                                                // Also check for End Frame
+                                                if (endImage && typeof endImage === 'string' && !allRefImages.some(img => img.data === endImage)) {
+                                                    allRefImages.push({
+                                                        data: endImage,
+                                                        label: '结束帧 (End Frame)',
+                                                        type: 'other'
+                                                    });
+                                                }
+                                            }
+
+                                            // Fallback: if referenceImages is not available, extract from inputs
+                                            if (data.inputs && allRefImages.length === 0) {
                                                 // Use a Set to track seen images to avoid duplicates
                                                 const seenImages = new Set<string>();
+                                                // Pre-populate with what we just added
+                                                allRefImages.forEach(img => seenImages.add(img.data));
+
                                                 Object.entries(data.inputs).forEach(([key, value]) => {
-                                                    if (typeof value === 'string' && 
+                                                    if (typeof value === 'string' &&
                                                         (value.startsWith('/') || value.startsWith('http') || value.startsWith('blob:') || value.startsWith('data:image'))) {
+                                                        // Skip known keys we handled above
+                                                        if (key === 'imageUrl' || key === 'startImage' || key === 'endImageUrl' || key === 'endImage') return;
+
                                                         // Skip if we've already seen this image URL
                                                         if (seenImages.has(value)) return;
                                                         seenImages.add(value);
-                                                        
+
                                                         let type: 'char' | 'scene' | 'prop' | 'other' = 'other';
                                                         if (key.startsWith('ref_char') || key.includes('char')) {
                                                             type = 'char';
@@ -248,6 +278,7 @@ export function DryRunDialog({
                                             }
 
                                             // Group by type
+                                            const startImages = allRefImages.filter(img => img.type === 'start');
                                             const charImages = allRefImages.filter(img => img.type === 'char');
                                             const sceneImages = allRefImages.filter(img => img.type === 'scene');
                                             const propImages = allRefImages.filter(img => img.type === 'prop');
@@ -255,6 +286,35 @@ export function DryRunDialog({
 
                                             return (
                                                 <div className="space-y-4">
+                                                    {/* Start Frame */}
+                                                    {startImages.length > 0 && (
+                                                        <div className="space-y-2">
+                                                            <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">起始帧 (Start Frame)</h4>
+                                                            <div className="grid grid-cols-2 gap-2">
+                                                                {startImages.map((img, idx) => (
+                                                                    <div key={`start-${idx}`} className="space-y-1">
+                                                                        <div className="border rounded-md overflow-hidden bg-background shadow-sm hover:shadow-md transition-shadow ring-2 ring-primary/20">
+                                                                            <div className="aspect-video relative bg-muted/20">
+                                                                                <Image
+                                                                                    src={img.data}
+                                                                                    alt={img.label}
+                                                                                    fill
+                                                                                    className="object-contain p-1"
+                                                                                    unoptimized
+                                                                                />
+                                                                            </div>
+                                                                            <div className="px-1.5 py-1 border-t bg-muted/30">
+                                                                                <p className="text-[9px] font-mono text-muted-foreground truncate text-center" title={img.label}>
+                                                                                    {img.label}
+                                                                                </p>
+                                                                            </div>
+                                                                        </div>
+                                                                    </div>
+                                                                ))}
+                                                            </div>
+                                                        </div>
+                                                    )}
+
                                                     {/* Character References */}
                                                     {charImages.length > 0 && (
                                                         <div className="space-y-2">

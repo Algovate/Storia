@@ -34,7 +34,8 @@ export async function prepareVideoGenerationContext(
                     episodeLocation: true,
                     items: true
                 }
-            }
+            },
+            items: true
         }
     });
 
@@ -359,6 +360,48 @@ export async function prepareVideoGenerationContext(
                     label: char.name,
                     mimeType: "image/png" // Default, URL handled by UI
                 });
+            }
+        }
+    }
+
+    // Add Scene/Location reference
+    if (panel.scene?.episodeLocation?.imageUrl) {
+        relatedReferenceImages.push({
+            data: panel.scene.episodeLocation.imageUrl,
+            label: `Scene: ${panel.scene.episodeLocation.name}`,
+            mimeType: "image/png"
+        });
+    }
+
+    // Add Item refs (from Scene)
+    if (panel.scene?.items) {
+        for (const item of panel.scene.items) {
+            if (item.imageUrl) {
+                // Check dupes (though unlikely with unique IDs, labels might dup)
+                const alreadyAdded = relatedReferenceImages.some(r => r.data === item.imageUrl);
+                if (!alreadyAdded) {
+                    relatedReferenceImages.push({
+                        data: item.imageUrl,
+                        label: `Item: ${item.name}`,
+                        mimeType: "image/png"
+                    });
+                }
+            }
+        }
+    }
+
+    // Add Item refs (from Panel directly)
+    if (panel.items) {
+        for (const item of panel.items) {
+            if (item.imageUrl) {
+                const alreadyAdded = relatedReferenceImages.some(r => r.data === item.imageUrl);
+                if (!alreadyAdded) {
+                    relatedReferenceImages.push({
+                        data: item.imageUrl,
+                        label: `Item: ${item.name}`,
+                        mimeType: "image/png"
+                    });
+                }
             }
         }
     }
