@@ -23,6 +23,7 @@ interface LocationLibraryProps {
     locations: EpisodeLocation[];
     onAddLocation: (name: string, description: string, imageUrl?: string, seriesLocationId?: string, imageFile?: File) => Promise<void>;
     onUpdateLocation: (id: string, updates: Partial<EpisodeLocation>) => Promise<void>;
+    onRefresh?: () => void | Promise<void>;
     isLoading?: boolean;
     onSelect?: (location: EpisodeLocation) => void;
     selectedId?: string;
@@ -33,6 +34,7 @@ export function LocationLibrary({
     locations,
     onAddLocation,
     onUpdateLocation,
+    onRefresh,
     isLoading,
     onSelect,
     selectedId,
@@ -40,28 +42,28 @@ export function LocationLibrary({
 }: LocationLibraryProps) {
     const toast = useToast();
     const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
-    const [newLocationName, setNewLocationName] = useState("");
-    const [newLocationDesc, setNewLocationDesc] = useState("");
-    const [newLocationImageUrl, setNewLocationImageUrl] = useState("");
+    const [newName, setNewName] = useState("");
+    const [newDescription, setNewDescription] = useState("");
+    const [newImageUrl, setNewImageUrl] = useState("");
     const [selectedFile, setSelectedFile] = useState<File | null>(null);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [expandedId, setExpandedId] = useState<string | null>(null);
 
     const handleAddSubmit = async () => {
-        if (!newLocationName.trim()) return;
+        if (!newName.trim()) return;
         setIsSubmitting(true);
         try {
             await onAddLocation(
-                newLocationName,
-                newLocationDesc,
-                selectedFile ? undefined : (newLocationImageUrl || undefined),
+                newName,
+                newDescription || "",
+                selectedFile ? undefined : (newImageUrl || undefined),
                 undefined,
                 selectedFile || undefined
             );
             setIsAddDialogOpen(false);
-            setNewLocationName("");
-            setNewLocationDesc("");
-            setNewLocationImageUrl("");
+            setNewName("");
+            setNewDescription("");
+            setNewImageUrl("");
             setSelectedFile(null);
         } finally {
             setIsSubmitting(false);
@@ -69,9 +71,8 @@ export function LocationLibrary({
     };
 
     const handleGenerateImage = async (locationId: string) => {
-        // 目前地点没有生成 API，可以提示用户上传或者未来实现
-        toast.info("地点图片生成功能即将推出，请先上传图片");
-        // 未来实现：调用 /api/episodes/[id]/locations/[locationId]/generate
+        toast.info("地点图片生成功能即将推出");
+        // 占位，待后端 API 实现
     };
 
     const handleConfirm = async (locationId: string) => {
@@ -146,6 +147,7 @@ export function LocationLibrary({
                                     onSelect?.(location);
                                     setExpandedId(location.id);
                                 }}
+                                episodeId={episodeId}
                             />
                         </div>
                     ))}
@@ -161,24 +163,24 @@ export function LocationLibrary({
                         <div className="space-y-2">
                             <Label>名称 *</Label>
                             <Input
-                                value={newLocationName}
-                                onChange={e => setNewLocationName(e.target.value)}
+                                value={newName}
+                                onChange={(e) => setNewName(e.target.value)}
                                 placeholder="例如：路边摊（仅本集使用）"
                             />
                         </div>
                         <div className="space-y-2">
                             <Label>描述</Label>
                             <Textarea
-                                value={newLocationDesc}
-                                onChange={e => setNewLocationDesc(e.target.value)}
+                                value={newDescription}
+                                onChange={(e) => setNewDescription(e.target.value)}
                                 placeholder="场景的视觉描述..."
                                 rows={3}
                             />
                         </div>
                         <div>
                             <ImageUploadInput
-                                imageUrl={newLocationImageUrl}
-                                onImageUrlChange={setNewLocationImageUrl}
+                                imageUrl={newImageUrl}
+                                onImageUrlChange={setNewImageUrl}
                                 onFileSelect={setSelectedFile}
                             />
                         </div>
@@ -186,14 +188,14 @@ export function LocationLibrary({
                     <DialogFooter>
                         <Button variant="ghost" onClick={() => {
                             setIsAddDialogOpen(false);
-                            setNewLocationName("");
-                            setNewLocationDesc("");
-                            setNewLocationImageUrl("");
+                            setNewName("");
+                            setNewDescription("");
+                            setNewImageUrl("");
                             setSelectedFile(null);
                         }}>
                             取消
                         </Button>
-                        <Button onClick={handleAddSubmit} disabled={!newLocationName.trim() || isSubmitting}>
+                        <Button onClick={handleAddSubmit} disabled={!newName.trim() || isSubmitting}>
                             创建
                         </Button>
                     </DialogFooter>

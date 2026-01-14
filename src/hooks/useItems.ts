@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 import { useToast } from "@/components/ui";
 import type { EpisodeItem } from "@/types/episode";
 
@@ -9,8 +9,14 @@ interface UseItemsOptions {
 
 export function useItems({ episodeId, initialItems = [] }: UseItemsOptions) {
     const toast = useToast();
+    const toastRef = useRef(toast);
     const [items, setItems] = useState<EpisodeItem[]>(initialItems);
     const [isLoading, setIsLoading] = useState(false);
+
+    // Keep toast ref in sync
+    useEffect(() => {
+        toastRef.current = toast;
+    }, [toast]);
 
     const fetchItems = useCallback(async () => {
         setIsLoading(true);
@@ -21,17 +27,17 @@ export function useItems({ episodeId, initialItems = [] }: UseItemsOptions) {
             setItems(data);
         } catch (error) {
             console.error("Failed to fetch items:", error);
-            toast.error("获取物品列表失败");
+            toastRef.current.error("获取物品列表失败");
         } finally {
             setIsLoading(false);
         }
-    }, [episodeId, toast]);
+    }, [episodeId]);
 
     useEffect(() => {
         if (initialItems.length === 0) {
             fetchItems();
         }
-    }, [episodeId, fetchItems, initialItems.length]);
+    }, [fetchItems, initialItems.length]);
 
     const handleAddItem = useCallback(async (
         name: string,
@@ -74,7 +80,7 @@ export function useItems({ episodeId, initialItems = [] }: UseItemsOptions) {
                     });
 
                     if (!uploadRes.ok) {
-                        toast.warning("物品已创建，但图片上传失败");
+                        toastRef.current.warning("物品已创建，但图片上传失败");
                     } else {
                         const uploadData = await uploadRes.json();
                         newItem = {
@@ -85,19 +91,19 @@ export function useItems({ episodeId, initialItems = [] }: UseItemsOptions) {
                     }
                 } catch (uploadErr) {
                     console.error("Image upload error:", uploadErr);
-                    toast.warning("物品已创建，但图片上传出错");
+                    toastRef.current.warning("物品已创建，但图片上传出错");
                 }
             }
 
             setItems(prev => [...prev, newItem]);
-            toast.success(`物品「${name}」已添加`);
+            toastRef.current.success(`物品「${name}」已添加`);
             return newItem;
         } catch (error) {
             const message = error instanceof Error ? error.message : "添加物品失败";
-            toast.error(message);
+            toastRef.current.error(message);
             throw error;
         }
-    }, [episodeId, toast]);
+    }, [episodeId]);
 
     const handleUpdateItem = useCallback(async (id: string, updates: Partial<EpisodeItem>) => {
         try {
@@ -117,10 +123,10 @@ export function useItems({ episodeId, initialItems = [] }: UseItemsOptions) {
             return updated;
         } catch (error) {
             const message = error instanceof Error ? error.message : "更新物品失败";
-            toast.error(message);
+            toastRef.current.error(message);
             throw error;
         }
-    }, [episodeId, toast]);
+    }, [episodeId]);
 
 
 
@@ -132,24 +138,40 @@ export function useItems({ episodeId, initialItems = [] }: UseItemsOptions) {
 
             if (!res.ok) {
                 const data = await res.json();
-                throw new Error(data.error || "Failed to delete item");
+                let errorMessage = data.error || "Failed to delete item";
+
+                // 后端现在返回详细的引用信息（中文），直接显示
+                // 例如: "Item is referenced by 2 个场景 (测试场景、街道场景 等) 和 5 个分镜"
+                if (errorMessage.includes("referenced by")) {
+                    // 提取引用详情
+                    const match = errorMessage.match(/referenced by (.+)$/);
+                    if (match) {
+                        errorMessage = `无法删除：该物品正在被 ${match[1]} 使用中。\n请先移除相关引用后再删除。`;
+                    } else {
+                        errorMessage = "无法删除：该物品正在被场景或分镜使用中。请先移除相关引用后再删除。";
+                    }
+                } else if (errorMessage === "Failed to delete item") {
+                    errorMessage = "删除物品失败";
+                }
+
+                throw new Error(errorMessage);
             }
 
             setItems(prev => prev.filter(item => item.id !== id));
-            toast.success("物品已删除");
+            toastRef.current.success("物品已删除");
         } catch (error) {
             const message = error instanceof Error ? error.message : "删除物品失败";
-            toast.error(message);
+            toastRef.current.error(message);
             throw error;
         }
-    }, [episodeId, toast]);
+    }, [episodeId]);
 
     return {
         items,
         isLoading,
+        fetchItems,
         handleAddItem,
         handleUpdateItem,
         handleDeleteItem,
-        refresh: fetchItems,
     };
 }

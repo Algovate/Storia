@@ -82,18 +82,27 @@ export async function DELETE(
             return notFoundResponse("Episode item");
         }
 
-        // Check if item is referenced by panels or scenes
-        // Check if item is referenced by panels or scenes
-        const panelCount = await prisma.panel.count({
+        // Check if item is referenced by panels or scenes with details
+        const referencingPanels = await prisma.panel.findMany({
             where: { items: { some: { id: itemId } } },
+            select: { id: true, order: true },
         });
-        const sceneCount = await prisma.scene.count({
+        const referencingScenes = await prisma.scene.findMany({
             where: { items: { some: { id: itemId } } },
+            select: { id: true, name: true, order: true },
         });
 
-        if (panelCount > 0 || sceneCount > 0) {
+        if (referencingPanels.length > 0 || referencingScenes.length > 0) {
+            const references = [];
+            if (referencingScenes.length > 0) {
+                references.push(`${referencingScenes.length} 个场景 (${referencingScenes.map(s => s.name || `场景 ${s.order + 1}`).slice(0, 3).join('、')}${referencingScenes.length > 3 ? ' 等' : ''})`);
+            }
+            if (referencingPanels.length > 0) {
+                references.push(`${referencingPanels.length} 个分镜`);
+            }
+
             return handleApiError(
-                new Error("Item is referenced by panels or scenes"),
+                new Error(`Item is referenced by ${references.join(' 和 ')}`),
                 "delete episode item"
             );
         }

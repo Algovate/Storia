@@ -290,7 +290,14 @@ export function useCharacters({ episodeId, initialCharacters = [], onUpdate, set
 
             if (!res.ok) {
                 const data = await res.json();
-                throw new Error(data.error || "删除角色失败");
+                let errorMessage = data.error || "删除角色失败";
+
+                // 转换为友好的中文错误提示
+                if (errorMessage.includes("referenced by") || errorMessage.includes("in use") || errorMessage.includes("panels")) {
+                    errorMessage = "无法删除：该角色正在被分镜使用中。请先移除相关引用后再删除。";
+                }
+
+                throw new Error(errorMessage);
             }
 
             setCharacters((prev) => prev.filter((c) => c.id !== characterId));

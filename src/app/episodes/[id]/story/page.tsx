@@ -118,7 +118,7 @@ export default function StoryPage({ params }: StoryPageProps) {
                 setShowNewAssetsPanel(true);
             }
             // Refresh items as parsing might have extracted new items
-            items.refresh();
+            items.fetchItems();
         },
     });
 
@@ -240,9 +240,11 @@ export default function StoryPage({ params }: StoryPageProps) {
                 onAddLocation={locations.handleAddLocation}
                 onUpdateLocation={locations.handleUpdateLocation}
                 onDeleteLocation={locations.handleDeleteLocation}
+                onRefreshLocations={locations.fetchLocations}
                 onAddItem={items.handleAddItem}
                 onUpdateItem={items.handleUpdateItem}
                 onDeleteItem={items.handleDeleteItem}
+                onRefreshItems={items.fetchItems}
             />
 
             <CharacterImageModal

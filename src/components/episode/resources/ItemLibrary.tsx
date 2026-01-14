@@ -24,6 +24,7 @@ interface ItemLibraryProps {
     items: EpisodeItem[];
     onAddItem: (name: string, description?: string, category?: string, imageUrl?: string, seriesItemId?: string, imageFile?: File) => Promise<EpisodeItem | void>;
     onUpdateItem: (id: string, updates: Partial<EpisodeItem>) => Promise<EpisodeItem | void>;
+    onRefresh?: () => void | Promise<void>;
     isLoading?: boolean;
     onSelect?: (item: EpisodeItem) => void;
     selectedId?: string;
@@ -43,6 +44,7 @@ export function ItemLibrary({
     items,
     onAddItem,
     onUpdateItem,
+    onRefresh,
     isLoading,
     onSelect,
     selectedId,
@@ -98,9 +100,33 @@ export function ItemLibrary({
             }
 
             toast.success("AI 生成任务已提交，请稍候...");
+
+            // 启动轮询刷新，等待图片生成完成
+            let pollCount = 0;
+            const maxPolls = 60; // 最多轮询 60 次（约 2 分钟）
+            const pollInterval = setInterval(async () => {
+                pollCount++;
+                if (pollCount > maxPolls) {
+                    clearInterval(pollInterval);
+                    setGeneratingId(null);
+                    return;
+                }
+
+                // 刷新数据
+                if (onRefresh) {
+                    await onRefresh();
+                }
+
+                // 检查是否生成完成
+                const updatedItem = items.find(item => item.id === itemId);
+                if (updatedItem?.imageUrl) {
+                    clearInterval(pollInterval);
+                    setGeneratingId(null);
+                    toast.success("物品图片生成完成！");
+                }
+            }, 2000); // 每 2 秒轮询一次
         } catch (err) {
             toast.error(err instanceof Error ? err.message : "生成失败");
-        } finally {
             setGeneratingId(null);
         }
     };
@@ -178,6 +204,7 @@ export function ItemLibrary({
                                     onSelect?.(item);
                                     setExpandedId(item.id);
                                 }}
+                                episodeId={episodeId}
                             />
                         </div>
                     ))}

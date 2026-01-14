@@ -35,6 +35,8 @@ interface ResourceLibraryDialogProps {
     onUpdateItem?: (id: string, updates: Partial<EpisodeItem>) => Promise<EpisodeItem | void>;
     onDeleteLocation?: (id: string) => Promise<void>;
     onDeleteItem?: (id: string) => Promise<void>;
+    onRefreshLocations?: () => void | Promise<void>;
+    onRefreshItems?: () => void | Promise<void>;
     title?: string;
 }
 
@@ -52,6 +54,8 @@ export function ResourceLibraryDialog({
     onUpdateItem = async () => { },
     onDeleteLocation,
     onDeleteItem,
+    onRefreshLocations,
+    onRefreshItems,
     title = "资源库"
 }: ResourceLibraryDialogProps) {
     const { seriesLocations, isLoading: isSeriesLoading, refresh: refreshSeries } = useSeriesLocations({ seriesId });
@@ -632,6 +636,7 @@ export function ResourceLibraryDialog({
                         locations={locations}
                         onAddLocation={onAddLocation}
                         onUpdateLocation={onUpdateLocation}
+                        onRefresh={onRefreshLocations}
                         onSelect={(loc) => setSelectedItem({ ...loc, type: "episode-location" })}
                         selectedId={selectedItem?.id}
                         episodeId={episodeId}
@@ -686,6 +691,7 @@ export function ResourceLibraryDialog({
                         items={items}
                         onAddItem={onAddItem}
                         onUpdateItem={onUpdateItem}
+                        onRefresh={onRefreshItems}
                         onSelect={(item) => setSelectedItem({ ...item, type: "episode-item" })}
                         selectedId={selectedItem?.id}
                         episodeId={episodeId}
