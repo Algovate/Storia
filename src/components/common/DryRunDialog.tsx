@@ -184,82 +184,195 @@ export function DryRunDialog({
                                 </div>
                             </div>
 
-                            {/* RIGHT PANEL: PARAMETERS */}
+                            {/* RIGHT PANEL: REFERENCE ASSETS */}
                             <div className="flex flex-col h-full min-h-0 border rounded-lg overflow-hidden bg-background">
                                 <div className="px-4 py-3 border-b bg-muted/30 flex items-center gap-2">
-                                    <Settings2 className="w-4 h-4 text-muted-foreground" />
+                                    <ImageIcon className="w-4 h-4 text-muted-foreground" />
                                     <h3 className="text-xs font-bold text-foreground/80 uppercase tracking-wider">
-                                        生成参数 (Parameters)
+                                        参考资产 (可调整)
                                     </h3>
                                 </div>
 
                                 <ScrollArea className="flex-1 bg-muted/5">
-                                    <div className="p-4 space-y-4">
-                                        {data.inputs ? (
-                                            <div className="grid grid-cols-1 gap-4">
-                                                {Object.entries(data.inputs).map(([key, value]) => {
-                                                    // Helper to detect image URLs
-                                                    const isImage = typeof value === 'string' &&
-                                                        (value.startsWith('/') || value.startsWith('http') || value.startsWith('blob:') || value.startsWith('data:image'));
-
-                                                    if (isImage) {
-                                                        return (
-                                                            <div key={key} className="space-y-2">
-                                                                <div className="flex items-center justify-between">
-                                                                    <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">{key}</span>
-                                                                    <span className="text-[10px] text-muted-foreground/50 font-mono">IMAGE</span>
-                                                                </div>
-                                                                <div className="border rounded-lg overflow-hidden bg-background shadow-sm hover:shadow-md transition-shadow">
-                                                                    <div className="aspect-video relative bg-muted/20">
-                                                                        <Image
-                                                                            src={value as string}
-                                                                            alt={key}
-                                                                            fill
-                                                                            className="object-contain p-1"
-                                                                            unoptimized
-                                                                        />
-                                                                    </div>
-                                                                    <div className="px-2 py-1.5 border-t bg-muted/30">
-                                                                        <p className="text-[10px] font-mono text-muted-foreground truncate" title={value as string}>
-                                                                            {value as string}
-                                                                        </p>
-                                                                    </div>
-                                                                </div>
-                                                            </div>
-                                                        );
+                                    <div className="p-4">
+                                        {(() => {
+                                            // Collect reference images from referenceImages array (primary source)
+                                            // Note: inputs object may also contain the same images, so we only use referenceImages to avoid duplicates
+                                            const allRefImages: Array<{ data: string; label: string; type: 'char' | 'scene' | 'prop' | 'other' }> = [];
+                                            
+                                            // Use referenceImages array as the primary source
+                                            if (data.referenceImages && data.referenceImages.length > 0) {
+                                                data.referenceImages.forEach((img) => {
+                                                    const label = img.label || 'unknown';
+                                                    let type: 'char' | 'scene' | 'prop' | 'other' = 'other';
+                                                    if (label.startsWith('ref_char') || label.includes('char')) {
+                                                        type = 'char';
+                                                    } else if (label.startsWith('ref_scene') || label.includes('scene')) {
+                                                        type = 'scene';
+                                                    } else if (label.startsWith('ref_prop') || label.includes('prop') || label.includes('item')) {
+                                                        type = 'prop';
                                                     }
-
-                                                    // Render simple values
-                                                    if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
-                                                        return (
-                                                            <div key={key} className="flex flex-col gap-1.5 p-3 rounded-lg border bg-background shadow-sm">
-                                                                <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">{key}</span>
-                                                                <div className="font-mono text-xs text-foreground font-medium break-all">
-                                                                    {String(value)}
-                                                                </div>
-                                                            </div>
-                                                        );
+                                                    allRefImages.push({ data: img.data, label, type });
+                                                });
+                                            } else if (data.inputs) {
+                                                // Fallback: if referenceImages is not available, extract from inputs
+                                                // Use a Set to track seen images to avoid duplicates
+                                                const seenImages = new Set<string>();
+                                                Object.entries(data.inputs).forEach(([key, value]) => {
+                                                    if (typeof value === 'string' && 
+                                                        (value.startsWith('/') || value.startsWith('http') || value.startsWith('blob:') || value.startsWith('data:image'))) {
+                                                        // Skip if we've already seen this image URL
+                                                        if (seenImages.has(value)) return;
+                                                        seenImages.add(value);
+                                                        
+                                                        let type: 'char' | 'scene' | 'prop' | 'other' = 'other';
+                                                        if (key.startsWith('ref_char') || key.includes('char')) {
+                                                            type = 'char';
+                                                        } else if (key.startsWith('ref_scene') || key.includes('scene')) {
+                                                            type = 'scene';
+                                                        } else if (key.startsWith('ref_prop') || key.includes('prop') || key.includes('item')) {
+                                                            type = 'prop';
+                                                        }
+                                                        allRefImages.push({ data: value, label: key, type });
                                                     }
+                                                });
+                                            }
 
-                                                    // Render complex objects
-                                                    return (
-                                                        <div key={key} className="flex flex-col gap-1.5 p-3 rounded-lg border bg-background shadow-sm">
-                                                            <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">{key}</span>
-                                                            <div className="bg-muted/30 rounded border p-2 overflow-x-auto">
-                                                                <pre className="text-[10px] font-mono text-muted-foreground">
-                                                                    {JSON.stringify(value, null, 2)}
-                                                                </pre>
+                                            if (allRefImages.length === 0) {
+                                                return (
+                                                    <div className="flex flex-col items-center justify-center py-12 text-muted-foreground opacity-50 space-y-2">
+                                                        <ImageIcon className="w-8 h-8 stroke-1" />
+                                                        <span className="text-xs font-mono">暂无参考资产</span>
+                                                    </div>
+                                                );
+                                            }
+
+                                            // Group by type
+                                            const charImages = allRefImages.filter(img => img.type === 'char');
+                                            const sceneImages = allRefImages.filter(img => img.type === 'scene');
+                                            const propImages = allRefImages.filter(img => img.type === 'prop');
+                                            const otherImages = allRefImages.filter(img => img.type === 'other');
+
+                                            return (
+                                                <div className="space-y-4">
+                                                    {/* Character References */}
+                                                    {charImages.length > 0 && (
+                                                        <div className="space-y-2">
+                                                            <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">角色参考</h4>
+                                                            <div className="grid grid-cols-4 gap-2">
+                                                                {charImages.map((img, idx) => (
+                                                                    <div key={`char-${idx}`} className="space-y-1">
+                                                                        <div className="border rounded-md overflow-hidden bg-background shadow-sm hover:shadow-md transition-shadow">
+                                                                            <div className="aspect-square relative bg-muted/20">
+                                                                                <Image
+                                                                                    src={img.data}
+                                                                                    alt={img.label}
+                                                                                    fill
+                                                                                    className="object-contain p-1"
+                                                                                    unoptimized
+                                                                                />
+                                                                            </div>
+                                                                            <div className="px-1.5 py-1 border-t bg-muted/30">
+                                                                                <p className="text-[9px] font-mono text-muted-foreground truncate text-center" title={img.label}>
+                                                                                    {img.label}
+                                                                                </p>
+                                                                            </div>
+                                                                        </div>
+                                                                    </div>
+                                                                ))}
                                                             </div>
                                                         </div>
-                                                    );
-                                                })}
-                                            </div>
-                                        ) : (
-                                            <div className="flex flex-col items-center justify-center py-12 text-muted-foreground opacity-50 space-y-2">
-                                                <FileJson className="w-8 h-8 stroke-1" />
-                                                <span className="text-xs font-mono">NO PARAMETERS FOUND</span>
-                                            </div>
-                                        )}
+                                                    )}
+
+                                                    {/* Scene References */}
+                                                    {sceneImages.length > 0 && (
+                                                        <div className="space-y-2">
+                                                            <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">场景参考</h4>
+                                                            <div className="grid grid-cols-3 gap-2">
+                                                                {sceneImages.map((img, idx) => (
+                                                                    <div key={`scene-${idx}`} className="space-y-1">
+                                                                        <div className="border rounded-md overflow-hidden bg-background shadow-sm hover:shadow-md transition-shadow">
+                                                                            <div className="aspect-video relative bg-muted/20">
+                                                                                <Image
+                                                                                    src={img.data}
+                                                                                    alt={img.label}
+                                                                                    fill
+                                                                                    className="object-contain p-1"
+                                                                                    unoptimized
+                                                                                />
+                                                                            </div>
+                                                                            <div className="px-1.5 py-1 border-t bg-muted/30">
+                                                                                <p className="text-[9px] font-mono text-muted-foreground truncate text-center" title={img.label}>
+                                                                                    {img.label}
+                                                                                </p>
+                                                                            </div>
+                                                                        </div>
+                                                                    </div>
+                                                                ))}
+                                                            </div>
+                                                        </div>
+                                                    )}
+
+                                                    {/* Item/Prop References */}
+                                                    {propImages.length > 0 && (
+                                                        <div className="space-y-2">
+                                                            <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">道具参考</h4>
+                                                            <div className="grid grid-cols-4 gap-2">
+                                                                {propImages.map((img, idx) => (
+                                                                    <div key={`prop-${idx}`} className="space-y-1">
+                                                                        <div className="border rounded-md overflow-hidden bg-background shadow-sm hover:shadow-md transition-shadow">
+                                                                            <div className="aspect-square relative bg-muted/20">
+                                                                                <Image
+                                                                                    src={img.data}
+                                                                                    alt={img.label}
+                                                                                    fill
+                                                                                    className="object-contain p-1"
+                                                                                    unoptimized
+                                                                                />
+                                                                            </div>
+                                                                            <div className="px-1.5 py-1 border-t bg-muted/30">
+                                                                                <p className="text-[9px] font-mono text-muted-foreground truncate text-center" title={img.label}>
+                                                                                    {img.label}
+                                                                                </p>
+                                                                            </div>
+                                                                        </div>
+                                                                    </div>
+                                                                ))}
+                                                            </div>
+                                                        </div>
+                                                    )}
+
+                                                    {/* Other References */}
+                                                    {otherImages.length > 0 && (
+                                                        <div className="space-y-2">
+                                                            <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">其他参考</h4>
+                                                            <div className="grid grid-cols-4 gap-2">
+                                                                {otherImages.map((img, idx) => (
+                                                                    <div key={`other-${idx}`} className="space-y-1">
+                                                                        <div className="border rounded-md overflow-hidden bg-background shadow-sm hover:shadow-md transition-shadow">
+                                                                            <div className="aspect-square relative bg-muted/20">
+                                                                                <Image
+                                                                                    src={img.data}
+                                                                                    alt={img.label}
+                                                                                    fill
+                                                                                    className="object-contain p-1"
+                                                                                    unoptimized
+                                                                                />
+                                                                            </div>
+                                                                            <div className="px-1.5 py-1 border-t bg-muted/30">
+                                                                                <p className="text-[9px] font-mono text-muted-foreground truncate text-center" title={img.label}>
+                                                                                    {img.label}
+                                                                                </p>
+                                                                            </div>
+                                                                        </div>
+                                                                    </div>
+                                                                ))}
+                                                            </div>
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            );
+                                        })()}
                                     </div>
                                 </ScrollArea>
                             </div>
@@ -270,9 +383,15 @@ export function DryRunDialog({
                             <div className="flex items-center gap-4 text-xs text-muted-foreground">
                                 <div className="flex items-center gap-1.5 px-3 py-1.5 bg-muted rounded-full">
                                     <Settings2 className="w-3.5 h-3.5" />
-                                    <span className="opacity-70">Model:</span>
+                                    <span className="opacity-70">目标模型:</span>
                                     <code className="font-mono font-medium">{data.model || "N/A"}</code>
                                 </div>
+                                {data.aspectRatio && (
+                                    <div className="flex items-center gap-1.5 px-3 py-1.5 bg-muted rounded-full">
+                                        <span className="opacity-70">宽高比:</span>
+                                        <code className="font-mono font-medium">{data.aspectRatio}</code>
+                                    </div>
+                                )}
                             </div>
                             <div className="flex items-center gap-2">
                                 <Button variant="ghost" onClick={() => onOpenChange(false)}>

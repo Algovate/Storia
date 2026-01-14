@@ -61,6 +61,14 @@ export function TaskQueuePanel({
         }
     }, [lastUpdate]);
 
+    // Automatically expand when there are active tasks
+    useEffect(() => {
+        if (activeTasks.length > 0 && !isExpanded) {
+            setIsExpanded(true);
+            setActiveTab("active");
+        }
+    }, [activeTasks.length, isExpanded]);
+
     // Derived completed tasks for history
     const historyTasks = useMemo(() =>
         tasks.filter(t => t.status === "SUCCEEDED" || t.status === "FAILED" || t.status === "CANCELLED"),

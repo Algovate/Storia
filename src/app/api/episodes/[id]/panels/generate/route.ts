@@ -171,6 +171,15 @@ export async function POST(
                 visuals: null
             } as any : null;
 
+            // 4.5. Resolve Scene Reference Image (with fallback to episodeLocation)
+            // Match the logic from processSinglePanel: prefer confirmed scene reference image, fallback to episodeLocation
+            let sceneReferenceImageUrl: string | undefined;
+            if (panel.scene?.referenceImage?.imageUrl && panel.scene.referenceImage.isConfirmed) {
+                sceneReferenceImageUrl = panel.scene.referenceImage.imageUrl;
+            } else if (panel.scene?.episodeLocation?.imageUrl) {
+                sceneReferenceImageUrl = panel.scene.episodeLocation.imageUrl;
+            }
+
             // 5. Resolve Action Semantic
             const actionSemantic = panel.actionSemantic ? JSON.parse(panel.actionSemantic as string) : null;
 
@@ -226,7 +235,7 @@ export async function POST(
                 panel.dialogue || null,
                 (panel as any).characterDescription || "",
                 selectedImage.imageUrl, // referenceImageData (Main Legacy fallback)
-                panel.scene?.referenceImage?.imageUrl, // sceneReferenceImageData
+                sceneReferenceImageUrl, // sceneReferenceImageData (with fallback to episodeLocation)
                 undefined, // prevPanel (Skip for speed)
                 actionSemantic,
                 styleContext,

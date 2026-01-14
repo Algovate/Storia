@@ -1090,12 +1090,29 @@ export async function preparePanelGenerationContext(
         imageGenModel
     });
 
+    // Build inputs object for Dry Run display
+    const inputs: Record<string, any> = {
+        aspectRatio: aspectRatio || IMAGE_GENERATION_CONFIG.aspectRatio,
+    };
+
+    // Add reference images to inputs for display in Dry Run dialog
+    if (assembled.referenceImages && assembled.referenceImages.length > 0) {
+        assembled.referenceImages.forEach((refImg, idx) => {
+            // Use the label as the key, or generate one if missing
+            const key = refImg.label || `referenceImage_${idx}`;
+            // The data field contains either a URL or base64 string
+            // For display, we use it directly (DryRunDialog handles both)
+            inputs[key] = refImg.data;
+        });
+    }
+
     return {
         prompt: assembled.prompt,
         referenceImages: assembled.referenceImages,
         model: targetModel,
         aspectRatio: aspectRatio || IMAGE_GENERATION_CONFIG.aspectRatio,
-        styleContext: style
+        styleContext: style,
+        inputs
     };
 }
 
