@@ -1,0 +1,87 @@
+import sharp from 'sharp';
+import { compressImage } from './compression';
+
+interface GridOptions {
+    /** Target width of the final grid. Default: 1920 */
+    width?: number;
+    /** Target height of the final grid. Default: 1080 (16:9) or 1920 (1:1) depending on inputs? Let's default to square 1536x1536 for 3x3 of 512s */
+    size?: number;
+    /** Grid columns. Default: 3 */
+    columns?: number;
+    /** Grid rows. Default: 3 */
+    rows?: number;
+}
+
+/**
+ * Generates a grid image from a list of image URLs/paths.
+ * Uses 3x3 layout by default.
+ */
+export async function generateReferenceGrid(
+    imageUrls: string[],
+    options: GridOptions = {}
+): Promise<Buffer> {
+    const {
+        size = 1536, // 3 * 512
+        columns = 3,
+        rows = 3
+    } = options;
+
+    const tileWidth = Math.floor(size / columns);
+    const tileHeight = Math.floor(size / rows);
+
+    // 1. Fetch and resize all images
+    // Limit to max cells
+    const maxImages = columns * rows;
+    const processUrls = imageUrls.slice(0, maxImages);
+
+    const composites: sharp.OverlayOptions[] = [];
+
+    for (let i = 0; i < processUrls.length; i++) {
+        try {
+            // Load and resize individual tile
+            // Use compressImage logic to fetch buffer first
+            // Note: compressImage returns a buffer, we can pass that to sharp
+            const imgBuffer = await compressImage(processUrls[i], {
+                maxDimension: Math.max(tileWidth, tileHeight),
+                quality: 100 // High quality for intermediate
+            });
+
+            const tile = await sharp(imgBuffer)
+                .resize({
+                    width: tileWidth,
+                    height: tileHeight,
+                    fit: 'cover', // Crop to fill tile
+                    position: 'center'
+                })
+                .toBuffer();
+
+            const col = i % columns;
+            const row = Math.floor(i / columns);
+
+            composites.push({
+                input: tile,
+                top: row * tileHeight,
+                left: col * tileWidth
+            });
+
+        } catch (error) {
+            console.error(`[GridGenerator] Failed to process image ${processUrls[i]}`, error);
+            // Continue, leaving blank spot
+        }
+    }
+
+    // 2. Create base canvas and composite
+    const grid = await sharp({
+        create: {
+            width: size,
+            height: size,
+            channels: 3,
+            background: { r: 0, g: 0, b: 0 }
+        }
+    })
+        .composite(composites)
+        .jpeg({ quality: 90 })
+        .toBuffer();
+
+    return grid;
+}

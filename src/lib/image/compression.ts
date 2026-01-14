@@ -36,6 +36,13 @@ export async function compressImage(
                 throw new Error(`Failed to fetch image: ${input}`);
             }
             inputBuffer = Buffer.from(await response.arrayBuffer());
+        } else if (input.startsWith('data:')) {
+            // Handle Data URI
+            const base64Data = input.split(';base64,').pop();
+            if (!base64Data) {
+                throw new Error('Invalid data URI');
+            }
+            inputBuffer = Buffer.from(base64Data, 'base64');
         } else {
             let absolutePath = input;
             if (input.startsWith('/') && !fs.existsSync(input)) {
