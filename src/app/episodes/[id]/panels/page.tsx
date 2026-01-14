@@ -854,6 +854,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                             targetDuration={targetDuration}
                                             isPlaying={isVideoPlaying}
                                             onPlayChange={setIsVideoPlaying}
+                                            singleClipMode={episode?.videoGenerationConfig?.singleClipMode ?? false}
                                         />
                                     )}
                                 </div>

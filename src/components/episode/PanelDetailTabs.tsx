@@ -57,6 +57,7 @@ interface PanelDetailTabsProps {
     // Playback state
     isPlaying?: boolean;
     onPlayChange?: (playing: boolean) => void;
+    singleClipMode?: boolean;
 }
 
 type TabType = "image" | "video" | "sound" | "info";
@@ -89,6 +90,7 @@ export function PanelDetailTabs({
     targetDuration,
     isPlaying,
     onPlayChange,
+    singleClipMode,
 }: PanelDetailTabsProps) {
     const [activeTab, setActiveTab] = useState<TabType>("image");
     const [isTimelineExpanded, setIsTimelineExpanded] = useState(false);
@@ -159,6 +161,7 @@ export function PanelDetailTabs({
                     onAIPlan={handleAIPlan}
                     isAIPlanLoading={isAIPlanLoading}
                     onPreviewImageChange={onPreviewImageChange}
+                    singleClipMode={singleClipMode}
                 />
 
                 {(isSaving || hasUnsavedChanges || showSavedHint) && (

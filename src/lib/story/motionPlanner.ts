@@ -86,6 +86,8 @@ export interface PanelInput {
     styleDetail?: string | null;
     // Global negative prompt from Episode/Series
     globalNegativePrompt?: string | null;
+    // Sora generation style override (from Episode/Series)
+    soraGenerationStyle?: string | null;
     // Panel-specific cinematic parameters (shot-level control)
     timeOfDay?: string | null;
     focalLength?: string | null;
@@ -413,7 +415,10 @@ export async function generateShotSpecFromPanel(
         // Cinematic parameters
         timeOfDay: panel.timeOfDay,
         focalLength: panel.focalLength,
-        depthOfField: panel.depthOfField
+        depthOfField: panel.depthOfField,
+
+        // Sora generation style (for Sora models only)
+        targetStyle: panel.soraGenerationStyle as 'PRODUCT_MACRO' | 'ABSTRACT_DYNAMIC' | 'NARRATIVE_CINEMA' | 'VINTAGE_REALISM' | 'WORLD_ENVIRONMENT' | null | undefined
     });
 
     const finalPrompt = promptResult.prompt;

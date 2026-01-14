@@ -10,6 +10,8 @@ interface DurationSliderProps {
     modelMaxDuration?: number;
     onDurationChange?: (value: number) => void;
     onDurationLockedChange?: (locked: boolean) => void;
+    singleClipMode?: boolean;
+    allowedDurations?: number[] | null;
 }
 
 export function DurationSlider({
@@ -20,9 +22,33 @@ export function DurationSlider({
     modelMaxDuration,
     onDurationChange,
     onDurationLockedChange,
+    singleClipMode,
+    allowedDurations,
 }: DurationSliderProps) {
-    const showHint = duration >= 30;
-    const sliderMax = 120;
+    const showHint = !singleClipMode && duration >= 30;
+    const sliderMax = 60;
+
+    // Helper to find nearest allowed duration
+    const snapToAllowed = (val: number) => {
+        if (!allowedDurations || allowedDurations.length === 0) return val;
+        return allowedDurations.reduce((prev, curr) =>
+            Math.abs(curr - val) < Math.abs(prev - val) ? curr : prev
+        );
+    };
+
+    const handleValueChange = (vals: number[]) => {
+        let val = vals[0];
+        // Only enforce snap in Single Shot Mode, or just guide?
+        // Requirement implies strictness ("allowed values").
+        // If singleClipMode is on, we MUST snap.
+        // If singleClipMode is off, user might want intermediate duration for timeline purposes, 
+        // even if generation uses a standard block.
+        // Let's snap strictly if singleClipMode is ON.
+        if (singleClipMode && allowedDurations) {
+            val = snapToAllowed(val);
+        }
+        onDurationChange?.(val);
+    };
 
     // Calculate threshold position percentage
     const thresholdPercentage = modelMaxDuration
@@ -47,10 +73,23 @@ export function DurationSlider({
                         max={sliderMax}
                         step={0.5}
                         value={[duration]}
-                        onValueChange={(vals: number[]) => onDurationChange?.(vals[0])}
+                        onValueChange={handleValueChange}
                         disabled={disabled}
                         className="py-1.5 relative z-10"
                     />
+
+                    {/* Allowed Duration Markers */}
+                    {allowedDurations && allowedDurations.map(d => {
+                        const pct = (d / sliderMax) * 100;
+                        if (pct > 100) return null;
+                        return (
+                            <div
+                                key={d}
+                                className="absolute top-1/2 -translate-y-1/2 w-1 h-1 rounded-full bg-primary/30 pointer-events-none z-0"
+                                style={{ left: `${pct}%` }}
+                            />
+                        );
+                    })}
 
                     {/* Threshold Marker */}
                     {thresholdPercentage !== null && (
@@ -72,8 +111,16 @@ export function DurationSlider({
                 <div className="flex items-center gap-2 shrink-0">
                     {/* Model Limit Warning */}
                     {modelMaxDuration && duration > modelMaxDuration && (
-                        <span className="text-[10px] text-amber-600 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200 animate-in fade-in">
-                            超过模型上限 {modelMaxDuration}s (将分段生成)
+                        <span className={cn(
+                            "text-[10px] px-1.5 py-0.5 rounded border animate-in fade-in",
+                            singleClipMode
+                                ? "text-red-600 bg-red-50 border-red-200"
+                                : "text-amber-600 bg-amber-50 border-amber-200"
+                        )}>
+                            {singleClipMode
+                                ? `超过模型上限 ${modelMaxDuration}s (无法生成)`
+                                : `超过模型上限 ${modelMaxDuration}s (将分段生成)`
+                            }
                         </span>
                     )}
 

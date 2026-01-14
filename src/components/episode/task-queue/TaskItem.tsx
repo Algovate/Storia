@@ -43,9 +43,8 @@ interface TaskMetadata {
 }
 
 // Get result action based on task type
-function getResultAction(task: AsyncTask): { label: string; icon: typeof Download | typeof ImageIcon; action: 'download' | 'open' | 'none'; isError?: boolean } | null {
-    if (!task.resultUrl) return null;
-
+function getResultAction(task: AsyncTask): { label: string; icon: typeof Download | typeof ImageIcon; action: 'download' | 'open' | 'none'; isError?: boolean; url?: string } | null {
+    // Parse metadata first to check for fallback URLs
     let metadata: TaskMetadata = {};
     try {
         if (typeof task.metadata === 'string') {
@@ -57,15 +56,23 @@ function getResultAction(task: AsyncTask): { label: string; icon: typeof Downloa
         metadata = {};
     }
 
+    // Get the result URL - prefer resultUrl, fallback to metadata.aiVideoUrl for VIDEO_GENERATION
+    let resultUrl = task.resultUrl;
+    if (!resultUrl && task.type === "VIDEO_GENERATION" && metadata?.aiVideoUrl) {
+        resultUrl = metadata.aiVideoUrl as string;
+    }
+
+    if (!resultUrl) return null;
+
     // Allow viewing result if URL exists, even if failed (e.g. rejected panels)
     // checking status !== SUCCEEDED to mark it differently if needed
     const isError = task.status !== "SUCCEEDED";
 
     switch (task.type) {
         case "VIDEO_STITCH":
-            return { label: "下载视频", icon: Download, action: 'download' };
+            return { label: "下载视频", icon: Download, action: 'download', url: resultUrl };
         case "VIDEO_GENERATION":
-            return { label: "查看视频", icon: Video, action: 'open' };
+            return { label: "查看视频", icon: Video, action: 'open', url: resultUrl };
         case "EXPORT_GENERATION": {
             const format = metadata?.format;
             const isHtml = format === "webtoon";
@@ -73,19 +80,20 @@ function getResultAction(task: AsyncTask): { label: string; icon: typeof Downloa
                 label: isHtml ? "打开预览" : "下载文件",
                 icon: isHtml ? ExternalLink : Download,
                 action: isHtml ? "open" : "download",
+                url: resultUrl,
             };
         }
         case "THUMBNAIL_GENERATION":
         case "PANEL_GENERATION":
         case "IMAGE_GENERATION":
-            return { label: isError ? "查看生成结果" : "查看图片", icon: ImageIcon, action: 'open', isError };
+            return { label: isError ? "查看生成结果" : "查看图片", icon: ImageIcon, action: 'open', isError, url: resultUrl };
         case "AUDIO_GENERATION":
-            return { label: "播放音频", icon: Mic, action: 'open' };
+            return { label: "播放音频", icon: Mic, action: 'open', url: resultUrl };
         case "BGM_GENERATION":
         case "SFX_GENERATION":
-            return { label: "播放音频", icon: Music, action: 'open' };
+            return { label: "播放音频", icon: Music, action: 'open', url: resultUrl };
         default:
-            return task.resultUrl ? { label: "查看结果", icon: ExternalLink, action: 'open' } : null;
+            return resultUrl ? { label: "查看结果", icon: ExternalLink, action: 'open', url: resultUrl } : null;
     }
 }
 
@@ -393,7 +401,7 @@ export const TaskItem = ({ task, onClick, onCancel }: { task: AsyncTask; onClick
                         )}
                         {resultAction && (
                             <a
-                                href={task.resultUrl!}
+                                href={resultAction.url || task.resultUrl!}
                                 download={resultAction.action === 'download' ? true : undefined}
                                 target={resultAction.action === 'open' ? '_blank' : undefined}
                                 rel={resultAction.action === 'open' ? 'noopener noreferrer' : undefined}

@@ -6,7 +6,7 @@
  * based on the target model's capabilities and family.
  */
 
-import { generateSoraPromptWithAI, type SoraPromptInput } from './aiSoraPrompt';
+import { generateSoraPrompt, type SoraPromptInput } from './aiSoraPrompt';
 import { buildStandardVideoPrompt } from './videoPromptBuilder';
 import { getVideoModelCapabilities } from '@/lib/modelCapabilities';
 
@@ -23,7 +23,7 @@ export interface PromptGenerationResult {
     prompt: string;
     negativePrompt: string;
     confidence: number;
-    usedStrategy: 'ai-sora' | 'template-standard' | 'fallback';
+    usedStrategy: 'template-sora' | 'template-standard' | 'fallback';
     /** System prompt used for AI generation (for reproducibility, only available for AI-based strategies) */
     systemPrompt?: string;
 }
@@ -40,24 +40,33 @@ export async function generateVideoPrompt(
     const modelCaps = getVideoModelCapabilities(model);
     const isSoraModel = ['sora2', 'sora2-pro'].includes(modelCaps.modelFamily);
 
-    // Strategy 1: AI-Enhanced Prompt (Sora Models)
-    if (isSoraModel && !skipInference) {
+    console.log(`[PromptGenerationService] Model: ${model}, Family: ${modelCaps.modelFamily}, IsSora: ${isSoraModel}, TargetStyle: ${inputContext.targetStyle || 'NARRATIVE_CINEMA (default)'}`);
+
+    // Strategy 1: Sora Template Prompt (Sora Models)
+    // Note: skipInference flag is now less relevant regarding cost, but we keep the logical branch
+    if (isSoraModel) {
         try {
             // Merge global negative prompt into the context if needed
             // (Note: aiSoraPrompt handles formatting, we just pass the raw inputs)
-            const result = await generateSoraPromptWithAI(inputContext);
+            const result = await generateSoraPrompt(inputContext);
+
+            console.log(`[PromptGenerationService] Successfully generated Sora prompt using style: ${inputContext.targetStyle || 'NARRATIVE_CINEMA'}`);
+            console.log(`[PromptGenerationService] Generated prompt preview: ${result.prompt.substring(0, 200)}...`);
 
             return {
                 prompt: result.prompt,
                 negativePrompt: result.negativePrompt,
                 confidence: result.confidence,
-                usedStrategy: 'ai-sora',
+                usedStrategy: 'template-sora',
                 systemPrompt: result.systemPrompt
             };
         } catch (error) {
-            console.warn('[PromptGenerationService] AI prompt generation failed, falling back to template:', error);
+            console.error('[PromptGenerationService] Sora prompt generation failed, falling back to template:', error);
+            console.error('[PromptGenerationService] Error details:', error instanceof Error ? error.stack : String(error));
             // Fall through to template strategy
         }
+    } else {
+        console.log(`[PromptGenerationService] Model ${model} is not a Sora model (family: ${modelCaps.modelFamily}), using standard template`);
     }
 
     // Strategy 2: Template-Based Prompt (Standard Models or Fallback)

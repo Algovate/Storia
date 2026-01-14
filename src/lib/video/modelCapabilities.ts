@@ -37,8 +37,23 @@ const MODEL_MAX_DURATIONS: Record<string, number> = {
     // Yunwu Sora 2
     // Yunwu Sora 2
     'yunwu-sora-2': 15,
-    'yunwu-sora-2-openai': 5,
+    'yunwu-sora-2-openai': 12,
 };
+
+/**
+ * Discrete duration values allowed by specific models
+ */
+const MODEL_DISCRETE_DURATIONS: Record<string, number[]> = {
+    'yunwu-sora-2-openai': [4, 8, 12],
+};
+
+/**
+ * Get allowed discrete durations for a model, or null if continuous
+ */
+export function getDiscreteDurations(model: string | null | undefined): number[] | null {
+    if (!model) return null;
+    return MODEL_DISCRETE_DURATIONS[model] ?? null;
+}
 
 /**
  * Models that support end-frame constraints (required for chain generation)

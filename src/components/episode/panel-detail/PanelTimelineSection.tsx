@@ -6,7 +6,7 @@ import type { Panel, SoundDesignSpec } from "@/types/episode";
 import type { PanelKeyframe } from "@/types/keyframes";
 import { DurationSlider } from "./DurationSlider";
 import { UnifiedTimelineEditor } from "@/components/episode/audio/UnifiedTimelineEditor";
-import { getMaxDuration } from "@/lib/video/modelCapabilities";
+import { getMaxDuration, getDiscreteDurations } from "@/lib/video/modelCapabilities";
 
 interface PanelTimelineSectionProps {
     panel: Panel;
@@ -27,6 +27,7 @@ interface PanelTimelineSectionProps {
     onAIPlan: () => Promise<void>;
     isAIPlanLoading: boolean;
     onPreviewImageChange?: (url: string | null) => void;
+    singleClipMode?: boolean;
 }
 
 export function PanelTimelineSection({
@@ -45,6 +46,7 @@ export function PanelTimelineSection({
     onAIPlan,
     isAIPlanLoading,
     onPreviewImageChange,
+    singleClipMode,
 }: PanelTimelineSectionProps) {
     return (
         <div className="border-t">
@@ -73,6 +75,8 @@ export function PanelTimelineSection({
                             modelMaxDuration={getMaxDuration(videoModel) !== Infinity ? getMaxDuration(videoModel) : undefined}
                             onDurationChange={(value) => onVideoConfigChange?.("duration", value)}
                             onDurationLockedChange={(checked) => onVideoConfigChange?.("durationLocked", checked)}
+                            singleClipMode={singleClipMode}
+                            allowedDurations={getDiscreteDurations(videoModel)}
                         />
                     </div>
 

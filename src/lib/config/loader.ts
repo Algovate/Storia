@@ -333,6 +333,11 @@ export interface LoggingConfig {
     rotation: LogRotationConfig;
 }
 
+// Sora Templates Config Types
+export interface SoraTemplatesConfig {
+    templates: Record<string, string>;
+}
+
 // =============================================================================
 // Configuration Loading
 // =============================================================================
@@ -360,6 +365,7 @@ let _aiConfig: AIConfig | null = null;
 let _audioConfig: AudioConfig | null = null;
 let _analysisConfig: AnalysisConfig | null = null;
 let _loggingConfig: LoggingConfig | null = null;
+let _soraTemplatesConfig: SoraTemplatesConfig | null = null;
 
 /**
  * Get application configuration
@@ -469,6 +475,24 @@ export function getLoggingConfig(): LoggingConfig {
         }
     }
     return _loggingConfig;
+}
+
+/**
+ * Get Sora templates configuration
+ */
+export function getSoraTemplatesConfig(): SoraTemplatesConfig {
+    if (!_soraTemplatesConfig) {
+        try {
+            _soraTemplatesConfig = loadYaml<SoraTemplatesConfig>("sora-templates.yaml");
+        } catch (e) {
+            // Fallback to empty templates if file is missing
+            console.warn("Failed to load sora-templates.yaml, using empty templates", e);
+            _soraTemplatesConfig = {
+                templates: {}
+            };
+        }
+    }
+    return _soraTemplatesConfig;
 }
 
 // =============================================================================
@@ -608,6 +632,7 @@ export function reloadConfig(): void {
     _analysisConfig = null;
     _loggingConfig = null;
     _modelsConfig = null;
+    _soraTemplatesConfig = null;
 }
 
 // =============================================================================

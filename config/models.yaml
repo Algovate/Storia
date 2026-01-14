@@ -390,10 +390,12 @@ video_models:
     supports_end_frame: false
     supports_character_ref: false
     min_duration: 4
-    max_duration: 15
-    default_duration: 5
+    max_duration: 12
+    default_duration: 4
     supported_durations:
-      - 5
+      - 4
+      - 8
+      - 12
     async_generation: true
     resolutions:
       - "720p"
@@ -415,11 +417,13 @@ video_models:
     supports_start_frame: true
     supports_end_frame: false
     supports_character_ref: false
-    min_duration: 5
-    max_duration: 5
-    default_duration: 5
+    min_duration: 4
+    max_duration: 12
+    default_duration: 4
     supported_durations:
-      - 5
+      - 4
+      - 8
+      - 12
     async_generation: true
     resolutions:
       - "720p"

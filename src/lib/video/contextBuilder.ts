@@ -62,6 +62,7 @@ export async function prepareVideoGenerationContext(
             textureStyle: true,
             cinematicStyle: true,
             toneGuideline: true,
+            soraGenerationStyle: true,
             characters: {
                 include: {
                     referenceImages: true,
@@ -79,6 +80,7 @@ export async function prepareVideoGenerationContext(
                     textureStyle: true,
                     cinematicStyle: true,
                     toneGuideline: true,
+                    soraGenerationStyle: true,
                 }
             }
         }
@@ -143,23 +145,66 @@ export async function prepareVideoGenerationContext(
     let charactersOnScreen = null;
     if (episode?.characters) {
         const textToAnalyze = ((panel.action || "") + " " + (panel.dialogue || "")).toLowerCase();
-        const foundNames = episode.characters
-            .filter(c => textToAnalyze.includes(c.name.toLowerCase()))
-            .map(c => c.name);
+
+        // Find full character objects
+        const foundCharacters = episode.characters.filter(c =>
+            textToAnalyze.includes(c.name.toLowerCase())
+        );
 
         // If no names found but we have a main character constraint, assume main char
-        if (foundNames.length === 0 && characterReferenceUrl) {
-            // We don't have main character name handy here easily without more lookup, 
-            // but we can try to find the character matching characterReferenceUrl
-            // Re-finding is cheap since we have the array
+        if (foundCharacters.length === 0 && characterReferenceUrl) {
             const match = episode.characters.find(c =>
                 c.referenceImages.some(img => img.imageUrl === characterReferenceUrl) || c.seriesCharacter?.imageUrl === characterReferenceUrl
             );
-            if (match) foundNames.push(match.name);
+            if (match) foundCharacters.push(match);
         }
 
-        if (foundNames.length > 0) {
-            charactersOnScreen = Array.from(new Set(foundNames)).join(", ");
+        if (foundCharacters.length > 0) {
+            // Dedup by ID
+            const uniqueChars = Array.from(new Map(foundCharacters.map(c => [c.id, c])).values());
+
+            // Format: "Name (Appearance...)"
+            charactersOnScreen = uniqueChars.map(c => {
+                // Use series character description/appearance as fallback if episode char doesn't have specific one
+                const desc = c.appearance || c.description || c.seriesCharacter?.appearance || c.seriesCharacter?.description || "";
+                return desc ? `${c.name} (${desc})` : c.name;
+            }).join(", ");
+
+            // Auto-resolve character reference if not explicitly constrained
+            if (!characterReferenceUrl) {
+                // Prioritize characters that appear early in the text or are 'main' (heuristic: first match)
+                for (const char of uniqueChars) {
+                    const bestImage = char.referenceImages?.find(img => img.isConfirmed && img.imageType === 'portrait')
+                        || char.referenceImages?.find(img => img.isConfirmed)
+                        || char.referenceImages?.[0];
+                    const url = bestImage?.imageUrl || char.seriesCharacter?.imageUrl;
+
+                    if (url) {
+                        characterReferenceUrl = url;
+                        // Log for debugging (server-side)
+                        // console.log(`[ContextBuilder] Auto-resolved reference for char ${char.name}: ${url}`);
+                        break; // Use the first valid one we find
+                    }
+                }
+            }
+        }
+    }
+
+    // Resolve Previous Shot Context (Find panel with immediately preceding order)
+    let previousShotContext = null;
+    if (panel.order > 1) { // Assuming 1-based order, or just > min
+        const prevPanel = await prisma.panel.findFirst({
+            where: {
+                episodeId: panel.episodeId,
+                order: { lt: panel.order }
+            },
+            orderBy: { order: 'desc' },
+            select: { action: true, scene: { select: { episodeLocation: { select: { name: true } } } } }
+        });
+
+        if (prevPanel) {
+            const locName = prevPanel.scene?.episodeLocation?.name || "Unknown Location";
+            previousShotContext = `[Previous Shot]: ${prevPanel.action} at ${locName}`;
         }
     }
 
@@ -185,11 +230,14 @@ export async function prepareVideoGenerationContext(
         styleDetail: styleContext.styleDetail,
         globalNegativePrompt: styleContext.globalNegativePrompt,
 
+        // Sora generation style (from Episode or Series)
+        soraGenerationStyle: episode?.soraGenerationStyle || episode?.series?.soraGenerationStyle || null,
+
         // Context params
         characterReferenceUrl,
         charactersOnScreen,
         sceneDescription,
-        previousShotContext: null // Note: To support chain context, we'd need to fetch previous panel. Skipping for single panel generation.
+        previousShotContext
     };
 
     const targetDuration = panelInput.videoDuration || 4;
@@ -275,6 +323,46 @@ export async function prepareVideoGenerationContext(
         inputs.aspectRatio = panelInput.aspectRatio;
     }
 
+    // Collect all referenced images for Dry Run display
+    const relatedReferenceImages: Array<{ data: string; mimeType?: string; label?: string }> = [];
+    if (episode?.characters) {
+        const textToAnalyze = ((panel.action || "") + " " + (panel.dialogue || "")).toLowerCase();
+        const foundCharacters = episode.characters.filter(c =>
+            textToAnalyze.includes(c.name.toLowerCase())
+        );
+
+        // Also include manually constrained character if not found in text
+        if (panel.characterConstraints) {
+            try {
+                const constraints = JSON.parse(panel.characterConstraints);
+                const charId = constraints.characterReferenceId;
+                if (charId) {
+                    const constrainedChar = episode.characters.find(c => c.id === charId);
+                    if (constrainedChar && !foundCharacters.find(c => c.id === constrainedChar.id)) {
+                        foundCharacters.unshift(constrainedChar); // Add to front
+                    }
+                }
+            } catch { }
+        }
+
+        const uniqueChars = Array.from(new Map(foundCharacters.map(c => [c.id, c])).values());
+
+        for (const char of uniqueChars) {
+            const bestImage = char.referenceImages?.find(img => img.isConfirmed && img.imageType === 'portrait')
+                || char.referenceImages?.find(img => img.isConfirmed)
+                || char.referenceImages?.[0];
+            const url = bestImage?.imageUrl || char.seriesCharacter?.imageUrl;
+
+            if (url) {
+                relatedReferenceImages.push({
+                    data: url,
+                    label: char.name,
+                    mimeType: "image/png" // Default, URL handled by UI
+                });
+            }
+        }
+    }
+
     // Extract systemPrompt from vendorParams if available (for dryrun display)
     const systemPrompt = (shotSpec.vendorParams as any)?._systemPrompt;
 
@@ -283,6 +371,7 @@ export async function prepareVideoGenerationContext(
         shotSpec,
         model: selectedModel,
         inputs,
-        systemPrompt
+        systemPrompt,
+        referenceImages: relatedReferenceImages
     };
 }
