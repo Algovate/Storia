@@ -57,7 +57,9 @@ export async function analyzePanel(
     let visualEnrichment = null;
 
     // Combined visual analysis (single model call)
-    if (panel.imageData && (scope === "all" || scope === "video" || scope === "audio")) {
+    // Only perform visual analysis if enabled in config
+    const enableVisualAnalysis = analysisConfig.enable_visual_analysis ?? false;
+    if (enableVisualAnalysis && panel.imageData && (scope === "all" || scope === "video" || scope === "audio")) {
         const timer = LogTimer.start(`VisualAnalysis-${panel.id}`);
         const combined = await analyzeImageForVideoAndAudioParams(
             panel.imageData,

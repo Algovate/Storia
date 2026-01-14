@@ -307,6 +307,7 @@ export interface AIAnalysisConfig {
     concurrency: number;
     skip_dialogue: boolean;
     min_dialogue_len: number;
+    enable_visual_analysis: boolean;
     enrich_panel: EnrichPanelConfig;
     beat_validation?: BeatValidationConfig;
     action_expansion?: ActionExpansionConfig;
