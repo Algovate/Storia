@@ -102,6 +102,7 @@ export default function SeriesPage({ params }: SeriesPageProps) {
         save,
         deleteSeries,
         discardChanges,
+        refreshSeries,
     } = useSeriesData({ seriesId });
 
     const {
@@ -310,6 +311,9 @@ export default function SeriesPage({ params }: SeriesPageProps) {
                                 <SeriesProductionRules
                                     formState={formState}
                                     updateField={updateField}
+                                    series={series}
+                                    seriesId={seriesId}
+                                    onRefreshSeries={refreshSeries}
                                 />
                             )}
 

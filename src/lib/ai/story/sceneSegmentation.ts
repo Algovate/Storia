@@ -8,6 +8,7 @@ import { sanitizeContent } from "../contentSanitizer";
 import { safeGenerateContent } from "../safeGenerator";
 import type { AnalyzedCharacter, AnalyzedScene } from "./types";
 import { getRepresentationTypeLabel, type RepresentationType } from "@/lib/style/profiles";
+import type { EpisodeSanitizationConfig, SeriesSanitizationConfig } from "@/types/episode";
 
 /**
  * Options for scene splitting operation
@@ -23,6 +24,11 @@ export interface SplitScenesOptions {
     scriptDetailLevel?: string;
     /** Script beats for additional context */
     scriptBeats?: unknown[]; // Type 'ScriptBeat[]' from types/script
+    /** Sanitization configuration */
+    sanitizationConfig?: {
+        episode?: EpisodeSanitizationConfig | null;
+        series?: SeriesSanitizationConfig | null;
+    };
 }
 
 export async function splitScenes(
@@ -97,7 +103,8 @@ export async function splitScenes(
 
     const responseText = await safeGenerateContent(storyText, createPrompt, {
         modelKey: "story_parse",
-        logPrefix: "[splitScenes]"
+        logPrefix: "[splitScenes]",
+        sanitizationConfig: options?.sanitizationConfig
     });
 
     const parsed = parseJsonFromText(responseText) as { scenes: AnalyzedScene[] };

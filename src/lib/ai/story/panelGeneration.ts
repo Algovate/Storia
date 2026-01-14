@@ -7,6 +7,7 @@ import { DEFAULT_TEXT_SAFETY_SETTINGS } from "../safetySettings";
 import { sanitizeContent } from "../contentSanitizer";
 import type { AnalyzedCharacter, AnalyzedScene, AnalyzedPanel } from "./types";
 import { getRepresentationTypeLabel, type RepresentationType } from "@/lib/style/profiles";
+import type { EpisodeSanitizationConfig, SeriesSanitizationConfig } from "@/types/episode";
 
 export interface GeneratePanelsOptions {
     characters: AnalyzedCharacter[]; // REQUIRED: Strong dependency
@@ -18,6 +19,10 @@ export interface GeneratePanelsOptions {
     scriptText?: string;
     scriptBeats?: { id: string; title: string; summary: string; cameraHint?: string; reference?: string; }[];
     scriptDetailLevel?: string;
+    sanitizationConfig?: {
+        episode?: EpisodeSanitizationConfig | null;
+        series?: SeriesSanitizationConfig | null;
+    };
 }
 
 function buildNarrationInstruction(preference: "auto" | "low" | "none"): string {
@@ -147,10 +152,27 @@ export async function generatePanelsForScene(
         const err = error as Error;
         if (err.message?.includes("PROHIBITED_CONTENT") || err.message?.includes("Empty response")) {
             // Simple retry logic similar to others
+            // Check if sanitization is enabled
+            const { getEffectiveSanitizationConfig } = await import("../contentSanitizer");
+            const effectiveSanitizeConfig = getEffectiveSanitizationConfig(
+                options.sanitizationConfig?.episode,
+                options.sanitizationConfig?.series
+            );
+            const { enabled: sanitizeEnabled } = effectiveSanitizeConfig;
+
+            if (!sanitizeEnabled) {
+                logger.warn("[generatePanelsForScene] Content blocked but sanitization is disabled, cannot retry");
+                throw error;
+            }
+
             logger.warn("[generatePanelsForScene] Content blocked. Retrying with sanitized inputs...");
             try {
                 // We sanitize the scene description as it's the main dynamic input
-                const sanitizedDesc = await sanitizeContent(scene.description);
+                const sanitizedDesc = await sanitizeContent(
+                    scene.description,
+                    options.sanitizationConfig?.episode,
+                    options.sanitizationConfig?.series
+                );
                 const sanitizedPrompt = prompt.replace(scene.description, sanitizedDesc);
                 const retryContents = buildContentArray(sanitizedPrompt);
                 const retryResponse = await genAI.models.generateContent({

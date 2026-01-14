@@ -107,7 +107,22 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
             },
         });
 
-        return successResponse(updated);
+        // Parse sanitizationConfig for response (consistent with GET endpoint)
+        let sanitizationConfig = null;
+        if (updated.sanitizationConfig) {
+            try {
+                sanitizationConfig = typeof updated.sanitizationConfig === "string"
+                    ? JSON.parse(updated.sanitizationConfig)
+                    : updated.sanitizationConfig;
+            } catch {
+                console.warn("Failed to parse series sanitizationConfig");
+            }
+        }
+
+        return successResponse({
+            ...updated,
+            sanitizationConfig,
+        });
     } catch (error) {
         return handleApiError(error, "update series");
     }

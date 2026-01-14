@@ -55,6 +55,18 @@ export interface EpisodeSanitizationConfig {
 
 **默认值**: `true`（启用延迟 sanitize）
 
+### enabled 说明
+
+- **true（默认）**: 启用 sanitize - 系统会在需要时调用 sanitize 函数
+- **false**: 禁用 sanitize - 完全跳过所有 sanitize 调用，包括：
+  - 预先 sanitize（当 `enableLazySanitize = false` 时）
+  - 错误重试时的 sanitize（当 `enableLazySanitize = true` 时）
+  - 视频生成时的最终 sanitize（`finalPrompt` 和 `finalNegativePrompt`）
+
+**默认值**: `false`（默认关闭 sanitize 以节省 API 成本）
+
+**注意**: 当 `enabled = false` 时，系统会完全跳过所有 sanitize 调用，不会产生任何 sanitize 相关的 API 调用。如果 AI 模型因为内容安全策略拒绝请求，系统将无法通过 sanitize 进行重试。可以通过 episode/series 级别的配置或全局配置来启用 sanitize。
+
 ## 实现细节
 
 ### 1. 类型定义
@@ -82,7 +94,8 @@ export interface EpisodeSanitizationConfig {
 **文件**: `src/lib/ai/imageGenerator.ts`
 
 - 添加了 `sanitizationConfig` 参数
-- 根据 `enableLazySanitize` 决定是否预先 sanitize：
+- 首先检查 `enabled` 配置：如果 `enabled = false`，完全跳过所有 sanitize 调用
+- 如果 `enabled = true`，根据 `enableLazySanitize` 决定是否预先 sanitize：
   - `true`: 使用原始输入，只在错误时 sanitize（延迟 sanitize）
   - `false`: 预先 sanitize 所有输入字段
 
@@ -90,8 +103,10 @@ export interface EpisodeSanitizationConfig {
 **文件**: `src/lib/story/motionPlanner.ts`
 
 - 添加了 `sanitizationConfig` 参数
-- 根据 `enableLazySanitize` 决定是否预先 sanitize
-- 在 `inferMotionFromAction()` 和 `generateSoraPromptWithAI()` 的错误处理中也会使用配置
+- 首先检查 `enabled` 配置：如果 `enabled = false`，完全跳过所有 sanitize 调用（包括预先 sanitize、错误重试 sanitize 和最终 sanitize）
+- 如果 `enabled = true`，根据 `enableLazySanitize` 决定是否预先 sanitize
+- 在 `inferMotionWithRetry()` 的错误处理中也会检查 `enabled` 配置
+- 最终的 prompt sanitize（发送给视频 API 前）也会检查 `enabled` 配置
 
 ### 4. API 更新
 
@@ -135,6 +150,19 @@ export interface EpisodeSanitizationConfig {
 
 ### 通过 API 更新剧集配置
 
+#### 示例 1: 完全禁用 sanitize（减少 API 调用）
+
+```typescript
+// PATCH /api/episodes/{id}
+{
+  "sanitizationConfig": {
+    "enabled": false  // 完全禁用 sanitize，跳过所有 sanitize 调用
+  }
+}
+```
+
+#### 示例 2: 启用预先 sanitize（提高成功率）
+
 ```typescript
 // PATCH /api/episodes/{id}
 {
@@ -143,6 +171,18 @@ export interface EpisodeSanitizationConfig {
     "minLength": 30,              // 覆盖全局最小长度阈值为 30
     "enabled": true,              // 启用 sanitize
     "whitelistEnabled": true      // 启用白名单
+  }
+}
+```
+
+#### 示例 3: 启用延迟 sanitize（默认，减少正常情况下的 API 调用）
+
+```typescript
+// PATCH /api/episodes/{id}
+{
+  "sanitizationConfig": {
+    "enableLazySanitize": true,   // 启用延迟 sanitize（默认）
+    "enabled": true               // 启用 sanitize
   }
 }
 ```

@@ -245,6 +245,10 @@ export async function generateScript(
     representationType?: RepresentationType;
     enhanced?: boolean; // Request enhanced output with quality scores
     episodeId?: string; // For audit logging
+    sanitizationConfig?: {
+      episode?: import("@/types/episode").EpisodeSanitizationConfig | null;
+      series?: import("@/types/episode").SeriesSanitizationConfig | null;
+    };
   }
 ): Promise<ScriptResult | EnhancedScriptResult> {
   const detailLevel = options?.detailLevel || "medium";
@@ -267,7 +271,8 @@ export async function generateScript(
   try {
     const responseText = await safeGenerateContent(storyText, createPrompt, {
       modelKey: "story_script",
-      logPrefix: "[generateScript]"
+      logPrefix: "[generateScript]",
+      sanitizationConfig: options?.sanitizationConfig
     });
 
     // Audit Logging

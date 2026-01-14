@@ -1,5 +1,5 @@
 import { Lock, Cog } from "lucide-react";
-import { CompactSelect, SwitchRow } from "@/components/ui";
+import { CompactSelect, SwitchRow, useToast } from "@/components/ui";
 import type { SeriesFormState } from "@/types/series";
 import {
     VIDEO_MODELS,
@@ -12,12 +12,20 @@ import { useActiveModels } from "@/hooks/useActiveModels";
 
 
 import { ProductionStrategySelector } from "@/components/common/ProductionStrategySelector";
+import { SanitizationConfigPanel } from "@/components/common/SanitizationConfigPanel";
+import type { Series } from "@/types/episode";
+import { useState } from "react";
 interface SeriesProductionRulesProps {
     formState: SeriesFormState;
     updateField: <K extends keyof SeriesFormState>(key: K, value: SeriesFormState[K]) => void;
+    series: Series | null;
+    seriesId: string;
+    onRefreshSeries?: () => Promise<void>;
 }
 
-export function SeriesProductionRules({ formState, updateField }: SeriesProductionRulesProps) {
+export function SeriesProductionRules({ formState, updateField, series, seriesId, onRefreshSeries }: SeriesProductionRulesProps) {
+    const toast = useToast();
+    const [isUpdatingSanitization, setIsUpdatingSanitization] = useState(false);
     // Dynamic Model Loading
     const { models: activeImageGenModels } = useActiveModels("image");
     const { models: activeImageEditModels } = useActiveModels("image_edit");
@@ -249,6 +257,36 @@ export function SeriesProductionRules({ formState, updateField }: SeriesProducti
                         className="w-full min-h-[120px] p-4 rounded-lg border border-input bg-background/50 focus:bg-background text-sm leading-relaxed resize-y focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
                     />
                 </div>
+            </div>
+
+            {/* Sanitization Config */}
+            <div className="p-6 rounded-xl border bg-card shadow-sm">
+                <SanitizationConfigPanel
+                    value={series?.sanitizationConfig ?? null}
+                    onChange={async (config) => {
+                        setIsUpdatingSanitization(true);
+                        try {
+                            const res = await fetch(`/api/series/${seriesId}`, {
+                                method: "PATCH",
+                                headers: { "Content-Type": "application/json" },
+                                body: JSON.stringify({ sanitizationConfig: config }),
+                            });
+                            if (!res.ok) throw new Error("Failed to update sanitization config");
+                            toast.success("Sanitize 配置已保存");
+                            // Refresh series data
+                            if (onRefreshSeries) {
+                                await onRefreshSeries();
+                            }
+                        } catch (error) {
+                            console.error("Failed to update sanitization config:", error);
+                            toast.error("保存配置失败");
+                        } finally {
+                            setIsUpdatingSanitization(false);
+                        }
+                    }}
+                    globalConfig={{ enabled: false, min_length: 50, whitelist: { enabled: true } }}
+                    level="series"
+                />
             </div>
         </div >
     );

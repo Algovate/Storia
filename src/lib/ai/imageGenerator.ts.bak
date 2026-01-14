@@ -1,0 +1,1050 @@
+
+import {
+    IMAGE_GENERATION_CONFIG,
+    ImageGenerationResult,
+} from "../geminiConfig";
+import { getEffectiveModel } from "@/lib/config/server";
+import { DEFAULT_IMAGE_MODEL } from "@/lib/constants";
+import { composeStylePrompt, type StyleContext } from "@/lib/style/composer";
+import type { EndFrameEnrichment, KeyframeGenerationContext } from "@/types/keyframes";
+import { unifiedAI } from "./unifiedClient";
+import { sanitizeGenerationText, sanitizePromptConstraints } from "./generationSanitizer";
+import type { EpisodeSanitizationConfig, SeriesSanitizationConfig } from "@/types/episode";
+
+async function logImageAudit(
+    episodeId: string | undefined,
+    action: string,
+    input: string,
+    output: string | null,
+    metadata?: Record<string, unknown>
+) {
+    if (!episodeId) return;
+    try {
+        // Extract durationMs and startTime from metadata
+        const durationMs = metadata?.durationMs as number | undefined;
+        if (!durationMs) {
+            // No duration tracking, fall back to old behavior
+            const { logDirectorAudit } = await import("@/lib/audit/directorAudit");
+            logDirectorAudit({
+                episodeId,
+                type: "image_director",
+                action,
+                input,
+                output: output || undefined,
+                metadata
+            });
+            return;
+        }
+
+        // Use audit helper with calculated start time
+        const startTime = performance.now() - durationMs;
+        const { imageAudit } = await import("@/lib/audit/auditHelper");
+        // Remove durationMs from metadata for logging
+        const restMetadata = { ...metadata };
+        delete restMetadata.durationMs;
+        imageAudit.log(action, episodeId, startTime, input, output, restMetadata);
+    } catch (e) {
+        console.warn("Failed to log image audit", e);
+    }
+}
+
+
+/**
+ * Helper to determine model override from input string
+ */
+function getTargetModel(imageGenModel?: string): string {
+    // Use provided model or default
+    const targetModel = imageGenModel || DEFAULT_IMAGE_MODEL;
+    return targetModel;
+}
+
+
+export async function generateReferenceImage(
+    characterName: string,
+    appearance: string,
+    clothing: string,
+    colors: string,
+    styleContext: StyleContext,
+    styleReferenceImageData?: string,
+    imageGenModel?: string,
+    improvementNote?: string,
+    episodeId?: string
+): Promise<ImageGenerationResult> {
+    const style = await composeStylePrompt(styleContext);
+    // Merge improvement note into appearance if provided
+    const finalAppearance = improvementNote
+        ? `${appearance}。改进要求：${improvementNote}`
+        : appearance;
+    const safeAppearance = (await sanitizeGenerationText(finalAppearance)) || finalAppearance;
+    const safeClothing = (await sanitizeGenerationText(clothing)) || clothing;
+    const safeColors = (await sanitizeGenerationText(colors)) || colors;
+    let prompt = `Create a character reference sheet.
+Name: ${characterName}
+Appearance: ${safeAppearance}
+Clothing: ${safeClothing}
+Colors: ${safeColors}
+
+Style: ${style.positive}.
+Avoid: ${style.negative}.
+
+NEGATIVE PROMPT / RESTRICTIONS:
+- NO text, NO names, NO labels, NO speech bubbles
+- NO watermarks, NO signature
+- The image must be completely text-free
+
+Create a professional character design sheet including three views: Front view, Side view, and Back view. Full body character reference.`;
+
+    if (styleReferenceImageData) {
+        prompt = `Create a character reference sheet.
+Name: ${characterName}
+Appearance: ${safeAppearance}
+Clothing: ${safeClothing}
+Colors: ${safeColors}
+
+IMPORTANT - STYLE REFERENCE USAGE:
+The provided reference image is for ART STYLE ONLY (line weight, coloring method, shading style).
+DO NOT COPY the character from the reference image.
+DO NOT COPY the gender, age, or specific features from the reference image.
+YOU MUST DRAW A NEW CHARACTER matching the "Appearance" description above, but rendered in the "Style" of the reference image.
+
+Style: ${style.positive}.
+Avoid: ${style.negative}.
+
+NEGATIVE PROMPT / RESTRICTIONS:
+- DO NOT include any text, names, or labels from the reference image.
+- DO NOT make the character look like the reference character.
+- NO watermarks, NO signature.
+- NO text, NO speech bubbles, NO letters.
+
+Create a professional character design sheet including three views: Front view, Side view, and Back view. Full body character reference.`;
+    }
+
+    const referenceImages = styleReferenceImageData
+        ? [{ data: styleReferenceImageData, mimeType: "image/png", label: "style_ref" }]
+        : undefined;
+
+    const targetModel = getTargetModel(imageGenModel);
+    const startTime = Date.now();
+
+    const result = await unifiedAI.models.generateImage({
+        prompt,
+        referenceImages,
+        usageContext: "character_reference",
+        modelOverride: targetModel
+        // Note: aspectRatio not specified - adapter will use model defaults
+        // Character references are typically square by default
+    });
+
+    const res = {
+        imageData: result.imageData,
+        mimeType: result.mimeType,
+        prompt,
+    };
+    await logImageAudit(episodeId, "generate_character_ref", prompt, "Image generated", { model: targetModel, durationMs: Date.now() - startTime });
+    return res;
+}
+
+/**
+ * Edit an existing character reference image with improvement instructions
+ */
+export async function editReferenceImage(
+    sourceImageData: string,
+    editInstruction: string,
+    styleContext?: StyleContext,
+    imageEditModel?: string,
+    episodeId?: string
+): Promise<ImageGenerationResult> {
+    const DEFAULT_EDIT_MODEL = "doubao-seededit-3-0-i2i";
+    const targetModel = imageEditModel || DEFAULT_EDIT_MODEL;
+
+    // Sanitize the edit instruction
+    const safeInstruction = (await sanitizeGenerationText(editInstruction)) || editInstruction;
+
+    // Optionally add style context to instruction
+    let finalPrompt = safeInstruction;
+    if (styleContext) {
+        const style = await composeStylePrompt(styleContext);
+        // Strengthened prompt for consistency
+        finalPrompt = `保持原图人物、构图和细节完全不变，仅执行以下修改：${safeInstruction}。
+注意：这是对现有图片的局部修改，不要重绘整个图片。
+风格上下文：${style.positive}`;
+    } else {
+        // Even without style context, we want consistency
+        finalPrompt = `保持原图人物、构图和细节完全不变，仅执行以下修改：${safeInstruction}。
+注意：这是对现有图片的局部修改，不要重绘整个图片。`;
+    }
+
+    console.log(`[editReferenceImage] Editing with instruction: "${finalPrompt}"`);
+
+    console.log(`[editReferenceImage] Editing with instruction: "${finalPrompt}"`);
+
+    const startTime = Date.now();
+    const result = await unifiedAI.models.editImage({
+        sourceImage: sourceImageData,
+        prompt: finalPrompt,
+        modelOverride: targetModel,
+        size: "adaptive",
+        guidanceScale: 5.5
+    });
+
+    const res = {
+        imageData: result.imageData,
+        mimeType: result.mimeType,
+        prompt: finalPrompt,
+    };
+    await logImageAudit(episodeId, "edit_character_ref", finalPrompt, "Image edited", { model: targetModel, editInstruction, durationMs: Date.now() - startTime });
+    return res;
+}
+
+
+export async function generateSceneImage(
+    description: string,
+    setting?: string,
+    mood?: string,
+    styleContext?: StyleContext,
+    imageGenModel?: string,
+    aspectRatio?: string,
+    episodeId?: string
+): Promise<ImageGenerationResult> {
+    const style = styleContext ? await composeStylePrompt(styleContext) : null;
+    const safeDescription = (await sanitizeGenerationText(description)) || description;
+    const safeSetting = (await sanitizeGenerationText(setting)) || setting;
+    const safeMood = (await sanitizeGenerationText(mood)) || mood;
+    let prompt = `Create a background/environment illustration for a scene.
+
+Scene description: ${safeDescription}`;
+
+    if (safeSetting) prompt += `\nLocation: ${safeSetting}`;
+    if (safeMood) prompt += `\nMood/Atmosphere: ${safeMood}`;
+
+    if (style) {
+        prompt += `\n\nStyle: ${style.positive}.
+Avoid: ${style.negative}.`;
+    }
+    prompt += `
+  
+Requirements:
+- NO characters or people in the image
+- Focus on environment, architecture, and atmosphere
+- Establish the visual tone and lighting for this scene
+- Professional quality background art suitable for story panels
+
+NEGATIVE PROMPT / RESTRICTIONS:
+- NO text, NO subtitles, NO captions
+- NO signs, NO labels
+- NO watermarks, NO signature
+- The image must be completely text-free`;
+
+    const targetAspectRatio = aspectRatio || IMAGE_GENERATION_CONFIG.aspectRatio;
+    const targetModel = getTargetModel(imageGenModel);
+    const startTime = Date.now();
+
+    const result = await unifiedAI.models.generateImage({
+        prompt,
+        usageContext: "scene_reference",
+        modelOverride: targetModel,
+        aspectRatio: targetAspectRatio
+    });
+
+    const res = {
+        imageData: result.imageData,
+        mimeType: result.mimeType,
+        prompt: style ? `${safeDescription}, ${style.positive} --ar ${aspectRatio || "16:9"}` : safeDescription,
+    };
+    await logImageAudit(episodeId, "generate_scene", res.prompt, "Image generated", { model: targetModel, durationMs: Date.now() - startTime, setting: setting || "none", mood: mood || "none" });
+    return res;
+}
+
+function strengthenPrompt(basePrompt: string, characterDescription: string, attempt: number): string {
+    if (attempt === 1) return basePrompt;
+
+    if (attempt === 2) {
+        return basePrompt + `\n\nCRITICAL CONSISTENCY REQUIREMENT:
+The character MUST maintain exact appearance matching: ${characterDescription}`;
+    }
+
+    return basePrompt + `\n\nMAXIMUM CONSISTENCY REQUIRED - FINAL ATTEMPT:
+Character specification: ${characterDescription}
+The character must look IDENTICAL to the reference in every aspect.`;
+}
+
+export type CharacterConstraints = {
+    includeOnly?: string[];
+    exclude?: string[];
+};
+
+export type PromptConstraints = {
+    positive?: string[] | null;
+    negative?: string[] | null;
+};
+
+export interface CharacterReferenceInput {
+    name: string;
+    referenceImages: {
+        data: string;
+        type: string; // "portrait" | "sheet" | "other"
+    }[];
+    isMain: boolean;
+}
+
+export interface HighFidelityOptions {
+    enabled: boolean;
+    resolution?: "1K" | "2K" | "4K";
+}
+
+export interface SceneContext {
+    description?: string | null;
+    mood?: string | null;
+    location?: string | null;
+}
+
+function calculateCameraPrompt(
+    actionSemantic: { camera: string } | null | undefined,
+    cameraType: string | null,
+    cameraAngle: string | null
+): string {
+    const effectiveCamera = actionSemantic?.camera || cameraType;
+    const cameraAngleDescriptions: Record<string, string> = {
+        "eye-level": "eye level shot",
+        "high-angle": "high angle shot (looking down)",
+        "low-angle": "low angle shot (looking up, character appears powerful)",
+        "dutch": "dutch angle (tilted, creates tension)",
+        "bird-eye": "bird's eye view (looking straight down)",
+        "worm-eye": "worm's eye view (extreme low angle)",
+    };
+
+    let cameraPrompt = "";
+    if (effectiveCamera) {
+        cameraPrompt = `Camera: ${effectiveCamera}`;
+    }
+    if (cameraAngle && cameraAngle !== "eye-level") {
+        const angleDesc = cameraAngleDescriptions[cameraAngle] || cameraAngle;
+        cameraPrompt += cameraPrompt ? `, ${angleDesc}` : `Camera angle: ${angleDesc}`;
+    }
+    return cameraPrompt;
+}
+
+// Exported for Dry Run usage
+export function selectCharacterReferenceImages(
+    allCharacterRefs: CharacterReferenceInput[] | null | undefined,
+    charactersOnScreen: string[] | null | undefined,
+    cameraType: string | null | undefined,
+    dialogue: string | null | undefined
+): { images: Array<{ data: string; mimeType: string; label: string }>; promptSuffix: string } {
+    if (!allCharacterRefs || allCharacterRefs.length === 0 || !charactersOnScreen || charactersOnScreen.length === 0) {
+        return { images: [], promptSuffix: "" };
+    }
+
+    const images: Array<{ data: string; mimeType: string; label: string }> = [];
+    let promptSuffix = "";
+
+    // Context clues
+    const isCloseUp = cameraType?.toLowerCase().includes("close") || cameraType?.toLowerCase().includes("bust");
+    const preferredType = (isCloseUp || dialogue) ? "portrait" : "sheet";
+
+    const visibleCharRefs = allCharacterRefs
+        .filter(c => charactersOnScreen.includes(c.name))
+        .slice(0, 5); // Nano Banana Pro limit: 5 human refs
+
+    visibleCharRefs.forEach((charRef, idx) => {
+        // Select the best image from the array
+        let selectedImage = charRef.referenceImages.find(img => img.type === preferredType);
+
+        // Fallback: If preferred not found, use "sheet"
+        if (!selectedImage) {
+            selectedImage = charRef.referenceImages.find(img => img.type === "sheet");
+        }
+
+        // Fallback: Use ANY image
+        if (!selectedImage && charRef.referenceImages.length > 0) {
+            selectedImage = charRef.referenceImages[0];
+        }
+
+        if (selectedImage) {
+            images.push({
+                data: selectedImage.data,
+                mimeType: "image/png",
+                label: `ref_char_${idx}`
+            });
+        }
+    });
+
+    if (visibleCharRefs.length > 0) {
+        promptSuffix += `\n\n[CHARACTER REFERENCE IMAGES]: `;
+        visibleCharRefs.forEach((charRef, idx) => {
+            promptSuffix += `\n - Reference Image ${idx + 1}: "${charRef.name}" - Use this as the definitive visual reference for ${charRef.name}'s appearance, outfit, and features.`;
+        });
+        promptSuffix += `\n\nIMPORTANT: Each character MUST look identical to their respective reference image. Maintain strict visual consistency.`;
+    }
+
+    return { images, promptSuffix };
+}
+// Exported for Dry Run usage
+export function buildPanelPrompt(
+    action: string,
+    emotion: string | null,
+    cameraType: string | null,
+    cameraAngle: string | null,
+    dialogue: string | null,
+    characterDescription: string,
+    narration: string | null,
+    charactersOnScreen: string[] | null,
+    characterConstraints: CharacterConstraints | null,
+    promptConstraints: PromptConstraints | null,
+    actionSemantic: { category: string; intensity: string; camera: string } | null | undefined,
+    style: { positive: string; negative: string } | null,
+    retryAttempt: number | undefined,
+    globalNegativePrompt: string | null,
+    sceneReferenceImageData: string | undefined,
+    sceneContext?: SceneContext | null,
+    itemContext?: {
+        name: string;
+        description: string;
+    } | null,
+    panelCinematicPrompt?: string | null
+): { prompt: string; images: Array<{ data: string; mimeType?: string; label?: string }> } {
+    let prompt = `Create a storyboard panel image:
+Scene: ${action}
+Character: ${characterDescription}`;
+
+    // Inject Scene Context (Environment/Atmosphere)
+    if (sceneContext?.description) {
+        prompt += `\nSetting: ${sceneContext.description}`;
+    }
+    if (sceneContext?.location) {
+        prompt += `\nLocation: ${sceneContext.location}`;
+    }
+    if (sceneContext?.mood) {
+        prompt += `\nAtmosphere: ${sceneContext.mood}`;
+    }
+
+    if (charactersOnScreen && charactersOnScreen.length > 0) {
+        prompt += `\nCharacters on screen: ${charactersOnScreen.join(", ")}`;
+    }
+
+    if (characterConstraints?.includeOnly && characterConstraints.includeOnly.length > 0) {
+        prompt += `\nInclude ONLY these characters: ${characterConstraints.includeOnly.join(", ")}`;
+    }
+
+    if (promptConstraints?.positive && promptConstraints.positive.length > 0) {
+        prompt += `\nMust include: ${promptConstraints.positive.join(", ")}`;
+    }
+
+    if (emotion) prompt += `\nEmotion: ${emotion}`;
+
+    const cameraPrompt = calculateCameraPrompt(actionSemantic, cameraType, cameraAngle);
+    if (cameraPrompt) prompt += `\n${cameraPrompt}`;
+
+    if (narration) {
+        prompt += `\nStory Context (VISUAL REFERENCE ONLY): ${narration}\n(Note: This is for atmosphere. DO NOT render text/caption.)`;
+    } else if (dialogue) {
+        prompt += `\nCharacter Acting Context: The character is saying lines implying "${dialogue}"\n(Instruction: Depict the appropriate facial expression and body language matching this line. DO NOT generate speech bubbles or text.)`;
+    }
+
+    if (actionSemantic) {
+        prompt += `\n\nAction Emphasis:
+- Action category: ${actionSemantic.category}
+- Intensity: ${actionSemantic.intensity}
+- Dynamic composition: Emphasize movement and impact`;
+    }
+
+    if (characterDescription.includes('Profession:')) {
+        prompt += `\n\nCharacter Context: Consider the character's profession when depicting their appearance, posture, and any relevant props or accessories.`;
+    }
+    if (characterDescription.includes('Story role:')) {
+        prompt += `\n\nNarrative Context: The character's story role should influence their visual presence and expression in the scene.`;
+    }
+    if (characterDescription.includes('Personality:')) {
+        prompt += `\n\nPersonality Expression: Reflect the character's personality in their facial expression, body language, and overall demeanor.`;
+    }
+
+    if (itemContext) {
+        prompt += `\n\n[ITEM/PROP EMPHASIS]:
+Prop Name: ${itemContext.name}
+Description: ${itemContext.description}
+Requirement: This item MUST appear in the panel and match the description.`;
+    }
+
+    if (style) {
+        prompt += `\n\nStyle: ${style.positive}.
+Avoid: ${style.negative}.`;
+    }
+
+    if (panelCinematicPrompt) {
+        prompt += `\nCinematic Shot: ${panelCinematicPrompt}`;
+    }
+
+    if (sceneReferenceImageData) {
+        prompt += `\nIMPORTANT: Use the provided scene reference image for the background/environment. Adapt the angle/perspective as needed for the shot, but keep the architectural/environmental details consistent.`;
+    }
+
+    prompt += `\n\nNEGATIVE PROMPT / RESTRICTIONS:
+- NO text, NO speech bubbles, NO dialogue boxes, NO captions
+- NO sound effects text, NO subtitles
+- The image must be completely text-free`;
+
+    const negativeConstraints = [
+        globalNegativePrompt,
+        style?.negative,
+        ...(promptConstraints?.negative || []),
+        ...(characterConstraints?.exclude || []),
+    ].filter(Boolean);
+
+    if (negativeConstraints.length > 0) {
+        prompt += `\nAVOID: ${negativeConstraints.join(", ")}`;
+    }
+
+    if (retryAttempt && retryAttempt > 1) {
+        prompt = strengthenPrompt(prompt, characterDescription, retryAttempt);
+    }
+
+    return { prompt, images: [] }; // Images are handled separately in the main function but prompt structure needs to be consistent
+}
+
+export async function generatePanelImage(
+    action: string,
+    emotion: string | null,
+    cameraType: string | null,
+    cameraAngle: string | null,
+    dialogue: string | null,
+    characterDescription: string,
+    referenceImageData?: string,
+    sceneReferenceImageData?: string,
+    previousPanelData?: string,
+    actionSemantic?: {
+        category: string;
+        phase: string;
+        intensity: string;
+        camera: string;
+        fx_profile: string;
+    } | null,
+    styleContext?: StyleContext,
+    retryAttempt?: number,
+    usePreviousPanel?: boolean,
+    aspectRatio?: string,
+    narration?: string | null,
+    globalNegativePrompt?: string | null,
+    promptConstraints?: PromptConstraints | null,
+    characterConstraints?: CharacterConstraints | null,
+    charactersOnScreen?: string[] | null,
+    allCharacterRefs?: CharacterReferenceInput[] | null,
+    highFidelityOptions?: HighFidelityOptions | null,
+    imageGenModel?: string,
+    sanitizationConfig?: {
+        episode?: EpisodeSanitizationConfig | null;
+        series?: SeriesSanitizationConfig | null;
+    },
+    episodeId?: string,
+    sceneContext?: SceneContext | null,
+    itemContext?: {
+        name: string;
+        description: string;
+        referenceImage?: string; // Base64
+    } | null,
+    // Panel-specific cinematic parameters
+    panelCinematicParams?: {
+        timeOfDay?: string | null;
+        focalLength?: string | null;
+        depthOfField?: string | null;
+    } | null
+): Promise<ImageGenerationResult> {
+    const shouldUsePreviousPanel = usePreviousPanel !== false && previousPanelData !== undefined;
+    const style = styleContext ? await composeStylePrompt(styleContext) : null;
+
+    // Generate panel-specific cinematic prompt
+    let panelCinematicPrompt: string | null = null;
+    if (panelCinematicParams) {
+        const { getPanelCinematicPrompt } = await import('@/types/cinematic');
+        // @ts-expect-error - dynamic import types might be slightly off
+        panelCinematicPrompt = getPanelCinematicPrompt(panelCinematicParams);
+    }
+
+    // Helper to run generation (removed pre-sanitize, will sanitize on error only)
+    const executeGeneration = async (
+        currentAction: string,
+        currentCharDesc: string,
+        currentDialogue: string | null,
+        currentNarration: string | null,
+        currentGlobalNegativePrompt: string | null,
+        currentPromptConstraints: PromptConstraints | null
+    ) => {
+        const { prompt } = buildPanelPrompt(
+            currentAction,
+            emotion,
+            cameraType,
+            cameraAngle,
+            currentDialogue,
+            currentCharDesc,
+            currentNarration,
+            charactersOnScreen || null,
+            characterConstraints || null,
+            currentPromptConstraints,
+            actionSemantic,
+            style,
+            retryAttempt,
+            currentGlobalNegativePrompt,
+            sceneReferenceImageData,
+            sceneContext,
+            itemContext,
+            panelCinematicPrompt
+        );
+
+        const images: Array<{ data: string; mimeType?: string; label?: string }> = [];
+
+        // Select reference images
+        if (charactersOnScreen && charactersOnScreen.length > 0) {
+            const effectiveCamera = actionSemantic?.camera || cameraType;
+            const selectedRefs = selectCharacterReferenceImages(
+                allCharacterRefs,
+                charactersOnScreen,
+                effectiveCamera || null,
+                currentDialogue || null
+            );
+            images.push(...selectedRefs.images);
+
+            if (selectedRefs.promptSuffix) {
+                // We append this here because it depends on reference selection logic
+                // Ideally this should also be in buildPanelPrompt but for now we append
+                // prompt is a string, so we must append to a new variable or modify returned prompt structure
+            }
+        } else {
+            // Legacy/Single Main Character flow (fallback)
+            if (referenceImageData) {
+                images.push({ data: referenceImageData, mimeType: "image/png", label: "ref_main" });
+            }
+        }
+
+        if (sceneReferenceImageData) {
+            images.push({ data: sceneReferenceImageData, mimeType: "image/png", label: "ref_scene" });
+        }
+
+        if (previousPanelData) {
+            images.push({ data: previousPanelData, mimeType: "image/png", label: "ref_prev_panel" });
+        }
+
+
+        if (itemContext?.referenceImage) {
+            images.push({ data: itemContext.referenceImage, mimeType: "image/png", label: "ref_prop" });
+        }
+
+        // Re-calculate prompt with suffix if needed (duplicating some logic for safety refactor speed)
+        let finalPrompt = prompt;
+        if (charactersOnScreen && charactersOnScreen.length > 0) {
+            const effectiveCamera = actionSemantic?.camera || cameraType;
+            const selectedRefs = selectCharacterReferenceImages(
+                allCharacterRefs,
+                charactersOnScreen,
+                effectiveCamera || null,
+                currentDialogue || null
+            );
+            if (selectedRefs.promptSuffix) {
+                finalPrompt += selectedRefs.promptSuffix;
+            }
+        }
+
+        let targetModel = getTargetModel(imageGenModel);
+
+        if (highFidelityOptions?.enabled) {
+            const hifiModel = getEffectiveModel("high_fidelity_image_generation", "high_fidelity_image");
+            if (hifiModel) {
+                targetModel = hifiModel;
+            }
+        }
+
+        const result = await unifiedAI.models.generateImage({
+            prompt: finalPrompt,
+            referenceImages: images.length > 0 ? images : undefined,
+            usageContext: "panel",
+            resolution: highFidelityOptions?.enabled ? highFidelityOptions.resolution : undefined,
+            aspectRatio: aspectRatio || IMAGE_GENERATION_CONFIG.aspectRatio,
+            modelOverride: targetModel
+        });
+
+        return {
+            imageData: result.imageData,
+            mimeType: result.mimeType,
+            prompt: finalPrompt,
+        };
+    };
+
+    // Check sanitization config
+    const episodeConfig = sanitizationConfig?.episode;
+    const seriesConfig = sanitizationConfig?.series;
+    const { getEffectiveSanitizationConfig } = await import("./contentSanitizer");
+    const effectiveSanitizeConfig = getEffectiveSanitizationConfig(episodeConfig, seriesConfig);
+    const { enableLazySanitize, enabled: sanitizeEnabled } = effectiveSanitizeConfig;
+
+    // Pre-sanitize if lazy sanitize is disabled AND sanitization is enabled
+    let sanitizedAction = action;
+    let sanitizedCharDesc = characterDescription;
+    let sanitizedDialogue = dialogue;
+    let sanitizedNarration = narration;
+    let sanitizedGlobalNegativePrompt = globalNegativePrompt;
+    let sanitizedConstraints = promptConstraints;
+
+    if (!enableLazySanitize && sanitizeEnabled) {
+        console.log("[generatePanelImage] Pre-sanitizing inputs (enableLazySanitize = false)");
+        const [sAction, sCharDesc, sDialogue, sNarration, sGlobalNegative, sConstraints] = await Promise.all([
+            sanitizeGenerationText(action, episodeConfig, seriesConfig),
+            sanitizeGenerationText(characterDescription, episodeConfig, seriesConfig),
+            dialogue ? sanitizeGenerationText(dialogue, episodeConfig, seriesConfig) : Promise.resolve(null),
+            narration ? sanitizeGenerationText(narration, episodeConfig, seriesConfig) : Promise.resolve(null),
+            globalNegativePrompt ? sanitizeGenerationText(globalNegativePrompt, episodeConfig, seriesConfig) : Promise.resolve(null),
+            promptConstraints ? sanitizePromptConstraints(promptConstraints, episodeConfig, seriesConfig) : Promise.resolve(null),
+        ]);
+
+        sanitizedAction = sAction || action;
+        sanitizedCharDesc = sCharDesc || characterDescription;
+        sanitizedDialogue = sDialogue || dialogue;
+        sanitizedNarration = sNarration || narration;
+        sanitizedGlobalNegativePrompt = sGlobalNegative || globalNegativePrompt;
+        sanitizedConstraints = sConstraints || promptConstraints;
+    }
+
+    const targetModel = getTargetModel(imageGenModel);
+    const startTime = Date.now();
+
+    try {
+        // Use pre-sanitized inputs if lazy sanitize is disabled, otherwise use original inputs
+        const result = await executeGeneration(
+            sanitizedAction,
+            sanitizedCharDesc,
+            sanitizedDialogue || null,
+            sanitizedNarration || null,
+            sanitizedGlobalNegativePrompt || null,
+            sanitizedConstraints || null
+        );
+        await logImageAudit(episodeId, "generate_panel", result.prompt || "unknown", "Image generated", { model: targetModel, durationMs: Date.now() - startTime, attempt: retryAttempt });
+        return result;
+    } catch (error) {
+        const err = error as Error;
+        // Check for sensitive content error - sanitize and retry (only if lazy sanitize was enabled AND sanitization is enabled, otherwise inputs were already sanitized or sanitization is disabled)
+        if (err.message?.includes("SensitiveContent") || err.message?.includes("sensitive information") || err.message?.includes("400")) {
+            // If we already pre-sanitized and still got an error, don't retry (would be redundant)
+            if (!enableLazySanitize || !sanitizeEnabled) {
+                if (!sanitizeEnabled) {
+                    console.warn("[generatePanelImage] Content blocked but sanitization is disabled, cannot retry");
+                } else {
+                    console.warn("[generatePanelImage] Content blocked even after pre-sanitization");
+                }
+                throw error;
+            }
+
+            console.warn("[generatePanelImage] Sensitive content detected. Sanitizing inputs and retrying...");
+
+            try {
+                const [rsAction, rsCharDesc, rsDialogue, rsNarration, rsGlobalNegative] = await Promise.all([
+                    sanitizeGenerationText(action, episodeConfig, seriesConfig),
+                    sanitizeGenerationText(characterDescription, episodeConfig, seriesConfig),
+                    dialogue ? sanitizeGenerationText(dialogue, episodeConfig, seriesConfig) : Promise.resolve(null),
+                    narration ? sanitizeGenerationText(narration, episodeConfig, seriesConfig) : Promise.resolve(null),
+                    globalNegativePrompt ? sanitizeGenerationText(globalNegativePrompt, episodeConfig, seriesConfig) : Promise.resolve(null),
+                ]);
+
+                const retrySanitizedAction = rsAction || action;
+                const retrySanitizedCharDesc = rsCharDesc || characterDescription;
+                const retrySanitizedDialogue = rsDialogue || dialogue;
+                const retrySanitizedNarration = rsNarration || narration;
+                const retrySanitizedGlobalNegativePrompt = rsGlobalNegative || globalNegativePrompt;
+
+                // Also sanitize positive prompts if they exist
+                const retrySanitizedConstraints = promptConstraints ? await sanitizePromptConstraints(promptConstraints, episodeConfig, seriesConfig) : null;
+
+                // Also sanitize positive prompts if they exist
+                console.log("[generatePanelImage] Retrying with sanitized content");
+                const startTime = Date.now();
+                const result = await executeGeneration(
+                    retrySanitizedAction,
+                    retrySanitizedCharDesc,
+                    retrySanitizedDialogue || null,
+                    retrySanitizedNarration || null,
+                    retrySanitizedGlobalNegativePrompt || null,
+                    retrySanitizedConstraints
+                );
+                await logImageAudit(episodeId, "generate_panel", result.prompt || "unknown", "Image generated (retry)", { model: targetModel, durationMs: Date.now() - startTime, attempt: retryAttempt, sanitized: true });
+                return result;
+
+            } catch (retryErr) {
+                console.error("[generatePanelImage] Retry with sanitized content failed:", retryErr);
+                throw error; // Throw original error if retry fails
+            }
+        }
+        throw error;
+    }
+
+
+}
+
+/**
+ * Prepares the generation context (prompt, inputs) without executing the API call.
+ * This is used for "Dry Run" preview.
+ */
+export async function preparePanelGenerationContext(
+    action: string,
+    emotion: string | null,
+    cameraType: string | null,
+    cameraAngle: string | null,
+    dialogue: string | null,
+    characterDescription: string,
+    referenceImageData?: string,
+    sceneReferenceImageData?: string,
+    previousPanelData?: string,
+    actionSemantic?: {
+        category: string;
+        phase: string;
+        intensity: string;
+        camera: string;
+        fx_profile: string;
+    } | null,
+    styleContext?: StyleContext,
+    aspectRatio?: string,
+    narration?: string | null,
+    globalNegativePrompt?: string | null,
+    promptConstraints?: PromptConstraints | null,
+    characterConstraints?: CharacterConstraints | null,
+    charactersOnScreen?: string[] | null,
+    allCharacterRefs?: CharacterReferenceInput[] | null,
+    imageGenModel?: string,
+    sceneContext?: SceneContext | null,
+    itemContext?: {
+        name: string;
+        description: string;
+        referenceImage?: string;
+    } | null,
+    panelCinematicParams?: {
+        timeOfDay?: string | null;
+        focalLength?: string | null;
+        depthOfField?: string | null;
+    } | null
+) {
+    const style = styleContext ? await composeStylePrompt(styleContext) : null;
+    const targetModel = getTargetModel(imageGenModel);
+
+    // Generate panel-specific cinematic prompt
+    let panelCinematicPrompt: string | null = null;
+    if (panelCinematicParams) {
+        const { getPanelCinematicPrompt } = await import('@/types/cinematic');
+        // @ts-expect-error - dynamic import types might be slightly off
+        panelCinematicPrompt = getPanelCinematicPrompt(panelCinematicParams);
+    }
+
+    // Sanitize inputs (using defaults for Dry Run to be safe, or skip if we assume trusted preview)
+    // For Dry Run, we use "Simple Sanitize" to mimic real flow without heavy retries
+    const safeAction = (await sanitizeGenerationText(action)) || action;
+    const safeCharDesc = (await sanitizeGenerationText(characterDescription)) || characterDescription;
+    const safeDialogue = dialogue ? ((await sanitizeGenerationText(dialogue)) ?? null) : null;
+    const safeNarration = narration ? ((await sanitizeGenerationText(narration)) ?? null) : null;
+
+    const { prompt } = buildPanelPrompt(
+        safeAction,
+        emotion,
+        cameraType,
+        cameraAngle,
+        safeDialogue,
+        safeCharDesc,
+        safeNarration,
+        charactersOnScreen || null,
+        characterConstraints || null,
+        promptConstraints || null,
+        actionSemantic,
+        style,
+        undefined, // retryAttempt
+        globalNegativePrompt ?? null,
+        sceneReferenceImageData,
+        sceneContext,
+        itemContext,
+        panelCinematicPrompt
+    );
+
+    const images: Array<{ data: string; mimeType?: string; label?: string }> = [];
+    let finalPrompt = prompt;
+
+    // Select reference images
+    if (charactersOnScreen && charactersOnScreen.length > 0) {
+        const effectiveCamera = actionSemantic?.camera || cameraType;
+        const selectedRefs = selectCharacterReferenceImages(
+            allCharacterRefs,
+            charactersOnScreen,
+            effectiveCamera ?? null,
+            safeDialogue ?? null
+        );
+        images.push(...selectedRefs.images);
+
+        if (selectedRefs.promptSuffix) {
+            finalPrompt += selectedRefs.promptSuffix;
+        }
+    } else {
+        if (referenceImageData) {
+            images.push({ data: referenceImageData, mimeType: "image/png", label: "ref_main" });
+        }
+    }
+
+    if (sceneReferenceImageData) {
+        images.push({ data: sceneReferenceImageData, mimeType: "image/png", label: "ref_scene" });
+    }
+
+    if (previousPanelData) {
+        images.push({ data: previousPanelData, mimeType: "image/png", label: "ref_prev_panel" });
+    }
+
+    if (itemContext?.referenceImage) {
+        images.push({ data: itemContext.referenceImage, mimeType: "image/png", label: "ref_prop" });
+    }
+
+    return {
+        prompt: finalPrompt,
+        referenceImages: images,
+        model: targetModel,
+        aspectRatio: aspectRatio || IMAGE_GENERATION_CONFIG.aspectRatio,
+        styleContext: style
+    };
+}
+
+
+export async function generateEndFrameImage(
+    startFrameData: string,
+    action: string,
+    cameraMotion: string | null,
+    characterDescription: string,
+    styleContext?: StyleContext,
+    aspectRatio?: string,
+    imageGenModel?: string,
+    enrichment?: EndFrameEnrichment,
+    duration?: number,
+    keyframeContext?: KeyframeGenerationContext,
+    episodeId?: string
+): Promise<ImageGenerationResult> {
+    const motionPromptMap: Record<string, string> = {
+        "zoom_in": "The camera executes a zoom in. The subject should appear noticeably closer/larger.",
+        "zoom_out": "The camera executes a zoom out. The subject should appear noticeably further/smaller.",
+        "pan_left": "The camera pans left. The scene composition shifts to the right.",
+        "pan_right": "The camera pans right. The scene composition shifts to the left.",
+        "shake": "Dynamic camera shake effect. The angle is askew, conveying movement or impact.",
+        "static": "Static shot with subtle changes in pose, expression, or lighting.",
+    };
+
+    const motionHint = cameraMotion ? motionPromptMap[cameraMotion] || cameraMotion : "Subtle natural movement";
+
+    let changeIntensity = "moderate";
+    let changeDescription = "noticeable visual changes";
+    if (duration && duration >= 30) {
+        changeIntensity = "significant";
+        changeDescription = "substantial visual progression showing clear before/after difference";
+    } else if (duration && duration >= 15) {
+        changeIntensity = "moderate";
+        changeDescription = "clear visual changes in pose, expression, or composition";
+    } else if (duration && duration < 8) {
+        changeIntensity = "subtle";
+        changeDescription = "subtle but perceptible changes";
+    }
+
+    const actionDescription = enrichment?.reasoning || action;
+    const safeActionDescription = (await sanitizeGenerationText(actionDescription)) || actionDescription;
+    const safeCharacterDescription = (await sanitizeGenerationText(characterDescription)) || characterDescription;
+
+    let semanticHint = "";
+    if (enrichment?.actionSemantic) {
+        const { intensity, category, phase } = enrichment.actionSemantic;
+        semanticHint = `\nAction Semantics: ${category} action at ${intensity} intensity, currently in ${phase} phase.`;
+    }
+
+    let keyframePhaseHint = "";
+    const keyframeRatio = keyframeContext && typeof keyframeContext.timeRatio === "number"
+        ? keyframeContext.timeRatio
+        : null;
+    if (keyframeRatio !== null) {
+        const ratio = keyframeRatio;
+        if (ratio < 0.3) {
+            keyframePhaseHint = "\nKeyframe Position: EARLY - Show the beginning/buildup of the motion sequence.";
+        } else if (ratio < 0.7) {
+            keyframePhaseHint = "\nKeyframe Position: MIDDLE - Show peak intensity/action climax.";
+        } else {
+            keyframePhaseHint = "\nKeyframe Position: LATE - Show completion/resolution of the action.";
+        }
+    }
+
+    let stagingHint = "";
+    if (enrichment?.staging) {
+        const { foreground, midground, background } = enrichment.staging;
+        const parts = [];
+        if (foreground) parts.push(`Foreground: ${foreground}`);
+        if (midground) parts.push(`Midground: ${midground}`);
+        if (background) parts.push(`Background: ${background}`);
+        if (parts.length > 0) {
+            stagingHint = `\nScene Layers: ${parts.join("; ")}`;
+        }
+    }
+
+    let lightingHint = "";
+    if (enrichment?.lighting) {
+        const { time, tone, key, fill, rim } = enrichment.lighting;
+        const parts = [];
+        if (time) parts.push(`Time: ${time}`);
+        if (tone) parts.push(`Tone: ${tone}`);
+        if (key) parts.push(`Key: ${key}`);
+        if (fill) parts.push(`Fill: ${fill}`);
+        if (rim) parts.push(`Rim: ${rim}`);
+        if (parts.length > 0) {
+            lightingHint = `\nLighting/Time: ${parts.join("; ")}`;
+        }
+    }
+
+    const changeRequirement = cameraMotion === "static"
+        ? `Keep the same composition but introduce ${changeDescription} that match the time position.`
+        : `Introduce ${changeDescription} that reflect the camera movement and action progression for this time position. The frame must be visually distinct from the start frame.`;
+
+    const style = styleContext ? await composeStylePrompt(styleContext) : null;
+    const isEndFrame = keyframeRatio !== null ? keyframeRatio >= 0.999 : true;
+    const keyframeKind = isEndFrame ? "END FRAME" : "KEYFRAME";
+    const timePosition = keyframeRatio !== null
+        ? `${Math.round(keyframeRatio * 100)}%${typeof keyframeContext?.timeSec === "number" ? ` (${keyframeContext.timeSec}s)` : ""}${typeof duration === "number" ? ` of ${duration}s` : ""}`
+        : null;
+    const completionRequirement = isEndFrame
+        ? "Show the state AFTER the action/camera movement is complete."
+        : "Show the state at this time position within the action/camera movement (not necessarily complete).";
+
+    let prompt = `Generate the ${keyframeKind} for video motion interpolation.
+
+Reference: Start Frame (provided image)
+Action Context: ${safeActionDescription}
+Camera Movement: ${motionHint}
+Change Intensity: ${changeIntensity.toUpperCase()}
+${timePosition ? `Time Position: ${timePosition}` : ""}${semanticHint}${keyframePhaseHint}${stagingHint}${lightingHint}
+
+Character: ${safeCharacterDescription}
+
+Key Requirements:
+1. Match the Start Frame's art style and character appearance precisely
+2. ${completionRequirement}
+3. ${changeRequirement}
+4. The visual difference must be clear enough for smooth video interpolation
+5. Maintain high consistency while ensuring distinct visual progression
+6. NO text, NO subtitles, NO watermarks, NO frames/borders`;
+
+    if (style) {
+        prompt += `\n\nStyle: ${style.positive}.\nAvoid: ${style.negative}.`;
+    }
+
+    const images = [{ data: startFrameData, mimeType: "image/png", label: "start_frame" }];
+
+    const aspect = aspectRatio || IMAGE_GENERATION_CONFIG.aspectRatio;
+
+    const targetModel = getTargetModel(imageGenModel);
+    const startTime = Date.now();
+
+    const result = await unifiedAI.models.generateImage({
+        prompt,
+        referenceImages: images,
+        usageContext: "end_frame",
+        modelOverride: targetModel,
+        aspectRatio: aspect
+    });
+
+    const res = {
+        imageData: result.imageData,
+        mimeType: result.mimeType,
+        prompt,
+    };
+    await logImageAudit(episodeId, "generate_end_frame", prompt, "Image generated", { model: targetModel, durationMs: Date.now() - startTime });
+    return res;
+}

@@ -12,6 +12,7 @@ import { VOLCENGINE_VOICES } from "@/lib/ttsAdapters/volcengineVoices";
 import { useScriptDetailLevel } from "@/hooks/useScriptDetailLevel";
 import { useActiveModels } from "@/hooks/useActiveModels";
 import { ProductionStrategySelector } from "@/components/common/ProductionStrategySelector";
+import { SanitizationConfigPanel } from "@/components/common/SanitizationConfigPanel";
 
 import { SettingsFormState } from "@/hooks/useEpisodeSettings";
 
@@ -20,6 +21,8 @@ interface VideoAudioTabProps {
     seriesLocks: Record<string, any>;
     updateField: <K extends keyof SettingsFormState>(field: K, value: SettingsFormState[K]) => void;
     episode: Episode | null;
+    linkedSeries?: { sanitizationConfig?: any } | null;
+    onRefreshEpisode?: () => Promise<void>;
 }
 
 const NARRATION_PREFERENCES = [
@@ -38,8 +41,9 @@ const SCRIPT_DETAIL_OPTIONS = [
     { value: "high", label: "高 - 动作/情绪", description: "7+ 个 beat，带镜头和情绪提示" },
 ];
 
-export function VideoAudioTab({ formState, seriesLocks, updateField, episode }: VideoAudioTabProps) {
+export function VideoAudioTab({ formState, seriesLocks, updateField, episode, linkedSeries, onRefreshEpisode }: VideoAudioTabProps) {
     const toast = useToast();
+    const [isUpdatingSanitization, setIsUpdatingSanitization] = useState(false);
     const [showAllVoices, setShowAllVoices] = useState(false);
     const [isRecommendingNarrator, setIsRecommendingNarrator] = useState(false);
     const [narratorRecommendReason, setNarratorRecommendReason] = useState("");
@@ -355,6 +359,38 @@ export function VideoAudioTab({ formState, seriesLocks, updateField, episode }: 
                         description="分析分镜情绪，自动生成并铺设背景音乐"
                         checked={formState.audioDirectorAutoGenerateBgm}
                         onCheckedChange={(v) => updateField("audioDirectorAutoGenerateBgm", v)}
+                    />
+                </div>
+
+                {/* Sanitization Config */}
+                <div className="p-5 rounded-xl border bg-card shadow-sm">
+                    <SanitizationConfigPanel
+                        value={episode?.sanitizationConfig ?? null}
+                        onChange={async (config) => {
+                            if (!episode?.id) return;
+                            setIsUpdatingSanitization(true);
+                            try {
+                                const res = await fetch(`/api/episodes/${episode.id}`, {
+                                    method: "PATCH",
+                                    headers: { "Content-Type": "application/json" },
+                                    body: JSON.stringify({ sanitizationConfig: config }),
+                                });
+                                if (!res.ok) throw new Error("Failed to update sanitization config");
+                                toast.success("Sanitize 配置已保存");
+                                // Refresh episode data
+                                if (onRefreshEpisode) {
+                                    await onRefreshEpisode();
+                                }
+                            } catch (error) {
+                                console.error("Failed to update sanitization config:", error);
+                                toast.error("保存配置失败");
+                            } finally {
+                                setIsUpdatingSanitization(false);
+                            }
+                        }}
+                        parentConfig={linkedSeries?.sanitizationConfig ?? null}
+                        globalConfig={{ enabled: false, min_length: 50, whitelist: { enabled: true } }}
+                        level="episode"
                     />
                 </div>
             </div>

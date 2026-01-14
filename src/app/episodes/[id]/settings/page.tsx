@@ -156,6 +156,8 @@ export default function SettingsPage({ params }: SettingsPageProps) {
                                         seriesLocks={seriesLocks}
                                         updateField={updateField}
                                         episode={episode}
+                                        linkedSeries={linkedSeries}
+                                        onRefreshEpisode={refreshEpisode}
                                     />
                                 )}
 

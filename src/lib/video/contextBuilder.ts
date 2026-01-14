@@ -3,65 +3,28 @@ import prisma from "@/lib/db";
 import { DEFAULT_VIDEO_MODEL } from "@/lib/constants";
 import { getVideoModelCapabilities, snapDuration } from "@/lib/modelCapabilities";
 import { getVideoAdapter } from "@/lib/videoAdapters";
-import { generateShotSpecFromPanel } from "@/lib/story/motionPlanner";
-import { getCinematicStylePrompt } from "@/types/style";
+import { resolveVideoStyleContext } from '@/lib/video/styleContext';
+import { generateShotSpecFromPanel, type PanelInput } from "@/lib/story/motionPlanner";
+
+// Initialize adapters
 import { buildKeyframeSegments, parsePanelKeyframes } from "@/lib/panels/keyframes";
 import type { Panel } from "@prisma/client";
-import type { VideoShotSpec } from "@/types/shotSpec";
 
 // Initialize adapters
 import '@/lib/videoAdapters/localAdapter';
 import '@/lib/videoAdapters/volcengineAdapter';
 import '@/lib/videoAdapters/sora2Adapter';
 import '@/lib/videoAdapters/gptproto';
-
+import '@/lib/videoAdapters/yunwu';
 
 interface ExtendedPanel extends Panel {
     visualEnrichment?: string;
 }
 
-function toPanelInput(
-    panel: Panel,
-    model: string,
-    episodeConfig?: { enableModelAudio?: boolean },
-    allPanels?: Panel[],
-    styleConfig?: {
-        colorContext?: string | null;
-        lightingContext?: string | null;
-        textureContext?: string | null;
-        cameraContext?: string | null;
-        globalTone?: string | null;
-    },
-    aspectRatio?: string | null,
-    styleDetail?: string | null,
-    globalNegativePrompt?: string | null
-) {
-    const soundSpec = panel.soundDesignSpec ? JSON.parse(panel.soundDesignSpec as string) : {};
-    const enableModelAudio = soundSpec.enableModelAudio !== undefined
-        ? soundSpec.enableModelAudio
-        : (episodeConfig?.enableModelAudio ?? true);
-
-    return {
-        id: panel.id,
-        action: panel.action || "",
-        emotion: panel.emotion || "",
-        cameraType: panel.cameraType || "",
-        cameraMotion: panel.cameraMotion || "",
-        imageUrl: panel.imageUrl || "",
-        videoDuration: panel.targetVideoDuration || 5,
-        videoModel: model,
-        enableModelAudio,
-        visualEnrichment: (panel as ExtendedPanel).visualEnrichment ? JSON.parse((panel as ExtendedPanel).visualEnrichment!) : null,
-        styleConfig,
-        aspectRatio,
-        styleDetail,
-        globalNegativePrompt,
-    };
-}
-
 export async function prepareVideoGenerationContext(
     panelId: string,
-    overrideModel?: string
+    overrideModel?: string,
+    skipInference?: boolean
 ) {
     const panel = await prisma.panel.findUnique({
         where: { id: panelId },
@@ -127,55 +90,12 @@ export async function prepareVideoGenerationContext(
     // Default model if not overridden
     const selectedModel = overrideModel || (episodeVideoConfig?.videoModel) || DEFAULT_VIDEO_MODEL;
 
-    // Import preset configuration
-    const { getStylePreset } = await import('@/lib/video/stylePresets');
-
-    // Expand presets to default configs (Episode preset takes priority)
-    const episodePreset = getStylePreset(episode?.stylePreset);
-    const seriesPreset = getStylePreset(episode?.series?.stylePreset);
-
-    // Merge styleConfig with priority: Episode fields > Series fields > Episode preset > Series preset
-    const seriesData = episode?.series;
-    const styleConfig = {
-        colorContext: (typeof episode?.colorPalette === 'string' ? episode.colorPalette : null)
-            || (typeof seriesData?.colorPalette === 'string' ? seriesData.colorPalette : null)
-            || episodePreset?.colorPalette
-            || seriesPreset?.colorPalette
-            || null,
-        lightingContext: episode?.lightingStyle
-            || seriesData?.lightingStyle
-            || episodePreset?.lightingStyle
-            || seriesPreset?.lightingStyle
-            || null,
-        textureContext: episode?.textureStyle
-            || seriesData?.textureStyle
-            || episodePreset?.textureStyle
-            || seriesPreset?.textureStyle
-            || null,
-        cameraContext: (() => {
-            // Use cinematicStyle and expand to prompt
-            const style = episode?.cinematicStyle
-                || seriesData?.cinematicStyle
-                || episodePreset?.cinematicStyle
-                || seriesPreset?.cinematicStyle
-                || null;
-            return style ? getCinematicStylePrompt(style as any) : null;
-        })(),
-        globalTone: episode?.toneGuideline
-            || seriesData?.toneGuideline
-            || episodePreset?.toneGuideline
-            || seriesPreset?.toneGuideline
-            || null,
-    };
-
-    // Merge globalNegativePrompt: Episode > Series
-    const mergedNegativePrompt = episode?.globalNegativePrompt || seriesData?.globalNegativePrompt || null;
-
-    // Use Episode aspectRatio (Series doesn't have aspectRatio at runtime, it's a default)
-    const aspectRatio = episode?.aspectRatio || null;
-
-    // Use styleDetail: Episode > Series
-    const styleDetail = episode?.styleDetail || seriesData?.styleDetail || null;
+    // Resolve effective style context (Episode > Series > Presets)
+    if (!episode) {
+        throw new Error(`Episode not found for panel ${panelId}`);
+    }
+    // Type assertion valid as we select all style-related fields required by the resolver
+    const styleContext = resolveVideoStyleContext(episode as any);
 
     // Fetch all panels for chain context computation (kept for toPanelInput compatibility)
     const allPanels = await prisma.panel.findMany({
@@ -233,15 +153,37 @@ export async function prepareVideoGenerationContext(
         }
 
         if (foundNames.length > 0) {
-            charactersOnScreen = [...new Set(foundNames)].join(", ");
+            charactersOnScreen = Array.from(new Set(foundNames)).join(", ");
         }
     }
 
-    const panelInput = {
-        ...toPanelInput(panel, selectedModel, episodeVideoConfig, allPanels, styleConfig, aspectRatio, styleDetail, mergedNegativePrompt),
+    const panelInput: PanelInput = {
+        id: panel.id,
+        action: panel.action || "",
+        emotion: panel.emotion || null,
+        cameraType: panel.cameraType || null,
+        cameraMotion: panel.cameraMotion || null,
+        imageUrl: panel.imageUrl || null,
+        videoDuration: panel.targetVideoDuration || 5, // Use targetVideoDuration (float)
+        videoModel: selectedModel,
+        enableModelAudio: (episodeVideoConfig?.enableModelAudio ?? true),
+        visualEnrichment: (panel as ExtendedPanel).visualEnrichment ? JSON.parse((panel as ExtendedPanel).visualEnrichment!) : null,
+        styleConfig: {
+            colorContext: styleContext.colorContext,
+            lightingContext: styleContext.lightingContext,
+            textureContext: styleContext.textureContext,
+            cameraContext: styleContext.cameraContext,
+            globalTone: styleContext.globalTone
+        },
+        aspectRatio: styleContext.aspectRatio,
+        styleDetail: styleContext.styleDetail,
+        globalNegativePrompt: styleContext.globalNegativePrompt,
+
+        // Context params
         characterReferenceUrl,
         charactersOnScreen,
         sceneDescription,
+        previousShotContext: null // Note: To support chain context, we'd need to fetch previous panel. Skipping for single panel generation.
     };
 
     const targetDuration = panelInput.videoDuration || 4;
@@ -300,7 +242,7 @@ export async function prepareVideoGenerationContext(
         initialPanelInput,
         {
             model: selectedModel,
-            skipInference: false, // For dry run we want normal spec
+            skipInference: skipInference ?? false,
             endImageUrl: initialEndImageUrl || undefined,
         },
         {

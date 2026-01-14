@@ -8,14 +8,8 @@
 import { genAI, buildContentArray } from '../geminiConfig';
 import { getEffectiveModel } from "@/lib/config/server";
 import { resolveModelProvider } from "@/lib/ai/modelRegistry";
-import {
-    VideoShotSpec,
-    createDefaultVideoShotSpec,
-    VideoModelParameters,
-} from '@/types/shotSpec';
-import { buildVideoPrompt } from '@/lib/video/videoPromptBuilder';
-import { generateSoraPromptWithAI } from '@/lib/video/aiSoraPrompt';
-import { generateStandardVideoPromptWithAI } from '@/lib/video/aiStandardPrompt';
+import { VideoShotSpec, createDefaultVideoShotSpec, VideoModelParameters } from '@/types/shotSpec';
+import { generateVideoPrompt } from '@/lib/video/promptGenerationService';
 import { sanitizeGenerationText } from '@/lib/ai/generationSanitizer';
 import type { EpisodeSanitizationConfig, SeriesSanitizationConfig } from '@/types/episode';
 import { getVideoModelCapabilities, snapDuration } from '@/lib/modelCapabilities';
@@ -323,15 +317,16 @@ export async function generateShotSpecFromPanel(
     const episodeConfig = sanitizationConfig?.episode;
     const seriesConfig = sanitizationConfig?.series;
     const { getEffectiveSanitizationConfig } = await import("@/lib/ai/contentSanitizer");
-    const { enableLazySanitize } = getEffectiveSanitizationConfig(episodeConfig, seriesConfig);
+    const effectiveSanitizeConfig = getEffectiveSanitizationConfig(episodeConfig, seriesConfig);
+    const { enableLazySanitize, enabled: sanitizeEnabled } = effectiveSanitizeConfig;
 
-    // Pre-sanitize inputs if lazy sanitize is disabled
+    // Pre-sanitize inputs if lazy sanitize is disabled AND sanitization is enabled
     let currentAction = panel.action;
     let currentNegativePrompt = panel.negativePrompt || null;
     let currentCharactersOnScreen = panel.charactersOnScreen || null;
     let currentSceneDescription = panel.sceneDescription || null;
 
-    if (!enableLazySanitize) {
+    if (!enableLazySanitize && sanitizeEnabled) {
         console.log("[MotionPlanner] Pre-sanitizing inputs (enableLazySanitize = false)");
         [currentAction, currentNegativePrompt, currentCharactersOnScreen, currentSceneDescription] = await Promise.all([
             (await sanitizeGenerationText(panel.action, episodeConfig, seriesConfig)) || panel.action,
@@ -351,8 +346,12 @@ export async function generateShotSpecFromPanel(
             }
         } catch (error) {
             const err = error as Error;
-            // Check for sensitive content error - sanitize and retry
+            // Check for sensitive content error - sanitize and retry (only if sanitization is enabled)
             if (err.message?.includes("SensitiveContent") || err.message?.includes("sensitive information") || err.message?.includes("400")) {
+                if (!sanitizeEnabled) {
+                    console.warn("[MotionPlanner] Sensitive content in motion inference but sanitization is disabled, cannot retry");
+                    throw error;
+                }
                 console.warn("[MotionPlanner] Sensitive content in motion inference. Sanitizing and retrying...");
                 const sanitizedAction = (await sanitizeGenerationText(action, episodeConfig, seriesConfig)) || action;
                 if (options.skipInference) {
@@ -388,197 +387,48 @@ export async function generateShotSpecFromPanel(
         aspectRatio: panel.aspectRatio as VideoModelParameters['aspectRatio'],
     };
 
-    // Build enhanced prompt for Sora/GPTProto models
-    // These models benefit from more explicit motion and camera descriptions
-    // const isSoraModel = modelName.includes('sora') || modelName.includes('gptproto');
-    // Use explicit model family check
-    const isSoraModel = ['sora2', 'sora2-pro'].includes(modelCaps.modelFamily);
+    // Build enhanced prompt using the unified service
+    // This handles model-specific strategies (Sora AI vs Standard Template) automatically
+    const promptResult = await generateVideoPrompt({
+        model: modelName,
+        skipInference: options.skipInference,
 
-    let finalPrompt = motionInference.motionPrompt;
-    let finalNegativePrompt = currentNegativePrompt || motionInference.negativePrompt;
-    let useFallback = false;
+        // Context parameters
+        action: currentAction,
+        cameraMotion: cameraMotion, // Use the resolved cameraMotion
+        cameraType: panel.cameraType,
+        emotion: panel.emotion,
+        rhythmTag: panel.rhythmTag,
+        duration: panel.videoDuration || undefined,
+        enrichmentContext: panel.visualEnrichment || null,
+        characterContext: currentCharactersOnScreen,
+        settingContext: currentSceneDescription,
+        previousShotContext: panel.previousShotContext,
+        negativePrompt: currentNegativePrompt,
+        globalNegativePrompt: panel.globalNegativePrompt,
+        styleConfig: panel.styleConfig,
+        aspectRatio: panel.aspectRatio,
+        styleDetail: panel.styleDetail,
 
-    if (isSoraModel && !options.skipInference) {
-        // Use AI to generate optimized Sora prompt
-        try {
-            // Merge global negative prompt with panel-specific negative prompt
-            const mergedNegativePrompt = [
-                panel.globalNegativePrompt,
-                currentNegativePrompt // This is the pre-sanitized panel.negativePrompt
-            ].filter(Boolean).join(', ') || null;
+        // Cinematic parameters
+        timeOfDay: panel.timeOfDay,
+        focalLength: panel.focalLength,
+        depthOfField: panel.depthOfField
+    });
 
-            const aiResult = await generateSoraPromptWithAI({
-                action: panel.action, // Use original action for AI, it will be sanitized if needed
-                cameraMotion: cameraMotion, // Use the resolved cameraMotion
-                cameraType: panel.cameraType,
-                emotion: panel.emotion,
-                rhythmTag: panel.rhythmTag,
-                duration: panel.videoDuration || undefined, // Use original videoDuration for AI
-                enrichmentContext: panel.visualEnrichment || null,
-                characterContext: currentCharactersOnScreen,
-                settingContext: currentSceneDescription,
-                previousShotContext: panel.previousShotContext,
-                negativePrompt: mergedNegativePrompt,
-                styleConfig: panel.styleConfig,
-                aspectRatio: panel.aspectRatio,
-                styleDetail: panel.styleDetail,
-                // Panel cinematic params
-                timeOfDay: panel.timeOfDay,
-                focalLength: panel.focalLength,
-                depthOfField: panel.depthOfField,
-            });
+    const finalPrompt = promptResult.prompt;
+    const finalNegativePrompt = promptResult.negativePrompt; // Service handles merging strategies
 
-            finalPrompt = aiResult.prompt;
-            finalNegativePrompt = aiResult.negativePrompt;
-
-            console.log('[MotionPlanner] Sora AI prompt:', finalPrompt.substring(0, 100));
-        } catch (error) {
-            const err = error as Error;
-            // Check for sensitive content error - sanitize and retry
-            if (err.message?.includes("SensitiveContent") || err.message?.includes("sensitive information") || err.message?.includes("400")) {
-                console.warn("[MotionPlanner] Sensitive content in Sora prompt generation. Sanitizing and retrying...");
-                try {
-                    const retrySanitizedAction = (await sanitizeGenerationText(currentAction, episodeConfig, seriesConfig)) || currentAction;
-                    const aiResult = await generateSoraPromptWithAI({
-                        action: panel.action,
-                        cameraMotion: cameraMotion,
-                        cameraType: panel.cameraType,
-                        emotion: panel.emotion,
-                        rhythmTag: panel.rhythmTag,
-                        duration: panel.videoDuration || undefined,
-                        enrichmentContext: panel.visualEnrichment || null,
-                        characterContext: currentCharactersOnScreen,
-                        settingContext: currentSceneDescription,
-                        previousShotContext: panel.previousShotContext,
-                        negativePrompt: currentNegativePrompt,
-                        styleConfig: panel.styleConfig,
-                        aspectRatio: panel.aspectRatio,
-                        styleDetail: panel.styleDetail,
-                        // Panel cinematic params
-                        timeOfDay: panel.timeOfDay,
-                        focalLength: panel.focalLength,
-                        depthOfField: panel.depthOfField,
-                    });
-                    finalPrompt = aiResult.prompt;
-                    finalNegativePrompt = aiResult.negativePrompt;
-                } catch (retryErr) {
-                    console.error('[MotionPlanner] AI prompt retry failed, using fallback:', retryErr);
-                    // Fallback to static builder with sanitized action
-                    const fallbackSanitizedAction = (await sanitizeGenerationText(currentAction, episodeConfig, seriesConfig)) || currentAction;
-                    finalPrompt = buildVideoPrompt({
-                        action: fallbackSanitizedAction,
-                        cameraMotion: panel.cameraMotion,
-                        cameraAngle: panel.cameraType,
-                        emotion: panel.emotion,
-                        rhythmTag: panel.rhythmTag,
-                        duration: baseDuration,
-                    });
-                }
-            } else {
-                console.error('[MotionPlanner] AI prompt failed, using fallback:', error);
-                // Fallback to static builder
-                finalPrompt = buildVideoPrompt({
-                    action: currentAction,
-                    cameraMotion: panel.cameraMotion,
-                    cameraAngle: panel.cameraType,
-                    emotion: panel.emotion,
-                    rhythmTag: panel.rhythmTag,
-                    duration: baseDuration,
-                });
-            }
-        }
-    } else if (!options.skipInference) {
-        // Non-Sora models with AI enabled (Standard Video Models)
-        // Use the Standard Prompt Generator (No time-codes, visual focus)
-        try {
-            // Merge global negative prompt with panel-specific negative prompt
-            const mergedNegativePrompt = [
-                panel.globalNegativePrompt,
-                currentNegativePrompt
-            ].filter(Boolean).join(', ') || null;
-
-            const aiResult = await generateStandardVideoPromptWithAI({
-                action: panel.action,
-                cameraMotion: cameraMotion,
-                cameraType: panel.cameraType,
-                emotion: panel.emotion,
-                rhythmTag: panel.rhythmTag,
-                duration: panel.videoDuration || undefined,
-                enrichmentContext: panel.visualEnrichment || null,
-                characterContext: currentCharactersOnScreen,
-                settingContext: currentSceneDescription,
-                previousShotContext: panel.previousShotContext,
-                negativePrompt: mergedNegativePrompt,
-                styleConfig: panel.styleConfig,
-                aspectRatio: panel.aspectRatio,
-                styleDetail: panel.styleDetail,
-                // Panel cinematic params
-                timeOfDay: panel.timeOfDay,
-                focalLength: panel.focalLength,
-                depthOfField: panel.depthOfField,
-            });
-
-            finalPrompt = aiResult.prompt;
-            finalNegativePrompt = aiResult.negativePrompt;
-
-            console.log('[MotionPlanner] Standard AI prompt:', finalPrompt.substring(0, 100));
-
-        } catch (error) {
-            console.warn('[MotionPlanner] Standard AI prompt generation failed, falling back:', error);
-            // Fallback to manual injection below
-            useFallback = true;
-        }
-    } else {
-        useFallback = true;
-    }
-
-
-
-    // Fallback context appending and style injection for non-Sora models (or if AI failed)
-    // Also used when skipInference is true
-    if (useFallback) {
-        // Apply style injection for non-Sora models (simple concatenation)
-        const { injectStyleToPrompt } = await import('@/lib/video/aiSoraPrompt');
-
-        finalPrompt = injectStyleToPrompt(
-            finalPrompt,
-            panel.styleConfig,
-            panel.aspectRatio,
-            panel.styleDetail,
-            // Panel cinematic params
-            {
-                timeOfDay: panel.timeOfDay,
-                focalLength: panel.focalLength,
-                depthOfField: panel.depthOfField
-            }
-        );
-
-        // Merge global negative prompt for non-Sora models
-        const mergedNegativePrompt = [
-            panel.globalNegativePrompt,
-            currentNegativePrompt
-        ].filter(Boolean).join(', ') || null;
-
-        finalNegativePrompt = mergedNegativePrompt || motionInference.negativePrompt;
-
-        // Append context information as before
-        const contextPrompts: string[] = [];
-        if (currentCharactersOnScreen) {
-            contextPrompts.push(`Characters: ${currentCharactersOnScreen}`);
-        }
-        if (currentSceneDescription) {
-            contextPrompts.push(`Setting: ${currentSceneDescription}`);
-        }
-
-        if (contextPrompts.length > 0) {
-            finalPrompt = `${finalPrompt}. ${contextPrompts.join('. ')}`;
-        }
-    }
+    console.log(`[MotionPlanner] Generated prompt using strategy: ${promptResult.usedStrategy}`);
 
     // Final sanitize before creating spec (these are the final prompts sent to video API)
-    // Only sanitize if they're long enough to warrant it (handled by contentSanitizer)
-    const sanitizedFinalPrompt = (await sanitizeGenerationText(finalPrompt, episodeConfig, seriesConfig)) || finalPrompt;
-    const sanitizedFinalNegativePrompt = (await sanitizeGenerationText(finalNegativePrompt, episodeConfig, seriesConfig)) || finalNegativePrompt;
+    // Only sanitize if enabled and they're long enough to warrant it (handled by contentSanitizer)
+    const sanitizedFinalPrompt = sanitizeEnabled
+        ? ((await sanitizeGenerationText(finalPrompt, episodeConfig, seriesConfig)) || finalPrompt)
+        : finalPrompt;
+    const sanitizedFinalNegativePrompt = sanitizeEnabled
+        ? ((await sanitizeGenerationText(finalNegativePrompt, episodeConfig, seriesConfig)) || finalNegativePrompt)
+        : finalNegativePrompt;
 
     // Create ShotSpec
     const spec = createDefaultVideoShotSpec(panel.id, startImage, sanitizedFinalPrompt, parameters);

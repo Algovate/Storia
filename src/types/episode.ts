@@ -79,6 +79,7 @@ export interface Episode {
     textureStyle?: string | null; // Texture/finish description
     cinematicStyle?: string | null; // Shooting style: cinematic, documentary, music_video, vlog, surveillance
     toneGuideline?: string | null; // Text guideline for tone
+    globalNegativePrompt?: string | null; // Negative prompt applied to all panels
 
     story?: Story | null;
     characters?: Character[];

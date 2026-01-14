@@ -73,7 +73,7 @@ export async function POST(
 
             for (const panel of panels) {
                 try {
-                    const context = await prepareVideoGenerationContext(panel.id, selectedModel);
+                    const context = await prepareVideoGenerationContext(panel.id, selectedModel, skipInference);
                     dryRunResults.push({
                         panelId: panel.id,
                         ...context

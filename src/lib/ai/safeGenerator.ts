@@ -4,6 +4,7 @@ import { logger } from "@/lib/logger";
 import { sanitizeContent } from "./contentSanitizer";
 import { buildContentArray } from "@/lib/geminiConfig";
 import { DEFAULT_TEXT_SAFETY_SETTINGS } from "./safetySettings";
+import type { EpisodeSanitizationConfig, SeriesSanitizationConfig } from "@/types/episode";
 
 export interface SafeGenerateOptions {
     /**
@@ -18,6 +19,13 @@ export interface SafeGenerateOptions {
      * Log prefix for error logging
      */
     logPrefix?: string;
+    /**
+     * Optional sanitization configuration (episode/series level)
+     */
+    sanitizationConfig?: {
+        episode?: EpisodeSanitizationConfig | null;
+        series?: SeriesSanitizationConfig | null;
+    };
 }
 
 /**
@@ -67,11 +75,28 @@ export async function safeGenerateContent(
         const isEmpty = err.message?.includes("Empty response");
 
         if (isProhibited || isEmpty) {
+            // Check if sanitization is enabled
+            const { getEffectiveSanitizationConfig } = await import("./contentSanitizer");
+            const effectiveSanitizeConfig = getEffectiveSanitizationConfig(
+                options.sanitizationConfig?.episode,
+                options.sanitizationConfig?.series
+            );
+            const { enabled: sanitizeEnabled } = effectiveSanitizeConfig;
+
+            if (!sanitizeEnabled) {
+                logger.warn(`${logPrefix} Content blocked but sanitization is disabled, cannot retry`);
+                throw error;
+            }
+
             logger.warn(`${logPrefix} Content blocked or empty (${isProhibited ? "PROHIBITED" : "EMPTY"}). Attempting to sanitize...`);
 
             try {
                 // Sanitize the original text
-                const sanitizedText = await sanitizeContent(originalText);
+                const sanitizedText = await sanitizeContent(
+                    originalText,
+                    options.sanitizationConfig?.episode,
+                    options.sanitizationConfig?.series
+                );
 
                 // Re-create prompt with sanitized text
                 const sanitizedPrompt = createPrompt(sanitizedText);

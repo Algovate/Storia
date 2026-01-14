@@ -292,11 +292,138 @@ export interface HighFidelityOptions {
     resolution?: "1K" | "2K" | "4K";
 }
 
+
 export interface SceneContext {
     description?: string | null;
     mood?: string | null;
     location?: string | null;
 }
+
+export interface AssemblePayloadInput {
+    action: string;
+    emotion: string | null;
+    cameraType: string | null;
+    cameraAngle: string | null;
+    dialogue: string | null;
+    characterDescription: string;
+    narration: string | null;
+    charactersOnScreen?: string[] | null;
+    characterConstraints?: CharacterConstraints | null;
+    promptConstraints?: PromptConstraints | null;
+    actionSemantic?: {
+        category: string;
+        phase: string;
+        intensity: string;
+        camera: string;
+        fx_profile: string;
+    } | null;
+    styleContext?: StyleContext;
+    retryAttempt?: number;
+    globalNegativePrompt?: string | null;
+    referenceImageData?: string;
+    sceneReferenceImageData?: string;
+    previousPanelData?: string;
+    sceneContext?: SceneContext | null;
+    itemContext?: {
+        name: string;
+        description: string;
+        referenceImage?: string;
+    } | null;
+    panelCinematicPrompt?: string | null;
+    allCharacterRefs?: CharacterReferenceInput[] | null;
+    imageGenModel?: string; // For creating targetModel string if needed by caller, but mostly for future use
+}
+
+export interface AssembledPayload {
+    prompt: string;
+    referenceImages: Array<{ data: string; mimeType: string; label: string }>;
+}
+
+/**
+ * Shared function to assemble the full prompt and reference images for both Dry Run and Real Generation.
+ * Ensures data consistency between preview and execution.
+ */
+export async function assembleGenerationPayload(input: AssemblePayloadInput): Promise<AssembledPayload> {
+    const style = input.styleContext ? await composeStylePrompt(input.styleContext) : null;
+
+    const { prompt } = buildPanelPrompt(
+        input.action,
+        input.emotion,
+        input.cameraType,
+        input.cameraAngle,
+        input.dialogue,
+        input.characterDescription,
+        input.narration,
+        input.charactersOnScreen || null,
+        input.characterConstraints || null,
+        input.promptConstraints || null,
+        input.actionSemantic,
+        style,
+        input.retryAttempt,
+        input.globalNegativePrompt || null,
+        input.sceneReferenceImageData,
+        input.sceneContext,
+        input.itemContext,
+        input.panelCinematicPrompt
+    );
+
+    const images: Array<{ data: string; mimeType: string; label: string }> = [];
+    let finalPrompt = prompt;
+
+    // 1. Character References
+    if (input.charactersOnScreen && input.charactersOnScreen.length > 0) {
+        const effectiveCamera = input.actionSemantic?.camera || input.cameraType;
+        const selectedRefs = selectCharacterReferenceImages(
+            input.allCharacterRefs,
+            input.charactersOnScreen,
+            effectiveCamera || null,
+            input.dialogue || null
+        );
+        images.push(...selectedRefs.images);
+
+        if (selectedRefs.promptSuffix) {
+            finalPrompt += selectedRefs.promptSuffix;
+        }
+    } else {
+        // Fallback: Legacy/Single Main Character flow
+        if (input.referenceImageData) {
+            images.push({ data: input.referenceImageData, mimeType: "image/png", label: "ref_main" });
+        }
+    }
+
+    // 2. Scene Reference
+    if (input.sceneReferenceImageData) {
+        images.push({ data: input.sceneReferenceImageData, mimeType: "image/png", label: "ref_scene" });
+    }
+
+    // 3. Previous Panel Reference
+    if (input.previousPanelData) {
+        images.push({ data: input.previousPanelData, mimeType: "image/png", label: "ref_prev_panel" });
+    }
+
+    // 4. Item/Prop Reference
+    if (input.itemContext?.referenceImage) {
+        images.push({ data: input.itemContext.referenceImage, mimeType: "image/png", label: "ref_prop" });
+    }
+
+    return {
+        prompt: finalPrompt,
+        referenceImages: images
+    };
+}
+
+// Helper to make style synchronous if possible, or just build the object manually since composeStylePrompt is async
+// Actually `composeStylePrompt` simply formats strings. Let's check `buildPanelPrompt` signature.
+// `buildPanelPrompt` takes `style: { positive: string; negative: string } | null`.
+// We should accept the composed style or perform the composition before calling this.
+// To avoid changing async signature of this helper too much or making it async, let's assume the caller passes the resolved style object OR we make this async.
+// Given `preparePanelGenerationContext` and `generatePanelImage` are async, making this async is fine.
+// BUT `buildPanelPrompt` expects the style object, not context.
+// Let's change `assembleGenerationPayload` to be async or take the composed style.
+// Since `composeStylePrompt` is imported, let's check if it does any heavy lifting. It calls `getStylePreset` etc. which might be async if dynamic imports used (checked before: it is async).
+// So `assembleGenerationPayload` should be async.
+
+// Re-defining with async
 
 function calculateCameraPrompt(
     actionSemantic: { camera: string } | null | undefined,
@@ -555,8 +682,8 @@ export async function generatePanelImage(
     let panelCinematicPrompt: string | null = null;
     if (panelCinematicParams) {
         const { getPanelCinematicPrompt } = await import('@/types/cinematic');
-        // @ts-expect-error - dynamic import types might be slightly off
-        panelCinematicPrompt = getPanelCinematicPrompt(panelCinematicParams);
+
+        panelCinematicPrompt = getPanelCinematicPrompt(panelCinematicParams as any);
     }
 
     // Helper to run generation (removed pre-sanitize, will sanitize on error only)
@@ -568,79 +695,30 @@ export async function generatePanelImage(
         currentGlobalNegativePrompt: string | null,
         currentPromptConstraints: PromptConstraints | null
     ) => {
-        const { prompt } = buildPanelPrompt(
-            currentAction,
+        const assembled = await assembleGenerationPayload({
+            action: currentAction,
             emotion,
             cameraType,
             cameraAngle,
-            currentDialogue,
-            currentCharDesc,
-            currentNarration,
-            charactersOnScreen || null,
-            characterConstraints || null,
-            currentPromptConstraints,
+            dialogue: currentDialogue,
+            characterDescription: currentCharDesc,
+            narration: currentNarration,
+            charactersOnScreen: charactersOnScreen || null,
+            characterConstraints: characterConstraints || null,
+            promptConstraints: currentPromptConstraints,
             actionSemantic,
-            style,
+            styleContext,
             retryAttempt,
-            currentGlobalNegativePrompt,
+            globalNegativePrompt: currentGlobalNegativePrompt,
+            referenceImageData,
             sceneReferenceImageData,
+            previousPanelData,
             sceneContext,
             itemContext,
-            panelCinematicPrompt
-        );
-
-        const images: Array<{ data: string; mimeType?: string; label?: string }> = [];
-
-        // Select reference images
-        if (charactersOnScreen && charactersOnScreen.length > 0) {
-            const effectiveCamera = actionSemantic?.camera || cameraType;
-            const selectedRefs = selectCharacterReferenceImages(
-                allCharacterRefs,
-                charactersOnScreen,
-                effectiveCamera || null,
-                currentDialogue || null
-            );
-            images.push(...selectedRefs.images);
-
-            if (selectedRefs.promptSuffix) {
-                // We append this here because it depends on reference selection logic
-                // Ideally this should also be in buildPanelPrompt but for now we append
-                // prompt is a string, so we must append to a new variable or modify returned prompt structure
-            }
-        } else {
-            // Legacy/Single Main Character flow (fallback)
-            if (referenceImageData) {
-                images.push({ data: referenceImageData, mimeType: "image/png", label: "ref_main" });
-            }
-        }
-
-        if (sceneReferenceImageData) {
-            images.push({ data: sceneReferenceImageData, mimeType: "image/png", label: "ref_scene" });
-        }
-
-        if (previousPanelData) {
-            images.push({ data: previousPanelData, mimeType: "image/png", label: "ref_prev_panel" });
-        }
-
-
-        if (itemContext?.referenceImage) {
-            images.push({ data: itemContext.referenceImage, mimeType: "image/png", label: "ref_prop" });
-        }
-
-        // Re-calculate prompt with suffix if needed (duplicating some logic for safety refactor speed)
-        let finalPrompt = prompt;
-        if (charactersOnScreen && charactersOnScreen.length > 0) {
-            const effectiveCamera = actionSemantic?.camera || cameraType;
-            const selectedRefs = selectCharacterReferenceImages(
-                allCharacterRefs,
-                charactersOnScreen,
-                effectiveCamera || null,
-                currentDialogue || null
-            );
-            if (selectedRefs.promptSuffix) {
-                finalPrompt += selectedRefs.promptSuffix;
-            }
-        }
+            panelCinematicPrompt,
+            allCharacterRefs: allCharacterRefs || null,
+            imageGenModel
+        });
 
         let targetModel = getTargetModel(imageGenModel);
 
@@ -652,8 +730,8 @@ export async function generatePanelImage(
         }
 
         const result = await unifiedAI.models.generateImage({
-            prompt: finalPrompt,
-            referenceImages: images.length > 0 ? images : undefined,
+            prompt: assembled.prompt,
+            referenceImages: assembled.referenceImages.length > 0 ? assembled.referenceImages : undefined,
             usageContext: "panel",
             resolution: highFidelityOptions?.enabled ? highFidelityOptions.resolution : undefined,
             aspectRatio: aspectRatio || IMAGE_GENERATION_CONFIG.aspectRatio,
@@ -663,17 +741,18 @@ export async function generatePanelImage(
         return {
             imageData: result.imageData,
             mimeType: result.mimeType,
-            prompt: finalPrompt,
+            prompt: assembled.prompt,
         };
     };
 
-    // Check if lazy sanitize is enabled (default: true)
+    // Check sanitization config
     const episodeConfig = sanitizationConfig?.episode;
     const seriesConfig = sanitizationConfig?.series;
     const { getEffectiveSanitizationConfig } = await import("./contentSanitizer");
-    const { enableLazySanitize } = getEffectiveSanitizationConfig(episodeConfig, seriesConfig);
+    const effectiveSanitizeConfig = getEffectiveSanitizationConfig(episodeConfig, seriesConfig);
+    const { enableLazySanitize, enabled: sanitizeEnabled } = effectiveSanitizeConfig;
 
-    // Pre-sanitize if lazy sanitize is disabled
+    // Pre-sanitize if lazy sanitize is disabled AND sanitization is enabled
     let sanitizedAction = action;
     let sanitizedCharDesc = characterDescription;
     let sanitizedDialogue = dialogue;
@@ -681,7 +760,7 @@ export async function generatePanelImage(
     let sanitizedGlobalNegativePrompt = globalNegativePrompt;
     let sanitizedConstraints = promptConstraints;
 
-    if (!enableLazySanitize) {
+    if (!enableLazySanitize && sanitizeEnabled) {
         console.log("[generatePanelImage] Pre-sanitizing inputs (enableLazySanitize = false)");
         const [sAction, sCharDesc, sDialogue, sNarration, sGlobalNegative, sConstraints] = await Promise.all([
             sanitizeGenerationText(action, episodeConfig, seriesConfig),
@@ -717,11 +796,15 @@ export async function generatePanelImage(
         return result;
     } catch (error) {
         const err = error as Error;
-        // Check for sensitive content error - sanitize and retry (only if lazy sanitize was enabled, otherwise inputs were already sanitized)
+        // Check for sensitive content error - sanitize and retry (only if lazy sanitize was enabled AND sanitization is enabled, otherwise inputs were already sanitized or sanitization is disabled)
         if (err.message?.includes("SensitiveContent") || err.message?.includes("sensitive information") || err.message?.includes("400")) {
             // If we already pre-sanitized and still got an error, don't retry (would be redundant)
-            if (!enableLazySanitize) {
-                console.warn("[generatePanelImage] Content blocked even after pre-sanitization");
+            if (!enableLazySanitize || !sanitizeEnabled) {
+                if (!sanitizeEnabled) {
+                    console.warn("[generatePanelImage] Content blocked but sanitization is disabled, cannot retry");
+                } else {
+                    console.warn("[generatePanelImage] Content blocked even after pre-sanitization");
+                }
                 throw error;
             }
 
@@ -819,8 +902,8 @@ export async function preparePanelGenerationContext(
     let panelCinematicPrompt: string | null = null;
     if (panelCinematicParams) {
         const { getPanelCinematicPrompt } = await import('@/types/cinematic');
-        // @ts-expect-error - dynamic import types might be slightly off
-        panelCinematicPrompt = getPanelCinematicPrompt(panelCinematicParams);
+
+        panelCinematicPrompt = getPanelCinematicPrompt(panelCinematicParams as any);
     }
 
     // Sanitize inputs (using defaults for Dry Run to be safe, or skip if we assume trusted preview)
@@ -830,65 +913,33 @@ export async function preparePanelGenerationContext(
     const safeDialogue = dialogue ? ((await sanitizeGenerationText(dialogue)) ?? null) : null;
     const safeNarration = narration ? ((await sanitizeGenerationText(narration)) ?? null) : null;
 
-    const { prompt } = buildPanelPrompt(
-        safeAction,
+    const assembled = await assembleGenerationPayload({
+        action: safeAction,
         emotion,
         cameraType,
         cameraAngle,
-        safeDialogue,
-        safeCharDesc,
-        safeNarration,
-        charactersOnScreen || null,
-        characterConstraints || null,
-        promptConstraints || null,
+        dialogue: safeDialogue,
+        characterDescription: safeCharDesc,
+        narration: safeNarration,
+        charactersOnScreen: charactersOnScreen || null,
+        characterConstraints: characterConstraints || null,
+        promptConstraints: promptConstraints || null,
         actionSemantic,
-        style,
-        undefined, // retryAttempt
-        globalNegativePrompt ?? null,
+        styleContext,
+        globalNegativePrompt: globalNegativePrompt ?? null,
+        referenceImageData,
         sceneReferenceImageData,
+        previousPanelData,
         sceneContext,
         itemContext,
-        panelCinematicPrompt
-    );
-
-    const images: Array<{ data: string; mimeType?: string; label?: string }> = [];
-    let finalPrompt = prompt;
-
-    // Select reference images
-    if (charactersOnScreen && charactersOnScreen.length > 0) {
-        const effectiveCamera = actionSemantic?.camera || cameraType;
-        const selectedRefs = selectCharacterReferenceImages(
-            allCharacterRefs,
-            charactersOnScreen,
-            effectiveCamera ?? null,
-            safeDialogue ?? null
-        );
-        images.push(...selectedRefs.images);
-
-        if (selectedRefs.promptSuffix) {
-            finalPrompt += selectedRefs.promptSuffix;
-        }
-    } else {
-        if (referenceImageData) {
-            images.push({ data: referenceImageData, mimeType: "image/png", label: "ref_main" });
-        }
-    }
-
-    if (sceneReferenceImageData) {
-        images.push({ data: sceneReferenceImageData, mimeType: "image/png", label: "ref_scene" });
-    }
-
-    if (previousPanelData) {
-        images.push({ data: previousPanelData, mimeType: "image/png", label: "ref_prev_panel" });
-    }
-
-    if (itemContext?.referenceImage) {
-        images.push({ data: itemContext.referenceImage, mimeType: "image/png", label: "ref_prop" });
-    }
+        panelCinematicPrompt,
+        allCharacterRefs: allCharacterRefs || null,
+        imageGenModel
+    });
 
     return {
-        prompt: finalPrompt,
-        referenceImages: images,
+        prompt: assembled.prompt,
+        referenceImages: assembled.referenceImages,
         model: targetModel,
         aspectRatio: aspectRatio || IMAGE_GENERATION_CONFIG.aspectRatio,
         styleContext: style

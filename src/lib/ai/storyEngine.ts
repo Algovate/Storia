@@ -299,6 +299,10 @@ export async function expandPanelAction(
     characters?: string[];
     dialogue?: string;
     setting?: string;
+    sanitizationConfig?: {
+      episode?: import("@/types/episode").EpisodeSanitizationConfig | null;
+      series?: import("@/types/episode").SeriesSanitizationConfig | null;
+    };
   }
 ): Promise<string> {
   const contextStr = context ? `
@@ -360,11 +364,28 @@ export async function expandPanelAction(
     const err = error as Error;
     // Retry logic for safety blocks or empty responses
     if (err.message?.includes("blocked") || err.message?.includes("Empty response") || err.message?.includes("PROHIBITED_CONTENT")) {
+      // Check if sanitization is enabled
+      const { getEffectiveSanitizationConfig } = await import("./contentSanitizer");
+      const effectiveSanitizeConfig = getEffectiveSanitizationConfig(
+        context?.sanitizationConfig?.episode,
+        context?.sanitizationConfig?.series
+      );
+      const { enabled: sanitizeEnabled } = effectiveSanitizeConfig;
+
+      if (!sanitizeEnabled) {
+        logger.warn("[expandPanelAction] Content blocked but sanitization is disabled, cannot retry");
+        throw error;
+      }
+
       logger.warn("[expandPanelAction] Content issue detected. Attempting to sanitize and retry...");
 
       try {
         // Sanitize the input action
-        const sanitizedAction = await sanitizeContent(currentAction);
+        const sanitizedAction = await sanitizeContent(
+          currentAction,
+          context?.sanitizationConfig?.episode,
+          context?.sanitizationConfig?.series
+        );
         if (sanitizedAction === currentAction) {
           logger.info("[expandPanelAction] Sanitized text is identical to original.");
         }

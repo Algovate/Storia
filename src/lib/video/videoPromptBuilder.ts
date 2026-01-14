@@ -124,125 +124,7 @@ const RHYTHM_DESCRIPTIONS: Record<string, string> = {
 // Main Builder
 // =============================================================================
 
-export interface VideoPromptConfig {
-    /** Main action/scene description */
-    action: string;
-    /** Camera motion type */
-    cameraMotion?: string | null;
-    /** Camera angle */
-    cameraAngle?: string | null;
-    /** Emotional tone */
-    emotion?: string | null;
-    /** Visual style */
-    style?: string | null;
-    /** Rhythm/pacing tag */
-    rhythmTag?: string | null;
-    /** Video duration in seconds */
-    duration?: number;
-    /** Additional positive prompts */
-    additionalPrompts?: string[];
-    /** Negative prompts to avoid */
-    negativePrompts?: string[];
-}
 
-/**
- * Build an optimized video prompt for Sora 2
- */
-export function buildVideoPrompt(config: VideoPromptConfig): string {
-    const parts: string[] = [];
-
-    // 1. Main action description (required)
-    if (config.action?.trim()) {
-        parts.push(config.action.trim());
-    }
-
-    // 2. Camera motion
-    if (config.cameraMotion) {
-        const motionDesc = CAMERA_MOTION_DESCRIPTIONS[config.cameraMotion.toLowerCase()];
-        if (motionDesc) {
-            parts.push(motionDesc);
-        }
-    }
-
-    // 3. Camera angle
-    if (config.cameraAngle) {
-        const angleDesc = CAMERA_ANGLE_DESCRIPTIONS[config.cameraAngle.toLowerCase()];
-        if (angleDesc) {
-            parts.push(angleDesc);
-        }
-    }
-
-    // 4. Emotional atmosphere
-    if (config.emotion) {
-        const emotionDesc = EMOTION_DESCRIPTIONS[config.emotion.toLowerCase()];
-        if (emotionDesc) {
-            parts.push(emotionDesc);
-        }
-    }
-
-    // 5. Visual style
-    if (config.style) {
-        const styleDesc = STYLE_DESCRIPTIONS[config.style.toLowerCase()];
-        if (styleDesc) {
-            parts.push(styleDesc);
-        }
-    }
-
-    // 6. Rhythm/pacing
-    if (config.rhythmTag) {
-        const rhythmDesc = RHYTHM_DESCRIPTIONS[config.rhythmTag.toLowerCase()];
-        if (rhythmDesc) {
-            parts.push(rhythmDesc);
-        }
-    }
-
-    // 7. Additional positive prompts
-    if (config.additionalPrompts?.length) {
-        parts.push(...config.additionalPrompts.filter(p => p.trim()));
-    }
-
-    // Join with commas for natural flow
-    let prompt = parts.join(', ');
-
-    // Add quality enhancers
-    prompt += ', high quality, smooth motion';
-
-    return prompt;
-}
-
-/**
- * Build video prompt from a Panel object
- */
-export function buildVideoPromptFromPanel(
-    panel: Panel,
-    episodeStyle?: string | null
-): string {
-    // Parse additional constraints if available
-    let additionalPrompts: string[] = [];
-    if (panel.promptConstraints) {
-        try {
-            const constraints = typeof panel.promptConstraints === 'string'
-                ? JSON.parse(panel.promptConstraints)
-                : panel.promptConstraints;
-            if (Array.isArray(constraints.positive)) {
-                additionalPrompts = constraints.positive;
-            }
-        } catch {
-            // Ignore parse errors
-        }
-    }
-
-    return buildVideoPrompt({
-        action: panel.action || '',
-        cameraMotion: panel.cameraMotion,
-        cameraAngle: panel.cameraAngle,
-        emotion: panel.emotion,
-        style: episodeStyle || undefined,
-        rhythmTag: panel.rhythmTag,
-        duration: panel.videoDuration || 5,
-        additionalPrompts,
-    });
-}
 
 /**
  * Get camera motion description for a motion type
@@ -256,4 +138,225 @@ export function getCameraMotionDescription(motion: string): string | null {
  */
 export function getEmotionDescription(emotion: string): string | null {
     return EMOTION_DESCRIPTIONS[emotion.toLowerCase()] || null;
+}
+
+// =============================================================================
+// Standard Video Prompt Builder (Template-based, No AI)
+// =============================================================================
+
+/**
+ * Build a standard video prompt using template (no AI, cost-effective)
+ * For standard video models like Seedance, Runway, Kling, etc.
+ * 
+ * This template-based approach combines all input parameters into a structured
+ * prompt without using AI, saving costs while maintaining functionality.
+ */
+export function buildStandardVideoPrompt(input: {
+    /** Scene/action description from panel */
+    action: string;
+    /** Camera motion type */
+    cameraMotion?: string | null;
+    /** Camera type/angle */
+    cameraType?: string | null;
+    /** Emotional tone */
+    emotion?: string | null;
+    /** Rhythm tag for pacing */
+    rhythmTag?: string | null;
+    /** Persistent character definitions and appearance */
+    characterContext?: string | null;
+    /** Persistent setting/environment description */
+    settingContext?: string | null;
+    /** Narrative context from previous shot */
+    previousShotContext?: string | null;
+    /** JSON string or object with AI enriched details */
+    enrichmentContext?: Record<string, unknown> | null;
+    /** Global style configuration from Series/Episode */
+    styleConfig?: {
+        colorContext?: string | null;
+        lightingContext?: string | null;
+        textureContext?: string | null;
+        cameraContext?: string | null;
+        globalTone?: string | null;
+    };
+    /** Aspect ratio hint for composition */
+    aspectRatio?: string | null;
+    /** Additional style details */
+    styleDetail?: string | null;
+    /** Panel-specific cinematic parameters */
+    timeOfDay?: string | null;
+    focalLength?: string | null;
+    depthOfField?: string | null;
+}): {
+    prompt: string;
+    negativePrompt: string;
+    confidence: number;
+} {
+    const parts: string[] = [];
+
+    // 1. Main action (required)
+    if (input.action?.trim()) {
+        parts.push(input.action.trim());
+    }
+
+    // 2. Character context (if provided, enhance the action)
+    if (input.characterContext?.trim()) {
+        parts.push(`featuring ${input.characterContext.trim()}`);
+    }
+
+    // 3. Setting/Environment context
+    if (input.settingContext?.trim()) {
+        parts.push(`in ${input.settingContext.trim()}`);
+    }
+
+    // 4. Camera motion (use template descriptions)
+    if (input.cameraMotion) {
+        const motionDesc = CAMERA_MOTION_DESCRIPTIONS[input.cameraMotion.toLowerCase()];
+        if (motionDesc) {
+            parts.push(motionDesc);
+        } else {
+            // Fallback: use the raw value
+            parts.push(`camera ${input.cameraMotion}`);
+        }
+    }
+
+    // 5. Camera angle/type
+    if (input.cameraType) {
+        const angleDesc = CAMERA_ANGLE_DESCRIPTIONS[input.cameraType.toLowerCase()];
+        if (angleDesc) {
+            parts.push(angleDesc);
+        } else {
+            parts.push(`${input.cameraType} shot`);
+        }
+    }
+
+    // 6. Emotional atmosphere
+    if (input.emotion) {
+        const emotionDesc = EMOTION_DESCRIPTIONS[input.emotion.toLowerCase()];
+        if (emotionDesc) {
+            parts.push(emotionDesc);
+        }
+    }
+
+    // 7. Rhythm/pacing
+    if (input.rhythmTag) {
+        const rhythmDesc = RHYTHM_DESCRIPTIONS[input.rhythmTag.toLowerCase()];
+        if (rhythmDesc) {
+            parts.push(rhythmDesc);
+        }
+    }
+
+    // 8. Previous shot context (for continuity)
+    if (input.previousShotContext?.trim()) {
+        // Add as a subtle continuation hint
+        const prevContext = input.previousShotContext.trim();
+        // Only add if it's not too long
+        if (prevContext.length < 100) {
+            parts.push(`continuing from ${prevContext}`);
+        }
+    }
+
+    // 9. Enrichment context (extract key visual details from visualEnrichment)
+    // This is important - it contains AI-generated visual enhancements
+    if (input.enrichmentContext) {
+        try {
+            const enrichment = input.enrichmentContext;
+            const enrichmentParts: string[] = [];
+
+            if (typeof enrichment === 'object' && enrichment !== null) {
+                // Extract common visual properties from enrichment
+                if ('visualDetails' in enrichment && typeof enrichment.visualDetails === 'string') {
+                    enrichmentParts.push(enrichment.visualDetails);
+                }
+                if ('atmosphere' in enrichment && typeof enrichment.atmosphere === 'string') {
+                    enrichmentParts.push(enrichment.atmosphere);
+                }
+                if ('lighting' in enrichment && typeof enrichment.lighting === 'string') {
+                    enrichmentParts.push(enrichment.lighting);
+                }
+                if ('mood' in enrichment && typeof enrichment.mood === 'string') {
+                    enrichmentParts.push(enrichment.mood);
+                }
+                if ('texture' in enrichment && typeof enrichment.texture === 'string') {
+                    enrichmentParts.push(enrichment.texture);
+                }
+                // If it's a string value, use it directly
+                if (enrichmentParts.length === 0 && typeof enrichment === 'string') {
+                    enrichmentParts.push(enrichment);
+                }
+            }
+
+            if (enrichmentParts.length > 0) {
+                parts.push(...enrichmentParts);
+            }
+        } catch {
+            // Ignore parsing errors
+        }
+    }
+
+    // Build base prompt
+    let prompt = parts.join(', ');
+
+    // 10. Inject style (inline to avoid circular dependency)
+    const styleElements: string[] = [];
+
+    // Global tone first (sets overall mood)
+    if (input.styleConfig?.globalTone) {
+        styleElements.push(input.styleConfig.globalTone);
+    }
+
+    // Visual style elements
+    if (input.styleConfig?.colorContext) {
+        styleElements.push(input.styleConfig.colorContext);
+    }
+    if (input.styleConfig?.lightingContext) {
+        styleElements.push(input.styleConfig.lightingContext);
+    }
+    if (input.styleConfig?.textureContext) {
+        styleElements.push(input.styleConfig.textureContext);
+    }
+    if (input.styleConfig?.cameraContext) {
+        styleElements.push(input.styleConfig.cameraContext);
+    }
+
+    // Cinematic params (time of day, focal length, depth of field)
+    if (input.timeOfDay || input.focalLength || input.depthOfField) {
+        // Dynamic import to avoid circular dependency
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        const { getPanelCinematicPrompt } = require('@/types/cinematic');
+        const panelPrompt = getPanelCinematicPrompt({
+            timeOfDay: input.timeOfDay || undefined,
+            focalLength: input.focalLength || undefined,
+            depthOfField: input.depthOfField || undefined,
+        });
+        if (panelPrompt) {
+            styleElements.push(panelPrompt);
+        }
+    }
+
+    // Aspect ratio hint
+    if (input.aspectRatio) {
+        styleElements.push(`${input.aspectRatio} composition`);
+    }
+
+    // Custom style detail
+    if (input.styleDetail) {
+        styleElements.push(input.styleDetail);
+    }
+
+    // Append style elements to prompt
+    if (styleElements.length > 0) {
+        prompt = `${prompt}, ${styleElements.join(', ')}`;
+    }
+
+    // 11. Add quality enhancers (standard for all video models)
+    prompt += ', high quality, smooth motion, cinematic';
+
+    // Build negative prompt (standard keywords)
+    const negativePrompt = 'blurry, low quality, distorted, watermark, text, signature, bad anatomy, deformed';
+
+    return {
+        prompt: prompt.trim(),
+        negativePrompt,
+        confidence: 0.9, // Template-based, high confidence
+    };
 }

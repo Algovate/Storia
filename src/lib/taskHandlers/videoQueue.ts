@@ -14,6 +14,7 @@ import '@/lib/videoAdapters/localAdapter';
 import '@/lib/videoAdapters/volcengineAdapter';
 import '@/lib/videoAdapters/sora2Adapter';
 import '@/lib/videoAdapters/gptproto';
+import '@/lib/videoAdapters/yunwu';
 import { claimAsyncTask } from "@/lib/taskHandlers/taskClaim";
 import { DEFAULT_VIDEO_MODEL } from "@/lib/constants";
 import { getVideoModelCapabilities, snapDuration } from "@/lib/modelCapabilities";

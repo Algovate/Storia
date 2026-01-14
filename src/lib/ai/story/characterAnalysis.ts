@@ -7,9 +7,14 @@ import { DEFAULT_TEXT_SAFETY_SETTINGS } from "../safetySettings";
 import { sanitizeContent } from "../contentSanitizer";
 import { safeGenerateContent } from "../safeGenerator";
 import type { SeriesContext, AnalyzedCharacter } from "./types";
+import type { EpisodeSanitizationConfig, SeriesSanitizationConfig } from "@/types/episode";
 
 export interface AnalyzeCharactersOptions {
     seriesContext?: SeriesContext;
+    sanitizationConfig?: {
+        episode?: EpisodeSanitizationConfig | null;
+        series?: SeriesSanitizationConfig | null;
+    };
 }
 
 export async function analyzeCharacters(
@@ -75,7 +80,8 @@ export async function analyzeCharacters(
 
     const responseText = await safeGenerateContent(storyText, createPrompt, {
         modelKey: "story_parse",
-        logPrefix: "[analyzeCharacters]"
+        logPrefix: "[analyzeCharacters]",
+        sanitizationConfig: options?.sanitizationConfig
     });
 
     const parsed = parseJsonFromText(responseText) as { characters: AnalyzedCharacter[] };

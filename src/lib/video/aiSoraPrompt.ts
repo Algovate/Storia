@@ -195,63 +195,7 @@ Generate a JSON response:
     };
 }
 
-/**
- * Inject style configuration into a base prompt for non-Sora models
- * Used as a simple fallback for models that don't use AI optimization
- */
-export function injectStyleToPrompt(
-    basePrompt: string,
-    styleConfig?: {
-        colorContext?: string | null;
-        lightingContext?: string | null;
-        textureContext?: string | null;
-        cameraContext?: string | null;
-        globalTone?: string | null;
-    } | null,
-    aspectRatio?: string | null,
-    styleDetail?: string | null,
-    panelParams?: {
-        timeOfDay?: string | null;
-        focalLength?: string | null;
-        depthOfField?: string | null;
-    } | null
-): string {
-    if (!styleConfig && !aspectRatio && !styleDetail && !panelParams) {
-        return basePrompt;
-    }
 
-    const styleElements: string[] = [];
-
-    // Add tone first as it sets the overall mood
-    if (styleConfig?.globalTone) styleElements.push(styleConfig.globalTone);
-
-    // Add visual style elements
-    if (styleConfig?.colorContext) styleElements.push(styleConfig.colorContext);
-    if (styleConfig?.lightingContext) styleElements.push(styleConfig.lightingContext);
-    if (styleConfig?.textureContext) styleElements.push(styleConfig.textureContext);
-    if (styleConfig?.cameraContext) styleElements.push(styleConfig.cameraContext);
-
-    // Add panel-specific cinematic params
-    if (panelParams) {
-        const panelPrompt = getPanelCinematicPrompt({
-            timeOfDay: panelParams.timeOfDay as TimeOfDay | undefined,
-            focalLength: panelParams.focalLength as FocalLength | undefined,
-            depthOfField: panelParams.depthOfField as DepthOfField | undefined,
-        });
-        if (panelPrompt) styleElements.push(panelPrompt);
-    }
-
-    // Add aspect ratio hint
-    if (aspectRatio) styleElements.push(`${aspectRatio} composition`);
-
-    // Add custom style detail
-    if (styleDetail) styleElements.push(styleDetail);
-
-    // Concatenate: base prompt + style elements
-    if (styleElements.length === 0) return basePrompt;
-
-    return `${basePrompt}, ${styleElements.join(', ')}`;
-}
 
 /**
  * Fallback prompt generation without AI
@@ -311,26 +255,4 @@ function generateFallbackPrompt(input: SoraPromptInput): SoraPromptResult {
     };
 }
 
-/**
- * Quick prompt enhancement without full AI call
- * Adds motion-specific keywords to existing prompts
- */
-export function enhancePromptForMotion(originalPrompt: string): string {
-    // Motion enhancement keywords
-    const enhancements = [
-        'smooth continuous motion',
-        'natural movement',
-        'cinematic camera work',
-    ];
 
-    // Check if prompt already has motion words
-    const motionWords = ['moving', 'walking', 'running', 'turning', 'flying', 'flowing', 'dancing'];
-    const hasMotion = motionWords.some(word => originalPrompt.toLowerCase().includes(word));
-
-    if (!hasMotion) {
-        // Add a subtle motion hint
-        enhancements.unshift('subtle movement');
-    }
-
-    return `${originalPrompt}, ${enhancements.join(', ')}`;
-}

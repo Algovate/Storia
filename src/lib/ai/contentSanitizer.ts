@@ -28,7 +28,7 @@ export function getEffectiveSanitizationConfig(
     episodeConfig?: EpisodeSanitizationConfig | null,
     seriesConfig?: SeriesSanitizationConfig | null
 ) {
-    const globalConfig = getAIConfig().sanitization ?? { min_length: 50, enabled: true };
+    const globalConfig = getAIConfig().sanitization ?? { min_length: 50, enabled: false };
 
     // Merge: Episode > Series > Global
     // Default enableLazySanitize to true (lazy sanitize is the new default)
@@ -54,7 +54,7 @@ export async function sanitizeContent(
     episodeConfig?: EpisodeSanitizationConfig | null,
     seriesConfig?: SeriesSanitizationConfig | null
 ): Promise<string> {
-    const globalConfig = getAIConfig().sanitization ?? { min_length: 50, enabled: true };
+    const globalConfig = getAIConfig().sanitization ?? { min_length: 50, enabled: false };
     const effectiveConfig = getEffectiveSanitizationConfig(episodeConfig, seriesConfig);
 
     // Skip sanitization if disabled
