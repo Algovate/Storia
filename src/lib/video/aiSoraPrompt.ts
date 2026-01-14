@@ -82,7 +82,11 @@ export interface SoraPromptResult {
 // =============================================================================
 
 // Helper: Format undefined/null to default or empty
-const fmt = (val: string | null | undefined, fallback: string = "") => val && val.trim().length > 0 ? val : fallback;
+const fmt = (val: unknown, fallback: string = "") => {
+    if (val === null || val === undefined) return fallback;
+    const strVal = String(val);
+    return strVal.trim().length > 0 ? strVal : fallback;
+};
 
 /**
  * Get nested value from object by path (e.g., "styleConfig.colorContext")
