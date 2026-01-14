@@ -29,7 +29,7 @@ export interface SettingsFormState {
 
 const defaultFormState: SettingsFormState = {
     aspectRatio: "16:9",
-    videoModel: "volcengine-seedance",
+    videoModel: "seedance-1-0-pro",
     ttsModel: "volcengine",
     representationType: "comic",
     stylePreset: null,
@@ -38,12 +38,12 @@ const defaultFormState: SettingsFormState = {
     narratorVoiceId: "",
     enableModelAudio: true,
     narrationPreference: "auto",
-    imageGenModel: "gemini",
+    imageGenModel: "doubao",
     imageEditModel: "doubao-seededit-3-0-i2i",
     skipConsistencyCheck: true,
     audioDirectorAutoGenerateBgm: true,
     transitionDuration: 0.35,
-    targetDuration: 180,
+    targetDuration: 90,
     sandiaoMode: false,
     productionStrategy: "cost-saving",
     singleClipMode: true,
@@ -96,7 +96,7 @@ export function useEpisodeSettings(episodeId: string) {
 
             const values: SettingsFormState = {
                 aspectRatio: data.aspectRatio || "16:9",
-                videoModel: data.videoModel || "volcengine-seedance",
+                videoModel: data.videoModel || "seedance-1-0-pro",
                 ttsModel: data.ttsModel || "volcengine",
                 representationType: data.representationType || "comic",
                 stylePreset: data.stylePreset || null,
@@ -106,10 +106,10 @@ export function useEpisodeSettings(episodeId: string) {
                 enableModelAudio: data.videoGenerationConfig?.enableModelAudio ?? true,
                 transitionDuration: data.videoGenerationConfig?.transitionDuration ?? 0.35,
                 singleClipMode: data.videoGenerationConfig?.singleClipMode ?? true,
-                targetDuration: data.targetDuration || 180,
+                targetDuration: data.targetDuration || 90,
                 narrationPreference: ["auto", "low", "none"].includes(data.narrationPreference)
                     ? data.narrationPreference : "auto",
-                imageGenModel: data.imageGenModel || "gemini",
+                imageGenModel: data.imageGenModel || "doubao",
                 imageEditModel: data.imageEditModel || "doubao-seededit-3-0-i2i",
                 skipConsistencyCheck: data.skipConsistencyCheck ?? true,
                 audioDirectorAutoGenerateBgm: data.audioDirectorAutoGenerateBgm ?? true,
@@ -182,7 +182,7 @@ export function useEpisodeSettings(episodeId: string) {
                 // Update form state with synced values
                 const values: SettingsFormState = {
                     aspectRatio: updatedEpisode.aspectRatio || "16:9",
-                    videoModel: updatedEpisode.videoModel || "volcengine-seedance",
+                    videoModel: updatedEpisode.videoModel || "seedance-1-0-pro",
                     ttsModel: updatedEpisode.ttsModel || "volcengine",
                     representationType: updatedEpisode.representationType || "comic",
                     stylePreset: updatedEpisode.stylePreset || null,
@@ -192,10 +192,10 @@ export function useEpisodeSettings(episodeId: string) {
                     enableModelAudio: updatedEpisode.videoGenerationConfig?.enableModelAudio ?? true,
                     transitionDuration: updatedEpisode.videoGenerationConfig?.transitionDuration ?? 0.35,
                     singleClipMode: updatedEpisode.videoGenerationConfig?.singleClipMode ?? true,
-                    targetDuration: updatedEpisode.targetDuration || 180,
+                    targetDuration: updatedEpisode.targetDuration || 90,
                     narrationPreference: ["auto", "low", "none"].includes(updatedEpisode.narrationPreference)
                         ? updatedEpisode.narrationPreference : "auto",
-                    imageGenModel: updatedEpisode.imageGenModel || "gemini",
+                    imageGenModel: updatedEpisode.imageGenModel || "doubao",
                     imageEditModel: updatedEpisode.imageEditModel || "doubao-seededit-3-0-i2i",
                     skipConsistencyCheck: updatedEpisode.skipConsistencyCheck ?? true,
                     audioDirectorAutoGenerateBgm: updatedEpisode.audioDirectorAutoGenerateBgm ?? true,

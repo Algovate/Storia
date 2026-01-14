@@ -8,6 +8,7 @@ import {
     IMAGE_RESOLUTIONS,
     IMAGE_EDIT_MODELS
 } from "@/lib/constants";
+import { DURATION_OPTIONS } from "@/lib/episodeFormConfig";
 import { useActiveModels } from "@/hooks/useActiveModels";
 
 
@@ -217,13 +218,7 @@ export function SeriesProductionRules({ formState, updateField, series, seriesId
                     <CompactSelect
                         label="默认目标时长"
                         value={String(formState.targetDuration || 180)}
-                        options={[
-                            { value: "60", label: "60 秒" },
-                            { value: "90", label: "90 秒" },
-                            { value: "120", label: "2 分钟" },
-                            { value: "180", label: "3 分钟 (默认)" },
-                            { value: "300", label: "5 分钟" },
-                        ]}
+                        options={[...DURATION_OPTIONS]}
                         onChange={(v) => updateField("targetDuration", parseInt(v, 10))}
                     />
                     <SwitchRow

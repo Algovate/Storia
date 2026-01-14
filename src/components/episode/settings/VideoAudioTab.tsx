@@ -13,6 +13,7 @@ import { useScriptDetailLevel } from "@/hooks/useScriptDetailLevel";
 import { useActiveModels } from "@/hooks/useActiveModels";
 import { ProductionStrategySelector } from "@/components/common/ProductionStrategySelector";
 import { SanitizationConfigPanel } from "@/components/common/SanitizationConfigPanel";
+import { DURATION_OPTIONS } from "@/lib/episodeFormConfig";
 
 import { SettingsFormState } from "@/hooks/useEpisodeSettings";
 
@@ -240,14 +241,7 @@ export function VideoAudioTab({ formState, seriesLocks, updateField, episode, li
                         <CompactSelect
                             label=""
                             value={String(formState.targetDuration || 180)}
-                            options={[
-                                { value: "30", label: "30 秒 (短视频)" },
-                                { value: "60", label: "60 秒 (常规)" },
-                                { value: "90", label: "90 秒 (推荐)" },
-                                { value: "120", label: "2 分钟" },
-                                { value: "180", label: "3 分钟" },
-                                { value: "300", label: "5 分钟" },
-                            ]}
+                            options={[...DURATION_OPTIONS]}
                             onChange={(v) => updateField("targetDuration", parseInt(v, 10))}
                             disabled={!!seriesLocks.targetDuration || isVideoDisabled}
                         />

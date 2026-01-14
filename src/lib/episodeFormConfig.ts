@@ -3,9 +3,10 @@
  */
 
 export const DURATION_OPTIONS = [
-    { value: "60", label: "短片", sublabel: "30-60秒", badge: "快速" },
-    { value: "180", label: "标准", sublabel: "2-3分钟", badge: "推荐" },
-    { value: "300", label: "长片", sublabel: "5分钟", badge: "" },
+    { value: "30", label: "短视频", sublabel: "30 秒", badge: "短" },
+    { value: "60", label: "常规", sublabel: "60 秒", badge: "" },
+    { value: "90", label: "推荐", sublabel: "90 秒", badge: "默认" },
+    { value: "180", label: "长片", sublabel: "3 分钟", badge: "" },
 ] as const;
 
 export const TTS_OPTIONS = [
