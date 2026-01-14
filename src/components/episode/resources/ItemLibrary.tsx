@@ -1,11 +1,9 @@
 "use client";
 
-import { useState, useRef } from "react";
+import { useState } from "react";
 import type { EpisodeItem } from "@/types/episode";
-import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
-import { Plus, Package, Image as ImageIcon, Loader2, Sword, Wrench, Sparkles, Hammer, Heart, Upload, X } from "lucide-react";
-import Image from "next/image";
+import { Plus, Package, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
     Dialog,
@@ -19,8 +17,8 @@ import { Label } from "@/components/ui/Label";
 import { Textarea } from "@/components/ui/Textarea";
 import { Badge } from "@/components/ui";
 import { useToast } from "@/components/ui";
-import { getItemCategoryLabel } from "@/lib/utils/itemCategories";
 import { ImageUploadInput } from "@/components/common/ImageUploadInput";
+import { ItemCard } from "./ItemCard";
 
 interface ItemLibraryProps {
     items: EpisodeItem[];
@@ -33,12 +31,12 @@ interface ItemLibraryProps {
 }
 
 const CATEGORY_OPTIONS = [
-    { value: "weapon", label: "武器", icon: Sword },
-    { value: "prop", label: "道具", icon: Package },
-    { value: "decoration", label: "装饰", icon: Sparkles },
-    { value: "tool", label: "工具", icon: Wrench },
-    { value: "creature", label: "生物", icon: Heart },
-    { value: "other", label: "其他", icon: Hammer },
+    { value: "weapon", label: "武器", icon: "⚔️" },
+    { value: "prop", label: "道具", icon: "📦" },
+    { value: "decoration", label: "装饰", icon: "✨" },
+    { value: "tool", label: "工具", icon: "🔧" },
+    { value: "creature", label: "生物", icon: "❤️" },
+    { value: "other", label: "其他", icon: "🔨" },
 ];
 
 export function ItemLibrary({
@@ -58,7 +56,8 @@ export function ItemLibrary({
     const [newItemImageUrl, setNewItemImageUrl] = useState("");
     const [selectedFile, setSelectedFile] = useState<File | null>(null);
     const [isSubmitting, setIsSubmitting] = useState(false);
-    const fileInputRef = useRef<HTMLInputElement>(null);
+    const [expandedId, setExpandedId] = useState<string | null>(null);
+    const [generatingId, setGeneratingId] = useState<string | null>(null);
 
     const handleAddSubmit = async () => {
         if (!newItemName.trim()) return;
@@ -83,7 +82,40 @@ export function ItemLibrary({
         }
     };
 
+    const handleGenerateImage = async (itemId: string) => {
+        if (!episodeId) return;
 
+        setGeneratingId(itemId);
+        try {
+            const res = await fetch(`/api/episodes/${episodeId}/items/${itemId}/generate`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+            });
+
+            if (!res.ok) {
+                const data = await res.json();
+                throw new Error(data.error || "生成请求失败");
+            }
+
+            toast.success("AI 生成任务已提交，请稍候...");
+        } catch (err) {
+            toast.error(err instanceof Error ? err.message : "生成失败");
+        } finally {
+            setGeneratingId(null);
+        }
+    };
+
+    const handleConfirm = async (itemId: string) => {
+        try {
+            await onUpdateItem(itemId, { isConfirmed: true });
+            toast.success("已确认物品图片");
+        } catch (error) {
+            toast.error("确认失败，请重试");
+        }
+    };
+
+    const confirmedCount = items.filter(item => item.isConfirmed).length;
+    const allConfirmed = items.length > 0 && items.every(item => item.isConfirmed);
 
     return (
         <div className="flex flex-col h-full space-y-4">
@@ -116,44 +148,39 @@ export function ItemLibrary({
                     <p className="text-xs opacity-60 mt-1">请从上方"系列资源库"引入</p>
                 </div>
             ) : (
-                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 overflow-y-auto pb-4 flex-1 content-start custom-scrollbar">
-                    {items.map((item) => {
-                        const isSelected = selectedId === item.id;
-                        return (
-                            <Card
-                                key={item.id}
-                                className={cn(
-                                    "group relative border overflow-hidden hover:shadow-md transition-all cursor-pointer",
-                                    isSelected ? "ring-2 ring-primary border-primary" : "border-border"
-                                )}
-                                onClick={() => onSelect?.(item)}
-                            >
-                                <div className="aspect-video bg-muted relative">
-                                    {item.imageUrl ? (
-                                        <Image
-                                            src={item.imageUrl}
-                                            alt={item.name}
-                                            fill
-                                            className="object-cover"
-                                        />
-                                    ) : (
-                                        <div className="absolute inset-0 flex items-center justify-center text-muted-foreground/30">
-                                            <ImageIcon className="w-8 h-8" />
-                                        </div>
-                                    )}
-                                </div>
-                                <div className="p-3 space-y-1">
-                                    <h4 className="font-medium text-sm line-clamp-1">{item.name}</h4>
-                                    {item.category && (
-                                        <span className="text-xs text-muted-foreground">{getItemCategoryLabel(item.category)}</span>
-                                    )}
-                                    {item.description && (
-                                        <p className="text-xs text-muted-foreground line-clamp-2">{item.description}</p>
-                                    )}
-                                </div>
-                            </Card>
-                        );
-                    })}
+                <div className="flex-1 overflow-y-auto pb-4 custom-scrollbar space-y-3">
+                    {/* Progress bar */}
+                    {items.length > 0 && !allConfirmed && (
+                        <div className="h-0.5 w-full bg-muted overflow-hidden rounded-full">
+                            <div
+                                className="h-full bg-primary/50 transition-all duration-700 ease-out"
+                                style={{ width: `${(confirmedCount / items.length) * 100}%` }}
+                            />
+                        </div>
+                    )}
+
+                    {/* Item Cards */}
+                    {items.map((item) => (
+                        <div
+                            key={item.id}
+                            onClick={() => onSelect?.(item)}
+                            className={cn("transition-all rounded-lg", selectedId === item.id ? "ring-2 ring-primary ring-offset-2" : "")}
+                        >
+                            <ItemCard
+                                item={item}
+                                isGenerating={generatingId === item.id}
+                                isExpanded={expandedId === item.id}
+                                onToggleExpand={() => setExpandedId(expandedId === item.id ? null : item.id)}
+                                onGenerate={() => handleGenerateImage(item.id)}
+                                onConfirm={() => handleConfirm(item.id)}
+                                onEdit={() => {
+                                    // 触发选择并展开 Inspector
+                                    onSelect?.(item);
+                                    setExpandedId(item.id);
+                                }}
+                            />
+                        </div>
+                    ))}
                 </div>
             )}
 
@@ -190,7 +217,6 @@ export function ItemLibrary({
                             </div>
                             <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
                                 {CATEGORY_OPTIONS.map((opt) => {
-                                    const Icon = opt.icon;
                                     const isSelected = newItemCategory === opt.value;
                                     return (
                                         <button
@@ -204,7 +230,7 @@ export function ItemLibrary({
                                                     : "border-border hover:border-primary/50"
                                             )}
                                         >
-                                            <Icon className={cn("h-5 w-5", isSelected ? "text-primary" : "text-muted-foreground")} />
+                                            <span className={cn("text-xl", isSelected ? "scale-110" : "")}>{opt.icon}</span>
                                             <span className={cn("text-xs", isSelected ? "font-semibold" : "")}>
                                                 {opt.label}
                                             </span>

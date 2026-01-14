@@ -1,11 +1,9 @@
 "use client";
 
-import { useState, useRef } from "react";
+import { useState } from "react";
 import type { EpisodeLocation } from "@/types/episode";
-import { Card } from "@/components/ui/Card"; // Ensure PascalCase import
 import { Button } from "@/components/ui/Button";
-import { Plus, MapPin, Image as ImageIcon, Loader2, Upload } from "lucide-react";
-import Image from "next/image";
+import { Plus, MapPin } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
     Dialog,
@@ -19,6 +17,7 @@ import { Label } from "@/components/ui/Label";
 import { Textarea } from "@/components/ui/Textarea";
 import { useToast } from "@/components/ui";
 import { ImageUploadInput } from "@/components/common/ImageUploadInput";
+import { LocationCard } from "./LocationCard";
 
 interface LocationLibraryProps {
     locations: EpisodeLocation[];
@@ -46,6 +45,7 @@ export function LocationLibrary({
     const [newLocationImageUrl, setNewLocationImageUrl] = useState("");
     const [selectedFile, setSelectedFile] = useState<File | null>(null);
     const [isSubmitting, setIsSubmitting] = useState(false);
+    const [expandedId, setExpandedId] = useState<string | null>(null);
 
     const handleAddSubmit = async () => {
         if (!newLocationName.trim()) return;
@@ -68,7 +68,23 @@ export function LocationLibrary({
         }
     };
 
+    const handleGenerateImage = async (locationId: string) => {
+        // 目前地点没有生成 API，可以提示用户上传或者未来实现
+        toast.info("地点图片生成功能即将推出，请先上传图片");
+        // 未来实现：调用 /api/episodes/[id]/locations/[locationId]/generate
+    };
 
+    const handleConfirm = async (locationId: string) => {
+        try {
+            await onUpdateLocation(locationId, { isConfirmed: true });
+            toast.success("已确认地点图片");
+        } catch (error) {
+            toast.error("确认失败，请重试");
+        }
+    };
+
+    const confirmedCount = locations.filter(loc => loc.isConfirmed).length;
+    const allConfirmed = locations.length > 0 && locations.every(loc => loc.isConfirmed);
 
     return (
         <div className="flex flex-col h-full space-y-4">
@@ -101,46 +117,38 @@ export function LocationLibrary({
                     <p className="text-xs opacity-60 mt-1">请从上方"系列资源库"引入</p>
                 </div>
             ) : (
-                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 overflow-y-auto pb-4 flex-1 content-start custom-scrollbar">
-                    {locations.map((loc) => {
-                        const isSelected = selectedId === loc.id;
-                        return (
-                            <Card
-                                key={loc.id}
-                                className={cn(
-                                    "group relative border overflow-hidden hover:shadow-md transition-all cursor-pointer",
-                                    isSelected ? "ring-2 ring-primary border-primary" : "border-border"
-                                )}
-                                onClick={() => onSelect?.(loc)}
-                            >
-                                <div className="aspect-video bg-muted relative">
-                                    {loc.imageUrl ? (
-                                        <Image
-                                            src={loc.imageUrl}
-                                            alt={loc.name}
-                                            fill
-                                            className="object-cover"
-                                        />
-                                    ) : (
-                                        <div className="absolute inset-0 flex items-center justify-center text-muted-foreground/30">
-                                            <ImageIcon className="w-8 h-8" />
-                                        </div>
-                                    )}
-                                </div>
-                                <div className="p-3">
-                                    <h4 className="font-medium truncate text-sm" title={loc.name}>{loc.name}</h4>
-                                    <p className="text-xs text-muted-foreground truncate" title={loc.setting || ""}>
-                                        {loc.setting || "未指定设置"}
-                                    </p>
-                                    {loc.description && (
-                                        <p className="text-xs text-muted-foreground line-clamp-2 mt-1 opacity-70">
-                                            {loc.description}
-                                        </p>
-                                    )}
-                                </div>
-                            </Card>
-                        );
-                    })}
+                <div className="flex-1 overflow-y-auto pb-4 custom-scrollbar space-y-3">
+                    {/* Progress bar */}
+                    {locations.length > 0 && !allConfirmed && (
+                        <div className="h-0.5 w-full bg-muted overflow-hidden rounded-full">
+                            <div
+                                className="h-full bg-primary/50 transition-all duration-700 ease-out"
+                                style={{ width: `${(confirmedCount / locations.length) * 100}%` }}
+                            />
+                        </div>
+                    )}
+
+                    {/* Location Cards */}
+                    {locations.map((location) => (
+                        <div
+                            key={location.id}
+                            onClick={() => onSelect?.(location)}
+                            className={cn("transition-all rounded-lg", selectedId === location.id ? "ring-2 ring-primary ring-offset-2" : "")}
+                        >
+                            <LocationCard
+                                location={location}
+                                isExpanded={expandedId === location.id}
+                                onToggleExpand={() => setExpandedId(expandedId === location.id ? null : location.id)}
+                                onGenerate={() => handleGenerateImage(location.id)}
+                                onConfirm={() => handleConfirm(location.id)}
+                                onEdit={() => {
+                                    // 触发选择并展开 Inspector
+                                    onSelect?.(location);
+                                    setExpandedId(location.id);
+                                }}
+                            />
+                        </div>
+                    ))}
                 </div>
             )}
 
@@ -186,7 +194,6 @@ export function LocationLibrary({
                             取消
                         </Button>
                         <Button onClick={handleAddSubmit} disabled={!newLocationName.trim() || isSubmitting}>
-                            {isSubmitting && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
                             创建
                         </Button>
                     </DialogFooter>
