@@ -221,7 +221,7 @@ function ReferencePanel({ data }: { data: DryRunResult }) {
                 <div className="space-y-6">
                     {/* Image Gen References */}
                     {data.referenceImages && data.referenceImages.length > 0 && (
-                        <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+                        <div className="grid grid-cols-3 gap-3">
                             {data.referenceImages.map((img, i) => (
                                 <div key={i} className="group relative border rounded-lg overflow-hidden bg-background">
                                     <div className="aspect-[3/4] relative">

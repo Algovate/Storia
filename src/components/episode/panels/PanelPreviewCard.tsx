@@ -332,8 +332,13 @@ export function PanelPreviewCard({
                                     <Button
                                         size="sm"
                                         onClick={onRegenerateImage}
+                                        onContextMenu={(e) => {
+                                            e.preventDefault();
+                                            handleDryRun('image');
+                                        }}
                                         disabled={isRegeneratingImage || isGenerating}
                                         className="gap-1.5 mt-2"
+                                        title="立即生成 (右键预览)"
                                     >
                                         <Wand2 className="h-3.5 w-3.5" />
                                         立即生成
