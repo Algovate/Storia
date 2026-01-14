@@ -23,7 +23,7 @@ export function ProductionStrategySelector({
 }: ProductionStrategySelectorProps) {
     // Strategy is now controlled by parent via `value`
     // We still keep targetRes internal as it's a modifier for the calculation
-    const [targetRes, setTargetRes] = useState<TargetResolution>("1080p");
+    const [targetRes, setTargetRes] = useState<TargetResolution>("720p");
 
     const handleApply = () => {
         const specs = calculateOptimizedSpecs(value as ProductionStrategy, targetRes, {

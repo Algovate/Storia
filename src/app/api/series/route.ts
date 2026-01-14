@@ -43,7 +43,23 @@ export async function GET() {
 // POST /api/series - Create a new series
 export async function POST(request: NextRequest) {
     try {
-        const user = await getCurrentUser();
+        let user;
+        try {
+            user = await getCurrentUser();
+            // Verify user exists in DB to avoid FK violation (e.g. if DB was reset but session persists)
+            if (user?.id) {
+                const dbUser = await prisma.user.findUnique({
+                    where: { id: user.id },
+                    select: { id: true }
+                });
+                if (!dbUser) {
+                    console.warn(`User ${user.id} from session not found in DB. treating as anonymous.`);
+                    user = undefined;
+                }
+            }
+        } catch (e) {
+            console.warn("Failed to get current user:", e);
+        }
 
         const body = await request.json();
         const data = createSeriesSchema.parse(body);
@@ -76,11 +92,14 @@ export async function POST(request: NextRequest) {
                 videoModel: data.videoModel ?? undefined,
                 representationType: data.representationType ?? undefined,
                 sandiaoMode: data.sandiaoMode ?? false,
+                productionStrategy: data.productionStrategy ?? undefined,
+                sanitizationConfig: toJsonString(data.sanitizationConfig),
             },
         });
 
         return successResponse(series, 201);
     } catch (error) {
+        console.error("Error creating series:", error);
         return handleApiError(error, "create series");
     }
 }

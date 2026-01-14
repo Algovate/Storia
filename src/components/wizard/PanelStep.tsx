@@ -80,6 +80,7 @@ export function PanelStep({
                                         ? "border-primary/50 bg-primary/5"
                                         : "border-border hover:border-muted-foreground/30"
                                 )}
+                                onClick={() => toggleScene(index)}
                             >
                                 {selectedScenes.has(index) ? (
                                     <CheckSquare className="w-4 h-4 text-primary flex-shrink-0" />

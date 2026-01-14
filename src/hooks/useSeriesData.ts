@@ -38,10 +38,10 @@ const DEFAULT_FORM_STATE: SeriesFormState = {
     lockTargetDuration: false,
     aspectRatio: "16:9",
     lockAspectRatio: false,
-    productionStrategy: "balanced",
-    lockProductionStrategy: false,
-    singleClipMode: false,
-    lockSingleClipMode: false,
+    productionStrategy: "cost-saving",
+    lockProductionStrategy: true,
+    singleClipMode: true,
+    lockSingleClipMode: true,
 };
 
 export function useSeriesData({ seriesId }: UseSeriesDataOptions) {
@@ -115,10 +115,10 @@ export function useSeriesData({ seriesId }: UseSeriesDataOptions) {
                 lockTargetDuration: locks.targetDuration !== undefined,
                 aspectRatio: data.aspectRatio || "16:9",
                 lockAspectRatio: locks.aspectRatio !== undefined,
-                productionStrategy: data.productionStrategy || "balanced", // Added default
-                lockProductionStrategy: locks.productionStrategy !== undefined, // Added lock check
-                singleClipMode: !!locks.singleClipMode,
-                lockSingleClipMode: !!locks.lockSingleClipMode,
+                productionStrategy: data.productionStrategy || "cost-saving",
+                lockProductionStrategy: locks.productionStrategy ?? true,
+                singleClipMode: locks.singleClipMode ?? true,
+                lockSingleClipMode: locks.lockSingleClipMode ?? true,
             });
         } catch (error) {
             console.error("Failed to fetch series:", error);
@@ -154,8 +154,10 @@ export function useSeriesData({ seriesId }: UseSeriesDataOptions) {
             if (stateToSave.lockHighFidelityMode) productionLocks.highFidelityMode = true;
             if (stateToSave.lockTargetDuration) productionLocks.targetDuration = true;
             if (stateToSave.lockAspectRatio) productionLocks.aspectRatio = true;
-            if (stateToSave.lockProductionStrategy) productionLocks.productionStrategy = true; // Added lock
-            if (stateToSave.lockSingleClipMode) productionLocks.lockSingleClipMode = true;
+            if (stateToSave.lockProductionStrategy) productionLocks.productionStrategy = true;
+
+            // Explicitly store lockSingleClipMode so we can distinguish between default (undefined) and unlocked (false)
+            productionLocks.lockSingleClipMode = stateToSave.lockSingleClipMode;
 
             // Store singleClipMode value in productionLocks since it's not a column
             productionLocks.singleClipMode = stateToSave.singleClipMode;

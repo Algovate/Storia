@@ -45,7 +45,7 @@ const defaultFormState: SettingsFormState = {
     transitionDuration: 0.35,
     targetDuration: 180,
     sandiaoMode: false,
-    productionStrategy: "balanced",
+    productionStrategy: "cost-saving",
     singleClipMode: true,
 };
 
@@ -114,7 +114,7 @@ export function useEpisodeSettings(episodeId: string) {
                 skipConsistencyCheck: data.skipConsistencyCheck ?? true,
                 audioDirectorAutoGenerateBgm: data.audioDirectorAutoGenerateBgm ?? true,
                 sandiaoMode: data.sandiaoMode ?? false,
-                productionStrategy: data.productionStrategy || "balanced",
+                productionStrategy: data.productionStrategy || "cost-saving",
             };
 
             setFormState(values);
@@ -200,7 +200,7 @@ export function useEpisodeSettings(episodeId: string) {
                     skipConsistencyCheck: updatedEpisode.skipConsistencyCheck ?? true,
                     audioDirectorAutoGenerateBgm: updatedEpisode.audioDirectorAutoGenerateBgm ?? true,
                     sandiaoMode: updatedEpisode.sandiaoMode ?? false,
-                    productionStrategy: updatedEpisode.productionStrategy || "balanced",
+                    productionStrategy: updatedEpisode.productionStrategy || "cost-saving",
                 };
                 setFormState(values);
                 setOriginalValues(values);
