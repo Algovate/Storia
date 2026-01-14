@@ -2,14 +2,18 @@
  * Panel Analyzer - Analyzes panels for video and audio parameters
  */
 
-import { analyzeImageForVideoAndAudioParams } from "@/lib/ai/visualParameterAnalysis";
+import { analyzeImageForVideoAndAudioParams, type VisualVideoParams, type VisualAudioParams } from "@/lib/ai/visualParameterAnalysis";
 import { analyzeDialogueForVoiceParams } from "@/lib/voice/dialogueAnalysis";
-import type { Character } from "@/types/episode";
+import type { Character, VoiceConfig } from "@/types/episode";
 import type { PanelAnalysisInput, PanelAnalysisResult } from "./types";
 import { getAnalysisConfig } from "@/lib/config/server";
-import { enrichPanel } from "@/lib/ai/panelEnricher";
+import { enrichPanel, type PanelEnrichment } from "@/lib/ai/panelEnricher";
 import { LogTimer } from "@/lib/performance-logger";
-import { logger } from "@/lib/logger"; // Import logger
+import { logger } from "@/lib/logger";
+
+// =============================================================================
+// Helper Functions
+// =============================================================================
 
 function hasCompleteVoiceConfig(rawVoiceConfig: string | null | undefined): boolean {
     if (!rawVoiceConfig) return false;
@@ -18,6 +22,15 @@ function hasCompleteVoiceConfig(rawVoiceConfig: string | null | undefined): bool
         return !!(parsed?.timbre && parsed?.speed && parsed?.emotionVariation !== undefined);
     } catch {
         return false;
+    }
+}
+
+function parseVoiceConfig(voiceConfig: string | null | undefined): VoiceConfig | null {
+    if (!voiceConfig) return null;
+    try {
+        return typeof voiceConfig === "string" ? JSON.parse(voiceConfig) : voiceConfig;
+    } catch {
+        return null;
     }
 }
 
@@ -42,25 +55,23 @@ async function mapWithConcurrency<T, R>(
     return results;
 }
 
-/**
- * Analyze a single panel for video and audio parameters
- */
-export async function analyzePanel(
-    panel: PanelAnalysisInput,
-    scope: "audio" | "video" | "all",
-    episodeId: string,
-    enableEnrichment: boolean = true
-): Promise<PanelAnalysisResult> {
-    const analysisConfig = getAnalysisConfig().ai_analysis;
-    let visualVideoResult = null;
-    let visualAudioResult = null;
-    let visualEnrichment = null;
+// =============================================================================
+// Analysis Functions
+// =============================================================================
 
-    // Combined visual analysis (single model call)
-    // Only perform visual analysis if enabled in config
-    const enableVisualAnalysis = analysisConfig.enable_visual_analysis ?? false;
-    if (enableVisualAnalysis && panel.imageData && (scope === "all" || scope === "video" || scope === "audio")) {
-        const timer = LogTimer.start(`VisualAnalysis-${panel.id}`);
+/**
+ * Perform visual analysis on panel image
+ */
+async function performVisualAnalysis(
+    panel: PanelAnalysisInput,
+    enabled: boolean
+): Promise<{ video: VisualVideoParams | null; audio: VisualAudioParams | null }> {
+    if (!enabled || !panel.imageData) {
+        return { video: null, audio: null };
+    }
+
+    const timer = LogTimer.start(`VisualAnalysis-${panel.id}`);
+    try {
         const combined = await analyzeImageForVideoAndAudioParams(
             panel.imageData,
             {
@@ -72,27 +83,35 @@ export async function analyzePanel(
                 sceneSetting: panel.sceneSetting,
             },
             panel.imageMimeType || undefined
-        ).catch(err => {
-            logger.error(`Visual analysis failed for panel ${panel.id}:`, err);
-            return null;
-        });
+        );
+        return {
+            video: combined?.video || null,
+            audio: combined?.audio || null,
+        };
+    } catch (err) {
+        logger.error(`Visual analysis failed for panel ${panel.id}:`, err);
+        return { video: null, audio: null };
+    } finally {
         timer.end();
-        if (combined) {
-            visualVideoResult = combined.video;
-            visualAudioResult = combined.audio;
-        }
+    }
+}
+
+/**
+ * Perform panel enrichment analysis
+ */
+async function performPanelEnrichment(
+    panel: PanelAnalysisInput,
+    enabled: boolean,
+    minActionLen: number
+): Promise<PanelEnrichment | null> {
+    const actionLength = panel.action?.trim().length || 0;
+    if (!enabled || actionLength < minActionLen) {
+        return null;
     }
 
-    // Text-based enrichment for panels (adds shot/camera/staging/audio hints)
-    const enrichCfg = analysisConfig.enrich_panel;
-    const shouldEnrich = Boolean(
-        enrichCfg?.enabled &&
-        enableEnrichment &&
-        (panel.action?.trim().length || 0) >= Math.max(1, enrichCfg.min_action_len || 0)
-    );
-    if (shouldEnrich) {
-        const timer = LogTimer.start(`EnrichPanel-${panel.id}`);
-        visualEnrichment = await enrichPanel({
+    const timer = LogTimer.start(`EnrichPanel-${panel.id}`);
+    try {
+        return await enrichPanel({
             action: panel.action,
             emotion: panel.emotion,
             dialogue: panel.dialogue,
@@ -101,62 +120,115 @@ export async function analyzePanel(
             cameraType: panel.cameraType,
             cameraAngle: panel.cameraAngle,
             rhythmTag: panel.rhythmTag,
-        }).catch(err => {
-            logger.error(`Panel enrichment failed for panel ${panel.id}:`, err);
-            return null;
         });
+    } catch (err) {
+        logger.error(`Panel enrichment failed for panel ${panel.id}:`, err);
+        return null;
+    } finally {
         timer.end();
     }
+}
 
-    // Dialogue analysis for voice parameters
-    let dialogueAnalysisResult = null;
-    const skipDialogueEnv = analysisConfig.skip_dialogue;
-    const minDialogueLength = Math.max(1, Math.floor(analysisConfig.min_dialogue_len || 4));
-    const shouldAnalyzeDialogue = Boolean(
-        !skipDialogueEnv &&
-        panel.dialogue &&
-        panel.dialogue.trim().length >= minDialogueLength &&
-        panel.characters &&
-        panel.characters.length > 0 &&
-        (scope === "all" || scope === "audio") &&
-        !hasCompleteVoiceConfig(panel.characters[0]?.voiceConfig || null)
-    );
+/**
+ * Perform dialogue analysis for voice parameters
+ */
+async function performDialogueAnalysis(
+    panel: PanelAnalysisInput,
+    scope: "audio" | "video" | "all",
+    episodeId: string,
+    skipDialogue: boolean,
+    minDialogueLen: number
+): Promise<(Partial<VoiceConfig> & { confidence: number; reasoning: string }) | null> {
+    if (
+        skipDialogue ||
+        scope === "video" ||
+        !panel.dialogue ||
+        !panel.characters ||
+        panel.characters.length === 0
+    ) {
+        return null;
+    }
 
-    if (shouldAnalyzeDialogue && panel.characters && panel.characters.length > 0) {
-        const charForAnalysis = panel.characters[0];
-        const character: Character = {
-            id: charForAnalysis.id,
-            episodeId: episodeId,
-            name: charForAnalysis.name,
-            description: null,
-            appearance: "",
-            clothing: "",
-            colors: "",
-            personality: charForAnalysis.personality,
-            isMain: false,
-            gender: charForAnalysis.gender,
-            ageRange: charForAnalysis.ageRange,
-            profession: charForAnalysis.profession,
-            voiceId: charForAnalysis.voiceId,
-            voiceConfig: charForAnalysis.voiceConfig ? (() => {
-                try {
-                    return JSON.parse(charForAnalysis.voiceConfig);
-                } catch {
-                    return null;
-                }
-            })() : null,
-        };
-        const timer = LogTimer.start(`DialogueAnalysis-${panel.id}`);
-        dialogueAnalysisResult = await analyzeDialogueForVoiceParams(
-            panel.dialogue || "",
+    const dialogueLength = panel.dialogue.trim().length;
+    if (dialogueLength < minDialogueLen) {
+        return null;
+    }
+
+    const charForAnalysis = panel.characters[0];
+    if (hasCompleteVoiceConfig(charForAnalysis.voiceConfig)) {
+        return null;
+    }
+
+    const character: Character = {
+        id: charForAnalysis.id,
+        episodeId: episodeId,
+        name: charForAnalysis.name,
+        description: null,
+        appearance: "",
+        clothing: "",
+        colors: "",
+        personality: charForAnalysis.personality,
+        isMain: false,
+        gender: charForAnalysis.gender,
+        ageRange: charForAnalysis.ageRange,
+        profession: charForAnalysis.profession,
+        voiceId: charForAnalysis.voiceId,
+        voiceConfig: parseVoiceConfig(charForAnalysis.voiceConfig),
+    };
+
+    const timer = LogTimer.start(`DialogueAnalysis-${panel.id}`);
+    try {
+        return await analyzeDialogueForVoiceParams(
+            panel.dialogue,
             character,
             panel.emotion
-        ).catch(err => {
-            logger.error(`Dialogue analysis failed for panel ${panel.id}:`, err);
-            return null;
-        });
+        );
+    } catch (err) {
+        logger.error(`Dialogue analysis failed for panel ${panel.id}:`, err);
+        return null;
+    } finally {
         timer.end();
     }
+}
+
+// =============================================================================
+// Main Functions
+// =============================================================================
+
+/**
+ * Analyze a single panel for video and audio parameters
+ */
+export async function analyzePanel(
+    panel: PanelAnalysisInput,
+    scope: "audio" | "video" | "all",
+    episodeId: string,
+    enableEnrichment: boolean = true
+): Promise<PanelAnalysisResult> {
+    const config = getAnalysisConfig().ai_analysis;
+
+    // Perform visual analysis if enabled
+    const { video: visualVideoResult, audio: visualAudioResult } = await performVisualAnalysis(
+        panel,
+        config.enable_visual_analysis
+    );
+
+    // Perform panel enrichment if enabled
+    const visualEnrichment = enableEnrichment
+        ? await performPanelEnrichment(
+              panel,
+              config.enrich_panel.enabled,
+              config.enrich_panel.min_action_len
+          )
+        : null;
+
+    // Perform dialogue analysis if needed
+    const dialogueAnalysisResult = await performDialogueAnalysis(
+        panel,
+        scope,
+        episodeId,
+        config.skip_dialogue,
+        config.min_dialogue_len
+    );
 
     return {
         panel,
