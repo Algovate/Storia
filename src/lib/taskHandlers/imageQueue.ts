@@ -4,13 +4,14 @@ import { AsyncTask } from "@prisma/client";
 import { claimAsyncTask } from "@/lib/taskHandlers/taskClaim";
 import { processEndFrameTask } from "./image/endFrame";
 import { processCharacterRefTask } from "./image/characterRef";
+import { processItemRefTask } from "./image/itemRef";
 import { processSceneGenerationTask } from "./image/sceneRef";
 
 /**
  * Handle execution of queued image generation tasks
  */
 interface ImageTaskMetadata {
-    subType?: 'END_FRAME' | 'CHARACTER_REF' | 'SCENE_GENERATION';
+    subType?: 'END_FRAME' | 'CHARACTER_REF' | 'ITEM_REF' | 'SCENE_GENERATION';
     [key: string]: unknown;
 }
 
@@ -43,6 +44,8 @@ export async function handleQueuedImageTask(task: AsyncTask) {
             result = await processEndFrameTask(task, metadata);
         } else if (subType === "CHARACTER_REF") {
             result = await processCharacterRefTask(task, metadata);
+        } else if (subType === "ITEM_REF") {
+            result = await processItemRefTask(task, metadata);
         } else {
             // Default: Scene Generation
             result = await processSceneGenerationTask(task, metadata);

@@ -64,6 +64,7 @@ export function ResourceLibraryDialog({
     const [selectedItem, setSelectedItem] = useState<InspectableItem | null>(null);
     const [editingResource, setEditingResource] = useState<InspectableItem | null>(null);
     const [isSubmitting, setIsSubmitting] = useState(false);
+    const [isGenerating, setIsGenerating] = useState(false);
 
     // Edit Form State
     const [editName, setEditName] = useState("");
@@ -365,6 +366,44 @@ export function ResourceLibraryDialog({
             toast.error(err instanceof Error ? err.message : "删除失败");
         } finally {
             setIsDeletingImage(false);
+        }
+    };
+
+    const handleGenerateImage = async () => {
+        if (!editingResource) return;
+        setIsGenerating(true);
+        try {
+            let apiUrl = "";
+            if (editingResource.type === "episode-item") {
+                apiUrl = `/api/episodes/${episodeId}/items/${editingResource.id}/generate`;
+            } else {
+                toast.error("此类型暂不支持 AI 生成");
+                return;
+            }
+
+            const res = await fetch(apiUrl, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    // Optionally pass current edits if we supported generic generation with overrides
+                }),
+            });
+
+            if (!res.ok) {
+                const data = await res.json();
+                throw new Error(data.error || "生成请求失败");
+            }
+
+            toast.success("AI 生成任务已提交，请稍候...");
+            // We don't close the dialog or update image immediately, 
+            // as it's an async background task. 
+            // The UI will update via socket/polling when complete if looking at the list.
+            // But while editing, we might want to poll or just let user know.
+
+        } catch (err) {
+            toast.error(err instanceof Error ? err.message : "生成失败");
+        } finally {
+            setIsGenerating(false);
         }
     };
 
@@ -776,6 +815,29 @@ export function ResourceLibraryDialog({
                                             </>
                                         )}
                                     </Button>
+
+                                    {editingResource?.type === "episode-item" && (
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            size="sm"
+                                            onClick={handleGenerateImage}
+                                            disabled={isGenerating || isUploadingImage}
+                                            className="flex-1"
+                                        >
+                                            {isGenerating ? (
+                                                <>
+                                                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                                                    生成中...
+                                                </>
+                                            ) : (
+                                                <>
+                                                    <span className="mr-2">✨</span>
+                                                    AI 生成
+                                                </>
+                                            )}
+                                        </Button>
+                                    )}
                                 </div>
 
                                 {/* URL Input */}

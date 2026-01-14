@@ -108,7 +108,10 @@ Generate a JSON response:
                 }
 
                 console.log('[AIStandardPrompt] Generated:', result.prompt.substring(0, 100));
-                return result;
+                return {
+                    ...result,
+                    systemPrompt
+                };
             }
         }
     } catch (error) {
@@ -120,5 +123,6 @@ Generate a JSON response:
         prompt: `${input.action}. ${input.settingContext || ''}. ${input.styleConfig?.globalTone || ''}`,
         negativePrompt: input.negativePrompt || "blurry, low quality, distorted",
         confidence: 0.5,
+        systemPrompt
     };
 }

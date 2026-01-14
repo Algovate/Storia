@@ -23,6 +23,7 @@ interface DryRunResult {
     styleContext?: Record<string, unknown>;
     shotSpec?: Record<string, unknown>; // For Video
     inputs?: Record<string, unknown>; // For Video
+    systemPrompt?: string; // System prompt used for AI generation (for reproducibility)
     error?: string;
 }
 
@@ -159,6 +160,25 @@ function PromptPanel({ data }: { data: DryRunResult }) {
                         {data.prompt}
                     </div>
                 </div>
+
+                {(data.systemPrompt) && (
+                    <div className="space-y-2">
+                        <div className="flex items-center justify-between">
+                            <label className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
+                                系统提示词 (System Prompt)
+                            </label>
+                            <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => copyToClipboard(data.systemPrompt || '')}>
+                                <Copy className="w-3 h-3" />
+                            </Button>
+                        </div>
+                        <div className="p-3 bg-muted/30 rounded-md border text-xs font-mono text-muted-foreground whitespace-pre-wrap leading-relaxed max-h-64 overflow-auto">
+                            {data.systemPrompt}
+                        </div>
+                        <p className="text-xs text-muted-foreground italic">
+                            用于AI生成最终提示词的系统提示词（用于复现）
+                        </p>
+                    </div>
+                )}
 
                 {(data.negativePrompt || data.shotSpec) && (
                     <div className="space-y-2">

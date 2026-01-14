@@ -43,8 +43,10 @@ export type PanelWithScene = Panel & {
     scene: (Scene & {
         referenceImage: SceneRefImage | null;
         episodeLocation: SimpleEpisodeLocation | null;
+        items: EpisodeItem[];
+
     }) | null;
-    episodeItem?: EpisodeItem | null;
+    items?: EpisodeItem[];
     seriesItem?: SeriesItem | null;
 };
 
@@ -458,20 +460,62 @@ export async function processSinglePanel(
         location: (panel.scene.episodeLocation?.setting || panel.scene.episodeLocation?.name) || panel.scene.setting // Prefer linked location setting, then name, then scene setting
     } : null;
 
-    // Build Item Context
-    let itemContext: { name: string; description: string; referenceImage?: string } | null = null;
-    const activeItem = panel.episodeItem || panel.seriesItem;
-    if (activeItem) {
+    // Build Item Contexts
+    const itemContexts: Array<{ name: string; description: string; referenceImage?: string }> = [];
+
+    // Process Series Item
+    if (panel.seriesItem) {
         let itemRefImage: string | undefined;
-        if (activeItem.imageUrl) {
-            itemRefImage = await loadImageAsBase64(activeItem.imageUrl);
+        if (panel.seriesItem.imageUrl) {
+            itemRefImage = await loadImageAsBase64(panel.seriesItem.imageUrl);
         }
-        itemContext = {
-            name: activeItem.name,
-            description: activeItem.description || "",
+        itemContexts.push({
+            name: panel.seriesItem.name,
+            description: panel.seriesItem.description || "",
             referenceImage: itemRefImage
-        };
-        console.log(`[panels/generate] Using item context: ${activeItem.name}`);
+        });
+        console.log(`[panels/generate] Using series item context: ${panel.seriesItem.name}`);
+    }
+
+    // Process Episode Items (Directly on Panel)
+    if (panel.items && panel.items.length > 0) {
+        for (const item of panel.items) {
+            // Avoid duplicates if same as series item (unlikely but safe)
+            if (panel.seriesItem && item.id === panel.seriesItem.id) continue;
+
+            let itemRefImage: string | undefined;
+            if (item.imageUrl) {
+                itemRefImage = await loadImageAsBase64(item.imageUrl);
+            }
+            itemContexts.push({
+                name: item.name,
+                description: item.description || "",
+                referenceImage: itemRefImage
+            });
+            console.log(`[panels/generate] Using panel item context: ${item.name}`);
+        }
+    }
+
+    if (panel.scene?.items && panel.scene.items.length > 0) {
+        for (const item of panel.scene.items) {
+
+            // Avoid duplicates if already in itemContexts via panel.items or seriesItem
+            // Simple check by name or logic. Since we don't have IDs easily mapped in itemContexts, 
+            // we check if we processed this item ID in panel.items.
+            const alreadyIncluded = panel.items?.some(pi => pi.id === item.id) || (panel.seriesItem?.id === item.id);
+            if (alreadyIncluded) continue;
+
+            let itemRefImage: string | undefined;
+            if (item.imageUrl) {
+                itemRefImage = await loadImageAsBase64(item.imageUrl);
+            }
+            itemContexts.push({
+                name: item.name,
+                description: item.description || "",
+                referenceImage: itemRefImage
+            });
+            console.log(`[panels/generate] Using scene item context: ${item.name}`);
+        }
     }
 
     const charactersOnScreen = parseStringArray(panel.charactersOnScreen);
@@ -557,7 +601,7 @@ export async function processSinglePanel(
                 sanitizationConfig,
                 episodeId,
                 sceneContext,
-                itemContext,
+                itemContexts,
                 {
                     timeOfDay: panel.timeOfDay,
                     focalLength: panel.focalLength,

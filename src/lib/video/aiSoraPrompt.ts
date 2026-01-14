@@ -64,6 +64,8 @@ export interface SoraPromptResult {
     negativePrompt: string;
     /** Confidence score 0-1 */
     confidence: number;
+    /** System prompt used for AI generation (for reproducibility) */
+    systemPrompt?: string;
 }
 
 // =============================================================================
@@ -180,7 +182,10 @@ Generate a JSON response:
             // Validate
             if (result.prompt && result.prompt.length > 10) {
                 console.log('[AISoraPrompt] Generated:', result.prompt.substring(0, 100));
-                return result;
+                return {
+                    ...result,
+                    systemPrompt
+                };
             }
         }
     } catch (error) {
@@ -192,6 +197,7 @@ Generate a JSON response:
         prompt: input.action,
         negativePrompt: input.negativePrompt || "blurry, low quality, distorted",
         confidence: 0.0,
+        systemPrompt
     };
 }
 

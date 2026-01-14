@@ -54,8 +54,8 @@ export async function handleQueuedPanelTask(task: AsyncTask) {
         const panel = await prisma.panel.findUnique({
             where: { id: task.panelId },
             include: {
-                scene: { include: { referenceImage: true, episodeLocation: true } },
-                episodeItem: true,
+                scene: { include: { referenceImage: true, episodeLocation: true, items: true } },
+                items: true,
                 seriesItem: true
             }
         });

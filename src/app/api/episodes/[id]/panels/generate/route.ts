@@ -70,10 +70,13 @@ export async function POST(
                                         setting: true,
                                         imageUrl: true,
                                     }
-                                }
+                                },
+                                items: true,
                             }
-                        }
-                    }
+                        },
+                        items: true,
+                        seriesItem: true,
+                    },
                 },
             },
         });
@@ -161,6 +164,49 @@ export async function POST(
             // 5. Resolve Action Semantic
             const actionSemantic = panel.actionSemantic ? JSON.parse(panel.actionSemantic as string) : null;
 
+            // 6. Resolve Item Contexts
+            const itemContexts: Array<{ name: string; description: string; referenceImage?: string }> = [];
+
+            // Process Series Item
+            if (panel.seriesItem) {
+                itemContexts.push({
+                    name: panel.seriesItem.name,
+                    description: panel.seriesItem.description || "",
+                    referenceImage: panel.seriesItem.imageUrl || undefined
+                });
+            }
+
+            // Process Episode Items
+            if (panel.items && panel.items.length > 0) {
+                for (const item of panel.items) {
+                    if (panel.seriesItem && item.id === panel.seriesItem.id) continue;
+
+                    itemContexts.push({
+                        name: item.name,
+                        description: item.description || "",
+                        referenceImage: item.imageUrl || undefined
+                    });
+                }
+            }
+
+            // Scene Items
+            if (panel.scene?.items && panel.scene.items.length > 0) {
+                for (const item of panel.scene.items) {
+                    // Check duplicates using ID if possible, or name/logic. 
+                    // Note: 'item' here is EpisodeItem. panel.items elements are EpisodeItem.
+                    // We need to cast panel.items elements to access ID if they are basic types, 
+                    // but they should be full objects from include.
+                    const alreadyIncluded = panel.items?.some((pi: any) => pi.id === item.id) || (panel.seriesItem?.id === item.id);
+                    if (alreadyIncluded) continue;
+
+                    itemContexts.push({
+                        name: item.name,
+                        description: item.description || "",
+                        referenceImage: item.imageUrl || undefined
+                    });
+                }
+            }
+
             // 6. Generate Prompt Context
             const result = await preparePanelGenerationContext(
                 panel.action || "",
@@ -182,7 +228,8 @@ export async function POST(
                 charactersOnScreen,
                 allCharacterRefs,
                 episode.imageGenModel || (episode.series as any)?.defaultImageModel || "flux-pro-1.1",
-                sceneContext
+                sceneContext,
+                itemContexts
             );
 
             return successResponse({

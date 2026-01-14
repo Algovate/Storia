@@ -47,6 +47,7 @@ export async function PATCH(
             category?: string | null;
             imageUrl?: string | null;
             thumbnailUrl?: string | null;
+            isConfirmed?: boolean;
         } = {};
 
         if (name !== undefined) updateData.name = name;
@@ -54,6 +55,7 @@ export async function PATCH(
         if (category !== undefined) updateData.category = category;
         if (imageUrl !== undefined) updateData.imageUrl = imageUrl;
         if (thumbnailUrl !== undefined) updateData.thumbnailUrl = thumbnailUrl;
+        if (body.isConfirmed !== undefined) updateData.isConfirmed = body.isConfirmed;
 
         const updated = await prisma.episodeItem.update({
             where: { id: itemId },
@@ -81,11 +83,12 @@ export async function DELETE(
         }
 
         // Check if item is referenced by panels or scenes
+        // Check if item is referenced by panels or scenes
         const panelCount = await prisma.panel.count({
-            where: { episodeItemId: itemId },
+            where: { items: { some: { id: itemId } } },
         });
         const sceneCount = await prisma.scene.count({
-            where: { episodeItemId: itemId },
+            where: { items: { some: { id: itemId } } },
         });
 
         if (panelCount > 0 || sceneCount > 0) {

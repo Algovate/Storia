@@ -5,7 +5,7 @@ import { Button, Badge, Textarea, Input } from "@/components/ui";
 import { CompactSelect } from "@/components/ui/CompactSelect";
 import {
     MapPin, Edit2, Save, Loader2, Check, Wand2,
-    ChevronDown, ChevronUp, X, Eye, Film, ShieldCheck
+    ChevronDown, ChevronUp, X, Eye, Film, ShieldCheck, Package
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { CAMERA_TYPES } from "@/lib/constants";
@@ -231,6 +231,12 @@ export function SceneCard({
                                 已记录理由
                             </span>
                         )}
+                        {scene.items && scene.items.length > 0 && (
+                            <span className="inline-flex items-center gap-1 rounded-full border border-border/60 bg-background/70 px-1.5 py-0.5">
+                                <Package className="h-3 w-3" />
+                                {scene.items.length} 物品
+                            </span>
+                        )}
                     </div>
                     <p className="text-xs text-muted-foreground line-clamp-2 mt-0.5 leading-snug">
                         {scene.description}
@@ -435,6 +441,12 @@ export function SceneCard({
                                         地点: {scene.setting}
                                     </Badge>
                                 )}
+                                {scene.items && scene.items.length > 0 && scene.items.map(item => (
+                                    <Badge key={item.id} variant="outline" className="text-xs border-amber-500/30 text-amber-600 bg-amber-500/5">
+                                        <Package className="h-3 w-3 mr-1" />
+                                        {item.name}
+                                    </Badge>
+                                ))}
                             </div>
 
                             {(scene.evidenceNote || evidenceRefs.length > 0 || scene.sceneReason) && (

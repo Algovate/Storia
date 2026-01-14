@@ -219,7 +219,7 @@ export async function GET(
                                 referenceImage: true,
                             },
                         },
-                        episodeItem: true,
+                        items: true,
                         seriesItem: true,
                     },
                 },

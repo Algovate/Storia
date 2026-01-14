@@ -31,7 +31,8 @@ export async function prepareVideoGenerationContext(
         include: {
             scene: {
                 include: {
-                    episodeLocation: true
+                    episodeLocation: true,
+                    items: true
                 }
             }
         }
@@ -128,9 +129,14 @@ export async function prepareVideoGenerationContext(
     const modelCaps = getVideoModelCapabilities(selectedModel);
 
     // Resolve Scene Context
-    const sceneDescription = panel.scene?.episodeLocation
+    let sceneDescription = panel.scene?.episodeLocation
         ? `${panel.scene.episodeLocation.name}: ${panel.scene.episodeLocation.setting}`
         : null;
+
+    if (panel.scene?.items && panel.scene.items.length > 0) {
+        const itemDesc = panel.scene.items.map(i => `${i.name} (${i.description})`).join(", ");
+        sceneDescription = sceneDescription ? `${sceneDescription}. Props: ${itemDesc}` : `Props: ${itemDesc}`;
+    }
 
     // Resolve Characters On Screen (Heuristic: Name match in Action or Dialogue)
     // Note: Video generation relies on action, but we check text to identify who is present
@@ -269,10 +275,14 @@ export async function prepareVideoGenerationContext(
         inputs.aspectRatio = panelInput.aspectRatio;
     }
 
+    // Extract systemPrompt from vendorParams if available (for dryrun display)
+    const systemPrompt = (shotSpec.vendorParams as any)?._systemPrompt;
+
     return {
         prompt: shotSpec.inputs.positivePrompt,
         shotSpec,
         model: selectedModel,
-        inputs
+        inputs,
+        systemPrompt
     };
 }

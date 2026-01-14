@@ -1,5 +1,5 @@
 import prisma from "@/lib/db";
-import { Prisma, Character, SeriesCharacter, SeriesLocation, SeriesItem } from "@prisma/client";
+import { Prisma, Character, SeriesCharacter, SeriesLocation, SeriesItem, EpisodeItem } from "@prisma/client";
 import { transformCharacters, voiceIdToVoiceConfig } from "@/lib/characters/utils";
 import { recommendVoicesBatch, VoiceRecommendParams } from "@/lib/voice/recommender";
 import { ParsedStoryData, ParsedCharacter, ParsedScene, EvidenceRef, ParsedItem } from "@/lib/types/story";
@@ -31,7 +31,7 @@ export class StoryService {
 
         // Use a transaction to ensure all-or-nothing data persistance
         // Note: autoConfigureVoices stays outside because it involves external AI calls
-        const { story, characters: savedCharacters, sceneCount, panelCount } = await prisma.$transaction(async (tx) => {
+        const { story, characters: savedCharacters, sceneCount, panelCount, createdEpisodeItems } = await prisma.$transaction(async (tx) => {
             // 1. Clear existing data
             await tx.story.deleteMany({ where: { episodeId } });
             await tx.panel.deleteMany({ where: { episodeId } });
@@ -60,9 +60,9 @@ export class StoryService {
             );
 
             // 3.1 Create items
+            let createdEpisodeItems: EpisodeItem[] = [];
             if (parsedData.items) {
-                // Not saving return value for now as we don't have downstream dependencies yet
-                await this.createItems(
+                createdEpisodeItems = await this.createItems(
                     tx,
                     episodeId,
                     parsedData.items,
@@ -77,7 +77,8 @@ export class StoryService {
                 episodeId,
                 parsedData.scenes,
                 seriesLocationMap,
-                narrationPreference
+                narrationPreference,
+                createdEpisodeItems
             );
 
             // 5. Update episode status
@@ -86,7 +87,7 @@ export class StoryService {
                 data: { status: "STORY_READY" },
             });
 
-            return { story, characters: savedCharacters, sceneCount, panelCount };
+            return { story, characters: savedCharacters, sceneCount, panelCount, createdEpisodeItems };
         });
 
         // Auto-configure voices (post-transaction)
@@ -138,7 +139,12 @@ export class StoryService {
             // New: assets that can be promoted to series
             newCharacters,
             newScenes,
-            newItems: [], // Placeholder for now
+            newItems: createdEpisodeItems.filter(item => !item.seriesItemId).map(item => ({
+                id: item.id,
+                name: item.name,
+                description: item.description,
+                category: item.category,
+            })),
         };
     }
 
@@ -176,7 +182,8 @@ export class StoryService {
         episodeId: string,
         scenes: ParsedScene[],
         seriesLocationMap: Map<string, SeriesLocation>,
-        narrationPreference: "auto" | "low" | "none"
+        narrationPreference: "auto" | "low" | "none",
+        episodeItems: EpisodeItem[] = []
     ) {
         let panelOrder = 0;
         let totalPanels = 0;
@@ -254,6 +261,15 @@ export class StoryService {
                 }
             }
 
+            // Detect relevant items in the scene
+            const matchedItems = episodeItems.filter(item => {
+                const searchText = (sceneData.name + " " + sceneData.description + " " + (sceneData.setting || "")).toLowerCase();
+                // Check Panels too
+                const panelsText = sceneData.panels.map(p => (p.action || "") + " " + (p.dialogue || "") + " " + (p.narration || "")).join(" ").toLowerCase();
+                const totalText = searchText + " " + panelsText;
+                return totalText.includes(item.name.toLowerCase());
+            });
+
             const scene = await tx.scene.create({
                 data: {
                     storyId: storyId,
@@ -267,6 +283,9 @@ export class StoryService {
                     evidenceRefs: this.serializeList(sceneData.evidenceRefs),
                     evidenceNote: sceneData.evidenceNote || null,
                     sceneReason: sceneData.sceneReason || null,
+                    items: {
+                        connect: matchedItems.map(item => ({ id: item.id }))
+                    }
                 },
             });
 
@@ -589,8 +608,8 @@ export class StoryService {
         episodeId: string,
         items: ParsedItem[],
         seriesItemMap: Map<string, SeriesItem>
-    ) {
-        await Promise.all(
+    ): Promise<EpisodeItem[]> {
+        const createdItems = await Promise.all(
             items.map(async (item) => {
                 let seriesItem: SeriesItem | undefined;
                 let matchMethod = "none";
@@ -620,7 +639,7 @@ export class StoryService {
                     logger.info(`[StoryService] Bound item "${item.name}" to series item "${seriesItem.name}" via ${matchMethod}`);
                 }
 
-                await tx.episodeItem.create({
+                return tx.episodeItem.create({
                     data: {
                         episodeId,
                         name: item.name,
@@ -630,10 +649,11 @@ export class StoryService {
                         imageUrl: seriesItem?.imageUrl,
                         thumbnailUrl: seriesItem?.thumbnailUrl,
                         imageData: seriesItem?.imageData,
-                        isConfirmed: !!seriesItem // If bound to series resource, consider it tentatively confirmed or at least backed
+                        isConfirmed: !!seriesItem
                     }
                 });
             })
         );
+        return createdItems;
     }
 }

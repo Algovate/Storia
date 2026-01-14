@@ -324,11 +324,11 @@ export interface AssemblePayloadInput {
     sceneReferenceImageData?: string;
     previousPanelData?: string;
     sceneContext?: SceneContext | null;
-    itemContext?: {
+    itemContexts?: Array<{
         name: string;
         description: string;
         referenceImage?: string;
-    } | null;
+    }> | null;
     panelCinematicPrompt?: string | null;
     allCharacterRefs?: CharacterReferenceInput[] | null;
     imageGenModel?: string; // For creating targetModel string if needed by caller, but mostly for future use
@@ -363,7 +363,8 @@ export async function assembleGenerationPayload(input: AssemblePayloadInput): Pr
         input.globalNegativePrompt || null,
         input.sceneReferenceImageData,
         input.sceneContext,
-        input.itemContext,
+
+        input.itemContexts,
         input.panelCinematicPrompt
     );
 
@@ -402,8 +403,12 @@ export async function assembleGenerationPayload(input: AssemblePayloadInput): Pr
     }
 
     // 4. Item/Prop Reference
-    if (input.itemContext?.referenceImage) {
-        images.push({ data: input.itemContext.referenceImage, mimeType: "image/png", label: "ref_prop" });
+    if (input.itemContexts && input.itemContexts.length > 0) {
+        input.itemContexts.forEach((item, idx) => {
+            if (item.referenceImage) {
+                images.push({ data: item.referenceImage, mimeType: "image/png", label: `ref_prop_${idx}` });
+            }
+        });
     }
 
     return {
@@ -524,10 +529,10 @@ export function buildPanelPrompt(
     globalNegativePrompt: string | null,
     sceneReferenceImageData: string | undefined,
     sceneContext?: SceneContext | null,
-    itemContext?: {
+    itemContexts?: Array<{
         name: string;
         description: string;
-    } | null,
+    }> | null,
     panelCinematicPrompt?: string | null
 ): { prompt: string; images: Array<{ data: string; mimeType?: string; label?: string }> } {
     let prompt = `Create a storyboard panel image:
@@ -585,11 +590,13 @@ Character: ${characterDescription}`;
         prompt += `\n\nPersonality Expression: Reflect the character's personality in their facial expression, body language, and overall demeanor.`;
     }
 
-    if (itemContext) {
-        prompt += `\n\n[ITEM/PROP EMPHASIS]:
-Prop Name: ${itemContext.name}
-Description: ${itemContext.description}
-Requirement: This item MUST appear in the panel and match the description.`;
+    if (itemContexts && itemContexts.length > 0) {
+        prompt += `\n\n[ITEM/PROP EMPHASIS]:`;
+        itemContexts.forEach((item) => {
+            prompt += `\n- Prop Name: ${item.name}`;
+            prompt += `\n  Description: ${item.description}`;
+            prompt += `\n  Requirement: This item MUST appear in the panel and match the description.`;
+        });
     }
 
     if (style) {
@@ -663,11 +670,11 @@ export async function generatePanelImage(
     },
     episodeId?: string,
     sceneContext?: SceneContext | null,
-    itemContext?: {
+    itemContexts?: Array<{
         name: string;
         description: string;
         referenceImage?: string; // Base64
-    } | null,
+    }> | null,
     // Panel-specific cinematic parameters
     panelCinematicParams?: {
         timeOfDay?: string | null;
@@ -714,7 +721,8 @@ export async function generatePanelImage(
             sceneReferenceImageData,
             previousPanelData,
             sceneContext,
-            itemContext,
+
+            itemContexts,
             panelCinematicPrompt,
             allCharacterRefs: allCharacterRefs || null,
             imageGenModel
@@ -884,11 +892,11 @@ export async function preparePanelGenerationContext(
     allCharacterRefs?: CharacterReferenceInput[] | null,
     imageGenModel?: string,
     sceneContext?: SceneContext | null,
-    itemContext?: {
+    itemContexts?: Array<{
         name: string;
         description: string;
         referenceImage?: string;
-    } | null,
+    }> | null,
     panelCinematicParams?: {
         timeOfDay?: string | null;
         focalLength?: string | null;
@@ -931,7 +939,7 @@ export async function preparePanelGenerationContext(
         sceneReferenceImageData,
         previousPanelData,
         sceneContext,
-        itemContext,
+        itemContexts,
         panelCinematicPrompt,
         allCharacterRefs: allCharacterRefs || null,
         imageGenModel
@@ -1092,5 +1100,47 @@ Key Requirements:
         prompt,
     };
     await logImageAudit(episodeId, "generate_end_frame", prompt, "Image generated", { model: targetModel, durationMs: Date.now() - startTime });
+    return res;
+}
+
+export async function generateItemImage(
+    itemName: string,
+    description: string,
+    category: string,
+    styleContext: StyleContext,
+    imageGenModel?: string,
+    episodeId?: string
+): Promise<ImageGenerationResult> {
+    const style = await composeStylePrompt(styleContext);
+    const safeDescription = (await sanitizeGenerationText(description)) || description;
+
+    const prompt = `Create a high-quality concept art asset of an item/prop.
+Item Name: ${itemName}
+Category: ${category}
+Description: ${safeDescription}
+
+Style: ${style.positive}
+Avoid: ${style.negative}
+
+NEGATIVE PROMPT / RESTRICTIONS:
+- NO text, NO labels, NO speech bubbles
+- NO watermarks, NO signature
+- The image must be completely text-free
+- Focus on the item with a neutral background suitable for asset extraction.`;
+
+    const targetModel = getTargetModel(imageGenModel);
+    const startTime = Date.now();
+
+    const result = await unifiedAI.models.generateImage({
+        prompt,
+        modelOverride: targetModel,
+    });
+
+    const res = {
+        imageData: result.imageData,
+        mimeType: result.mimeType,
+        prompt,
+    };
+    await logImageAudit(episodeId, "generate_reference_item", prompt, "Image generated", { model: targetModel, durationMs: Date.now() - startTime });
     return res;
 }

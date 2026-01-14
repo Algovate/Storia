@@ -453,14 +453,13 @@ model Scene {
   episodeLocationId String?
   seriesItem SeriesItem? @relation(fields: [seriesItemId], references: [id])
   seriesItemId String?
-  episodeItem EpisodeItem? @relation(fields: [episodeItemId], references: [id])
-  episodeItemId String?
+  items EpisodeItem[]
 
   @@index([storyId, order])
   @@index([seriesLocationId])
   @@index([episodeLocationId])
   @@index([seriesItemId])
-  @@index([episodeItemId])
+
 }
 
 // Scene reference image - 场景母图 for visual consistency
@@ -717,13 +716,12 @@ model Panel {
   directorAuditLogs DirectorAuditLog[]
   seriesItem SeriesItem? @relation(fields: [seriesItemId], references: [id])
   seriesItemId String?
-  episodeItem EpisodeItem? @relation(fields: [episodeItemId], references: [id])
-  episodeItemId String?
+  items EpisodeItem[]
 
   @@index([episodeId, order])
   @@index([sceneId])
   @@index([seriesItemId])
-  @@index([episodeItemId])
+
 }
 
 // Track all generation attempts for a panel

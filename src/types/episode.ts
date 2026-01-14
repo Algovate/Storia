@@ -230,8 +230,7 @@ export interface Scene {
     episodeLocation?: EpisodeLocation | null;
     seriesItemId?: string | null;
     seriesItem?: SeriesItem | null;
-    episodeItemId?: string | null;
-    episodeItem?: EpisodeItem | null;
+    items?: EpisodeItem[];
     evidenceRefs?: string | null;
     evidenceNote?: string | null;
     sceneReason?: string | null;

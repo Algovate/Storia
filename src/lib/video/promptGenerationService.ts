@@ -24,6 +24,8 @@ export interface PromptGenerationResult {
     negativePrompt: string;
     confidence: number;
     usedStrategy: 'ai-sora' | 'template-standard' | 'fallback';
+    /** System prompt used for AI generation (for reproducibility, only available for AI-based strategies) */
+    systemPrompt?: string;
 }
 
 /**
@@ -49,7 +51,8 @@ export async function generateVideoPrompt(
                 prompt: result.prompt,
                 negativePrompt: result.negativePrompt,
                 confidence: result.confidence,
-                usedStrategy: 'ai-sora'
+                usedStrategy: 'ai-sora',
+                systemPrompt: result.systemPrompt
             };
         } catch (error) {
             console.warn('[PromptGenerationService] AI prompt generation failed, falling back to template:', error);

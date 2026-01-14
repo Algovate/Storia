@@ -441,6 +441,14 @@ export async function generateShotSpecFromPanel(
         };
     }
 
+    // Store systemPrompt in vendorParams for dryrun display (temporary storage)
+    if (promptResult.systemPrompt) {
+        spec.vendorParams = {
+            ...spec.vendorParams,
+            _systemPrompt: promptResult.systemPrompt,
+        };
+    }
+
     // Add end image if provided (for keyframe constraint)
     if (modelCaps.supportsEndFrame && (options.endImageUrl || panel.endImageUrl)) {
         spec.inputs.endImage = options.endImageUrl || panel.endImageUrl || undefined;
