@@ -63,6 +63,7 @@ export interface VolcengineVideoConfig {
     models: {
         seedance_1_5_pro: string;
         seedance_pro_fast: string;
+        seedance_1_0_pro: string;
     };
     capabilities: {
         max_duration: number;

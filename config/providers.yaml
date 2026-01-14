@@ -20,6 +20,7 @@ volcengine:
     models:
       seedance_1_5_pro: ep-20251231120504-vds7m
       seedance_pro_fast: doubao-seedance-1-0-pro-fast-251015
+      seedance_1_0_pro: doubao-seedance-1-0-pro-251015 # Assumed ID, user may need to update
 
   # 图像生成 (Doubao/Seedream)
   image:

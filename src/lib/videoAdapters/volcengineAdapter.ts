@@ -295,9 +295,14 @@ export class VolcengineAdapter implements VideoAdapter {
         // Map our model names to Volcengine model IDs from config
         switch (model) {
             case 'volcengine-seedance-1-5-pro':
+            case 'seedance-1-5-pro':
                 return this.config.models.seedance_1_5_pro;
             case 'volcengine-seedance-pro-fast':
+            case 'seedance-pro-fast':
                 return this.config.models.seedance_pro_fast;
+            case 'volcengine-seedance-1-0-pro':
+            case 'seedance-1-0-pro':
+                return this.config.models.seedance_1_0_pro;
             case 'volcengine-seedance':
             default:
                 return this.config.models.seedance_1_5_pro;
@@ -343,3 +348,5 @@ registerAdapter('volcengine-seedance-1-5-pro', () => new VolcengineAdapter());
 registerAdapter('seedance-1-5-pro', () => new VolcengineAdapter()); // Alias
 registerAdapter('volcengine-seedance-pro-fast', () => new VolcengineAdapter());
 registerAdapter('seedance-pro-fast', () => new VolcengineAdapter()); // Alias
+registerAdapter('volcengine-seedance-1-0-pro', () => new VolcengineAdapter());
+registerAdapter('seedance-1-0-pro', () => new VolcengineAdapter()); // Alias
