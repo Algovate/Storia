@@ -21,7 +21,6 @@ import { Button, Badge, Card, CardContent } from "@/components/ui";
 import type { Panel, GenerationHistory, SeriesItem, EpisodeItem, Character } from "@/types/episode";
 import { TraceabilitySection } from "./sections/TraceabilitySection";
 import { ContextSummaryCard } from "./info-tab/ContextSummaryCard";
-import { CharactersAndResourcesCard } from "./info-tab/CharactersAndResourcesCard";
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -356,6 +355,30 @@ interface InfoTabProps {
 export function InfoTab(props: InfoTabProps) {
     const { panel, onPanelChange, seriesItems = [], episodeItems = [], characters = [] } = props;
 
+    // Handler for updating panel items
+    const handleItemsChange = async (itemIds: string[]) => {
+        try {
+            const response = await fetch(
+                `/api/episodes/${panel.episodeId}/panels/${panel.id}/items`,
+                {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ itemIds })
+                }
+            );
+
+            if (!response.ok) {
+                throw new Error('Failed to update items');
+            }
+
+            // Reload page to reflect changes
+            window.location.reload();
+        } catch (error) {
+            console.error('Error updating items:', error);
+            // TODO: Show error toast notification
+        }
+    };
+
     return (
         <div className="space-y-2.5">
             <ContextSummaryCard
@@ -363,26 +386,12 @@ export function InfoTab(props: InfoTabProps) {
                 characters={characters || []}
                 seriesItems={seriesItems}
                 episodeItems={episodeItems}
+                onPanelChange={onPanelChange}
+                onItemsChange={onPanelChange ? handleItemsChange : undefined}
             />
 
-            <StatusCard {...props} />
 
-            {onPanelChange && (
-                <CollapsibleCard
-                    title="角色与资源"
-                    icon={<Users className="h-3.5 w-3.5" />}
-                    defaultOpen={false}
-                >
-                    <div className="-m-3 pt-3">
-                        <CharactersAndResourcesCard
-                            panel={panel}
-                            onPanelChange={onPanelChange}
-                            seriesItems={seriesItems}
-                            episodeItems={episodeItems}
-                        />
-                    </div>
-                </CollapsibleCard>
-            )}
+            <StatusCard {...props} />
 
             {onPanelChange && (
                 <CollapsibleCard

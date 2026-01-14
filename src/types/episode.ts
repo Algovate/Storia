@@ -489,10 +489,16 @@ export interface Panel {
 
     // Generation history
     generations?: GenerationHistory[];
+
+    // Items - Multi-item support
+    items?: EpisodeItem[];  // Array of associated episode items (many-to-many)
+
+    // Legacy single item support (kept for backward compatibility)
     seriesItemId?: string | null;
     seriesItem?: SeriesItem | null;
     episodeItemId?: string | null;
     episodeItem?: EpisodeItem | null;
+
     scene?: Scene | null;
     createdAt?: Date;
     updatedAt?: Date;
