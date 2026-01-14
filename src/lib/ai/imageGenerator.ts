@@ -680,7 +680,11 @@ export async function generatePanelImage(
         timeOfDay?: string | null;
         focalLength?: string | null;
         depthOfField?: string | null;
-    } | null
+    } | null,
+    overrides?: {
+        prompt?: string;
+        referenceImages?: Array<{ data: string; mimeType: string; label: string }>;
+    }
 ): Promise<ImageGenerationResult> {
     const shouldUsePreviousPanel = usePreviousPanel !== false && previousPanelData !== undefined;
     const style = styleContext ? await composeStylePrompt(styleContext) : null;
@@ -702,31 +706,87 @@ export async function generatePanelImage(
         currentGlobalNegativePrompt: string | null,
         currentPromptConstraints: PromptConstraints | null
     ) => {
-        const assembled = await assembleGenerationPayload({
-            action: currentAction,
-            emotion,
-            cameraType,
-            cameraAngle,
-            dialogue: currentDialogue,
-            characterDescription: currentCharDesc,
-            narration: currentNarration,
-            charactersOnScreen: charactersOnScreen || null,
-            characterConstraints: characterConstraints || null,
-            promptConstraints: currentPromptConstraints,
-            actionSemantic,
-            styleContext,
-            retryAttempt,
-            globalNegativePrompt: currentGlobalNegativePrompt,
-            referenceImageData,
-            sceneReferenceImageData,
-            previousPanelData,
-            sceneContext,
+        let assembled;
 
-            itemContexts,
-            panelCinematicPrompt,
-            allCharacterRefs: allCharacterRefs || null,
-            imageGenModel
-        });
+        if (overrides?.prompt) {
+            assembled = {
+                prompt: overrides.prompt,
+                referenceImages: overrides?.referenceImages || [] // If custom prompt is provided, we default to custom references or empty if not provided.
+                // However, if only prompt is overridden but references are NOT, should we keep original refs?
+                // Dry run UX suggests we are "editing" so we probably want full control.
+                // If user provides custom references, use them. If they provide ONLY custom prompt,
+                // the dialog logic sends both usually.
+                // Let's fallback to original assembly calculation for references if overrides.referenceImages is undefined, 
+                // BUT usually the caller will pass both if one is customized in a "Run" action from dialog.
+                // For safety: if overrides.referenceImages is defined, use it.
+            };
+
+            // If prompt is overridden but references are NOT provided in overrides, checking if we should re-assemble them is tricky without re-running assembly.
+            // But simplest logic: overrides take precedence. If override refs are provided, use them. 
+            // If not provided, we might want to still assemble standard refs? 
+            // Usage pattern in Dry Run Dialog: We will pass BOTH prompt and references from the dialog state.
+
+            if (!overrides.referenceImages) {
+                // Fallback: assemble just for references
+                const standardMap = await assembleGenerationPayload({
+                    action: currentAction,
+                    emotion,
+                    cameraType,
+                    cameraAngle,
+                    dialogue: currentDialogue,
+                    characterDescription: currentCharDesc,
+                    narration: currentNarration,
+                    charactersOnScreen: charactersOnScreen || null,
+                    characterConstraints: characterConstraints || null,
+                    promptConstraints: currentPromptConstraints,
+                    actionSemantic,
+                    styleContext,
+                    retryAttempt,
+                    globalNegativePrompt: currentGlobalNegativePrompt,
+                    referenceImageData,
+                    sceneReferenceImageData,
+                    previousPanelData,
+                    sceneContext,
+                    itemContexts,
+                    panelCinematicPrompt,
+                    allCharacterRefs: allCharacterRefs || null,
+                    imageGenModel
+                });
+                assembled.referenceImages = standardMap.referenceImages;
+            } else {
+                assembled.referenceImages = overrides.referenceImages;
+            }
+
+        } else {
+            assembled = await assembleGenerationPayload({
+                action: currentAction,
+                emotion,
+                cameraType,
+                cameraAngle,
+                dialogue: currentDialogue,
+                characterDescription: currentCharDesc,
+                narration: currentNarration,
+                charactersOnScreen: charactersOnScreen || null,
+                characterConstraints: characterConstraints || null,
+                promptConstraints: currentPromptConstraints,
+                actionSemantic,
+                styleContext,
+                retryAttempt,
+                globalNegativePrompt: currentGlobalNegativePrompt,
+                referenceImageData,
+                sceneReferenceImageData,
+                previousPanelData,
+                sceneContext,
+                itemContexts,
+                panelCinematicPrompt,
+                allCharacterRefs: allCharacterRefs || null,
+                imageGenModel
+            });
+            // Apply reference override even if prompt is not overridden (unlikely case but possible)
+            if (overrides?.referenceImages) {
+                assembled.referenceImages = overrides.referenceImages;
+            }
+        }
 
         let targetModel = getTargetModel(imageGenModel);
 

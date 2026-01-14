@@ -404,6 +404,10 @@ export async function processSinglePanel(
     sanitizationConfig?: {
         episode?: import("@/types/episode").EpisodeSanitizationConfig | null;
         series?: import("@/types/episode").SeriesSanitizationConfig | null;
+    },
+    overrides?: {
+        prompt?: string;
+        referenceImages?: Array<{ data: string; mimeType: string; label: string }>;
     }
 ): Promise<{ result: PanelGenerationResult; newPreviousPanelData: string | undefined }> {
     console.log(`[panels/generate] Processing panel ${panel.id} (order: ${panel.order})`);
@@ -606,7 +610,8 @@ export async function processSinglePanel(
                     timeOfDay: panel.timeOfDay,
                     focalLength: panel.focalLength,
                     depthOfField: panel.depthOfField
-                }
+                },
+                overrides
             );
             latestImagePrompt = result.prompt ?? null;
             const fxConfigs = resolvedFxConfigs;

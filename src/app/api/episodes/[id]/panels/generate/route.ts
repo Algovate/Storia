@@ -18,6 +18,12 @@ const generatePanelSchema = z.object({
     generateAll: z.boolean().optional(),
     skipConsistencyCheck: z.boolean().optional(),
     dryRun: z.boolean().optional(),
+    customPrompt: z.string().optional(),
+    customReferenceImages: z.array(z.object({
+        data: z.string(), // URL or base64 
+        mimeType: z.string().optional(),
+        label: z.string().optional()
+    })).optional()
 });
 
 // POST /api/episodes/[id]/panels/generate - Generate panel images (Async)
@@ -34,6 +40,8 @@ export async function POST(
         let generateAll: boolean | undefined;
         let skipConsistencyCheck: boolean | undefined;
         let dryRun: boolean | undefined;
+        let customPrompt: string | undefined;
+        let customReferenceImages: Array<{ data: string; mimeType?: string; label?: string }> | undefined;
 
         try {
             const parsed = generatePanelSchema.parse(body);
@@ -41,6 +49,8 @@ export async function POST(
             generateAll = parsed.generateAll;
             skipConsistencyCheck = parsed.skipConsistencyCheck;
             dryRun = parsed.dryRun;
+            customPrompt = parsed.customPrompt;
+            customReferenceImages = parsed.customReferenceImages;
         } catch (validationError) {
             console.error(`[panels/generate] Validation error for episode ${episodeId}:`, validationError);
             if (validationError instanceof z.ZodError) {
@@ -279,6 +289,8 @@ export async function POST(
                             action: panel.action,
                             order: panel.order,
                             skipConsistencyCheck: resolvedSkipConsistencyCheck,
+                            customPrompt,
+                            customReferenceImages
                         })
                     }
                 });

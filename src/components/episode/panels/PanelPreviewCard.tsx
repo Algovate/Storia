@@ -86,7 +86,7 @@ export function PanelPreviewCard({
     onDeletePanel,
     isDeletingPanel = false,
 }: PanelPreviewCardProps) {
-    const { error: toastError } = useToast();
+    const { error: toastError, success: toastSuccess } = useToast();
     const [showDeleteDialog, setShowDeleteDialog] = useState(false);
     const [isScriptEditorOpen, setIsScriptEditorOpen] = useState(false);
     const [isSummaryVisible, setIsSummaryVisible] = useState(true);
@@ -221,6 +221,51 @@ export function PanelPreviewCard({
             console.error("Dry run error:", error);
             setDryRunData({ error: (error as Error).message });
             toastError("Dry Run Failed: " + (error as Error).message);
+        } finally {
+            setIsDryRunLoading(false);
+        }
+    };
+
+    const handleRealRun = async (dryRunDataResult: any) => {
+        if (!panel || !panel.episodeId) return;
+
+        setIsDryRunLoading(true); // Keep loading state or show some indicator
+        setIsDryRunOpen(false);   // Close dialog as we are now running for real
+
+        try {
+            // We need to call the same API but with dryRun: false and custom overrides
+            // Note: dryRunDataResult structure matches DryRunResult interface
+            const url = `/api/episodes/${panel.episodeId}/panels/generate`;
+            const body = {
+                panelId: panel.id,
+                dryRun: false,
+                customPrompt: dryRunDataResult.prompt,
+                customReferenceImages: dryRunDataResult.referenceImages
+            };
+
+            const res = await fetch(url, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(body)
+            });
+
+            if (!res.ok) {
+                const err = await res.json();
+                throw new Error(err.error || 'Generation failed');
+            }
+
+            // Success toast is handled by generation list watcher or just indicate started
+            // The panel card usually updates when it sees 'generating' state from backend or poller
+            // We might need to trigger a refresh or let the socket/poller handle it
+            // Current logic usually relies on optimistic UI or poller.
+            // Usually `onGenerateXXX` sets some state, but here we are calling API directly.
+            // We should probably rely on the parent or context to update.
+            // Success toast
+            toastSuccess("已开始使用自定义配置生成图片 (Generation started)");
+
+        } catch (error) {
+            console.error("Real run error:", error);
+            toastError("Generation Failed: " + (error as Error).message);
         } finally {
             setIsDryRunLoading(false);
         }
@@ -769,6 +814,7 @@ export function PanelPreviewCard({
                 onOpenChange={setIsDryRunOpen}
                 data={dryRunData}
                 isLoading={isDryRunLoading}
+                onRun={handleRealRun}
             />
         </div>
     );

@@ -95,12 +95,17 @@ export async function handleQueuedPanelTask(task: AsyncTask) {
 
         // Parse skipConsistencyCheck from task metadata, defaulting to episode-level setting
         let skipConsistencyCheck = episode.skipConsistencyCheck ?? true;
+        let customPrompt: string | undefined;
+        let customReferenceImagesInput: Array<{ data: string; mimeType?: string; label?: string }> | undefined;
+
         if (task.metadata) {
             try {
                 const metadata = typeof task.metadata === 'string' ? JSON.parse(task.metadata) : task.metadata;
                 if (metadata.skipConsistencyCheck !== undefined) {
                     skipConsistencyCheck = metadata.skipConsistencyCheck === true;
                 }
+                customPrompt = metadata.customPrompt;
+                customReferenceImagesInput = metadata.customReferenceImages;
             } catch {
                 // Ignore parse error
             }
@@ -188,6 +193,28 @@ export async function handleQueuedPanelTask(task: AsyncTask) {
 
         let previousPanelData: string | undefined;
 
+        // Process Custom Reference Images (Overrides)
+        let overrideReferenceImages: Array<{ data: string; mimeType: string; label: string }> | undefined;
+        if (customReferenceImagesInput && customReferenceImagesInput.length > 0) {
+            overrideReferenceImages = [];
+            for (const img of customReferenceImagesInput) {
+                // Determine if data is URL or Base64
+                // Dialog sends them as they are (URLs usually).
+                let data = img.data;
+                // If it's a URL (http/blob/relative), load it.
+                if (data.startsWith('http') || data.startsWith('/') || data.startsWith('blob:')) {
+                    const loaded = await loadImageAsBase64(data);
+                    if (loaded) data = loaded;
+                }
+
+                overrideReferenceImages.push({
+                    data,
+                    mimeType: img.mimeType || "image/png",
+                    label: img.label || "reference"
+                });
+            }
+        }
+
         // Execute Generation
         const { result } = await processSinglePanel(
             panel as unknown as PanelWithScene, // Type assertion if needed or fix usage
@@ -207,6 +234,10 @@ export async function handleQueuedPanelTask(task: AsyncTask) {
             {
                 episode: episodeSanitizationConfig,
                 series: seriesSanitizationConfig,
+            },
+            {
+                prompt: customPrompt,
+                referenceImages: overrideReferenceImages
             }
         );
         // Check for CANCELLATION before saving result
