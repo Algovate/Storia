@@ -41,6 +41,7 @@ export async function processItemRefTask(task: AsyncTask, metadata: Record<strin
                     textureStyle: true,
                     globalNegativePrompt: true,
                     imageGenModel: true,
+                    styleReferenceImages: true, // Include series style reference images
                 },
             },
         },
@@ -93,6 +94,25 @@ export async function processItemRefTask(task: AsyncTask, metadata: Record<strin
     } else {
         console.log(`[processItemRefTask] Generating item image for ${itemName} (Type: ${generationType || "single"})`);
 
+        // Load series style reference images if available
+        const styleReferenceImageDataArray: string[] = [];
+        if (episode.series?.styleReferenceImages) {
+            try {
+                const seriesRefImages = JSON.parse(episode.series.styleReferenceImages) as Array<{ imageUrl: string; thumbnailUrl?: string | null }>;
+                if (seriesRefImages && seriesRefImages.length > 0) {
+                    // Load all reference images as base64
+                    for (const img of seriesRefImages) {
+                        const base64Data = await loadPublicImageAsBase64(img.imageUrl);
+                        if (base64Data) {
+                            styleReferenceImageDataArray.push(base64Data);
+                        }
+                    }
+                }
+            } catch (e) {
+                console.warn("Failed to parse series styleReferenceImages:", e);
+            }
+        }
+
         result = await generateItemImage(
             itemName,
             description,
@@ -100,7 +120,8 @@ export async function processItemRefTask(task: AsyncTask, metadata: Record<strin
             styleContext,
             imageGenModel,
             task.episodeId,
-            { asReferenceSheet: generationType === "sheet" }
+            { asReferenceSheet: generationType === "sheet" },
+            styleReferenceImageDataArray.length > 0 ? styleReferenceImageDataArray : undefined
         );
     }
 

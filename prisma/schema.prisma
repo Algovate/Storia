@@ -200,6 +200,7 @@ model Series {
   sandiaoMode          Boolean             @default(false) // Long-strip comedy format (9-12 panels)
   sanitizationConfig   String? // JSON: SeriesSanitizationConfig - series-level sanitize settings
   productionStrategy   String? // Default optimization strategy for the series
+  styleReferenceImages String? // JSON: Array of style reference images [{ imageUrl: string, thumbnailUrl?: string }, ...]
   createdAt            DateTime            @default(now())
   updatedAt            DateTime            @updatedAt
 

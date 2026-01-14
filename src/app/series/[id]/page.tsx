@@ -321,6 +321,8 @@ export default function SeriesPage({ params }: SeriesPageProps) {
                                 <SeriesStyleSettings
                                     formState={formState}
                                     updateField={updateField}
+                                    seriesId={seriesId}
+                                    onRefreshSeries={refreshSeries}
                                 />
                             )}
 

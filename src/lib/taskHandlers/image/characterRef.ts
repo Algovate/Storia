@@ -11,7 +11,8 @@ interface CharacterRefTaskMetadata {
     clothing: string;
     colors: string;
     improvementNote?: string;
-    styleReferenceImageUrl?: string;
+    styleReferenceImageUrl?: string; // Legacy: single image URL (for backward compatibility)
+    styleReferenceImageUrls?: string[]; // New: array of image URLs (supports multiple)
     isMain?: boolean;
     hasExistingRef?: boolean;
     imageGenModel?: string;
@@ -50,6 +51,7 @@ export async function processCharacterRefTask(task: AsyncTask, metadata: Record<
                     globalNegativePrompt: true,
                     imageGenModel: true,
                     imageEditModel: true,
+                    styleReferenceImages: true, // Include series style reference images
                 },
             },
         },
@@ -69,11 +71,36 @@ export async function processCharacterRefTask(task: AsyncTask, metadata: Record<
         return { taskId: task.id, status: "FAILED", error: "Character not found", updated: true };
     }
 
-    // Load style reference if available
-    let styleReferenceImageData: string | undefined;
-    if (styleReferenceImageUrl) {
-        const { loadPublicImageAsBase64 } = await import("@/lib/image/operations");
-        styleReferenceImageData = await loadPublicImageAsBase64(styleReferenceImageUrl as string);
+    // Load style reference images (support multiple)
+    // Priority: 1. From metadata (styleReferenceImageUrls), 2. From series, 3. Legacy single image
+    let styleReferenceImageUrls: string[] = [];
+    
+    if ((metadata as any).styleReferenceImageUrls && Array.isArray((metadata as any).styleReferenceImageUrls)) {
+        // Use provided array from metadata
+        styleReferenceImageUrls = (metadata as any).styleReferenceImageUrls;
+    } else if (episode.series?.styleReferenceImages) {
+        // Try to load from series
+        try {
+            const seriesRefImages = JSON.parse(episode.series.styleReferenceImages) as Array<{ imageUrl: string; thumbnailUrl?: string | null }>;
+            if (seriesRefImages && seriesRefImages.length > 0) {
+                styleReferenceImageUrls = seriesRefImages.map(img => img.imageUrl);
+            }
+        } catch (e) {
+            console.warn("Failed to parse series styleReferenceImages:", e);
+        }
+    } else if (styleReferenceImageUrl) {
+        // Legacy: single image URL (backward compatibility)
+        styleReferenceImageUrls = [styleReferenceImageUrl];
+    }
+
+    // Load all reference images as base64
+    const { loadPublicImageAsBase64 } = await import("@/lib/image/operations");
+    const styleReferenceImageDataArray: string[] = [];
+    for (const url of styleReferenceImageUrls) {
+        const base64Data = await loadPublicImageAsBase64(url);
+        if (base64Data) {
+            styleReferenceImageDataArray.push(base64Data);
+        }
     }
 
     // Smart routing: use image edit model if improvement note provided and has existing image
@@ -121,7 +148,7 @@ export async function processCharacterRefTask(task: AsyncTask, metadata: Record<
                 stylePreset: episode.stylePreset,
                 styleDetail: episode.styleDetail
             }),
-            styleReferenceImageData,
+            styleReferenceImageDataArray.length > 0 ? styleReferenceImageDataArray : undefined, // Pass array of base64 images
             imageGenModel,
             improvementNote, // Still pass it for text-based hint if no existing image
             task.episodeId

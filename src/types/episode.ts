@@ -121,6 +121,7 @@ export interface Series {
     representationType?: RepresentationType | null;
     sandiaoMode?: boolean | null;
     sanitizationConfig?: SeriesSanitizationConfig | null; // Series-level sanitization settings
+    styleReferenceImages?: Array<{ imageUrl: string; thumbnailUrl?: string | null }> | null; // Series-level style reference images
     characters?: SeriesCharacter[];
     locations?: SeriesLocation[];
     items?: SeriesItem[];

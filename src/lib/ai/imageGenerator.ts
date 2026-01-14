@@ -65,7 +65,7 @@ export async function generateReferenceImage(
     clothing: string,
     colors: string,
     styleContext: StyleContext,
-    styleReferenceImageData?: string,
+    styleReferenceImages?: string[], // Changed to array to support multiple reference images
     imageGenModel?: string,
     improvementNote?: string,
     episodeId?: string
@@ -94,7 +94,7 @@ NEGATIVE PROMPT / RESTRICTIONS:
 
 Create a professional character design sheet including three views: Front view, Side view, and Back view. Full body character reference.`;
 
-    if (styleReferenceImageData) {
+    if (styleReferenceImages && styleReferenceImages.length > 0) {
         prompt = `Create a character reference sheet.
 Name: ${characterName}
 Appearance: ${safeAppearance}
@@ -102,25 +102,29 @@ Clothing: ${safeClothing}
 Colors: ${safeColors}
 
 IMPORTANT - STYLE REFERENCE USAGE:
-The provided reference image is for ART STYLE ONLY (line weight, coloring method, shading style).
-DO NOT COPY the character from the reference image.
-DO NOT COPY the gender, age, or specific features from the reference image.
-YOU MUST DRAW A NEW CHARACTER matching the "Appearance" description above, but rendered in the "Style" of the reference image.
+The provided reference image(s) ${styleReferenceImages.length > 1 ? "are" : "is"} for ART STYLE ONLY (line weight, coloring method, shading style).
+DO NOT COPY the character from the reference image(s).
+DO NOT COPY the gender, age, or specific features from the reference image(s).
+YOU MUST DRAW A NEW CHARACTER matching the "Appearance" description above, but rendered in the "Style" of the reference image(s).
 
 Style: ${style.positive}.
 Avoid: ${style.negative}.
 
 NEGATIVE PROMPT / RESTRICTIONS:
-- DO NOT include any text, names, or labels from the reference image.
-- DO NOT make the character look like the reference character.
+- DO NOT include any text, names, or labels from the reference image(s).
+- DO NOT make the character look like the reference character(s).
 - NO watermarks, NO signature.
 - NO text, NO speech bubbles, NO letters.
 
 Create a professional character design sheet including three views: Front view, Side view, and Back view. Full body character reference.`;
     }
 
-    const referenceImages = styleReferenceImageData
-        ? [{ data: styleReferenceImageData, mimeType: "image/png", label: "style_ref" }]
+    const referenceImages = styleReferenceImages && styleReferenceImages.length > 0
+        ? styleReferenceImages.map((img, idx) => ({
+            data: img,
+            mimeType: "image/png",
+            label: `style_ref_${idx}`
+        }))
         : undefined;
 
     const targetModel = getTargetModel(imageGenModel);
@@ -204,7 +208,8 @@ export async function generateSceneImage(
     styleContext?: StyleContext,
     imageGenModel?: string,
     aspectRatio?: string,
-    episodeId?: string
+    episodeId?: string,
+    styleReferenceImages?: string[] // Added: support for multiple style reference images
 ): Promise<ImageGenerationResult> {
     const style = styleContext ? await composeStylePrompt(styleContext) : null;
     const safeDescription = (await sanitizeGenerationText(description)) || description;
@@ -216,6 +221,13 @@ Scene description: ${safeDescription}`;
 
     if (safeSetting) prompt += `\nLocation: ${safeSetting}`;
     if (safeMood) prompt += `\nMood/Atmosphere: ${safeMood}`;
+
+    if (styleReferenceImages && styleReferenceImages.length > 0) {
+        prompt += `\n\nIMPORTANT - STYLE REFERENCE USAGE:
+The provided reference image(s) ${styleReferenceImages.length > 1 ? "are" : "is"} for ART STYLE ONLY (line weight, coloring method, shading style).
+DO NOT COPY the scene/environment from the reference image(s).
+YOU MUST DRAW A NEW SCENE matching the "Description" above, but rendered in the "Style" of the reference image(s).`;
+    }
 
     if (style) {
         prompt += `\n\nStyle: ${style.positive}.
@@ -230,7 +242,7 @@ Requirements:
 - Professional quality background art suitable for story panels
 
 NEGATIVE PROMPT / RESTRICTIONS:
-- NO text, NO subtitles, NO captions
+${styleReferenceImages && styleReferenceImages.length > 0 ? "- DO NOT include any text, names, or labels from the reference image(s).\n- DO NOT make the scene look like the reference scene(s).\n" : ""}- NO text, NO subtitles, NO captions
 - NO signs, NO labels
 - NO watermarks, NO signature
 - The image must be completely text-free`;
@@ -239,8 +251,18 @@ NEGATIVE PROMPT / RESTRICTIONS:
     const targetModel = getTargetModel(imageGenModel);
     const startTime = Date.now();
 
+    // Prepare reference images array
+    const referenceImages = styleReferenceImages && styleReferenceImages.length > 0
+        ? styleReferenceImages.map((img, idx) => ({
+            data: img,
+            mimeType: "image/png",
+            label: `style_ref_${idx}`
+        }))
+        : undefined;
+
     const result = await unifiedAI.models.generateImage({
         prompt,
+        referenceImages,
         usageContext: "scene_reference",
         modelOverride: targetModel,
         aspectRatio: targetAspectRatio
@@ -1174,7 +1196,8 @@ export async function generateItemImage(
     styleContext: StyleContext,
     imageGenModel?: string,
     episodeId?: string,
-    options?: ItemGenerationOptions
+    options?: ItemGenerationOptions,
+    styleReferenceImages?: string[] // Added: support for multiple style reference images
 ): Promise<ImageGenerationResult> {
     const style = await composeStylePrompt(styleContext);
     const safeDescription = (await sanitizeGenerationText(description)) || description;
@@ -1182,7 +1205,34 @@ export async function generateItemImage(
     let prompt = "";
 
     if (options?.asReferenceSheet) {
-        prompt = `Create a professional item reference sheet for a 3D artist.
+        if (styleReferenceImages && styleReferenceImages.length > 0) {
+            prompt = `Create a professional item reference sheet for a 3D artist.
+Item Name: ${itemName}
+Category: ${category}
+Description: ${safeDescription}
+
+IMPORTANT - STYLE REFERENCE USAGE:
+The provided reference image(s) ${styleReferenceImages.length > 1 ? "are" : "is"} for ART STYLE ONLY (line weight, coloring method, shading style).
+DO NOT COPY the item from the reference image(s).
+YOU MUST DRAW A NEW ITEM matching the "Description" above, but rendered in the "Style" of the reference image(s).
+
+Requirements:
+- Three distinct views: Isometric perspective, Front view, and Side/Top view.
+- Neutral, plain background (grey or white) for easy asset extraction.
+- Consistent proportions and details across all views.
+- High-quality concept art style.
+
+Style: ${style.positive}
+Avoid: ${style.negative}
+
+NEGATIVE PROMPT / RESTRICTIONS:
+- DO NOT include any text, names, or labels from the reference image(s).
+- DO NOT make the item look like the reference item(s).
+- NO text, NO labels, NO dimensions, NO speech bubbles
+- NO watermarks, NO signature
+- The image must be completely text-free`;
+        } else {
+            prompt = `Create a professional item reference sheet for a 3D artist.
 Item Name: ${itemName}
 Category: ${category}
 Description: ${safeDescription}
@@ -1200,8 +1250,31 @@ NEGATIVE PROMPT / RESTRICTIONS:
 - NO text, NO labels, NO dimensions, NO speech bubbles
 - NO watermarks, NO signature
 - The image must be completely text-free`;
+        }
     } else {
-        prompt = `Create a high-quality concept art asset of an item/prop.
+        if (styleReferenceImages && styleReferenceImages.length > 0) {
+            prompt = `Create a high-quality concept art asset of an item/prop.
+Item Name: ${itemName}
+Category: ${category}
+Description: ${safeDescription}
+
+IMPORTANT - STYLE REFERENCE USAGE:
+The provided reference image(s) ${styleReferenceImages.length > 1 ? "are" : "is"} for ART STYLE ONLY (line weight, coloring method, shading style).
+DO NOT COPY the item from the reference image(s).
+YOU MUST DRAW A NEW ITEM matching the "Description" above, but rendered in the "Style" of the reference image(s).
+
+Style: ${style.positive}
+Avoid: ${style.negative}
+
+NEGATIVE PROMPT / RESTRICTIONS:
+- DO NOT include any text, names, or labels from the reference image(s).
+- DO NOT make the item look like the reference item(s).
+- NO text, NO labels, NO speech bubbles
+- NO watermarks, NO signature
+- The image must be completely text-free
+- Focus on the item with a neutral background suitable for asset extraction.`;
+        } else {
+            prompt = `Create a high-quality concept art asset of an item/prop.
 Item Name: ${itemName}
 Category: ${category}
 Description: ${safeDescription}
@@ -1214,13 +1287,24 @@ NEGATIVE PROMPT / RESTRICTIONS:
 - NO watermarks, NO signature
 - The image must be completely text-free
 - Focus on the item with a neutral background suitable for asset extraction.`;
+        }
     }
 
     const targetModel = getTargetModel(imageGenModel);
     const startTime = Date.now();
 
+    // Prepare reference images array
+    const referenceImages = styleReferenceImages && styleReferenceImages.length > 0
+        ? styleReferenceImages.map((img, idx) => ({
+            data: img,
+            mimeType: "image/png",
+            label: `style_ref_${idx}`
+        }))
+        : undefined;
+
     const result = await unifiedAI.models.generateImage({
         prompt,
+        referenceImages,
         modelOverride: targetModel,
         aspectRatio: options?.asReferenceSheet ? "16:9" : undefined // Reference sheets often better in landscape
     });

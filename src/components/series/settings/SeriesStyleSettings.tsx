@@ -1,5 +1,6 @@
-import { Laugh, Wand2 } from "lucide-react";
-import { ChipSelector, Separator, SwitchRow } from "@/components/ui";
+import { useState, useRef, useEffect } from "react";
+import { Laugh, Wand2, Image as ImageIcon, Upload, X, Loader2 } from "lucide-react";
+import { ChipSelector, Separator, SwitchRow, Button, useToast } from "@/components/ui";
 import { REPRESENTATION_TYPES, STYLE_PRESET_CATALOG, type RepresentationType } from "@/lib/style/profiles";
 import { SORA_STYLES } from "@/lib/video/soraStyles";
 
@@ -8,9 +9,104 @@ import type { SeriesFormState } from "@/types/series";
 interface SeriesStyleSettingsProps {
     formState: SeriesFormState;
     updateField: <K extends keyof SeriesFormState>(key: K, value: SeriesFormState[K]) => void;
+    seriesId: string;
+    onRefreshSeries?: () => void;
 }
 
-export function SeriesStyleSettings({ formState, updateField }: SeriesStyleSettingsProps) {
+interface StyleReferenceImage {
+    imageUrl: string;
+    thumbnailUrl?: string | null;
+}
+
+export function SeriesStyleSettings({ formState, updateField, seriesId, onRefreshSeries }: SeriesStyleSettingsProps) {
+    const toast = useToast();
+    const fileInputRef = useRef<HTMLInputElement>(null);
+    const [styleReferenceImages, setStyleReferenceImages] = useState<StyleReferenceImage[]>([]);
+    const [isLoadingImages, setIsLoadingImages] = useState(true);
+    const [isUploading, setIsUploading] = useState(false);
+    const [deletingIndex, setDeletingIndex] = useState<number | null>(null);
+
+    // Load style reference images
+    useEffect(() => {
+        const loadImages = async () => {
+            try {
+                const res = await fetch(`/api/series/${seriesId}/style-reference/image`);
+                if (!res.ok) throw new Error("Failed to load images");
+                const data = await res.json();
+                setStyleReferenceImages(data.images || []);
+            } catch (err) {
+                console.error("Failed to load style reference images:", err);
+            } finally {
+                setIsLoadingImages(false);
+            }
+        };
+        loadImages();
+    }, [seriesId]);
+
+    const handleImageUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+        const file = event.target.files?.[0];
+        if (!file) return;
+
+        if (!file.type.startsWith("image/")) {
+            toast.error("请选择图片文件");
+            return;
+        }
+
+        setIsUploading(true);
+        try {
+            const formDataToUpload = new FormData();
+            formDataToUpload.append("file", file);
+
+            const res = await fetch(`/api/series/${seriesId}/style-reference/image`, {
+                method: "POST",
+                body: formDataToUpload,
+            });
+
+            if (!res.ok) {
+                const data = await res.json();
+                throw new Error(data.error || "上传失败");
+            }
+
+            const result = await res.json();
+            setStyleReferenceImages(result.images || []);
+            toast.success("风格参考图上传成功");
+            onRefreshSeries?.();
+        } catch (err) {
+            toast.error(err instanceof Error ? err.message : "上传失败");
+        } finally {
+            setIsUploading(false);
+            if (fileInputRef.current) {
+                fileInputRef.current.value = "";
+            }
+        }
+    };
+
+    const handleDeleteImage = async (index: number) => {
+        if (!confirm("确定要删除这张风格参考图吗？")) return;
+
+        setDeletingIndex(index);
+        try {
+            const image = styleReferenceImages[index];
+            const res = await fetch(`/api/series/${seriesId}/style-reference/image?imageUrl=${encodeURIComponent(image.imageUrl)}`, {
+                method: "DELETE",
+            });
+
+            if (!res.ok) {
+                const data = await res.json();
+                throw new Error(data.error || "删除失败");
+            }
+
+            const result = await res.json();
+            setStyleReferenceImages(result.images || []);
+            toast.success("风格参考图已删除");
+            onRefreshSeries?.();
+        } catch (err) {
+            toast.error(err instanceof Error ? err.message : "删除失败");
+        } finally {
+            setDeletingIndex(null);
+        }
+    };
+
     return (
         <div className="space-y-6">
             <div>
@@ -128,6 +224,92 @@ export function SeriesStyleSettings({ formState, updateField }: SeriesStyleSetti
                         onChange={(e) => updateField("globalNegativePrompt", e.target.value)}
                         className="w-full min-h-[100px] p-4 rounded-lg border border-input bg-background text-sm leading-relaxed resize-y focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
                     />
+                </div>
+            </div>
+
+            {/* Style Reference Images Section */}
+            <div>
+                <div className="mb-4">
+                    <h3 className="text-lg font-semibold">风格参考图</h3>
+                    <p className="text-sm text-muted-foreground">上传参考图用于统一角色、场景、物品的生成风格（画风、线条、着色方式等）</p>
+                </div>
+
+                <div className="p-6 rounded-xl border bg-card shadow-sm space-y-4">
+                    {/* Upload Button */}
+                    <div className="flex items-center gap-4">
+                        <input
+                            ref={fileInputRef}
+                            type="file"
+                            accept="image/*"
+                            onChange={handleImageUpload}
+                            className="hidden"
+                        />
+                        <Button
+                            onClick={() => fileInputRef.current?.click()}
+                            disabled={isUploading}
+                            variant="outline"
+                            className="flex items-center gap-2"
+                        >
+                            {isUploading ? (
+                                <>
+                                    <Loader2 className="h-4 w-4 animate-spin" />
+                                    上传中...
+                                </>
+                            ) : (
+                                <>
+                                    <Upload className="h-4 w-4" />
+                                    上传参考图
+                                </>
+                            )}
+                        </Button>
+                        <span className="text-sm text-muted-foreground">
+                            支持多张参考图，用于更好地定义风格
+                        </span>
+                    </div>
+
+                    {/* Images Grid */}
+                    {isLoadingImages ? (
+                        <div className="flex items-center justify-center py-8">
+                            <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+                        </div>
+                    ) : styleReferenceImages.length > 0 ? (
+                        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                            {styleReferenceImages.map((img, index) => (
+                                <div
+                                    key={index}
+                                    className="relative group aspect-square rounded-lg border border-input bg-muted overflow-hidden"
+                                >
+                                    <img
+                                        src={img.thumbnailUrl || img.imageUrl}
+                                        alt={`风格参考图 ${index + 1}`}
+                                        className="w-full h-full object-cover"
+                                    />
+                                    <div className="absolute inset-0 bg-black/0 group-hover:bg-black/40 transition-colors flex items-center justify-center opacity-0 group-hover:opacity-100">
+                                        <Button
+                                            variant="destructive"
+                                            size="sm"
+                                            onClick={() => handleDeleteImage(index)}
+                                            disabled={deletingIndex === index}
+                                            className="flex items-center gap-2"
+                                        >
+                                            {deletingIndex === index ? (
+                                                <Loader2 className="h-3 w-3 animate-spin" />
+                                            ) : (
+                                                <X className="h-3 w-3" />
+                                            )}
+                                            删除
+                                        </Button>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    ) : (
+                        <div className="flex flex-col items-center justify-center py-12 text-center border-2 border-dashed border-muted rounded-lg">
+                            <ImageIcon className="h-12 w-12 text-muted-foreground mb-4" />
+                            <p className="text-sm text-muted-foreground mb-2">暂无风格参考图</p>
+                            <p className="text-xs text-muted-foreground">上传参考图以统一生成风格</p>
+                        </div>
+                    )}
                 </div>
             </div>
         </div>

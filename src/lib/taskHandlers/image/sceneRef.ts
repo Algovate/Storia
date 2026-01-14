@@ -1,7 +1,7 @@
 import prisma from "@/lib/db";
 import { AsyncTask } from "@prisma/client";
 import { generateSceneImage } from "@/lib/ai/imageGenerator";
-import { saveImageToFile, generateThumbnail } from "@/lib/image/operations";
+import { saveImageToFile, generateThumbnail, loadPublicImageAsBase64 } from "@/lib/image/operations";
 import { getStyleContext } from "@/lib/style/composer";
 import { redactMetadataPrompt } from "@/lib/ai/generationSanitizer";
 
@@ -31,6 +31,7 @@ export async function processSceneGenerationTask(task: AsyncTask, metadata: Reco
                     lightingStyle: true,
                     textureStyle: true,
                     globalNegativePrompt: true,
+                    styleReferenceImages: true, // Include series style reference images
                 },
             },
         },
@@ -44,6 +45,25 @@ export async function processSceneGenerationTask(task: AsyncTask, metadata: Reco
     const preGenCheck = await prisma.asyncTask.findUnique({ where: { id: task.id }, select: { status: true } });
     if ((preGenCheck?.status as string) === "CANCELLED") return { taskId: task.id, status: "CANCELLED", updated: true };
 
+    // Load series style reference images if available
+    const styleReferenceImageDataArray: string[] = [];
+    if (episode.series?.styleReferenceImages) {
+        try {
+            const seriesRefImages = JSON.parse(episode.series.styleReferenceImages) as Array<{ imageUrl: string; thumbnailUrl?: string | null }>;
+            if (seriesRefImages && seriesRefImages.length > 0) {
+                // Load all reference images as base64
+                for (const img of seriesRefImages) {
+                    const base64Data = await loadPublicImageAsBase64(img.imageUrl);
+                    if (base64Data) {
+                        styleReferenceImageDataArray.push(base64Data);
+                    }
+                }
+            }
+        } catch (e) {
+            console.warn("Failed to parse series styleReferenceImages:", e);
+        }
+    }
+
     const result = await generateSceneImage(
         description,
         setting,
@@ -55,7 +75,8 @@ export async function processSceneGenerationTask(task: AsyncTask, metadata: Reco
         }),
         imageGenModel,
         aspectRatio,
-        task.episodeId
+        task.episodeId,
+        styleReferenceImageDataArray.length > 0 ? styleReferenceImageDataArray : undefined
     );
 
     // 2. Save File

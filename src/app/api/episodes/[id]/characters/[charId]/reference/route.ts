@@ -44,9 +44,17 @@ export async function POST(
             return notFoundResponse("Character");
         }
 
-        // Fetch episode to get imageGenModel setting
+        // Fetch episode with series to get imageGenModel setting and series style reference images
         const episode = await prisma.episode.findUnique({
             where: { id: episodeId },
+            include: {
+                series: {
+                    select: {
+                        styleReferenceImages: true,
+                        imageGenModel: true,
+                    },
+                },
+            },
         });
 
         // Use appearance data from request body if provided (latest from frontend),
@@ -57,40 +65,54 @@ export async function POST(
         const characterName = requestData.characterName !== undefined ? requestData.characterName : character.name;
         const improvementNote = requestData.improvementNote;
 
-        // Find style reference from confirmed characters
-        // Strategy: Use the confirmed image of the MAIN character (if this is not main), or any confirmed char.
-        // Prefer "sheet" type if available, otherwise any.
-        let styleReferenceImageUrl: string | undefined;
+        // Find style reference images
+        // Priority: 1. Series-level style reference images, 2. Episode-level confirmed character images
+        let styleReferenceImageUrls: string[] | undefined;
         let styleRefCharId: string | undefined;
 
-        const allCharacters = await prisma.character.findMany({
-            where: { episodeId },
-            include: { referenceImages: true },
-        });
-
-        const getConfirmedImage = (c: { referenceImages: Array<{ isConfirmed: boolean; imageUrl?: string | null }> }) =>
-            c.referenceImages.find((img) => img.isConfirmed);
-
-        // 1. Try to find Main Character with confirmed image (if current is not main)
-        if (!character.isMain) {
-            const mainChar = allCharacters.find(c => c.isMain && c.id !== charId);
-            if (mainChar) {
-                const img = getConfirmedImage(mainChar);
-                if (img) {
-                    styleReferenceImageUrl = img.imageUrl ?? undefined;
-                    styleRefCharId = mainChar.id;
+        // 1. First, try to use series-level style reference images
+        if (episode?.series?.styleReferenceImages) {
+            try {
+                const seriesRefImages = JSON.parse(episode.series.styleReferenceImages) as Array<{ imageUrl: string; thumbnailUrl?: string | null }>;
+                if (seriesRefImages && seriesRefImages.length > 0) {
+                    styleReferenceImageUrls = seriesRefImages.map(img => img.imageUrl);
                 }
+            } catch (e) {
+                console.warn("Failed to parse series styleReferenceImages:", e);
             }
         }
 
-        // 2. If no main char ref found, use ANY other confirmed character
-        if (!styleReferenceImageUrl) {
-            const otherChar = allCharacters.find(c => c.id !== charId && getConfirmedImage(c));
-            if (otherChar) {
-                const img = getConfirmedImage(otherChar);
-                if (img) {
-                    styleReferenceImageUrl = img.imageUrl ?? undefined;
-                    styleRefCharId = otherChar.id;
+        // 2. If no series reference images, fall back to episode-level logic
+        if (!styleReferenceImageUrls || styleReferenceImageUrls.length === 0) {
+            const allCharacters = await prisma.character.findMany({
+                where: { episodeId },
+                include: { referenceImages: true },
+            });
+
+            const getConfirmedImage = (c: { referenceImages: Array<{ isConfirmed: boolean; imageUrl?: string | null }> }) =>
+                c.referenceImages.find((img) => img.isConfirmed);
+
+            // Try to find Main Character with confirmed image (if this is not main)
+            if (!character.isMain) {
+                const mainChar = allCharacters.find(c => c.isMain && c.id !== charId);
+                if (mainChar) {
+                    const img = getConfirmedImage(mainChar);
+                    if (img?.imageUrl) {
+                        styleReferenceImageUrls = [img.imageUrl];
+                        styleRefCharId = mainChar.id;
+                    }
+                }
+            }
+
+            // If no main char ref found, use ANY other confirmed character
+            if (!styleReferenceImageUrls || styleReferenceImageUrls.length === 0) {
+                const otherChar = allCharacters.find(c => c.id !== charId && getConfirmedImage(c));
+                if (otherChar) {
+                    const img = getConfirmedImage(otherChar);
+                    if (img?.imageUrl) {
+                        styleReferenceImageUrls = [img.imageUrl];
+                        styleRefCharId = otherChar.id;
+                    }
                 }
             }
         }
@@ -123,7 +145,7 @@ export async function POST(
                     clothing,
                     colors,
                     improvementNote,
-                    styleReferenceImageUrl, // This is key for consistency
+                    styleReferenceImageUrls, // Changed to array to support multiple reference images
                     styleRefCharId,
                     isMain: character.isMain,
                     hasExistingRef: character.referenceImages.length > 0,
