@@ -1103,18 +1103,45 @@ Key Requirements:
     return res;
 }
 
+export interface ItemGenerationOptions {
+    asReferenceSheet?: boolean;
+}
+
 export async function generateItemImage(
     itemName: string,
     description: string,
     category: string,
     styleContext: StyleContext,
     imageGenModel?: string,
-    episodeId?: string
+    episodeId?: string,
+    options?: ItemGenerationOptions
 ): Promise<ImageGenerationResult> {
     const style = await composeStylePrompt(styleContext);
     const safeDescription = (await sanitizeGenerationText(description)) || description;
 
-    const prompt = `Create a high-quality concept art asset of an item/prop.
+    let prompt = "";
+
+    if (options?.asReferenceSheet) {
+        prompt = `Create a professional item reference sheet for a 3D artist.
+Item Name: ${itemName}
+Category: ${category}
+Description: ${safeDescription}
+
+Requirements:
+- Three distinct views: Isometric perspective, Front view, and Side/Top view.
+- Neutral, plain background (grey or white) for easy asset extraction.
+- Consistent proportions and details across all views.
+- High-quality concept art style.
+
+Style: ${style.positive}
+Avoid: ${style.negative}
+
+NEGATIVE PROMPT / RESTRICTIONS:
+- NO text, NO labels, NO dimensions, NO speech bubbles
+- NO watermarks, NO signature
+- The image must be completely text-free`;
+    } else {
+        prompt = `Create a high-quality concept art asset of an item/prop.
 Item Name: ${itemName}
 Category: ${category}
 Description: ${safeDescription}
@@ -1127,6 +1154,7 @@ NEGATIVE PROMPT / RESTRICTIONS:
 - NO watermarks, NO signature
 - The image must be completely text-free
 - Focus on the item with a neutral background suitable for asset extraction.`;
+    }
 
     const targetModel = getTargetModel(imageGenModel);
     const startTime = Date.now();
@@ -1134,6 +1162,7 @@ NEGATIVE PROMPT / RESTRICTIONS:
     const result = await unifiedAI.models.generateImage({
         prompt,
         modelOverride: targetModel,
+        aspectRatio: options?.asReferenceSheet ? "16:9" : undefined // Reference sheets often better in landscape
     });
 
     const res = {
@@ -1141,6 +1170,6 @@ NEGATIVE PROMPT / RESTRICTIONS:
         mimeType: result.mimeType,
         prompt,
     };
-    await logImageAudit(episodeId, "generate_reference_item", prompt, "Image generated", { model: targetModel, durationMs: Date.now() - startTime });
+    await logImageAudit(episodeId, "generate_reference_item", prompt, "Image generated", { model: targetModel, durationMs: Date.now() - startTime, isReferenceSheet: options?.asReferenceSheet });
     return res;
 }

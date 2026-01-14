@@ -566,10 +566,11 @@ export async function handleStoryParsingTask(task: AsyncTask) {
             characters: result.characters,
             sceneCount: result.sceneCount,
             panelCount: result.panelCount,
-            message: `成功解析 ${result.sceneCount} 个场景，${result.panelCount} 个分镜`,
+            message: `成功解析 ${result.sceneCount} 个场景，${result.panelCount} 个分镜，发现 ${result.newItems.length} 个新物品`,
             // New assets that can be promoted to series
             newCharacters: result.newCharacters,
             newScenes: result.newScenes,
+            newItems: result.newItems,
             script: scriptResult
                 ? {
                     scriptText: scriptResult.scriptText,

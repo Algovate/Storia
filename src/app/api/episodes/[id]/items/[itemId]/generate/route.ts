@@ -15,6 +15,8 @@ const generateItemSchema = z.object({
     description: z.string().optional(),
     category: z.string().optional(),
     itemName: z.string().optional(),
+    editInstruction: z.string().optional(),
+    generationType: z.enum(["single", "sheet"]).optional(),
 });
 
 // POST /api/episodes/[id]/items/[itemId]/generate - Generate item image (async)
@@ -70,6 +72,8 @@ export async function POST(
                     description: description || "",
                     category: category || "other",
                     imageGenModel: (episode as { imageGenModel?: string } | null)?.imageGenModel,
+                    editInstruction: requestData.editInstruction,
+                    generationType: requestData.generationType,
                 }),
             },
         });
