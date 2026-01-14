@@ -62,106 +62,106 @@ export function DashboardClient({ data }: DashboardClientProps) {
 
     return (
         <main className="py-8">
-                <PageContainer maxWidth="full" className="space-y-8">
-                    {/* Stats Overview */}
-                    <section>
-                        <SimpleStats stats={stats} seriesCount={series.length} />
-                    </section>
+            <PageContainer maxWidth="full" className="space-y-8">
+                {/* Stats Overview */}
+                <section>
+                    <SimpleStats stats={stats} seriesCount={series.length} />
+                </section>
 
-                    <div className="space-y-4 is-entry-animate">
-                        {/* Main Content: Episodes */}
-                        <section className="min-w-0 space-y-4">
-                            <div className="flex items-center justify-between">
-                                <div className="flex items-center gap-2">
-                                    <div className="p-1.5 rounded-md bg-primary/10 text-primary">
-                                        <Layout className="h-4 w-4" />
-                                    </div>
-                                    <h2 className="text-lg font-semibold">剧集管理</h2>
+                <div className="space-y-4 is-entry-animate">
+                    {/* Main Content: Episodes */}
+                    <section className="min-w-0 space-y-4">
+                        <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                                <div className="p-1.5 rounded-md bg-primary/10 text-primary">
+                                    <Layout className="h-4 w-4" />
                                 </div>
-                                <Link href="/episodes/new">
-                                    <Button size="sm" className="gap-2 shadow-sm">
-                                        <Plus className="h-4 w-4" />
-                                        新建剧集
-                                    </Button>
-                                </Link>
+                                <h2 className="text-lg font-semibold">剧集管理</h2>
                             </div>
+                            <Link href="/episodes/new">
+                                <Button size="sm" className="gap-2 shadow-sm">
+                                    <Plus className="h-4 w-4" />
+                                    新建剧集
+                                </Button>
+                            </Link>
+                        </div>
 
-                            <div className="space-y-6 bg-card/50 border rounded-xl p-6 min-h-[500px]">
-                                {/* Toolbar - Series dropdown enabled */}
-                                <EpisodeToolbar
-                                    filters={filters}
-                                    seriesOptions={series.map(s => ({ value: s.id, label: s.name }))}
-                                    onSearchChange={updateSearch}
-                                    onStatusChange={updateStatus}
-                                    onModeChange={updateMode}
-                                    onSeriesChange={(id) => updateSeriesId(id || undefined)}
-                                    onSortChange={updateSort}
-                                    viewMode={viewMode}
-                                    onViewModeChange={setViewMode}
-                                    onResetFilters={resetFilters}
-                                    resultCount={filteredEpisodes.length}
-                                    totalCount={episodes.length}
+                        <div className="space-y-6 bg-card/50 border rounded-xl p-6 min-h-[500px]">
+                            {/* Toolbar - Series dropdown enabled */}
+                            <EpisodeToolbar
+                                filters={filters}
+                                seriesOptions={series.map(s => ({ value: s.id, label: s.name }))}
+                                onSearchChange={updateSearch}
+                                onStatusChange={updateStatus}
+                                onModeChange={updateMode}
+                                onSeriesChange={(id) => updateSeriesId(id || undefined)}
+                                onSortChange={updateSort}
+                                viewMode={viewMode}
+                                onViewModeChange={setViewMode}
+                                onResetFilters={resetFilters}
+                                resultCount={filteredEpisodes.length}
+                                totalCount={episodes.length}
+                            />
+
+                            {/* Batch Actions */}
+                            {isBatchMode && (
+                                <BatchActions
+                                    selectedIds={selectedIds}
+                                    onSelectionChange={setSelectedIds}
+                                    onClearSelection={handleClearSelection}
+                                    totalCount={filteredEpisodes.length}
                                 />
+                            )}
 
-                                {/* Batch Actions */}
-                                {isBatchMode && (
-                                    <BatchActions
-                                        selectedIds={selectedIds}
-                                        onSelectionChange={setSelectedIds}
-                                        onClearSelection={handleClearSelection}
-                                        totalCount={filteredEpisodes.length}
-                                    />
-                                )}
-
-                                {/* Episodes List */}
-                                {filteredEpisodes.length === 0 ? (
-                                    <div className="text-center py-12">
-                                        <p className="text-muted-foreground">
-                                            {emptyStateMessage}
-                                        </p>
-                                    </div>
-                                ) : viewMode === "grid" ? (
-                                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-6">
-                                        {filteredEpisodes.map((episode, index) => (
-                                            <div
-                                                key={episode.id}
-                                                className="h-auto animate-in slide-up"
-                                                style={{ animationDelay: `${index * 50}ms` }}
-                                            >
-                                                <EpisodeCard
-                                                    episode={episode}
-                                                    panelCount={episode.panelCount}
-                                                    characterCount={episode.characterCount}
-                                                    sceneCount={episode.sceneCount}
-                                                    isSelected={selectedIds.has(episode.id)}
-                                                    onSelect={isBatchMode ? handleSelect : undefined}
-                                                    priority={index < 4}
-                                                />
-                                            </div>
-                                        ))}
-                                    </div>
-                                ) : (
-                                    <div className="space-y-3">
-                                        {filteredEpisodes.map((episode, index) => (
-                                            <div
-                                                key={episode.id}
-                                                className="animate-in slide-up"
-                                                style={{ animationDelay: `${index * 30}ms` }}
-                                            >
-                                                <EpisodeListCard
-                                                    episode={episode}
-                                                    panelCount={episode.panelCount}
-                                                    characterCount={episode.characterCount}
-                                                    sceneCount={episode.sceneCount}
-                                                />
-                                            </div>
-                                        ))}
-                                    </div>
-                                )}
-                            </div>
-                        </section>
-                    </div>
-                </PageContainer>
-            </main>
+                            {/* Episodes List */}
+                            {filteredEpisodes.length === 0 ? (
+                                <div className="text-center py-12">
+                                    <p className="text-muted-foreground">
+                                        {emptyStateMessage}
+                                    </p>
+                                </div>
+                            ) : viewMode === "grid" ? (
+                                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-6">
+                                    {filteredEpisodes.map((episode, index) => (
+                                        <div
+                                            key={episode.id}
+                                            className="h-auto animate-in slide-up"
+                                            style={{ animationDelay: `${index * 50}ms` }}
+                                        >
+                                            <EpisodeCard
+                                                episode={episode}
+                                                panelCount={episode.panelCount}
+                                                characterCount={episode.characterCount}
+                                                sceneCount={episode.sceneCount}
+                                                isSelected={selectedIds.has(episode.id)}
+                                                onSelect={isBatchMode ? handleSelect : undefined}
+                                                priority={index < 4}
+                                            />
+                                        </div>
+                                    ))}
+                                </div>
+                            ) : (
+                                <div className="space-y-3">
+                                    {filteredEpisodes.map((episode, index) => (
+                                        <div
+                                            key={episode.id}
+                                            className="animate-in slide-up"
+                                            style={{ animationDelay: `${index * 30}ms` }}
+                                        >
+                                            <EpisodeListCard
+                                                episode={episode}
+                                                panelCount={episode.panelCount}
+                                                characterCount={episode.characterCount}
+                                                sceneCount={episode.sceneCount}
+                                            />
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
+                    </section>
+                </div>
+            </PageContainer>
+        </main>
     );
 }

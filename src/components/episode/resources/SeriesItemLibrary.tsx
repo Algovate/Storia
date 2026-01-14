@@ -70,7 +70,7 @@ export function SeriesItemLibrary({
                 />
             </div>
 
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 overflow-y-auto pb-4 custom-scrollbar flex-1 content-start">
+            <div className="grid grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 overflow-y-auto pb-4 custom-scrollbar flex-1 content-start">
                 {filteredItems.map((item) => {
                     const isSelected = selectedId === item.id;
                     const isUsed = usedItemNames.has(item.name);

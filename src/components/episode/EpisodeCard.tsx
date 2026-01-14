@@ -148,7 +148,7 @@ function EpisodeThumbnail({
     priority = false,
 }: EpisodeThumbnailProps) {
     return (
-        <div className="h-40 md:h-44 relative overflow-hidden">
+        <div className="aspect-video relative overflow-hidden">
             {thumbnailUrl ? (
                 <>
                     <Image

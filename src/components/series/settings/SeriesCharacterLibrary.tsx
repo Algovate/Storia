@@ -146,7 +146,7 @@ export function SeriesCharacterLibrary({ characters, seriesId, onAddCharacter, i
                         </p>
                     </div>
                 ) : (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 3xl:grid-cols-6 gap-4 pb-4">
+                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 pb-4">
                         {filteredCharacters.map((char) => (
                             <CharacterCard
                                 key={char.id}
@@ -181,7 +181,7 @@ function CharacterCard({ character, seriesId }: { character: SeriesCharacter; se
 
                 <CardContent className="p-0">
                     {/* Image Area */}
-                    <div className="aspect-[3/4] w-full bg-muted relative overflow-hidden">
+                    <div className="aspect-video w-full bg-muted relative overflow-hidden">
                         {imageSrc ? (
                             <Image
                                 src={imageSrc}
