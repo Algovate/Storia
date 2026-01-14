@@ -5,7 +5,7 @@ const jsonish = z.union([z.string(), z.record(z.any())]).optional().nullable();
 export const createSeriesSchema = z.object({
     name: z.string().min(1, "系列名称不能为空").max(100),
     description: z.string().max(500).optional().nullable(),
-    stylePreset: z.string().optional().nullable(),
+    stylePreset: z.string().optional().default("toy_plastic"),
     styleDetail: z.string().optional().nullable(),
     globalNegativePrompt: z.string().optional().nullable(),
     consistencyProfile: jsonish,
@@ -17,7 +17,7 @@ export const createSeriesSchema = z.object({
     textureStyle: z.string().optional().nullable(),
     dialogueRules: jsonish,
     propsConfig: jsonish,
-    cinematicStyle: z.string().optional().nullable(),
+    cinematicStyle: z.string().optional().default(""),
     terminology: jsonish,
     toneGuideline: z.string().optional().nullable(),
     productionLocks: jsonish,
@@ -26,7 +26,7 @@ export const createSeriesSchema = z.object({
     imageGenModel: z.string().optional().nullable(),
     highFidelityMode: z.boolean().optional().default(false),
     videoModel: z.string().optional().nullable(),
-    representationType: z.enum(["comic", "live_action", "anime", "illustration", "three_d"]).optional().nullable(),
+    representationType: z.enum(["comic", "live_action", "anime", "illustration", "three_d"]).optional().default("three_d"),
     sandiaoMode: z.boolean().optional().default(false),
     sanitizationConfig: z.object({
         enableLazySanitize: z.boolean().optional(),

@@ -9,6 +9,7 @@ import {
 import { Loader2, Plus, Layers, ChevronRight, ChevronLeft } from "lucide-react";
 import { SeriesCard } from "@/components/dashboard";
 import { DeleteSeriesDialog } from "./DeleteSeriesDialog";
+import { REPRESENTATION_TYPES, STYLE_PRESET_CATALOG, type RepresentationType } from "@/lib/style/profiles";
 
 interface Series {
     id: string;
@@ -37,6 +38,8 @@ export function SeriesListClient({ initialSeries, viewMode = "carousel", selecte
     const [isCreating, setIsCreating] = useState(false);
     const [newSeriesName, setNewSeriesName] = useState("");
     const [newSeriesDescription, setNewSeriesDescription] = useState("");
+    const [newSeriesType, setNewSeriesType] = useState<RepresentationType>("three_d");
+    const [newSeriesStyle, setNewSeriesStyle] = useState<string>("toy_plastic");
 
     const [deleteDialogState, setDeleteDialogState] = useState<{
         isOpen: boolean;
@@ -68,6 +71,8 @@ export function SeriesListClient({ initialSeries, viewMode = "carousel", selecte
                 body: JSON.stringify({
                     name: newSeriesName.trim(),
                     description: newSeriesDescription.trim() || null,
+                    representationType: newSeriesType,
+                    stylePreset: newSeriesStyle,
                 }),
             });
 
@@ -92,6 +97,8 @@ export function SeriesListClient({ initialSeries, viewMode = "carousel", selecte
         setIsCreateDialogOpen(false);
         setNewSeriesName("");
         setNewSeriesDescription("");
+        setNewSeriesType("three_d");
+        setNewSeriesStyle("toy_plastic");
     }
 
     async function handleDeleteSeries(id: string, force = false) {
@@ -179,8 +186,12 @@ export function SeriesListClient({ initialSeries, viewMode = "carousel", selecte
                 onOpenChange={setIsCreateDialogOpen}
                 name={newSeriesName}
                 description={newSeriesDescription}
+                representationType={newSeriesType}
+                stylePreset={newSeriesStyle}
                 onNameChange={setNewSeriesName}
                 onDescriptionChange={setNewSeriesDescription}
+                onTypeChange={setNewSeriesType}
+                onStyleChange={setNewSeriesStyle}
                 onSubmit={handleCreateSeries}
                 isSubmitting={isCreating}
             />
@@ -414,8 +425,12 @@ interface CreateSeriesDialogProps {
     onOpenChange: (open: boolean) => void;
     name: string;
     description: string;
+    representationType: RepresentationType;
+    stylePreset: string;
     onNameChange: (value: string) => void;
     onDescriptionChange: (value: string) => void;
+    onTypeChange: (value: RepresentationType) => void;
+    onStyleChange: (value: string) => void;
     onSubmit: () => void;
     isSubmitting: boolean;
 }
@@ -425,8 +440,12 @@ function CreateSeriesDialog({
     onOpenChange,
     name,
     description,
+    representationType,
+    stylePreset,
     onNameChange,
     onDescriptionChange,
+    onTypeChange,
+    onStyleChange,
     onSubmit,
     isSubmitting,
 }: CreateSeriesDialogProps) {
@@ -442,6 +461,41 @@ function CreateSeriesDialog({
                     </DialogTitle>
                 </DialogHeader>
                 <div className="space-y-4 py-4">
+                    <div className="grid grid-cols-2 gap-4">
+                        <div className="space-y-2">
+                            <label className="text-sm font-medium">表现类型</label>
+                            <select
+                                value={representationType}
+                                onChange={(e) => {
+                                    const newType = e.target.value as RepresentationType;
+                                    onTypeChange(newType);
+                                    // Reset style to first option of new type or keep if compatible? 
+                                    // Better to reset to safe default or first item
+                                    const catalog = STYLE_PRESET_CATALOG[newType];
+                                    if (catalog && catalog.length > 0) {
+                                        onStyleChange(catalog[0].id);
+                                    }
+                                }}
+                                className="w-full h-10 px-3 rounded-lg border border-input bg-background/50 text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
+                            >
+                                {REPRESENTATION_TYPES.map((t) => (
+                                    <option key={t.value} value={t.value}>{t.label}</option>
+                                ))}
+                            </select>
+                        </div>
+                        <div className="space-y-2">
+                            <label className="text-sm font-medium">风格预设</label>
+                            <select
+                                value={stylePreset}
+                                onChange={(e) => onStyleChange(e.target.value)}
+                                className="w-full h-10 px-3 rounded-lg border border-input bg-background/50 text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
+                            >
+                                {STYLE_PRESET_CATALOG[representationType]?.map((p) => (
+                                    <option key={p.id} value={p.id}>{p.label}</option>
+                                ))}
+                            </select>
+                        </div>
+                    </div>
                     <div className="space-y-2">
                         <label className="text-sm font-medium">系列名称 *</label>
                         <input
