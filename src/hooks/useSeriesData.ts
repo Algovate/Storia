@@ -40,6 +40,8 @@ const DEFAULT_FORM_STATE: SeriesFormState = {
     lockAspectRatio: false,
     productionStrategy: "balanced",
     lockProductionStrategy: false,
+    singleClipMode: false,
+    lockSingleClipMode: false,
 };
 
 export function useSeriesData({ seriesId }: UseSeriesDataOptions) {
@@ -115,6 +117,8 @@ export function useSeriesData({ seriesId }: UseSeriesDataOptions) {
                 lockAspectRatio: locks.aspectRatio !== undefined,
                 productionStrategy: data.productionStrategy || "balanced", // Added default
                 lockProductionStrategy: locks.productionStrategy !== undefined, // Added lock check
+                singleClipMode: !!locks.singleClipMode,
+                lockSingleClipMode: !!locks.lockSingleClipMode,
             });
         } catch (error) {
             console.error("Failed to fetch series:", error);
@@ -151,6 +155,10 @@ export function useSeriesData({ seriesId }: UseSeriesDataOptions) {
             if (stateToSave.lockTargetDuration) productionLocks.targetDuration = true;
             if (stateToSave.lockAspectRatio) productionLocks.aspectRatio = true;
             if (stateToSave.lockProductionStrategy) productionLocks.productionStrategy = true; // Added lock
+            if (stateToSave.lockSingleClipMode) productionLocks.lockSingleClipMode = true;
+
+            // Store singleClipMode value in productionLocks since it's not a column
+            productionLocks.singleClipMode = stateToSave.singleClipMode;
 
             // Build color palette object
             let colorPalette = null;

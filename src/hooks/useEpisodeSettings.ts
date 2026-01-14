@@ -24,6 +24,7 @@ export interface SettingsFormState {
     targetDuration: number;
     sandiaoMode: boolean;
     productionStrategy: string;
+    singleClipMode: boolean;
 }
 
 const defaultFormState: SettingsFormState = {
@@ -45,6 +46,7 @@ const defaultFormState: SettingsFormState = {
     targetDuration: 180,
     sandiaoMode: false,
     productionStrategy: "balanced",
+    singleClipMode: true,
 };
 
 
@@ -103,6 +105,7 @@ export function useEpisodeSettings(episodeId: string) {
                 narratorVoiceId: data.narratorVoiceConfig?.voiceId || "",
                 enableModelAudio: data.videoGenerationConfig?.enableModelAudio ?? true,
                 transitionDuration: data.videoGenerationConfig?.transitionDuration ?? 0.35,
+                singleClipMode: data.videoGenerationConfig?.singleClipMode ?? true,
                 targetDuration: data.targetDuration || 180,
                 narrationPreference: ["auto", "low", "none"].includes(data.narrationPreference)
                     ? data.narrationPreference : "auto",
@@ -188,6 +191,7 @@ export function useEpisodeSettings(episodeId: string) {
                     narratorVoiceId: updatedEpisode.narratorVoiceConfig?.voiceId || "",
                     enableModelAudio: updatedEpisode.videoGenerationConfig?.enableModelAudio ?? true,
                     transitionDuration: updatedEpisode.videoGenerationConfig?.transitionDuration ?? 0.35,
+                    singleClipMode: updatedEpisode.videoGenerationConfig?.singleClipMode ?? true,
                     targetDuration: updatedEpisode.targetDuration || 180,
                     narrationPreference: ["auto", "low", "none"].includes(updatedEpisode.narrationPreference)
                         ? updatedEpisode.narrationPreference : "auto",
@@ -271,6 +275,7 @@ export function useEpisodeSettings(episodeId: string) {
                     videoGenerationConfig: {
                         enableModelAudio: formState.enableModelAudio,
                         transitionDuration: formState.transitionDuration,
+                        singleClipMode: formState.singleClipMode,
                     },
                     targetDuration: formState.targetDuration,
                     skipConsistencyCheck: formState.skipConsistencyCheck,

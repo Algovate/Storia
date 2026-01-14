@@ -30,4 +30,6 @@ export interface SeriesFormState {
     lockAspectRatio: boolean;
     productionStrategy: string;
     lockProductionStrategy: boolean;
+    singleClipMode: boolean;
+    lockSingleClipMode: boolean;
 }

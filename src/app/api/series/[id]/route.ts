@@ -128,18 +128,41 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     }
 }
 
-// DELETE /api/series/[id] - Delete a series (guarded)
+// DELETE /api/series/[id] - Delete a series (guarded or forced)
 export async function DELETE(
-    _request: NextRequest,
+    request: NextRequest,
     { params }: { params: Promise<{ id: string }> }
 ) {
     const { id } = await params;
+    const searchParams = request.nextUrl.searchParams;
+    const force = searchParams.get("force") === "true";
+
     try {
         const existing = await prisma.series.findUnique({ where: { id } });
         if (!existing) {
             return notFoundResponse("Series");
         }
 
+        if (force) {
+            // Transactional delete of everything related to the series
+            await prisma.$transaction(async (tx) => {
+                // Delete Episodes (and potentially their nested relations if not set to cascade in schema)
+                // Assuming schema handles simple cascades or we delete purely by ID for now.
+                // Note: If you have deep relations (panels, etc.), you might rely on DB constraints 
+                // or need to delete them explicitly if Prisma doesn't cascade. 
+                // For now, let's assume standard cascade or shallow delete needs.
+
+                await tx.episode.deleteMany({ where: { seriesId: id } });
+                await tx.seriesCharacter.deleteMany({ where: { seriesId: id } });
+                await tx.seriesLocation.deleteMany({ where: { seriesId: id } });
+
+                await tx.series.delete({ where: { id } });
+            });
+
+            return noContentResponse();
+        }
+
+        // Non-force check
         const [episodeCount, characterCount, locationCount] = await Promise.all([
             prisma.episode.count({ where: { seriesId: id } }),
             prisma.seriesCharacter.count({ where: { seriesId: id } }),
@@ -147,10 +170,10 @@ export async function DELETE(
         ]);
 
         if (episodeCount > 0) {
-            return errorResponse("Series has episodes attached; remove or detach them before deletion", 400);
+            return errorResponse("Series has episodes attached; remove them or use force delete", 400);
         }
         if (characterCount > 0 || locationCount > 0) {
-            return errorResponse("Series still has characters or locations; delete them first", 400);
+            return errorResponse("Series still has characters or locations; delete them first or use force delete", 400);
         }
 
         await prisma.series.delete({ where: { id } });

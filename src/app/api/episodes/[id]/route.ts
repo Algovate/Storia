@@ -25,6 +25,7 @@ const voiceConfigSchema = z.object({
 const videoGenerationConfigSchema = z.object({
     enableModelAudio: z.boolean().optional(),
     transitionDuration: z.number().min(0).max(2).optional(),
+    singleClipMode: z.boolean().optional(),
 }).nullable();
 
 // Helper to parse production locks
@@ -33,6 +34,7 @@ interface ProductionLocks {
     videoModel?: string;
     imageResolution?: string;
     highFidelityMode?: boolean;
+    lockSingleClipMode?: boolean;
 }
 
 function parseProductionLocks(raw: string | null | undefined): ProductionLocks | null {
@@ -289,6 +291,14 @@ export async function PATCH(
                 }
                 if (locks.videoModel && validatedData.videoModel !== undefined) {
                     lockedFields.push("videoModel");
+                }
+
+                // Check for singleClipMode lock inside videoGenerationConfig
+                if (locks.lockSingleClipMode && validatedData.videoGenerationConfig !== undefined) {
+                    // Check if the update actually contains singleClipMode
+                    if (validatedData.videoGenerationConfig && validatedData.videoGenerationConfig.singleClipMode !== undefined) {
+                        lockedFields.push("singleClipMode");
+                    }
                 }
 
                 // Note: imageResolution and highFidelityMode are checked if they were in the schema

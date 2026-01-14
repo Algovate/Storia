@@ -10,7 +10,7 @@ export const EPISODE_DEFAULTS = {
     videoModel: DEFAULT_VIDEO_MODEL,
     targetDuration: 90, // 1.5 minutes
     aspectRatio: "16:9",
-    videoGenerationConfig: { enableModelAudio: true, transitionDuration: 0.35 },
+    videoGenerationConfig: { enableModelAudio: true, transitionDuration: 0.35, singleClipMode: true },
 } as const;
 
 /**

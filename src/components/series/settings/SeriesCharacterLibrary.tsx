@@ -1,7 +1,6 @@
 import { useState, useMemo } from "react";
-import { Users, Loader2, Plus, Search, Filter, SortAsc, Edit } from "lucide-react";
-import { Button, Card, CardContent, Badge } from "@/components/ui";
-import { Input } from "@/components/ui/Input";
+import { Users, Filter, SortAsc, Edit } from "lucide-react";
+import { Button, Badge, Card, CardContent } from "@/components/ui";
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -23,6 +22,8 @@ interface SeriesCharacterLibraryProps {
 type SortOption = "name" | "recent" | "role";
 type FilterRole = "all" | "protagonist" | "antagonist" | "supporting" | "other";
 
+import { SeriesResourceLibraryLayout } from "./SeriesResourceLibraryLayout";
+
 export function SeriesCharacterLibrary({ characters, seriesId, onAddCharacter, isAdding }: SeriesCharacterLibraryProps) {
     const [searchQuery, setSearchQuery] = useState("");
     const [sortBy, setSortBy] = useState<SortOption>("recent");
@@ -40,10 +41,6 @@ export function SeriesCharacterLibrary({ characters, seriesId, onAddCharacter, i
             .sort((a, b) => {
                 if (sortBy === "name") return a.name.localeCompare(b.name);
                 if (sortBy === "role") return (a.storyRole || "").localeCompare(b.storyRole || "");
-                // Default to recent (assuming array order effectively implies creation time or we'd need timestamps)
-                // Since we don't have explicit createdAt in SeriesCharacter interface yet, we rely on array order (reverse) or just ID.
-                // Let's assume input characters are standard order, so "recent" might mean just reversing or keeping as is if appended.
-                // Effectively, let's reverse for "recent" to show newest first if they are appended.
                 return -1;
             });
     }, [characters, searchQuery, sortBy, roleFilter]);
@@ -55,109 +52,70 @@ export function SeriesCharacterLibrary({ characters, seriesId, onAddCharacter, i
     };
 
     return (
-        <div className="space-y-6 h-full flex flex-col">
-            {/* Toolbar */}
-            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-card/50 p-4 rounded-xl border shadow-sm">
-                <div>
-                    <h3 className="text-lg font-semibold flex items-center gap-2">
-                        系列角色库
-                        <Badge variant="secondary" className="rounded-full px-2 h-5 text-xs">
-                            {characters.length}
-                        </Badge>
-                    </h3>
-                    <p className="text-xs text-muted-foreground mt-1">管理系列常驻角色，将在所有关联剧集中保持一致。</p>
-                </div>
-
-                <div className="flex items-center gap-2 w-full sm:w-auto">
-                    <div className="relative flex-1 sm:w-64">
-                        <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                        <Input
-                            placeholder="搜索角色..."
-                            value={searchQuery}
-                            onChange={(e) => setSearchQuery(e.target.value)}
-                            className="pl-9 h-9 bg-background/50"
-                        />
+        <SeriesResourceLibraryLayout
+            title="系列角色库"
+            description="管理系列常驻角色，将在所有关联剧集中保持一致。"
+            count={characters.length}
+            searchQuery={searchQuery}
+            onSearchChange={setSearchQuery}
+            newItemName={newCharName}
+            onNewItemNameChange={setNewCharName}
+            onAdd={handleAdd}
+            isAdding={isAdding}
+            newItemPlaceholder="快速添加新角色..."
+            hasItems={filteredCharacters.length > 0}
+            filterSlot={
+                <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                        <Button variant="outline" size="icon" className="h-9 w-9 shrink-0">
+                            <Filter className="h-4 w-4 text-muted-foreground" />
+                        </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                        <DropdownMenuItem onClick={() => setRoleFilter("all")}>全部角色</DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem onClick={() => setRoleFilter("protagonist")}>主角</DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => setRoleFilter("supporting")}>配角</DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => setRoleFilter("antagonist")}>反派</DropdownMenuItem>
+                    </DropdownMenuContent>
+                </DropdownMenu>
+            }
+            sortSlot={
+                <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                        <Button variant="outline" size="icon" className="h-9 w-9 shrink-0">
+                            <SortAsc className="h-4 w-4 text-muted-foreground" />
+                        </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                        <DropdownMenuItem onClick={() => setSortBy("recent")}>最近添加</DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => setSortBy("name")}>名称 (A-Z)</DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => setSortBy("role")}>角色定位</DropdownMenuItem>
+                    </DropdownMenuContent>
+                </DropdownMenu>
+            }
+            emptyState={
+                <div className="h-full flex flex-col items-center justify-center text-center p-8 border-2 border-dashed rounded-xl bg-muted/10">
+                    <div className="h-16 w-16 rounded-full bg-muted flex items-center justify-center mb-4">
+                        <Users className="h-8 w-8 text-muted-foreground/50" />
                     </div>
-
-                    <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                            <Button variant="outline" size="icon" className="h-9 w-9 shrink-0">
-                                <Filter className="h-4 w-4 text-muted-foreground" />
-                            </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                            <DropdownMenuItem onClick={() => setRoleFilter("all")}>全部角色</DropdownMenuItem>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem onClick={() => setRoleFilter("protagonist")}>主角</DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => setRoleFilter("supporting")}>配角</DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => setRoleFilter("antagonist")}>反派</DropdownMenuItem>
-                        </DropdownMenuContent>
-                    </DropdownMenu>
-
-                    <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                            <Button variant="outline" size="icon" className="h-9 w-9 shrink-0">
-                                <SortAsc className="h-4 w-4 text-muted-foreground" />
-                            </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                            <DropdownMenuItem onClick={() => setSortBy("recent")}>最近添加</DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => setSortBy("name")}>名称 (A-Z)</DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => setSortBy("role")}>角色定位</DropdownMenuItem>
-                        </DropdownMenuContent>
-                    </DropdownMenu>
+                    <h3 className="font-semibold text-foreground">没有找到角色</h3>
+                    <p className="text-sm text-muted-foreground max-w-xs mt-2">
+                        {searchQuery || roleFilter !== "all"
+                            ? "尝试调整搜索关键词或过滤器"
+                            : "开始添加你的第一个系列角色，它们将自动同步到所有关联剧集中。"}
+                    </p>
                 </div>
-            </div>
-
-            {/* Create New Inline (Simplified for now, could be a modal) */}
-            <div className="flex gap-2 items-center bg-muted/30 p-2 rounded-lg border border-dashed hover:border-primary/50 transition-colors focus-within:border-primary focus-within:ring-1 focus-within:ring-primary/20">
-                <Plus className="h-4 w-4 text-muted-foreground ml-2" />
-                <input
-                    type="text"
-                    placeholder="快速添加新角色..."
-                    value={newCharName}
-                    onChange={(e) => setNewCharName(e.target.value)}
-                    onKeyDown={(e) => e.key === "Enter" && handleAdd()}
-                    className="flex-1 bg-transparent border-none h-8 text-sm focus:outline-none placeholder:text-muted-foreground/70"
+            }
+        >
+            {filteredCharacters.map((char) => (
+                <CharacterCard
+                    key={char.id}
+                    character={char}
+                    seriesId={seriesId}
                 />
-                <Button
-                    onClick={handleAdd}
-                    disabled={isAdding || !newCharName.trim()}
-                    size="sm"
-                    variant="ghost"
-                    className="h-7 px-3 text-primary hover:text-primary hover:bg-primary/10"
-                >
-                    {isAdding ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "添加"}
-                </Button>
-            </div>
-
-            {/* Grid */}
-            <div className="flex-1 overflow-y-auto min-h-[300px]">
-                {filteredCharacters.length === 0 ? (
-                    <div className="h-full flex flex-col items-center justify-center text-center p-8 border-2 border-dashed rounded-xl bg-muted/10">
-                        <div className="h-16 w-16 rounded-full bg-muted flex items-center justify-center mb-4">
-                            <Users className="h-8 w-8 text-muted-foreground/50" />
-                        </div>
-                        <h3 className="font-semibold text-foreground">没有找到角色</h3>
-                        <p className="text-sm text-muted-foreground max-w-xs mt-2">
-                            {searchQuery || roleFilter !== "all"
-                                ? "尝试调整搜索关键词或过滤器"
-                                : "开始添加你的第一个系列角色，它们将自动同步到所有关联剧集中。"}
-                        </p>
-                    </div>
-                ) : (
-                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 pb-4">
-                        {filteredCharacters.map((char) => (
-                            <CharacterCard
-                                key={char.id}
-                                character={char}
-                                seriesId={seriesId}
-                            />
-                        ))}
-                    </div>
-                )}
-            </div>
-        </div>
+            ))}
+        </SeriesResourceLibraryLayout>
     );
 }
 

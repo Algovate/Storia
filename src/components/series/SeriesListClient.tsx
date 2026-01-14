@@ -8,6 +8,7 @@ import {
 } from "@/components/ui";
 import { Loader2, Plus, Layers, ChevronRight, ChevronLeft } from "lucide-react";
 import { SeriesCard } from "@/components/dashboard";
+import { DeleteSeriesDialog } from "./DeleteSeriesDialog";
 
 interface Series {
     id: string;
@@ -36,6 +37,20 @@ export function SeriesListClient({ initialSeries, viewMode = "carousel", selecte
     const [isCreating, setIsCreating] = useState(false);
     const [newSeriesName, setNewSeriesName] = useState("");
     const [newSeriesDescription, setNewSeriesDescription] = useState("");
+
+    const [deleteDialogState, setDeleteDialogState] = useState<{
+        isOpen: boolean;
+        seriesId: string | null;
+        seriesName: string;
+        requiresForce: boolean;
+        isDeleting: boolean;
+    }>({
+        isOpen: false,
+        seriesId: null,
+        seriesName: "",
+        requiresForce: false,
+        isDeleting: false,
+    });
 
     const series = initialSeries;
 
@@ -79,6 +94,52 @@ export function SeriesListClient({ initialSeries, viewMode = "carousel", selecte
         setNewSeriesDescription("");
     }
 
+    async function handleDeleteSeries(id: string, force = false) {
+        if (!id) return;
+
+        setDeleteDialogState(prev => ({ ...prev, isDeleting: true }));
+
+        try {
+            const url = force ? `/api/series/${id}?force=true` : `/api/series/${id}`;
+            const res = await fetch(url, { method: "DELETE" });
+
+            if (res.ok) {
+                toast.success("系列已删除");
+                setDeleteDialogState(prev => ({ ...prev, isOpen: false }));
+                router.refresh();
+                return;
+            }
+
+            // Handle errors
+            const data = await res.json();
+
+            // If 400 and we weren't forcing, it might be a dependency error
+            if (res.status === 400 && !force) {
+                setDeleteDialogState(prev => ({
+                    ...prev,
+                    isDeleting: false,
+                    requiresForce: true
+                }));
+            } else {
+                throw new Error(data.message || "删除失败");
+            }
+        } catch (error) {
+            const msg = error instanceof Error ? error.message : "删除失败";
+            toast.error(msg);
+            setDeleteDialogState(prev => ({ ...prev, isDeleting: false }));
+        }
+    }
+
+    function openDeleteDialog(series: Series) {
+        setDeleteDialogState({
+            isOpen: true,
+            seriesId: series.id,
+            seriesName: series.name,
+            requiresForce: false,
+            isDeleting: false,
+        });
+    }
+
     const scrollLeft = () => {
         scrollContainerRef.current?.scrollBy({ left: -300, behavior: 'smooth' });
     };
@@ -106,6 +167,10 @@ export function SeriesListClient({ initialSeries, viewMode = "carousel", selecte
                     onCreateClick={() => setIsCreateDialogOpen(true)}
                     selectedId={selectedId}
                     onSelect={onSelect}
+                    onDelete={(id) => {
+                        const s = series.find(s => s.id === id);
+                        if (s) openDeleteDialog(s);
+                    }}
                 />
             )}
 
@@ -118,6 +183,20 @@ export function SeriesListClient({ initialSeries, viewMode = "carousel", selecte
                 onDescriptionChange={setNewSeriesDescription}
                 onSubmit={handleCreateSeries}
                 isSubmitting={isCreating}
+            />
+
+            <DeleteSeriesDialog
+                isOpen={deleteDialogState.isOpen}
+                onOpenChange={(open) => {
+                    if (!open) {
+                        setDeleteDialogState(prev => ({ ...prev, isOpen: false }));
+                    }
+                }}
+                seriesName={deleteDialogState.seriesName}
+                onDelete={() => deleteDialogState.seriesId && handleDeleteSeries(deleteDialogState.seriesId, false)}
+                onForceDelete={() => deleteDialogState.seriesId && handleDeleteSeries(deleteDialogState.seriesId, true)}
+                isDeleting={deleteDialogState.isDeleting}
+                requiresForceDelete={deleteDialogState.requiresForce}
             />
         </>
     );
@@ -197,9 +276,10 @@ interface SeriesViewProps {
     onCreateClick: () => void;
     selectedId?: string | null;
     onSelect?: (id: string | null) => void;
+    onDelete: (id: string) => void;
 }
 
-function SeriesView({ series, viewMode, scrollContainerRef, onCreateClick, selectedId, onSelect }: SeriesViewProps) {
+function SeriesView({ series, viewMode, scrollContainerRef, onCreateClick, selectedId, onSelect, onDelete }: SeriesViewProps) {
     if (viewMode === "list") {
         return (
             <div className="space-y-3">
@@ -231,6 +311,7 @@ function SeriesView({ series, viewMode, scrollContainerRef, onCreateClick, selec
                         className="w-full"
                         isSelected={selectedId === s.id}
                         onSelect={onSelect ? () => onSelect(s.id) : undefined}
+                        onDelete={onDelete}
                     />
                 ))}
 
@@ -265,6 +346,7 @@ function SeriesView({ series, viewMode, scrollContainerRef, onCreateClick, selec
                         locationCount={s._count?.locations || 0}
                         animationDelay={(index + 1) * 50}
                         className="w-full"
+                        onDelete={onDelete}
                     />
                 ))}
             </div>
@@ -288,6 +370,7 @@ function SeriesView({ series, viewMode, scrollContainerRef, onCreateClick, selec
                         characterCount={s._count?.characters || 0}
                         locationCount={s._count?.locations || 0}
                         animationDelay={index * 100}
+                        onDelete={onDelete}
                     />
                 ))}
 

@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { Card, CardContent } from "@/components/ui";
-import { ChevronRight } from "lucide-react";
+import { Card, CardContent, Button } from "@/components/ui";
+import { ChevronRight, Trash2 } from "lucide-react";
 
 interface SeriesCardProps {
     id: string;
@@ -28,7 +28,8 @@ export function SeriesCard({
     className,
     isSelected,
     onSelect,
-}: SeriesCardProps & { className?: string; isSelected?: boolean; onSelect?: (id: string) => void }) {
+    onDelete,
+}: SeriesCardProps & { className?: string; isSelected?: boolean; onSelect?: (id: string) => void; onDelete?: (id: string) => void }) {
     const content = (
         <Card className={`h-full glass-card hover:border-primary/50 hover-lift transition-all duration-300 cursor-pointer group overflow-hidden ${isSelected ? "ring-2 ring-primary border-primary bg-primary/5" : ""}`}>
             {/* Gradient top bar */}
@@ -45,18 +46,34 @@ export function SeriesCard({
                         </p>
                     </div>
 
-                    <div className="flex items-center" onClick={onSelect ? e => e.stopPropagation() : undefined}>
-                        {onSelect ? (
-                            <Link href={`/series/${id}`}>
+                    <div className="flex flex-col gap-2" onClick={onSelect ? e => e.stopPropagation() : undefined}>
+                        <div className="flex items-center gap-1">
+                            {onDelete && (
+                                <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    className="h-8 w-8 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors opacity-0 group-hover:opacity-100"
+                                    onClick={(e) => {
+                                        e.preventDefault();
+                                        e.stopPropagation();
+                                        onDelete(id);
+                                    }}
+                                >
+                                    <Trash2 className="h-4 w-4" />
+                                </Button>
+                            )}
+                            {onSelect ? (
+                                <Link href={`/series/${id}`}>
+                                    <div className="h-8 w-8 rounded-lg bg-primary/10 flex items-center justify-center hover:bg-primary/20 transition-colors flex-shrink-0">
+                                        <ChevronRight className="h-4 w-4 text-primary" />
+                                    </div>
+                                </Link>
+                            ) : (
                                 <div className="h-8 w-8 rounded-lg bg-primary/10 flex items-center justify-center hover:bg-primary/20 transition-colors flex-shrink-0">
                                     <ChevronRight className="h-4 w-4 text-primary" />
                                 </div>
-                            </Link>
-                        ) : (
-                            <div className="h-8 w-8 rounded-lg bg-primary/10 flex items-center justify-center hover:bg-primary/20 transition-colors flex-shrink-0">
-                                <ChevronRight className="h-4 w-4 text-primary" />
-                            </div>
-                        )}
+                            )}
+                        </div>
                     </div>
                 </div>
 

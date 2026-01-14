@@ -1,7 +1,6 @@
 import { useState, useMemo } from "react";
-import { MapPin, Loader2, Plus, Search, Filter, SortAsc, Edit } from "lucide-react";
+import { MapPin, Filter, SortAsc, Edit } from "lucide-react";
 import { Button, Card, CardContent, Badge } from "@/components/ui";
-import { Input } from "@/components/ui/Input";
 import Image from "next/image";
 import {
     DropdownMenu,
@@ -23,6 +22,8 @@ interface SeriesLocationLibraryProps {
 type SortOption = "name" | "recent" | "setting";
 type FilterSetting = "all" | "indoor" | "outdoor" | "urban" | "nature" | "space" | "other" | "scifi" | "fantasy";
 
+import { SeriesResourceLibraryLayout } from "./SeriesResourceLibraryLayout";
+
 export function SeriesLocationLibrary({ locations, seriesId, onAddLocation, isAdding }: SeriesLocationLibraryProps) {
     const [searchQuery, setSearchQuery] = useState("");
     const [sortBy, setSortBy] = useState<SortOption>("recent");
@@ -41,7 +42,6 @@ export function SeriesLocationLibrary({ locations, seriesId, onAddLocation, isAd
             .sort((a, b) => {
                 if (sortBy === "name") return a.name.localeCompare(b.name);
                 if (sortBy === "setting") return (a.setting || "").localeCompare(b.setting || "");
-                // Recent: assume reverse order or just keep generic
                 return -1;
             });
     }, [locations, searchQuery, sortBy, settingFilter]);
@@ -53,112 +53,73 @@ export function SeriesLocationLibrary({ locations, seriesId, onAddLocation, isAd
     };
 
     return (
-        <div className="space-y-6 h-full flex flex-col">
-            {/* Toolbar */}
-            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-card/50 p-4 rounded-xl border shadow-sm">
-                <div>
-                    <h3 className="text-lg font-semibold flex items-center gap-2">
-                        系列地点库
-                        <Badge variant="secondary" className="rounded-full px-2 h-5 text-xs">
-                            {locations.length}
-                        </Badge>
-                    </h3>
-                    <p className="text-xs text-muted-foreground mt-1">管理系列常驻地点，将在所有关联剧集中保持一致。</p>
-                </div>
-
-                <div className="flex items-center gap-2 w-full sm:w-auto">
-                    <div className="relative flex-1 sm:w-64">
-                        <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                        <Input
-                            placeholder="搜索地点..."
-                            value={searchQuery}
-                            onChange={(e) => setSearchQuery(e.target.value)}
-                            className="pl-9 h-9 bg-background/50"
-                        />
+        <SeriesResourceLibraryLayout
+            title="系列地点库"
+            description="管理系列常驻地点，将在所有关联剧集中保持一致。"
+            count={locations.length}
+            searchQuery={searchQuery}
+            onSearchChange={setSearchQuery}
+            newItemName={newLocName}
+            onNewItemNameChange={setNewLocName}
+            onAdd={handleAdd}
+            isAdding={isAdding}
+            newItemPlaceholder="快速添加新地点..."
+            hasItems={filteredLocations.length > 0}
+            filterSlot={
+                <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                        <Button variant="outline" size="icon" className="h-9 w-9 shrink-0">
+                            <Filter className="h-4 w-4 text-muted-foreground" />
+                        </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                        <DropdownMenuItem onClick={() => setSettingFilter("all")}>全部地点</DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem onClick={() => setSettingFilter("indoor")}>室内 (Indoor)</DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => setSettingFilter("outdoor")}>室外 (Outdoor)</DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => setSettingFilter("urban")}>城市 (Urban)</DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => setSettingFilter("nature")}>自然 (Nature)</DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => setSettingFilter("fantasy")}>奇幻 (Fantasy)</DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => setSettingFilter("scifi")}>科幻 (Sci-Fi)</DropdownMenuItem>
+                    </DropdownMenuContent>
+                </DropdownMenu>
+            }
+            sortSlot={
+                <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                        <Button variant="outline" size="icon" className="h-9 w-9 shrink-0">
+                            <SortAsc className="h-4 w-4 text-muted-foreground" />
+                        </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                        <DropdownMenuItem onClick={() => setSortBy("recent")}>最近添加</DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => setSortBy("name")}>名称 (A-Z)</DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => setSortBy("setting")}>地点类型</DropdownMenuItem>
+                    </DropdownMenuContent>
+                </DropdownMenu>
+            }
+            emptyState={
+                <div className="h-full flex flex-col items-center justify-center text-center p-8 border-2 border-dashed rounded-xl bg-muted/10">
+                    <div className="h-16 w-16 rounded-full bg-muted flex items-center justify-center mb-4">
+                        <MapPin className="h-8 w-8 text-muted-foreground/50" />
                     </div>
-
-                    <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                            <Button variant="outline" size="icon" className="h-9 w-9 shrink-0">
-                                <Filter className="h-4 w-4 text-muted-foreground" />
-                            </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                            <DropdownMenuItem onClick={() => setSettingFilter("all")}>全部地点</DropdownMenuItem>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem onClick={() => setSettingFilter("indoor")}>室内 (Indoor)</DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => setSettingFilter("outdoor")}>室外 (Outdoor)</DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => setSettingFilter("urban")}>城市 (Urban)</DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => setSettingFilter("nature")}>自然 (Nature)</DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => setSettingFilter("fantasy")}>奇幻 (Fantasy)</DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => setSettingFilter("scifi")}>科幻 (Sci-Fi)</DropdownMenuItem>
-                        </DropdownMenuContent>
-                    </DropdownMenu>
-
-                    <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                            <Button variant="outline" size="icon" className="h-9 w-9 shrink-0">
-                                <SortAsc className="h-4 w-4 text-muted-foreground" />
-                            </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                            <DropdownMenuItem onClick={() => setSortBy("recent")}>最近添加</DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => setSortBy("name")}>名称 (A-Z)</DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => setSortBy("setting")}>地点类型</DropdownMenuItem>
-                        </DropdownMenuContent>
-                    </DropdownMenu>
+                    <h3 className="font-semibold text-foreground">没有找到地点</h3>
+                    <p className="text-sm text-muted-foreground max-w-xs mt-2">
+                        {searchQuery || settingFilter !== "all"
+                            ? "尝试调整搜索关键词或过滤器"
+                            : "开始添加你的第一个系列地点，它们将自动同步到所有关联剧集中。"}
+                    </p>
                 </div>
-            </div>
-
-            {/* Create New Inline */}
-            <div className="flex gap-2 items-center bg-muted/30 p-2 rounded-lg border border-dashed hover:border-primary/50 transition-colors focus-within:border-primary focus-within:ring-1 focus-within:ring-primary/20">
-                <Plus className="h-4 w-4 text-muted-foreground ml-2" />
-                <input
-                    type="text"
-                    placeholder="快速添加新地点..."
-                    value={newLocName}
-                    onChange={(e) => setNewLocName(e.target.value)}
-                    onKeyDown={(e) => e.key === "Enter" && handleAdd()}
-                    className="flex-1 bg-transparent border-none h-8 text-sm focus:outline-none placeholder:text-muted-foreground/70"
+            }
+        >
+            {filteredLocations.map((loc) => (
+                <LocationCard
+                    key={loc.id}
+                    location={loc}
+                    seriesId={seriesId}
                 />
-                <Button
-                    onClick={handleAdd}
-                    disabled={isAdding || !newLocName.trim()}
-                    size="sm"
-                    variant="ghost"
-                    className="h-7 px-3 text-primary hover:text-primary hover:bg-primary/10"
-                >
-                    {isAdding ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "添加"}
-                </Button>
-            </div>
-
-            {/* Grid */}
-            <div className="flex-1 overflow-y-auto min-h-[300px]">
-                {filteredLocations.length === 0 ? (
-                    <div className="h-full flex flex-col items-center justify-center text-center p-8 border-2 border-dashed rounded-xl bg-muted/10">
-                        <div className="h-16 w-16 rounded-full bg-muted flex items-center justify-center mb-4">
-                            <MapPin className="h-8 w-8 text-muted-foreground/50" />
-                        </div>
-                        <h3 className="font-semibold text-foreground">没有找到地点</h3>
-                        <p className="text-sm text-muted-foreground max-w-xs mt-2">
-                            {searchQuery || settingFilter !== "all"
-                                ? "尝试调整搜索关键词或过滤器"
-                                : "开始添加你的第一个系列地点，它们将自动同步到所有关联剧集中。"}
-                        </p>
-                    </div>
-                ) : (
-                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 pb-4">
-                        {filteredLocations.map((loc) => (
-                            <LocationCard
-                                key={loc.id}
-                                location={loc}
-                                seriesId={seriesId}
-                            />
-                        ))}
-                    </div>
-                )}
-            </div>
-        </div>
+            ))}
+        </SeriesResourceLibraryLayout>
     );
 }
 

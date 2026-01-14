@@ -331,6 +331,7 @@ export interface EpisodeBGMConfig {
 export interface EpisodeVideoGenerationConfig {
     enableModelAudio?: boolean;
     transitionDuration?: number;
+    singleClipMode?: boolean;
 }
 // Sound Design Types
 export interface SoundDesignSpec {
