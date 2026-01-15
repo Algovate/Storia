@@ -1,9 +1,36 @@
 import {
-    RepresentationType,
+    type RepresentationType,
     getStylePreset,
     isActionComicStyle,
 } from "@/lib/style/profiles";
-import { CinematicStyle, getCinematicStylePrompt } from "@/types/style";
+import { type CinematicStyle, getCinematicStylePrompt } from "@/types/style";
+import { resolveStyleFieldSimple } from "@/lib/style/fieldResolver";
+import type { EpisodeStyleInput } from "@/lib/style/types";
+
+/**
+ * Parse color palette from JSON string
+ * Returns null if parsing fails or value is invalid
+ */
+function parseColorPalette(colorPaletteSource: string | null): ColorPalette | null {
+    if (!colorPaletteSource) return null;
+    try {
+        return JSON.parse(colorPaletteSource) as ColorPalette;
+    } catch {
+        // Ignore parse errors
+        return null;
+    }
+}
+
+/**
+ * Format color palette as a descriptive string for prompts
+ */
+function formatColorPalette(palette: ColorPalette | null | undefined): string | null {
+    if (!palette?.hex?.length) return null;
+    
+    return palette.name
+        ? `${palette.name} color palette (${palette.hex.join(", ")})`
+        : `color palette: ${palette.hex.join(", ")}`;
+}
 
 // Color palette structure from series baseline
 export interface ColorPalette {
@@ -71,6 +98,7 @@ export async function composeStylePrompt(style: StyleContext): Promise<{ positiv
 
             if (videoPreset) {
                 // Add video preset fields as fallbacks if not already specified
+                // Note: colorPalette has different types (string in preset vs ColorPalette in style)
                 if (videoPreset.colorPalette && !style.colorPalette) {
                     positiveParts.push(videoPreset.colorPalette);
                 }
@@ -85,7 +113,7 @@ export async function composeStylePrompt(style: StyleContext): Promise<{ positiv
                 }
                 // Note: cameraLanguage is less relevant for static images, but we could include framing hints
             }
-        } catch (e) {
+        } catch {
             // Silently fail if video presets not available (e.g., during migration)
         }
     }
@@ -99,11 +127,9 @@ export async function composeStylePrompt(style: StyleContext): Promise<{ positiv
     }
 
     // Series/Episode baseline: color palette
-    if (style.colorPalette?.hex?.length) {
-        const colorDesc = style.colorPalette.name
-            ? `${style.colorPalette.name} color palette (${style.colorPalette.hex.join(", ")})`
-            : `color palette: ${style.colorPalette.hex.join(", ")}`;
-        positiveParts.push(colorDesc);
+    const colorPaletteDesc = formatColorPalette(style.colorPalette);
+    if (colorPaletteDesc) {
+        positiveParts.push(colorPaletteDesc);
     }
 
     // Series/Episode baseline: lighting style
@@ -142,43 +168,38 @@ export function shouldAnalyzeAction(style: StyleContext): boolean {
 /**
  * Build StyleContext from a episode object.
  * Optionally include series baseline fields.
+ * 
+ * Note: This function only resolves Episode > Series priority (no preset fallbacks).
+ * For video generation with preset support, use resolveVideoStyleContext instead.
  */
-export function getStyleContext(episode: {
-    representationType: RepresentationType;
-    stylePreset?: string | null;
-    styleDetail?: string | null;
-    globalNegativePrompt?: string | null;
-    cinematicStyle?: string | null;
-    toneGuideline?: string | null;
-    series?: {
-        colorPalette?: string | null;
-        lightingStyle?: string | null;
-        textureStyle?: string | null;
-        cinematicStyle?: string | null;
-        toneGuideline?: string | null;
-        globalNegativePrompt?: string | null;
-    } | null;
-}): StyleContext {
-    // Parse color palette from series if available
-    let colorPalette: ColorPalette | null = null;
-    if (episode.series?.colorPalette) {
-        try {
-            colorPalette = JSON.parse(episode.series.colorPalette) as ColorPalette;
-        } catch {
-            // Ignore parse errors
-        }
-    }
+export function getStyleContext(episode: EpisodeStyleInput): StyleContext {
+    const series = episode.series;
+    
+    // Helper to resolve a field with Episode > Series priority
+    const resolve = (fieldName: keyof Pick<EpisodeStyleInput, 'globalNegativePrompt' | 'lightingStyle' | 'textureStyle' | 'cinematicStyle' | 'toneGuideline' | 'colorPalette'>) =>
+        resolveStyleFieldSimple(episode[fieldName], series?.[fieldName]);
+
+    // Resolve all style fields with Episode > Series priority
+    const globalNegativePrompt = resolve('globalNegativePrompt');
+    const lightingStyle = resolve('lightingStyle');
+    const textureStyle = resolve('textureStyle');
+    const cinematicStyle = resolve('cinematicStyle');
+    const toneGuideline = resolve('toneGuideline');
+
+    // Parse color palette (Episode takes priority over Series)
+    const colorPalette = parseColorPalette(resolve('colorPalette'));
 
     return {
         representationType: episode.representationType,
         stylePreset: episode.stylePreset ?? null,
         styleDetail: episode.styleDetail ?? null,
         // Merge episode + series fields (Episode takes priority)
-        globalNegativePrompt: episode.globalNegativePrompt ?? episode.series?.globalNegativePrompt ?? null,
+        // Note: Image generation doesn't use preset fallbacks here, they're handled in composeStylePrompt
+        globalNegativePrompt,
         colorPalette,
-        lightingStyle: episode.series?.lightingStyle ?? null,
-        textureStyle: episode.series?.textureStyle ?? null,
-        cinematicStyle: (episode.cinematicStyle ?? episode.series?.cinematicStyle ?? null) as CinematicStyle,
-        toneGuideline: episode.toneGuideline ?? episode.series?.toneGuideline ?? null,
+        lightingStyle,
+        textureStyle,
+        cinematicStyle: cinematicStyle as CinematicStyle | null,
+        toneGuideline,
     };
 }

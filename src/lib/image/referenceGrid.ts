@@ -21,13 +21,35 @@ export async function generateReferenceGrid(
     options: GridOptions = {}
 ): Promise<Buffer> {
     const {
-        size = 1536, // 3 * 512
-        columns = 3,
-        rows = 3
+        size = 1536, // This will be treated as the MAX dimension
     } = options;
 
-    const tileWidth = Math.floor(size / columns);
-    const tileHeight = Math.floor(size / rows);
+    const count = imageUrls.length;
+    let columns = options.columns;
+    let rows = options.rows;
+
+    // Auto-detect layout if not explicitly provided
+    if (!columns || !rows) {
+        if (count <= 4) {
+            columns = 2;
+            rows = 2;
+        } else if (count <= 6) {
+            columns = 3;
+            rows = 2;
+        } else {
+            columns = 3;
+            rows = 3;
+        }
+    }
+
+    // Calculate dimensions
+    // We want to keep tiles roughly square and consistent.
+    // Let's assume 'size' is the width of the final image.
+    const canvasWidth = size;
+    const tileWidth = Math.floor(canvasWidth / columns);
+    // Maintain square tiles for now to prevent distortion, so tileHeight = tileWidth
+    const tileHeight = tileWidth;
+    const canvasHeight = tileHeight * rows;
 
     // 1. Fetch and resize all images
     // Limit to max cells
@@ -73,8 +95,8 @@ export async function generateReferenceGrid(
     // 2. Create base canvas and composite
     const grid = await sharp({
         create: {
-            width: size,
-            height: size,
+            width: canvasWidth,
+            height: canvasHeight,
             channels: 3,
             background: { r: 0, g: 0, b: 0 }
         }

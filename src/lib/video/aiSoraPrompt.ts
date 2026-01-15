@@ -330,9 +330,12 @@ const FALLBACK_TEMPLATES: Record<string, (i: SoraPromptInput) => string> = {
     'PRODUCT_MACRO': (i: SoraPromptInput) => `
 STYLE: PRODUCT_MACRO
 Subject Description: ${fmt(i.action)}
+${fmt(i.styleConfig?.globalTone, `Tone: ${fmt(i.styleConfig?.globalTone)}`)}
 Visuals & Camera: Macro/Close-up, ${fmt(i.focalLength, "100mm macro lens")}, ${fmt(i.depthOfField, "shallow depth of field")}, ${fmt(i.cameraMotion, "slow parallax movement")}
+${fmt(i.styleConfig?.cameraContext, `Camera Language: ${fmt(i.styleConfig?.cameraContext)}`)}
 Lighting: ${fmt(i.styleConfig?.lightingContext, "Studio lighting, softbox, rim light")}
-Color Grading: ${fmt(i.styleConfig?.colorContext, "Vibrant, commercial look")}
+Color Grade: ${fmt(i.styleConfig?.colorContext, "Vibrant, commercial look")}
+Texture/Film: ${fmt(i.styleConfig?.textureContext, "Clean, polished surface texture")}
 Physics & Details: Focus on surface texture, material properties, and physics interactions. ${fmt(i.styleDetail)}
 Action: [0s-5s] ${fmt(i.action)}
 `.trim(),
@@ -340,9 +343,13 @@ Action: [0s-5s] ${fmt(i.action)}
     'ABSTRACT_DYNAMIC': (i: SoraPromptInput) => `
 STYLE: ABSTRACT_DYNAMIC
 Core Concept: ${fmt(i.action)}
+${fmt(i.styleConfig?.globalTone, `Tone: ${fmt(i.styleConfig?.globalTone)}`)}
 Visual Style: ${fmt(i.styleDetail, "Glitch art, surreal, datamosh, experimental")}
-Color Grading: ${fmt(i.styleConfig?.colorContext, "High saturation")}
+Lighting: ${fmt(i.styleConfig?.lightingContext, "Dynamic, high contrast lighting")}
+Color Grade: ${fmt(i.styleConfig?.colorContext, "High saturation")}
+Texture/Film: ${fmt(i.styleConfig?.textureContext, "Digital artifacts, glitch textures")}
 Camera: ${fmt(i.cameraMotion, "Disorienting, fast-paced, non-traditional angles")}
+${fmt(i.styleConfig?.cameraContext, `Camera Language: ${fmt(i.styleConfig?.cameraContext)}`)}
 Sequence:
 - [0s-2s]: ${fmt(i.action)} (Fast cut)
 - [2s-5s]: Evolving variations of ${fmt(i.action)}
@@ -352,10 +359,13 @@ Sequence:
 STYLE: NARRATIVE_CINEMA
 Context: ${fmt(i.previousShotContext, "Establishing shot")}
 Scene Settings: ${fmt(i.settingContext, i.styleConfig?.globalTone || "Cinematic setting")}
+${fmt(i.styleConfig?.globalTone, `Tone: ${fmt(i.styleConfig?.globalTone)}`)}
 Visuals:
 - Camera: ${fmt(i.cameraType, "Medium Shot")}, ${fmt(i.cameraMotion, "Slow gimbal push-in")}, ${fmt(i.focalLength, "35mm")}
+${fmt(i.styleConfig?.cameraContext, `- Camera Language: ${fmt(i.styleConfig?.cameraContext)}`)}
 - Lighting: ${fmt(i.timeOfDay) ? `Time: ${i.timeOfDay}. ` : ""}${fmt(i.styleConfig?.lightingContext, "Cinematic lighting, natural looking")}
-- Grade: ${fmt(i.styleConfig?.colorContext, "Cinematic grade, film look")}
+- Color Grade: ${fmt(i.styleConfig?.colorContext, "Cinematic grade, film look")}
+- Texture/Film: ${fmt(i.styleConfig?.textureContext, "Film grain, cinematic texture")}
 Character: ${fmt(i.characterContext, "Main subject")}
 Details: ${fmt(i.enrichmentContext ? JSON.stringify(i.enrichmentContext) : "")}
 Action Timeline:
@@ -366,18 +376,26 @@ Action Timeline:
     'VINTAGE_REALISM': (i: SoraPromptInput) => `
 STYLE: VINTAGE_REALISM
 Format: ${fmt(i.styleDetail, "VHS, 16mm, CCTV, or Bodycam footage")}
-Artifacts: ${fmt(i.styleConfig?.textureContext, "Film grain, chromatic aberration, scanlines")}
+${fmt(i.styleConfig?.globalTone, `Tone: ${fmt(i.styleConfig?.globalTone)}`)}
+Texture/Film: ${fmt(i.styleConfig?.textureContext, "Film grain, chromatic aberration, scanlines")}
 Time & Location: ${fmt(i.timeOfDay, "Unspecified time")}, ${fmt(i.settingContext, "Real-world location")}
+Lighting: ${fmt(i.styleConfig?.lightingContext, "Natural, unscripted")}
+Color Grade: ${fmt(i.styleConfig?.colorContext, "Vintage color grading, desaturated tones")}
 Subject: ${fmt(i.action)} (Candid, unscripted feel)
 Camera: ${fmt(i.cameraMotion, "Handheld, raw, imperfect framing")}
+${fmt(i.styleConfig?.cameraContext, `Camera Language: ${fmt(i.styleConfig?.cameraContext)}`)}
 `.trim(),
 
     'WORLD_ENVIRONMENT': (i: SoraPromptInput) => `
 STYLE: WORLD_ENVIRONMENT
 Location: ${fmt(i.settingContext, i.action)}
+${fmt(i.styleConfig?.globalTone, `Tone: ${fmt(i.styleConfig?.globalTone)}`)}
 Camera Flight: ${fmt(i.cameraMotion, "Drone FPV, wide orbit, slow flyover")}, ${fmt(i.focalLength, "Wide angle 16mm")}
-Color Grading: ${fmt(i.styleConfig?.colorContext, "Naturalistic, cinematic, 8k")}
-Time & Weather: ${fmt(i.timeOfDay, "Golden hour")}, ${fmt(i.styleConfig?.lightingContext, "Natural light")}
+${fmt(i.styleConfig?.cameraContext, `Camera Language: ${fmt(i.styleConfig?.cameraContext)}`)}
+Lighting: ${fmt(i.styleConfig?.lightingContext, "Natural light")}
+Color Grade: ${fmt(i.styleConfig?.colorContext, "Naturalistic, cinematic, 8k")}
+Texture/Film: ${fmt(i.styleConfig?.textureContext, "Natural textures, realistic materials")}
+Time & Weather: ${fmt(i.timeOfDay, "Golden hour")}
 Details: ${fmt(i.enrichmentContext ? JSON.stringify(i.enrichmentContext) : "High fidelity textures, realistic environment interactions")}
 Action: ${fmt(i.action)}
 `.trim(),

@@ -293,7 +293,7 @@ export function DryRunDialog({
                                             <div className="space-y-2 border-b pb-4 border-dashed">
                                                 <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-2">
                                                     <Grid3X3 className="w-3 h-3" />
-                                                    参考图 3x3 拼图预览
+                                                    参考图智能拼图预览 (Auto Grid)
                                                 </h4>
                                                 <div className="relative aspect-square w-full max-w-[240px] mx-auto border rounded-lg overflow-hidden bg-background shadow-sm ring-1 ring-border">
                                                     {isGeneratingGrid ? (

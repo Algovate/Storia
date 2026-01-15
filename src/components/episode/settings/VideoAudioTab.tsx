@@ -259,6 +259,24 @@ export function VideoAudioTab({ formState, seriesLocks, updateField, episode, li
                         disabled={!!seriesLocks.lockSingleClipMode || isVideoDisabled}
                     />
 
+                    {/* Reference Strategy Selector */}
+                    <div className="space-y-2 pt-1">
+                        <label className="text-sm font-medium">参考图策略</label>
+                        <CompactSelect
+                            label=""
+                            value={formState.referenceStrategy}
+                            options={[
+                                { value: "SINGLE_FRAME", label: "单张起始帧", description: "仅使用Start Frame，其他参考图转为文字提示" },
+                                { value: "SMART_GRID", label: "智能拼图 (Smart Grid)", description: "将所有参考图拼接为一张网格图作为视觉输入" }
+                            ]}
+                            onChange={(v) => updateField("referenceStrategy", v)}
+                            disabled={isVideoDisabled}
+                        />
+                        <p className="text-xs text-muted-foreground">
+                            智能拼图会将场景、道具、角色等参考图自动排版，以最大化视觉信息的传递。
+                        </p>
+                    </div>
+
                     {!isVideoDisabled && supportsAudio(formState.videoModel) && (
                         <SwitchRow
                             icon={Volume2}

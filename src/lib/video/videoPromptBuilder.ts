@@ -296,26 +296,29 @@ export function buildStandardVideoPrompt(input: {
     // Build base prompt
     let prompt = parts.join(', ');
 
-    // 10. Inject style (inline to avoid circular dependency)
-    const styleElements: string[] = [];
+    // 10. Explicitly add visual style parameters with clear labels
+    const styleSections: string[] = [];
 
     // Global tone first (sets overall mood)
     if (input.styleConfig?.globalTone) {
-        styleElements.push(input.styleConfig.globalTone);
+        styleSections.push(`Tone: ${input.styleConfig.globalTone}`);
     }
 
-    // Visual style elements
-    if (input.styleConfig?.colorContext) {
-        styleElements.push(input.styleConfig.colorContext);
-    }
+    // Visual style elements with explicit labels
     if (input.styleConfig?.lightingContext) {
-        styleElements.push(input.styleConfig.lightingContext);
+        styleSections.push(`Lighting: ${input.styleConfig.lightingContext}`);
     }
+
+    if (input.styleConfig?.colorContext) {
+        styleSections.push(`Color Grade: ${input.styleConfig.colorContext}`);
+    }
+
     if (input.styleConfig?.textureContext) {
-        styleElements.push(input.styleConfig.textureContext);
+        styleSections.push(`Texture/Film: ${input.styleConfig.textureContext}`);
     }
+
     if (input.styleConfig?.cameraContext) {
-        styleElements.push(input.styleConfig.cameraContext);
+        styleSections.push(`Camera Language: ${input.styleConfig.cameraContext}`);
     }
 
     // Cinematic params (time of day, focal length, depth of field)
@@ -329,23 +332,23 @@ export function buildStandardVideoPrompt(input: {
             depthOfField: input.depthOfField || undefined,
         });
         if (panelPrompt) {
-            styleElements.push(panelPrompt);
+            styleSections.push(`Cinematic Shot: ${panelPrompt}`);
         }
     }
 
     // Aspect ratio hint
     if (input.aspectRatio) {
-        styleElements.push(`${input.aspectRatio} composition`);
+        styleSections.push(`Aspect Ratio: ${input.aspectRatio}`);
     }
 
     // Custom style detail
     if (input.styleDetail) {
-        styleElements.push(input.styleDetail);
+        styleSections.push(`Style Detail: ${input.styleDetail}`);
     }
 
-    // Append style elements to prompt
-    if (styleElements.length > 0) {
-        prompt = `${prompt}, ${styleElements.join(', ')}`;
+    // Append style sections to prompt with clear separation
+    if (styleSections.length > 0) {
+        prompt = `${prompt}, ${styleSections.join(', ')}`;
     }
 
     // 11. Add quality enhancers (standard for all video models)

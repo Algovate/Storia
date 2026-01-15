@@ -25,6 +25,7 @@ export interface SettingsFormState {
     targetDuration: number;
     sandiaoMode: boolean;
     productionStrategy: string;
+    referenceStrategy: string;
     singleClipMode: boolean;
 }
 
@@ -48,6 +49,7 @@ const defaultFormState: SettingsFormState = {
     targetDuration: 90,
     sandiaoMode: false,
     productionStrategy: "cost-saving",
+    referenceStrategy: "SINGLE_FRAME",
     singleClipMode: true,
 };
 
@@ -118,6 +120,7 @@ export function useEpisodeSettings(episodeId: string) {
                 audioDirectorAutoGenerateBgm: data.audioDirectorAutoGenerateBgm ?? true,
                 sandiaoMode: data.sandiaoMode ?? false,
                 productionStrategy: data.productionStrategy || "cost-saving",
+                referenceStrategy: data.referenceStrategy || "SINGLE_FRAME",
             };
 
             setFormState(values);
@@ -205,6 +208,7 @@ export function useEpisodeSettings(episodeId: string) {
                     audioDirectorAutoGenerateBgm: updatedEpisode.audioDirectorAutoGenerateBgm ?? true,
                     sandiaoMode: updatedEpisode.sandiaoMode ?? false,
                     productionStrategy: updatedEpisode.productionStrategy || "cost-saving",
+                    referenceStrategy: updatedEpisode.referenceStrategy || "SINGLE_FRAME",
                 };
                 setFormState(values);
                 setOriginalValues(values);
@@ -287,6 +291,7 @@ export function useEpisodeSettings(episodeId: string) {
 
                     audioDirectorAutoGenerateBgm: formState.audioDirectorAutoGenerateBgm,
                     productionStrategy: formState.productionStrategy,
+                    referenceStrategy: formState.referenceStrategy,
                 }),
             });
 

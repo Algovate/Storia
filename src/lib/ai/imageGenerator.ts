@@ -6,6 +6,7 @@ import {
 import { getEffectiveModel } from "@/lib/config/server";
 import { DEFAULT_IMAGE_MODEL } from "@/lib/constants";
 import { composeStylePrompt, type StyleContext } from "@/lib/style/composer";
+import { getCinematicStylePrompt } from "@/types/style";
 import type { EndFrameEnrichment, KeyframeGenerationContext } from "@/types/keyframes";
 import { unifiedAI } from "./unifiedClient";
 import { sanitizeGenerationText, sanitizePromptConstraints } from "./generationSanitizer";
@@ -448,9 +449,9 @@ export async function assembleGenerationPayload(input: AssemblePayloadInput): Pr
         input.globalNegativePrompt || null,
         input.sceneReferenceImageData,
         input.sceneContext,
-
         input.itemContexts,
-        input.panelCinematicPrompt
+        input.panelCinematicPrompt,
+        input.styleContext
     );
 
     const images: Array<{ data: string; mimeType: string; label: string }> = [];
@@ -618,7 +619,8 @@ export function buildPanelPrompt(
         name: string;
         description: string;
     }> | null,
-    panelCinematicPrompt?: string | null
+    panelCinematicPrompt?: string | null,
+    styleContext?: StyleContext | null
 ): { prompt: string; images: Array<{ data: string; mimeType?: string; label?: string }> } {
     let prompt = `Create a storyboard panel image:
 Scene: ${action}
@@ -682,6 +684,37 @@ Character: ${characterDescription}`;
             prompt += `\n  Description: ${item.description}`;
             prompt += `\n  Requirement: This item MUST appear in the panel and match the description.`;
         });
+    }
+
+    // Explicitly add visual style parameters if available
+    if (styleContext?.toneGuideline) {
+        prompt += `\n\nTone: ${styleContext.toneGuideline}`;
+    }
+
+    if (styleContext?.lightingStyle) {
+        prompt += `\nLighting: ${styleContext.lightingStyle}`;
+    }
+
+    if (styleContext?.colorPalette) {
+        const colorDesc = styleContext.colorPalette.name
+            ? `${styleContext.colorPalette.name} color palette (${styleContext.colorPalette.hex?.join(", ") || ""})`
+            : styleContext.colorPalette.hex?.length
+            ? `Color palette: ${styleContext.colorPalette.hex.join(", ")}`
+            : null;
+        if (colorDesc) {
+            prompt += `\nColor Grade: ${colorDesc}`;
+        }
+    }
+
+    if (styleContext?.textureStyle) {
+        prompt += `\nTexture/Film: ${styleContext.textureStyle}`;
+    }
+
+    if (styleContext?.cinematicStyle) {
+        const cinematicPrompt = getCinematicStylePrompt(styleContext.cinematicStyle);
+        if (cinematicPrompt) {
+            prompt += `\nCamera Language: ${cinematicPrompt}`;
+        }
     }
 
     if (style) {

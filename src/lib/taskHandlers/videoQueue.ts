@@ -18,7 +18,10 @@ import '@/lib/videoAdapters/yunwu';
 import { claimAsyncTask } from "@/lib/taskHandlers/taskClaim";
 import { DEFAULT_VIDEO_MODEL } from "@/lib/constants";
 import { getVideoModelCapabilities, snapDuration } from "@/lib/modelCapabilities";
-import { getCinematicStylePrompt } from "@/types/style";
+import { generateReferenceGrid } from "@/lib/image/referenceGrid";
+import { collectPanelReferenceImages } from "@/lib/video/referenceCollector";
+
+
 
 async function logVideoAudit(
     episodeId: string,
@@ -235,6 +238,15 @@ export async function handleQueuedVideoTask(task: {
     try {
         const panel = await prisma.panel.findUnique({
             where: { id: task.panelId },
+            include: {
+                scene: {
+                    include: {
+                        episodeLocation: true,
+                        items: true
+                    }
+                },
+                items: true,
+            }
         });
 
         if (!panel) {
@@ -252,6 +264,7 @@ export async function handleQueuedVideoTask(task: {
                 sanitizationConfig: true,
                 seriesId: true,
                 // Episode-level style fields
+                referenceStrategy: true,
                 stylePreset: true,
                 styleDetail: true,
                 aspectRatio: true,
@@ -287,55 +300,23 @@ export async function handleQueuedVideoTask(task: {
             ? JSON.parse(episode.videoGenerationConfig as string)
             : null;
 
-        // Import preset configuration
-        const { getStylePreset } = await import('@/lib/video/stylePresets');
-
-        // Expand presets to default configs (Episode preset takes priority)
-        const episodePreset = getStylePreset(episode?.stylePreset);
-        const seriesPreset = getStylePreset(episode?.series?.stylePreset);
-
-        // Merge styleConfig with priority: Episode fields > Series fields > Episode preset > Series preset
-        const seriesData = episode?.series;
+        // Resolve style context using unified resolver
+        const { resolveVideoStyleContext } = await import('@/lib/video/styleContext');
+        const styleContext = resolveVideoStyleContext(episode as any);
+        
+        // Map to styleConfig format expected by video generation
         const styleConfig = {
-            colorContext: (typeof episode?.colorPalette === 'string' ? episode.colorPalette : null)
-                || (typeof seriesData?.colorPalette === 'string' ? seriesData.colorPalette : null)
-                || episodePreset?.colorPalette
-                || seriesPreset?.colorPalette
-                || null,
-            lightingContext: episode?.lightingStyle
-                || seriesData?.lightingStyle
-                || episodePreset?.lightingStyle
-                || seriesPreset?.lightingStyle
-                || null,
-            textureContext: episode?.textureStyle
-                || seriesData?.textureStyle
-                || episodePreset?.textureStyle
-                || seriesPreset?.textureStyle
-                || null,
-            cameraContext: (() => {
-                // Use cinematicStyle and expand to prompt
-                const style = episode?.cinematicStyle
-                    || seriesData?.cinematicStyle
-                    || episodePreset?.cinematicStyle
-                    || seriesPreset?.cinematicStyle
-                    || null;
-                return style ? getCinematicStylePrompt(style as any) : null;
-            })(),
-            globalTone: episode?.toneGuideline
-                || seriesData?.toneGuideline
-                || episodePreset?.toneGuideline
-                || seriesPreset?.toneGuideline
-                || null,
+            colorContext: styleContext.colorContext,
+            lightingContext: styleContext.lightingContext,
+            textureContext: styleContext.textureContext,
+            cameraContext: styleContext.cameraContext,
+            globalTone: styleContext.globalTone,
         };
 
-        // Merge globalNegativePrompt: Episode > Series
-        const mergedNegativePrompt = episode?.globalNegativePrompt || seriesData?.globalNegativePrompt || null;
-
-        // Use Episode aspectRatio (Series doesn't have aspectRatio at runtime, it's a default)
-        const aspectRatio = episode?.aspectRatio || null;
-
-        // Use styleDetail: Episode > Series
-        const styleDetail = episode?.styleDetail || seriesData?.styleDetail || null;
+        // Use resolved values
+        const mergedNegativePrompt = styleContext.globalNegativePrompt;
+        const aspectRatio = styleContext.aspectRatio;
+        const styleDetail = styleContext.styleDetail;
 
         // Fetch all panels for chain context computation
         const allPanels = await prisma.panel.findMany({
@@ -349,11 +330,11 @@ export async function handleQueuedVideoTask(task: {
             if (panel.characterConstraints) {
                 const constraints = JSON.parse(panel.characterConstraints);
                 const charId = constraints.characterReferenceId;
-                if (charId && episode?.characters) {
-                    const character = episode.characters.find(c => c.id === charId);
+                if (charId && (episode as any)?.characters) {
+                    const character = (episode as any).characters.find((c: any) => c.id === charId);
                     if (character) {
-                        const bestImage = character.referenceImages?.find(img => img.isConfirmed && img.imageType === 'portrait')
-                            || character.referenceImages?.find(img => img.isConfirmed)
+                        const bestImage = character.referenceImages?.find((img: any) => img.isConfirmed && img.imageType === 'portrait')
+                            || character.referenceImages?.find((img: any) => img.isConfirmed)
                             || character.referenceImages?.[0];
                         characterReferenceUrl = bestImage?.imageUrl || character.seriesCharacter?.imageUrl || undefined;
                         if (characterReferenceUrl) {
@@ -374,6 +355,39 @@ export async function handleQueuedVideoTask(task: {
             ...toPanelInput(panel, selectedModel, episodeVideoConfig, allPanels, styleConfig, aspectRatio, styleDetail, mergedNegativePrompt),
             characterReferenceUrl,
         };
+
+        // Handle Reference Grid Strategy
+        // If enabled, we generate a grid of all refs and use it as the visual input
+        // Cast episode as any to avoid stale type errors with new field
+        const refStrategy = (episode as any)?.referenceStrategy;
+        if (refStrategy === "SMART_GRID") {
+            try {
+                // Collect all images
+                // Cast to any to bypass strict type checks for now as we know the fields strictly exist
+                const imageUrls = collectPanelReferenceImages(panel as any, episode as any);
+
+                if (imageUrls.length > 0) {
+                    const gridBuffer = await generateReferenceGrid(imageUrls);
+                    // Convert to Data URI
+                    const base64 = gridBuffer.toString('base64');
+                    const dataUri = `data:image/jpeg;base64,${base64}`;
+
+                    // Override visual input
+                    panelInput.imageUrl = dataUri;
+                    // Clear character ref to avoid double-influence (optional, but cleaner)
+                    panelInput.characterReferenceUrl = undefined;
+
+                    console.log(`[VideoQueue] Using SMART_GRID strategy with ${imageUrls.length} images.`);
+                }
+            } catch (e) {
+                console.error("[VideoQueue] Failed to generate reference grid during queue processing:", e);
+                // Fallback to normal single frame (do nothing)
+            }
+        }
+
+
+
+
         const isTransitionEnabled = ['fade', 'dissolve', 'wipe'].includes(panel.transitionType || 'cut');
 
         // Cross-panel chain removed - no longer use nextPanel as endImage
@@ -425,7 +439,7 @@ export async function handleQueuedVideoTask(task: {
             }
         }
 
-        const seriesSanitizationRaw = (episode?.series as any)?.sanitizationConfig;
+        const seriesSanitizationRaw = ((episode as any)?.series as any)?.sanitizationConfig;
         if (seriesSanitizationRaw) {
             try {
                 const configStr = typeof seriesSanitizationRaw === "string"

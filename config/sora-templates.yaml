@@ -43,13 +43,14 @@ templates:
     ${characterContext|Character: ${characterContext}}
     ${settingContext|Environment: ${settingContext}}
     ${emotion|Emotion: ${emotion}}
+    ${styleConfig.globalTone|Tone: ${styleConfig.globalTone}}
     Camera: ${cameraType|Close-up}, ${focalLength|100mm macro lens}, ${depthOfField|shallow depth of field}, ${cameraMotion|slow parallax movement}
-    ${styleConfig.cameraContext|Camera Style: ${styleConfig.cameraContext}}
+    ${styleConfig.cameraContext|Camera Language: ${styleConfig.cameraContext}}
     Lighting: ${enrichment.lighting|${styleConfig.lightingContext|Studio lighting, softbox, rim light}}
     ${timeOfDay|Time: ${timeOfDay}. }
-    Color: ${enrichment.visualDetails|${styleConfig.colorContext|Vibrant, commercial look}}${enrichment.mood|, ${enrichment.mood}}
+    Color Grade: ${enrichment.visualDetails|${styleConfig.colorContext|Vibrant, commercial look}}${enrichment.mood|, ${enrichment.mood}}
+    Texture/Film: ${enrichment.texture|${styleConfig.textureContext|Clean, polished surface texture}}
     Atmosphere: ${enrichment.atmosphere|${styleDetail|Focus on surface texture, material properties, and physics interactions}}
-    ${enrichment.texture|Texture: ${enrichment.texture}}
     ${aspectRatio|Aspect Ratio: ${aspectRatio}}
     Action: [0s-${duration|5}s] ${action}
     ${negativePrompt|Quality & Constraints: ${negativePrompt}}
@@ -59,14 +60,17 @@ templates:
     Concept: ${action}
     ${characterContext|Subject: ${characterContext}}
     ${settingContext|Environment: ${settingContext}}
+    ${styleConfig.globalTone|Tone: ${styleConfig.globalTone}}
     Visual Style: ${styleDetail|Glitch art, surreal, datamosh, experimental}
     ${emotion|Emotion: ${emotion}}
     ${rhythmTag|Rhythm: ${rhythmTag}}
-    Color: ${enrichment.visualDetails|${styleConfig.colorContext|High saturation}}${enrichment.mood|, ${enrichment.mood}}
+    Lighting: ${enrichment.lighting|${styleConfig.lightingContext|Dynamic, high contrast lighting}}
+    Color Grade: ${enrichment.visualDetails|${styleConfig.colorContext|High saturation}}${enrichment.mood|, ${enrichment.mood}}
+    Texture/Film: ${enrichment.texture|${styleConfig.textureContext|Digital artifacts, glitch textures}}
     Atmosphere: ${enrichment.atmosphere|Psychedelic, monochrome, duotone}
     ${timeOfDay|Time: ${timeOfDay}. }
     Camera: ${cameraType|Dynamic angles}, ${cameraMotion|Disorienting, fast-paced, non-traditional angles}, ${focalLength|Wide angle}, ${depthOfField|variable depth}
-    ${styleConfig.cameraContext|Camera Style: ${styleConfig.cameraContext}}
+    ${styleConfig.cameraContext|Camera Language: ${styleConfig.cameraContext}}
     ${aspectRatio|Aspect Ratio: ${aspectRatio}}
     Sequence:
     - [0s-2s]: ${action} (Fast cut, ${rhythmTag|intense})
@@ -80,11 +84,12 @@ templates:
     ${characterContext|Character: ${characterContext}}
     ${emotion|Emotion: ${emotion}}
     ${rhythmTag|Pacing: ${rhythmTag}}
+    ${styleConfig.globalTone|Tone: ${styleConfig.globalTone}}
     Camera: ${cameraType|Medium Shot}, ${cameraMotion|Slow gimbal push-in}, ${focalLength|35mm}, ${depthOfField|medium depth of field}
     ${styleConfig.cameraContext|Camera Language: ${styleConfig.cameraContext}}
     Lighting: ${timeOfDay|Time: ${timeOfDay}. }${enrichment.lighting|${styleConfig.lightingContext|Cinematic lighting, natural looking}}${enrichment.atmosphere|, ${enrichment.atmosphere}}
     Color Grade: ${enrichment.visualDetails|${styleConfig.colorContext|Cinematic grade, film look}}${enrichment.mood|, ${enrichment.mood}}
-    ${enrichment.texture|Texture: ${enrichment.texture}}
+    Texture/Film: ${enrichment.texture|${styleConfig.textureContext|Film grain, cinematic texture}}
     ${aspectRatio|Aspect Ratio: ${aspectRatio}}
     ${enrichmentContext|Details: ${enrichmentContext}}
     Action Timeline:
@@ -97,13 +102,15 @@ templates:
     Format: ${styleDetail|VHS, 16mm, CCTV, or Bodycam footage}
     ${characterContext|Subject: ${characterContext}}
     ${settingContext|Location: ${settingContext}}
-    Artifacts: ${enrichment.texture|${styleConfig.textureContext|Film grain, chromatic aberration, scanlines}}${enrichment.visualDetails|, ${enrichment.visualDetails}}
+    ${styleConfig.globalTone|Tone: ${styleConfig.globalTone}}
+    Texture/Film: ${enrichment.texture|${styleConfig.textureContext|Film grain, chromatic aberration, scanlines}}${enrichment.visualDetails|, ${enrichment.visualDetails}}
     Time: ${timeOfDay|Unspecified time}
     ${emotion|Mood: ${emotion}}
     ${rhythmTag|Rhythm: ${rhythmTag}}
     Lighting: ${enrichment.lighting|${styleConfig.lightingContext|Natural, unscripted}}${enrichment.atmosphere|, ${enrichment.atmosphere}}
+    Color Grade: ${enrichment.visualDetails|${styleConfig.colorContext|Vintage color grading, desaturated tones}}
     Camera: ${cameraType|Handheld shot}, ${cameraMotion|Handheld, raw, imperfect framing}, ${focalLength|Standard lens}, ${depthOfField|variable depth}
-    ${styleConfig.cameraContext|Camera Style: ${styleConfig.cameraContext}}
+    ${styleConfig.cameraContext|Camera Language: ${styleConfig.cameraContext}}
     ${aspectRatio|Aspect Ratio: ${aspectRatio}}
     Action: ${action} (Candid, unscripted feel)
     ${negativePrompt|Quality & Constraints: ${negativePrompt}}
@@ -112,11 +119,13 @@ templates:
     STYLE: WORLD_ENVIRONMENT
     Location: ${settingContext|${action}}
     ${characterContext|Subject: ${characterContext}}
+    ${styleConfig.globalTone|Tone: ${styleConfig.globalTone}}
     Camera: ${cameraMotion|Drone FPV, wide orbit, slow flyover}, ${focalLength|Wide angle 16mm}, ${depthOfField|deep focus}
-    ${styleConfig.cameraContext|Camera Style: ${styleConfig.cameraContext}}
-    Color: ${enrichment.visualDetails|${styleConfig.colorContext|Naturalistic, cinematic, 8k}}${enrichment.mood|, ${enrichment.mood}}
-    Time & Weather: ${timeOfDay|Golden hour}, ${enrichment.lighting|${styleConfig.lightingContext|Natural light}}${enrichment.atmosphere|, ${enrichment.atmosphere}}
-    ${enrichment.texture|Texture: ${enrichment.texture}}
+    ${styleConfig.cameraContext|Camera Language: ${styleConfig.cameraContext}}
+    Lighting: ${enrichment.lighting|${styleConfig.lightingContext|Natural light}}${enrichment.atmosphere|, ${enrichment.atmosphere}}
+    Color Grade: ${enrichment.visualDetails|${styleConfig.colorContext|Naturalistic, cinematic, 8k}}${enrichment.mood|, ${enrichment.mood}}
+    Texture/Film: ${enrichment.texture|${styleConfig.textureContext|Natural textures, realistic materials}}
+    Time & Weather: ${timeOfDay|Golden hour}
     ${aspectRatio|Aspect Ratio: ${aspectRatio}}
     ${enrichmentContext|Details: ${enrichmentContext}}
     ${emotion|Mood: ${emotion}}
