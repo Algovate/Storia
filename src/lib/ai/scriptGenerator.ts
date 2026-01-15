@@ -1,8 +1,4 @@
-import { buildContentArray } from "../geminiConfig";
-import { unifiedAI as genAI } from "./unifiedClient";
 import { getEffectiveModel } from "@/lib/config/server";
-import { sanitizeContent } from "./contentSanitizer";
-import { DEFAULT_TEXT_SAFETY_SETTINGS } from "./safetySettings";
 import { parseJsonFromText } from "./jsonUtils";
 import { safeGenerateContent } from "./safeGenerator";
 import { getRepresentationTypeLabel, type RepresentationType } from "@/lib/style/profiles";

@@ -3,6 +3,7 @@ import { AIProvider, GenerateContentParams, UnifiedResponse, ImageGenerationInpu
 import { genAI, extractImageFromResponse, buildContentArray } from "@/lib/geminiConfig";
 import { getEffectiveModel } from "@/lib/config/server";
 import { getImageModelCapabilities } from "@/lib/modelCapabilities";
+import type { GenerateContentResponse } from "@google/genai";
 
 export class GoogleProvider implements AIProvider {
     id = "google";
@@ -64,7 +65,58 @@ export class GoogleProvider implements AIProvider {
                 promptFeedback: response.promptFeedback
             } as UnifiedResponse;
         } catch (error) {
-            console.error("[GoogleProvider] API Error:", error);
+            const err = error as Error & { status?: number; code?: string; cause?: Error };
+            const errorMessage = err.message || String(error);
+            
+            // Provide more helpful error messages for common network issues
+            if (errorMessage.includes("fetch failed") || errorMessage.includes("ECONNREFUSED") || errorMessage.includes("ENOTFOUND")) {
+                const enhancedError = new Error(
+                    `Network error connecting to Google AI API: ${errorMessage}. ` +
+                    `Please check your internet connection, API key configuration (LLM_API_KEY), and firewall settings. ` +
+                    `Model: ${params.model}`
+                );
+                enhancedError.cause = err;
+                console.error("[GoogleProvider] Network Error:", {
+                    message: errorMessage,
+                    model: params.model,
+                    code: err.code,
+                    status: err.status,
+                });
+                throw enhancedError;
+            }
+            
+            // Handle API-specific errors
+            if (err.status === 401 || err.status === 403) {
+                const enhancedError = new Error(
+                    `Authentication failed: Invalid or missing API key. Please check your LLM_API_KEY environment variable.`
+                );
+                enhancedError.cause = err;
+                throw enhancedError;
+            }
+            
+            if (err.status === 429) {
+                const enhancedError = new Error(
+                    `Rate limit exceeded. Please try again later or check your API quota.`
+                );
+                enhancedError.cause = err;
+                throw enhancedError;
+            }
+            
+            if (err.status === 503) {
+                const enhancedError = new Error(
+                    `Google AI service is temporarily unavailable. Please try again later.`
+                );
+                enhancedError.cause = err;
+                throw enhancedError;
+            }
+            
+            // Log and re-throw other errors with context
+            console.error("[GoogleProvider] API Error:", {
+                message: errorMessage,
+                model: params.model,
+                status: err.status,
+                code: err.code,
+            });
             throw error;
         }
     }
@@ -107,7 +159,7 @@ export class GoogleProvider implements AIProvider {
             config.imageConfig = imageConfig;
         }
 
-        let response;
+        let response: GenerateContentResponse;
         try {
             response = await genAI.models.generateContent({
                 model: modelToUse,
