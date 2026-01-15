@@ -92,6 +92,7 @@ export function SeriesLocationLibrary({
                                         src={loc.imageUrl}
                                         alt={loc.name}
                                         fill
+                                        sizes="(max-width: 768px) 33vw, (max-width: 1024px) 25vw, 20vw"
                                         className="object-cover"
                                     />
                                 ) : (

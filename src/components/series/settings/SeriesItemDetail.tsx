@@ -160,6 +160,7 @@ export function SeriesItemDetail({ item, onEdit, onBack }: SeriesItemDetailProps
                                                 fill
                                                 className="object-cover transition-opacity duration-300"
                                                 unoptimized
+                                                sizes="(max-width: 1024px) 100vw, 40vw"
                                             />
                                             <div className="absolute inset-x-0 bottom-0 p-3 bg-gradient-to-t from-black/60 to-transparent">
                                                 <p className="text-white text-xs truncate opacity-80">{item.name}</p>

@@ -64,16 +64,16 @@ export function ResourceInspector({
     const isSeries = item.type.startsWith("series-");
     const isCharacter = item.type.includes("character");
     const isItem = item.type.includes("item");
-    
+
     // Check if this episode location/item can be promoted
-    const canPromote = (item.type === "episode-location" && 
-                       seriesId && 
-                       !isSeries && 
-                       (item as EpisodeLocation).seriesLocationId === null) ||
-                       (item.type === "episode-item" && 
-                       seriesId && 
-                       !isSeries && 
-                       (item as EpisodeItem).seriesItemId === null);
+    const canPromote = (item.type === "episode-location" &&
+        seriesId &&
+        !isSeries &&
+        (item as EpisodeLocation).seriesLocationId === null) ||
+        (item.type === "episode-item" &&
+            seriesId &&
+            !isSeries &&
+            (item as EpisodeItem).seriesItemId === null);
 
     return (
         <div className="w-80 border-l bg-background h-full flex flex-col">
@@ -87,6 +87,7 @@ export function ResourceInspector({
                                 alt={item.name}
                                 fill
                                 className="object-cover"
+                                sizes="(max-width: 768px) 100vw, 320px"
                             />
                         ) : (
                             <div className="w-full h-full flex items-center justify-center text-muted-foreground">
@@ -166,10 +167,10 @@ export function ResourceInspector({
                 )}
 
                 {canPromote && onPromote && (
-                    <Button 
-                        onClick={() => onPromote(item)} 
-                        className="w-full gap-2" 
-                        size="sm" 
+                    <Button
+                        onClick={() => onPromote(item)}
+                        className="w-full gap-2"
+                        size="sm"
                         variant="default"
                         disabled={isPromoting}
                     >

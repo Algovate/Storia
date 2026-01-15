@@ -184,6 +184,7 @@ export function SeriesLocationDetail({ location, onEdit, onBack }: SeriesLocatio
                                                 src={location.imageUrl}
                                                 alt={location.name}
                                                 fill
+                                                sizes="(max-width: 1024px) 100vw, 40vw"
                                                 className="object-cover transition-opacity duration-300"
                                                 unoptimized
                                             />

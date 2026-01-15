@@ -285,6 +285,7 @@ export function SeriesCharacterEditForm({
                                                     src={formData.imageUrl}
                                                     alt="Preview"
                                                     fill
+                                                    sizes="(max-width: 1024px) 100vw, 40vw"
                                                     className="object-cover transition-opacity duration-300"
                                                     onLoad={() => setIsValidImage(true)}
                                                     onError={() => setIsValidImage(false)}

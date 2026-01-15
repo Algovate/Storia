@@ -91,6 +91,7 @@ export function SeriesItemLibrary({
                                         alt={item.name}
                                         fill
                                         className="object-cover"
+                                        sizes="(max-width: 768px) 33vw, (max-width: 1200px) 25vw, 20vw"
                                     />
                                 ) : (
                                     <div className="absolute inset-0 flex items-center justify-center text-muted-foreground/30">

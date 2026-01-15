@@ -478,6 +478,7 @@ export function SeriesAssetDetailModal({
                                                         src={asset.imageUrl}
                                                         alt={asset.name}
                                                         fill
+                                                        sizes="(max-width: 1024px) 100vw, 40vw"
                                                         className="object-cover"
                                                         unoptimized
                                                     />
