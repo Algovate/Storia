@@ -91,6 +91,7 @@ const updateEpisodeSchema = z.object({
         enabled: z.boolean().optional(),
         whitelistEnabled: z.boolean().optional(),
     }).optional().nullable(), // Episode sanitization config
+    referenceStrategy: z.enum(["SINGLE_FRAME", "SMART_GRID"]).optional(), // Reference image strategy for video generation
 });
 
 function parseEpisodeConfigFields(episode: unknown) {

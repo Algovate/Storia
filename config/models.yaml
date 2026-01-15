@@ -385,7 +385,7 @@ video_models:
     provider: "yunwu"
     model_id: "sora-2-all"
     model_family: "sora2"
-    description: "Yunwu Sora 2视频生成模型，支持起始帧控制，提供5秒默认时长，最高1080p分辨率。"
+    description: "Yunwu Sora 2视频生成模型，支持起始帧控制，提供4秒默认时长，支持4/8/12秒时长，最高1080p分辨率。"
     supports_start_frame: true
     supports_end_frame: false
     supports_character_ref: false
@@ -413,7 +413,7 @@ video_models:
     provider: "yunwu"
     model_id: "sora-2-all"
     model_family: "sora2"
-    description: "Yunwu Sora 2 OpenAI视频生成模型，支持5秒时长，最高1080p分辨率。"
+    description: "Yunwu Sora 2 OpenAI视频生成模型，提供4秒默认时长，支持4/8/12秒时长，最高1080p分辨率。"
     supports_start_frame: true
     supports_end_frame: false
     supports_character_ref: false

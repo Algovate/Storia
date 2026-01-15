@@ -78,7 +78,7 @@ export function SeriesListClient({ initialSeries, viewMode = "carousel", selecte
 
             if (!res.ok) {
                 const data = await res.json();
-                throw new Error(data.message || "创建失败");
+                throw new Error(data.error || "创建失败");
             }
 
             const newSeries = await res.json();
@@ -128,7 +128,7 @@ export function SeriesListClient({ initialSeries, viewMode = "carousel", selecte
                     requiresForce: true
                 }));
             } else {
-                throw new Error(data.message || "删除失败");
+                throw new Error(data.error || "删除失败");
             }
         } catch (error) {
             const msg = error instanceof Error ? error.message : "删除失败";

@@ -432,7 +432,7 @@ export interface AssembledPayload {
 export async function assembleGenerationPayload(input: AssemblePayloadInput): Promise<AssembledPayload> {
     const style = input.styleContext ? await composeStylePrompt(input.styleContext) : null;
 
-    const { prompt } = buildPanelPrompt(
+    const { prompt } = await buildPanelPrompt(
         input.action,
         input.emotion,
         input.cameraType,
@@ -516,6 +516,93 @@ export async function assembleGenerationPayload(input: AssemblePayloadInput): Pr
 
 // Re-defining with async
 
+/**
+ * Detect lighting conditions from scene description text
+ * Returns null if no clear lighting indication, or the inferred timeOfDay value
+ */
+function detectLightingFromScene(action: string, sceneContext?: SceneContext | null): string | null {
+    const combinedText = [
+        action,
+        sceneContext?.description,
+        sceneContext?.mood
+    ].filter(Boolean).join(' ').toLowerCase();
+
+    // Keywords for dark/low light conditions
+    const darkKeywords = ['昏暗', '黑暗', '昏暗的', '黑暗的', '阴暗', '阴暗的', '夜晚', '夜间', '深夜', '灯火', '烛光', '炉火', '暗处', '阴影', '幽暗', '漆黑'];
+    const darkMatches = darkKeywords.filter(kw => combinedText.includes(kw.toLowerCase()));
+    
+    // Keywords for bright/noon conditions
+    const brightKeywords = ['明亮', '阳光', '正午', '中午', '白天', '日照', '光明', '亮堂', '亮光'];
+    const brightMatches = brightKeywords.filter(kw => combinedText.includes(kw.toLowerCase()));
+
+    // Keywords for golden hour
+    const goldenKeywords = ['黄昏', '夕阳', '日落', '日出', '晨曦', '暮色', '金色', '暖光'];
+    const goldenMatches = goldenKeywords.filter(kw => combinedText.includes(kw.toLowerCase()));
+
+    // Keywords for night
+    const nightKeywords = ['夜晚', '夜间', '深夜', '午夜', '天黑'];
+    const nightMatches = nightKeywords.filter(kw => combinedText.includes(kw.toLowerCase()));
+
+    // Priority: explicit dark/night > golden > bright > null
+    if (darkMatches.length > 0 || nightMatches.length > 0) {
+        return 'night'; // Use night for dark scenes
+    }
+    if (goldenMatches.length > 0) {
+        return 'golden_hour';
+    }
+    if (brightMatches.length > 0) {
+        return 'noon';
+    }
+
+    return null;
+}
+
+/**
+ * Adjust panelCinematicPrompt based on scene description to avoid conflicts
+ */
+async function adjustCinematicPromptForScene(
+    panelCinematicPrompt: string | null,
+    action: string,
+    sceneContext?: SceneContext | null
+): Promise<string | null> {
+    if (!panelCinematicPrompt) return null;
+
+    // Detect lighting from scene
+    const detectedLighting = detectLightingFromScene(action, sceneContext);
+    if (!detectedLighting) return panelCinematicPrompt; // No conflict detected
+
+    // Check if panelCinematicPrompt contains time of day information
+    const timeOfDayPatterns = [
+        /midday harsh sunlight/i,
+        /golden hour/i,
+        /blue hour/i,
+        /night time/i,
+        /overcast/i
+    ];
+    
+    const hasTimeOfDay = timeOfDayPatterns.some(pattern => pattern.test(panelCinematicPrompt || ''));
+
+    if (hasTimeOfDay) {
+        // Extract focal length and depth of field from existing prompt
+        const parts = panelCinematicPrompt.split(',').map(p => p.trim());
+        const focalLengthPart = parts.find(p => /mm|focal|lens/.test(p));
+        const dofPart = parts.find(p => /depth of field|f\/|dof|bokeh/i.test(p));
+
+        // Rebuild with detected lighting
+        const { getTimeOfDayPrompt } = await import('@/types/cinematic');
+        const newTimeOfDayPrompt = getTimeOfDayPrompt(detectedLighting as 'golden_hour' | 'blue_hour' | 'noon' | 'night' | 'overcast');
+        
+        const newParts: string[] = [];
+        if (newTimeOfDayPrompt) newParts.push(newTimeOfDayPrompt);
+        if (focalLengthPart) newParts.push(focalLengthPart);
+        if (dofPart) newParts.push(dofPart);
+
+        return newParts.length > 0 ? newParts.join(', ') : panelCinematicPrompt;
+    }
+
+    return panelCinematicPrompt;
+}
+
 function calculateCameraPrompt(
     actionSemantic: { camera: string } | null | undefined,
     cameraType: string | null,
@@ -598,7 +685,7 @@ export function selectCharacterReferenceImages(
     return { images, promptSuffix };
 }
 // Exported for Dry Run usage
-export function buildPanelPrompt(
+export async function buildPanelPrompt(
     action: string,
     emotion: string | null,
     cameraType: string | null,
@@ -621,7 +708,7 @@ export function buildPanelPrompt(
     }> | null,
     panelCinematicPrompt?: string | null,
     styleContext?: StyleContext | null
-): { prompt: string; images: Array<{ data: string; mimeType?: string; label?: string }> } {
+): Promise<{ prompt: string; images: Array<{ data: string; mimeType?: string; label?: string }> }> {
     let prompt = `Create a storyboard panel image:
 Scene: ${action}
 Character: ${characterDescription}`;
@@ -722,8 +809,13 @@ Character: ${characterDescription}`;
 Avoid: ${style.negative}.`;
     }
 
-    if (panelCinematicPrompt) {
-        prompt += `\nCinematic Shot: ${panelCinematicPrompt}`;
+    // Adjust cinematic prompt based on scene description to avoid conflicts
+    const adjustedCinematicPrompt = panelCinematicPrompt 
+        ? await adjustCinematicPromptForScene(panelCinematicPrompt, action, sceneContext)
+        : null;
+
+    if (adjustedCinematicPrompt) {
+        prompt += `\nCinematic Shot: ${adjustedCinematicPrompt}`;
     }
 
     if (sceneReferenceImageData) {

@@ -227,7 +227,7 @@ export function useSeriesData({ seriesId }: UseSeriesDataOptions) {
                 return {
                     success: false,
                     status: res.status,
-                    message: data.message || "Failed to delete"
+                    message: data.error || "Failed to delete"
                 };
             }
 
