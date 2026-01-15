@@ -189,6 +189,7 @@ export class StoryService {
         let panelOrder = 0;
         let totalPanels = 0;
         const createdLocations = new Map<string, string>(); // setting string -> episodeLocationId
+        const batchPanelsData: Prisma.PanelCreateManyInput[] = [];
 
         for (let i = 0; i < scenes.length; i++) {
             const sceneData = scenes[i];
@@ -348,34 +349,39 @@ export class StoryService {
                     ? panelData.narration
                     : null;
 
-                await tx.panel.create({
-                    data: {
-                        episodeId,
-                        sceneId: scene.id,
-                        order: panelOrder++,
-                        action: panelData.action,
-                        evidenceRefs: this.serializeList(panelData.evidenceRefs),
-                        shotReason: panelData.shotReason || null,
-                        emotion: panelData.emotion,
-                        cameraType: panelData.cameraType,
-                        cameraAngle: panelData.cameraAngle || "eye-level",
-                        rhythmTag: "normal",
-                        dialogue,
-                        narration,
-                        targetVideoDuration: 5,
-                        transitionType: "cut",
-                        cameraMotion: "static",
-                        charactersOnScreen: this.serializeList(panelData.charactersOnScreen),
-                        characterConstraints: panelData.characterConstraints
-                            ? JSON.stringify(panelData.characterConstraints)
-                            : null,
-                        promptConstraints: panelData.promptConstraints
-                            ? JSON.stringify(panelData.promptConstraints)
-                            : null,
-                    },
+                batchPanelsData.push({
+                    episodeId,
+                    sceneId: scene.id,
+                    order: panelOrder++,
+                    action: panelData.action,
+                    evidenceRefs: this.serializeList(panelData.evidenceRefs),
+                    shotReason: panelData.shotReason || null,
+                    emotion: panelData.emotion,
+                    cameraType: panelData.cameraType,
+                    cameraAngle: panelData.cameraAngle || "eye-level",
+                    rhythmTag: "normal",
+                    dialogue,
+                    narration,
+                    targetVideoDuration: 5,
+                    transitionType: "cut",
+                    cameraMotion: "static",
+                    charactersOnScreen: this.serializeList(panelData.charactersOnScreen),
+                    characterConstraints: panelData.characterConstraints
+                        ? JSON.stringify(panelData.characterConstraints)
+                        : null,
+                    promptConstraints: panelData.promptConstraints
+                        ? JSON.stringify(panelData.promptConstraints)
+                        : null,
+                    status: "PENDING"
                 });
                 totalPanels++;
             }
+        }
+
+        if (batchPanelsData.length > 0) {
+            await tx.panel.createMany({
+                data: batchPanelsData
+            });
         }
 
         return { sceneCount: scenes.length, panelCount: totalPanels };
@@ -630,51 +636,58 @@ export class StoryService {
         items: ParsedItem[],
         seriesItemMap: Map<string, SeriesItem>
     ): Promise<EpisodeItem[]> {
-        const createdItems = await Promise.all(
-            items.map(async (item) => {
-                let seriesItem: SeriesItem | undefined;
-                let matchMethod = "none";
+        const itemsToCreate = items.map((item) => {
+            let seriesItem: SeriesItem | undefined;
+            let matchMethod = "none";
 
-                // 1. Explicit Ref
-                if (item.seriesItemRef) {
-                    seriesItem = seriesItemMap.get(item.seriesItemRef);
-                    if (seriesItem) matchMethod = "explicit_ref";
+            // 1. Explicit Ref
+            if (item.seriesItemRef) {
+                seriesItem = seriesItemMap.get(item.seriesItemRef);
+                if (seriesItem) matchMethod = "explicit_ref";
+            }
+
+            // 2. Exact Name Match
+            if (!seriesItem) {
+                seriesItem = seriesItemMap.get(item.name);
+                if (seriesItem) matchMethod = "exact_name";
+            }
+
+            // 3. Fuzzy Match
+            if (!seriesItem) {
+                const bestMatch = this.findBestMatch(item.name, Array.from(seriesItemMap.keys()));
+                if (bestMatch) {
+                    seriesItem = seriesItemMap.get(bestMatch);
+                    matchMethod = `fuzzy_match (${bestMatch})`;
                 }
+            }
 
-                // 2. Exact Name Match
-                if (!seriesItem) {
-                    seriesItem = seriesItemMap.get(item.name);
-                    if (seriesItem) matchMethod = "exact_name";
-                }
+            if (seriesItem) {
+                logger.info(`[StoryService] Bound item "${item.name}" to series item "${seriesItem.name}" via ${matchMethod}`);
+            }
 
-                // 3. Fuzzy Match
-                if (!seriesItem) {
-                    const bestMatch = this.findBestMatch(item.name, Array.from(seriesItemMap.keys()));
-                    if (bestMatch) {
-                        seriesItem = seriesItemMap.get(bestMatch);
-                        matchMethod = `fuzzy_match (${bestMatch})`;
-                    }
-                }
+            return {
+                episodeId,
+                name: item.name,
+                description: item.description,
+                category: item.type,
+                seriesItemId: seriesItem?.id,
+                imageUrl: seriesItem?.imageUrl,
+                thumbnailUrl: seriesItem?.thumbnailUrl,
+                imageData: seriesItem?.imageData,
+                isConfirmed: !!seriesItem
+            };
+        });
 
-                if (seriesItem) {
-                    logger.info(`[StoryService] Bound item "${item.name}" to series item "${seriesItem.name}" via ${matchMethod}`);
-                }
+        if (itemsToCreate.length > 0) {
+            await tx.episodeItem.createMany({
+                data: itemsToCreate
+            });
 
-                return tx.episodeItem.create({
-                    data: {
-                        episodeId,
-                        name: item.name,
-                        description: item.description,
-                        category: item.type,
-                        seriesItemId: seriesItem?.id,
-                        imageUrl: seriesItem?.imageUrl,
-                        thumbnailUrl: seriesItem?.thumbnailUrl,
-                        imageData: seriesItem?.imageData,
-                        isConfirmed: !!seriesItem
-                    }
-                });
-            })
-        );
-        return createdItems;
+            return tx.episodeItem.findMany({
+                where: { episodeId }
+            });
+        }
+
+        return [];
     }
 }
