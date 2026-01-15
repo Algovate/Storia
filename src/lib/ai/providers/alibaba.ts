@@ -166,19 +166,41 @@ export class AlibabaProvider implements AIProvider {
         const messages: QwenMessage[] = [];
 
         for (const content of contents) {
-            if (!content.parts) continue;
+            let parts: any[] = [];
+            let role: string | undefined;
 
-            const textParts = content.parts
+            // Handle two formats:
+            // 1. { role?: string, parts: ContentPart[] } - Google format
+            // 2. ContentPart[] - Direct parts array (from buildContentArray)
+            if (content.parts) {
+                // Format 1: { role, parts: [...] }
+                parts = content.parts;
+                role = content.role;
+            } else if (content.text || content.inlineData) {
+                // Format 2: Direct ContentPart (from buildContentArray)
+                parts = [content];
+                role = undefined; // Will default to "user"
+            } else {
+                // Skip invalid content
+                continue;
+            }
+
+            const textParts = parts
                 .filter((part: any) => typeof part === "string" || part.text)
                 .map((part: any) => (typeof part === "string" ? part : part.text));
 
             if (textParts.length === 0) continue;
 
-            const role = content.role === "model" ? "assistant" : (content.role || "user");
+            const finalRole = role === "model" ? "assistant" : (role || "user");
             messages.push({
-                role: role as "system" | "user" | "assistant",
+                role: finalRole as "system" | "user" | "assistant",
                 content: textParts.join("\n"),
             });
+        }
+
+        // If no messages were created, ensure at least one user message
+        if (messages.length === 0) {
+            throw new Error("No valid text content found in messages array");
         }
 
         return messages;

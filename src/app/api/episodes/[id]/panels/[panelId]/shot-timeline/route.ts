@@ -83,7 +83,7 @@ export async function POST(
         });
 
         // Prepare input for Shot Timeline generation
-        const duration = panel.targetVideoDuration || panel.videoDuration || 4;
+        const duration = panel.targetVideoDuration ?? panel.videoDuration ?? 4;
         const input = {
             action: panel.action || "",
             sceneDescription: panel.scene?.episodeLocation?.setting || null,
