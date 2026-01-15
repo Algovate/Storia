@@ -24,7 +24,7 @@ defaults:
 models:
   # 故事解析 - 将自然语言故事解析为场景和分镜
 
-  story_parse: gemini-3-pro
+  story_parse: gemini-3-flash
 
   # 故事生成 - 根据用户想法生成完整故事
 
@@ -32,10 +32,10 @@ models:
 
   # 故事优化 - 优化和改进现有故事文本
 
-  story_improvement: gemini-3-pro
+  story_improvement: gemini-3-flash
 
   # 剧本生成 - 在分镜前生成 beat list / 剧本片段
-  story_script: gemini-3-pro
+  story_script: gemini-3-flash
 
   # 动作分析 - 分析动作语义（类别、阶段、强度、镜头、特效等）
 
@@ -62,8 +62,8 @@ models:
 
   # 视频导演 - 运镜与蒙太奇规划（强模型）
 
-  video_director: gemini-3-pro
-  audio_director: gemini-3-pro
+  video_director: gemini-3-flash
+  audio_director: gemini-3-flash
 
   # 视频 Prompt 生成 - 为 Sora 等视频模型优化动态描述
   # 将中文场景描述转换为英文动态 prompt
@@ -82,7 +82,7 @@ models:
   content_sanitizer: gemini-3-flash
 
   # Shot Timeline分析 - 生成分镜的Shot Timeline规划（Phase数量、时间位置、视觉描述等）
-  shot_timeline_analysis: gemini-3-pro
+  shot_timeline_analysis: gemini-3-flash
 
 # ----------------------------------------------------------------------------
 # Content Sanitization
