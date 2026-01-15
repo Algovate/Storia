@@ -5,6 +5,7 @@ import { getVideoModelCapabilities, snapDuration } from "@/lib/modelCapabilities
 import { getVideoAdapter } from "@/lib/videoAdapters";
 import { resolveVideoStyleContext } from '@/lib/video/styleContext';
 import { generateShotSpecFromPanel, type PanelInput } from "@/lib/story/motionPlanner";
+import { parseSoundDesignSpec } from "@/lib/audio/soundDesign";
 
 // Initialize adapters
 import { buildKeyframeSegments, parsePanelKeyframes } from "@/lib/panels/keyframes";
@@ -218,7 +219,9 @@ export async function prepareVideoGenerationContext(
         imageUrl: panel.imageUrl || null,
         videoDuration: panel.targetVideoDuration || 5, // Use targetVideoDuration (float)
         videoModel: selectedModel,
-        enableModelAudio: (episodeVideoConfig?.enableModelAudio ?? true),
+        enableModelAudio: parseSoundDesignSpec(panel.soundDesignSpec)?.enableModelAudio !== undefined
+            ? parseSoundDesignSpec(panel.soundDesignSpec)!.enableModelAudio!
+            : (episodeVideoConfig?.enableModelAudio ?? true),
         visualEnrichment: (panel as ExtendedPanel).visualEnrichment ? JSON.parse((panel as ExtendedPanel).visualEnrichment!) : null,
         styleConfig: {
             colorContext: styleContext.colorContext,
@@ -264,10 +267,10 @@ export async function prepareVideoGenerationContext(
     const initialEndImageUrl = firstKeyframeSegment?.endImageUrl || undefined;
 
     // Priority: shotTimelineGridImageUrl > keyframe segment startImageUrl > panel.imageUrl
-    const effectiveStartImage = panel.shotTimelineGridImageUrl 
-        || firstKeyframeSegment?.startImageUrl 
+    const effectiveStartImage = panel.shotTimelineGridImageUrl
+        || firstKeyframeSegment?.startImageUrl
         || panelInput.imageUrl;
-    
+
     const initialPanelInput = {
         ...panelInput,
         imageUrl: effectiveStartImage,
@@ -341,7 +344,7 @@ export async function prepareVideoGenerationContext(
 
     // Collect all referenced images for Dry Run display
     const relatedReferenceImages: Array<{ data: string; mimeType?: string; label?: string }> = [];
-    
+
     // Priority: Add Shot Timeline Grid Image first (if available)
     // This should be the primary reference image when shot timeline is used
     if (panel.shotTimelineGridImageUrl) {
@@ -351,7 +354,7 @@ export async function prepareVideoGenerationContext(
             mimeType: 'image/jpeg'
         });
     }
-    
+
     if (episode?.characters) {
         const textToAnalyze = ((panel.action || "") + " " + (panel.dialogue || "")).toLowerCase();
         const foundCharacters = episode.characters.filter(c =>
