@@ -73,7 +73,8 @@ export async function generateShotTimelinePlan(
         parsed.phases.sort((a, b) => a.startTime - b.startTime);
 
         // Normalize phases
-        parsed.phases = parsed.phases.map((phase, index) => normalizePhase(phase, index, input.duration));
+        const totalPhases = parsed.phases.length;
+        parsed.phases = parsed.phases.map((phase, index) => normalizePhase(phase, index, input.duration, totalPhases));
 
         return parsed;
     } catch (error) {
@@ -194,13 +195,14 @@ function buildShotTimelinePrompt(input: ShotTimelineInput): string {
 function normalizePhase(
     phase: Partial<ShotTimelinePhase>,
     index: number,
-    duration: number
+    duration: number,
+    totalPhases: number
 ): ShotTimelinePhase {
     const phaseNumber = index + 1;
-    const startTime = typeof phase.startTime === "number" ? phase.startTime : (index * duration) / 3;
+    const startTime = typeof phase.startTime === "number" ? phase.startTime : (index * duration) / totalPhases;
     const endTime = typeof phase.endTime === "number" 
         ? phase.endTime 
-        : (index + 1) * duration / 3;
+        : (index + 1) * duration / totalPhases;
 
     return {
         startTime: Number(startTime.toFixed(2)),
@@ -212,7 +214,7 @@ function normalizePhase(
         narration: phase.narration || null,
         description: phase.description || `${phase.sceneDescription || ""} ${phase.action || ""}`.trim(),
         cameraInfo: phase.cameraInfo || "35mm, static",
-        purpose: phase.purpose || getDefaultPurpose(index, 3),
+        purpose: phase.purpose || getDefaultPurpose(index, totalPhases),
     };
 }
 

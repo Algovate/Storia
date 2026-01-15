@@ -1,7 +1,8 @@
 import { useState, useEffect } from "react";
-import { ChevronDown, ChevronRight, Sparkles, Save, RefreshCw, CheckCircle2, Clock, Camera, Mic, FileText, AlertTriangle } from "lucide-react";
+import { ChevronDown, ChevronRight, Sparkles, RefreshCw, CheckCircle2, Clock, Camera, Mic, FileText, AlertTriangle, Maximize2, MoreHorizontal } from "lucide-react";
 import type { Panel } from "@/types/episode";
 import type { ShotTimelinePlan, ShotTimelinePhase } from "@/types/keyframes";
+import { cn } from "@/lib/utils";
 
 interface ShotTimelineSectionProps {
     panel: Panel;
@@ -25,271 +26,200 @@ export function ShotTimelineSection({
     shotTimelineGridImage,
 }: ShotTimelineSectionProps) {
     const [isExpanded, setIsExpanded] = useState(true);
-    const [showShotTimeline, setShowShotTimeline] = useState(false);
     const [localShotTimelinePlan, setLocalShotTimelinePlan] = useState<ShotTimelinePlan | null>(shotTimelinePlan || null);
     const [localShotTimelineGridImage, setLocalShotTimelineGridImage] = useState<string | null>(shotTimelineGridImage || null);
 
     // Check if panel has saved shot timeline
-    const hasSavedShotTimeline = !!(panel.shotTimeline || panel.shotTimelineGridImageUrl);
     const hasPlan = !!(localShotTimelinePlan || panel.shotTimelinePlanJson);
 
     // Load saved data when panel changes
     useEffect(() => {
         if (panel.shotTimelineGridImageUrl) {
-            // Always sync with panel's saved data if it exists
             if (panel.shotTimelineGridImageUrl !== localShotTimelineGridImage) {
                 setLocalShotTimelineGridImage(panel.shotTimelineGridImageUrl);
             }
-            setShowShotTimeline(true);
         }
 
-        // Load saved plan JSON if available (and not already loaded from props)
         if (panel.shotTimelinePlanJson && !localShotTimelinePlan && !shotTimelinePlan) {
             try {
                 const parsedPlan = JSON.parse(panel.shotTimelinePlanJson) as ShotTimelinePlan;
                 setLocalShotTimelinePlan(parsedPlan);
-                setShowShotTimeline(true);
             } catch (error) {
                 console.error("[ShotTimelineSection] Failed to parse saved plan JSON:", error);
             }
         }
     }, [panel.shotTimelineGridImageUrl, panel.shotTimelinePlanJson, localShotTimelineGridImage, localShotTimelinePlan]);
 
-    // Update local state when props change (from generation)
+    // Update local state when props change
     useEffect(() => {
-        if (shotTimelinePlan) {
-            setLocalShotTimelinePlan(shotTimelinePlan);
-        }
-        if (shotTimelineGridImage) {
-            setLocalShotTimelineGridImage(shotTimelineGridImage);
-        }
+        if (shotTimelinePlan) setLocalShotTimelinePlan(shotTimelinePlan);
+        if (shotTimelineGridImage) setLocalShotTimelineGridImage(shotTimelineGridImage);
     }, [shotTimelinePlan, shotTimelineGridImage]);
 
-    // Auto-show if there's saved or generated data
-    useEffect(() => {
-        if (hasSavedShotTimeline || localShotTimelinePlan || localShotTimelineGridImage) {
-            setShowShotTimeline(true);
-        }
-    }, [hasSavedShotTimeline, localShotTimelinePlan, localShotTimelineGridImage]);
-
-    // Helpers for timestamp display
-    const formatDate = (date: Date | string | null | undefined) => {
-        if (!date) return "无记录";
-        return new Date(date).toLocaleString('zh-CN', {
-            month: 'numeric',
-            day: 'numeric',
-            hour: '2-digit',
-            minute: '2-digit'
-        });
-    };
-
+    // Derived states
+    const activePlan = localShotTimelinePlan;
+    const activeGridImage = localShotTimelineGridImage || panel.shotTimelineGridImageUrl;
     const planUpdatedAt = panel.shotTimelineUpdatedAt;
     const gridUpdatedAt = panel.shotTimelineGridUpdatedAt;
+    const isGridOutdated = planUpdatedAt && gridUpdatedAt && new Date(gridUpdatedAt) < new Date(planUpdatedAt);
 
-    const isGridOutdated = planUpdatedAt && gridUpdatedAt && new Date(gridUpdatedAt) < new Date(planUpdatedAt); // Grid is older than Plan
-    const isConsistent = planUpdatedAt && gridUpdatedAt && !isGridOutdated;
+    // Empty state check
+    const isEmpty = !activePlan && !activeGridImage;
 
     return (
-        <div className="space-y-2">
+        <div className="rounded-lg border bg-card text-card-foreground shadow-sm overflow-hidden">
+            {/* Header */}
             <div
-                className="flex items-center justify-between rounded-md border border-border/60 bg-muted/30 px-2.5 py-1.5"
+                className="flex items-center justify-between px-3 py-2 bg-muted/30 cursor-pointer select-none border-b border-border/40 hover:bg-muted/50 transition-colors"
+                onClick={() => setIsExpanded(!isExpanded)}
             >
-                <div
-                    className="flex items-center gap-1.5 text-[11px] font-semibold text-foreground/90 cursor-pointer select-none flex-1"
-                    onClick={() => setIsExpanded(!isExpanded)}
-                >
-                    <div className="h-3 w-0.5 rounded-full bg-amber-500" />
-                    {isExpanded ? <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" /> : <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />}
-                    分镜时间轴
-                </div>
-
-                {/* Action Buttons */}
                 <div className="flex items-center gap-2">
-                    {hasSavedShotTimeline && (
-                        <span className="text-[10px] text-muted-foreground bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 px-1.5 py-0.5 rounded-md flex items-center gap-1">
-                            <CheckCircle2 className="h-2.5 w-2.5" />
-                            已保存
+                    {isExpanded ? <ChevronDown className="h-4 w-4 text-muted-foreground" /> : <ChevronRight className="h-4 w-4 text-muted-foreground" />}
+                    <span className="text-sm font-semibold">分镜时间轴</span>
+                    {activePlan && (
+                        <span className="text-[10px] bg-primary/10 text-primary px-1.5 py-0.5 rounded-full font-medium">
+                            {activePlan.phases.length} 阶段
                         </span>
                     )}
-                    {onGenerateShotTimelinePlan && (
-                        <button
-                            onClick={async (e) => {
-                                e.stopPropagation();
-                                try {
-                                    const result = await onGenerateShotTimelinePlan({ saveToPanel: true });
-                                    if (result) {
-                                        setLocalShotTimelinePlan(result.plan);
-                                        setShowShotTimeline(true);
-                                    }
-                                } catch (error) {
-                                    // Error handled by hook
-                                }
-                            }}
-                            disabled={isGeneratingShotTimelinePlan || !panel.imageUrl}
-                            className="h-7 px-2 shrink-0 rounded-md border border-border/50 bg-background flex items-center justify-center gap-1 text-[10px] font-medium text-muted-foreground hover:text-primary hover:border-primary/50 hover:bg-primary/5 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                            title="生成并保存 Shot Timeline（文本与 Phase 列表）"
-                        >
-                            <Sparkles className="h-3 w-3" />
-                            {isGeneratingShotTimelinePlan ? "生成中..." : hasSavedShotTimeline ? "重新生成时间轴" : "生成分镜时间轴"}
-                        </button>
-                    )}
-                    {onGenerateShotTimelineGrid && (
-                        <button
-                            onClick={async (e) => {
-                                e.stopPropagation();
-                                try {
-                                    const result = await onGenerateShotTimelineGrid({ regeneratePlan: true, saveToPanel: true });
-                                    if (result) {
-                                        if (result.plan) {
-                                            setLocalShotTimelinePlan(result.plan);
-                                        }
-                                        if (result.gridImage?.imageData) {
-                                            setLocalShotTimelineGridImage(result.gridImage.imageData);
-                                        } else if (result.gridImageUrl) {
-                                            setLocalShotTimelineGridImage(result.gridImageUrl);
-                                        }
-                                        setShowShotTimeline(true);
-                                    }
-                                } catch (error) {
-                                    // Error handled by hook
-                                }
-                            }}
-                            disabled={isGeneratingShotTimelineGrid || !panel.imageUrl}
-                            className="h-7 px-2 shrink-0 rounded-md border border-border/50 bg-background flex items-center justify-center gap-1 text-[10px] font-medium text-muted-foreground hover:text-primary hover:border-primary/50 hover:bg-primary/5 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                            title="先重新生成时间轴，再生成并保存 Grid 图"
-                        >
-                            <RefreshCw className="h-3 w-3" />
-                            {isGeneratingShotTimelineGrid ? "生成中..." : "生成 / 重新生成 Grid 图"}
-                        </button>
-                    )}
                 </div>
+
+                {/* Header Actions (Only show generate if expanded to avoid clutter, or always show if empty?) */}
+                {/* Actually, let's keep header clean and put main actions inside or only show a mini status if collapsed */}
             </div>
 
             {isExpanded && (
-                <div className="space-y-3 p-2.5 rounded-md border border-border/60 bg-muted/10 animate-in fade-in slide-in-from-top-2 duration-200">
-                    {/* Shot Timeline Preview */}
-                    {(showShotTimeline || hasSavedShotTimeline) && (localShotTimelinePlan || localShotTimelineGridImage || panel.shotTimelineGridImageUrl) && (
-                        <div className="space-y-2 p-3 rounded-md border border-primary/20 bg-primary/5">
-                            <div className="flex items-center justify-between">
-                                <div className="flex items-center gap-2">
-                                    <h4 className="text-sm font-semibold text-foreground">分镜时间轴</h4>
-                                    {hasSavedShotTimeline && (
-                                        <span className="text-[10px] text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-1.5 py-0.5 rounded flex items-center gap-1">
-                                            <CheckCircle2 className="h-2.5 w-2.5" />
-                                            已保存
-                                        </span>
-                                    )}
-                                    {!hasSavedShotTimeline && (localShotTimelinePlan || localShotTimelineGridImage) && (
-                                        <span className="text-[10px] text-amber-600 dark:text-amber-400 bg-amber-500/10 border border-amber-500/20 px-1.5 py-0.5 rounded">
-                                            未保存
-                                        </span>
-                                    )}
-                                </div>
-                                <button
-                                    onClick={() => setShowShotTimeline(false)}
-                                    className="text-xs text-muted-foreground hover:text-foreground"
-                                >
-                                    隐藏
-                                </button>
+                <div className="p-3 space-y-4 bg-background">
+                    {/* Toolbar / Status Area */}
+                    {!isEmpty && (
+                        <div className="flex items-center justify-between text-xs">
+                            <div className="flex items-center gap-2 text-muted-foreground">
+                                {isGridOutdated ? (
+                                    <span className="flex items-center gap-1 text-amber-500" title="Grid 图需要更新">
+                                        <AlertTriangle className="h-3 w-3" /> Grid 已过期
+                                    </span>
+                                ) : activeGridImage ? (
+                                    <span className="flex items-center gap-1 text-emerald-500">
+                                        <CheckCircle2 className="h-3 w-3" /> Grid 已就绪
+                                    </span>
+                                ) : (
+                                    <span>等待生成 Grid...</span>
+                                )}
                             </div>
-                            {/* Phase List - Show before grid image */}
-                            {localShotTimelinePlan && (
-                                <div className="space-y-3">
-                                    <div className="space-y-1 text-xs text-muted-foreground">
-                                        <div className="flex items-center gap-3">
-                                            <p className="font-medium text-foreground">阶段数量: {localShotTimelinePlan.phaseCount}</p>
-                                            {planUpdatedAt && <span className="text-[10px] opacity-70">更新于: {formatDate(planUpdatedAt)}</span>}
-                                        </div>
-                                        {localShotTimelinePlan.reasoning && (
-                                            <p className="italic text-[11px]">{localShotTimelinePlan.reasoning}</p>
-                                        )}
-                                    </div>
 
-                                    {/* Phase List */}
-                                    {localShotTimelinePlan.phases && localShotTimelinePlan.phases.length > 0 && (
-                                        <div className="space-y-2 mt-3">
-                                            <div className="text-xs font-semibold text-foreground/90 flex items-center gap-1.5">
-                                                <div className="h-3 w-0.5 rounded-full bg-primary/50" />
-                                                阶段列表
-                                            </div>
-                                            <div className="space-y-2 max-h-[400px] overflow-y-auto pr-1">
-                                                {localShotTimelinePlan.phases.map((phase, index) => (
-                                                    <PhaseCard key={index} phase={phase} index={index} />
-                                                ))}
-                                            </div>
-                                        </div>
-                                    )}
-                                </div>
-                            )}
-
-                            {/* Grid Image */}
-                            {(localShotTimelineGridImage || panel.shotTimelineGridImageUrl) && (
-                                <div className="mt-2">
-                                    <img
-                                        src={localShotTimelineGridImage || panel.shotTimelineGridImageUrl || undefined}
-                                        alt="Shot Timeline Grid"
-                                        className="w-full rounded-md border border-border/60 cursor-pointer hover:opacity-90 transition-opacity"
-                                        onClick={() => onPreviewImageChange?.(localShotTimelineGridImage || panel.shotTimelineGridImageUrl || null)}
-                                    />
-                                    <div className="flex items-center justify-between mt-1">
-                                        <p className="text-xs text-muted-foreground">点击查看大图</p>
-                                        {gridUpdatedAt && (
-                                            <div className="text-[10px] flex items-center gap-2">
-                                                <span className="text-muted-foreground opacity-70">更新于: {formatDate(gridUpdatedAt)}</span>
-                                                {isGridOutdated && (
-                                                    <span className="text-amber-500 font-medium flex items-center gap-0.5" title="Grid 图生成于 Timeline 计划之前，可能已过期">
-                                                        <AlertTriangle className="h-3 w-3" />
-                                                        已过期
-                                                    </span>
-                                                )}
-                                                {isConsistent && (
-                                                    <span className="text-emerald-500 font-medium flex items-center gap-0.5">
-                                                        <CheckCircle2 className="h-3 w-3" />
-                                                        一致
-                                                    </span>
-                                                )}
-                                            </div>
-                                        )}
-                                    </div>
-                                </div>
-                            )}
-                            {/* Action Buttons */}
-                            <div className="flex items-center gap-2 pt-2 border-t border-border/40">
-                                {onGenerateShotTimelineGrid && (
+                            {/* Primary Generate Button (Plan) */}
+                            <div className="flex gap-2">
+                                {onGenerateShotTimelinePlan && (
                                     <button
-                                        onClick={async (e) => {
+                                        onClick={(e) => {
                                             e.stopPropagation();
-                                            try {
-                                                const result = await onGenerateShotTimelineGrid({ regeneratePlan: false, saveToPanel: false });
-                                                if (result) {
-                                                    if (result.gridImage?.imageData) {
-                                                        setLocalShotTimelineGridImage(result.gridImage.imageData);
-                                                    } else if (result.gridImageUrl) {
-                                                        setLocalShotTimelineGridImage(result.gridImageUrl);
-                                                    }
-                                                    setShowShotTimeline(true);
-                                                }
-                                            } catch (error) {
-                                                // Error handled by hook
-                                            }
+                                            onGenerateShotTimelinePlan({ saveToPanel: true }).then(res => {
+                                                if (res?.plan) setLocalShotTimelinePlan(res.plan);
+                                            });
                                         }}
-                                        disabled={isGeneratingShotTimelineGrid || !panel.imageUrl || !hasPlan}
-                                        className="flex-1 h-7 px-2 rounded-md border border-border/50 bg-background hover:bg-muted flex items-center justify-center gap-1.5 text-[10px] font-medium text-muted-foreground hover:text-foreground transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                                        title="基于现有时间轴生成 Grid 图（不重新生成时间轴）"
+                                        disabled={isGeneratingShotTimelinePlan}
+                                        className="h-6 px-2 rounded border border-border bg-background hover:bg-accent hover:text-accent-foreground text-[10px] flex items-center gap-1 transition-colors"
                                     >
-                                        <RefreshCw className="h-3 w-3" />
-                                        仅生成 Grid 图
+                                        <Sparkles className="h-3 w-3" />
+                                        {activePlan ? "重新生成计划" : "生成计划"}
                                     </button>
                                 )}
                             </div>
                         </div>
                     )}
 
-                    {/* Empty State */}
-                    {!showShotTimeline && !hasSavedShotTimeline && !localShotTimelinePlan && !localShotTimelineGridImage && (
-                        <div className="text-center py-6 text-xs text-muted-foreground">
-                            <p>点击上方"生成"按钮开始生成分镜时间轴</p>
-                            <p className="mt-1 text-[10px] opacity-75">需要先有起始帧图片</p>
+                    {/* Main Content Area: Split View or Stacked */}
+                    {/* We use a stacked approach: Timeline List -> Grid Preview */}
+
+                    {/* 1. Timeline List (Scrollable) */}
+                    {activePlan ? (
+                        <div className="relative border rounded-md bg-muted/5">
+                            <div className="absolute top-0 bottom-0 left-[19px] w-px bg-border z-0" /> {/* Vertical Timeline Line */}
+
+                            <div className="max-h-[320px] overflow-y-auto p-2 space-y-2 relative z-10 scrollbar-thin scrollbar-thumb-border scrollbar-track-transparent">
+                                {activePlan.phases.map((phase, index) => (
+                                    <TimelinePhaseCard
+                                        key={index}
+                                        phase={phase}
+                                        index={index}
+                                        isLast={index === activePlan.phases.length - 1}
+                                    />
+                                ))}
+                            </div>
+                        </div>
+                    ) : (
+                        // Empty State for Plan
+                        <div className="flex flex-col items-center justify-center py-8 px-4 text-center border-2 border-dashed rounded-lg border-muted-foreground/20 bg-muted/5">
+                            <Sparkles className="h-8 w-8 text-muted-foreground/30 mb-2" />
+                            <p className="text-xs text-muted-foreground mb-3">暂无分镜时间轴计划</p>
+                            {onGenerateShotTimelinePlan && (
+                                <button
+                                    onClick={() => onGenerateShotTimelinePlan?.({ saveToPanel: true }).then(res => {
+                                        if (res?.plan) setLocalShotTimelinePlan(res.plan);
+                                    })}
+                                    disabled={isGeneratingShotTimelinePlan}
+                                    className="px-3 py-1.5 bg-primary text-primary-foreground text-xs rounded-md shadow hover:bg-primary/90 transition-colors flex items-center gap-1.5"
+                                >
+                                    {isGeneratingShotTimelinePlan ? <div className="animate-spin rounded-full h-3 w-3 border-b-2 border-current" /> : <Sparkles className="h-3 w-3" />}
+                                    生成分镜计划
+                                </button>
+                            )}
+                        </div>
+                    )}
+
+                    {/* 2. Grid Image Preview (Compact) */}
+                    {activePlan && (
+                        <div className="pt-2 border-t border-border/50">
+                            <div className="flex items-center justify-between mb-2">
+                                <h4 className="text-xs font-medium text-foreground flex items-center gap-1.5">
+                                    <div className="h-1.5 w-1.5 rounded-full bg-indigo-500" />
+                                    Grid 预览
+                                </h4>
+                                {onGenerateShotTimelineGrid && (
+                                    <button
+                                        onClick={() => onGenerateShotTimelineGrid({ regeneratePlan: false, saveToPanel: true }).then(res => {
+                                            if (res?.gridImage?.imageData) setLocalShotTimelineGridImage(res.gridImage.imageData);
+                                            else if (res?.gridImageUrl) setLocalShotTimelineGridImage(res.gridImageUrl);
+                                        })}
+                                        disabled={isGeneratingShotTimelineGrid}
+                                        className="text-[10px] flex items-center gap-1 text-muted-foreground hover:text-primary transition-colors"
+                                    >
+                                        <RefreshCw className={cn("h-3 w-3", isGeneratingShotTimelineGrid && "animate-spin")} />
+                                        {activeGridImage ? "重新生成 Grid" : "生成 Grid"}
+                                    </button>
+                                )}
+                            </div>
+
+                            {activeGridImage ? (
+                                <div className="group relative w-full h-32 rounded-md overflow-hidden border border-border bg-muted/20">
+                                    <img
+                                        src={activeGridImage}
+                                        alt="Timeline Grid"
+                                        className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                                    />
+                                    {/* Overlay Actions */}
+                                    <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors flex items-center justify-center opacity-0 group-hover:opacity-100">
+                                        <button
+                                            onClick={() => onPreviewImageChange?.(activeGridImage)}
+                                            className="bg-background/80 backdrop-blur-sm text-foreground hover:bg-background h-8 px-3 rounded-full text-xs font-medium shadow-sm flex items-center gap-1.5 transform translate-y-2 group-hover:translate-y-0 transition-all"
+                                        >
+                                            <Maximize2 className="h-3.5 w-3.5" />
+                                            查看大图
+                                        </button>
+                                    </div>
+                                    {isGridOutdated && (
+                                        <div className="absolute top-1.5 right-1.5 bg-amber-500/90 text-white text-[10px] px-1.5 py-0.5 rounded flex items-center gap-1 shadow-sm font-medium">
+                                            <AlertTriangle className="h-3 w-3" /> 已过期
+                                        </div>
+                                    )}
+                                </div>
+                            ) : (
+                                <div className="h-24 w-full rounded-md border border-dashed border-muted-foreground/20 bg-muted/5 flex flex-col items-center justify-center text-muted-foreground gap-1.5">
+                                    <div className="p-1.5 rounded-full bg-muted/20">
+                                        <Camera className="h-4 w-4 opacity-50" />
+                                    </div>
+                                    <span className="text-[10px]">暂无 Grid 预览图</span>
+                                </div>
+                            )}
                         </div>
                     )}
                 </div>
@@ -299,119 +229,117 @@ export function ShotTimelineSection({
 }
 
 /**
- * Phase Card Component - Displays individual Phase details
+ * Compact Timeline Phase Card
  */
-function PhaseCard({ phase, index }: { phase: ShotTimelinePhase; index: number }) {
+function TimelinePhaseCard({ phase, index, isLast }: { phase: ShotTimelinePhase; index: number; isLast: boolean }) {
     const [isExpanded, setIsExpanded] = useState(false);
     const duration = phase.endTime - phase.startTime;
 
     return (
-        <div className="rounded-md border border-border/60 bg-background/50 overflow-hidden">
-            {/* Phase Header */}
+        <div className="relative pl-8 group">
+            {/* Timeline Dot */}
             <div
-                className="flex items-center justify-between p-2.5 cursor-pointer hover:bg-muted/30 transition-colors"
-                onClick={() => setIsExpanded(!isExpanded)}
+                className={cn(
+                    "absolute left-[15px] top-3 h-2.5 w-2.5 rounded-full border-2 border-background z-20 transition-colors",
+                    isExpanded ? "bg-primary ring-2 ring-primary/20" : "bg-muted-foreground/40 group-hover:bg-primary/60"
+                )}
+            />
+
+            <div
+                className={cn(
+                    "rounded-md border bg-card transition-all duration-200 overflow-hidden",
+                    isExpanded ? "border-primary/30 shadow-sm" : "border-border/50 hover:border-border"
+                )}
             >
-                <div className="flex items-center gap-2 flex-1 min-w-0">
-                    <div className="flex items-center gap-1.5 shrink-0">
-                        <div className="h-4 w-4 rounded-full bg-primary/10 border border-primary/30 flex items-center justify-center text-[10px] font-semibold text-primary">
-                            {index + 1}
+                {/* Compact Header */}
+                <div
+                    className="flex items-center gap-3 p-2 cursor-pointer hover:bg-muted/30"
+                    onClick={() => setIsExpanded(!isExpanded)}
+                >
+                    {/* Index & Time (Fixed width for alignment) */}
+                    <div className="flex flex-col items-start min-w-[60px] shrink-0 gap-0.5">
+                        <span className="text-[10px] font-bold text-muted-foreground/70">P{index + 1}</span>
+                        <div className="flex items-center gap-0.5 text-[10px] text-muted-foreground font-mono bg-muted/50 px-1 rounded">
+                            <Clock className="h-2.5 w-2.5" />
+                            {phase.startTime.toFixed(1)}s
                         </div>
-                        <div className="h-3 w-0.5 rounded-full bg-primary/40" />
                     </div>
+
+                    {/* Content Preview */}
                     <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap">
-                            <span className="text-xs font-semibold text-foreground truncate">{phase.label}</span>
-                            <span className="text-[10px] text-muted-foreground bg-muted px-1.5 py-0.5 rounded flex items-center gap-1 shrink-0">
-                                <Clock className="h-2.5 w-2.5" />
-                                {phase.startTime.toFixed(1)}s - {phase.endTime.toFixed(1)}s ({duration.toFixed(1)}s)
+                        <div className="flex items-center justify-between mb-0.5">
+                            <span className="text-xs font-medium text-foreground truncate pr-2">{phase.label}</span>
+                            {!isExpanded && (
+                                <span className="text-[10px] text-muted-foreground shrink-0">{duration.toFixed(1)}s</span>
+                            )}
+                        </div>
+                        {!isExpanded && (
+                            <p className="text-[10px] text-muted-foreground truncate opacity-80">
+                                {phase.sceneDescription || phase.description || "无描述"}
+                            </p>
+                        )}
+                    </div>
+
+                    {/* Expand Icon */}
+                    <ChevronDown className={cn("h-3.5 w-3.5 text-muted-foreground/50 transition-transform duration-200", isExpanded && "rotate-180")} />
+                </div>
+
+                {/* Expanded Details */}
+                {isExpanded && (
+                    <div className="px-2 pb-2 text-xs space-y-2.5 border-t border-border/30 bg-muted/5 pt-2">
+                        {/* Time Detail */}
+                        <div className="flex items-center gap-2 text-[10px] text-muted-foreground">
+                            <span className="px-1.5 py-0.5 bg-background rounded border border-border/50">
+                                时长: {duration.toFixed(1)}s
+                            </span>
+                            <span className="px-1.5 py-0.5 bg-background rounded border border-border/50">
+                                {phase.startTime.toFixed(1)}s - {phase.endTime.toFixed(1)}s
                             </span>
                         </div>
-                        {!isExpanded && phase.sceneDescription && (
-                            <p className="text-[10px] text-muted-foreground mt-1 line-clamp-1">{phase.sceneDescription}</p>
-                        )}
+
+                        {/* Description Blocks */}
+                        <div className="grid gap-2">
+                            {phase.sceneDescription && (
+                                <div className="space-y-0.5">
+                                    <span className="text-[10px] font-semibold text-muted-foreground flex items-center gap-1">
+                                        <Maximize2 className="h-3 w-3" /> 画面
+                                    </span>
+                                    <p className="text-foreground/90 leading-snug">{phase.sceneDescription}</p>
+                                </div>
+                            )}
+
+                            {phase.cameraInfo && (
+                                <div className="space-y-0.5">
+                                    <span className="text-[10px] font-semibold text-muted-foreground flex items-center gap-1">
+                                        <Camera className="h-3 w-3" /> 运镜
+                                    </span>
+                                    <p className="text-foreground/90 leading-snug bg-background/50 p-1.5 rounded text-[11px] border border-border/30">
+                                        {phase.cameraInfo}
+                                    </p>
+                                </div>
+                            )}
+
+                            {(phase.dialogue || phase.narration) && (
+                                <div className="space-y-0.5">
+                                    <span className="text-[10px] font-semibold text-muted-foreground flex items-center gap-1">
+                                        <Mic className="h-3 w-3" /> 台词/旁白
+                                    </span>
+                                    {phase.dialogue && (
+                                        <p className="text-foreground/90 italic text-[11px] pl-2 border-l-2 border-primary/30">
+                                            "{phase.dialogue}"
+                                        </p>
+                                    )}
+                                    {phase.narration && (
+                                        <p className="text-muted-foreground italic text-[11px] pl-2 border-l-2 border-muted">
+                                            (旁白) {phase.narration}
+                                        </p>
+                                    )}
+                                </div>
+                            )}
+                        </div>
                     </div>
-                </div>
-                <ChevronDown
-                    className={`h-3.5 w-3.5 text-muted-foreground shrink-0 transition-transform ${isExpanded ? 'rotate-180' : ''}`}
-                />
+                )}
             </div>
-
-            {/* Phase Details (Expanded) */}
-            {isExpanded && (
-                <div className="px-2.5 pb-2.5 space-y-2 border-t border-border/40 pt-2.5">
-                    {/* Scene Description */}
-                    {phase.sceneDescription && (
-                        <div className="space-y-1">
-                            <div className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">画面描述</div>
-                            <p className="text-xs text-foreground leading-relaxed">{phase.sceneDescription}</p>
-                        </div>
-                    )}
-
-                    {/* Action */}
-                    {phase.action && (
-                        <div className="space-y-1">
-                            <div className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">动作</div>
-                            <p className="text-xs text-foreground leading-relaxed">{phase.action}</p>
-                        </div>
-                    )}
-
-                    {/* Camera Info */}
-                    {phase.cameraInfo && (
-                        <div className="space-y-1">
-                            <div className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider flex items-center gap-1">
-                                <Camera className="h-2.5 w-2.5" />
-                                镜头参数
-                            </div>
-                            <p className="text-xs text-foreground">{phase.cameraInfo}</p>
-                        </div>
-                    )}
-
-                    {/* Dialogue */}
-                    {phase.dialogue && (
-                        <div className="space-y-1">
-                            <div className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider flex items-center gap-1">
-                                <Mic className="h-2.5 w-2.5" />
-                                对白
-                            </div>
-                            <p className="text-xs text-foreground italic bg-primary/5 border border-primary/10 rounded px-2 py-1.5">
-                                {phase.dialogue}
-                            </p>
-                        </div>
-                    )}
-
-                    {/* Narration */}
-                    {phase.narration && (
-                        <div className="space-y-1">
-                            <div className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider flex items-center gap-1">
-                                <FileText className="h-2.5 w-2.5" />
-                                旁白
-                            </div>
-                            <p className="text-xs text-foreground italic bg-muted/50 border border-border/40 rounded px-2 py-1.5">
-                                {phase.narration}
-                            </p>
-                        </div>
-                    )}
-
-                    {/* Description (if different from sceneDescription/action) */}
-                    {phase.description &&
-                        phase.description !== phase.sceneDescription &&
-                        phase.description !== phase.action && (
-                            <div className="space-y-1">
-                                <div className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">综合描述</div>
-                                <p className="text-xs text-foreground leading-relaxed">{phase.description}</p>
-                            </div>
-                        )}
-
-                    {/* Purpose */}
-                    {phase.purpose && (
-                        <div className="space-y-1 pt-1 border-t border-border/30">
-                            <div className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">目的</div>
-                            <p className="text-xs text-muted-foreground">{phase.purpose}</p>
-                        </div>
-                    )}
-                </div>
-            )}
         </div>
     );
 }
