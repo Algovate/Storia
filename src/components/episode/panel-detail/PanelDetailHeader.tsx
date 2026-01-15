@@ -79,16 +79,6 @@ export function PanelDetailHeader({
                     <div className="flex items-center gap-1.5 min-w-0">
                         <span className="text-[10px] text-muted-foreground">分镜</span>
                         <span className="text-[13px] font-semibold leading-none">#{panel.order + 1}</span>
-                        <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground ml-1.5">
-                            <span className={cn("h-1.5 w-1.5 rounded-full", hasImage ? "bg-emerald-500" : "bg-muted-foreground/50")} />
-                            图像
-                            <span className={cn("h-1.5 w-1.5 rounded-full", hasAudio ? "bg-emerald-500" : "bg-muted-foreground/50")} />
-                            配音
-                            <span className={cn("h-1.5 w-1.5 rounded-full", (soundDesignSpec.bgm?.trackId || soundDesignSpec.soundEffects?.some(s => s.trackId)) ? "bg-emerald-500" : "bg-muted-foreground/50")} />
-                            音效
-                            <span className={cn("h-1.5 w-1.5 rounded-full", hasVideo ? "bg-emerald-500" : "bg-muted-foreground/50")} />
-                            视频
-                        </div>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
                         {onCollapse && (
@@ -120,7 +110,8 @@ export function PanelDetailHeader({
                         )}
                     </div>
                 </div>
-            )}
+            )
+            }
         </>
     );
 }

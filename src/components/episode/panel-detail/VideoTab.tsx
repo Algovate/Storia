@@ -1,11 +1,10 @@
-import { Separator } from "@/components/ui";
 import type { Panel, Character } from "@/types/episode";
-import type { PanelKeyframe } from "@/types/keyframes";
-import { getMaxDuration, supportsAudio, supportsCharacterReference } from "@/lib/video/modelCapabilities";
+import { supportsAudio, supportsCharacterReference } from "@/lib/video/modelCapabilities";
 
 // Sub-components
 
-import { KeyframeSection } from "./KeyframeSection";
+import { StartFrameSection } from "./StartFrameSection";
+import { ShotTimelineSection } from "./ShotTimelineSection";
 import { CharacterPicker } from "./CharacterPicker";
 import { ModelAudioToggle } from "./ModelAudioToggle";
 import { CAMERA_MOTIONS } from "./CameraMotionPicker";
@@ -33,13 +32,12 @@ interface VideoTabProps {
     onSmartVideoAdjust?: (scope?: "all" | "video" | "audio") => Promise<void>;
     isAnalyzingVideo?: boolean;
     onStartFrameChange?: (url: string | null) => void;
-    onKeyframesChange?: (frames: PanelKeyframe[]) => void;
-    onGenerateKeyframe?: (options: { timeRatio: number; timeSec?: number; keyframeId?: string }) => void;
-    isGeneratingKeyframe?: boolean;
     onPreviewImageChange?: (url: string | null) => void;
     // Shot Timeline props
-    onGenerateShotTimeline?: (generateGrid?: boolean, saveToPanel?: boolean) => Promise<{ plan: any; formattedTimeline: string; gridImage?: { imageData: string; mimeType: string; prompt: string } | null; gridImageUrl?: string | null; saved?: boolean }>;
-    isGeneratingShotTimeline?: boolean;
+    onGenerateShotTimelinePlan?: (options?: { saveToPanel?: boolean }) => Promise<{ plan: any; formattedTimeline: string | null; gridImage?: { imageData: string; mimeType: string; prompt: string } | null; gridImageUrl?: string | null; saved?: boolean; savedPlan?: boolean; savedGrid?: boolean }>;
+    onGenerateShotTimelineGrid?: (options?: { saveToPanel?: boolean }) => Promise<{ plan: any; formattedTimeline: string | null; gridImage?: { imageData: string; mimeType: string; prompt: string } | null; gridImageUrl?: string | null; saved?: boolean; savedPlan?: boolean; savedGrid?: boolean }>;
+    isGeneratingShotTimelinePlan?: boolean;
+    isGeneratingShotTimelineGrid?: boolean;
     shotTimelinePlan?: any;
     shotTimelineGridImage?: string | null;
 }
@@ -50,31 +48,32 @@ export function VideoTab({
     videoModel,
     characters = [],
     onVideoConfigChange,
+    isAnalyzingVideo,
     onStartFrameChange,
-    onKeyframesChange,
-    onGenerateKeyframe,
-    isGeneratingKeyframe,
     onPreviewImageChange,
-    onGenerateShotTimeline,
-    isGeneratingShotTimeline,
+    onGenerateShotTimelinePlan,
+    onGenerateShotTimelineGrid,
+    isGeneratingShotTimelinePlan,
+    isGeneratingShotTimelineGrid,
     shotTimelinePlan,
     shotTimelineGridImage,
 }: VideoTabProps) {
-    const modelMaxDuration = getMaxDuration(videoModel);
-    const showThreshold = modelMaxDuration !== Infinity ? modelMaxDuration : undefined;
 
     return (
         <div className="space-y-4 pt-1 px-1">
-            <KeyframeSection
+            <StartFrameSection
                 panel={panel}
-                videoModel={videoModel}
                 onStartFrameChange={onStartFrameChange}
-                onKeyframesChange={onKeyframesChange}
-                onGenerateKeyframe={onGenerateKeyframe}
-                isGeneratingKeyframe={isGeneratingKeyframe}
                 onPreviewImageChange={onPreviewImageChange}
-                onGenerateShotTimeline={onGenerateShotTimeline}
-                isGeneratingShotTimeline={isGeneratingShotTimeline}
+            />
+
+            <ShotTimelineSection
+                panel={panel}
+                onPreviewImageChange={onPreviewImageChange}
+                onGenerateShotTimelinePlan={onGenerateShotTimelinePlan}
+                onGenerateShotTimelineGrid={onGenerateShotTimelineGrid}
+                isGeneratingShotTimelinePlan={isGeneratingShotTimelinePlan}
+                isGeneratingShotTimelineGrid={isGeneratingShotTimelineGrid}
                 shotTimelinePlan={shotTimelinePlan}
                 shotTimelineGridImage={shotTimelineGridImage}
             />

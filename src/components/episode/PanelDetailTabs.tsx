@@ -13,7 +13,6 @@ import { VideoTab } from "./panel-detail/VideoTab";
 import { SoundTab } from "./panel-detail/SoundTab";
 import { ImageTab } from "./panel-detail/ImageTab";
 import { PanelDetailHeader } from "./panel-detail/PanelDetailHeader";
-import { PanelTimelineSection } from "./panel-detail/PanelTimelineSection";
 
 import { usePanelDetailLogic } from "@/hooks/usePanelDetailLogic";
 
@@ -45,15 +44,15 @@ interface PanelDetailTabsProps {
     // Smart video adjust
     onSmartVideoAdjust?: (scope?: "all" | "video" | "audio") => Promise<void>;
     onStartFrameChange?: (url: string | null) => void;
-    onKeyframesChange?: (frames: PanelKeyframe[]) => void;
-    onGenerateKeyframe?: (options: { timeRatio: number; timeSec?: number; keyframeId?: string }) => void;
     isAnalyzingVideo?: boolean;
-    isGeneratingKeyframe?: boolean;
+    onKeyframesChange?: (frames: PanelKeyframe[]) => void;
     onPreviewImageChange?: (url: string | null) => void;
     onCollapse?: () => void;
     // Shot Timeline props
-    onGenerateShotTimeline?: (generateGrid?: boolean, saveToPanel?: boolean) => Promise<{ plan: any; formattedTimeline: string; gridImage?: { imageData: string; mimeType: string; prompt: string } | null; gridImageUrl?: string | null; saved?: boolean }>;
-    isGeneratingShotTimeline?: boolean;
+    onGenerateShotTimelinePlan?: (options?: { saveToPanel?: boolean }) => Promise<{ plan: any; formattedTimeline: string | null; gridImage?: { imageData: string; mimeType: string; prompt: string } | null; gridImageUrl?: string | null; saved?: boolean; savedPlan?: boolean; savedGrid?: boolean }>;
+    onGenerateShotTimelineGrid?: (options?: { saveToPanel?: boolean }) => Promise<{ plan: any; formattedTimeline: string | null; gridImage?: { imageData: string; mimeType: string; prompt: string } | null; gridImageUrl?: string | null; saved?: boolean; savedPlan?: boolean; savedGrid?: boolean }>;
+    isGeneratingShotTimelinePlan?: boolean;
+    isGeneratingShotTimelineGrid?: boolean;
     shotTimelinePlan?: any;
     shotTimelineGridImage?: string | null;
     currentTotalDuration?: number;
@@ -84,10 +83,8 @@ export function PanelDetailTabs({
     onVideoConfigChange,
     onSmartVideoAdjust,
     onStartFrameChange,
-    onKeyframesChange,
-    onGenerateKeyframe,
     isAnalyzingVideo = false,
-    isGeneratingKeyframe = false,
+    onKeyframesChange,
     onPreviewImageChange,
     onCollapse,
     currentTotalDuration,
@@ -95,14 +92,15 @@ export function PanelDetailTabs({
     targetDuration,
     isPlaying,
     onPlayChange,
-    singleClipMode,
-    onGenerateShotTimeline,
-    isGeneratingShotTimeline,
+    onGenerateShotTimelinePlan,
+    onGenerateShotTimelineGrid,
+    isGeneratingShotTimelinePlan,
+    isGeneratingShotTimelineGrid,
     shotTimelinePlan,
     shotTimelineGridImage,
+    singleClipMode,
 }: PanelDetailTabsProps) {
     const [activeTab, setActiveTab] = useState<TabType>("image");
-    const [isTimelineExpanded, setIsTimelineExpanded] = useState(false);
     const [showSavedHint, setShowSavedHint] = useState(false);
     const wasSavingRef = useRef(false);
 
@@ -133,9 +131,18 @@ export function PanelDetailTabs({
         onPanelChange
     });
 
+    const hasSfx = (() => {
+        try {
+            if (!soundDesignSpec) return false;
+            return (soundDesignSpec.bgm?.trackId && soundDesignSpec.bgm.action === 'start') || soundDesignSpec.soundEffects?.some((s: any) => s.trackId);
+        } catch {
+            return false;
+        }
+    })();
+
     const tabs: { id: TabType; label: string; icon: React.ElementType; isReady?: boolean }[] = [
         { id: "image", label: "画面", icon: Image, isReady: hasImage },
-        { id: "sound", label: "声音", icon: Volume2, isReady: hasAudio },
+        { id: "sound", label: "声音", icon: Volume2, isReady: hasAudio || hasSfx },
         { id: "video", label: "视频", icon: Video, isReady: hasVideo },
         { id: "info", label: "信息", icon: Info },
     ];
@@ -151,26 +158,6 @@ export function PanelDetailTabs({
                     currentTotalDuration={currentTotalDuration}
                     recommendedTotalDuration={recommendedTotalDuration}
                     targetDuration={targetDuration}
-                />
-
-                {/* Collapsible Timeline & Duration Section */}
-                <PanelTimelineSection
-                    panel={panel}
-                    soundDesignSpec={soundDesignSpec}
-                    keyframes={keyframes}
-                    videoConfig={videoConfig}
-                    videoModel={videoModel}
-                    isExpanded={isTimelineExpanded}
-                    onToggle={() => setIsTimelineExpanded(!isTimelineExpanded)}
-                    onVideoConfigChange={onVideoConfigChange}
-                    isPlaying={isPlaying}
-                    onPlayChange={onPlayChange}
-                    onUpdateSoundDesign={handleSoundDesignChange}
-                    onKeyframesChange={onKeyframesChange}
-                    onAIPlan={handleAIPlan}
-                    isAIPlanLoading={isAIPlanLoading}
-                    onPreviewImageChange={onPreviewImageChange}
-                    singleClipMode={singleClipMode}
                 />
 
                 {(isSaving || hasUnsavedChanges || showSavedHint) && (
@@ -244,15 +231,14 @@ export function PanelDetailTabs({
                             videoModel={videoModel}
                             onVideoConfigChange={onVideoConfigChange}
                             onSmartVideoAdjust={onSmartVideoAdjust}
-                            onStartFrameChange={onStartFrameChange}
-                            onKeyframesChange={onKeyframesChange}
-                            onGenerateKeyframe={onGenerateKeyframe}
                             isAnalyzingVideo={isAnalyzingVideo}
-                            isGeneratingKeyframe={isGeneratingKeyframe}
+                            onStartFrameChange={onStartFrameChange}
                             onPreviewImageChange={onPreviewImageChange}
                             characters={characters || []}
-                            onGenerateShotTimeline={onGenerateShotTimeline}
-                            isGeneratingShotTimeline={isGeneratingShotTimeline}
+                            onGenerateShotTimelinePlan={onGenerateShotTimelinePlan}
+                            onGenerateShotTimelineGrid={onGenerateShotTimelineGrid}
+                            isGeneratingShotTimelinePlan={isGeneratingShotTimelinePlan}
+                            isGeneratingShotTimelineGrid={isGeneratingShotTimelineGrid}
                             shotTimelinePlan={shotTimelinePlan}
                             shotTimelineGridImage={shotTimelineGridImage}
                         />
@@ -266,6 +252,15 @@ export function PanelDetailTabs({
                             hasImage={hasImage}
                             videoDuration={videoConfig?.duration || 5}
                             onPanelChange={onPanelChange}
+                            soundDesignSpec={soundDesignSpec}
+                            keyframes={keyframes}
+                            targetDuration={videoConfig?.duration}
+                            isPlaying={isPlaying}
+                            onPlayChange={onPlayChange}
+                            onKeyframesChange={onKeyframesChange}
+                            onAIPlan={handleAIPlan}
+                            isAIPlanLoading={isAIPlanLoading}
+                            onPreviewImageChange={onPreviewImageChange}
                         />
                     </div>
                 )}

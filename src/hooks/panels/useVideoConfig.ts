@@ -46,6 +46,388 @@ interface UseVideoConfigProps {
     setTaskLastUpdate: React.Dispatch<React.SetStateAction<number>>;
 }
 
+/**
+ * Internal hook: manage Shot Timeline generation state and handlers
+ * - Encapsulates plan / grid generation, saved-data syncing, and panel updates
+ */
+function useShotTimelineControls({
+    episodeId,
+    selectedPanel,
+    setPanels,
+    toastRef,
+}: {
+    episodeId: string;
+    selectedPanel: Panel | undefined;
+    setPanels: React.Dispatch<React.SetStateAction<Panel[]>>;
+    toastRef: React.MutableRefObject<{
+        success: (msg: string) => void;
+        error: (msg: string) => void;
+        info: (msg: string) => void;
+        warning: (msg: string) => void;
+    }>;
+}) {
+    const [isGeneratingShotTimelinePlan, setIsGeneratingShotTimelinePlan] = useState(false);
+    const [isGeneratingShotTimelineGrid, setIsGeneratingShotTimelineGrid] = useState(false);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const [shotTimelinePlan, setShotTimelinePlan] = useState<any>(null);
+    const [shotTimelineGridImage, setShotTimelineGridImage] = useState<string | null>(null);
+
+    // Load saved shot timeline data when panel changes
+    useEffect(() => {
+        if (selectedPanel) {
+            if (selectedPanel.shotTimelineGridImageUrl) {
+                if (selectedPanel.shotTimelineGridImageUrl !== shotTimelineGridImage) {
+                    setShotTimelineGridImage(selectedPanel.shotTimelineGridImageUrl);
+                }
+            } else if (!selectedPanel.shotTimeline) {
+                // If panel has no saved data, keep in-memory data until user切换分镜
+            }
+        }
+    }, [selectedPanel, shotTimelineGridImage]);
+
+    const handleGenerateShotTimelinePlan = useCallback(
+        async (
+            options: { saveToPanel?: boolean } = {}
+        ): Promise<{
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            plan: any;
+            formattedTimeline: string | null;
+            gridImage?: { imageData: string; mimeType: string; prompt: string } | null;
+            gridImageUrl?: string | null;
+            saved?: boolean;
+            savedPlan?: boolean;
+            savedGrid?: boolean;
+        }> => {
+            if (!selectedPanel) {
+                toastRef.current.warning("请先选择一个分镜");
+                throw new Error("请先选择一个分镜");
+            }
+
+            const { saveToPanel = false } = options;
+
+            setIsGeneratingShotTimelinePlan(true);
+            try {
+                toastRef.current.info("正在生成 Shot Timeline...");
+
+                const res = await fetch(
+                    `/api/episodes/${episodeId}/panels/${selectedPanel.id}/shot-timeline`,
+                    {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                            generatePlan: true,
+                            generateGrid: false,
+                            savePlan: saveToPanel,
+                            saveGrid: false,
+                        }),
+                    }
+                );
+
+                if (!res.ok) {
+                    const errorData = await res.json().catch(() => ({}));
+                    throw new Error(errorData.error || "生成失败");
+                }
+
+                const data = await res.json();
+                const { plan, formattedTimeline, gridImage, gridImageUrl, saved, savedPlan, savedGrid } = data;
+
+                setShotTimelinePlan(plan);
+
+                if (savedPlan || saved) {
+                    toastRef.current.success(`Shot Timeline 生成并保存成功（${plan.phaseCount} 个 Phase）`);
+                    // Refresh panel data
+                    const panelRes = await fetch(
+                        `/api/episodes/${episodeId}/panels/${selectedPanel.id}`
+                    );
+                    if (panelRes.ok) {
+                        const updatedPanel = await panelRes.json();
+                        setPanels((prev) =>
+                            prev.map((p) => (p.id === selectedPanel.id ? updatedPanel : p))
+                        );
+                    }
+                } else {
+                    toastRef.current.success(`Shot Timeline 生成成功（${plan.phaseCount} 个 Phase）`);
+                }
+
+                return { plan, formattedTimeline, gridImage, gridImageUrl, saved, savedPlan, savedGrid };
+            } catch (error) {
+                const errorMessage = error instanceof Error ? error.message : "生成失败";
+                toastRef.current.error(`生成失败: ${errorMessage}`);
+                throw error;
+            } finally {
+                setIsGeneratingShotTimelinePlan(false);
+            }
+        },
+        [episodeId, selectedPanel, setPanels, toastRef]
+    );
+
+    const handleGenerateShotTimelineGrid = useCallback(
+        async (
+            options: { saveToPanel?: boolean } = {}
+        ): Promise<{
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            plan: any;
+            formattedTimeline: string | null;
+            gridImage?: { imageData: string; mimeType: string; prompt: string } | null;
+            gridImageUrl?: string | null;
+            saved?: boolean;
+            savedPlan?: boolean;
+            savedGrid?: boolean;
+        }> => {
+            if (!selectedPanel) {
+                toastRef.current.warning("请先选择一个分镜");
+                throw new Error("请先选择一个分镜");
+            }
+
+            const hasPlanInMemory = !!shotTimelinePlan;
+            const hasSavedPlan = !!selectedPanel.shotTimelinePlanJson;
+
+            if (!hasPlanInMemory && !hasSavedPlan) {
+                toastRef.current.warning("请先生成 Shot Timeline，再生成 Grid 图");
+                throw new Error("NO_SHOT_TIMELINE_PLAN");
+            }
+
+            const { saveToPanel = false } = options;
+
+            setIsGeneratingShotTimelineGrid(true);
+            try {
+                toastRef.current.info("正在生成 Shot Timeline Grid 图...");
+
+                const res = await fetch(
+                    `/api/episodes/${episodeId}/panels/${selectedPanel.id}/shot-timeline`,
+                    {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                            generatePlan: false,
+                            generateGrid: true,
+                            savePlan: false,
+                            saveGrid: saveToPanel,
+                        }),
+                    }
+                );
+
+                if (!res.ok) {
+                    const errorData = await res.json().catch(() => ({}));
+                    throw new Error(errorData.error || "生成失败");
+                }
+
+                const data = await res.json();
+                const { plan, formattedTimeline, gridImage, gridImageUrl, saved, savedGrid } = data;
+
+                if (plan) {
+                    setShotTimelinePlan(plan);
+                }
+
+                if (gridImage) {
+                    setShotTimelineGridImage(gridImage.imageData);
+                } else if (gridImageUrl) {
+                    setShotTimelineGridImage(gridImageUrl);
+                }
+
+                if (savedGrid || saved) {
+                    toastRef.current.success("Grid 图生成并保存成功");
+                    const panelRes = await fetch(
+                        `/api/episodes/${episodeId}/panels/${selectedPanel.id}`
+                    );
+                    if (panelRes.ok) {
+                        const updatedPanel = await panelRes.json();
+                        setPanels((prev) =>
+                            prev.map((p) => (p.id === selectedPanel.id ? updatedPanel : p))
+                        );
+                    }
+                } else {
+                    toastRef.current.success("Grid 图生成成功");
+                }
+
+                return { plan, formattedTimeline, gridImage, gridImageUrl, saved, savedGrid };
+            } catch (error) {
+                const errorMessage = error instanceof Error ? error.message : "生成失败";
+                toastRef.current.error(`生成失败: ${errorMessage}`);
+                throw error;
+            } finally {
+                setIsGeneratingShotTimelineGrid(false);
+            }
+        },
+        [episodeId, selectedPanel, setPanels, shotTimelinePlan, toastRef]
+    );
+
+    return {
+        isGeneratingShotTimelinePlan,
+        isGeneratingShotTimelineGrid,
+        shotTimelinePlan,
+        shotTimelineGridImage,
+        handleGenerateShotTimelinePlan,
+        handleGenerateShotTimelineGrid,
+        setShotTimelinePlan,
+        setShotTimelineGridImage,
+    };
+}
+
+/**
+ * Internal hook: manage keyframe & start-frame related operations
+ */
+function useKeyframeControls({
+    episodeId,
+    selectedPanel,
+    setPanels,
+    toastRef,
+    setTaskLastUpdate,
+}: {
+    episodeId: string;
+    selectedPanel: Panel | undefined;
+    setPanels: React.Dispatch<React.SetStateAction<Panel[]>>;
+    toastRef: React.MutableRefObject<{
+        success: (msg: string) => void;
+        error: (msg: string) => void;
+        info: (msg: string) => void;
+        warning: (msg: string) => void;
+    }>;
+    setTaskLastUpdate: React.Dispatch<React.SetStateAction<number>>;
+}) {
+    const [isGeneratingKeyframe, setIsGeneratingKeyframe] = useState(false);
+
+    const handleKeyframesChange = useCallback(async (frames: PanelKeyframe[]) => {
+        if (!selectedPanel) return;
+        const duration = selectedPanel.targetVideoDuration ?? selectedPanel.videoDuration ?? 5;
+        const normalized = normalizePanelKeyframes(frames, duration);
+        const serialized = serializePanelKeyframes(normalized);
+
+        setPanels(prev => prev.map(p =>
+            p.id === selectedPanel.id
+                ? { ...p, keyframes: serialized }
+                : p
+        ));
+
+        try {
+            const res = await fetch(`/api/episodes/${episodeId}/panels/${selectedPanel.id}`, {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ keyframes: serialized }),
+            });
+            if (!res.ok) {
+                const errorData = await res.json().catch(() => ({}));
+                throw new Error(errorData.error || "更新失败");
+            }
+        } catch (error) {
+            const errorMessage = error instanceof Error ? error.message : "更新失败";
+            toastRef.current.error(`更新失败: ${errorMessage}`);
+        }
+    }, [episodeId, selectedPanel, setPanels, toastRef]);
+
+    const upsertGeneratedKeyframe = useCallback((imageUrl: string, options: { timeRatio: number; timeSec?: number; keyframeId?: string; action?: string }) => {
+        if (!selectedPanel) return;
+        const duration = selectedPanel.targetVideoDuration ?? selectedPanel.videoDuration ?? 5;
+        const ratio = typeof options.timeRatio === "number" ? options.timeRatio : 1;
+        const existing = parsePanelKeyframes(selectedPanel.keyframes);
+        const nextFrames = [...existing];
+        const id = options.keyframeId || createKeyframeId();
+        const existingIndex = options.keyframeId
+            ? nextFrames.findIndex(frame => frame.id === options.keyframeId)
+            : nextFrames.findIndex(frame => Math.abs(frame.timeRatio - ratio) < 0.001);
+        const nextFrame: PanelKeyframe = {
+            id,
+            timeRatio: ratio,
+            timeSec: options.timeSec ?? Number((ratio * duration).toFixed(2)),
+            imageUrl,
+            action: options.action,
+        };
+        if (existingIndex >= 0) {
+            nextFrames[existingIndex] = { ...nextFrames[existingIndex], ...nextFrame };
+        } else {
+            nextFrames.push(nextFrame);
+        }
+        const normalized = normalizePanelKeyframes(nextFrames, duration);
+        const serialized = serializePanelKeyframes(normalized);
+        setPanels(prev => prev.map(p =>
+            p.id === selectedPanel.id
+                ? { ...p, keyframes: serialized }
+                : p
+        ));
+    }, [selectedPanel, setPanels]);
+
+    const handleGenerateKeyframe = useCallback(async (options: { timeRatio?: number; timeSec?: number; keyframeId?: string; action?: string } = {}) => {
+        if (!selectedPanel?.imageUrl) {
+            toastRef.current.error("请先生成分镜图片");
+            return;
+        }
+
+        const duration = selectedPanel.targetVideoDuration ?? selectedPanel.videoDuration ?? 5;
+        const rawRatio = typeof options.timeRatio === "number"
+            ? options.timeRatio
+            : (typeof options.timeSec === "number" ? options.timeSec / duration : 1);
+        const timeRatio = Math.min(1, Math.max(0, rawRatio));
+        const timeSec = typeof options.timeSec === "number" ? options.timeSec : undefined;
+
+        setIsGeneratingKeyframe(true);
+        try {
+            const res = await fetch(`/api/episodes/${episodeId}/panels/${selectedPanel.id}/end-frame`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    timeRatio,
+                    timeSec,
+                    paramSource: "end-frame-route",
+                    action: options.action,
+                    keyframeId: options.keyframeId,
+                }),
+            });
+
+            if (!res.ok) {
+                const errorData = await res.json().catch(() => ({}));
+                throw new Error(errorData.error || "生成失败");
+            }
+
+            const data = await res.json();
+
+            if (data.taskId) {
+                toastRef.current.info("关键帧生成任务已提交");
+                setTaskLastUpdate(Date.now());
+            } else if (data.imageUrl) {
+                upsertGeneratedKeyframe(data.imageUrl, { timeRatio, timeSec, keyframeId: options.keyframeId, action: options.action });
+                toastRef.current.success("关键帧生成成功");
+            }
+        } catch (error) {
+            const errorMessage = error instanceof Error ? error.message : "生成失败";
+            toastRef.current.error(`生成失败: ${errorMessage}`);
+        } finally {
+            setIsGeneratingKeyframe(false);
+        }
+    }, [episodeId, selectedPanel, setTaskLastUpdate, toastRef, upsertGeneratedKeyframe]);
+
+    const handleStartFrameChange = useCallback(async (url: string | null) => {
+        if (!selectedPanel) return;
+
+        setPanels(prev => prev.map(p =>
+            p.id === selectedPanel.id
+                ? { ...p, imageUrl: url }
+                : p
+        ));
+
+        try {
+            const res = await fetch(`/api/episodes/${episodeId}/panels/${selectedPanel.id}`, {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ imageUrl: url }),
+            });
+            if (!res.ok) {
+                const errorData = await res.json().catch(() => ({}));
+                throw new Error(errorData.error || "更新失败");
+            }
+        } catch (error) {
+            const errorMessage = error instanceof Error ? error.message : "更新失败";
+            toastRef.current.error(`更新失败: ${errorMessage}`);
+        }
+    }, [episodeId, selectedPanel, setPanels, toastRef]);
+
+    return {
+        isGeneratingKeyframe,
+        handleKeyframesChange,
+        handleGenerateKeyframe,
+        handleStartFrameChange,
+    };
+}
+
 export function useVideoConfig({
     episodeId,
     episode,
@@ -72,10 +454,6 @@ export function useVideoConfig({
     useEffect(() => {
         toastRef.current = toast;
     }, [toast]);
-
-
-
-
     // Initialize video configs from panels
     const initializeConfigs = useCallback((fetchedPanels: Panel[], episodeConfig?: EpisodeVideoGenerationConfig | null) => {
         const configs = new Map<string, VideoConfig>();
@@ -511,222 +889,33 @@ export function useVideoConfig({
         }
     }, [videoConfigsResult, episodeId, setEpisode, setPanels, setOriginalPanels, initializeConfigs]);
 
-    // Keyframe generation
-    const [isGeneratingKeyframe, setIsGeneratingKeyframe] = useState(false);
-    
-    // Shot Timeline generation
-    const [isGeneratingShotTimeline, setIsGeneratingShotTimeline] = useState(false);
-    const [shotTimelinePlan, setShotTimelinePlan] = useState<any>(null);
-    const [shotTimelineGridImage, setShotTimelineGridImage] = useState<string | null>(null);
+    // Shot Timeline & Keyframe controls (extracted to internal hooks)
+    const {
+        isGeneratingShotTimelinePlan,
+        isGeneratingShotTimelineGrid,
+        shotTimelinePlan,
+        shotTimelineGridImage,
+        handleGenerateShotTimelinePlan,
+        handleGenerateShotTimelineGrid,
+    } = useShotTimelineControls({
+        episodeId,
+        selectedPanel,
+        setPanels,
+        toastRef,
+    });
 
-    // Load saved shot timeline data when panel changes
-    useEffect(() => {
-        if (selectedPanel) {
-            // Always sync with panel's saved data if it exists
-            if (selectedPanel.shotTimelineGridImageUrl) {
-                if (selectedPanel.shotTimelineGridImageUrl !== shotTimelineGridImage) {
-                    setShotTimelineGridImage(selectedPanel.shotTimelineGridImageUrl);
-                }
-            } else if (!selectedPanel.shotTimeline) {
-                // Clear if panel doesn't have saved data and we're switching to a different panel
-                // Only clear if we don't have a generated plan in memory
-                // Keep generated data until user switches panels
-            }
-        }
-    }, [selectedPanel, shotTimelineGridImage]);
-
-    const handleKeyframesChange = useCallback(async (frames: PanelKeyframe[]) => {
-        if (!selectedPanel) return;
-        const duration = selectedPanel.targetVideoDuration ?? selectedPanel.videoDuration ?? 5;
-        const normalized = normalizePanelKeyframes(frames, duration);
-        const serialized = serializePanelKeyframes(normalized);
-        const endFrameUrl = normalized.find(frame => frame.timeRatio >= 0.999)?.imageUrl || null;
-
-        setPanels(prev => prev.map(p =>
-            p.id === selectedPanel.id
-                ? { ...p, keyframes: serialized }
-                : p
-        ));
-
-        try {
-            const res = await fetch(`/api/episodes/${episodeId}/panels/${selectedPanel.id}`, {
-                method: "PATCH",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ keyframes: serialized }),
-            });
-            if (!res.ok) {
-                const errorData = await res.json().catch(() => ({}));
-                throw new Error(errorData.error || "更新失败");
-            }
-        } catch (error) {
-            const errorMessage = error instanceof Error ? error.message : "更新失败";
-            toastRef.current.error(`更新失败: ${errorMessage}`);
-        }
-    }, [selectedPanel, episodeId, setPanels]);
-
-    const upsertGeneratedKeyframe = useCallback((imageUrl: string, options: { timeRatio: number; timeSec?: number; keyframeId?: string; action?: string }) => {
-        if (!selectedPanel) return;
-        const duration = selectedPanel.targetVideoDuration ?? selectedPanel.videoDuration ?? 5;
-        const ratio = typeof options.timeRatio === "number" ? options.timeRatio : 1;
-        const existing = parsePanelKeyframes(selectedPanel.keyframes);
-        const nextFrames = [...existing];
-        const id = options.keyframeId || createKeyframeId();
-        const existingIndex = options.keyframeId
-            ? nextFrames.findIndex(frame => frame.id === options.keyframeId)
-            : nextFrames.findIndex(frame => Math.abs(frame.timeRatio - ratio) < 0.001);
-        const nextFrame: PanelKeyframe = {
-            id,
-            timeRatio: ratio,
-            timeSec: options.timeSec ?? Number((ratio * duration).toFixed(2)),
-            imageUrl,
-            action: options.action,
-        };
-        if (existingIndex >= 0) {
-            nextFrames[existingIndex] = { ...nextFrames[existingIndex], ...nextFrame };
-        } else {
-            nextFrames.push(nextFrame);
-        }
-        const normalized = normalizePanelKeyframes(nextFrames, duration);
-        const serialized = serializePanelKeyframes(normalized);
-        const endFrameUrl = normalized.find(frame => frame.timeRatio >= 0.999)?.imageUrl || null;
-        setPanels(prev => prev.map(p =>
-            p.id === selectedPanel.id
-                ? { ...p, keyframes: serialized }
-                : p
-        ));
-    }, [selectedPanel, setPanels]);
-
-    const handleGenerateKeyframe = useCallback(async (options: { timeRatio?: number; timeSec?: number; keyframeId?: string; action?: string } = {}) => {
-        if (!selectedPanel?.imageUrl) {
-            toastRef.current.error("请先生成分镜图片");
-            return;
-        }
-
-        const duration = selectedPanel.targetVideoDuration ?? selectedPanel.videoDuration ?? 5;
-        const rawRatio = typeof options.timeRatio === "number"
-            ? options.timeRatio
-            : (typeof options.timeSec === "number" ? options.timeSec / duration : 1);
-        const timeRatio = Math.min(1, Math.max(0, rawRatio));
-        const timeSec = typeof options.timeSec === "number" ? options.timeSec : undefined;
-
-        setIsGeneratingKeyframe(true);
-        try {
-            const res = await fetch(`/api/episodes/${episodeId}/panels/${selectedPanel.id}/end-frame`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    timeRatio,
-                    timeSec,
-                    paramSource: "end-frame-route",
-                    // Pass action to API
-                    action: options.action,
-                    keyframeId: options.keyframeId,
-                }),
-            });
-
-            if (!res.ok) {
-                const errorData = await res.json().catch(() => ({}));
-                throw new Error(errorData.error || "生成失败");
-            }
-
-            const data = await res.json();
-
-            if (data.taskId) {
-                toastRef.current.info("关键帧生成任务已提交");
-                setTaskLastUpdate(Date.now());
-                // We don't await the task here anymore to unblock the UI.
-                // The global WebSocket listener (handlePanelUpdate in page.tsx)
-                // will update the panel state when the backend finishes the task.
-            } else if (data.imageUrl) {
-                upsertGeneratedKeyframe(data.imageUrl, { timeRatio, timeSec, keyframeId: options.keyframeId, action: options.action });
-                toastRef.current.success("关键帧生成成功");
-            }
-        } catch (error) {
-            const errorMessage = error instanceof Error ? error.message : "生成失败";
-            toastRef.current.error(`生成失败: ${errorMessage}`);
-        } finally {
-            setIsGeneratingKeyframe(false);
-        }
-    }, [selectedPanel, episodeId, setTaskLastUpdate, upsertGeneratedKeyframe]);
-
-    const handleStartFrameChange = useCallback(async (url: string | null) => {
-        if (!selectedPanel) return;
-
-        setPanels(prev => prev.map(p =>
-            p.id === selectedPanel.id
-                ? { ...p, imageUrl: url }
-                : p
-        ));
-
-        try {
-            const res = await fetch(`/api/episodes/${episodeId}/panels/${selectedPanel.id}`, {
-                method: "PATCH",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ imageUrl: url }),
-            });
-            if (!res.ok) {
-                const errorData = await res.json().catch(() => ({}));
-                throw new Error(errorData.error || "更新失败");
-            }
-        } catch (error) {
-            const errorMessage = error instanceof Error ? error.message : "更新失败";
-            toastRef.current.error(`更新失败: ${errorMessage}`);
-        }
-    }, [selectedPanel, episodeId, setPanels]);
-
-    // Generate Shot Timeline
-    const handleGenerateShotTimeline = useCallback(async (generateGrid: boolean = true, saveToPanel: boolean = false): Promise<{ plan: any; formattedTimeline: string; gridImage?: { imageData: string; mimeType: string; prompt: string } | null; gridImageUrl?: string | null; saved?: boolean }> => {
-        if (!selectedPanel) {
-            toastRef.current.warning("请先选择一个分镜");
-            throw new Error("请先选择一个分镜");
-        }
-
-        setIsGeneratingShotTimeline(true);
-        try {
-            toastRef.current.info("正在生成 Shot Timeline...");
-
-            const res = await fetch(`/api/episodes/${episodeId}/panels/${selectedPanel.id}/shot-timeline`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ generateGrid, saveToPanel }),
-            });
-
-            if (!res.ok) {
-                const errorData = await res.json().catch(() => ({}));
-                throw new Error(errorData.error || "生成失败");
-            }
-
-            const data = await res.json();
-            const { plan, formattedTimeline, gridImage, gridImageUrl, saved } = data;
-
-            setShotTimelinePlan(plan);
-            if (gridImage) {
-                setShotTimelineGridImage(gridImage.imageData);
-            } else if (gridImageUrl) {
-                setShotTimelineGridImage(gridImageUrl);
-            }
-
-            if (saved) {
-                toastRef.current.success(`Shot Timeline 生成并保存成功（${plan.phaseCount} 个 Phase）`);
-                // Refresh panel data
-                const panelRes = await fetch(`/api/episodes/${episodeId}/panels/${selectedPanel.id}`);
-                if (panelRes.ok) {
-                    const updatedPanel = await panelRes.json();
-                    setPanels((prev) => prev.map((p) => (p.id === selectedPanel.id ? updatedPanel : p)));
-                }
-            } else {
-                toastRef.current.success(`Shot Timeline 生成成功（${plan.phaseCount} 个 Phase）`);
-            }
-            
-            return { plan, formattedTimeline, gridImage, gridImageUrl, saved };
-        } catch (error) {
-            const errorMessage = error instanceof Error ? error.message : "生成失败";
-            toastRef.current.error(`生成失败: ${errorMessage}`);
-            throw error;
-        } finally {
-            setIsGeneratingShotTimeline(false);
-        }
-    }, [selectedPanel, episodeId, setPanels]);
+    const {
+        // Currently we only expose keyframe + start-frame handlers;
+        // isGeneratingKeyframe / handleGenerateKeyframe are kept internal.
+        handleKeyframesChange,
+        handleStartFrameChange,
+    } = useKeyframeControls({
+        episodeId,
+        selectedPanel,
+        setPanels,
+        toastRef,
+        setTaskLastUpdate,
+    });
 
     return {
         // State
@@ -737,8 +926,8 @@ export function useVideoConfig({
         setShowVideoConfigDialog,
         videoConfigsResult,
         isApplyingVideoConfigs,
-        isGeneratingKeyframe,
-        isGeneratingShotTimeline,
+        isGeneratingShotTimelinePlan,
+        isGeneratingShotTimelineGrid,
         shotTimelinePlan,
         shotTimelineGridImage,
         audioSegmentStrategy,
@@ -749,10 +938,10 @@ export function useVideoConfig({
         // Methods
         initializeConfigs,
         handleGenerateVideo,
-        handleGenerateKeyframe,
-        handleGenerateShotTimeline,
+        handleGenerateShotTimelinePlan,
+        handleGenerateShotTimelineGrid,
         handleStartFrameChange,
-        handleKeyframesChange,
+        handleKeyframesChange, // Still needed for PanelTimelineSection
         handleVideoConfigChange,
         handleSmartVideoAdjust,
         handleApplyVideoConfigs,

@@ -12,6 +12,7 @@ import {
     SmartVideoConfigDialog,
     TopToolbar,
 } from "@/components/episode";
+import { PanelTimelineSection } from "@/components/episode/panel-detail/PanelTimelineSection";
 import { PlanDrawer } from "@/components/episode/PlanDrawer";
 import { TaskQueueMiniBar } from "@/components/episode/TaskQueueMiniBar";
 import { ChevronLeft, Loader2, LayoutGrid, Library } from "lucide-react";
@@ -144,7 +145,6 @@ export default function PanelsPage({ params }: PanelsPageProps) {
         videoConfigs,
         generatingVideoPanel,
         isAnalyzingVideo,
-        isGeneratingKeyframe,
         showVideoConfigDialog,
         setShowVideoConfigDialog,
         videoConfigsResult,
@@ -155,15 +155,16 @@ export default function PanelsPage({ params }: PanelsPageProps) {
         setPerceptionCompressionEnabled,
         initializeConfigs,
         handleGenerateVideo,
-        handleGenerateKeyframe,
         handleStartFrameChange,
         handleKeyframesChange,
         handleVideoConfigChange,
         handleSmartVideoAdjust,
         handleApplyVideoConfigs,
         handleAnalysisComplete,
-        handleGenerateShotTimeline,
-        isGeneratingShotTimeline,
+        handleGenerateShotTimelinePlan,
+        handleGenerateShotTimelineGrid,
+        isGeneratingShotTimelinePlan,
+        isGeneratingShotTimelineGrid,
         shotTimelinePlan,
         shotTimelineGridImage,
     } = useVideoConfig({
@@ -745,9 +746,16 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                         <div className="flex-1 flex overflow-hidden min-h-0">
                             {/* Left: Preview + Timeline */}
                             <div className="flex-1 flex flex-col min-w-0 bg-muted/5 min-h-0">
-
-
-
+                                {/* Timeline & Duration section */}
+                                {selectedPanel && (
+                                    <PanelTimelineSection
+                                        panel={selectedPanel}
+                                        videoConfig={selectedVideoConfig}
+                                        videoModel={episode?.videoModel}
+                                        onVideoConfigChange={handleVideoConfigChange}
+                                        singleClipMode={episode?.videoGenerationConfig?.singleClipMode}
+                                    />
+                                )}
 
                                 {/* Main preview */}
                                 <div className="flex-1 relative flex items-center justify-center p-0 overflow-hidden min-h-0">
@@ -849,12 +857,12 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                             onStartFrameChange={handleStartFrameChange}
                                             isAnalyzingVideo={isAnalyzingVideo}
                                             onKeyframesChange={handleKeyframesChange}
-                                            onGenerateKeyframe={handleGenerateKeyframe}
-                                            isGeneratingKeyframe={isGeneratingKeyframe}
                                             onPreviewImageChange={setPreviewImageUrl}
                                             onCollapse={() => setIsDetailPanelOpen(false)}
-                                            onGenerateShotTimeline={handleGenerateShotTimeline}
-                                            isGeneratingShotTimeline={isGeneratingShotTimeline}
+                                            onGenerateShotTimelinePlan={handleGenerateShotTimelinePlan}
+                                            onGenerateShotTimelineGrid={handleGenerateShotTimelineGrid}
+                                            isGeneratingShotTimelinePlan={isGeneratingShotTimelinePlan}
+                                            isGeneratingShotTimelineGrid={isGeneratingShotTimelineGrid}
                                             shotTimelinePlan={shotTimelinePlan}
                                             shotTimelineGridImage={shotTimelineGridImage}
                                             currentTotalDuration={currentTotalDuration}

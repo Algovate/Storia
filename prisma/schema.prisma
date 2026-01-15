@@ -704,7 +704,10 @@ model Panel {
   shotSpecJson             String? // Full ShotSpec JSON for export/import
   videoModel               String? // Video model: local-ffmpeg | volcengine-seedance | sora-beta
   shotTimeline             String? // Formatted Shot Timeline string (Optimized Shot List format for Sora)
+  shotTimelinePlanJson     String? // JSON: ShotTimelinePlan object (for displaying Phase list)
   shotTimelineGridImageUrl String? // URL to the generated timeline grid image (4/6/9-grid)
+  shotTimelineUpdatedAt     DateTime? // When Shot Timeline was last generated
+  shotTimelineGridUpdatedAt DateTime? // When Grid Image was last generated
 
   // Timeline Control (PRD 6.2 - 时间轴精确控制)
   timelineStart   Float? // Panel start time in video timeline (seconds)

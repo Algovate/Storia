@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
 import prisma from "@/lib/db";
-import { getRouteParams, handleApiError, successResponse, notFoundResponse } from "@/lib/apiUtils";
+import { badRequestResponse, getRouteParams, handleApiError, successResponse, notFoundResponse } from "@/lib/apiUtils";
 import { generateShotTimelinePlan } from "@/lib/ai/shotTimelinePlanner";
 import { formatShotTimeline } from "@/lib/video/shotTimelineFormatter";
 import { generateTimelineGridDirectly } from "@/lib/image/keyframeGrid";
@@ -55,6 +55,24 @@ export async function POST(
             return notFoundResponse("Episode");
         }
 
+        // Parse body early so we can control plan/grid generation independently
+        const body = await request.json().catch(() => ({}));
+
+        // New options (preferred)
+        const explicitGeneratePlan = typeof body.generatePlan === "boolean" ? body.generatePlan : undefined;
+        const explicitGenerateGrid = typeof body.generateGrid === "boolean" ? body.generateGrid : undefined;
+        const explicitSavePlan = typeof body.savePlan === "boolean" ? body.savePlan : undefined;
+        const explicitSaveGrid = typeof body.saveGrid === "boolean" ? body.saveGrid : undefined;
+
+        // Legacy option (backward compatibility)
+        const legacySaveToPanel = body.saveToPanel === true;
+
+        // Effective flags with sensible defaults
+        const generatePlan = explicitGeneratePlan ?? true;
+        const generateGrid = explicitGenerateGrid ?? true;
+        const savePlan = explicitSavePlan ?? legacySaveToPanel;
+        const saveGrid = explicitSaveGrid ?? legacySaveToPanel;
+
         // Get previous panel for continuity
         const previousPanel = await prisma.panel.findFirst({
             where: {
@@ -86,21 +104,33 @@ export async function POST(
             } : null,
         };
 
-        // Generate Shot Timeline plan
-        const plan = await generateShotTimelinePlan(input);
+        // Generate Shot Timeline plan if requested, or load existing one when only grid is requested
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        let plan: any | null = null;
+        let formattedTimeline: string | null = null;
 
-        // Format for Sora prompt
-        const formattedTimeline = formatShotTimeline(plan.phases);
-
-        // Optionally generate grid image
-        const body = await request.json().catch(() => ({}));
-        const generateGrid = body.generateGrid !== false; // Default to true
-        const saveToPanel = body.saveToPanel === true; // Default to false, user must explicitly request
+        if (generatePlan) {
+            plan = await generateShotTimelinePlan(input);
+            formattedTimeline = formatShotTimeline(plan.phases);
+        } else if (generateGrid) {
+            // Grid-only mode: require an existing saved ShotTimelinePlan
+            if (panel.shotTimelinePlanJson) {
+                try {
+                    plan = JSON.parse(panel.shotTimelinePlanJson);
+                } catch (error) {
+                    console.error("[ShotTimeline] Failed to parse existing shotTimelinePlanJson:", error);
+                    return badRequestResponse("Shot Timeline 解析失败，请先重新生成 Shot Timeline");
+                }
+            } else {
+                return badRequestResponse("当前分镜没有已保存的 Shot Timeline，请先生成 Shot Timeline");
+            }
+        }
 
         let gridImage: { imageData: string; mimeType: string; prompt: string } | null = null;
         let gridImageUrl: string | null = null;
 
-        if (generateGrid && panel.imageUrl) {
+        // Optionally generate grid image (only if we have a plan and a start frame)
+        if (generateGrid && plan && panel.imageUrl) {
             try {
                 // Collect reference images
                 const referenceImageUrls = collectPanelReferenceImages(
@@ -109,13 +139,15 @@ export async function POST(
                 );
 
                 // Convert URLs to reference image format
+                // Note: Remove panel.imageUrl from referenceImages since it's passed separately as startFrameImageUrl
                 // Note: URLs will be converted to base64 by the provider (volcengine.ts)
                 const referenceImages = referenceImageUrls
-                    .filter((url, index, self) => url && self.indexOf(url) === index) // Remove duplicates
+                    .filter((url) => url && url !== panel.imageUrl) // Remove panel.imageUrl to avoid duplication
+                    .filter((url, index, self) => self.indexOf(url) === index) // Remove other duplicates
                     .map((url, index) => ({
                         data: url, // Pass URL, provider will convert to base64
                         mimeType: 'image/png',
-                        label: index === 0 ? 'start_frame' : `ref_${index}`
+                        label: `ref_${index + 1}` // Start from ref_1 since start_frame is separate
                     }));
 
                 // Get style context
@@ -144,7 +176,7 @@ export async function POST(
                 };
 
                 // Save grid image to file if requested
-                if (saveToPanel && gridResult.imageData) {
+                if (saveGrid && gridResult.imageData) {
                     const filename = `shot_timeline_grid_${panelId}_${Date.now()}.png`;
                     gridImageUrl = await saveImageToFile(gridResult.imageData, filename);
                 }
@@ -154,18 +186,31 @@ export async function POST(
             }
         }
 
-        // Save to panel if requested
-        let saved = false;
-        if (saveToPanel) {
+        // Save plan and/or grid to panel if requested
+        let savedPlan = false;
+        let savedGrid = false;
+
+        if ((savePlan && formattedTimeline && plan) || (saveGrid && gridImageUrl)) {
+            const updateData: Record<string, unknown> = {};
+
+            if (savePlan && formattedTimeline && plan) {
+                updateData.shotTimeline = formattedTimeline;
+                updateData.shotTimelinePlanJson = JSON.stringify(plan);
+                updateData.shotTimelineUpdatedAt = new Date();
+                savedPlan = true;
+            }
+
+            if (saveGrid && gridImageUrl) {
+                updateData.shotTimelineGridImageUrl = gridImageUrl;
+                updateData.shotTimelineGridUpdatedAt = new Date();
+                savedGrid = true;
+            }
+
             try {
                 await prisma.panel.update({
                     where: { id: panelId },
-                    data: {
-                        shotTimeline: formattedTimeline,
-                        ...(gridImageUrl && { shotTimelineGridImageUrl: gridImageUrl }),
-                    }
+                    data: updateData
                 });
-                saved = true;
             } catch (error) {
                 console.error("[ShotTimeline] Failed to save to panel:", error);
                 // Continue without saving - user can try again
@@ -177,7 +222,9 @@ export async function POST(
             formattedTimeline,
             gridImage,
             gridImageUrl,
-            saved,
+            saved: savedPlan || savedGrid,
+            savedPlan,
+            savedGrid,
         });
 
     } catch (error) {
@@ -212,8 +259,14 @@ export async function PATCH(
         const updated = await prisma.panel.update({
             where: { id: panelId },
             data: {
-                ...(shotTimeline !== undefined && { shotTimeline }),
-                ...(shotTimelineGridImageUrl !== undefined && { shotTimelineGridImageUrl }),
+                ...(shotTimeline !== undefined && {
+                    shotTimeline,
+                    shotTimelineUpdatedAt: new Date()
+                }),
+                ...(shotTimelineGridImageUrl !== undefined && {
+                    shotTimelineGridImageUrl,
+                    shotTimelineGridUpdatedAt: new Date()
+                }),
             }
         });
 

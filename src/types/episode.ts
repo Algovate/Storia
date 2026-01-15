@@ -478,7 +478,10 @@ export interface Panel {
     shotSpecJson?: string | null;     // Full ShotSpec JSON for export/import
     videoModel?: string | null;       // Video model: local-ffmpeg | volcengine-seedance | sora-beta
     shotTimeline?: string | null;     // Formatted Shot Timeline string (Optimized Shot List format for Sora)
+    shotTimelinePlanJson?: string | null; // JSON: ShotTimelinePlan object (for displaying Phase list)
     shotTimelineGridImageUrl?: string | null; // URL to the generated timeline grid image (4/6/9-grid)
+    shotTimelineUpdatedAt?: Date | string | null; // When Shot Timeline was last generated
+    shotTimelineGridUpdatedAt?: Date | string | null; // When Grid Image was last generated
 
     // Timeline Control (PRD 6.2 - 时间轴精确控制)
     timelineStart?: number | null;    // Panel start time in video timeline (seconds)

@@ -149,7 +149,7 @@ export async function POST(
                     styleRefCharId,
                     isMain: character.isMain,
                     hasExistingRef: character.referenceImages.length > 0,
-                    imageGenModel: (episode as { imageGenModel?: string } | null)?.imageGenModel,
+                    imageGenModel: episode?.series?.imageGenModel || undefined,
                     // Default to generating a SHEET for now as per user request
                     imageType: "sheet"
                 }),

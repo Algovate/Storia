@@ -15,6 +15,7 @@ interface DurationSliderProps {
     onDurationLockedChange?: (locked: boolean) => void;
     singleClipMode?: boolean;
     allowedDurations?: number[] | null;
+    inline?: boolean; // When true, hide icon/label and make it more compact for single-row layout
 }
 
 export function DurationSlider({
@@ -27,6 +28,7 @@ export function DurationSlider({
     onDurationLockedChange,
     singleClipMode,
     allowedDurations,
+    inline = false,
 }: DurationSliderProps) {
     const showHint = !singleClipMode && duration >= 30;
     
@@ -98,18 +100,20 @@ export function DurationSlider({
     }, [modelMaxDuration]);
 
     return (
-        <div className={cn("space-y-2", disabled && !durationLocked && "opacity-60")}>
+        <div className={cn(inline ? "space-y-0" : "space-y-2", disabled && !durationLocked && "opacity-60")}>
             <div className="flex items-center gap-3">
-                {/* Left: Icon + Label */}
-                <div className="flex items-center gap-2 shrink-0">
-                    <div className="p-1 bg-primary/10 rounded-md">
-                        <Clock className="h-3.5 w-3.5 text-primary" />
+                {/* Left: Icon + Label (only show when not inline) */}
+                {!inline && (
+                    <div className="flex items-center gap-2 shrink-0">
+                        <div className="p-1 bg-primary/10 rounded-md">
+                            <Clock className="h-3.5 w-3.5 text-primary" />
+                        </div>
+                        <span className="text-sm font-medium">时长</span>
                     </div>
-                    <span className="text-sm font-medium">时长</span>
-                </div>
+                )}
 
                 {/* Middle: Slider */}
-                <div className="flex-1 relative min-w-[200px]">
+                <div className={cn("relative", inline ? "flex-1 min-w-[150px]" : "flex-1 relative min-w-[200px]")}>
                     <Slider
                         min={1}
                         max={sliderMax}
@@ -168,73 +172,80 @@ export function DurationSlider({
                     )}
                 </div>
 
-                {/* Right: Controls */}
-                <div className="flex flex-wrap items-center gap-2 shrink-0">
-                    {/* Real-time feedback: show adjustment hint for discrete durations */}
-                    {allowedDurations && allowedDurations.length > 0 && rawValue !== targetValue && (
-                        <span className="text-[10px] text-blue-600 font-medium animate-in fade-in whitespace-nowrap">
-                            → 将调整为 {targetValue}s
+            {/* Right: Controls */}
+            <div
+                className={cn(
+                    "flex items-center shrink-0",
+                    inline ? "gap-1 whitespace-nowrap" : "flex-wrap gap-2"
+                )}
+            >
+                {/* Real-time feedback: show adjustment hint for discrete durations (non-inline only) */}
+                {!inline && allowedDurations && allowedDurations.length > 0 && rawValue !== targetValue && (
+                    <span className="text-[10px] text-blue-600 font-medium animate-in fade-in whitespace-nowrap">
+                        → 将调整为 {targetValue}s
+                    </span>
+                )}
+
+                {/* Model Limit Warning - Enhanced (non-inline only, inline 由外层 PanelTimelineSection 处理提示） */}
+                {!inline && modelMaxDuration !== undefined
+                    && modelMaxDuration > 0
+                    && duration > modelMaxDuration && (
+                    <div className="flex items-center gap-2 flex-wrap">
+                        <span className={cn(
+                            "text-xs px-2 py-1 rounded border font-medium animate-in fade-in whitespace-nowrap",
+                            singleClipMode
+                                ? "text-red-600 bg-red-50 border-red-200"
+                                : "text-amber-600 bg-amber-50 border-amber-200"
+                        )}>
+                            {singleClipMode
+                                ? `超过模型上限 ${modelMaxDuration}s (无法生成)`
+                                : `超过模型上限 ${modelMaxDuration}s (将分段生成)`}
                         </span>
-                    )}
-
-                    {/* Model Limit Warning - Enhanced */}
-                    {modelMaxDuration !== undefined 
-                        && modelMaxDuration > 0
-                        && duration > modelMaxDuration 
-                        && (
-                        <div className="flex items-center gap-2 flex-wrap">
-                            <span className={cn(
-                                "text-xs px-2 py-1 rounded border font-medium animate-in fade-in whitespace-nowrap",
-                                singleClipMode
-                                    ? "text-red-600 bg-red-50 border-red-200"
-                                    : "text-amber-600 bg-amber-50 border-amber-200"
-                            )}>
-                                {singleClipMode
-                                    ? `超过模型上限 ${modelMaxDuration}s (无法生成)`
-                                    : `超过模型上限 ${modelMaxDuration}s (将分段生成)`}
-                            </span>
-                            <button
-                                type="button"
-                                onClick={() => onDurationChange?.(modelMaxDuration)}
-                                className="text-xs px-2 py-1 rounded border border-primary/30 text-primary hover:bg-primary/10 transition-colors font-medium whitespace-nowrap"
-                                title={`调整为模型最大值 ${modelMaxDuration}s`}
-                            >
-                                调整为 {modelMaxDuration}s
-                            </button>
-                        </div>
-                    )}
-
-                    {actualDuration && actualDuration > 0 && (
-                        <span className="text-xs text-muted-foreground whitespace-nowrap">
-                            实际: {actualDuration.toFixed(1)}s
-                        </span>
-                    )}
-
-                    {onDurationLockedChange && (
                         <button
                             type="button"
-                            onClick={() => onDurationLockedChange(!durationLocked)}
-                            className={cn(
-                                "flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium transition-colors border",
-                                durationLocked
-                                    ? "bg-primary/10 text-primary border-primary/20 hover:bg-primary/20"
-                                    : "bg-muted/50 text-muted-foreground border-transparent hover:bg-muted hover:text-foreground"
-                            )}
-                            title={durationLocked ? "已锁定时长" : "点击锁定时长"}
+                            onClick={() => onDurationChange?.(modelMaxDuration)}
+                            className="text-xs px-2 py-1 rounded border border-primary/30 text-primary hover:bg-primary/10 transition-colors font-medium whitespace-nowrap"
+                            title={`调整为模型最大值 ${modelMaxDuration}s`}
                         >
-                            {durationLocked ? <Lock className="h-3 w-3" /> : <Unlock className="h-3 w-3" />}
-                            <span>{durationLocked ? "锁定" : "自动"}</span>
+                            调整为 {modelMaxDuration}s
                         </button>
-                    )}
+                    </div>
+                )}
 
-                    <span className="text-sm font-bold font-mono bg-muted px-2 py-0.5 rounded text-foreground whitespace-nowrap">
-                        {duration}s
+                {/* Actual duration (non-inline only) */}
+                {!inline && actualDuration && actualDuration > 0 && (
+                    <span className="text-xs text-muted-foreground whitespace-nowrap">
+                        实际: {actualDuration.toFixed(1)}s
                     </span>
-                </div>
+                )}
+
+                {/* Lock / Auto toggle */}
+                {onDurationLockedChange && (
+                    <button
+                        type="button"
+                        onClick={() => onDurationLockedChange(!durationLocked)}
+                        className={cn(
+                            "flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium transition-colors border",
+                            durationLocked
+                                ? "bg-primary/10 text-primary border-primary/20 hover:bg-primary/20"
+                                : "bg-muted/50 text-muted-foreground border-transparent hover:bg-muted hover:text-foreground"
+                        )}
+                        title={durationLocked ? "已锁定时长" : "点击锁定时长"}
+                    >
+                        {durationLocked ? <Lock className="h-3 w-3" /> : <Unlock className="h-3 w-3" />}
+                        <span>{durationLocked ? "锁定" : "自动"}</span>
+                    </button>
+                )}
+
+                {/* Current duration value */}
+                <span className="text-sm font-bold font-mono bg-muted px-2 py-0.5 rounded text-foreground whitespace-nowrap">
+                    {duration}s
+                </span>
+            </div>
             </div>
 
-            {/* Supported durations labels (below slider for discrete models) */}
-            {allowedDurations && allowedDurations.length > 0 && (
+            {/* Supported durations labels (below slider for discrete models) - only show when not inline */}
+            {!inline && allowedDurations && allowedDurations.length > 0 && (
                 <div className="flex justify-between text-[10px] text-muted-foreground mt-1 px-2">
                     {allowedDurations.map(d => (
                         <span key={d} className="font-medium">{d}s</span>
@@ -242,8 +253,8 @@ export function DurationSlider({
                 </div>
             )}
 
-            {/* Long-shot hint */}
-            {showHint && (
+            {/* Long-shot hint - only show when not inline */}
+            {!inline && showHint && (
                 <div className="flex items-start gap-2 p-2 rounded-md border bg-blue-50 dark:bg-blue-950/30 border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300">
                     <VideoIcon className="h-4 w-4 shrink-0 mt-0.5" />
                     <div className="text-xs">

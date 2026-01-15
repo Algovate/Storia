@@ -1,20 +1,30 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState } from "react";
 import { Volume2, Zap, Loader2 } from "lucide-react";
 import type { Panel, SoundDesignSpec } from "@/types/episode";
-import { parseSoundDesignSpec, serializeSoundDesignSpec } from "@/lib/audio/soundDesign";
+import type { PanelKeyframe } from "@/types/keyframes";
+import { serializeSoundDesignSpec } from "@/lib/audio/soundDesign";
 import { SoundEffectEditor } from "../SoundEffectEditor";
 import { BGMPlanEditor } from "../BGMPlanEditor";
 import { NarrativeContentSection } from "./sections/NarrativeContentSection";
+import { UnifiedTimelineEditor } from "@/components/episode/audio/UnifiedTimelineEditor";
 import { Button, Separator } from "@/components/ui";
 import { useSunoGeneration } from "@/hooks/useSunoGeneration";
-import { useToast } from "@/components/ui";
 interface SoundTabProps {
     panel: Panel;
     hasImage: boolean;
     videoDuration: number;
     onPanelChange: (field: string, value: string) => void;
+    soundDesignSpec: SoundDesignSpec;
+    keyframes: PanelKeyframe[];
+    targetDuration?: number;
+    isPlaying?: boolean;
+    onPlayChange?: (playing: boolean) => void;
+    onKeyframesChange?: (frames: PanelKeyframe[]) => void;
+    onAIPlan: () => Promise<void>;
+    isAIPlanLoading: boolean;
+    onPreviewImageChange?: (url: string | null) => void;
 }
 
 export function SoundTab({
@@ -22,16 +32,17 @@ export function SoundTab({
     hasImage,
     videoDuration,
     onPanelChange,
+    soundDesignSpec,
+    keyframes,
+    targetDuration,
+    isPlaying,
+    onPlayChange,
+    onKeyframesChange,
+    onAIPlan,
+    isAIPlanLoading,
+    onPreviewImageChange,
 }: SoundTabProps) {
-    const { success, error } = useToast();
     const [isBatchGenerating, setIsBatchGenerating] = useState(false);
-
-    // Parse sound design spec
-    const soundDesignSpec = useMemo(() => {
-        return parseSoundDesignSpec(
-            typeof panel.soundDesignSpec === 'string' ? panel.soundDesignSpec : null
-        ) || {};
-    }, [panel.soundDesignSpec]);
 
     const { generateForPanel, isGenerating: isSunoGenerating } = useSunoGeneration({
         episodeId: panel.episodeId,
@@ -57,39 +68,6 @@ export function SoundTab({
         onPanelChange("soundDesignSpec", serialized || "");
     };
 
-    const handleAIPlan = async () => {
-        try {
-            const response = await fetch(`/api/episodes/${panel.episodeId}/audio/plan`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    panelId: panel.id,
-                    narration: panel.narration,
-                    dialogue: panel.dialogue,
-                }),
-            });
-
-            if (!response.ok) {
-                const errorData = await response.json();
-                throw new Error(errorData.error || "Failed to generate plan");
-            }
-
-            const data = await response.json();
-
-            // Merge new tracks into existing spec
-            handleSoundDesignChange({
-                ...soundDesignSpec,
-                speechTracks: data.tracks,
-                // Optionally update totalDuration if needed
-            });
-
-            success("AI 语音时间轴规划完成");
-        } catch (err) {
-            console.error("AI Plan Error:", err);
-            error("语音时间轴规划失败，请重试");
-        }
-    };
-
     if (!hasImage) {
         return (
             <div className="flex flex-col items-center justify-center py-8 text-muted-foreground gap-2">
@@ -106,7 +84,33 @@ export function SoundTab({
             {/* Narrative Content: Dialogue & Narration */}
             <NarrativeContentSection panel={panel} onPanelChange={onPanelChange} />
 
+            <Separator />
 
+            {/* Unified Timeline Editor */}
+            <div className="space-y-2.5">
+                <div>
+                    <h4 className="text-sm font-medium flex items-center gap-2 mb-2">
+                        <div className="h-1 w-1 rounded-full bg-primary/50" />
+                        时间线编辑器
+                    </h4>
+                    <p className="text-xs text-muted-foreground mb-2.5">
+                        编辑语音轨道、音效和关键帧
+                    </p>
+                </div>
+                <UnifiedTimelineEditor
+                    panel={panel as any}
+                    spec={soundDesignSpec}
+                    keyframes={keyframes}
+                    targetDuration={targetDuration}
+                    isPlaying={isPlaying}
+                    onPlayChange={onPlayChange}
+                    onUpdate={handleSoundDesignChange}
+                    onKeyframesChange={onKeyframesChange}
+                    onAIPlan={onAIPlan}
+                    isAIPlanLoading={isAIPlanLoading}
+                    onPreviewImageChange={onPreviewImageChange}
+                />
+            </div>
 
             <Separator />
 
