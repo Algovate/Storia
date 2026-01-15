@@ -384,14 +384,69 @@ export function ResourceLibraryDialog({
     };
 
     const handlePushEpisodeLocation = async (item: InspectableItem) => {
-        toast.info("Updating series location from episode... (Feature pending)");
-        // TODO: Implement push logic
-        // await fetch(`/api/series/${seriesId}/locations/push`, ...);
+        if (!seriesId || item.type !== "episode-location") return;
+        const episodeLocation = item as EpisodeLocation;
+
+        setConfirmation({
+            title: "确认同步",
+            message: `确定要将地点「${episodeLocation.name}」的变更同步到系列地点吗？这将覆盖系列地点的当前信息。`,
+            action: async () => {
+                setIsPromoting(true); // Reuse promoting state for loading
+                try {
+                    const res = await fetch(`/api/series/${seriesId}/locations/push`, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ episodeLocationId: episodeLocation.id }),
+                    });
+
+                    if (!res.ok) {
+                        const data = await res.json();
+                        throw new Error(data.error || "同步失败");
+                    }
+
+                    // Refresh
+                    await refreshSeries();
+                    toast.success("已同步更新到系列地点");
+                } catch (err) {
+                    toast.error(err instanceof Error ? err.message : "同步失败");
+                } finally {
+                    setIsPromoting(false);
+                }
+            }
+        });
     };
 
     const handlePushEpisodeItem = async (item: InspectableItem) => {
-        toast.info("Updating series item from episode... (Feature pending)");
-        // TODO: Implement push logic
+        if (!seriesId || item.type !== "episode-item") return;
+        const episodeItem = item as EpisodeItem;
+
+        setConfirmation({
+            title: "确认同步",
+            message: `确定要将物品「${episodeItem.name}」的变更同步到系列物品吗？这将覆盖系列物品的当前信息。`,
+            action: async () => {
+                setIsPromoting(true);
+                try {
+                    const res = await fetch(`/api/series/${seriesId}/items/push`, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ episodeItemId: episodeItem.id }),
+                    });
+
+                    if (!res.ok) {
+                        const data = await res.json();
+                        throw new Error(data.error || "同步失败");
+                    }
+
+                    // Refresh
+                    await refreshSeriesItems();
+                    toast.success("已同步更新到系列物品");
+                } catch (err) {
+                    toast.error(err instanceof Error ? err.message : "同步失败");
+                } finally {
+                    setIsPromoting(false);
+                }
+            }
+        });
     };
 
     const handleGenerateImage = async () => {
@@ -1059,6 +1114,20 @@ export function ResourceLibraryDialog({
                     </div>
                 </DialogContent>
             </Dialog>
+
+            {confirmation && (
+                <ConfirmDialog
+                    open={!!confirmation}
+                    onClose={() => !isPromoting && setConfirmation(null)}
+                    onConfirm={async () => {
+                        await confirmation.action();
+                        setConfirmation(null);
+                    }}
+                    title={confirmation.title}
+                    message={confirmation.message}
+                    isLoading={isPromoting}
+                />
+            )}
         </Dialog>
     );
 

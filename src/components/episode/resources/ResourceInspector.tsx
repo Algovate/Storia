@@ -202,6 +202,18 @@ export function ResourceInspector({
                     </Button>
                 )}
 
+                {canPush && onPush && (
+                    <Button
+                        onClick={() => onPush(item)}
+                        className="w-full gap-2"
+                        size="sm"
+                        variant="secondary"
+                    >
+                        <Upload className="w-4 h-4" />
+                        更新到系列
+                    </Button>
+                )}
+
                 <div className="flex gap-2">
                     {onEdit && (
                         <Button variant="outline" size="sm" onClick={() => onEdit(item)} className="flex-1 gap-2">
