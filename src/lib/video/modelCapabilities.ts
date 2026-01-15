@@ -11,39 +11,77 @@ import { parsePanelKeyframes } from "@/lib/panels/keyframes";
 /**
  * Model duration limits (from models.yaml)
  * Maps model name to its max duration in seconds
+ * 
+ * Note: This is a fallback for client-side code. For server-side code,
+ * use getVideoModelCapabilities() from @/lib/modelCapabilities instead.
+ * 
+ * TODO: Consider migrating to API-based model capabilities for client components
  */
 const MODEL_MAX_DURATIONS: Record<string, number> = {
+    // Wan models (Alibaba)
+    'wan2.6-i2v': 5,
+
     // Volcengine Seedance models
-    'volcengine-seedance': 12,
-    'volcengine-seedance-1-5-pro': 12,
-    'volcengine-seedance-pro-fast': 6,
+    'volcengine-seedance': 12,           // alias -> seedance-1-5-pro
+    'volcengine-seedance-1-5-pro': 12,   // alias -> seedance-1-5-pro
+    'seedance-1-5-pro': 12,
+    'seedance-1-0-pro': 10,
+    'volcengine-seedance-pro-fast': 6,   // alias -> seedance-pro-fast
+    'seedance-pro-fast': 6,
 
     // OpenAI Sora 2 models
-    'sora2': 12,
+    'sora2': 12,                         // alias -> sora-2
+    'sora-2': 12,
 
     // GPTProto Sora 2 variants
-    'gptproto-sora2': 15,
-    'gptproto-sora2-pro': 25,
+    'gptproto-sora2': 15,                // alias -> gptproto-sora-2
+    'gptproto-sora-2': 15,
+    'gptproto-sora2-pro': 25,            // alias -> gptproto-sora-2-pro
+    'gptproto-sora-2-pro': 25,
     'gptproto-sora2-official': 12,
     'gptproto-sora2-pro-official': 12,
-    'gptproto-sora2-v3': 12,
+    'gptproto-sora2-v3': 12,             // alias -> gptproto-sora-2
     'gptproto-sora2-pro-v3': 12,
-    'gptproto-sora2-reverse': 15,
-    'gptproto-sora2-pro-reverse': 25,
+    'gptproto-sora2-reverse': 15,        // alias -> gptproto-sora-2-reverse
+    'gptproto-sora-2-reverse': 15,
+    'gptproto-sora2-pro-reverse': 25,    // alias -> gptproto-sora-2-pro-reverse
+    'gptproto-sora-2-pro-reverse': 25,
 
     // Local FFmpeg
     'local-ffmpeg': 60,
 
     // Yunwu Sora 2
-    // Yunwu Sora 2
-    'yunwu-sora-2': 15,
+    'yunwu-sora-2': 12,
     'yunwu-sora-2-openai': 12,
 };
 
 /**
  * Discrete duration values allowed by specific models
+ * Maps model name to array of supported durations, or null for continuous
+ * 
+ * Note: This is a fallback for client-side code. For server-side code,
+ * use getVideoModelCapabilities() from @/lib/modelCapabilities instead.
  */
 const MODEL_DISCRETE_DURATIONS: Record<string, number[]> = {
+    // Wan models
+    'wan2.6-i2v': [5],
+
+    // OpenAI Sora 2
+    'sora2': [4, 8, 12],                  // alias -> sora-2
+    'sora-2': [4, 8, 12],
+
+    // GPTProto Sora 2 variants
+    'gptproto-sora2': [4, 8, 12, 15],     // alias -> gptproto-sora-2
+    'gptproto-sora-2': [4, 8, 12, 15],
+    'gptproto-sora2-pro': [4, 8, 12, 15, 20, 25], // alias -> gptproto-sora-2-pro
+    'gptproto-sora-2-pro': [4, 8, 12, 15, 20, 25],
+    'gptproto-sora2-reverse': [10, 15],   // alias -> gptproto-sora-2-reverse
+    'gptproto-sora-2-reverse': [10, 15],
+    'gptproto-sora2-pro-reverse': [10, 15, 25], // alias -> gptproto-sora-2-pro-reverse
+    'gptproto-sora-2-pro-reverse': [10, 15, 25],
+
+    // Yunwu Sora 2
+    'yunwu-sora-2': [4, 8, 12],
     'yunwu-sora-2-openai': [4, 8, 12],
 };
 
@@ -60,10 +98,15 @@ export function getDiscreteDurations(model: string | null | undefined): number[]
  * 
  * Note: local-ffmpeg does NOT support end frames - it only uses startImage
  * with Ken Burns effects. Do not add it here unless the adapter is updated.
+ * 
+ * Note: This is a fallback for client-side code. For server-side code,
+ * use getVideoModelCapabilities() from @/lib/modelCapabilities instead.
  */
 const END_FRAME_SUPPORTED_MODELS = [
     'volcengine-seedance',
     'volcengine-seedance-1-5-pro',
+    'seedance-1-5-pro',
+    'seedance-1-0-pro',
 ] as const;
 
 /**
@@ -76,10 +119,14 @@ export function supportsEndFrame(model: string | null | undefined): boolean {
 
 /**
  * Models that support audio generation
+ * 
+ * Note: This is a fallback for client-side code. For server-side code,
+ * use getVideoModelCapabilities() from @/lib/modelCapabilities instead.
  */
 const AUDIO_SUPPORTED_MODELS = [
     'volcengine-seedance',
     'volcengine-seedance-1-5-pro',
+    'seedance-1-5-pro',
 ] as const;
 
 /**
@@ -92,10 +139,16 @@ export function supportsAudio(model: string | null | undefined): boolean {
 
 /**
  * Models that support character reference (consistency)
+ * 
+ * Note: This is a fallback for client-side code. For server-side code,
+ * use getVideoModelCapabilities() from @/lib/modelCapabilities instead.
  */
 const CHARACTER_REF_SUPPORTED_MODELS = [
+    'wan2.6-i2v',
     'gptproto-sora2-reverse',
+    'gptproto-sora-2-reverse',
     'gptproto-sora2-pro-reverse',
+    'gptproto-sora-2-pro-reverse',
 ] as const;
 
 /**

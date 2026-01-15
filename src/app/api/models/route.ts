@@ -169,7 +169,13 @@ export async function GET(request: NextRequest) {
 
     // If active filtering is requested (default for UI)
     if (!admin) {
-        const models = getActiveModels(type || undefined);
+        let models = getActiveModels(type || undefined);
+        
+        // Add detailed capabilities if requested
+        if (withCapabilities) {
+            models = models.map(enrichModelWithCapabilities);
+        }
+        
         return NextResponse.json({ models });
     }
 

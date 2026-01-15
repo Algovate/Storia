@@ -1,3 +1,6 @@
+"use client";
+
+import { useState, useEffect } from "react";
 import { Slider } from "@/components/ui";
 import { Clock, Video as VideoIcon, Lock, Unlock } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -27,6 +30,14 @@ export function DurationSlider({
 }: DurationSliderProps) {
     const showHint = !singleClipMode && duration >= 30;
     const sliderMax = 60;
+    
+    // Track raw input value for real-time feedback
+    const [rawValue, setRawValue] = useState(duration);
+    
+    // Sync rawValue with duration prop when it changes externally
+    useEffect(() => {
+        setRawValue(duration);
+    }, [duration]);
 
     // Helper to find nearest allowed duration
     const snapToAllowed = (val: number) => {
@@ -36,17 +47,24 @@ export function DurationSlider({
         );
     };
 
+    // Calculate target value (what will actually be used)
+    const targetValue = allowedDurations && allowedDurations.length > 0
+        ? snapToAllowed(rawValue)
+        : Math.min(rawValue, modelMaxDuration || sliderMax);
+
     const handleValueChange = (vals: number[]) => {
         let val = vals[0];
-        // Only enforce snap in Single Shot Mode, or just guide?
-        // Requirement implies strictness ("allowed values").
-        // If singleClipMode is on, we MUST snap.
-        // If singleClipMode is off, user might want intermediate duration for timeline purposes, 
-        // even if generation uses a standard block.
-        // Let's snap strictly if singleClipMode is ON.
-        if (singleClipMode && allowedDurations) {
+        
+        // Always snap discrete durations to nearest allowed value
+        // This ensures frontend display matches backend generation
+        if (allowedDurations && allowedDurations.length > 0) {
             val = snapToAllowed(val);
+        } else if (modelMaxDuration) {
+            // For continuous durations, clamp to max
+            val = Math.min(val, modelMaxDuration);
         }
+        
+        setRawValue(val);
         onDurationChange?.(val);
     };
 
@@ -54,9 +72,14 @@ export function DurationSlider({
     const thresholdPercentage = modelMaxDuration
         ? Math.min((modelMaxDuration / sliderMax) * 100, 100)
         : null;
+    
+    // Effective slider max (respect model limit)
+    const effectiveSliderMax = modelMaxDuration 
+        ? Math.min(modelMaxDuration, sliderMax) 
+        : sliderMax;
 
     return (
-        <div className={`space-y-2 ${disabled && !durationLocked ? "opacity-60" : ""}`}>
+        <div className={cn("space-y-2", disabled && !durationLocked && "opacity-60")}>
             <div className="flex items-center gap-3">
                 {/* Left: Icon + Label */}
                 <div className="flex items-center gap-2 shrink-0">
@@ -70,7 +93,7 @@ export function DurationSlider({
                 <div className="flex-1 relative min-w-[200px]">
                     <Slider
                         min={1}
-                        max={sliderMax}
+                        max={effectiveSliderMax}
                         step={0.5}
                         value={[duration]}
                         onValueChange={handleValueChange}
@@ -78,16 +101,34 @@ export function DurationSlider({
                         className="py-1.5 relative z-10"
                     />
 
-                    {/* Allowed Duration Markers */}
+                    {/* Enhanced Allowed Duration Markers */}
                     {allowedDurations && allowedDurations.map(d => {
                         const pct = (d / sliderMax) * 100;
                         if (pct > 100) return null;
+                        const leftPercent = `${pct}%`;
                         return (
                             <div
                                 key={d}
-                                className="absolute top-1/2 -translate-y-1/2 w-1 h-1 rounded-full bg-primary/30 pointer-events-none z-0"
-                                style={{ left: `${pct}%` }}
-                            />
+                                className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 pointer-events-none z-0"
+                                style={{ left: leftPercent }}
+                                title={`支持时长: ${d}秒`}
+                            >
+                                {/* Vertical line marker */}
+                                <div
+                                    className="absolute w-0.5 bg-primary/50"
+                                    style={{ 
+                                        left: '50%',
+                                        transform: 'translateX(-50%)',
+                                        height: '12px',
+                                        top: '50%',
+                                        marginTop: '-6px'
+                                    }}
+                                />
+                                {/* Value label above */}
+                                <div className="absolute -top-5 left-1/2 -translate-x-1/2 text-[10px] text-muted-foreground whitespace-nowrap font-medium">
+                                    {d}s
+                                </div>
+                            </div>
                         );
                     })}
 
@@ -108,24 +149,40 @@ export function DurationSlider({
                 </div>
 
                 {/* Right: Controls */}
-                <div className="flex items-center gap-2 shrink-0">
-                    {/* Model Limit Warning */}
-                    {modelMaxDuration && duration > modelMaxDuration && (
-                        <span className={cn(
-                            "text-[10px] px-1.5 py-0.5 rounded border animate-in fade-in",
-                            singleClipMode
-                                ? "text-red-600 bg-red-50 border-red-200"
-                                : "text-amber-600 bg-amber-50 border-amber-200"
-                        )}>
-                            {singleClipMode
-                                ? `超过模型上限 ${modelMaxDuration}s (无法生成)`
-                                : `超过模型上限 ${modelMaxDuration}s (将分段生成)`
-                            }
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    {/* Real-time feedback: show adjustment hint for discrete durations */}
+                    {allowedDurations && allowedDurations.length > 0 && rawValue !== targetValue && (
+                        <span className="text-[10px] text-blue-600 font-medium animate-in fade-in whitespace-nowrap">
+                            → 将调整为 {targetValue}s
                         </span>
                     )}
 
+                    {/* Model Limit Warning - Enhanced */}
+                    {modelMaxDuration && duration > modelMaxDuration && (
+                        <div className="flex items-center gap-2 flex-wrap">
+                            <span className={cn(
+                                "text-xs px-2 py-1 rounded border font-medium animate-in fade-in whitespace-nowrap",
+                                singleClipMode
+                                    ? "text-red-600 bg-red-50 border-red-200"
+                                    : "text-amber-600 bg-amber-50 border-amber-200"
+                            )}>
+                                {singleClipMode
+                                    ? `超过模型上限 ${modelMaxDuration}s (无法生成)`
+                                    : `超过模型上限 ${modelMaxDuration}s (将分段生成)`}
+                            </span>
+                            <button
+                                type="button"
+                                onClick={() => onDurationChange?.(modelMaxDuration)}
+                                className="text-xs px-2 py-1 rounded border border-primary/30 text-primary hover:bg-primary/10 transition-colors font-medium whitespace-nowrap"
+                                title={`调整为模型最大值 ${modelMaxDuration}s`}
+                            >
+                                调整为 {modelMaxDuration}s
+                            </button>
+                        </div>
+                    )}
+
                     {actualDuration && actualDuration > 0 && (
-                        <span className="text-xs text-muted-foreground">
+                        <span className="text-xs text-muted-foreground whitespace-nowrap">
                             实际: {actualDuration.toFixed(1)}s
                         </span>
                     )}
@@ -147,11 +204,20 @@ export function DurationSlider({
                         </button>
                     )}
 
-                    <span className="text-sm font-bold font-mono bg-muted px-2 py-0.5 rounded text-foreground">
+                    <span className="text-sm font-bold font-mono bg-muted px-2 py-0.5 rounded text-foreground whitespace-nowrap">
                         {duration}s
                     </span>
                 </div>
             </div>
+
+            {/* Supported durations labels (below slider for discrete models) */}
+            {allowedDurations && allowedDurations.length > 0 && (
+                <div className="flex justify-between text-[10px] text-muted-foreground mt-1 px-2">
+                    {allowedDurations.map(d => (
+                        <span key={d} className="font-medium">{d}s</span>
+                    ))}
+                </div>
+            )}
 
             {/* Long-shot hint */}
             {showHint && (

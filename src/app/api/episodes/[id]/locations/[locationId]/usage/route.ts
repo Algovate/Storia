@@ -1,4 +1,4 @@
-import { NextRequest } from "next/server";
+import type { NextRequest } from "next/server";
 import prisma from "@/lib/db";
 import { handleApiError, successResponse, getRouteParams } from "@/lib/apiUtils";
 
@@ -10,13 +10,12 @@ export async function GET(
     try {
         const { locationId } = await getRouteParams(params);
 
-        // Get scenes that reference this location
+        // Get scenes that reference this episode location
+        // Note: Only check episodeLocationId, not seriesLocationId
+        // seriesLocationId references SeriesLocation, not EpisodeLocation
         const scenes = await prisma.scene.findMany({
             where: {
-                OR: [
-                    { episodeLocationId: locationId },
-                    { seriesLocationId: locationId }
-                ]
+                episodeLocationId: locationId
             },
             select: { id: true, name: true, order: true },
             orderBy: { order: 'asc' },

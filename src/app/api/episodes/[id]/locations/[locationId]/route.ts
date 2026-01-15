@@ -1,41 +1,57 @@
-import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/db";
-import { successResponse, errorResponse } from "@/lib/api/response";
+import type { NextRequest } from "next/server";
+import prisma from "@/lib/db";
+import { handleApiError, successResponse, notFoundResponse, getRouteParams } from "@/lib/apiUtils";
 
+// PATCH /api/episodes/[id]/locations/[locationId] - update episode location
 export async function PATCH(
-    req: NextRequest,
+    request: NextRequest,
     { params }: { params: Promise<{ id: string; locationId: string }> }
 ) {
     try {
-        const { locationId } = await params;
-        const body = await req.json();
+        const { id: episodeId, locationId } = await getRouteParams(params);
+        const body = await request.json();
+
+        // Verify that the location belongs to the specified episode
+        const location = await prisma.episodeLocation.findFirst({
+            where: { id: locationId, episodeId },
+        });
+        if (!location) {
+            return notFoundResponse("Episode location");
+        }
 
         const updated = await prisma.episodeLocation.update({
             where: { id: locationId },
             data: body,
         });
 
-        return NextResponse.json(updated);
+        return successResponse(updated);
     } catch (error) {
-        console.error("[Location Update API]", error);
-        return errorResponse("Failed to update location", 500);
+        return handleApiError(error, "update episode location");
     }
 }
 
+// DELETE /api/episodes/[id]/locations/[locationId] - delete episode location
 export async function DELETE(
-    req: NextRequest,
+    _request: NextRequest,
     { params }: { params: Promise<{ id: string; locationId: string }> }
 ) {
     try {
-        const { locationId } = await params;
+        const { id: episodeId, locationId } = await getRouteParams(params);
+
+        // Verify that the location belongs to the specified episode
+        const location = await prisma.episodeLocation.findFirst({
+            where: { id: locationId, episodeId },
+        });
+        if (!location) {
+            return notFoundResponse("Episode location");
+        }
 
         // Check if location is referenced by scenes
+        // Note: Only check episodeLocationId, not seriesLocationId
+        // seriesLocationId references SeriesLocation, not EpisodeLocation
         const referencingScenes = await prisma.scene.findMany({
             where: {
-                OR: [
-                    { episodeLocationId: locationId },
-                    { seriesLocationId: locationId }
-                ]
+                episodeLocationId: locationId
             },
             select: { id: true, name: true, order: true },
         });
@@ -47,18 +63,17 @@ export async function DELETE(
                 .join('、');
             const moreText = referencingScenes.length > 3 ? ' 等' : '';
 
-            return errorResponse(
-                `Location is referenced by ${referencingScenes.length} 个场景 (${sceneNames}${moreText})`,
-                400
+            return handleApiError(
+                new Error(`Location is referenced by ${referencingScenes.length} 个场景 (${sceneNames}${moreText})`),
+                "delete episode location"
             );
         }
 
         await prisma.episodeLocation.delete({
             where: { id: locationId },
         });
-        return successResponse({ success: true });
+        return successResponse({ message: "Episode location deleted successfully" });
     } catch (error) {
-        console.error("[Location Delete API]", error);
-        return errorResponse("Failed to delete location", 500);
+        return handleApiError(error, "delete episode location");
     }
 }
