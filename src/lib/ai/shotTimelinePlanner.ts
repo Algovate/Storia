@@ -35,9 +35,9 @@ export async function generateShotTimelinePlan(
     input: ShotTimelineInput
 ): Promise<ShotTimelinePlan> {
     const modelName = getEffectiveModel("shot_timeline_analysis", "text");
-    
+
     const prompt = buildShotTimelinePrompt(input);
-    
+
     try {
         const response = await unifiedAI.models.generateContent({
             model: modelName,
@@ -198,17 +198,17 @@ function buildShotTimelinePrompt(input: ShotTimelineInput): string {
     {
       "startTime": 绝对秒数（支持小数，如0.00）,
       "endTime": 绝对秒数（支持小数，如2.40）,
-      "label": "Phase标题（格式：Phase N 或 Phase N - 描述性名称，如'Phase 1 - Arrival Drift'、'Phase 2 - Door Opening'，N从1开始编号）",
-      "sceneDescription": "该Phase的画面描述（包含场景、角色状态、环境等视觉元素）",
-      "action": "该Phase的详细动作描述（该时间段内的具体动作和表演）",
+      "label": "Phase标题（必须中文，格式：Phase N 或 Phase N - 描述性名称，如'Phase 1 - 角色登场'、'Phase 2 - 推门'，N从1开始编号）",
+      "sceneDescription": "该Phase的画面描述（包含场景、角色状态、环境等视觉元素，必须中文）",
+      "action": "该Phase的详细动作描述（该时间段内的具体动作和表演，必须中文）",
       "dialogue": "该Phase的对白（如果有，格式：'角色名：台词'，如'小舞：荣荣，我们可以一起玩吗？'）",
       "narration": "该Phase的旁白（如果有，如'阳光明媚的午后，两个女孩在草地上相遇'）",
-      "description": "该Phase的综合视觉描述（包含动作、镜头运动、焦点、光线、氛围等，参考专业分镜脚本格式，可由sceneDescription和action组合生成）",
-      "cameraInfo": "镜头技术参数（如'35mm, slow push-in'或'50mm, static'，可从cameraMotion/cameraType推断）",
-      "purpose": "该Phase的目的说明（如'establish setting and tone'或'create human focal moment'）"
+      "description": "该Phase的综合视觉描述（包含动作、镜头运动、焦点、光线、氛围等，参考专业分镜脚本格式，可由sceneDescription和action组合生成，必须中文）",
+      "cameraInfo": "镜头技术参数（尽量中文描述，保留必要技术术语，如'35mm, 缓慢推镜头'或'50mm, 固定镜头'，可从cameraMotion/cameraType推断）",
+      "purpose": "该Phase的目的说明（必须中文，如'确立场景氛围'或'展示角色情绪'）"
     }
   ],
-  "reasoning": "简要说明为什么这样规划timeline（1-2句话）"
+  "reasoning": "简要说明为什么这样规划timeline（1-2句话，必须中文）"
 }`;
 
     return prompt;
@@ -225,8 +225,8 @@ function normalizePhase(
 ): ShotTimelinePhase {
     const phaseNumber = index + 1;
     const startTime = typeof phase.startTime === "number" ? phase.startTime : (index * duration) / totalPhases;
-    const endTime = typeof phase.endTime === "number" 
-        ? phase.endTime 
+    const endTime = typeof phase.endTime === "number"
+        ? phase.endTime
         : (index + 1) * duration / totalPhases;
 
     return {
@@ -238,7 +238,7 @@ function normalizePhase(
         dialogue: phase.dialogue || null,
         narration: phase.narration || null,
         description: phase.description || `${phase.sceneDescription || ""} ${phase.action || ""}`.trim(),
-        cameraInfo: phase.cameraInfo || "35mm, static",
+        cameraInfo: phase.cameraInfo || "35mm, 固定镜头",
         purpose: phase.purpose || getDefaultPurpose(index, totalPhases),
     };
 }
@@ -248,11 +248,11 @@ function normalizePhase(
  */
 function getDefaultPurpose(index: number, total: number): string {
     if (index === 0) {
-        return "establish setting and tone";
+        return "确立场景和基调";
     } else if (index === total - 1) {
-        return "complete the action sequence";
+        return "完成动作序列";
     } else {
-        return "show key transition moment";
+        return "展示关键过渡时刻";
     }
 }
 
@@ -269,28 +269,42 @@ function createFallbackPlan(input: ShotTimelineInput): ShotTimelinePlan {
             {
                 startTime: 0,
                 endTime: Number(midPoint.toFixed(2)),
-                label: "Phase 1 - Opening",
+                label: "Phase 1 - 开场",
                 sceneDescription: input.sceneDescription || input.action,
                 action: input.action,
                 dialogue: input.dialogue || null,
                 narration: input.narration || null,
                 description: input.action,
-                cameraInfo: input.cameraMotion ? `${input.focalLength || "35mm"}, ${input.cameraMotion}` : "35mm, static",
-                purpose: "establish setting and tone",
+                cameraInfo: input.cameraMotion ? `${input.focalLength || "35mm"}, ${translateCameraMotion(input.cameraMotion)}` : "35mm, 固定镜头",
+                purpose: "确立场景和基调",
             },
             {
                 startTime: Number(midPoint.toFixed(2)),
                 endTime: Number(duration.toFixed(2)),
-                label: "Phase 2 - Continuation",
+                label: "Phase 2 - 动作延续",
                 sceneDescription: input.sceneDescription || input.action,
                 action: input.action,
                 dialogue: null,
                 narration: null,
                 description: input.action,
-                cameraInfo: input.cameraMotion ? `${input.focalLength || "35mm"}, ${input.cameraMotion}` : "35mm, static",
-                purpose: "complete the action sequence",
+                cameraInfo: input.cameraMotion ? `${input.focalLength || "35mm"}, ${translateCameraMotion(input.cameraMotion)}` : "35mm, 固定镜头",
+                purpose: "完成动作序列",
             },
         ],
         reasoning: "Fallback plan: simple two-phase timeline",
     };
+}
+
+function translateCameraMotion(motion: string): string {
+    const map: Record<string, string> = {
+        "static": "固定",
+        "pan": "摇摄",
+        "tilt": "倾斜",
+        "zoom in": "推镜头",
+        "zoom out": "拉镜头",
+        "dolly": "移动摄影",
+        "truck": "平移",
+        "pedestal": "升降",
+    };
+    return map[motion.toLowerCase()] || motion;
 }

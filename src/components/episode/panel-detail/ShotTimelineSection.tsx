@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { ChevronDown, ChevronRight, Sparkles, RefreshCw, CheckCircle2, Clock, Camera, Mic, FileText, AlertTriangle, Maximize2, MoreHorizontal } from "lucide-react";
+import { ChevronDown, ChevronRight, Sparkles, RefreshCw, CheckCircle2, Clock, Camera, Mic, FileText, AlertTriangle, Maximize2, MoreHorizontal, Clapperboard } from "lucide-react";
 import type { Panel } from "@/types/episode";
 import type { ShotTimelinePlan, ShotTimelinePhase } from "@/types/keyframes";
 import { cn } from "@/lib/utils";
@@ -28,6 +28,10 @@ export function ShotTimelineSection({
     const [isExpanded, setIsExpanded] = useState(true);
     const [localShotTimelinePlan, setLocalShotTimelinePlan] = useState<ShotTimelinePlan | null>(shotTimelinePlan || null);
     const [localShotTimelineGridImage, setLocalShotTimelineGridImage] = useState<string | null>(shotTimelineGridImage || null);
+
+    // Automation toggles
+    const [autoGenerateGrid, setAutoGenerateGrid] = useState(false);
+    const [autoRegeneratePlan, setAutoRegeneratePlan] = useState(false);
 
     // Check if panel has saved shot timeline
     const hasPlan = !!(localShotTimelinePlan || panel.shotTimelinePlanJson);
@@ -107,21 +111,46 @@ export function ShotTimelineSection({
                             </div>
 
                             {/* Primary Generate Button (Plan) */}
-                            <div className="flex gap-2">
+                            <div className="flex gap-2 items-center">
                                 {onGenerateShotTimelinePlan && (
-                                    <button
-                                        onClick={(e) => {
-                                            e.stopPropagation();
-                                            onGenerateShotTimelinePlan({ saveToPanel: true }).then(res => {
-                                                if (res?.plan) setLocalShotTimelinePlan(res.plan);
-                                            });
-                                        }}
-                                        disabled={isGeneratingShotTimelinePlan}
-                                        className="h-6 px-2 rounded border border-border bg-background hover:bg-accent hover:text-accent-foreground text-[10px] flex items-center gap-1 transition-colors"
-                                    >
-                                        <Sparkles className="h-3 w-3" />
-                                        {activePlan ? "重新生成计划" : "生成计划"}
-                                    </button>
+                                    <>
+                                        <div className="flex items-center gap-1.5 mr-1">
+                                            <input
+                                                type="checkbox"
+                                                id="autoGenGrid"
+                                                className="h-3 w-3 rounded border-gray-300 text-primary focus:ring-primary"
+                                                checked={autoGenerateGrid}
+                                                onChange={(e) => setAutoGenerateGrid(e.target.checked)}
+                                            />
+                                            <label htmlFor="autoGenGrid" className="text-[10px] text-muted-foreground cursor-pointer select-none whitespace-nowrap">
+                                                生成后自动生成Grid
+                                            </label>
+                                        </div>
+                                        <button
+                                            onClick={(e) => {
+                                                e.stopPropagation();
+                                                onGenerateShotTimelinePlan({ saveToPanel: true }).then(async res => {
+                                                    if (res?.plan) setLocalShotTimelinePlan(res.plan);
+
+                                                    // Chained Grid Generation
+                                                    if (autoGenerateGrid && res?.savedPlan && onGenerateShotTimelineGrid) {
+                                                        try {
+                                                            const gridRes = await onGenerateShotTimelineGrid({ saveToPanel: true, regeneratePlan: false });
+                                                            if (gridRes?.gridImage?.imageData) setLocalShotTimelineGridImage(gridRes.gridImage.imageData);
+                                                            else if (gridRes?.gridImageUrl) setLocalShotTimelineGridImage(gridRes.gridImageUrl);
+                                                        } catch (error) {
+                                                            console.error("Auto grid generation failed:", error);
+                                                        }
+                                                    }
+                                                });
+                                            }}
+                                            disabled={isGeneratingShotTimelinePlan || isGeneratingShotTimelineGrid}
+                                            className="h-6 px-2 rounded border border-border bg-background hover:bg-accent hover:text-accent-foreground text-[10px] flex items-center gap-1 transition-colors"
+                                        >
+                                            <Sparkles className="h-3 w-3" />
+                                            {activePlan ? "重新生成计划" : "生成计划"}
+                                        </button>
+                                    </>
                                 )}
                             </div>
                         </div>
@@ -175,17 +204,33 @@ export function ShotTimelineSection({
                                     Grid 预览
                                 </h4>
                                 {onGenerateShotTimelineGrid && (
-                                    <button
-                                        onClick={() => onGenerateShotTimelineGrid({ regeneratePlan: false, saveToPanel: true }).then(res => {
-                                            if (res?.gridImage?.imageData) setLocalShotTimelineGridImage(res.gridImage.imageData);
-                                            else if (res?.gridImageUrl) setLocalShotTimelineGridImage(res.gridImageUrl);
-                                        })}
-                                        disabled={isGeneratingShotTimelineGrid}
-                                        className="text-[10px] flex items-center gap-1 text-muted-foreground hover:text-primary transition-colors"
-                                    >
-                                        <RefreshCw className={cn("h-3 w-3", isGeneratingShotTimelineGrid && "animate-spin")} />
-                                        {activeGridImage ? "重新生成 Grid" : "生成 Grid"}
-                                    </button>
+                                    <div className="flex items-center gap-2">
+                                        <div className="flex items-center gap-1.5">
+                                            <input
+                                                type="checkbox"
+                                                id="autoRegenPlan"
+                                                className="h-3 w-3 rounded border-gray-300 text-primary focus:ring-primary"
+                                                checked={autoRegeneratePlan}
+                                                onChange={(e) => setAutoRegeneratePlan(e.target.checked)}
+                                            />
+                                            <label htmlFor="autoRegenPlan" className="text-[10px] text-muted-foreground cursor-pointer select-none whitespace-nowrap">
+                                                生成前先重新生成Plan
+                                            </label>
+                                        </div>
+                                        <button
+                                            onClick={() => onGenerateShotTimelineGrid({ regeneratePlan: autoRegeneratePlan, saveToPanel: true }).then(res => {
+                                                if (res?.gridImage?.imageData) setLocalShotTimelineGridImage(res.gridImage.imageData);
+                                                else if (res?.gridImageUrl) setLocalShotTimelineGridImage(res.gridImageUrl);
+
+                                                if (res?.plan && autoRegeneratePlan) setLocalShotTimelinePlan(res.plan);
+                                            })}
+                                            disabled={isGeneratingShotTimelineGrid || isGeneratingShotTimelinePlan}
+                                            className="text-[10px] flex items-center gap-1 text-muted-foreground hover:text-primary transition-colors"
+                                        >
+                                            <RefreshCw className={cn("h-3 w-3", isGeneratingShotTimelineGrid && "animate-spin")} />
+                                            {activeGridImage ? "重新生成 Grid" : "生成 Grid"}
+                                        </button>
+                                    </div>
                                 )}
                             </div>
 
@@ -305,6 +350,14 @@ function TimelinePhaseCard({ phase, index, isLast }: { phase: ShotTimelinePhase;
                                         <Maximize2 className="h-3 w-3" /> 画面
                                     </span>
                                     <p className="text-foreground/90 leading-snug">{phase.sceneDescription}</p>
+                                </div>
+                            )}
+                            {phase.action && (
+                                <div className="space-y-0.5">
+                                    <span className="text-[10px] font-semibold text-muted-foreground flex items-center gap-1">
+                                        <Clapperboard className="h-3 w-3" /> 动作
+                                    </span>
+                                    <p className="text-foreground/90 leading-snug">{phase.action}</p>
                                 </div>
                             )}
 

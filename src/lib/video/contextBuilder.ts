@@ -263,9 +263,14 @@ export async function prepareVideoGenerationContext(
     const initialDuration = firstKeyframeSegment ? firstKeyframeSegment.durationSec : durationForSegments;
     const initialEndImageUrl = firstKeyframeSegment?.endImageUrl || undefined;
 
+    // Priority: shotTimelineGridImageUrl > keyframe segment startImageUrl > panel.imageUrl
+    const effectiveStartImage = panel.shotTimelineGridImageUrl 
+        || firstKeyframeSegment?.startImageUrl 
+        || panelInput.imageUrl;
+    
     const initialPanelInput = {
         ...panelInput,
-        imageUrl: firstKeyframeSegment?.startImageUrl || panelInput.imageUrl,
+        imageUrl: effectiveStartImage,
         videoDuration: initialDuration,
     };
 
@@ -310,8 +315,11 @@ export async function prepareVideoGenerationContext(
     );
 
     // Format the result for Dry Run preview
+    // Priority: Use shotTimelineGridImageUrl if available, otherwise fall back to panel.imageUrl
+    const startImageUrl = panel.shotTimelineGridImageUrl || panelInput.imageUrl;
     const inputs: Record<string, any> = {
-        imageUrl: panelInput.imageUrl,
+        imageUrl: startImageUrl,
+        startImage: startImageUrl,
         videoDuration: panelInput.videoDuration,
     };
     if (initialEndImageUrl) {
@@ -326,9 +334,24 @@ export async function prepareVideoGenerationContext(
     if (panelInput.aspectRatio) {
         inputs.aspectRatio = panelInput.aspectRatio;
     }
+    // Store shotTimelineGridImageUrl in inputs for DryRunDialog to detect
+    if (panel.shotTimelineGridImageUrl) {
+        inputs.shotTimelineGridImageUrl = panel.shotTimelineGridImageUrl;
+    }
 
     // Collect all referenced images for Dry Run display
     const relatedReferenceImages: Array<{ data: string; mimeType?: string; label?: string }> = [];
+    
+    // Priority: Add Shot Timeline Grid Image first (if available)
+    // This should be the primary reference image when shot timeline is used
+    if (panel.shotTimelineGridImageUrl) {
+        relatedReferenceImages.push({
+            data: panel.shotTimelineGridImageUrl,
+            label: 'Shot Timeline Grid (参考拼图)',
+            mimeType: 'image/jpeg'
+        });
+    }
+    
     if (episode?.characters) {
         const textToAnalyze = ((panel.action || "") + " " + (panel.dialogue || "")).toLowerCase();
         const foundCharacters = episode.characters.filter(c =>

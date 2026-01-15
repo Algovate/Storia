@@ -8,11 +8,11 @@ import {
 import { cn } from "@/lib/utils";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Button } from "@/components/ui/Button";
-import { Copy, Terminal, Image as ImageIcon, FileJson, Wand2, Settings2, Video } from "lucide-react";
+import { Copy, Terminal, Image as ImageIcon, Wand2, Settings2 } from "lucide-react";
 import { Textarea } from "@/components/ui/Textarea";
-import { Loader2, Grid3X3, RefreshCw } from "lucide-react";
+import { Grid3X3 } from "lucide-react";
 
-import { useState, useRef, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { useToast } from "@/components/ui/Toast";
 import Image from "next/image";
 
@@ -53,17 +53,36 @@ export function DryRunDialog({
     // Grid Logic
     const [useGridReference, setUseGridReference] = useState(false);
     const [gridImageUrl, setGridImageUrl] = useState<string | null>(null);
-    const [isGeneratingGrid, setIsGeneratingGrid] = useState(false);
-    const [gridError, setGridError] = useState<string | null>(null);
 
     // Reset state when data changes
     useEffect(() => {
         if (open && data) {
             setEditedPrompt(data.prompt);
             setEditedReferences(data.referenceImages || []);
+
+            // Automatically detect and use shot timeline grid image if available
+            const gridImage = data.referenceImages?.find(img =>
+                img.label?.includes('Shot Timeline Grid') ||
+                img.label?.includes('参考拼图')
+            );
+
+            if (gridImage) {
+                setGridImageUrl(gridImage.data);
+                setUseGridReference(true); // Automatically enable using grid as start frame
+            } else if (data.inputs?.shotTimelineGridImageUrl) {
+                // Fallback: check inputs directly
+                setGridImageUrl(data.inputs.shotTimelineGridImageUrl as string);
+                setUseGridReference(true);
+            } else {
+                // Reset grid state if no grid image found
+                setGridImageUrl(null);
+                setUseGridReference(false);
+            }
         } else if (!open) {
             setEditedPrompt("");
             setEditedReferences([]);
+            setGridImageUrl(null);
+            setUseGridReference(false);
         }
     }, [open, data]);
 
@@ -88,55 +107,8 @@ export function DryRunDialog({
         onOpenChange(false);
     };
 
-    const handleGenerateGrid = async () => {
-        // Collect all available image URLs
-        const urls: string[] = [];
-        // 1. Start Frame
-        if (data?.inputs?.imageUrl) urls.push(data.inputs.imageUrl as string);
-        else if (data?.inputs?.startImage) urls.push(data.inputs.startImage as string);
-
-        // 2. References
-        const refImages = data?.referenceImages || [];
-        refImages.forEach(img => {
-            // Avoid duplicates
-            if (!urls.includes(img.data)) {
-                urls.push(img.data);
-            }
-        });
-
-        if (urls.length === 0) {
-            setGridError("没有可用的参考图片");
-            return;
-        }
-
-        setIsGeneratingGrid(true);
-        setGridError(null);
-
-        try {
-            const response = await fetch('/api/tools/reference-grid', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ imageUrls: urls })
-            });
-
-            if (!response.ok) throw new Error("生成失败");
-
-            const blob = await response.blob();
-            // Convert to base64 data URI for easier handling downstream (sora2Adapter)
-            const reader = new FileReader();
-            reader.readAsDataURL(blob);
-            reader.onloadend = () => {
-                const base64data = reader.result as string;
-                setGridImageUrl(base64data);
-                setUseGridReference(true);
-                setIsGeneratingGrid(false);
-            };
-        } catch (error) {
-            console.error(error);
-            setGridError("拼图生成失败");
-            setIsGeneratingGrid(false);
-        }
-    };
+    // Grid generation logic removed as controls were removed
+    // const handleGenerateGrid = async () => { ... }
 
     if (!data && !isLoading) return null;
 
@@ -259,61 +231,31 @@ export function DryRunDialog({
                                         参考资产 (可调整)
                                     </h3>
                                     <div className="ml-auto flex items-center gap-2">
-                                        {gridImageUrl && (
-                                            <div className="flex items-center gap-2">
-                                                <input
-                                                    type="checkbox"
-                                                    id="useGrid"
-                                                    checked={useGridReference}
-                                                    onChange={(e) => setUseGridReference(e.target.checked)}
-                                                    className="w-3.5 h-3.5"
-                                                />
-                                                <label htmlFor="useGrid" className="text-[10px] cursor-pointer text-muted-foreground select-none">
-                                                    使用拼图作为起始帧
-                                                </label>
-                                            </div>
-                                        )}
-                                        <Button
-                                            variant="outline"
-                                            size="sm"
-                                            className="h-6 text-[10px] px-2 gap-1"
-                                            onClick={handleGenerateGrid}
-                                            disabled={isGeneratingGrid}
-                                        >
-                                            {isGeneratingGrid ? <Loader2 className="w-3 h-3 animate-spin" /> : <Grid3X3 className="w-3 h-3" />}
-                                            {gridImageUrl ? "重新生成拼图" : "生成参考拼图"}
-                                        </Button>
+                                        {/* Grid controls removed as requested */}
                                     </div>
                                 </div>
 
                                 <ScrollArea className="flex-1 bg-muted/5">
                                     <div className="p-4 space-y-6">
                                         {/* GRID PREVIEW SECTION */}
-                                        {(gridImageUrl || isGeneratingGrid) && (
+                                        {gridImageUrl && (
                                             <div className="space-y-2 border-b pb-4 border-dashed">
                                                 <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-2">
                                                     <Grid3X3 className="w-3 h-3" />
-                                                    参考图智能拼图预览 (Auto Grid)
+                                                    Shot Timeline Grid (参考拼图)
                                                 </h4>
                                                 <div className="relative aspect-square w-full max-w-[240px] mx-auto border rounded-lg overflow-hidden bg-background shadow-sm ring-1 ring-border">
-                                                    {isGeneratingGrid ? (
-                                                        <div className="absolute inset-0 flex items-center justify-center bg-muted/30">
-                                                            <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
-                                                        </div>
-                                                    ) : gridImageUrl ? (
-                                                        <Image
-                                                            src={gridImageUrl}
-                                                            alt="Grid Preview"
-                                                            fill
-                                                            className="object-contain"
-                                                            unoptimized
-                                                        />
-                                                    ) : null}
+                                                    <Image
+                                                        src={gridImageUrl}
+                                                        alt="Shot Timeline Grid Preview"
+                                                        fill
+                                                        className="object-contain"
+                                                        unoptimized
+                                                    />
                                                 </div>
-                                                {gridError && <p className="text-[10px] text-destructive text-center">{gridError}</p>}
                                                 {useGridReference && (
                                                     <p className="text-[10px] text-emerald-600 text-center font-medium bg-emerald-50 py-1 rounded">
-                                                        已启用：此拼图将替代单张起始帧发送给 AI
+                                                        已启用：此拼图将作为起始帧发送给 AI
                                                     </p>
                                                 )}
                                             </div>
