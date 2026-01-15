@@ -7,7 +7,7 @@ interface ShotTimelineSectionProps {
     panel: Panel;
     onPreviewImageChange?: (url: string | null) => void;
     onGenerateShotTimelinePlan?: (options?: { saveToPanel?: boolean }) => Promise<{ plan: ShotTimelinePlan; formattedTimeline: string | null; gridImage?: { imageData: string; mimeType: string; prompt: string } | null; gridImageUrl?: string | null; saved?: boolean; savedPlan?: boolean; savedGrid?: boolean }>;
-    onGenerateShotTimelineGrid?: (options?: { saveToPanel?: boolean }) => Promise<{ plan: ShotTimelinePlan; formattedTimeline: string | null; gridImage?: { imageData: string; mimeType: string; prompt: string } | null; gridImageUrl?: string | null; saved?: boolean; savedPlan?: boolean; savedGrid?: boolean }>;
+    onGenerateShotTimelineGrid?: (options?: { saveToPanel?: boolean; regeneratePlan?: boolean }) => Promise<{ plan: ShotTimelinePlan; formattedTimeline: string | null; gridImage?: { imageData: string; mimeType: string; prompt: string } | null; gridImageUrl?: string | null; saved?: boolean; savedPlan?: boolean; savedGrid?: boolean }>;
     isGeneratingShotTimelinePlan?: boolean;
     isGeneratingShotTimelineGrid?: boolean;
     shotTimelinePlan?: ShotTimelinePlan | null;
@@ -138,8 +138,11 @@ export function ShotTimelineSection({
                             onClick={async (e) => {
                                 e.stopPropagation();
                                 try {
-                                    const result = await onGenerateShotTimelineGrid({ saveToPanel: true });
+                                    const result = await onGenerateShotTimelineGrid({ regeneratePlan: true, saveToPanel: true });
                                     if (result) {
+                                        if (result.plan) {
+                                            setLocalShotTimelinePlan(result.plan);
+                                        }
                                         if (result.gridImage?.imageData) {
                                             setLocalShotTimelineGridImage(result.gridImage.imageData);
                                         } else if (result.gridImageUrl) {
@@ -151,12 +154,12 @@ export function ShotTimelineSection({
                                     // Error handled by hook
                                 }
                             }}
-                            disabled={isGeneratingShotTimelineGrid || !panel.imageUrl || !hasPlan}
+                            disabled={isGeneratingShotTimelineGrid || !panel.imageUrl}
                             className="h-7 px-2 shrink-0 rounded-md border border-border/50 bg-background flex items-center justify-center gap-1 text-[10px] font-medium text-muted-foreground hover:text-primary hover:border-primary/50 hover:bg-primary/5 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                            title={hasPlan ? "生成并保存 Grid 拼图（依赖已有 Shot Timeline）" : "请先生成 Shot Timeline"}
+                            title="先重新生成时间轴，再生成并保存 Grid 图"
                         >
                             <RefreshCw className="h-3 w-3" />
-                            {isGeneratingShotTimelineGrid ? "Grid 生成中..." : "生成 / 重新生成 Grid 图"}
+                            {isGeneratingShotTimelineGrid ? "生成中..." : "生成 / 重新生成 Grid 图"}
                         </button>
                     )}
                 </div>
@@ -252,33 +255,12 @@ export function ShotTimelineSection({
                             )}
                             {/* Action Buttons */}
                             <div className="flex items-center gap-2 pt-2 border-t border-border/40">
-                                {onGenerateShotTimelinePlan && (
-                                    <button
-                                        onClick={async (e) => {
-                                            e.stopPropagation();
-                                            try {
-                                                const result = await onGenerateShotTimelinePlan({ saveToPanel: false });
-                                                if (result) {
-                                                    setLocalShotTimelinePlan(result.plan);
-                                                    setShowShotTimeline(true);
-                                                }
-                                            } catch (error) {
-                                                // Error handled by hook
-                                            }
-                                        }}
-                                        disabled={isGeneratingShotTimelinePlan}
-                                        className="flex-1 h-7 px-2 rounded-md border border-primary/50 bg-primary/10 text-primary hover:bg-primary/20 flex items-center justify-center gap-1.5 text-[10px] font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                                    >
-                                        <Save className="h-3 w-3" />
-                                        仅重新生成时间轴
-                                    </button>
-                                )}
                                 {onGenerateShotTimelineGrid && (
                                     <button
                                         onClick={async (e) => {
                                             e.stopPropagation();
                                             try {
-                                                const result = await onGenerateShotTimelineGrid({ saveToPanel: false });
+                                                const result = await onGenerateShotTimelineGrid({ regeneratePlan: false, saveToPanel: false });
                                                 if (result) {
                                                     if (result.gridImage?.imageData) {
                                                         setLocalShotTimelineGridImage(result.gridImage.imageData);
@@ -293,9 +275,10 @@ export function ShotTimelineSection({
                                         }}
                                         disabled={isGeneratingShotTimelineGrid || !panel.imageUrl || !hasPlan}
                                         className="flex-1 h-7 px-2 rounded-md border border-border/50 bg-background hover:bg-muted flex items-center justify-center gap-1.5 text-[10px] font-medium text-muted-foreground hover:text-foreground transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                                        title="基于现有时间轴生成 Grid 图（不重新生成时间轴）"
                                     >
                                         <RefreshCw className="h-3 w-3" />
-                                        仅重新生成 Grid 图
+                                        仅生成 Grid 图
                                     </button>
                                 )}
                             </div>

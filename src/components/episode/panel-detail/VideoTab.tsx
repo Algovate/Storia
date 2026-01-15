@@ -35,7 +35,7 @@ interface VideoTabProps {
     onPreviewImageChange?: (url: string | null) => void;
     // Shot Timeline props
     onGenerateShotTimelinePlan?: (options?: { saveToPanel?: boolean }) => Promise<{ plan: any; formattedTimeline: string | null; gridImage?: { imageData: string; mimeType: string; prompt: string } | null; gridImageUrl?: string | null; saved?: boolean; savedPlan?: boolean; savedGrid?: boolean }>;
-    onGenerateShotTimelineGrid?: (options?: { saveToPanel?: boolean }) => Promise<{ plan: any; formattedTimeline: string | null; gridImage?: { imageData: string; mimeType: string; prompt: string } | null; gridImageUrl?: string | null; saved?: boolean; savedPlan?: boolean; savedGrid?: boolean }>;
+    onGenerateShotTimelineGrid?: (options?: { saveToPanel?: boolean; regeneratePlan?: boolean }) => Promise<{ plan: any; formattedTimeline: string | null; gridImage?: { imageData: string; mimeType: string; prompt: string } | null; gridImageUrl?: string | null; saved?: boolean; savedPlan?: boolean; savedGrid?: boolean }>;
     isGeneratingShotTimelinePlan?: boolean;
     isGeneratingShotTimelineGrid?: boolean;
     shotTimelinePlan?: any;

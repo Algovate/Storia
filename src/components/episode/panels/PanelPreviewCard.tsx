@@ -89,7 +89,7 @@ export function PanelPreviewCard({
     const { error: toastError, success: toastSuccess } = useToast();
     const [showDeleteDialog, setShowDeleteDialog] = useState(false);
     const [isScriptEditorOpen, setIsScriptEditorOpen] = useState(false);
-    const [isSummaryVisible, setIsSummaryVisible] = useState(true);
+    const [isSummaryVisible, setIsSummaryVisible] = useState(false);
 
     // Dry Run State
     const [isDryRunOpen, setIsDryRunOpen] = useState(false);
@@ -308,7 +308,7 @@ export function PanelPreviewCard({
                                 priority
                             />
                             {isKeyframePreview && (
-                                <div className="absolute bottom-2 left-2 z-10">
+                                <div className="absolute bottom-2 right-2 z-10">
                                     <Badge
                                         variant="secondary"
                                         className="bg-black/80 text-white border-white/20 hover:bg-black/80 hover:text-white"
