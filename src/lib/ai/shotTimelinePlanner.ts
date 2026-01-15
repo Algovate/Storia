@@ -43,7 +43,7 @@ export async function generateShotTimelinePlan(
             model: modelName,
             contents: [{ parts: [{ text: prompt }] }],
             config: {
-                temperature: 0.7,
+                temperature: 0.85,
                 responseMimeType: "application/json",
             }
         });
@@ -103,7 +103,7 @@ function buildShotTimelinePrompt(input: ShotTimelineInput): string {
         previousPanelContext,
     } = input;
 
-    let prompt = `你是一位专业的AI视频镜头时间轴规划专家，拥有10年的动态漫画制作经验。现在你需要为一个分镜生成Shot Timeline（镜头时间轴），总时长是${duration}秒，用于控制单个Sora视频clip内部的完整视觉演变（包括动作、镜头运动、光线、特效等）。
+    let prompt = `你是一位专业的AI视频镜头时间轴规划专家，拥有10年的动态漫画制作经验。现在你需要为一个分镜生成Shot Timeline（镜头时间轴），总时长是${duration}秒，用于控制单个Sora视频clip内部的完整视觉演变（包括动作、镜头运动、光线、特效等）。为了获得更细致、专业的视觉叙事，请优先使用较多的 Phase，将关键动作、情绪变化和镜头运动拆分得更精细。
 
 ## 分镜信息
 - 动作描述：${action}
@@ -124,17 +124,42 @@ function buildShotTimelinePrompt(input: ShotTimelineInput): string {
 - 转场类型：${previousPanelContext.transitionType || 'cut'}`;
     }
 
+    // 根据输入特征给出推荐的 Phase 数量范围，引导模型更细致地拆分
+    const hasDialogue = !!dialogue && dialogue !== "无";
+    const hasNarration = !!narration && narration !== "无";
+    const hasEmotion = !!emotion && emotion !== "未指定";
+
+    let suggestedMin = 1;
+    let suggestedMax = Math.min(9, Math.max(3, Math.round(duration / 2)));
+
+    if (duration >= 6) {
+        suggestedMin = Math.max(suggestedMin, 5);
+        suggestedMax = Math.max(suggestedMax, 7);
+    }
+    if (hasDialogue || hasNarration) {
+        suggestedMin = Math.max(suggestedMin, 5);
+    }
+    if (hasEmotion) {
+        suggestedMin = Math.max(suggestedMin, 6);
+    }
+
+    // Clamp to valid range
+    suggestedMin = Math.min(Math.max(suggestedMin, 1), 9);
+    suggestedMax = Math.min(Math.max(suggestedMax, suggestedMin), 9);
+
+    const phaseSuggestion = `额外要求：基于当前分镜特征，推荐使用大约 ${suggestedMin}-${suggestedMax} 个 Phase，以捕捉动作细节、情绪微妙变化和镜头运动节奏。请在该范围内选择尽量丰富但不过度冗余的 Phase 数量，避免只用 1-2 个粗糙的大段。`;
+
     prompt += `
 ## 任务要求
-分析上述分镜信息，生成Shot Timeline规划。这个Timeline将用于Sora视频生成prompt中，帮助AI理解镜头在时间轴上的完整视觉演变（包括动作、镜头运动、光线、特效等）。
+分析上述分镜信息，生成Shot Timeline规划。这个Timeline将用于Sora视频生成prompt中，帮助AI理解镜头在时间轴上的完整视觉演变（包括动作、镜头运动、光线、特效等）。${phaseSuggestion}
 
 要求：
 1. 识别动作的关键转折点（如"开始推门"、"门半开"、"门完全打开"），将这些转折点作为Phase的边界
-2. 根据动作复杂度决定Phase数量（最多9个Phase）：
+2. 根据动作复杂度决定Phase数量（最多9个Phase，优先使用较多的Phase以获得更细致的表现）：
    - 简单动作：1-2个Phase
-   - 中等动作：2-4个Phase
-   - 复杂动作：4-6个Phase
-   - 极复杂动作：6-9个Phase（不超过9个）
+   - 中等动作：3-6个Phase
+   - 复杂动作：5-7个Phase
+   - 极复杂动作：7-9个Phase（不超过9个）
 3. 每个Phase的时间长度可以是0.5秒、1秒、2秒等任意值，取决于动作节奏：
    - 快速动作：0.5-1秒每个Phase
    - 正常动作：1-3秒每个Phase

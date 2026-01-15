@@ -190,11 +190,11 @@ export function ShotTimelineSection({
                             </div>
 
                             {activeGridImage ? (
-                                <div className="group relative w-full h-32 rounded-md overflow-hidden border border-border bg-muted/20">
+                                <div className="group relative w-full rounded-md overflow-hidden border border-border bg-muted/20">
                                     <img
                                         src={activeGridImage}
                                         alt="Timeline Grid"
-                                        className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                                        className="w-full h-auto max-h-[300px] object-contain transition-transform duration-500 group-hover:scale-105"
                                     />
                                     {/* Overlay Actions */}
                                     <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors flex items-center justify-center opacity-0 group-hover:opacity-100">
