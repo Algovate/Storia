@@ -100,7 +100,7 @@ export function ShotTimelineSection({
                 >
                     <div className="h-3 w-0.5 rounded-full bg-amber-500" />
                     {isExpanded ? <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" /> : <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />}
-                    Shot Timeline
+                    分镜时间轴
                 </div>
 
                 {/* Action Buttons */}
@@ -130,7 +130,7 @@ export function ShotTimelineSection({
                             title="生成并保存 Shot Timeline（文本与 Phase 列表）"
                         >
                             <Sparkles className="h-3 w-3" />
-                            {isGeneratingShotTimelinePlan ? "生成中..." : hasSavedShotTimeline ? "重新生成 Shot Timeline" : "生成 Shot Timeline"}
+                            {isGeneratingShotTimelinePlan ? "生成中..." : hasSavedShotTimeline ? "重新生成时间轴" : "生成分镜时间轴"}
                         </button>
                     )}
                     {onGenerateShotTimelineGrid && (
@@ -169,7 +169,7 @@ export function ShotTimelineSection({
                         <div className="space-y-2 p-3 rounded-md border border-primary/20 bg-primary/5">
                             <div className="flex items-center justify-between">
                                 <div className="flex items-center gap-2">
-                                    <h4 className="text-sm font-semibold text-foreground">Shot Timeline</h4>
+                                    <h4 className="text-sm font-semibold text-foreground">分镜时间轴</h4>
                                     {hasSavedShotTimeline && (
                                         <span className="text-[10px] text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-1.5 py-0.5 rounded flex items-center gap-1">
                                             <CheckCircle2 className="h-2.5 w-2.5" />
@@ -194,7 +194,7 @@ export function ShotTimelineSection({
                                 <div className="space-y-3">
                                     <div className="space-y-1 text-xs text-muted-foreground">
                                         <div className="flex items-center gap-3">
-                                            <p className="font-medium text-foreground">Phase 数量: {localShotTimelinePlan.phaseCount}</p>
+                                            <p className="font-medium text-foreground">阶段数量: {localShotTimelinePlan.phaseCount}</p>
                                             {planUpdatedAt && <span className="text-[10px] opacity-70">更新于: {formatDate(planUpdatedAt)}</span>}
                                         </div>
                                         {localShotTimelinePlan.reasoning && (
@@ -207,7 +207,7 @@ export function ShotTimelineSection({
                                         <div className="space-y-2 mt-3">
                                             <div className="text-xs font-semibold text-foreground/90 flex items-center gap-1.5">
                                                 <div className="h-3 w-0.5 rounded-full bg-primary/50" />
-                                                Phase 列表
+                                                阶段列表
                                             </div>
                                             <div className="space-y-2 max-h-[400px] overflow-y-auto pr-1">
                                                 {localShotTimelinePlan.phases.map((phase, index) => (
@@ -270,7 +270,7 @@ export function ShotTimelineSection({
                                         className="flex-1 h-7 px-2 rounded-md border border-primary/50 bg-primary/10 text-primary hover:bg-primary/20 flex items-center justify-center gap-1.5 text-[10px] font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                                     >
                                         <Save className="h-3 w-3" />
-                                        仅重新生成 Shot Timeline
+                                        仅重新生成时间轴
                                     </button>
                                 )}
                                 {onGenerateShotTimelineGrid && (
@@ -305,7 +305,7 @@ export function ShotTimelineSection({
                     {/* Empty State */}
                     {!showShotTimeline && !hasSavedShotTimeline && !localShotTimelinePlan && !localShotTimelineGridImage && (
                         <div className="text-center py-6 text-xs text-muted-foreground">
-                            <p>点击上方"生成"按钮开始生成 Shot Timeline</p>
+                            <p>点击上方"生成"按钮开始生成分镜时间轴</p>
                             <p className="mt-1 text-[10px] opacity-75">需要先有起始帧图片</p>
                         </div>
                     )}
