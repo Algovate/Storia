@@ -139,6 +139,23 @@ export function StoryEditorToolbar({
                     </button>
                 </div>
 
+                <div className="h-4 w-[1px] bg-border/50" />
+
+                {/* Stats Display */}
+                <div className="flex items-center gap-3 text-xs text-muted-foreground">
+                    <span title="当前字数">
+                        {storyEditor.wordCount} 字
+                    </span>
+                    {hasParsed && sceneCount > 0 && (
+                        <>
+                            <span className="w-1 h-1 rounded-full bg-border" />
+                            <span title="场景数量">
+                                {sceneCount} 场
+                            </span>
+                        </>
+                    )}
+                </div>
+
                 {/* Status Indicator - Icon only with tooltip */}
                 {(isSaving || showSavedHint || isDirty) && (
                     <div

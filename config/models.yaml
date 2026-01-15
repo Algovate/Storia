@@ -707,12 +707,14 @@ aliases:
   "models/qwen3-plus": qwen3-plus
   "models/gemini-3-pro-image-preview": gemini-3-pro-image-preview
   "models/gemini-2.0-flash-preview-image-generation": gemini-2.0-flash-preview-image-generation
+  wan2.6-t2i: wan2.6-t2i
+  gemini-2-5-flash-image: gemini-2-5-flash-image
 
   # Image edit model aliases
   seededit: doubao-seededit-3-0-i2i
   doubao-seededit: doubao-seededit-3-0-i2i
   doubao-seededit-3-0-i2i-250628: doubao-seededit-3-0-i2i
-  
+
   # Functional aliases (sync with ai.yaml)
   "models/gemini-3-pro-preview": gemini-3-pro
   audio_director: gemini-3-pro
@@ -721,6 +723,11 @@ aliases:
 
   doubao-1-8: doubao-1-8
   doubao-seed-1-8-251228: doubao-1-8
+  gemini-3-flash: gemini-3-flash
+  "models/gemini-3-flash-preview": gemini-3-flash
+  qwen-flash: qwen-flash
+  qwen-plus: qwen-plus
+  qwen3-max: qwen3-max
 
   # Video model aliases
   volcengine-seedance: seedance-1-5-pro
@@ -732,8 +739,17 @@ aliases:
   gptproto-sora2-v3: gptproto-sora-2
   gptproto-sora2-reverse: gptproto-sora-2-reverse
   gptproto-sora2-pro-reverse: gptproto-sora-2-pro-reverse
+  wan2.6-i2v: wan2.6-i2v
+  seedance-1-0-pro: seedance-1-0-pro
+  local-ffmpeg: local-ffmpeg
+  yunwu-sora-2: yunwu-sora-2
+  yunwu-sora-2-openai: yunwu-sora-2-openai
 
   # TTS model aliases
   volcengine: doubao-tts
   gemini: gemini-2-5-flash-tts
   gemini-tts: gemini-2-5-flash-tts
+  qwen3-tts-flash: qwen3-tts-flash
+
+  # Music model aliases
+  suno: suno
