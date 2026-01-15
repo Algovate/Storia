@@ -4,6 +4,7 @@
 import { ToolbarStats, ToolbarActions, ModelSelectors } from "@/components/episode/toolbar";
 import type { Episode, Panel, BatchProgress } from "@/types/episode";
 import type { ExportFormat } from "@/lib/constants";
+import { Square, CheckSquare } from "lucide-react";
 
 interface TopToolbarProps {
     episode: Episode | null;
@@ -108,6 +109,23 @@ export function TopToolbar({
                         onVideoModelChange={onVideoModelChange}
                         onImageModelChange={onImageModelChange}
                     />
+
+                    {/* Single Clip Mode Indicator */}
+                    {episode && (
+                        <div className="flex items-center gap-1.5 px-2 py-1 rounded text-xs border bg-background">
+                            {episode.videoGenerationConfig?.singleClipMode ? (
+                                <>
+                                    <CheckSquare className="h-3 w-3 text-primary" />
+                                    <span className="text-primary font-medium whitespace-nowrap">单镜头模式</span>
+                                </>
+                            ) : (
+                                <>
+                                    <Square className="h-3 w-3 text-muted-foreground" />
+                                    <span className="text-muted-foreground whitespace-nowrap">拼接模式</span>
+                                </>
+                            )}
+                        </div>
+                    )}
                 </div>
 
                 {/* RIGHT: Actions Toolbar */}

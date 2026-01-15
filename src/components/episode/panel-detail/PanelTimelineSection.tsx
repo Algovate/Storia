@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/utils";
-import { Clock, ChevronDown } from "lucide-react";
+import { Clock, ChevronDown, Square, CheckSquare } from "lucide-react";
 import type { Panel, SoundDesignSpec } from "@/types/episode";
 import type { PanelKeyframe } from "@/types/keyframes";
 import { DurationSlider } from "./DurationSlider";
@@ -57,6 +57,26 @@ export function PanelTimelineSection({
                 <div className="flex items-center gap-2">
                     <Clock className="h-3.5 w-3.5 text-muted-foreground" />
                     <span className="text-xs font-medium">时间线与时长</span>
+                    {singleClipMode !== undefined && (
+                        <span className={cn(
+                            "flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded border font-medium",
+                            singleClipMode
+                                ? "text-primary bg-primary/10 border-primary/20"
+                                : "text-muted-foreground bg-muted/50 border-border"
+                        )}>
+                            {singleClipMode ? (
+                                <>
+                                    <CheckSquare className="h-2.5 w-2.5" />
+                                    <span>单镜头</span>
+                                </>
+                            ) : (
+                                <>
+                                    <Square className="h-2.5 w-2.5" />
+                                    <span>拼接</span>
+                                </>
+                            )}
+                        </span>
+                    )}
                 </div>
                 <ChevronDown className={cn(
                     "h-4 w-4 text-muted-foreground transition-transform",
