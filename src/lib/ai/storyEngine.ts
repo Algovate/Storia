@@ -32,19 +32,16 @@ export async function parseStory(
 ) {
   logger.info("[parseStory] Starting decoupled story parsing...");
 
-  // Step 1: Analyze Characters
-  const charOptions: AnalyzeCharactersOptions = {
-    seriesContext: options?.seriesContext
-  };
-  const characters = await analyzeCharacters(storyText, charOptions);
-  logger.info(`[parseStory] Analyzed ${characters.length} characters.`);
+  // Step 1 & 2: Analyze Characters and Items in Parallel
+  const charOptions: AnalyzeCharactersOptions = { seriesContext: options?.seriesContext };
+  const itemOptions: AnalyzeItemsOptions = { seriesContext: options?.seriesContext };
 
-  // Step 2: Analyze Items
-  const itemOptions: AnalyzeItemsOptions = {
-    seriesContext: options?.seriesContext
-  };
-  const items = await analyzeItems(storyText, itemOptions);
-  logger.info(`[parseStory] Analyzed ${items.length} items.`);
+  const [characters, items] = await Promise.all([
+    analyzeCharacters(storyText, charOptions),
+    analyzeItems(storyText, itemOptions)
+  ]);
+
+  logger.info(`[parseStory] Analyzed ${characters.length} characters and ${items.length} items.`);
 
   // Step 3: Split Scenes
   // Use scriptText as input context if available, but splitScenes primary input is "storyText".
@@ -60,12 +57,13 @@ export async function parseStory(
   const scenes = await splitScenes(storyText, splitOptions);
   logger.info(`[parseStory] Split into ${scenes.length} scenes.`);
 
-  // Step 3: Generate Panels for each scene
-  const scenesWithPanels = [];
+  // Step 4: Generate Panels for each scene with Concurrency Limit
+  // Use runConcurrentMapped to limit concurrency (e.g. 3) to avoid rate limits while speeding up
+  const { runConcurrentMapped } = await import("@/lib/utils");
   const sceneCount = scenes.length;
 
-  for (const scene of scenes) {
-    logger.info(`[parseStory] Generating panels for scene: ${scene.name}`);
+  const scenesWithPanels = await runConcurrentMapped(scenes, 3, async (scene, index) => {
+    logger.info(`[parseStory] Generating panels for scene ${index + 1}/${sceneCount}: ${scene.name}`);
 
     const panelOptions: GeneratePanelsOptions = {
       characters: characters,
@@ -88,15 +86,15 @@ export async function parseStory(
         return p;
       });
 
-      scenesWithPanels.push({
+      return {
         ...scene,
         panels: normalizedPanels
-      });
+      };
     } catch (e) {
       logger.error(`[parseStory] Failed to generate panels for scene ${scene.name}`, e);
-      scenesWithPanels.push({ ...scene, panels: [] });
+      return { ...scene, panels: [] };
     }
-  }
+  });
 
   return {
     characters,

@@ -46,9 +46,26 @@ export async function generatePanelsForScene(
     const narrationInstruction = buildNarrationInstruction(options.narrationPreference || "auto");
 
     // Panel budget estimation
-    // Simple heuristic: 3-5 panels per scene is average, but depends on scene description length and "sceneReason"
-    // If targetDuration is provided, we could try to be smarter, but for now let's leave it to AI's narrative sense
-    // with a soft constraint.
+    let quantityInstruction = "场景内的分镜数量应适中（通常 3-6 个），足以讲清楚该场景的情节。";
+
+    // If targetDuration is provided, try to guide the pace (e.g. ~6-8s per shot)
+    if (options.targetDuration && options.sceneCount && options.sceneCount > 0) {
+        // Average duration allocated per scene
+        const avgSceneTime = options.targetDuration / options.sceneCount;
+
+        // Target ~7s per shot for a more cinematic, less rushed feel
+        // If it's a very short scene (e.g. < 10s), still ensure at least 1-2 shots
+        const targetShots = Math.max(2, Math.round(avgSceneTime / 7));
+
+        // Give a range to allow creative flexibility
+        // e.g. target 4 -> range 3-5
+        const minShots = Math.max(1, targetShots - 1);
+        const maxShots = targetShots + 1;
+
+        quantityInstruction = `本场景建议设计 ${minShots} - ${maxShots} 个分镜（基于总时长和场景数估算的节奏）。请尽量控制数量在此范围内。`;
+
+        logger.info(`[generatePanelsForScene] Target pacing: ${options.targetDuration}s / ${options.sceneCount} scenes = ${avgSceneTime.toFixed(1)}s/scene. Suggesting ${minShots}-${maxShots} shots.`);
+    }
 
     // Build character context
     let characterContext = "";
@@ -125,8 +142,9 @@ export async function generatePanelsForScene(
   3. 区分对话和旁白：dialogue 和 narration 互斥。
   4. ${narrationInstruction}
   5. 确保 \`charactersOnScreen\` 是【可用角色列表】的子集。
-  6. 场景内的分镜数量应适中（通常 3-6 个），足以讲清楚该场景的情节。
-  7. 只输出 JSON，不要其他解释。`;
+  6. ${quantityInstruction}
+  7. **长镜头策略**：既然我们支持 Shot Timeline 技术，对于同一场景内连续发生的动作（如人物走位、动作演变），**请尽量合并为一个长镜头分镜**，利用单一镜头的内部演变来表达，而不要频繁切分镜。只有在必须切换景别（如从全景切特写）或时间跳跃时才分镜。
+  8. 只输出 JSON，不要其他解释。`;
 
     const contents = buildContentArray(prompt);
 

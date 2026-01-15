@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import prisma from "@/lib/db";
-import { handleApiError, notFoundResponse, successResponse, errorResponse } from "@/lib/apiUtils";
+import { handleApiError, notFoundResponse, successResponse, errorResponse, getRouteParams } from "@/lib/apiUtils";
 import { z } from "zod";
 
 const promoteEpisodeItemSchema = z.object({
@@ -15,8 +15,8 @@ export async function POST(
     request: NextRequest,
     { params }: { params: Promise<{ id: string }> }
 ) {
-    const { id: seriesId } = await params;
     try {
+        const { id: seriesId } = await getRouteParams(params);
         const series = await prisma.series.findUnique({ where: { id: seriesId } });
         if (!series) {
             return notFoundResponse("Series");
