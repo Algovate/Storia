@@ -338,6 +338,10 @@ export interface SoraTemplatesConfig {
     templates: Record<string, string>;
 }
 
+export interface StandardTemplatesConfig {
+    templates: Record<string, string>;
+}
+
 // =============================================================================
 // Configuration Loading
 // =============================================================================
@@ -366,6 +370,7 @@ let _audioConfig: AudioConfig | null = null;
 let _analysisConfig: AnalysisConfig | null = null;
 let _loggingConfig: LoggingConfig | null = null;
 let _soraTemplatesConfig: SoraTemplatesConfig | null = null;
+let _standardTemplatesConfig: StandardTemplatesConfig | null = null;
 
 /**
  * Get application configuration
@@ -493,6 +498,24 @@ export function getSoraTemplatesConfig(): SoraTemplatesConfig {
         }
     }
     return _soraTemplatesConfig;
+}
+
+/**
+ * Get standard video models templates configuration
+ */
+export function getStandardTemplatesConfig(): StandardTemplatesConfig {
+    if (!_standardTemplatesConfig) {
+        try {
+            _standardTemplatesConfig = loadYaml<StandardTemplatesConfig>("standard-templates.yaml");
+        } catch (e) {
+            // Fallback to empty templates if file is missing
+            console.warn("Failed to load standard-templates.yaml, using empty templates", e);
+            _standardTemplatesConfig = {
+                templates: {}
+            };
+        }
+    }
+    return _standardTemplatesConfig;
 }
 
 // =============================================================================
@@ -633,6 +656,7 @@ export function reloadConfig(): void {
     _loggingConfig = null;
     _modelsConfig = null;
     _soraTemplatesConfig = null;
+    _standardTemplatesConfig = null;
 }
 
 // =============================================================================

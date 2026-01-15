@@ -7,7 +7,7 @@
  */
 
 import { generateSoraPrompt, type SoraPromptInput } from './aiSoraPrompt';
-import { buildStandardVideoPrompt } from './videoPromptBuilder';
+import { buildStandardVideoPrompt } from './templatePromptBuilder';
 import { getVideoModelCapabilities } from '@/lib/modelCapabilities';
 
 export interface PromptGenerationOptions extends SoraPromptInput {

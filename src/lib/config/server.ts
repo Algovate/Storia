@@ -15,6 +15,7 @@ export {
     getAudioConfig,
     getLoggingConfig,
     getSoraTemplatesConfig,
+    getStandardTemplatesConfig,
     reloadConfig,
 
     // Environment variable helpers
@@ -36,6 +37,7 @@ export {
     type AudioConfig,
     type AnalysisConfig,
     type SoraTemplatesConfig,
+    type StandardTemplatesConfig,
     type ServerConfig,
     type StorageConfig,
     type AspectRatio,

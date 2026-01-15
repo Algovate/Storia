@@ -1,0 +1,40 @@
+# ==============================================================================
+# Standard Video Models Prompt Templates
+# ==============================================================================
+# Templates for standard video models (Runway, Kling, Seedance, Wan, etc.)
+# These models prefer concise, single-line prompts without time segmentation.
+#
+# Template syntax:
+# - ${field} or ${field|default} for field placeholders
+# - Supports nested fields: ${styleConfig.colorContext|default}
+# - Supports enrichment fields: ${enrichment.visualDetails}
+#
+# Available fields:
+# - action: Scene/action description (required)
+# - cameraMotion: Camera motion type
+# - cameraType: Camera type/angle
+# - emotion: Emotional tone
+# - rhythmTag: Rhythm tag for pacing
+# - characterContext: Character appearance and definitions
+# - settingContext: Scene/environment description
+# - previousShotContext: Previous shot narrative context
+# - negativePrompt: User-defined negative prompt
+# - styleConfig.colorContext: Color context
+# - styleConfig.lightingContext: Lighting context
+# - styleConfig.textureContext: Texture context
+# - styleConfig.cameraContext: Camera context
+# - styleConfig.globalTone: Global tone
+# - aspectRatio: Aspect ratio hint (e.g., "16:9", "9:16")
+# - styleDetail: Additional style details (free text)
+# - timeOfDay: Time (golden_hour, blue_hour, noon, night, overcast)
+# - focalLength: Focal length (16mm, 24mm, 35mm, 50mm, 85mm, macro)
+# - depthOfField: Depth of field (shallow, medium, deep, bokeh)
+# - enrichment.visualDetails: AI-enhanced visual details
+# - enrichment.atmosphere: AI-enhanced atmosphere description
+# - enrichment.lighting: AI-enhanced lighting description
+# - enrichment.mood: AI-enhanced mood description
+# - enrichment.texture: AI-enhanced texture description
+
+templates:
+  default: |
+    ${action}${characterContext|, featuring ${characterContext}}${settingContext|, in ${settingContext}}${cameraMotion|, ${cameraMotion}}${cameraType|, ${cameraType} shot}${emotion|, ${emotion}}${previousShotContext|, continuing from ${previousShotContext}}${enrichmentContext|, ${enrichmentContext}}${styleConfig.globalTone|, Tone: ${styleConfig.globalTone}}${styleConfig.lightingContext|, Lighting: ${styleConfig.lightingContext}}${styleConfig.colorContext|, Color Grade: ${styleConfig.colorContext}}${styleConfig.textureContext|, Texture/Film: ${styleConfig.textureContext}}${styleConfig.cameraContext|, Camera Language: ${styleConfig.cameraContext}}${timeOfDay|, Time: ${timeOfDay}}${focalLength|, Focal: ${focalLength}}${depthOfField|, DoF: ${depthOfField}}${aspectRatio|, Aspect Ratio: ${aspectRatio}}${styleDetail|, Style Detail: ${styleDetail}}, high quality, smooth motion, cinematic
