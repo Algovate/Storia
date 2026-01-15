@@ -169,6 +169,14 @@ export class YunwuClient {
             };
         } catch (error) {
             if (axios.isAxiosError(error) && error.response) {
+                // Handle 502 Bad Gateway (transient server issue)
+                if (error.response.status === 502) {
+                    console.warn(`[YunwuClient] checkStatus 502 Bad Gateway for task ${taskId}. Treating as transient/processing.`);
+                    return {
+                        task_id: taskId,
+                        status: 'processing',
+                    };
+                }
                 throw new Error(`Yunwu Status API failed: ${error.response.status} ${JSON.stringify(error.response.data)}`);
             }
             throw error;
