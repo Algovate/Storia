@@ -33,7 +33,7 @@ export default function RootLayout({
     children: React.ReactNode;
 }>) {
     return (
-        <html lang="en" className={`${inter.variable} ${notoSerifSC.variable}`} suppressHydrationWarning>
+        <html lang="en" className={`${inter.variable} ${notoSerifSC.variable}`} suppressHydrationWarning data-scroll-behavior="smooth">
             <body
                 className={`${inter.className} min-h-screen bg-background font-sans antialiased`}
                 suppressHydrationWarning
