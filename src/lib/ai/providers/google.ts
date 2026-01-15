@@ -44,9 +44,13 @@ export class GoogleProvider implements AIProvider {
                     }
 
                     if (candidate.safetyRatings) {
-                        const safetyInfo = candidate.safetyRatings
-                            .filter((r: any) => r.probability !== "NEGLIGIBLE")
-                            .map((r: any) => `${r.category}: ${r.probability}`)
+                        interface SafetyRating {
+                            category?: string;
+                            probability?: string;
+                        }
+                        const safetyInfo = (candidate.safetyRatings as SafetyRating[])
+                            .filter((r) => r.probability !== "NEGLIGIBLE")
+                            .map((r) => `${r.category}: ${r.probability}`)
                             .join(", ");
                         if (safetyInfo) text += ` | Safety: ${safetyInfo}`;
                     }
@@ -166,19 +170,20 @@ export class GoogleProvider implements AIProvider {
                 contents,
                 config,
             });
-        } catch (error: any) {
+        } catch (error: unknown) {
+            const err = error as Error & { status?: number; message?: string };
             console.error("[GoogleProvider] Image API Call Failed", error);
             // Handle error mapping similar to adapter
-            if (error.status === 404 || error.message?.includes("not found")) {
+            if (err.status === 404 || err.message?.includes("not found")) {
                 throw new Error(`Model unavailable (${modelToUse}). Please switch to a validated model (e.g., Gemini 3 Pro Image).`);
             }
-            if (error.status === 429 || error.message?.includes("quota")) {
+            if (err.status === 429 || err.message?.includes("quota")) {
                 throw new Error("Request limit exceeded or quota exhausted. Please try again later.");
             }
-            if (error.status === 503 || error.message?.includes("overloaded")) {
+            if (err.status === 503 || err.message?.includes("overloaded")) {
                 throw new Error("Gemini service is busy. Please try again later.");
             }
-            if (error.status === 403) {
+            if (err.status === 403) {
                 throw new Error("Invalid API Key or permission denied.");
             }
             throw error;

@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { Laugh, Wand2, Image as ImageIcon, Upload, X, Loader2 } from "lucide-react";
+import Image from "next/image";
 import { ChipSelector, Separator, SwitchRow, Button, useToast } from "@/components/ui";
 import { REPRESENTATION_TYPES, STYLE_PRESET_CATALOG, type RepresentationType } from "@/lib/style/profiles";
 import { SORA_STYLES } from "@/lib/video/soraStyles";
@@ -279,10 +280,12 @@ export function SeriesStyleSettings({ formState, updateField, seriesId, onRefres
                                     key={index}
                                     className="relative group aspect-square rounded-lg border border-input bg-muted overflow-hidden"
                                 >
-                                    <img
+                                    <Image
                                         src={img.thumbnailUrl || img.imageUrl}
                                         alt={`风格参考图 ${index + 1}`}
-                                        className="w-full h-full object-cover"
+                                        fill
+                                        sizes="(max-width: 768px) 50vw, (max-width: 1200px) 33vw, 25vw"
+                                        className="object-cover"
                                     />
                                     <div className="absolute inset-0 bg-black/0 group-hover:bg-black/40 transition-colors flex items-center justify-center opacity-0 group-hover:opacity-100">
                                         <Button

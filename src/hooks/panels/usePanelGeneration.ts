@@ -1,5 +1,5 @@
 import { useState, useCallback, useRef, useEffect } from "react";
-import type { Panel } from "@/types/episode";
+import type { Panel, SpeechTrack } from "@/types/episode";
 
 interface UsePanelGenerationProps {
     episodeId: string;
@@ -124,7 +124,7 @@ export function usePanelGeneration({
 
             if (data.success && data.tracks) {
                 // V2 API Response
-                const tracks = data.tracks as any[];
+                const tracks = data.tracks as SpeechTrack[];
 
                 setPanels((prev) => prev.map((p) => {
                     if (p.id === selectedPanel.id) {

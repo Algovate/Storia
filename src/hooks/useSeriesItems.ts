@@ -7,7 +7,6 @@ interface UseSeriesItemsOptions {
 }
 
 export function useSeriesItems({ seriesId }: UseSeriesItemsOptions) {
-    const toast = useToast();
     const [seriesItems, setSeriesItems] = useState<SeriesItem[]>([]);
     const [isLoading, setIsLoading] = useState(false);
 

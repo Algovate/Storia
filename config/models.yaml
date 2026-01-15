@@ -542,10 +542,10 @@ text_models:
     pricing_tier: "standard"
 
   # Gemini 3 Flash - Fast preview model
-  gemini-3-flash:
+  qwen3-plus:
     name: "Gemini 3 Flash"
     provider: "google"
-    model_id: "models/gemini-3-flash-preview"
+    model_id: "models/qwen3-plus-preview"
     description: "Google Gemini 3快速预览模型，1M tokens超长上下文，支持多模态视觉输入，推理速度快，适合实时对话和快速问答。"
     context_window: 1000000  # 1M tokens
     max_output_tokens: 8192
@@ -704,7 +704,7 @@ aliases:
   # Image model aliases
   doubao: doubao
   doubao-seedream-4-5: doubao
-  "models/gemini-3-flash-preview": gemini-3-flash
+  "models/qwen3-plus-preview": qwen3-plus
   "models/gemini-3-pro-image-preview": gemini-3-pro-image-preview
   "models/gemini-2.0-flash-preview-image-generation": gemini-2.0-flash-preview-image-generation
 

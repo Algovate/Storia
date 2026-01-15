@@ -84,10 +84,6 @@ export function PlotThreadPanel({
         return THREAD_TYPES.find(t => t.value === type)?.color || "bg-gray-500";
     };
 
-    const getTypeLabel = (type: string) => {
-        return THREAD_TYPES.find(t => t.value === type)?.label || type;
-    };
-
     const getStatusInfo = (status: string) => {
         return STATUSES.find(s => s.value === status) || { label: status, icon: "?" };
     };
@@ -186,7 +182,6 @@ export function PlotThreadPanel({
                                 </div>
                                 <div className="space-y-2">
                                     {typeThreads.map(thread => {
-                                        const statusInfo = getStatusInfo(thread.status);
                                         const isExpanded = expandedId === thread.id;
                                         return (
                                             <div

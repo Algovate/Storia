@@ -138,7 +138,7 @@ export function useAsyncTaskWaiter<T = void>(options: UseAsyncTaskWaiterOptions<
                 reject: wrappedReject,
             });
         });
-    }, [episodeId, timeoutMs, resolveResult]);
+    }, [episodeId, timeoutMs, resolveResult, taskType]);
 
     return { waitForTask, handleTaskComplete: handleTaskEvent };
 }

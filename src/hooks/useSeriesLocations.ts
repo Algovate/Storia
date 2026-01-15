@@ -7,7 +7,6 @@ interface UseSeriesLocationsOptions {
 }
 
 export function useSeriesLocations({ seriesId }: UseSeriesLocationsOptions) {
-    const toast = useToast();
     const [seriesLocations, setSeriesLocations] = useState<SeriesLocation[]>([]);
     const [isLoading, setIsLoading] = useState(false);
 

@@ -47,9 +47,9 @@ export function useEnhancedBeats({ beats, scenes, storyText }: UseEnhancedBeatsP
         // Second pass: smart Beat-Scene mapping
         const beatSceneMap = mapBeatsToScenes(beatsWithRanges, scenes, storyText);
 
-        // Log mapping stats for debugging
-        const stats = getMappingStats(beatSceneMap);
-        // console.debug('[Beat-Scene Mapping] Stats:', stats); // Reduced log noise
+        // Log mapping stats for debugging (commented out to reduce log noise)
+        // const stats = getMappingStats(beatSceneMap);
+        // console.debug('[Beat-Scene Mapping] Stats:', stats);
 
         return beatsWithRanges.map(beat => ({
             ...beat,

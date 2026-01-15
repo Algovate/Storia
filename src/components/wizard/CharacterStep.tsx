@@ -6,7 +6,6 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
 import { Loader2, Sparkles, Trash2, UserCircle, ArrowRight } from "lucide-react";
 import type { AnalyzedCharacter } from "@/lib/ai/story/types";
-import { cn } from "@/lib/utils";
 
 interface CharacterStepProps {
     storyText: string;

@@ -6,7 +6,6 @@ import { Input } from "@/components/ui/Input";
 import { Textarea } from "@/components/ui";
 import { Loader2, Sparkles, Trash2, GripVertical, ArrowRight, ArrowLeft, Plus } from "lucide-react";
 import type { ScriptBeat } from "@/types/script";
-import { cn } from "@/lib/utils";
 
 interface BeatStepProps {
     beats: ScriptBeat[];

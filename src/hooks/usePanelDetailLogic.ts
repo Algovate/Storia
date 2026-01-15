@@ -1,8 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import type { Panel } from "@/types/episode";
-import type { PanelKeyframe } from "@/types/keyframes";
+import type { Panel, SoundDesignSpec } from "@/types/episode";
 import { parseSoundDesignSpec, serializeSoundDesignSpec } from "@/lib/audio/soundDesign";
 import { normalizePanelKeyframes, parsePanelKeyframes } from "@/lib/panels/keyframes";
 import { useAIOrchestration } from "@/hooks/useAIOrchestration";
@@ -35,7 +34,7 @@ export function usePanelDetailLogic({
     }, [panel.keyframes, videoConfig?.duration]);
 
     // Handlers
-    const handleSoundDesignChange = (spec: any) => {
+    const handleSoundDesignChange = (spec: SoundDesignSpec) => {
         const serialized = serializeSoundDesignSpec(spec);
         onPanelChange("soundDesignSpec", serialized || "");
     };

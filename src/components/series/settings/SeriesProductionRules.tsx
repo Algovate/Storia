@@ -26,7 +26,6 @@ interface SeriesProductionRulesProps {
 
 export function SeriesProductionRules({ formState, updateField, series, seriesId, onRefreshSeries }: SeriesProductionRulesProps) {
     const toast = useToast();
-    const [isUpdatingSanitization, setIsUpdatingSanitization] = useState(false);
     // Dynamic Model Loading
     const { models: activeImageGenModels } = useActiveModels("image");
     const { models: activeImageEditModels } = useActiveModels("image_edit");

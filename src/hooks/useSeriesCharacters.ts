@@ -7,7 +7,6 @@ interface UseSeriesCharactersOptions {
 }
 
 export function useSeriesCharacters({ seriesId }: UseSeriesCharactersOptions) {
-    const toast = useToast();
     const [seriesCharacters, setSeriesCharacters] = useState<SeriesCharacter[]>([]);
     const [isLoading, setIsLoading] = useState(false);
 
