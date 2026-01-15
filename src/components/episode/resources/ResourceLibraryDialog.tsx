@@ -19,48 +19,48 @@ import { useSeriesItems } from "@/hooks/useSeriesItems";
 import { useSeriesCharacters } from "@/hooks/useSeriesCharacters";
 import { useToast } from "@/components/ui";
 import { ResourceSidebar, ResourceCategory } from "./ResourceSidebar";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { ResourceInspector, InspectableItem } from "./ResourceInspector";
+import { CompactSelect } from "@/components/ui/CompactSelect";
 
 interface ResourceLibraryDialogProps {
     isOpen: boolean;
     onOpenChange: (open: boolean) => void;
     episodeId: string;
     seriesId: string | null;
-    locations: EpisodeLocation[];
-    items?: EpisodeItem[];
     characters: ReturnType<typeof useCharacters>;
-    onAddLocation: (name: string, description: string, imageUrl?: string, seriesLocationId?: string, imageFile?: File) => Promise<void>;
+    items: EpisodeItem[];
+    locations: EpisodeLocation[];
+    onAddLocation: (name: string, description: string, imageUrl?: string, seriesLocationId?: string) => Promise<void>;
+    onAddItem: (name: string, description?: string, category?: string, imageUrl?: string, seriesItemId?: string, imageFile?: File) => Promise<EpisodeItem | void>;
     onUpdateLocation: (id: string, updates: Partial<EpisodeLocation>) => Promise<void>;
-    onAddItem?: (name: string, description?: string, category?: string, imageUrl?: string, seriesItemId?: string, imageFile?: File) => Promise<EpisodeItem | void>;
-    onUpdateItem?: (id: string, updates: Partial<EpisodeItem>) => Promise<EpisodeItem | void>;
-    onDeleteLocation?: (id: string) => Promise<void>;
-    onDeleteItem?: (id: string) => Promise<void>;
-    onRefreshLocations?: () => void | Promise<void>;
-    onRefreshItems?: () => void | Promise<void>;
-    title?: string;
+    onUpdateItem: (id: string, updates: Partial<EpisodeItem>) => Promise<EpisodeItem | void>;
+    onRefreshLocations?: () => void;
+    onRefreshItems?: () => void;
+    onDeleteLocation: (locationId: string) => Promise<void>;
+    onDeleteItem: (itemId: string) => Promise<void>;
 }
 
 export function ResourceLibraryDialog({
     isOpen,
     onOpenChange,
-    locations,
-    items = [],
-    characters,
-    seriesId,
     episodeId,
+    seriesId,
+    characters,
+    items,
+    locations,
     onAddLocation,
+    onAddItem,
     onUpdateLocation,
-    onAddItem = async () => { },
-    onUpdateItem = async () => { },
-    onDeleteLocation,
-    onDeleteItem,
+    onUpdateItem,
     onRefreshLocations,
     onRefreshItems,
-    title = "资源库"
+    onDeleteLocation,
+    onDeleteItem
 }: ResourceLibraryDialogProps) {
-    const { seriesLocations, isLoading: isSeriesLoading, refresh: refreshSeries } = useSeriesLocations({ seriesId });
-    const { seriesItems, isLoading: isSeriesItemsLoading, refresh: refreshSeriesItems } = useSeriesItems({ seriesId });
-    const { seriesCharacters, isLoading: isSeriesCharactersLoading, refresh: refreshSeriesCharacters } = useSeriesCharacters({ seriesId });
+    const { seriesLocations, isLoading: isSeriesLoading, refresh: refreshSeries } = useSeriesLocations({ seriesId: seriesId || "" });
+    const { seriesItems, isLoading: isSeriesItemsLoading, refresh: refreshSeriesItems } = useSeriesItems({ seriesId: seriesId || "" });
+    const { seriesCharacters, isLoading: isSeriesCharactersLoading, refresh: refreshSeriesCharacters } = useSeriesCharacters({ seriesId: seriesId || "" });
     const toast = useToast();
 
     // State
@@ -70,6 +70,15 @@ export function ResourceLibraryDialog({
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [isGenerating, setIsGenerating] = useState(false);
 
+    // Confirmation State
+    const [confirmation, setConfirmation] = useState<{
+        title: string;
+        message: string;
+        action: () => Promise<void>;
+        variant?: "default" | "destructive";
+    } | null>(null);
+    const [isConfirmLoading, setIsConfirmLoading] = useState(false);
+
     // Edit Form State
     const [editName, setEditName] = useState("");
     const [editDesc, setEditDesc] = useState("");
@@ -78,6 +87,7 @@ export function ResourceLibraryDialog({
     const [isUploadingImage, setIsUploadingImage] = useState(false);
     const [isDeletingImage, setIsDeletingImage] = useState(false);
     const [isPromoting, setIsPromoting] = useState(false);
+    const [generationType, setGenerationType] = useState<"single" | "sheet">("single");
     const fileInputRef = useRef<HTMLInputElement>(null);
 
     // Type guard for resources that have an image URL
@@ -104,7 +114,7 @@ export function ResourceLibraryDialog({
     const handleUseSeriesItem = async (seriesItem: SeriesItem) => {
         try {
             if (onAddItem) {
-                await onAddItem(seriesItem.name, seriesItem.description || "", seriesItem.id);
+                await onAddItem(seriesItem.name, seriesItem.description || "", undefined, undefined, seriesItem.id);
                 toast.success(`已引入物品「${seriesItem.name}」`);
             }
         } catch (error) {
@@ -373,6 +383,17 @@ export function ResourceLibraryDialog({
         }
     };
 
+    const handlePushEpisodeLocation = async (item: InspectableItem) => {
+        toast.info("Updating series location from episode... (Feature pending)");
+        // TODO: Implement push logic
+        // await fetch(`/api/series/${seriesId}/locations/push`, ...);
+    };
+
+    const handlePushEpisodeItem = async (item: InspectableItem) => {
+        toast.info("Updating series item from episode... (Feature pending)");
+        // TODO: Implement push logic
+    };
+
     const handleGenerateImage = async () => {
         if (!editingResource) return;
         setIsGenerating(true);
@@ -390,6 +411,7 @@ export function ResourceLibraryDialog({
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
                     // Optionally pass current edits if we supported generic generation with overrides
+                    generationType: generationType
                 }),
             });
 
@@ -506,51 +528,53 @@ export function ResourceLibraryDialog({
             return;
         }
 
-        // Double check with user for confirmation
-        if (!confirm(`确定要将地点「${episodeLocation.name}」提升到系列级别吗？`)) {
-            return;
-        }
+        // Confirm with user
+        setConfirmation({
+            title: "确认提升",
+            message: `确定要将地点「${episodeLocation.name}」提升到系列级别吗？`,
+            action: async () => {
+                setIsPromoting(true);
+                try {
+                    const res = await fetch(`/api/series/${seriesId}/locations/promote-episode-location`, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ episodeLocationId: episodeLocation.id }),
+                    });
 
-        setIsPromoting(true);
-        try {
-            const res = await fetch(`/api/series/${seriesId}/locations/promote-episode-location`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ episodeLocationId: episodeLocation.id }),
-            });
+                    if (!res.ok) {
+                        const data = await res.json();
+                        const errorMessage = data.error || data.message || "提升失败";
+                        throw new Error(errorMessage);
+                    }
 
-            if (!res.ok) {
-                const data = await res.json();
-                const errorMessage = data.error || data.message || "提升失败";
-                throw new Error(errorMessage);
+                    const result = await res.json();
+
+                    // Update the episode location via parent component to refresh the list
+                    await onUpdateLocation(episodeLocation.id, {
+                        seriesLocationId: result.seriesLocation.id,
+                    });
+
+                    // Update selected item to reflect the new association
+                    if (selectedItem?.id === episodeLocation.id) {
+                        setSelectedItem((prev: InspectableItem | null) => prev ? {
+                            ...prev,
+                            seriesLocationId: result.seriesLocation.id,
+                        } as InspectableItem : null);
+                    }
+
+                    // Refresh series locations list
+                    await refreshSeries();
+
+                    toast.success(`地点「${episodeLocation.name}」已提升到系列`);
+                } catch (err) {
+                    const errorMessage = err instanceof Error ? err.message : "提升失败";
+                    toast.error(errorMessage);
+                    console.error("Failed to promote episode location:", err);
+                } finally {
+                    setIsPromoting(false);
+                }
             }
-
-            const result = await res.json();
-
-            // Update the episode location via parent component to refresh the list
-            await onUpdateLocation(episodeLocation.id, {
-                seriesLocationId: result.seriesLocation.id,
-            });
-
-            // Update selected item to reflect the new association
-            if (selectedItem?.id === episodeLocation.id) {
-                setSelectedItem((prev: InspectableItem | null) => prev ? {
-                    ...prev,
-                    seriesLocationId: result.seriesLocation.id,
-                } as InspectableItem : null);
-            }
-
-            // Refresh series locations list
-            await refreshSeries();
-
-            toast.success(`地点「${episodeLocation.name}」已提升到系列`);
-        } catch (err) {
-            const errorMessage = err instanceof Error ? err.message : "提升失败";
-            toast.error(errorMessage);
-            console.error("Failed to promote episode location:", err);
-        } finally {
-            setIsPromoting(false);
-        }
+        });
     };
 
     const handlePromoteEpisodeItem = async (item: InspectableItem) => {
@@ -564,52 +588,54 @@ export function ResourceLibraryDialog({
             return;
         }
 
-        // Double check with user for confirmation
-        if (!confirm(`确定要将物品「${episodeItem.name}」提升到系列级别吗？`)) {
-            return;
-        }
+        // Confirm with user
+        setConfirmation({
+            title: "确认提升",
+            message: `确定要将物品「${episodeItem.name}」提升到系列级别吗？`,
+            action: async () => {
+                setIsPromoting(true);
+                try {
+                    const res = await fetch(`/api/episodes/${episodeId}/items/${episodeItem.id}/promote`, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                    });
 
-        setIsPromoting(true);
-        try {
-            const res = await fetch(`/api/episodes/${episodeId}/items/${episodeItem.id}/promote`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-            });
+                    if (!res.ok) {
+                        const data = await res.json();
+                        const errorMessage = data.error || data.message || "提升失败";
+                        throw new Error(errorMessage);
+                    }
 
-            if (!res.ok) {
-                const data = await res.json();
-                const errorMessage = data.error || data.message || "提升失败";
-                throw new Error(errorMessage);
+                    const result = await res.json();
+
+                    // Update the episode item via parent component to refresh the list
+                    if (onUpdateItem) {
+                        await onUpdateItem(episodeItem.id, {
+                            seriesItemId: result.seriesItem.id,
+                        });
+                    }
+
+                    // Update selected item to reflect the new association
+                    if (selectedItem?.id === episodeItem.id) {
+                        setSelectedItem((prev: InspectableItem | null) => prev ? {
+                            ...prev,
+                            seriesItemId: result.seriesItem.id,
+                        } as InspectableItem : null);
+                    }
+
+                    // Refresh series items list
+                    await refreshSeriesItems();
+
+                    toast.success(`物品「${episodeItem.name}」已提升到系列`);
+                } catch (err) {
+                    const errorMessage = err instanceof Error ? err.message : "提升失败";
+                    toast.error(errorMessage);
+                    console.error("Failed to promote episode item:", err);
+                } finally {
+                    setIsPromoting(false);
+                }
             }
-
-            const result = await res.json();
-
-            // Update the episode item via parent component to refresh the list
-            if (onUpdateItem) {
-                await onUpdateItem(episodeItem.id, {
-                    seriesItemId: result.seriesItem.id,
-                });
-            }
-
-            // Update selected item to reflect the new association
-            if (selectedItem?.id === episodeItem.id) {
-                setSelectedItem((prev: InspectableItem | null) => prev ? {
-                    ...prev,
-                    seriesItemId: result.seriesItem.id,
-                } as InspectableItem : null);
-            }
-
-            // Refresh series items list
-            await refreshSeriesItems();
-
-            toast.success(`物品「${episodeItem.name}」已提升到系列`);
-        } catch (err) {
-            const errorMessage = err instanceof Error ? err.message : "提升失败";
-            toast.error(errorMessage);
-            console.error("Failed to promote episode item:", err);
-        } finally {
-            setIsPromoting(false);
-        }
+        });
     };
 
     const handlePromoteEpisodeCharacter = async (item: InspectableItem) => {
@@ -623,55 +649,53 @@ export function ResourceLibraryDialog({
             return;
         }
 
-        // Double check with user for confirmation
-        if (!confirm(`确定要将角色「${episodeCharacter.name}」提升到系列级别吗？`)) {
-            return;
-        }
+        // Confirm with user
+        setConfirmation({
+            title: "确认提升",
+            message: `确定要将角色「${episodeCharacter.name}」提升到系列级别吗？`,
+            action: async () => {
+                setIsPromoting(true);
+                try {
+                    const res = await fetch(`/api/series/${seriesId}/characters/promote`, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ characterId: episodeCharacter.id }),
+                    });
 
-        setIsPromoting(true);
-        try {
-            const res = await fetch(`/api/series/${seriesId}/characters/promote`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ characterId: episodeCharacter.id }),
-            });
+                    if (!res.ok) {
+                        const data = await res.json();
+                        const errorMessage = data.error || data.message || "提升失败";
+                        throw new Error(errorMessage);
+                    }
 
-            if (!res.ok) {
-                const data = await res.json();
-                const errorMessage = data.error || data.message || "提升失败";
-                throw new Error(errorMessage);
+                    const result = await res.json();
+
+                    // Update characters list
+                    characters.setCharacters(prev =>
+                        prev.map(c => c.id === episodeCharacter.id
+                            ? { ...c, seriesCharacterId: result.seriesCharacter.id }
+                            : c
+                        )
+                    );
+
+                    // Update selected item
+                    if (selectedItem?.id === episodeCharacter.id) {
+                        setSelectedItem((prev: InspectableItem | null) => prev ? {
+                            ...prev,
+                            seriesCharacterId: result.seriesCharacter.id,
+                        } as InspectableItem : null);
+                    }
+
+                    await refreshSeriesCharacters();
+                    toast.success(`角色「${episodeCharacter.name}」已提升到系列`);
+                } catch (err) {
+                    const errorMessage = err instanceof Error ? err.message : "提升失败";
+                    toast.error(errorMessage);
+                } finally {
+                    setIsPromoting(false);
+                }
             }
-
-            const result = await res.json();
-
-            // Update the episode character locally
-            // We need to update the character in the characters list
-            characters.setCharacters(prev =>
-                prev.map(c => c.id === episodeCharacter.id
-                    ? { ...c, seriesCharacterId: result.seriesCharacter.id }
-                    : c
-                )
-            );
-
-            // Update selected item to reflect the new association
-            if (selectedItem?.id === episodeCharacter.id) {
-                setSelectedItem((prev: InspectableItem | null) => prev ? {
-                    ...prev,
-                    seriesCharacterId: result.seriesCharacter.id,
-                } as InspectableItem : null);
-            }
-
-            // Refresh series characters list
-            await refreshSeriesCharacters();
-
-            toast.success(`角色「${episodeCharacter.name}」已提升到系列`);
-        } catch (err) {
-            const errorMessage = err instanceof Error ? err.message : "提升失败";
-            toast.error(errorMessage);
-            console.error("Failed to promote episode character:", err);
-        } finally {
-            setIsPromoting(false);
-        }
+        });
     };
 
     const handlePushEpisodeCharacter = async (item: InspectableItem) => {
@@ -682,35 +706,35 @@ export function ResourceLibraryDialog({
         if (!episodeCharacter.seriesCharacterId) return;
 
         // Warning dialog
-        if (!confirm(`⚠️ 警告：这将使用当前角色的数据覆盖系列角色「${episodeCharacter.name}」的所有属性！\n\n此操作会影响该系列下的所有其他集。确定要继续吗？`)) {
-            return;
-        }
+        setConfirmation({
+            title: "确认更新",
+            message: `⚠️ 警告：这将使用当前角色的数据覆盖系列角色「${episodeCharacter.name}」的所有属性！\n\n此操作会影响该系列下的所有其他集。确定要继续吗？`,
+            variant: "destructive",
+            action: async () => {
+                setIsPromoting(true);
+                try {
+                    const res = await fetch(`/api/series/${seriesId}/characters/push`, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ episodeCharacterId: episodeCharacter.id }),
+                    });
 
-        setIsPromoting(true);
-        try {
-            const res = await fetch(`/api/series/${seriesId}/characters/push`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ episodeCharacterId: episodeCharacter.id }),
-            });
+                    if (!res.ok) {
+                        const data = await res.json();
+                        const errorMessage = data.error || data.message || "更新失败";
+                        throw new Error(errorMessage);
+                    }
 
-            if (!res.ok) {
-                const data = await res.json();
-                const errorMessage = data.error || data.message || "更新失败";
-                throw new Error(errorMessage);
+                    await refreshSeriesCharacters();
+                    toast.success(`系列角色「${episodeCharacter.name}」已更新`);
+                } catch (err) {
+                    const errorMessage = err instanceof Error ? err.message : "更新失败";
+                    toast.error(errorMessage);
+                } finally {
+                    setIsPromoting(false);
+                }
             }
-
-            // Refresh series characters list
-            await refreshSeriesCharacters();
-
-            toast.success(`系列角色「${episodeCharacter.name}」已更新`);
-        } catch (err) {
-            const errorMessage = err instanceof Error ? err.message : "更新失败";
-            toast.error(errorMessage);
-            console.error("Failed to push episode character:", err);
-        } finally {
-            setIsPromoting(false);
-        }
+        });
     };
 
     // Prepare content for each view
@@ -936,26 +960,42 @@ export function ResourceLibraryDialog({
                                     </Button>
 
                                     {editingResource?.type === "episode-item" && (
-                                        <Button
-                                            type="button"
-                                            variant="outline"
-                                            size="sm"
-                                            onClick={handleGenerateImage}
-                                            disabled={isGenerating || isUploadingImage}
-                                            className="flex-1"
-                                        >
-                                            {isGenerating ? (
-                                                <>
-                                                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                                                    生成中...
-                                                </>
-                                            ) : (
-                                                <>
-                                                    <span className="mr-2">✨</span>
-                                                    AI 生成
-                                                </>
-                                            )}
-                                        </Button>
+                                        <div className="flex gap-2 w-full">
+                                            <div className="flex-1 min-w-[120px]">
+                                                <CompactSelect
+                                                    label="生成类型"
+                                                    value={generationType}
+                                                    onChange={(val) => setGenerationType(val as "single" | "sheet")}
+                                                    options={[
+                                                        { value: "single", label: "单图 (默认)", description: "标准概念图" },
+                                                        { value: "sheet", label: "三视图", description: "正/侧/顶三视图" }
+                                                    ]}
+                                                    disabled={isGenerating || isUploadingImage}
+                                                />
+                                            </div>
+                                            <div className="flex items-end">
+                                                <Button
+                                                    type="button"
+                                                    variant="outline"
+                                                    size="sm"
+                                                    onClick={handleGenerateImage}
+                                                    disabled={isGenerating || isUploadingImage}
+                                                    className="mb-[1px]"
+                                                >
+                                                    {isGenerating ? (
+                                                        <>
+                                                            <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                                                            生成中...
+                                                        </>
+                                                    ) : (
+                                                        <>
+                                                            <span className="mr-2">✨</span>
+                                                            AI 生成
+                                                        </>
+                                                    )}
+                                                </Button>
+                                            </div>
+                                        </div>
                                     )}
                                 </div>
 
