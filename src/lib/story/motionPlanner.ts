@@ -401,7 +401,7 @@ export async function generateShotSpecFromPanel(
         skipInference: options.skipInference,
 
         // Context parameters
-        action: currentAction,
+        action: motionInference.motionPrompt || currentAction,
         cameraMotion: cameraMotion, // Use the resolved cameraMotion
         cameraType: panel.cameraType,
         emotion: panel.emotion,

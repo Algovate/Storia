@@ -173,8 +173,8 @@ ${i.styleConfig?.cameraContext ? `- Camera Language: ${i.styleConfig.cameraConte
 Character: ${i.characterContext || 'Main subject'}
 Details: ${i.enrichmentContext ? JSON.stringify(i.enrichmentContext) : ''}
 Action Timeline:
-- [0s-2s]: ${i.action || ''} (Start)
-- [2s-5s]: ${i.action || ''} (Continuation and reaction)
+${i.shotTimeline ? i.shotTimeline : `- [0s-2s]: ${i.action || ''} (Start)
+- [2s-5s]: ${i.action || ''} (Continuation and reaction)`}
 `;
         return resolveTemplate(template, i);
     },
