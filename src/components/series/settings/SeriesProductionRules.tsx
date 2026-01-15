@@ -286,7 +286,6 @@ export function SeriesProductionRules({ formState, updateField, series, seriesId
                 <SanitizationConfigPanel
                     value={series?.sanitizationConfig ?? null}
                     onChange={async (config) => {
-                        setIsUpdatingSanitization(true);
                         try {
                             const res = await fetch(`/api/series/${seriesId}`, {
                                 method: "PATCH",
@@ -302,8 +301,6 @@ export function SeriesProductionRules({ formState, updateField, series, seriesId
                         } catch (error) {
                             console.error("Failed to update sanitization config:", error);
                             toast.error("保存配置失败");
-                        } finally {
-                            setIsUpdatingSanitization(false);
                         }
                     }}
                     globalConfig={{ enabled: false, min_length: 50, whitelist: { enabled: true } }}

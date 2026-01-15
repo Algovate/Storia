@@ -8,6 +8,11 @@
 /**
  * Validates if a panel has content suitable for AI orchestration
  */
+import type { VoiceConfig } from "@/types/episode";
+
+/**
+ * Validates if a panel has content suitable for AI orchestration
+ */
 export function validatePanelContent(
     narration: string | null,
     dialogue: string | null
@@ -76,12 +81,12 @@ export interface OrchestrationTrack {
     speakerName: string;
     characterId?: string;
     text: string;
-    voiceConfig?: unknown;
+    voiceConfig: VoiceConfig;
     emotion?: string;
     startTime: number;
     duration: number;
     audioUrl?: string;
-    status?: "pending" | "generating" | "success" | "failed";
+    status: "pending" | "generating" | "success" | "failed";
 }
 
 export interface OrchestrationResponse {

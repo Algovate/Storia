@@ -542,10 +542,10 @@ text_models:
     pricing_tier: "standard"
 
   # Gemini 3 Flash - Fast preview model
-  qwen3-plus:
+  gemini-3-flash:
     name: "Gemini 3 Flash"
     provider: "google"
-    model_id: "models/qwen3-plus"
+    model_id: "models/gemini-3-flash-preview"
     description: "Google Gemini 3快速预览模型，1M tokens超长上下文，支持多模态视觉输入，推理速度快，适合实时对话和快速问答。"
     context_window: 1000000  # 1M tokens
     max_output_tokens: 8192
