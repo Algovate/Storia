@@ -11,7 +11,7 @@ import { SeriesLocationLibrary } from "./SeriesLocationLibrary";
 import { ItemLibrary } from "./ItemLibrary";
 import { SeriesItemLibrary } from "./SeriesItemLibrary";
 import { SeriesCharacterLibrary } from "./SeriesCharacterLibrary";
-import type { EpisodeLocation, SeriesLocation, EpisodeItem, SeriesItem, SeriesCharacter } from "@/types/episode";
+import type { EpisodeLocation, SeriesLocation, EpisodeItem, SeriesItem, SeriesCharacter, Character } from "@/types/episode";
 import { CharacterGrid } from "../CharacterGrid";
 import type { useCharacters } from "@/hooks/useCharacters";
 import { useSeriesLocations } from "@/hooks/useSeriesLocations";
@@ -612,6 +612,107 @@ export function ResourceLibraryDialog({
         }
     };
 
+    const handlePromoteEpisodeCharacter = async (item: InspectableItem) => {
+        if (item.type !== "episode-character" || !seriesId) return;
+
+        const episodeCharacter = item as Character;
+
+        // Check if already linked
+        if (episodeCharacter.seriesCharacterId) {
+            toast.error("该角色已关联到系列角色，无需提升");
+            return;
+        }
+
+        // Double check with user for confirmation
+        if (!confirm(`确定要将角色「${episodeCharacter.name}」提升到系列级别吗？`)) {
+            return;
+        }
+
+        setIsPromoting(true);
+        try {
+            const res = await fetch(`/api/series/${seriesId}/characters/promote`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ characterId: episodeCharacter.id }),
+            });
+
+            if (!res.ok) {
+                const data = await res.json();
+                const errorMessage = data.error || data.message || "提升失败";
+                throw new Error(errorMessage);
+            }
+
+            const result = await res.json();
+
+            // Update the episode character locally
+            // We need to update the character in the characters list
+            characters.setCharacters(prev =>
+                prev.map(c => c.id === episodeCharacter.id
+                    ? { ...c, seriesCharacterId: result.seriesCharacter.id }
+                    : c
+                )
+            );
+
+            // Update selected item to reflect the new association
+            if (selectedItem?.id === episodeCharacter.id) {
+                setSelectedItem((prev: InspectableItem | null) => prev ? {
+                    ...prev,
+                    seriesCharacterId: result.seriesCharacter.id,
+                } as InspectableItem : null);
+            }
+
+            // Refresh series characters list
+            await refreshSeriesCharacters();
+
+            toast.success(`角色「${episodeCharacter.name}」已提升到系列`);
+        } catch (err) {
+            const errorMessage = err instanceof Error ? err.message : "提升失败";
+            toast.error(errorMessage);
+            console.error("Failed to promote episode character:", err);
+        } finally {
+            setIsPromoting(false);
+        }
+    };
+
+    const handlePushEpisodeCharacter = async (item: InspectableItem) => {
+        if (item.type !== "episode-character" || !seriesId) return;
+
+        const episodeCharacter = item as Character;
+
+        if (!episodeCharacter.seriesCharacterId) return;
+
+        // Warning dialog
+        if (!confirm(`⚠️ 警告：这将使用当前角色的数据覆盖系列角色「${episodeCharacter.name}」的所有属性！\n\n此操作会影响该系列下的所有其他集。确定要继续吗？`)) {
+            return;
+        }
+
+        setIsPromoting(true);
+        try {
+            const res = await fetch(`/api/series/${seriesId}/characters/push`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ episodeCharacterId: episodeCharacter.id }),
+            });
+
+            if (!res.ok) {
+                const data = await res.json();
+                const errorMessage = data.error || data.message || "更新失败";
+                throw new Error(errorMessage);
+            }
+
+            // Refresh series characters list
+            await refreshSeriesCharacters();
+
+            toast.success(`系列角色「${episodeCharacter.name}」已更新`);
+        } catch (err) {
+            const errorMessage = err instanceof Error ? err.message : "更新失败";
+            toast.error(errorMessage);
+            console.error("Failed to push episode character:", err);
+        } finally {
+            setIsPromoting(false);
+        }
+    };
+
     // Prepare content for each view
     // We wrap item selection logic here to adapt the specific component callbacks to our generic inspector
     const renderContent = () => {
@@ -738,8 +839,20 @@ export function ResourceLibraryDialog({
                         handlePromoteEpisodeLocation(item);
                     } else if (item.type === "episode-item") {
                         handlePromoteEpisodeItem(item);
+                    } else if (item.type === "episode-character") {
+                        handlePromoteEpisodeCharacter(item);
                     }
                 }}
+                onPush={(item) => {
+                    if (item.type === "episode-character") {
+                        handlePushEpisodeCharacter(item);
+                    } else if (item.type === "episode-item") {
+                        handlePushEpisodeItem(item);
+                    } else if (item.type === "episode-location") {
+                        handlePushEpisodeLocation(item);
+                    }
+                }}
+
                 isPromoting={isPromoting}
             />
 

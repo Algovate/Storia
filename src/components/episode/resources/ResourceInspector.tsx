@@ -22,6 +22,7 @@ interface ResourceInspectorProps {
     onEdit?: (item: InspectableItem) => void;
     onDelete?: (item: InspectableItem) => void;
     onPromote?: (item: InspectableItem) => void;
+    onPush?: (item: InspectableItem) => void;
     isPromoting?: boolean;
 }
 
@@ -32,6 +33,7 @@ export function ResourceInspector({
     onEdit,
     onDelete,
     onPromote,
+    onPush,
     isPromoting = false
 }: ResourceInspectorProps) {
     if (!item) {
@@ -73,7 +75,19 @@ export function ResourceInspector({
         (item.type === "episode-item" &&
             seriesId &&
             !isSeries &&
-            (item as EpisodeItem).seriesItemId === null);
+            (item as EpisodeItem).seriesItemId === null) ||
+        (item.type === "episode-character" &&
+            seriesId &&
+            !isSeries &&
+            (item as Character).seriesCharacterId === null);
+
+    const canPush =
+        item &&
+        seriesId &&
+        !isSeries &&
+        ((item.type === "episode-character" && (item as Character).seriesCharacterId !== null) ||
+            (item.type === "episode-item" && (item as EpisodeItem).seriesItemId !== null) ||
+            (item.type === "episode-location" && (item as EpisodeLocation).seriesLocationId !== null));
 
     return (
         <div className="w-80 border-l bg-background h-full flex flex-col">
