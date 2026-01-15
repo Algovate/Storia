@@ -1,9 +1,7 @@
-
 import {
-    IMAGE_GENERATION_CONFIG,
     ImageGenerationResult,
 } from "../geminiConfig";
-import { getEffectiveModel } from "@/lib/config/server";
+import { getEffectiveModel, getAIConfig } from "@/lib/config/server";
 import { DEFAULT_IMAGE_MODEL } from "@/lib/constants";
 import { composeStylePrompt, type StyleContext } from "@/lib/style/composer";
 import { getCinematicStylePrompt } from "@/types/style";
@@ -11,6 +9,7 @@ import type { EndFrameEnrichment, KeyframeGenerationContext } from "@/types/keyf
 import { unifiedAI } from "./unifiedClient";
 import { sanitizeGenerationText, sanitizePromptConstraints } from "./generationSanitizer";
 import type { EpisodeSanitizationConfig, SeriesSanitizationConfig } from "@/types/episode";
+import { getStrictNegativePrompt, getStrictNoTextInstruction } from "./prompts";
 
 async function logImageAudit(
     episodeId: string | undefined,
@@ -89,9 +88,8 @@ Style: ${style.positive}.
 Avoid: ${style.negative}.
 
 NEGATIVE PROMPT / RESTRICTIONS:
-- NO text, NO names, NO labels, NO speech bubbles
-- NO watermarks, NO signature
-- The image must be completely text-free
+- ${getStrictNegativePrompt()}
+- ${getStrictNoTextInstruction()}
 
 Create a professional character design sheet including three views: Front view, Side view, and Back view. Full body character reference.`;
 
@@ -112,10 +110,11 @@ Style: ${style.positive}.
 Avoid: ${style.negative}.
 
 NEGATIVE PROMPT / RESTRICTIONS:
+- ${getStrictNegativePrompt()}
 - DO NOT include any text, names, or labels from the reference image(s).
 - DO NOT make the character look like the reference character(s).
 - NO watermarks, NO signature.
-- NO text, NO speech bubbles, NO letters.
+- ${getStrictNoTextInstruction()}
 
 Create a professional character design sheet including three views: Front view, Side view, and Back view. Full body character reference.`;
     }
@@ -159,7 +158,7 @@ export async function editReferenceImage(
     imageEditModel?: string,
     episodeId?: string
 ): Promise<ImageGenerationResult> {
-    const DEFAULT_EDIT_MODEL = "doubao-seededit-3-0-i2i";
+    const DEFAULT_EDIT_MODEL = getAIConfig().image_generation.default_edit_model;
     const targetModel = imageEditModel || DEFAULT_EDIT_MODEL;
 
     // Sanitize the edit instruction
@@ -216,7 +215,7 @@ export async function generateLocationImage(
     const safeDescription = (await sanitizeGenerationText(description)) || description;
     const safeSetting = (await sanitizeGenerationText(setting)) || setting;
     const safeMood = (await sanitizeGenerationText(mood)) || mood;
-    
+
     let prompt = `Create a background/environment illustration for a location.
 
 Location name: ${safeName}`;
@@ -229,7 +228,7 @@ Location name: ${safeName}`;
         prompt += `\n\nStyle: ${style.positive}.
 Avoid: ${style.negative}.`;
     }
-    
+
     prompt += `
   
 Requirements:
@@ -240,12 +239,11 @@ Requirements:
 - This location may be reused across multiple scenes, so create a versatile and consistent visual reference
 
 NEGATIVE PROMPT / RESTRICTIONS:
-- NO text, NO subtitles, NO captions
+- ${getStrictNegativePrompt()}
 - NO signs, NO labels
-- NO watermarks, NO signature
-- The image must be completely text-free`;
+- ${getStrictNoTextInstruction()}`;
 
-    const targetAspectRatio = aspectRatio || IMAGE_GENERATION_CONFIG.aspectRatio;
+    const targetAspectRatio = aspectRatio || getAIConfig().image_generation.default_aspect_ratio;
     const targetModel = getTargetModel(imageGenModel);
     const startTime = Date.now();
 
@@ -306,12 +304,11 @@ Requirements:
 - Professional quality background art suitable for story panels
 
 NEGATIVE PROMPT / RESTRICTIONS:
-${styleReferenceImages && styleReferenceImages.length > 0 ? "- DO NOT include any text, names, or labels from the reference image(s).\n- DO NOT make the scene look like the reference scene(s).\n" : ""}- NO text, NO subtitles, NO captions
+${styleReferenceImages && styleReferenceImages.length > 0 ? "- DO NOT include any text, names, or labels from the reference image(s).\n- DO NOT make the scene look like the reference scene(s).\n" : ""}- ${getStrictNegativePrompt()}
 - NO signs, NO labels
-- NO watermarks, NO signature
-- The image must be completely text-free`;
+- ${getStrictNoTextInstruction()}`;
 
-    const targetAspectRatio = aspectRatio || IMAGE_GENERATION_CONFIG.aspectRatio;
+    const targetAspectRatio = aspectRatio || getAIConfig().image_generation.default_aspect_ratio;
     const targetModel = getTargetModel(imageGenModel);
     const startTime = Date.now();
 
@@ -530,7 +527,7 @@ function detectLightingFromScene(action: string, sceneContext?: SceneContext | n
     // Keywords for dark/low light conditions
     const darkKeywords = ['昏暗', '黑暗', '昏暗的', '黑暗的', '阴暗', '阴暗的', '夜晚', '夜间', '深夜', '灯火', '烛光', '炉火', '暗处', '阴影', '幽暗', '漆黑'];
     const darkMatches = darkKeywords.filter(kw => combinedText.includes(kw.toLowerCase()));
-    
+
     // Keywords for bright/noon conditions
     const brightKeywords = ['明亮', '阳光', '正午', '中午', '白天', '日照', '光明', '亮堂', '亮光'];
     const brightMatches = brightKeywords.filter(kw => combinedText.includes(kw.toLowerCase()));
@@ -579,7 +576,7 @@ async function adjustCinematicPromptForScene(
         /night time/i,
         /overcast/i
     ];
-    
+
     const hasTimeOfDay = timeOfDayPatterns.some(pattern => pattern.test(panelCinematicPrompt || ''));
 
     if (hasTimeOfDay) {
@@ -591,7 +588,7 @@ async function adjustCinematicPromptForScene(
         // Rebuild with detected lighting
         const { getTimeOfDayPrompt } = await import('@/types/cinematic');
         const newTimeOfDayPrompt = getTimeOfDayPrompt(detectedLighting as 'golden_hour' | 'blue_hour' | 'noon' | 'night' | 'overcast');
-        
+
         const newParts: string[] = [];
         if (newTimeOfDayPrompt) newParts.push(newTimeOfDayPrompt);
         if (focalLengthPart) newParts.push(focalLengthPart);
@@ -609,14 +606,7 @@ function calculateCameraPrompt(
     cameraAngle: string | null
 ): string {
     const effectiveCamera = actionSemantic?.camera || cameraType;
-    const cameraAngleDescriptions: Record<string, string> = {
-        "eye-level": "eye level shot",
-        "high-angle": "high angle shot (looking down)",
-        "low-angle": "low angle shot (looking up, character appears powerful)",
-        "dutch": "dutch angle (tilted, creates tension)",
-        "bird-eye": "bird's eye view (looking straight down)",
-        "worm-eye": "worm's eye view (extreme low angle)",
-    };
+    const cameraAngleDescriptions = getAIConfig().image_generation.camera_angles;
 
     let cameraPrompt = "";
     if (effectiveCamera) {
@@ -649,7 +639,7 @@ export function selectCharacterReferenceImages(
 
     const visibleCharRefs = allCharacterRefs
         .filter(c => charactersOnScreen.includes(c.name))
-        .slice(0, 5); // Nano Banana Pro limit: 5 human refs
+        .slice(0, getAIConfig().image_generation.limits.max_character_references);
 
     visibleCharRefs.forEach((charRef, idx) => {
         // Select the best image from the array
@@ -786,8 +776,8 @@ Character: ${characterDescription}`;
         const colorDesc = styleContext.colorPalette.name
             ? `${styleContext.colorPalette.name} color palette (${styleContext.colorPalette.hex?.join(", ") || ""})`
             : styleContext.colorPalette.hex?.length
-            ? `Color palette: ${styleContext.colorPalette.hex.join(", ")}`
-            : null;
+                ? `Color palette: ${styleContext.colorPalette.hex.join(", ")}`
+                : null;
         if (colorDesc) {
             prompt += `\nColor Grade: ${colorDesc}`;
         }
@@ -810,7 +800,7 @@ Avoid: ${style.negative}.`;
     }
 
     // Adjust cinematic prompt based on scene description to avoid conflicts
-    const adjustedCinematicPrompt = panelCinematicPrompt 
+    const adjustedCinematicPrompt = panelCinematicPrompt
         ? await adjustCinematicPromptForScene(panelCinematicPrompt, action, sceneContext)
         : null;
 
@@ -823,9 +813,8 @@ Avoid: ${style.negative}.`;
     }
 
     prompt += `\n\nNEGATIVE PROMPT / RESTRICTIONS:
-- NO text, NO speech bubbles, NO dialogue boxes, NO captions
-- NO sound effects text, NO subtitles
-- The image must be completely text-free`;
+- ${getStrictNegativePrompt()}
+- ${getStrictNoTextInstruction()}`;
 
     const negativeConstraints = [
         globalNegativePrompt,
@@ -1012,7 +1001,7 @@ export async function generatePanelImage(
             referenceImages: assembled.referenceImages.length > 0 ? assembled.referenceImages : undefined,
             usageContext: "panel",
             resolution: highFidelityOptions?.enabled ? highFidelityOptions.resolution : undefined,
-            aspectRatio: aspectRatio || IMAGE_GENERATION_CONFIG.aspectRatio,
+            aspectRatio: aspectRatio || getAIConfig().image_generation.default_aspect_ratio,
             modelOverride: targetModel
         });
 
@@ -1217,7 +1206,7 @@ export async function preparePanelGenerationContext(
 
     // Build inputs object for Dry Run display
     const inputs: Record<string, any> = {
-        aspectRatio: aspectRatio || IMAGE_GENERATION_CONFIG.aspectRatio,
+        aspectRatio: aspectRatio || getAIConfig().image_generation.default_aspect_ratio,
     };
 
     // Add reference images to inputs for display in Dry Run dialog
@@ -1235,7 +1224,7 @@ export async function preparePanelGenerationContext(
         prompt: assembled.prompt,
         referenceImages: assembled.referenceImages,
         model: targetModel,
-        aspectRatio: aspectRatio || IMAGE_GENERATION_CONFIG.aspectRatio,
+        aspectRatio: aspectRatio || getAIConfig().image_generation.default_aspect_ratio,
         styleContext: style,
         inputs
     };
@@ -1255,26 +1244,20 @@ export async function generateEndFrameImage(
     keyframeContext?: KeyframeGenerationContext,
     episodeId?: string
 ): Promise<ImageGenerationResult> {
-    const motionPromptMap: Record<string, string> = {
-        "zoom_in": "The camera executes a zoom in. The subject should appear noticeably closer/larger.",
-        "zoom_out": "The camera executes a zoom out. The subject should appear noticeably further/smaller.",
-        "pan_left": "The camera pans left. The scene composition shifts to the right.",
-        "pan_right": "The camera pans right. The scene composition shifts to the left.",
-        "shake": "Dynamic camera shake effect. The angle is askew, conveying movement or impact.",
-        "static": "Static shot with subtle changes in pose, expression, or lighting.",
-    };
+    const motionPromptMap = getAIConfig().image_generation.camera_motion;
 
     const motionHint = cameraMotion ? motionPromptMap[cameraMotion] || cameraMotion : "Subtle natural movement";
 
+    const thresholds = getAIConfig().image_generation.end_frame;
     let changeIntensity = "moderate";
     let changeDescription = "noticeable visual changes";
-    if (duration && duration >= 30) {
+    if (duration && duration >= thresholds.duration_threshold_significant) {
         changeIntensity = "significant";
         changeDescription = "substantial visual progression showing clear before/after difference";
-    } else if (duration && duration >= 15) {
+    } else if (duration && duration >= thresholds.duration_threshold_moderate) {
         changeIntensity = "moderate";
         changeDescription = "clear visual changes in pose, expression, or composition";
-    } else if (duration && duration < 8) {
+    } else if (duration && duration < thresholds.duration_threshold_subtle) {
         changeIntensity = "subtle";
         changeDescription = "subtle but perceptible changes";
     }
@@ -1360,7 +1343,8 @@ Key Requirements:
 3. ${changeRequirement}
 4. The visual difference must be clear enough for smooth video interpolation
 5. Maintain high consistency while ensuring distinct visual progression
-6. NO text, NO subtitles, NO watermarks, NO frames/borders`;
+6. ${getStrictNegativePrompt()}
+7. ${getStrictNoTextInstruction()}`;
 
     if (style) {
         prompt += `\n\nStyle: ${style.positive}.\nAvoid: ${style.negative}.`;
@@ -1368,7 +1352,7 @@ Key Requirements:
 
     const images = [{ data: startFrameData, mimeType: "image/png", label: "start_frame" }];
 
-    const aspect = aspectRatio || IMAGE_GENERATION_CONFIG.aspectRatio;
+    const aspect = aspectRatio || getAIConfig().image_generation.default_aspect_ratio;
 
     const targetModel = getTargetModel(imageGenModel);
     const startTime = Date.now();
@@ -1433,9 +1417,8 @@ Avoid: ${style.negative}
 NEGATIVE PROMPT / RESTRICTIONS:
 - DO NOT include any text, names, or labels from the reference image(s).
 - DO NOT make the item look like the reference item(s).
-- NO text, NO labels, NO dimensions, NO speech bubbles
-- NO watermarks, NO signature
-- The image must be completely text-free`;
+- ${getStrictNegativePrompt()}
+- ${getStrictNoTextInstruction()}`;
         } else {
             prompt = `Create a professional item reference sheet for a 3D artist.
 Item Name: ${itemName}
@@ -1452,9 +1435,8 @@ Style: ${style.positive}
 Avoid: ${style.negative}
 
 NEGATIVE PROMPT / RESTRICTIONS:
-- NO text, NO labels, NO dimensions, NO speech bubbles
-- NO watermarks, NO signature
-- The image must be completely text-free`;
+- ${getStrictNegativePrompt()}
+- ${getStrictNoTextInstruction()}`;
         }
     } else {
         if (styleReferenceImages && styleReferenceImages.length > 0) {
@@ -1474,9 +1456,8 @@ Avoid: ${style.negative}
 NEGATIVE PROMPT / RESTRICTIONS:
 - DO NOT include any text, names, or labels from the reference image(s).
 - DO NOT make the item look like the reference item(s).
-- NO text, NO labels, NO speech bubbles
-- NO watermarks, NO signature
-- The image must be completely text-free
+- ${getStrictNegativePrompt()}
+- ${getStrictNoTextInstruction()}
 - Focus on the item with a neutral background suitable for asset extraction.`;
         } else {
             prompt = `Create a high-quality concept art asset of an item/prop.
@@ -1488,9 +1469,8 @@ Style: ${style.positive}
 Avoid: ${style.negative}
 
 NEGATIVE PROMPT / RESTRICTIONS:
-- NO text, NO labels, NO speech bubbles
-- NO watermarks, NO signature
-- The image must be completely text-free
+- ${getStrictNegativePrompt()}
+- ${getStrictNoTextInstruction()}
 - Focus on the item with a neutral background suitable for asset extraction.`;
         }
     }
@@ -1511,7 +1491,9 @@ NEGATIVE PROMPT / RESTRICTIONS:
         prompt,
         referenceImages,
         modelOverride: targetModel,
-        aspectRatio: options?.asReferenceSheet ? "16:9" : undefined // Reference sheets often better in landscape
+        aspectRatio: options?.asReferenceSheet
+            ? getAIConfig().image_generation.reference_sheet_aspect_ratio
+            : undefined // Default is handled by provider or default config
     });
 
     const res = {

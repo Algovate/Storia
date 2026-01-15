@@ -8,6 +8,7 @@ export type CinematicStyle =
     | 'music_video'      // Music video style (创意角度、动态运镜)
     | 'vlog'             // Vlog/POV style (第一人称、亲近感)
     | 'surveillance'     // CCTV/security cam (固定角度、监控感)
+    | 'three_view'       // Schematic reference (三视图)
     | null;
 
 /**
@@ -18,7 +19,8 @@ export const CINEMATIC_STYLE_PROMPTS: Record<NonNullable<CinematicStyle>, string
     'documentary': 'documentary style, natural lighting, handheld camera, observational cinematography',
     'music_video': 'music video aesthetics, creative camera angles, dynamic camera movement, artistic framing',
     'vlog': 'vlog style, POV perspective, intimate first-person feel, casual framing',
-    'surveillance': 'security camera footage, fixed angle, CCTV aesthetic, surveillance monitoring style'
+    'surveillance': 'security camera footage, fixed angle, CCTV aesthetic, surveillance monitoring style',
+    'three_view': 'schematic reference sheet, three views, orthographic projection, front view, side view, top view, plain background'
 };
 
 /**

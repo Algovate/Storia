@@ -20,6 +20,7 @@ import { DEFAULT_VIDEO_MODEL } from "@/lib/constants";
 import { getVideoModelCapabilities, snapDuration } from "@/lib/modelCapabilities";
 import { generateReferenceGrid } from "@/lib/image/referenceGrid";
 import { collectPanelReferenceImages } from "@/lib/video/referenceCollector";
+import { getVideoConfig } from "@/lib/config/server";
 
 
 
@@ -114,7 +115,7 @@ function toPanelInput(
         cameraType: panel.cameraType || "",
         cameraMotion: panel.cameraMotion || "",
         imageUrl: panel.imageUrl || "",
-        videoDuration: panel.targetVideoDuration || 5,
+        videoDuration: panel.targetVideoDuration || getVideoConfig().durations.default_target,
         videoModel: model,
         enableModelAudio,
         visualEnrichment: (panel as ExtendedPanel).visualEnrichment ? JSON.parse((panel as ExtendedPanel).visualEnrichment!) : null,
@@ -303,7 +304,7 @@ export async function handleQueuedVideoTask(task: {
         // Resolve style context using unified resolver
         const { resolveVideoStyleContext } = await import('@/lib/video/styleContext');
         const styleContext = resolveVideoStyleContext(episode as any);
-        
+
         // Map to styleConfig format expected by video generation
         const styleConfig = {
             colorContext: styleContext.colorContext,

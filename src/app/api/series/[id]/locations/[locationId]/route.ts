@@ -18,8 +18,13 @@ export async function GET(
         }
 
         // Get usage info: which scenes (episodes) use this location
+        // Query through episodeLocation.seriesLocationId since Scene no longer has seriesLocationId
         const usages = await prisma.scene.findMany({
-            where: { seriesLocationId: locationId },
+            where: {
+                episodeLocation: {
+                    seriesLocationId: locationId,
+                },
+            },
             select: {
                 id: true,
                 name: true,
@@ -109,8 +114,13 @@ export async function DELETE(
         }
 
         // Block delete if any scenes reference this series location
+        // Query through episodeLocation.seriesLocationId since Scene no longer has seriesLocationId
         const linkedCount = await prisma.scene.count({
-            where: { seriesLocationId: locationId },
+            where: {
+                episodeLocation: {
+                    seriesLocationId: locationId,
+                },
+            },
         });
         if (linkedCount > 0) {
             return errorResponse("Series location is referenced by existing episodes", 400);

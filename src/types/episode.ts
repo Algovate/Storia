@@ -227,10 +227,8 @@ export interface Scene {
     description: string;
     mood: string | null;
     setting: string | null;
-    seriesLocationId?: string | null;
-    seriesLocation?: SeriesLocation | null;
     episodeLocationId?: string | null;
-    episodeLocation?: EpisodeLocation | null;
+    episodeLocation?: (EpisodeLocation & { seriesLocation?: SeriesLocation | null }) | null;
     seriesItemId?: string | null;
     seriesItem?: SeriesItem | null;
     items?: EpisodeItem[];

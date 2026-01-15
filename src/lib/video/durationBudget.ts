@@ -1,5 +1,6 @@
 import { clamp } from "@/lib/ai/aiResponseParser";
 import { getRecommendedDuration } from "@/lib/config/rhythm";
+import { getVideoConfig } from "@/lib/config/server";
 
 export interface DurationBudgetPanel {
     id: string;
@@ -24,40 +25,39 @@ interface BudgetItem {
     fixed: boolean;
 }
 
-const DEFAULT_MIN_DURATION = 2;
-const DEFAULT_MAX_DURATION = 120;
-const EXTENSION_MIN_DURATION = 30;
-const EXTENSION_MAX_DURATION = 60;
+
 
 function getBudgetBounds(panel: DurationBudgetPanel, base: number): { min: number; max: number } {
+    const config = getVideoConfig().durations;
+
     if (panel.isExtension) {
-        return { min: EXTENSION_MIN_DURATION, max: EXTENSION_MAX_DURATION };
+        return { min: config.extension_min, max: config.extension_max };
     }
 
     let minMultiplier = 0.6;
     let maxMultiplier = 2.0;
 
     if (panel.rhythmTag === "fast" || panel.rhythmTag === "pause") {
-        minMultiplier = 0.4;
-        maxMultiplier = 1.6;
+        minMultiplier = config.fast_rhythm_multiplier;
+        maxMultiplier = 1.6; // We might want to externalize this too later
     }
     if (panel.rhythmTag === "slow" || panel.rhythmTag === "dramatic") {
-        minMultiplier = 0.8;
+        minMultiplier = config.slow_rhythm_multiplier;
         maxMultiplier = 2.5;
     }
 
-    let min = clamp(base * minMultiplier, DEFAULT_MIN_DURATION, DEFAULT_MAX_DURATION);
-    let max = clamp(base * maxMultiplier, DEFAULT_MIN_DURATION, DEFAULT_MAX_DURATION);
+    let min = clamp(base * minMultiplier, config.default_min, config.default_max);
+    let max = clamp(base * maxMultiplier, config.default_min, config.default_max);
 
     if (panel.isSceneStart || panel.isSceneEnd) {
-        min = clamp(min + 1, DEFAULT_MIN_DURATION, DEFAULT_MAX_DURATION);
-        max = clamp(max + 5, DEFAULT_MIN_DURATION, DEFAULT_MAX_DURATION);
+        min = clamp(min + 1, config.default_min, config.default_max);
+        max = clamp(max + 5, config.default_min, config.default_max);
     }
 
     // Speech constraint enforcement
     if (panel.minSpeechDuration && panel.minSpeechDuration > 0) {
         // Ensure minimum includes speech length plus a small buffer (e.g. 0.5s)
-        const speechMin = Math.min(panel.minSpeechDuration + 0.5, DEFAULT_MAX_DURATION);
+        const speechMin = Math.min(panel.minSpeechDuration + 0.5, config.default_max);
         min = Math.max(min, speechMin);
 
         // Ensure max is at least equal to min (speech overrides rhythm upper bounds if needed)
@@ -137,17 +137,18 @@ export function buildDurationBudget(
     let minTotal = adjustable.reduce((sum, item) => sum + item.min, 0);
     let maxTotal = adjustable.reduce((sum, item) => sum + item.max, 0);
     const budget = targetDuration - fixedTotal;
+    const config = getVideoConfig().durations;
 
     // Relax bounds when the target falls outside constraints to avoid large drift.
     if (budget < minTotal) {
         adjustable.forEach(item => {
-            item.min = DEFAULT_MIN_DURATION;
+            item.min = config.default_min;
         });
         minTotal = adjustable.reduce((sum, item) => sum + item.min, 0);
         maxTotal = adjustable.reduce((sum, item) => sum + item.max, 0);
     } else if (budget > maxTotal) {
         adjustable.forEach(item => {
-            item.max = DEFAULT_MAX_DURATION;
+            item.max = config.default_max;
         });
         minTotal = adjustable.reduce((sum, item) => sum + item.min, 0);
         maxTotal = adjustable.reduce((sum, item) => sum + item.max, 0);

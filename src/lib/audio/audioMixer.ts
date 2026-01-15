@@ -8,21 +8,7 @@ import { calculateSFXVolume, getTriggerTime, parseSoundDesignSpec } from "./sfxU
 /**
  * Constants for audio mixing
  */
-const AUDIO_CONSTANTS = {
-    VOL_VOICE: 1.0,
-    VOL_BGM: 0.3, // Base BGM volume before matching
-    VOL_SFX: 0.7,
-    FADE: {
-        DEFAULT_IN: 2,
-        DEFAULT_OUT: 3,
-    },
-    DUCKING: {
-        THRESHOLD: 0.01,
-        RATIO: 5,
-        ATTACK: 20,
-        RELEASE: 1000,
-    }
-};
+import { getAudioConfig } from "@/lib/config/loader";
 
 /**
  * Episode-level BGM options for the mixer
@@ -144,10 +130,11 @@ function processEpisodeBGM(
     state.inputs.push(bgmPath);
     const idx = state.inputIndex++;
 
+    const config = getAudioConfig().mix;
     // Calculate Volume and Fades
-    const vol = (episodeBGM.config.volume || 1.0) * AUDIO_CONSTANTS.VOL_BGM;
-    const fadeIn = episodeBGM.config.fadeInDuration || AUDIO_CONSTANTS.FADE.DEFAULT_IN;
-    const fadeOut = episodeBGM.config.fadeOutDuration || AUDIO_CONSTANTS.FADE.DEFAULT_OUT;
+    const vol = (episodeBGM.config.volume || 1.0) * config.bgm_volume;
+    const fadeIn = episodeBGM.config.fadeInDuration || config.fade_in_duration;
+    const fadeOut = episodeBGM.config.fadeOutDuration || config.fade_out_duration;
 
     // Build Filter Chain
     const filters = [
@@ -192,8 +179,8 @@ function buildMixGraph(state: FilterState): string[] {
         );
 
         if (state.voiceStreams.length > 0) {
-            const { THRESHOLD, RATIO, ATTACK, RELEASE } = AUDIO_CONSTANTS.DUCKING;
-            const sc = `sidechaincompress=threshold=${THRESHOLD}:ratio=${RATIO}:attack=${ATTACK}:release=${RELEASE}`;
+            const { threshold, ratio, attack, release } = getAudioConfig().mix.ducking;
+            const sc = `sidechaincompress=threshold=${threshold}:ratio=${ratio}:attack=${attack}:release=${release}`;
             state.filterComplex.push(`[bgm_master][voice_sc]${sc}[bgm_ducked]`);
             finalMixInputs.push(`[bgm_ducked]`);
         } else {
@@ -241,8 +228,9 @@ function addVoiceTrack(
     const idx = state.inputIndex++;
     const delayMs = Math.round(currentTime * 1000);
 
+    const config = getAudioConfig().mix;
     state.filterComplex.push(
-        `[${idx}:a]adelay=${delayMs}|${delayMs},volume=${AUDIO_CONSTANTS.VOL_VOICE}[voice${idx}]`
+        `[${idx}:a]adelay=${delayMs}|${delayMs},volume=${config.voice_volume}[voice${idx}]`
     );
     state.voiceStreams.push(`[voice${idx}]`);
 }
@@ -271,7 +259,8 @@ function addPanelBGM(
     const idx = state.inputIndex++;
 
     const delayMs = Math.round(currentTime * 1000);
-    const vol = (spec.bgm.volume || 1.0) * AUDIO_CONSTANTS.VOL_BGM;
+    const config = getAudioConfig().mix;
+    const vol = (spec.bgm.volume || 1.0) * config.bgm_volume;
 
     state.filterComplex.push(
         `[${idx}:a]adelay=${delayMs}|${delayMs},volume=${vol}[bgm${idx}]`
@@ -303,7 +292,8 @@ function addSoundEffects(
         const startTime = currentTime + triggerTime;
         const delayMs = Math.round(startTime * 1000);
         const baseVol = calculateSFXVolume(sfx);
-        const vol = baseVol * AUDIO_CONSTANTS.VOL_SFX;
+        const config = getAudioConfig().mix;
+        const vol = baseVol * config.sfx_volume;
 
         state.filterComplex.push(
             `[${idx}:a]adelay=${delayMs}|${delayMs},volume=${vol}[sfx${idx}]`

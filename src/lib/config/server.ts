@@ -43,4 +43,8 @@ export {
     type AspectRatio,
     type StylePreset,
     getAnalysisConfig,
+
+    // Video types and getters
+    getVideoConfig,
+    type VideoConfig,
 } from "./loader";

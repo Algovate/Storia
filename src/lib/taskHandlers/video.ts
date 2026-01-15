@@ -14,9 +14,9 @@ import path from "path";
 import { generateShotSpecFromPanel } from "@/lib/story/motionPlanner";
 import { parseBatchMetadata, updateBatchProgress as updateBatchProgressUtil } from "./batchUtils";
 import { logger } from "@/lib/logger"; // Import logger
+import { getVideoConfig } from "@/lib/config/server";
 
-// Time to wait for file system/server to sync new files before next chain segment
-const CHAIN_FILE_SYNC_DELAY_MS = 3000;
+// Video configuration accessed dynamically in functions
 
 
 /**
@@ -371,7 +371,8 @@ async function processNextChainSegment(
         }
 
         // Wait for file system / server to propagation (avoid 404)
-        await new Promise(resolve => setTimeout(resolve, CHAIN_FILE_SYNC_DELAY_MS));
+        const delayMs = getVideoConfig().processing.chain_file_sync_delay_ms;
+        await new Promise(resolve => setTimeout(resolve, delayMs));
     }
 
     // 2. Fetch Panel Data to build next spec
@@ -523,8 +524,9 @@ export async function handleVideoTaskPoll(
     }
 
     try {
-        // Check for timeout (30 minutes = 1800000 ms)
-        const TASK_TIMEOUT_MS = 30 * 60 * 1000;
+        const config = getVideoConfig().processing;
+        // Check for timeout
+        const taskTimeoutMs = config.task_timeout_ms;
 
         // Get task createdAt from database
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -550,14 +552,14 @@ export async function handleVideoTaskPoll(
         }
         const actualTaskAge = Date.now() - taskCreatedAt;
 
-        if (actualTaskAge > TASK_TIMEOUT_MS) {
+        if (actualTaskAge > taskTimeoutMs) {
             logger.warn(`[TaskPoll] Task ${task.id} has timed out (age: ${Math.round(actualTaskAge / 1000 / 60)} minutes)`);
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
             await prisma.asyncTask.update({
                 where: { id: task.id },
                 data: {
                     status: "FAILED",
-                    error: `任务超时 (运行时间超过 ${TASK_TIMEOUT_MS / 1000 / 60} 分钟)`,
+                    error: `任务超时 (运行时间超过 ${taskTimeoutMs / 1000 / 60} 分钟)`,
                     progress: 100,
                 },
             });
@@ -567,7 +569,7 @@ export async function handleVideoTaskPoll(
                 episodeId,
                 panelId: task.panelId,
                 status: "FAILED",
-                error: `任务超时 (运行时间超过 ${TASK_TIMEOUT_MS / 1000 / 60} 分钟)`,
+                error: `任务超时 (运行时间超过 ${taskTimeoutMs / 1000 / 60} 分钟)`,
             });
 
             return { taskId: task.id, status: "FAILED", error: "Task timeout", updated: true };
@@ -598,9 +600,9 @@ export async function handleVideoTaskPoll(
             }
             case "processing": {
                 newStatus = "RUNNING";
-                // Estimate progress based on task age (assume 5-10 minutes for video generation)
-                // Start at 10%, increase to 90% over 8 minutes
-                const estimatedDuration = 8 * 60 * 1000; // 8 minutes
+                // Estimate progress based on task age (assume config-defined minutes for video generation)
+                // Start at 10%, increase to 90% over estimated time
+                const estimatedDuration = config.video_generation_estimate_ms;
                 const elapsed = Math.min(actualTaskAge, estimatedDuration);
                 progress = Math.min(90, 10 + Math.floor((elapsed / estimatedDuration) * 80));
                 break;

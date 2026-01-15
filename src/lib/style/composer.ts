@@ -3,6 +3,7 @@ import {
     getStylePreset,
     isActionComicStyle,
 } from "@/lib/style/profiles";
+import { getAIConfig } from "@/lib/config/loader";
 import { type CinematicStyle, getCinematicStylePrompt } from "@/types/style";
 import { resolveStyleFieldSimple } from "@/lib/style/fieldResolver";
 import type { EpisodeStyleInput } from "@/lib/style/types";
@@ -26,7 +27,7 @@ function parseColorPalette(colorPaletteSource: string | null): ColorPalette | nu
  */
 function formatColorPalette(palette: ColorPalette | null | undefined): string | null {
     if (!palette?.hex?.length) return null;
-    
+
     return palette.name
         ? `${palette.name} color palette (${palette.hex.join(", ")})`
         : `color palette: ${palette.hex.join(", ")}`;
@@ -51,35 +52,15 @@ export interface StyleContext {
     toneGuideline?: string | null;   // Overall mood/atmosphere
 }
 
-const BASE_STYLE: Record<RepresentationType, { positive: string; negative: string }> = {
-    comic: {
-        positive: "comic panel illustration, inked line art, clear outlines, stylized shading",
-        negative: "photorealistic, live action, film grain, CGI, 3D render",
-    },
-    live_action: {
-        positive: "photorealistic live-action frame, real camera optics, natural skin texture",
-        negative: "illustration, line art, anime, comic panel, cel shading",
-    },
-    anime: {
-        positive: "anime frame, cel shading, clean outlines, expressive features",
-        negative: "photorealistic, live action, film grain, oil paint textures",
-    },
-    illustration: {
-        positive: "illustrated artwork, stylized rendering, artistic composition",
-        negative: "photorealistic, live action, CGI, film frame",
-    },
-    three_d: {
-        positive: "3D rendered scene, realistic materials, volumetric lighting",
-        negative: "hand-drawn, 2D illustration, inked line art, watercolor",
-    },
-};
+
 
 /**
  * Compose style prompt by merging base style, preset, episode detail, and series baseline.
  * Now includes colorPalette, lightingStyle, textureStyle, and globalNegativePrompt from series.
  */
 export async function composeStylePrompt(style: StyleContext): Promise<{ positive: string; negative: string }> {
-    const base = BASE_STYLE[style.representationType];
+    const baseStyles = getAIConfig().image_generation.base_styles;
+    const base = baseStyles[style.representationType] || baseStyles['illustration']; // Fallback to illustration
     const preset = getStylePreset(style.representationType, style.stylePreset);
     const positiveParts = [base.positive];
     const negativeParts = [base.negative];
@@ -174,7 +155,7 @@ export function shouldAnalyzeAction(style: StyleContext): boolean {
  */
 export function getStyleContext(episode: EpisodeStyleInput): StyleContext {
     const series = episode.series;
-    
+
     // Helper to resolve a field with Episode > Series priority
     const resolve = (fieldName: keyof Pick<EpisodeStyleInput, 'globalNegativePrompt' | 'lightingStyle' | 'textureStyle' | 'cinematicStyle' | 'toneGuideline' | 'colorPalette'>) =>
         resolveStyleFieldSimple(episode[fieldName], series?.[fieldName]);

@@ -176,7 +176,6 @@ export async function GET(
                         scenes: {
                             orderBy: { order: "asc" },
                             include: {
-                                seriesLocation: true,
                                 referenceImage: true,
                                 panels: {
                                     select: {
@@ -219,7 +218,6 @@ export async function GET(
                         scene: {
                             include: {
                                 episodeLocation: true,
-                                seriesLocation: true,
                                 referenceImage: true,
                             },
                         },

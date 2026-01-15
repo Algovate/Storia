@@ -25,14 +25,19 @@ export async function POST(
         const body = await request.json();
         const { sceneId } = promoteLocationSchema.parse(body);
 
-        // Fetch the episode scene with its reference image
+        // Fetch the episode scene with its reference image and episode info
         const scene = await prisma.scene.findUnique({
             where: { id: sceneId },
             include: {
                 referenceImage: true,
                 story: {
                     select: {
-                        episode: { select: { seriesId: true } }
+                        episode: { 
+                            select: { 
+                                seriesId: true,
+                                id: true,
+                            } 
+                        }
                     }
                 }
             },
@@ -71,10 +76,52 @@ export async function POST(
             },
         });
 
-        // Link the original scene back to the new series location
+        // Find or create EpisodeLocation and link it to the new series location
+        const episodeId = scene.story.episode.id;
+        let episodeLocation = await prisma.episodeLocation.findFirst({
+            where: {
+                episodeId,
+                name: locationName,
+            },
+        });
+
+        if (!episodeLocation) {
+            // Create new EpisodeLocation
+            episodeLocation = await prisma.episodeLocation.create({
+                data: {
+                    episodeId,
+                    name: locationName,
+                    description: scene.description,
+                    setting: scene.setting,
+                    mood: scene.mood,
+                    imageUrl: scene.referenceImage?.imageUrl,
+                    thumbnailUrl: scene.referenceImage?.thumbnailUrl,
+                    imageData: scene.referenceImage?.imageData,
+                    isConfirmed: scene.referenceImage?.isConfirmed ?? false,
+                    seriesLocationId: seriesLocation.id,
+                },
+            });
+        } else {
+            // Update existing EpisodeLocation to link to series location
+            episodeLocation = await prisma.episodeLocation.update({
+                where: { id: episodeLocation.id },
+                data: {
+                    seriesLocationId: seriesLocation.id,
+                    // Update other fields if they're missing
+                    description: episodeLocation.description || scene.description,
+                    setting: episodeLocation.setting || scene.setting,
+                    mood: episodeLocation.mood || scene.mood,
+                    imageUrl: episodeLocation.imageUrl || scene.referenceImage?.imageUrl,
+                    thumbnailUrl: episodeLocation.thumbnailUrl || scene.referenceImage?.thumbnailUrl,
+                    imageData: episodeLocation.imageData || scene.referenceImage?.imageData,
+                },
+            });
+        }
+
+        // Link the scene to the EpisodeLocation
         await prisma.scene.update({
             where: { id: sceneId },
-            data: { seriesLocationId: seriesLocation.id },
+            data: { episodeLocationId: episodeLocation.id },
         });
 
         console.log(`[Series] Promoted scene "${locationName}" to series location in ${seriesId}`);

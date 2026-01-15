@@ -90,7 +90,6 @@ export async function POST(
                     include: {
                         referenceImage: true,
                         episodeLocation: true,
-                        seriesLocation: true
                     }
                 },
                 seriesItem: true

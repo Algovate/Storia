@@ -10,25 +10,29 @@ export async function POST(
 ) {
     const { id: episodeId, sceneId } = await params;
     try {
-        // Get the scene with its series link
+        // Get the scene with its episode location and series location
         const scene = await prisma.scene.findFirst({
             where: { id: sceneId },
             include: {
                 story: {
                     select: { episodeId: true },
                 },
-                seriesLocation: true,
+                episodeLocation: {
+                    include: {
+                        seriesLocation: true,
+                    },
+                },
                 referenceImage: true,
             },
         });
         if (!scene || scene.story.episodeId !== episodeId) {
             return notFoundResponse("Scene");
         }
-        if (!scene.seriesLocationId || !scene.seriesLocation) {
-            return errorResponse("Scene is not linked to a series location", 400);
+        if (!scene.episodeLocation?.seriesLocationId || !scene.episodeLocation.seriesLocation) {
+            return errorResponse("Scene is not linked to a series location via episode location", 400);
         }
 
-        const sl = scene.seriesLocation;
+        const sl = scene.episodeLocation.seriesLocation;
 
         // Update the scene with series location data
         await prisma.scene.update({

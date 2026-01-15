@@ -8,6 +8,7 @@
 import { SORA_STYLES } from './soraStyles';
 import { getSoraTemplatesConfig } from '@/lib/config/server';
 import { resolveTemplate, postProcessTemplate } from './templateEngine';
+import { getStrictNegativePrompt } from '@/lib/ai/prompts';
 
 // Re-export for backward compatibility
 export { SORA_STYLES };
@@ -229,7 +230,7 @@ export async function generateSoraPrompt(
     const generatedPrompt = templateFn(input);
 
     // 3. Construct Negative Prompt
-    const defaultNegative = "blurry, low quality, distorted, watermark, text overlay, static image, jittery, low quality, morphing artifacts, bad anatomy";
+    const defaultNegative = `blurry, low quality, distorted, jittery, low quality, morphing artifacts, bad anatomy, ${getStrictNegativePrompt()}`;
     const userNegative = input.negativePrompt || "";
     // Dedup simple merge
     const combinedNegative = [defaultNegative, userNegative]

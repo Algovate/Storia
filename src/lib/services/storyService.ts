@@ -101,6 +101,7 @@ export class StoryService {
                     orderBy: { order: "asc" },
                     include: {
                         panels: { orderBy: { order: "asc" } },
+                        episodeLocation: true, // Needed for promotion logic below
                     },
                 },
             },
@@ -123,7 +124,7 @@ export class StoryService {
             : [];
 
         const newScenes = episode?.seriesId && completeStory
-            ? completeStory.scenes.filter(s => !s.seriesLocationId).map(s => ({
+            ? completeStory.scenes.filter(s => !s.episodeLocation?.seriesLocationId).map(s => ({
                 id: s.id,
                 name: s.name,
                 setting: s.setting,
@@ -270,6 +271,20 @@ export class StoryService {
                 return totalText.includes(item.name.toLowerCase());
             });
 
+            // If we have seriesLocation but episodeLocation doesn't have it, update episodeLocation
+            if (seriesLocation?.id && episodeLocationId) {
+                const episodeLoc = await tx.episodeLocation.findUnique({
+                    where: { id: episodeLocationId },
+                    select: { seriesLocationId: true },
+                });
+                if (episodeLoc && episodeLoc.seriesLocationId !== seriesLocation.id) {
+                    await tx.episodeLocation.update({
+                        where: { id: episodeLocationId },
+                        data: { seriesLocationId: seriesLocation.id },
+                    });
+                }
+            }
+
             const scene = await tx.scene.create({
                 data: {
                     storyId: storyId,
@@ -278,8 +293,7 @@ export class StoryService {
                     description: sceneData.description,
                     mood: sceneData.mood,
                     setting: sceneData.setting || seriesLocation?.setting,
-                    seriesLocationId: seriesLocation?.id,
-                    episodeLocationId: episodeLocationId, // Link to local resource
+                    episodeLocationId: episodeLocationId, // Link to local resource (which may reference SeriesLocation)
                     evidenceRefs: this.serializeList(sceneData.evidenceRefs),
                     evidenceNote: sceneData.evidenceNote || null,
                     sceneReason: sceneData.sceneReason || null,
@@ -311,7 +325,7 @@ export class StoryService {
                     where: { id: episodeLocationId },
                     select: { imageUrl: true }
                 });
-                
+
                 // If EpisodeLocation doesn't have an image yet, create SceneReferenceImage as a snapshot
                 // This ensures backward compatibility for UI that expects scene.referenceImage
                 if (!episodeLocation?.imageUrl) {

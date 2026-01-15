@@ -206,6 +206,23 @@ export interface AIConfig {
     similarity: SimilarityConfig;
     image_generation: {
         default_aspect_ratio: string;
+        reference_sheet_aspect_ratio: string;
+        default_edit_model: string;
+        limits: {
+            max_character_references: number;
+        };
+        prompts: {
+            strict_negative: string;
+            strict_instruction: string;
+        };
+        end_frame: {
+            duration_threshold_significant: number;
+            duration_threshold_moderate: number;
+            duration_threshold_subtle: number;
+        };
+        base_styles: Record<string, { positive: string; negative: string }>;
+        camera_angles: Record<string, string>;
+        camera_motion: Record<string, string>;
     };
     sanitization?: SanitizationConfig;
 }
@@ -217,6 +234,14 @@ export interface AudioMixConfig {
     bgm_ducking_volume: number;
     sfx_volume: number;
     fade_default_ms: number;
+    fade_in_duration: number;
+    fade_out_duration: number;
+    ducking: {
+        threshold: number;
+        ratio: number;
+        attack: number;
+        release: number;
+    };
 }
 
 export interface AudioTTSConfig {
@@ -658,6 +683,7 @@ export function reloadConfig(): void {
     _modelsConfig = null;
     _soraTemplatesConfig = null;
     _standardTemplatesConfig = null;
+    _videoConfig = null;
 }
 
 // =============================================================================
@@ -690,4 +716,61 @@ export function getModelsConfig(): ModelsConfig {
         _modelsConfig = loadYaml<ModelsConfig>("models.yaml");
     }
     return _modelsConfig;
+}
+
+// =============================================================================
+// Video Config Loading
+// =============================================================================
+
+export interface VideoEncodingConfig {
+    video_codec: string;
+    preset: string;
+    crf: string;
+    pixel_format: string;
+    mov_flags: string;
+    audio_codec: string;
+    audio_bitrate: string;
+    scale_filter: string;
+}
+
+export interface VideoStitchingConfig {
+    default_transition_duration: number;
+    min_transition_duration: number;
+    max_transition_duration: number;
+    cut_duration: number;
+    transition_safety_margin: number;
+    max_filter_complex_length: number;
+    warn_filter_complex_length: number;
+}
+
+export interface VideoDurationsConfig {
+    default_min: number;
+    default_max: number;
+    extension_min: number;
+    extension_max: number;
+    fast_rhythm_multiplier: number;
+    slow_rhythm_multiplier: number;
+    default_target: number;
+}
+
+export interface VideoProcessingConfig {
+    chain_file_sync_delay_ms: number;
+    task_timeout_ms: number;
+    video_generation_estimate_ms: number;
+}
+
+export interface VideoConfig {
+    encoding: VideoEncodingConfig;
+    stitching: VideoStitchingConfig;
+    durations: VideoDurationsConfig;
+    processing: VideoProcessingConfig;
+}
+
+let _videoConfig: VideoConfig | null = null;
+
+export function getVideoConfig(): VideoConfig {
+    if (!_videoConfig) {
+        _videoConfig = loadYaml<VideoConfig>("video.yaml");
+    }
+    return _videoConfig;
 }

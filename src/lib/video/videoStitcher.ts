@@ -10,30 +10,16 @@ import {
     cleanupTempFiles,
 } from "./videoStitcherUtils";
 import { logger } from "@/lib/logger"; // Import logger
+import { getVideoConfig } from "@/lib/config/server";
 
 // ============================================================================
-// Constants
+// Constants (Loaded from Config)
 // ============================================================================
 
-const SCALE_FILTER = "scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2,setsar=1";
+// We'll lazy load these in functions, or access them via a getter to ensure config is loaded.
+// For performance in loops, it might be better to fetch once at function start.
 
-const BASE_VIDEO_OPTIONS = [
-    '-c:v', 'libx264',
-    '-preset', 'medium',
-    '-crf', '23',
-    '-movflags', '+faststart',
-    '-pix_fmt', 'yuv420p',
-];
 
-const AUDIO_CODEC_OPTIONS = [
-    '-c:a', 'aac',
-    '-b:a', '192k',
-];
-
-const DEFAULT_TRANSITION_DURATION = 0.35;
-const MIN_TRANSITION_DURATION = 0.05;
-const MAX_TRANSITION_DURATION = 2;
-const CUT_TRANSITION_DURATION = 0.01;
 
 // ============================================================================
 // Helper Functions
@@ -99,9 +85,10 @@ async function fetchEpisodeTransitionDuration(episodeId: string): Promise<number
 }
 
 function normalizeTransitionDuration(value: number | null): number {
-    if (value === null || !Number.isFinite(value)) return DEFAULT_TRANSITION_DURATION;
+    const config = getVideoConfig().stitching;
+    if (value === null || !Number.isFinite(value)) return config.default_transition_duration;
     if (value <= 0) return 0;
-    return Math.min(Math.max(value, MIN_TRANSITION_DURATION), MAX_TRANSITION_DURATION);
+    return Math.min(Math.max(value, config.min_transition_duration), config.max_transition_duration);
 }
 
 interface FilterBuildResult {
@@ -116,8 +103,9 @@ function buildVideoFilters(inputCount: number): { filterParts: string[]; videoNo
     const filterParts: string[] = [];
     const videoNodes: string[] = [];
 
+    const config = getVideoConfig().encoding;
     for (let i = 0; i < inputCount; i++) {
-        filterParts.push(`[${i}:v]${SCALE_FILTER}[v${i}]`);
+        filterParts.push(`[${i}:v]${config.scale_filter}[v${i}]`);
         videoNodes.push(`v${i}`);
     }
 
@@ -152,6 +140,8 @@ function buildVideoOutput(
     useTransitions: boolean,
     transitionSpecs: Array<{ type: string | null; duration: number }>
 ): string {
+    const config = getVideoConfig().stitching;
+
     // Validate inputs
     if (videoNodes.length === 0) {
         throw new Error('[Stitch] No video nodes to build output');
@@ -174,7 +164,7 @@ function buildVideoOutput(
         const nextLabel = videoNodes[i];
         const transition = transitionSpecs[i - 1];
         const transitionType = transition?.type ?? "fade";
-        const transitionDuration = Math.max(CUT_TRANSITION_DURATION, transition?.duration ?? CUT_TRANSITION_DURATION);
+        const transitionDuration = Math.max(config.cut_duration, transition?.duration ?? config.cut_duration);
         const outputLabel = i === videoNodes.length - 1 ? "v_out" : `vxf${i}`;
         const offset = currentDuration - transitionDuration;
 
@@ -204,6 +194,7 @@ function buildAudioOutput(
     useTransitions: boolean,
     transitionSpecs: Array<{ type: string | null; duration: number }>
 ): { hasAudio: boolean; audioOutLabel: string | null } {
+    const config = getVideoConfig().stitching;
     const anyHasAudio = audioPerInput.some(Boolean);
 
     if (!anyHasAudio) {
@@ -231,7 +222,7 @@ function buildAudioOutput(
     let currentLabel = audioNodes[0];
     for (let i = 1; i < audioNodes.length; i++) {
         const transition = transitionSpecs[i - 1];
-        const transitionDuration = Math.max(CUT_TRANSITION_DURATION, transition?.duration ?? CUT_TRANSITION_DURATION);
+        const transitionDuration = Math.max(config.cut_duration, transition?.duration ?? config.cut_duration);
         const outputLabel = i === audioNodes.length - 1 ? "a_out" : `axf${i}`;
         filterParts.push(
             `[${currentLabel}][${audioNodes[i]}]acrossfade=d=${formatDuration(transitionDuration)}:c1=tri:c2=tri[${outputLabel}]`
@@ -258,6 +249,19 @@ function configureAudioOutput(
     validInputCount: number,
     audioOutLabel: string | null
 ): AudioOutputConfig {
+    const encoding = getVideoConfig().encoding;
+    const baseVideoOptions = [
+        '-c:v', encoding.video_codec,
+        '-preset', encoding.preset,
+        '-crf', encoding.crf,
+        '-movflags', encoding.mov_flags,
+        '-pix_fmt', encoding.pixel_format,
+    ];
+    const audioCodecOptions = [
+        '-c:a', encoding.audio_codec,
+        '-b:a', encoding.audio_bitrate,
+    ];
+
     const mixedAudioExists = mixedAudioPath && fs.existsSync(mixedAudioPath);
 
     // Case 1: Mix original video audio with additional audio (BGM/SFX)
@@ -269,10 +273,10 @@ function configureAudioOutput(
             filterComplexStr: finalFilter,
             outputOptions: [
                 '-filter_complex', finalFilter,
-                ...BASE_VIDEO_OPTIONS,
+                ...baseVideoOptions,
                 '-map', '[v_out]',
                 '-map', '[a_final]',
-                ...AUDIO_CODEC_OPTIONS,
+                ...audioCodecOptions,
                 '-shortest'
             ],
             needsAudioInput: true,
@@ -285,10 +289,10 @@ function configureAudioOutput(
             filterComplexStr,
             outputOptions: [
                 '-filter_complex', filterComplexStr,
-                ...BASE_VIDEO_OPTIONS,
+                ...baseVideoOptions,
                 '-map', '[v_out]',
                 '-map', `[${audioOutLabel}]`,
-                ...AUDIO_CODEC_OPTIONS,
+                ...audioCodecOptions,
             ],
             needsAudioInput: false,
         };
@@ -300,10 +304,10 @@ function configureAudioOutput(
             filterComplexStr,
             outputOptions: [
                 '-filter_complex', filterComplexStr,
-                ...BASE_VIDEO_OPTIONS,
+                ...baseVideoOptions,
                 '-map', '[v_out]',
                 `-map`, `${validInputCount}:a`,
-                ...AUDIO_CODEC_OPTIONS,
+                ...audioCodecOptions,
                 '-shortest'
             ],
             needsAudioInput: true,
@@ -315,7 +319,7 @@ function configureAudioOutput(
         filterComplexStr,
         outputOptions: [
             '-filter_complex', filterComplexStr,
-            ...BASE_VIDEO_OPTIONS,
+            ...baseVideoOptions,
             '-map', '[v_out]'
         ],
         needsAudioInput: false,
@@ -428,6 +432,7 @@ export async function stitchVideo(
 ): Promise<{ downloadedVideos: Array<{ panelId: string; localPath: string }> }> {
     const downloadedVideos: Array<{ panelId: string; localPath: string }> = [];
     const workDir = path.dirname(outputPath);
+    const config = getVideoConfig().stitching;
 
     // Ensure the work directory exists
     if (!fs.existsSync(workDir)) {
@@ -492,14 +497,14 @@ export async function stitchVideo(
     }
 
     const maxTransitionDuration = transitionSpecs.reduce((max, spec) => Math.max(max, spec.duration), 0);
-    const TRANSITION_SAFETY_MARGIN = 0.5; // 500ms safety margin
+    const transitionSafetyMargin = config.transition_safety_margin;
     const useTransitions = transitionDuration > 0
         && validInputs.length > 1
         && maxTransitionDuration > 0
         && inputDurations.every((duration) =>
             typeof duration === "number"
             && duration > 0
-            && duration > (maxTransitionDuration + TRANSITION_SAFETY_MARGIN)
+            && duration > (maxTransitionDuration + transitionSafetyMargin)
         );
 
     // Log transition decision
@@ -523,8 +528,12 @@ export async function stitchVideo(
     }
 
     // Validate filter string length (FFmpeg has limits)
-    if (filterComplexStr.length > 50000) {
+    if (filterComplexStr.length > config.warn_filter_complex_length) {
         logger.warn(`[Stitch] Very long filter string: ${filterComplexStr.length} chars. This may cause issues.`);
+    }
+
+    if (filterComplexStr.length > config.max_filter_complex_length) { // Hard limit
+        throw new Error(`Filter string too long: ${filterComplexStr.length} chars (Limit: ${config.max_filter_complex_length}). Reduce number of panels or transitions.`);
     }
 
     // 6. Configure audio output options

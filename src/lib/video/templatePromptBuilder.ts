@@ -9,6 +9,7 @@ import { getStandardTemplatesConfig } from '@/lib/config/server';
 import { resolveTemplate } from './templateEngine';
 import { getFormatter } from './formatters';
 import type { SoraPromptInput } from './aiSoraPrompt';
+import { getStrictNegativePrompt } from '@/lib/ai/prompts';
 
 /**
  * Build a standard video prompt using template system
@@ -32,20 +33,20 @@ export function buildStandardVideoPrompt(input: SoraPromptInput): {
         if (input.settingContext) parts.push(`in ${input.settingContext}`);
         return {
             prompt: parts.join(', ') + ', high quality, smooth motion, cinematic',
-            negativePrompt: 'blurry, low quality, distorted, watermark, text, signature, bad anatomy, deformed',
+            negativePrompt: `blurry, low quality, distorted, bad anatomy, deformed, ${getStrictNegativePrompt()}`,
             confidence: 0.5,
         };
     }
 
     // Resolve template using unified engine
     const resolved = resolveTemplate(templateString, input);
-    
+
     // Use compact formatter for standard models (converts to single line)
     const formatter = getFormatter('standard');
     const prompt = formatter.format(resolved, input);
 
     // Build negative prompt
-    const defaultNegative = 'blurry, low quality, distorted, watermark, text, signature, bad anatomy, deformed';
+    const defaultNegative = `blurry, low quality, distorted, bad anatomy, deformed, ${getStrictNegativePrompt()}`;
     const userNegative = input.negativePrompt || '';
     const negatives = [defaultNegative, userNegative].filter(Boolean);
     const negativePrompt = [...new Set(negatives.join(', ').split(',').map(s => s.trim()).filter(Boolean))].join(', ');

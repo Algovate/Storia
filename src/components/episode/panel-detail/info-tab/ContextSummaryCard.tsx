@@ -68,14 +68,15 @@ function useLocationInfo(panel: Panel): LocationInfo {
         let imageUrl = scene?.referenceImage?.imageUrl;
         let source = "Scene Setting";
 
-        if (!imageUrl && scene?.episodeLocation) {
+        // Priority: episodeLocation.seriesLocation > episodeLocation
+        if (!imageUrl && scene?.episodeLocation?.seriesLocation) {
+            name = scene.episodeLocation.seriesLocation.name;
+            imageUrl = scene.episodeLocation.seriesLocation.imageUrl || undefined;
+            source = "Series Location";
+        } else if (!imageUrl && scene?.episodeLocation) {
             name = scene.episodeLocation.name;
             imageUrl = scene.episodeLocation.imageUrl || undefined;
             source = "Episode Location";
-        } else if (!imageUrl && scene?.seriesLocation) {
-            name = scene.seriesLocation.name;
-            imageUrl = scene.seriesLocation.imageUrl || undefined;
-            source = "Series Location";
         }
 
         return { name, imageUrl, source };

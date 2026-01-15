@@ -276,13 +276,13 @@ async function syncLocations(
     await prisma.$transaction(async (tx) => {
         let story = await tx.story.findUnique({
             where: { episodeId },
-            include: { scenes: { include: { referenceImage: true } } },
+            include: { scenes: { include: { referenceImage: true, episodeLocation: true } } },
         });
 
         if (!story) {
             story = await tx.story.create({
                 data: { episodeId, rawText: "" },
-                include: { scenes: { include: { referenceImage: true } } },
+                include: { scenes: { include: { referenceImage: true, episodeLocation: true } } },
             });
         }
 
@@ -291,6 +291,32 @@ async function syncLocations(
         // Scenario 1: No scenes enable - bulk create
         if (scenes.length === 0) {
             for (const [index, loc] of seriesLocations.entries()) {
+                // First, create or find EpisodeLocation
+                let episodeLocation = await tx.episodeLocation.findFirst({
+                    where: {
+                        episodeId,
+                        seriesLocationId: loc.id,
+                    },
+                });
+
+                if (!episodeLocation) {
+                    episodeLocation = await tx.episodeLocation.create({
+                        data: {
+                            episodeId,
+                            name: loc.name,
+                            description: loc.description,
+                            setting: loc.setting,
+                            mood: loc.mood,
+                            imageUrl: loc.imageUrl,
+                            thumbnailUrl: loc.thumbnailUrl,
+                            imageData: loc.imageData,
+                            isConfirmed: loc.isConfirmed,
+                            seriesLocationId: loc.id,
+                        },
+                    });
+                }
+
+                // Then create Scene linked to EpisodeLocation
                 await tx.scene.create({
                     data: {
                         storyId: story.id,
@@ -299,7 +325,7 @@ async function syncLocations(
                         description: loc.description ?? "",
                         mood: loc.mood,
                         setting: loc.setting,
-                        seriesLocationId: loc.id,
+                        episodeLocationId: episodeLocation.id,
                         lastSyncedAt: new Date(),
                         lastSyncDirection: "from-series",
                         referenceImage: loc.imageUrl
@@ -324,8 +350,9 @@ async function syncLocations(
         const sceneByName = new Map<string, typeof scenes[number]>();
         const sceneBySetting = new Map<string, typeof scenes[number]>();
         for (const scene of scenes) {
-            if (scene.seriesLocationId) {
-                sceneBySeriesId.set(scene.seriesLocationId, scene);
+            // Match by episodeLocation.seriesLocationId
+            if (scene.episodeLocation?.seriesLocationId) {
+                sceneBySeriesId.set(scene.episodeLocation.seriesLocationId, scene);
             }
             if (scene.name) {
                 sceneByName.set(normalizeKey(scene.name), scene);
@@ -352,11 +379,50 @@ async function syncLocations(
 
             claimedSceneIds.add(scene.id);
 
+            // Check if scene needs an EpisodeLocation or if existing one needs to be updated
+            let episodeLocation = scene.episodeLocation;
+            
+            if (!episodeLocation) {
+                // Create new EpisodeLocation for this scene
+                episodeLocation = await tx.episodeLocation.create({
+                    data: {
+                        episodeId,
+                        name: loc.name,
+                        description: loc.description,
+                        setting: scene.setting || loc.setting,
+                        mood: scene.mood || loc.mood,
+                        imageUrl: loc.imageUrl,
+                        thumbnailUrl: loc.thumbnailUrl,
+                        imageData: loc.imageData,
+                        isConfirmed: loc.isConfirmed,
+                        seriesLocationId: loc.id,
+                    },
+                });
+            } else if (!episodeLocation.seriesLocationId) {
+                // Update existing EpisodeLocation to link to SeriesLocation
+                episodeLocation = await tx.episodeLocation.update({
+                    where: { id: episodeLocation.id },
+                    data: {
+                        seriesLocationId: loc.id,
+                        // Update other fields if EpisodeLocation is missing them
+                        name: episodeLocation.name || loc.name,
+                        description: episodeLocation.description || loc.description,
+                        setting: episodeLocation.setting || loc.setting,
+                        mood: episodeLocation.mood || loc.mood,
+                        imageUrl: episodeLocation.imageUrl || loc.imageUrl,
+                        thumbnailUrl: episodeLocation.thumbnailUrl || loc.thumbnailUrl,
+                        imageData: episodeLocation.imageData || loc.imageData,
+                    },
+                });
+            }
+
             const updateData: Prisma.SceneUpdateInput = {};
 
-            if (!scene.seriesLocationId) {
-                updateData.seriesLocation = { connect: { id: loc.id } };
+            // Link scene to EpisodeLocation if not already linked
+            if (scene.episodeLocationId !== episodeLocation.id) {
+                updateData.episodeLocation = { connect: { id: episodeLocation.id } };
             }
+
             if (isBlank(scene.name) && loc.name) {
                 updateData.name = loc.name;
             }
@@ -387,7 +453,7 @@ async function syncLocations(
                     where: { id: scene.id },
                     data: updateData,
                 });
-                if (!scene.seriesLocationId || matchedByName) {
+                if (!scene.episodeLocation?.seriesLocationId || matchedByName) {
                     linkedLocationNames.push(loc.name);
                 }
             }

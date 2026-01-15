@@ -451,8 +451,6 @@ model Scene {
 
   panels            Panel[]
   referenceImage    SceneReferenceImage?
-  seriesLocation    SeriesLocation?      @relation(fields: [seriesLocationId], references: [id])
-  seriesLocationId  String?
   episodeLocation   EpisodeLocation?     @relation(fields: [episodeLocationId], references: [id])
   episodeLocationId String?
   seriesItem        SeriesItem?          @relation(fields: [seriesItemId], references: [id])
@@ -460,7 +458,6 @@ model Scene {
   items             EpisodeItem[]
 
   @@index([storyId, order])
-  @@index([seriesLocationId])
   @@index([episodeLocationId])
   @@index([seriesItemId])
 }
@@ -493,7 +490,6 @@ model SeriesLocation {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  scenes           Scene[]
   episodeLocations EpisodeLocation[]
 
   @@index([seriesId])
@@ -698,14 +694,14 @@ model Panel {
   soundDesignSpec String? // JSON: SoundDesignSpec { voiceLine?, soundEffects?, bgm? }
 
   // ShotSpec Layer (PRD 0.8 - 生产指令)
-  keyframes                String? // JSON: PanelKeyframe[]
-  motionPrompt             String? // AI-derived motion/action description
-  negativePrompt           String? // Negative prompt for video generation
-  shotSpecJson             String? // Full ShotSpec JSON for export/import
-  videoModel               String? // Video model: local-ffmpeg | volcengine-seedance | sora-beta
-  shotTimeline             String? // Formatted Shot Timeline string (Optimized Shot List format for Sora)
-  shotTimelinePlanJson     String? // JSON: ShotTimelinePlan object (for displaying Phase list)
-  shotTimelineGridImageUrl String? // URL to the generated timeline grid image (4/6/9-grid)
+  keyframes                 String? // JSON: PanelKeyframe[]
+  motionPrompt              String? // AI-derived motion/action description
+  negativePrompt            String? // Negative prompt for video generation
+  shotSpecJson              String? // Full ShotSpec JSON for export/import
+  videoModel                String? // Video model: local-ffmpeg | volcengine-seedance | sora-beta
+  shotTimeline              String? // Formatted Shot Timeline string (Optimized Shot List format for Sora)
+  shotTimelinePlanJson      String? // JSON: ShotTimelinePlan object (for displaying Phase list)
+  shotTimelineGridImageUrl  String? // URL to the generated timeline grid image (4/6/9-grid)
   shotTimelineUpdatedAt     DateTime? // When Shot Timeline was last generated
   shotTimelineGridUpdatedAt DateTime? // When Grid Image was last generated
 

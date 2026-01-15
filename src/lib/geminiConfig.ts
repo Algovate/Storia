@@ -45,17 +45,9 @@ export interface ContentPart {
 
 
 // Default parameter values
-const DEFAULT_MAX_RETRIES = 3;
-const DEFAULT_RETRY_BASE_DELAY_MS = 1000;
+import { getAIConfig } from "@/lib/config/server";
 
-/**
- * Parse integer from environment variable with fallback
- */
-function parseIntEnv(envVar: string | undefined, defaultValue: number): number {
-    if (!envVar) return defaultValue;
-    const parsed = parseInt(envVar, 10);
-    return isNaN(parsed) ? defaultValue : parsed;
-}
+// Default model values (used as fallback when config is missing - though config is required on server)
 
 
 
@@ -65,10 +57,7 @@ function parseIntEnv(envVar: string | undefined, defaultValue: number): number {
  */
 
 
-// Image generation configuration for consistent output dimensions
-export const IMAGE_GENERATION_CONFIG = {
-    aspectRatio: "1:1" as const,  // Square images (1024x1024 default)
-};
+
 
 // ============================================================================
 // Client Initialization
@@ -139,9 +128,10 @@ export async function withRetry<T>(
     maxRetries?: number,
     baseDelayMs?: number
 ): Promise<T> {
-    // Use environment variable config if parameters not provided
-    const effectiveMaxRetries = maxRetries ?? parseIntEnv(process.env.AI_MAX_RETRIES, DEFAULT_MAX_RETRIES);
-    const effectiveBaseDelayMs = baseDelayMs ?? parseIntEnv(process.env.AI_RETRY_BASE_DELAY_MS, DEFAULT_RETRY_BASE_DELAY_MS);
+    // Use centralized config
+    const config = getAIConfig().retry;
+    const effectiveMaxRetries = maxRetries ?? config.max_retries;
+    const effectiveBaseDelayMs = baseDelayMs ?? config.base_delay_ms;
 
     let lastError: Error | undefined;
     for (let attempt = 0; attempt < effectiveMaxRetries; attempt++) {

@@ -24,18 +24,18 @@ defaults:
 models:
   # 故事解析 - 将自然语言故事解析为场景和分镜
 
-  story_parse: gemini-3-flash
+  story_parse: gemini-3-pro
 
   # 故事生成 - 根据用户想法生成完整故事
 
-  story_generation: gemini-3-flash
+  story_generation: qwen3-max
 
   # 故事优化 - 优化和改进现有故事文本
 
-  story_improvement: gemini-3-flash
+  story_improvement: gemini-3-pro
 
   # 剧本生成 - 在分镜前生成 beat list / 剧本片段
-  story_script: gemini-3-flash
+  story_script: gemini-3-pro
 
   # 动作分析 - 分析动作语义（类别、阶段、强度、镜头、特效等）
 
@@ -62,8 +62,8 @@ models:
 
   # 视频导演 - 运镜与蒙太奇规划（强模型）
 
-  video_director: gemini-3-flash
-  audio_director: gemini-3-flash
+  video_director: gemini-3-pro
+  audio_director: gemini-3-pro
 
   # 视频 Prompt 生成 - 为 Sora 等视频模型优化动态描述
   # 将中文场景描述转换为英文动态 prompt
@@ -82,7 +82,7 @@ models:
   content_sanitizer: gemini-3-flash
 
   # Shot Timeline分析 - 生成分镜的Shot Timeline规划（Phase数量、时间位置、视觉描述等）
-  shot_timeline_analysis: gemini-3-flash
+  shot_timeline_analysis: gemini-3-pro
 
 # ----------------------------------------------------------------------------
 # Content Sanitization
@@ -129,3 +129,44 @@ similarity:
 # ------------------------------------------------------------------------------
 image_generation:
   default_aspect_ratio: "1:1"
+  reference_sheet_aspect_ratio: "16:9"
+  default_edit_model: "doubao-seededit-3-0-i2i"
+  limits:
+    max_character_references: 5
+  prompts:
+    strict_negative: "text, watermark, signature, username, artist name, title, caption, date, timestamp, dialogue, speech bubble, thought bubble, comic text, subtitles, label, sign, handwriting, letters, alphabet, alphanumeric, blurry, low quality, distorted, bad anatomy, jpeg artifacts"
+    strict_instruction: "The image must be completely text-free. Do not include any speech bubbles, labels, or captions."
+  end_frame:
+    duration_threshold_significant: 30
+    duration_threshold_moderate: 15
+    duration_threshold_subtle: 8
+  base_styles:
+    comic:
+      positive: "comic panel illustration, inked line art, clear outlines, stylized shading"
+      negative: "photorealistic, live action, film grain, CGI, 3D render"
+    live_action:
+      positive: "photorealistic live-action frame, real camera optics, natural skin texture"
+      negative: "illustration, line art, anime, comic panel, cel shading"
+    anime:
+      positive: "anime frame, cel shading, clean outlines, expressive features"
+      negative: "photorealistic, live action, film grain, oil paint textures"
+    illustration:
+      positive: "illustrated artwork, stylized rendering, artistic composition"
+      negative: "photorealistic, live action, CGI, film frame"
+    three_d:
+      positive: "3D rendered scene, realistic materials, volumetric lighting"
+      negative: "hand-drawn, 2D illustration, inked line art, watercolor"
+  camera_angles:
+    eye-level: "eye level shot"
+    high-angle: "high angle shot (looking down)"
+    low-angle: "low angle shot (looking up, character appears powerful)"
+    dutch: "dutch angle (tilted, creates tension)"
+    bird-eye: "bird's eye view (looking straight down)"
+    worm-eye: "worm's eye view (extreme low angle)"
+  camera_motion:
+    zoom_in: "The camera executes a zoom in. The subject should appear noticeably closer/larger."
+    zoom_out: "The camera executes a zoom out. The subject should appear noticeably further/smaller."
+    pan_left: "The camera pans left. The scene composition shifts to the right."
+    pan_right: "The camera pans right. The scene composition shifts to the left."
+    shake: "Dynamic camera shake effect. The angle is askew, conveying movement or impact."
+    static: "Static shot with subtle changes in pose, expression, or lighting."
