@@ -162,6 +162,10 @@ export default function PanelsPage({ params }: PanelsPageProps) {
         handleSmartVideoAdjust,
         handleApplyVideoConfigs,
         handleAnalysisComplete,
+        handleGenerateShotTimeline,
+        isGeneratingShotTimeline,
+        shotTimelinePlan,
+        shotTimelineGridImage,
     } = useVideoConfig({
         episodeId: episodeId,
         episode: episode,
@@ -849,6 +853,10 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                             isGeneratingKeyframe={isGeneratingKeyframe}
                                             onPreviewImageChange={setPreviewImageUrl}
                                             onCollapse={() => setIsDetailPanelOpen(false)}
+                                            onGenerateShotTimeline={handleGenerateShotTimeline}
+                                            isGeneratingShotTimeline={isGeneratingShotTimeline}
+                                            shotTimelinePlan={shotTimelinePlan}
+                                            shotTimelineGridImage={shotTimelineGridImage}
                                             currentTotalDuration={currentTotalDuration}
                                             recommendedTotalDuration={recommendedTotalDuration}
                                             targetDuration={targetDuration}

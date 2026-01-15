@@ -477,6 +477,8 @@ export interface Panel {
     negativePrompt?: string | null;   // Negative prompt for video generation
     shotSpecJson?: string | null;     // Full ShotSpec JSON for export/import
     videoModel?: string | null;       // Video model: local-ffmpeg | volcengine-seedance | sora-beta
+    shotTimeline?: string | null;     // Formatted Shot Timeline string (Optimized Shot List format for Sora)
+    shotTimelineGridImageUrl?: string | null; // URL to the generated timeline grid image (4/6/9-grid)
 
     // Timeline Control (PRD 6.2 - 时间轴精确控制)
     timelineStart?: number | null;    // Panel start time in video timeline (seconds)

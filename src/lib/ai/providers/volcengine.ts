@@ -144,13 +144,53 @@ export class VolcengineProvider implements AIProvider {
         };
 
         if (referenceImages && referenceImages.length > 0) {
-            requestBody.image = referenceImages.map(img => {
-                if (img.data.startsWith("data:")) {
-                    return img.data;
-                }
-                const mimeType = img.mimeType || "image/png";
-                return `data:${mimeType};base64,${img.data}`;
-            });
+            // Convert reference images to base64 data URIs
+            const { loadPublicImageAsBase64 } = await import("@/lib/image/operations");
+            const imageDataUris = await Promise.all(
+                referenceImages.map(async (img) => {
+                    // If already a data URI, return as-is
+                    if (img.data.startsWith("data:")) {
+                        return img.data;
+                    }
+                    
+                    // If it's a URL (starts with / or http), convert to base64
+                    if (img.data.startsWith("/") || img.data.startsWith("http://") || img.data.startsWith("https://")) {
+                        let base64: string | undefined;
+                        
+                        if (img.data.startsWith("/")) {
+                            // Public path - use loadPublicImageAsBase64
+                            base64 = await loadPublicImageAsBase64(img.data);
+                        } else {
+                            // HTTP URL - fetch and convert
+                            try {
+                                const response = await fetch(img.data);
+                                if (response.ok) {
+                                    const arrayBuffer = await response.arrayBuffer();
+                                    base64 = Buffer.from(arrayBuffer).toString("base64");
+                                }
+                            } catch (error) {
+                                console.error(`[VolcengineProvider] Failed to fetch image from URL: ${img.data}`, error);
+                            }
+                        }
+                        
+                        if (base64) {
+                            const mimeType = img.mimeType || "image/png";
+                            return `data:${mimeType};base64,${base64}`;
+                        }
+                        
+                        // Fallback: return as-is (will likely fail, but preserves original behavior)
+                        console.warn(`[VolcengineProvider] Failed to convert image URL to base64: ${img.data}`);
+                        const mimeType = img.mimeType || "image/png";
+                        return `data:${mimeType};base64,${img.data}`;
+                    }
+                    
+                    // Assume it's already base64 (without data: prefix)
+                    const mimeType = img.mimeType || "image/png";
+                    return `data:${mimeType};base64,${img.data}`;
+                })
+            );
+            
+            requestBody.image = imageDataUris.filter(uri => uri && uri.startsWith("data:"));
         }
 
         const response = await fetch(`${DOUBAO_API_BASE}/api/v3/images/generations`, {

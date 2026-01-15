@@ -13,6 +13,9 @@ import { generateVideoPrompt } from '@/lib/video/promptGenerationService';
 import { sanitizeGenerationText } from '@/lib/ai/generationSanitizer';
 import type { EpisodeSanitizationConfig, SeriesSanitizationConfig } from '@/types/episode';
 import { getVideoModelCapabilities, snapDuration } from '@/lib/modelCapabilities';
+import { parsePanelKeyframes } from '@/lib/panels/keyframes';
+import { formatShotTimeline } from '@/lib/video/shotTimelineFormatter';
+import type { ShotTimelinePhase } from '@/types/keyframes';
 
 // =============================================================================
 // Types
@@ -92,6 +95,8 @@ export interface PanelInput {
     timeOfDay?: string | null;
     focalLength?: string | null;
     depthOfField?: string | null;
+    // Shot Timeline (formatted string from ShotTimelinePlan)
+    shotTimeline?: string | null;
 }
 
 // =============================================================================
@@ -418,7 +423,10 @@ export async function generateShotSpecFromPanel(
         depthOfField: panel.depthOfField,
 
         // Sora generation style (for Sora models only)
-        targetStyle: panel.soraGenerationStyle as 'PRODUCT_MACRO' | 'ABSTRACT_DYNAMIC' | 'NARRATIVE_CINEMA' | 'VINTAGE_REALISM' | 'WORLD_ENVIRONMENT' | null | undefined
+        targetStyle: panel.soraGenerationStyle as 'PRODUCT_MACRO' | 'ABSTRACT_DYNAMIC' | 'NARRATIVE_CINEMA' | 'VINTAGE_REALISM' | 'WORLD_ENVIRONMENT' | null | undefined,
+
+        // Shot Timeline (formatted string, if available)
+        shotTimeline: panel.shotTimeline || null
     });
 
     const finalPrompt = promptResult.prompt;

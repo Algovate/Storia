@@ -513,6 +513,27 @@ export function useVideoConfig({
 
     // Keyframe generation
     const [isGeneratingKeyframe, setIsGeneratingKeyframe] = useState(false);
+    
+    // Shot Timeline generation
+    const [isGeneratingShotTimeline, setIsGeneratingShotTimeline] = useState(false);
+    const [shotTimelinePlan, setShotTimelinePlan] = useState<any>(null);
+    const [shotTimelineGridImage, setShotTimelineGridImage] = useState<string | null>(null);
+
+    // Load saved shot timeline data when panel changes
+    useEffect(() => {
+        if (selectedPanel) {
+            // Always sync with panel's saved data if it exists
+            if (selectedPanel.shotTimelineGridImageUrl) {
+                if (selectedPanel.shotTimelineGridImageUrl !== shotTimelineGridImage) {
+                    setShotTimelineGridImage(selectedPanel.shotTimelineGridImageUrl);
+                }
+            } else if (!selectedPanel.shotTimeline) {
+                // Clear if panel doesn't have saved data and we're switching to a different panel
+                // Only clear if we don't have a generated plan in memory
+                // Keep generated data until user switches panels
+            }
+        }
+    }, [selectedPanel, shotTimelineGridImage]);
 
     const handleKeyframesChange = useCallback(async (frames: PanelKeyframe[]) => {
         if (!selectedPanel) return;
@@ -653,6 +674,60 @@ export function useVideoConfig({
         }
     }, [selectedPanel, episodeId, setPanels]);
 
+    // Generate Shot Timeline
+    const handleGenerateShotTimeline = useCallback(async (generateGrid: boolean = true, saveToPanel: boolean = false): Promise<{ plan: any; formattedTimeline: string; gridImage?: { imageData: string; mimeType: string; prompt: string } | null; gridImageUrl?: string | null; saved?: boolean }> => {
+        if (!selectedPanel) {
+            toastRef.current.warning("请先选择一个分镜");
+            throw new Error("请先选择一个分镜");
+        }
+
+        setIsGeneratingShotTimeline(true);
+        try {
+            toastRef.current.info("正在生成 Shot Timeline...");
+
+            const res = await fetch(`/api/episodes/${episodeId}/panels/${selectedPanel.id}/shot-timeline`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ generateGrid, saveToPanel }),
+            });
+
+            if (!res.ok) {
+                const errorData = await res.json().catch(() => ({}));
+                throw new Error(errorData.error || "生成失败");
+            }
+
+            const data = await res.json();
+            const { plan, formattedTimeline, gridImage, gridImageUrl, saved } = data;
+
+            setShotTimelinePlan(plan);
+            if (gridImage) {
+                setShotTimelineGridImage(gridImage.imageData);
+            } else if (gridImageUrl) {
+                setShotTimelineGridImage(gridImageUrl);
+            }
+
+            if (saved) {
+                toastRef.current.success(`Shot Timeline 生成并保存成功（${plan.phaseCount} 个 Phase）`);
+                // Refresh panel data
+                const panelRes = await fetch(`/api/episodes/${episodeId}/panels/${selectedPanel.id}`);
+                if (panelRes.ok) {
+                    const updatedPanel = await panelRes.json();
+                    setPanels((prev) => prev.map((p) => (p.id === selectedPanel.id ? updatedPanel : p)));
+                }
+            } else {
+                toastRef.current.success(`Shot Timeline 生成成功（${plan.phaseCount} 个 Phase）`);
+            }
+            
+            return { plan, formattedTimeline, gridImage, gridImageUrl, saved };
+        } catch (error) {
+            const errorMessage = error instanceof Error ? error.message : "生成失败";
+            toastRef.current.error(`生成失败: ${errorMessage}`);
+            throw error;
+        } finally {
+            setIsGeneratingShotTimeline(false);
+        }
+    }, [selectedPanel, episodeId, setPanels]);
+
     return {
         // State
         videoConfigs,
@@ -663,6 +738,9 @@ export function useVideoConfig({
         videoConfigsResult,
         isApplyingVideoConfigs,
         isGeneratingKeyframe,
+        isGeneratingShotTimeline,
+        shotTimelinePlan,
+        shotTimelineGridImage,
         audioSegmentStrategy,
         setAudioSegmentStrategy,
         perceptionCompressionEnabled,
@@ -672,6 +750,7 @@ export function useVideoConfig({
         initializeConfigs,
         handleGenerateVideo,
         handleGenerateKeyframe,
+        handleGenerateShotTimeline,
         handleStartFrameChange,
         handleKeyframesChange,
         handleVideoConfigChange,

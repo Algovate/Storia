@@ -1,7 +1,7 @@
-import { useMemo, useRef, useState } from "react";
-import { ChevronDown, ChevronRight, Upload, Plus } from "lucide-react";
+import { useMemo, useRef, useState, useEffect } from "react";
+import { ChevronDown, ChevronRight, Upload, Plus, Sparkles, Save, RefreshCw, CheckCircle2 } from "lucide-react";
 import type { Panel } from "@/types/episode";
-import type { PanelKeyframe } from "@/types/keyframes";
+import type { PanelKeyframe, ShotTimelinePlan } from "@/types/keyframes";
 import { FrameDisplay } from "./FrameDisplay";
 import { FrameUploadButton } from "./FrameUploadButton";
 import { KeyframeItem } from "./KeyframeItem";
@@ -15,6 +15,11 @@ interface KeyframeSectionProps {
     onGenerateKeyframe?: (options: { timeRatio: number; timeSec?: number; keyframeId?: string; action?: string }) => void;
     isGeneratingKeyframe?: boolean;
     onPreviewImageChange?: (url: string | null) => void;
+    // Shot Timeline props
+    onGenerateShotTimeline?: (generateGrid?: boolean, saveToPanel?: boolean) => Promise<{ plan: ShotTimelinePlan; formattedTimeline: string; gridImage?: { imageData: string; mimeType: string; prompt: string } | null; gridImageUrl?: string | null; saved?: boolean }>;
+    isGeneratingShotTimeline?: boolean;
+    shotTimelinePlan?: ShotTimelinePlan | null;
+    shotTimelineGridImage?: string | null;
 }
 
 function clamp(value: number, min: number, max: number) {
@@ -29,15 +34,46 @@ export function KeyframeSection({
     onGenerateKeyframe,
     isGeneratingKeyframe,
     onPreviewImageChange,
+    onGenerateShotTimeline,
+    isGeneratingShotTimeline = false,
+    shotTimelinePlan,
+    shotTimelineGridImage,
 }: KeyframeSectionProps) {
     const keyframeFileInputRef = useRef<HTMLInputElement>(null);
     const [isUploadingKeyframe, setIsUploadingKeyframe] = useState(false);
     const [isExpanded, setIsExpanded] = useState(true);
+    const [showShotTimeline, setShowShotTimeline] = useState(false);
+    const [localShotTimelinePlan, setLocalShotTimelinePlan] = useState<ShotTimelinePlan | null>(shotTimelinePlan || null);
+    const [localShotTimelineGridImage, setLocalShotTimelineGridImage] = useState<string | null>(shotTimelineGridImage || null);
     const duration = panel.targetVideoDuration ?? panel.videoDuration ?? 5;
     const keyframes = useMemo(
         () => normalizePanelKeyframes(parsePanelKeyframes(panel.keyframes), duration),
         [panel.keyframes, duration]
     );
+
+    // Check if panel has saved shot timeline
+    const hasSavedShotTimeline = !!(panel.shotTimeline || panel.shotTimelineGridImageUrl);
+    
+    // Load saved data when panel changes
+    useEffect(() => {
+        if (panel.shotTimelineGridImageUrl) {
+            // Always sync with panel's saved data if it exists
+            if (panel.shotTimelineGridImageUrl !== localShotTimelineGridImage) {
+                setLocalShotTimelineGridImage(panel.shotTimelineGridImageUrl);
+            }
+            setShowShotTimeline(true);
+        }
+    }, [panel.shotTimelineGridImageUrl, localShotTimelineGridImage]);
+
+    // Update local state when props change (from generation)
+    useEffect(() => {
+        if (shotTimelinePlan) {
+            setLocalShotTimelinePlan(shotTimelinePlan);
+        }
+        if (shotTimelineGridImage) {
+            setLocalShotTimelineGridImage(shotTimelineGridImage);
+        }
+    }, [shotTimelinePlan, shotTimelineGridImage]);
 
 
 
@@ -165,7 +201,41 @@ export function KeyframeSection({
 
                 {/* Icon Buttons */}
                 <div className="flex items-center gap-2">
-
+                    {onGenerateShotTimeline && (
+                        <>
+                            {hasSavedShotTimeline && (
+                                <span className="text-[10px] text-muted-foreground bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 px-1.5 py-0.5 rounded-md flex items-center gap-1">
+                                    <CheckCircle2 className="h-2.5 w-2.5" />
+                                    已保存
+                                </span>
+                            )}
+                            <button
+                                onClick={async (e) => {
+                                    e.stopPropagation();
+                                    try {
+                                        const result = await onGenerateShotTimeline(true, false);
+                                        if (result) {
+                                            setLocalShotTimelinePlan(result.plan);
+                                            if (result.gridImage?.imageData) {
+                                                setLocalShotTimelineGridImage(result.gridImage.imageData);
+                                            } else if (result.gridImageUrl) {
+                                                setLocalShotTimelineGridImage(result.gridImageUrl);
+                                            }
+                                            setShowShotTimeline(true);
+                                        }
+                                    } catch (error) {
+                                        // Error handled by hook
+                                    }
+                                }}
+                                disabled={isGeneratingShotTimeline || !panel.imageUrl}
+                                className="h-7 px-2 shrink-0 rounded-md border border-border/50 bg-background flex items-center justify-center gap-1 text-[10px] font-medium text-muted-foreground hover:text-primary hover:border-primary/50 hover:bg-primary/5 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                                title="智能生成 Shot Timeline"
+                            >
+                                <Sparkles className="h-3 w-3" />
+                                {isGeneratingShotTimeline ? "生成中..." : hasSavedShotTimeline ? "重新生成" : "Shot Timeline"}
+                            </button>
+                        </>
+                    )}
                     <button
                         onClick={(e) => {
                             e.stopPropagation();
@@ -220,6 +290,102 @@ export function KeyframeSection({
                                         <p className="text-xs text-muted-foreground">点击缩略图可在中央大图查看</p>
                                     </div>
                                 </div>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Shot Timeline Section */}
+                    {(showShotTimeline || hasSavedShotTimeline) && (localShotTimelinePlan || localShotTimelineGridImage || panel.shotTimelineGridImageUrl) && (
+                        <div className="space-y-2 p-3 rounded-md border border-primary/20 bg-primary/5">
+                            <div className="flex items-center justify-between">
+                                <div className="flex items-center gap-2">
+                                    <h4 className="text-sm font-semibold text-foreground">Shot Timeline</h4>
+                                    {hasSavedShotTimeline && (
+                                        <span className="text-[10px] text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-1.5 py-0.5 rounded flex items-center gap-1">
+                                            <CheckCircle2 className="h-2.5 w-2.5" />
+                                            已保存
+                                        </span>
+                                    )}
+                                    {!hasSavedShotTimeline && (localShotTimelinePlan || localShotTimelineGridImage) && (
+                                        <span className="text-[10px] text-amber-600 dark:text-amber-400 bg-amber-500/10 border border-amber-500/20 px-1.5 py-0.5 rounded">
+                                            未保存
+                                        </span>
+                                    )}
+                                </div>
+                                <button
+                                    onClick={() => setShowShotTimeline(false)}
+                                    className="text-xs text-muted-foreground hover:text-foreground"
+                                >
+                                    隐藏
+                                </button>
+                            </div>
+                            {localShotTimelinePlan && (
+                                <div className="space-y-1 text-xs text-muted-foreground">
+                                    <p>Phase 数量: {localShotTimelinePlan.phaseCount}</p>
+                                    {localShotTimelinePlan.reasoning && (
+                                        <p className="italic">{localShotTimelinePlan.reasoning}</p>
+                                    )}
+                                </div>
+                            )}
+                            {(localShotTimelineGridImage || panel.shotTimelineGridImageUrl) && (
+                                <div className="mt-2">
+                                    <img
+                                        src={localShotTimelineGridImage || panel.shotTimelineGridImageUrl || undefined}
+                                        alt="Shot Timeline Grid"
+                                        className="w-full rounded-md border border-border/60 cursor-pointer hover:opacity-90 transition-opacity"
+                                        onClick={() => onPreviewImageChange?.(localShotTimelineGridImage || panel.shotTimelineGridImageUrl || null)}
+                                    />
+                                    <p className="text-xs text-muted-foreground mt-1">点击查看大图</p>
+                                </div>
+                            )}
+                            {/* Action Buttons */}
+                            <div className="flex items-center gap-2 pt-2 border-t border-border/40">
+                                {!hasSavedShotTimeline && (localShotTimelinePlan || localShotTimelineGridImage) && onGenerateShotTimeline && (
+                                    <button
+                                        onClick={async (e) => {
+                                            e.stopPropagation();
+                                            try {
+                                                const result = await onGenerateShotTimeline(true, true);
+                                                if (result?.saved) {
+                                                    setShowShotTimeline(true);
+                                                }
+                                            } catch (error) {
+                                                // Error handled by hook
+                                            }
+                                        }}
+                                        disabled={isGeneratingShotTimeline}
+                                        className="flex-1 h-7 px-2 rounded-md border border-primary/50 bg-primary/10 text-primary hover:bg-primary/20 flex items-center justify-center gap-1.5 text-[10px] font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                                    >
+                                        <Save className="h-3 w-3" />
+                                        保存到分镜
+                                    </button>
+                                )}
+                                {onGenerateShotTimeline && (
+                                    <button
+                                        onClick={async (e) => {
+                                            e.stopPropagation();
+                                            try {
+                                                const result = await onGenerateShotTimeline(true, false);
+                                                if (result) {
+                                                    setLocalShotTimelinePlan(result.plan);
+                                                    if (result.gridImage?.imageData) {
+                                                        setLocalShotTimelineGridImage(result.gridImage.imageData);
+                                                    } else if (result.gridImageUrl) {
+                                                        setLocalShotTimelineGridImage(result.gridImageUrl);
+                                                    }
+                                                    setShowShotTimeline(true);
+                                                }
+                                            } catch (error) {
+                                                // Error handled by hook
+                                            }
+                                        }}
+                                        disabled={isGeneratingShotTimeline || !panel.imageUrl}
+                                        className="flex-1 h-7 px-2 rounded-md border border-border/50 bg-background hover:bg-muted flex items-center justify-center gap-1.5 text-[10px] font-medium text-muted-foreground hover:text-foreground transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                                    >
+                                        <RefreshCw className="h-3 w-3" />
+                                        重新生成
+                                    </button>
+                                )}
                             </div>
                         </div>
                     )}

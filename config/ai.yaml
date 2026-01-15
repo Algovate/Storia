@@ -81,6 +81,9 @@ models:
   # 内容审核
   content_sanitizer: gemini-3-flash
 
+  # Shot Timeline分析 - 生成分镜的Shot Timeline规划（Phase数量、时间位置、视觉描述等）
+  shot_timeline_analysis: gemini-3-flash
+
 # ----------------------------------------------------------------------------
 # Content Sanitization
 # ----------------------------------------------------------------------------

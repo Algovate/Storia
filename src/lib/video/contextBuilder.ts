@@ -238,7 +238,10 @@ export async function prepareVideoGenerationContext(
         characterReferenceUrl,
         charactersOnScreen,
         sceneDescription,
-        previousShotContext
+        previousShotContext,
+
+        // Shot Timeline (if available, will be formatted string from ShotTimelinePlan)
+        shotTimeline: panel.shotTimeline || null
     };
 
     const targetDuration = panelInput.videoDuration || 4;

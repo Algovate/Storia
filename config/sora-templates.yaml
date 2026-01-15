@@ -35,6 +35,7 @@
 # - enrichment.mood: AI增强的情绪描述
 # - enrichment.texture: AI增强的纹理描述
 # - timeSegments: 根据duration自动生成的时间分段（如 "[0s-2s], [2s-4s]"）
+# - shotTimeline: Shot Timeline格式化字符串（专业格式，参考sora.prompt中的"Optimized Shot List"格式）
 
 templates:
   PRODUCT_MACRO: |
@@ -92,9 +93,10 @@ templates:
     Texture/Film: ${enrichment.texture|${styleConfig.textureContext|Film grain, cinematic texture}}
     ${aspectRatio|Aspect Ratio: ${aspectRatio}}
     ${enrichmentContext|Details: ${enrichmentContext}}
-    Action Timeline:
+    Shot Timeline:
+    ${shotTimeline|Action Timeline:
     - [0s-2s]: ${action} (Start, ${emotion|${emotion}})
-    - [2s-${duration|5}s]: Continuation and reaction${enrichment.visualDetails|, ${enrichment.visualDetails}}
+    - [2s-${duration|5}s]: Continuation and reaction${enrichment.visualDetails|, ${enrichment.visualDetails}}}
     ${negativePrompt|Quality & Constraints: ${negativePrompt}}
 
   VINTAGE_REALISM: |

@@ -37,6 +37,11 @@ interface VideoTabProps {
     onGenerateKeyframe?: (options: { timeRatio: number; timeSec?: number; keyframeId?: string }) => void;
     isGeneratingKeyframe?: boolean;
     onPreviewImageChange?: (url: string | null) => void;
+    // Shot Timeline props
+    onGenerateShotTimeline?: (generateGrid?: boolean, saveToPanel?: boolean) => Promise<{ plan: any; formattedTimeline: string; gridImage?: { imageData: string; mimeType: string; prompt: string } | null; gridImageUrl?: string | null; saved?: boolean }>;
+    isGeneratingShotTimeline?: boolean;
+    shotTimelinePlan?: any;
+    shotTimelineGridImage?: string | null;
 }
 
 export function VideoTab({
@@ -50,6 +55,10 @@ export function VideoTab({
     onGenerateKeyframe,
     isGeneratingKeyframe,
     onPreviewImageChange,
+    onGenerateShotTimeline,
+    isGeneratingShotTimeline,
+    shotTimelinePlan,
+    shotTimelineGridImage,
 }: VideoTabProps) {
     const modelMaxDuration = getMaxDuration(videoModel);
     const showThreshold = modelMaxDuration !== Infinity ? modelMaxDuration : undefined;
@@ -64,6 +73,10 @@ export function VideoTab({
                 onGenerateKeyframe={onGenerateKeyframe}
                 isGeneratingKeyframe={isGeneratingKeyframe}
                 onPreviewImageChange={onPreviewImageChange}
+                onGenerateShotTimeline={onGenerateShotTimeline}
+                isGeneratingShotTimeline={isGeneratingShotTimeline}
+                shotTimelinePlan={shotTimelinePlan}
+                shotTimelineGridImage={shotTimelineGridImage}
             />
 
             {/* Video Effects Section */}

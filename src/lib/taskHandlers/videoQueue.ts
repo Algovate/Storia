@@ -356,33 +356,49 @@ export async function handleQueuedVideoTask(task: {
             characterReferenceUrl,
         };
 
-        // Handle Reference Grid Strategy
-        // If enabled, we generate a grid of all refs and use it as the visual input
-        // Cast episode as any to avoid stale type errors with new field
-        const refStrategy = (episode as any)?.referenceStrategy;
-        if (refStrategy === "SMART_GRID") {
-            try {
-                // Collect all images
-                // Cast to any to bypass strict type checks for now as we know the fields strictly exist
-                const imageUrls = collectPanelReferenceImages(panel as any, episode as any);
+        // Reference Image Selection Priority (for Sora models that only support one reference image):
+        // 1. Shot Timeline Grid Image (if available) - highest priority
+        // 2. SMART_GRID strategy (if referenceStrategy === "SMART_GRID")
+        // 3. Start Frame (default)
 
-                if (imageUrls.length > 0) {
-                    const gridBuffer = await generateReferenceGrid(imageUrls);
-                    // Convert to Data URI
-                    const base64 = gridBuffer.toString('base64');
-                    const dataUri = `data:image/jpeg;base64,${base64}`;
+        // Check for shot timeline grid image (stored in panel)
+        const shotTimelineGridImageUrl = (panel as any)?.shotTimelineGridImageUrl || null;
 
-                    // Override visual input
-                    panelInput.imageUrl = dataUri;
-                    // Clear character ref to avoid double-influence (optional, but cleaner)
-                    panelInput.characterReferenceUrl = undefined;
+        if (shotTimelineGridImageUrl) {
+            // Priority 1: Use shot timeline grid as reference image
+            panelInput.imageUrl = shotTimelineGridImageUrl;
+            panelInput.characterReferenceUrl = undefined;
+            console.log(`[VideoQueue] Using Shot Timeline Grid as reference image (from panel.shotTimelineGridImageUrl).`);
+        } else {
+            // Handle Reference Grid Strategy (Priority 2)
+            // If enabled, we generate a grid of all refs and use it as the visual input
+            // Cast episode as any to avoid stale type errors with new field
+            const refStrategy = (episode as any)?.referenceStrategy;
+            if (refStrategy === "SMART_GRID") {
+                try {
+                    // Collect all images
+                    // Cast to any to bypass strict type checks for now as we know the fields strictly exist
+                    const imageUrls = collectPanelReferenceImages(panel as any, episode as any);
 
-                    console.log(`[VideoQueue] Using SMART_GRID strategy with ${imageUrls.length} images.`);
+                    if (imageUrls.length > 0) {
+                        const gridBuffer = await generateReferenceGrid(imageUrls);
+                        // Convert to Data URI
+                        const base64 = gridBuffer.toString('base64');
+                        const dataUri = `data:image/jpeg;base64,${base64}`;
+
+                        // Override visual input
+                        panelInput.imageUrl = dataUri;
+                        // Clear character ref to avoid double-influence (optional, but cleaner)
+                        panelInput.characterReferenceUrl = undefined;
+
+                        console.log(`[VideoQueue] Using SMART_GRID strategy with ${imageUrls.length} images.`);
+                    }
+                } catch (e) {
+                    console.error("[VideoQueue] Failed to generate reference grid during queue processing:", e);
+                    // Fallback to normal single frame (do nothing)
                 }
-            } catch (e) {
-                console.error("[VideoQueue] Failed to generate reference grid during queue processing:", e);
-                // Fallback to normal single frame (do nothing)
             }
+            // Priority 3: Use start frame (default, already set in panelInput.imageUrl)
         }
 
 

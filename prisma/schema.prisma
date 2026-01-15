@@ -698,11 +698,13 @@ model Panel {
   soundDesignSpec String? // JSON: SoundDesignSpec { voiceLine?, soundEffects?, bgm? }
 
   // ShotSpec Layer (PRD 0.8 - 生产指令)
-  keyframes      String? // JSON: PanelKeyframe[]
-  motionPrompt   String? // AI-derived motion/action description
-  negativePrompt String? // Negative prompt for video generation
-  shotSpecJson   String? // Full ShotSpec JSON for export/import
-  videoModel     String? // Video model: local-ffmpeg | volcengine-seedance | sora-beta
+  keyframes                String? // JSON: PanelKeyframe[]
+  motionPrompt             String? // AI-derived motion/action description
+  negativePrompt           String? // Negative prompt for video generation
+  shotSpecJson             String? // Full ShotSpec JSON for export/import
+  videoModel               String? // Video model: local-ffmpeg | volcengine-seedance | sora-beta
+  shotTimeline             String? // Formatted Shot Timeline string (Optimized Shot List format for Sora)
+  shotTimelineGridImageUrl String? // URL to the generated timeline grid image (4/6/9-grid)
 
   // Timeline Control (PRD 6.2 - 时间轴精确控制)
   timelineStart   Float? // Panel start time in video timeline (seconds)

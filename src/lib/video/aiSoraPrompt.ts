@@ -58,6 +58,8 @@ export interface SoraPromptInput {
     depthOfField?: string | null;   // shallow, medium, deep, bokeh
     /** Manual Sora Generation Style Override */
     targetStyle?: SoraGenerationStyle | null;
+    /** Shot Timeline from keyframes (formatted string, reference: sora.prompt Optimized Shot List format) */
+    shotTimeline?: string | null;
 }
 
 export type SoraGenerationStyle =

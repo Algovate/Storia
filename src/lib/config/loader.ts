@@ -164,6 +164,7 @@ export interface AIModels {
     tts: string | null;
     image_edit: string | null;
     content_sanitizer: string | null;
+    shot_timeline_analysis: string | null;
 }
 
 export interface RetryConfig {

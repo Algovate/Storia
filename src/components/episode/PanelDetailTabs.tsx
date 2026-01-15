@@ -51,6 +51,11 @@ interface PanelDetailTabsProps {
     isGeneratingKeyframe?: boolean;
     onPreviewImageChange?: (url: string | null) => void;
     onCollapse?: () => void;
+    // Shot Timeline props
+    onGenerateShotTimeline?: (generateGrid?: boolean, saveToPanel?: boolean) => Promise<{ plan: any; formattedTimeline: string; gridImage?: { imageData: string; mimeType: string; prompt: string } | null; gridImageUrl?: string | null; saved?: boolean }>;
+    isGeneratingShotTimeline?: boolean;
+    shotTimelinePlan?: any;
+    shotTimelineGridImage?: string | null;
     currentTotalDuration?: number;
     recommendedTotalDuration?: number | null;
     targetDuration?: number | null;
@@ -91,6 +96,10 @@ export function PanelDetailTabs({
     isPlaying,
     onPlayChange,
     singleClipMode,
+    onGenerateShotTimeline,
+    isGeneratingShotTimeline,
+    shotTimelinePlan,
+    shotTimelineGridImage,
 }: PanelDetailTabsProps) {
     const [activeTab, setActiveTab] = useState<TabType>("image");
     const [isTimelineExpanded, setIsTimelineExpanded] = useState(false);
@@ -242,6 +251,10 @@ export function PanelDetailTabs({
                             isGeneratingKeyframe={isGeneratingKeyframe}
                             onPreviewImageChange={onPreviewImageChange}
                             characters={characters || []}
+                            onGenerateShotTimeline={onGenerateShotTimeline}
+                            isGeneratingShotTimeline={isGeneratingShotTimeline}
+                            shotTimelinePlan={shotTimelinePlan}
+                            shotTimelineGridImage={shotTimelineGridImage}
                         />
                     </div>
                 )}
