@@ -111,7 +111,7 @@ function normalizeEnhancedBeat(rawBeat: unknown, index: number, storyText: strin
     enhanced.qualityScore = {
       completeness: toNumber(rawQuality.completeness, 0.7),
       coherence: toNumber(rawQuality.coherence, 0.7),
-      visualClarity: toNumber(rawQuality.cameraHint, 0.7),
+      visualClarity: toNumber(rawQuality.visualClarity, 0.7),
     };
   } else {
     // Fallback: calculate simple quality score based on content
