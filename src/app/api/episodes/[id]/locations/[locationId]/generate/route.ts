@@ -11,10 +11,10 @@ import {
 
 const generateLocationSchema = z.object({
     regenerate: z.boolean().optional(),
-    description: z.string().optional(),
-    setting: z.string().optional(),
-    mood: z.string().optional(),
-    locationName: z.string().optional(),
+    description: z.string().nullable().optional(),
+    setting: z.string().nullable().optional(),
+    mood: z.string().nullable().optional(),
+    locationName: z.string().nullable().optional(),
 });
 
 // POST /api/episodes/[id]/locations/[locationId]/generate - Generate location image (async)
@@ -45,13 +45,17 @@ export async function POST(
         }
 
         // Use update data if provided
-        const description = requestData.description !== undefined ? requestData.description : location.description;
-        const setting = requestData.setting !== undefined ? requestData.setting : location.setting;
-        const mood = requestData.mood !== undefined ? requestData.mood : location.mood;
-        const locationName = requestData.locationName !== undefined ? requestData.locationName : location.name;
+        const description = requestData.description ?? location.description;
+        const setting = requestData.setting ?? location.setting;
+        const mood = requestData.mood ?? location.mood;
+        const locationName = requestData.locationName ?? location.name;
 
         // If data updated, save to DB
-        if (requestData.description !== undefined || requestData.setting !== undefined || 
+        // Note: We check against undefined in requestData to know if we should update.
+        // But here we are just checking if provided.
+        // Actually, if we use ?? above, we have the "final" values.
+        // We can just update if any of requestData fields were provided (undefined check).
+        if (requestData.description !== undefined || requestData.setting !== undefined ||
             requestData.mood !== undefined || requestData.locationName !== undefined) {
             await prisma.episodeLocation.update({
                 where: { id: locationId },
