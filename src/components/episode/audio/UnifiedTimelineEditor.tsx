@@ -17,6 +17,7 @@ interface UnifiedTimelineEditorProps {
     onAIPlan?: () => void;
     isAIPlanLoading?: boolean;
     onPreviewImageChange?: (url: string | null) => void;
+    onTimelineDurationChange?: (actualDuration: number) => void; // Callback for actual timeline duration
     readOnly?: boolean;
 }
 
@@ -39,6 +40,7 @@ export function UnifiedTimelineEditor({
     onAIPlan,
     isAIPlanLoading,
     onPreviewImageChange,
+    onTimelineDurationChange,
     readOnly
 }: UnifiedTimelineEditorProps) {
     const [duration, setDuration] = useState(panel.videoDuration || 5.0);
@@ -88,7 +90,13 @@ export function UnifiedTimelineEditor({
             maxEndTime = Math.max(maxEndTime, keyframesEnd);
         }
 
-        setDuration(Math.max((maxEndTime || 0) + 1, 5));
+        const calculatedDuration = Math.max((maxEndTime || 0) + 1, 5);
+        setDuration(calculatedDuration);
+        
+        // Notify parent of actual timeline duration
+        if (onTimelineDurationChange) {
+            onTimelineDurationChange(maxEndTime || panel.videoDuration || 5);
+        }
 
         // Initialize Audio objects
         tracks.forEach(track => {
@@ -111,7 +119,7 @@ export function UnifiedTimelineEditor({
             }
         });
 
-    }, [tracks, sfxTriggers, keyframes, panel.videoDuration, targetDuration]); // Added targetDuration dependency
+    }, [tracks, sfxTriggers, keyframes, panel.videoDuration, targetDuration, onTimelineDurationChange]);
 
     // Handle Unmount cleanup
     useEffect(() => {

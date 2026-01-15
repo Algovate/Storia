@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { Slider } from "@/components/ui";
 import { Clock, Video as VideoIcon, Lock, Unlock } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -29,7 +29,25 @@ export function DurationSlider({
     allowedDurations,
 }: DurationSliderProps) {
     const showHint = !singleClipMode && duration >= 30;
+    
+    // Slider configuration constants
+    const sliderMin = 1;
     const sliderMax = 60;
+    const sliderRange = sliderMax - sliderMin; // 59
+    
+    // Unified helper function to calculate position percentage for any duration value
+    // Formula: position = (value - sliderMin) / sliderRange * 100%
+    // This ensures all markers (discrete durations, threshold) use the same calculation
+    // Slider range: min=1, max=60, so:
+    // - value=1 maps to position 0%
+    // - value=60 maps to position 100%
+    const calculatePosition = (value: number): number => {
+        if (value < sliderMin || value > sliderMax) {
+            console.warn(`[DurationSlider] Value ${value} out of range [${sliderMin}, ${sliderMax}]`);
+            return value < sliderMin ? 0 : 100;
+        }
+        return ((value - sliderMin) / sliderRange) * 100;
+    };
     
     // Track raw input value for real-time feedback
     const [rawValue, setRawValue] = useState(duration);
@@ -48,9 +66,12 @@ export function DurationSlider({
     };
 
     // Calculate target value (what will actually be used)
+    // Note: Slider allows values up to sliderMax (60s), but we snap/clamp to modelMaxDuration if needed
     const targetValue = allowedDurations && allowedDurations.length > 0
         ? snapToAllowed(rawValue)
-        : Math.min(rawValue, modelMaxDuration || sliderMax);
+        : modelMaxDuration 
+            ? Math.min(rawValue, modelMaxDuration)
+            : rawValue;
 
     const handleValueChange = (vals: number[]) => {
         let val = vals[0];
@@ -68,15 +89,13 @@ export function DurationSlider({
         onDurationChange?.(val);
     };
 
-    // Calculate threshold position percentage
-    const thresholdPercentage = modelMaxDuration
-        ? Math.min((modelMaxDuration / sliderMax) * 100, 100)
-        : null;
-    
-    // Effective slider max (respect model limit)
-    const effectiveSliderMax = modelMaxDuration 
-        ? Math.min(modelMaxDuration, sliderMax) 
-        : sliderMax;
+    // Calculate threshold position percentage using unified calculation
+    const thresholdPercentage = useMemo(() => {
+        if (!modelMaxDuration || modelMaxDuration <= 0) return null;
+        const percentage = calculatePosition(modelMaxDuration);
+        return Math.min(Math.max(percentage, 0), 100); // Clamp between 0 and 100
+        // Note: calculatePosition uses constants (sliderMin, sliderMax, sliderRange), so no need to include them in deps
+    }, [modelMaxDuration]);
 
     return (
         <div className={cn("space-y-2", disabled && !durationLocked && "opacity-60")}>
@@ -93,7 +112,7 @@ export function DurationSlider({
                 <div className="flex-1 relative min-w-[200px]">
                     <Slider
                         min={1}
-                        max={effectiveSliderMax}
+                        max={sliderMax}
                         step={0.5}
                         value={[duration]}
                         onValueChange={handleValueChange}
@@ -103,8 +122,9 @@ export function DurationSlider({
 
                     {/* Enhanced Allowed Duration Markers */}
                     {allowedDurations && allowedDurations.map(d => {
-                        const pct = (d / sliderMax) * 100;
-                        if (pct > 100) return null;
+                        // Use unified position calculation function
+                        const pct = calculatePosition(d);
+                        if (pct > 100 || pct < 0) return null;
                         const leftPercent = `${pct}%`;
                         return (
                             <div
@@ -158,7 +178,10 @@ export function DurationSlider({
                     )}
 
                     {/* Model Limit Warning - Enhanced */}
-                    {modelMaxDuration && duration > modelMaxDuration && (
+                    {modelMaxDuration !== undefined 
+                        && modelMaxDuration > 0
+                        && duration > modelMaxDuration 
+                        && (
                         <div className="flex items-center gap-2 flex-wrap">
                             <span className={cn(
                                 "text-xs px-2 py-1 rounded border font-medium animate-in fade-in whitespace-nowrap",

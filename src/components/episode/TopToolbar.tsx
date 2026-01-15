@@ -113,7 +113,7 @@ export function TopToolbar({
                     {/* Single Clip Mode Indicator */}
                     {episode && (
                         <div className="flex items-center gap-1.5 px-2 py-1 rounded text-xs border bg-background">
-                            {episode.videoGenerationConfig?.singleClipMode ? (
+                            {(episode.videoGenerationConfig?.singleClipMode ?? true) ? (
                                 <>
                                     <CheckSquare className="h-3 w-3 text-primary" />
                                     <span className="text-primary font-medium whitespace-nowrap">单镜头模式</span>
