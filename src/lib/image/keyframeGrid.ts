@@ -176,6 +176,9 @@ async function buildGridPrompt(
         `C${String(i + 1).padStart(2, '0')}`
     );
 
+    // Build label range string for prompt
+    const labelRange = `C01到C${String(gridCount).padStart(2, '0')}`;
+
     // Build phase descriptions
     const phaseDescriptions = phases.map((phase, index) => {
         const gridLabel = gridLabels[index];
@@ -208,12 +211,13 @@ async function buildGridPrompt(
     const safeCharDesc = characterDescription ? await sanitizeGenerationText(characterDescription) : '';
 
     // Build final prompt (reference: docs/sora/动作序列6宫格图.prompt)
-    const prompt = `你是一位专业的漫画分镜师，创建一个${columns}x${rows}网格（${gridCount}个）布局的${gridName}故事分镜图，宽高比是16:9，每张分镜图尺寸需要一样，请严格遵守以下的[通用规则]，并根据[分镜画面要求]依次生成${gridCount}个画面，按顺序排列在网格中，不需要多余的分镜图。
+    const prompt = `你是一位专业的漫画分镜师，创建一个${columns}x${rows}网格（${gridCount}个）布局的${gridName}故事分镜图，宽高比是16:9，每张分镜图尺寸需要一样，请严格遵守以下的[通用规则]，并根据[分镜画面要求]依次把${labelRange}的图片生成在一张图上，共${gridCount}个画面，按顺序排列，不需要多余的分镜图。
 
 [通用规则]
 ${style ? `风格：${style.positive}。避免：${style.negative}。` : '风格：干净利落的漫画风格，构图充满强烈的视觉冲击力。'}
 ${safeCharDesc ? `角色描述：${safeCharDesc}。人物要严格根据角色描述输出，保持一致性。` : ''}
-画面上不要出现任何编号、序号、文字、标签，也不需要出现对白、旁白的文字描述。保持画面的纯净，仅显示视觉内容。
+每个分镜的左上角，标注分镜编号，格式为：${labelRange}（例如：C01, C02, ..., C${String(gridCount).padStart(2, '0')}）。
+画面不需要出现任何文字，也不需要出现对白、旁白的文字描述。
 
 [分镜画面要求]
 ${phaseDescriptions}`;
