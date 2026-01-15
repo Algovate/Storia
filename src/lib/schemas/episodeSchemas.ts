@@ -27,7 +27,7 @@ export const createEpisodeSchema = z.object({
     ttsModel: z.enum(["volcengine", "gemini"]).optional().default(EPISODE_DEFAULTS.ttsModel),
     imageGenModel: z.enum([
         "doubao",
-        "models/qwen3-plus-preview",
+        "models/qwen3-plus",
         "models/gemini-3-pro-image-preview"
     ]).optional().default(EPISODE_DEFAULTS.imageGenModel),
     targetDuration: z.number().min(30).max(600).optional().default(EPISODE_DEFAULTS.targetDuration),
@@ -50,7 +50,7 @@ export const updateEpisodeSchema = z.object({
     videoModel: z.string().optional(),
     imageGenModel: z.enum([
         "doubao",
-        "models/qwen3-plus-preview",
+        "models/qwen3-plus",
         "models/gemini-3-pro-image-preview"
     ]).optional(),
     seriesId: z.string().cuid().optional().nullable(),

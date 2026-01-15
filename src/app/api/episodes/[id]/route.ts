@@ -71,7 +71,7 @@ const updateEpisodeSchema = z.object({
         "doubao",
         "gemini",
         "wan2.6-t2i",
-        "models/qwen3-plus-preview",
+        "models/qwen3-plus",
         "models/gemini-3-pro-image-preview"
     ]).optional(), // Image generation model
     seriesId: z.string().cuid().optional().nullable(),
