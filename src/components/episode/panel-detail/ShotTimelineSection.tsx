@@ -276,121 +276,143 @@ export function ShotTimelineSection({
 /**
  * Compact Timeline Phase Card
  */
+/**
+ * Compact Timeline Phase Card (Redesigned)
+ */
 function TimelinePhaseCard({ phase, index, isLast }: { phase: ShotTimelinePhase; index: number; isLast: boolean }) {
     const [isExpanded, setIsExpanded] = useState(false);
     const duration = phase.endTime - phase.startTime;
 
     return (
-        <div className="relative pl-8 group">
-            {/* Timeline Dot */}
+        <div className="relative pl-6 group">
+            {/* Timeline Dot & Line */}
             <div
                 className={cn(
-                    "absolute left-[15px] top-3 h-2.5 w-2.5 rounded-full border-2 border-background z-20 transition-colors",
+                    "absolute left-[11px] top-6 h-2 w-2 rounded-full border-2 border-background z-20 transition-colors",
+                    isExpanded ? "bg-primary ring-2 ring-primary/20" : "bg-muted-foreground/40 group-hover:bg-primary/60"
+                )}
+            />
+            {/* Line connecting to next item - logic handled by parent container's absolute line, 
+                 but if we need per-item lines we can add it here. 
+                 The parent has `absolute top-0 bottom-0 left-[19px]`, so we align our dot to that (19px is roughly center of 2.5w ~ 10px? No.
+                 Parent line left is 19px.
+                 My dot left is 11px?
+                 Let's adjust dot to align with parent line. 
+                 Parent line left=19px. 
+                 Dot center should be 19.5px.
+                 If dot is w-2 (8px), left should be 19.5 - 4 = 15.5px.
+                 Let's Set left-[15px] to match previous code.
+            */}
+            <div
+                className={cn(
+                    "absolute left-[15px] top-4 h-2.5 w-2.5 rounded-full border-2 border-background z-20 transition-colors",
                     isExpanded ? "bg-primary ring-2 ring-primary/20" : "bg-muted-foreground/40 group-hover:bg-primary/60"
                 )}
             />
 
+
             <div
                 className={cn(
-                    "rounded-md border bg-card transition-all duration-200 overflow-hidden",
-                    isExpanded ? "border-primary/30 shadow-sm" : "border-border/50 hover:border-border"
+                    "rounded-xl border bg-card transition-all duration-200 overflow-hidden",
+                    isExpanded ? "border-primary/20 shadow-md ring-1 ring-primary/5" : "border-border/40 hover:border-border/80 hover:shadow-sm"
                 )}
             >
-                {/* Compact Header */}
+                {/* Header - Designed to match the "Compact/Card" reference */}
                 <div
-                    className="flex items-center gap-3 p-2 cursor-pointer hover:bg-muted/30"
+                    className="flex items-start gap-3 p-3 cursor-pointer hover:bg-muted/10 transition-colors"
                     onClick={() => setIsExpanded(!isExpanded)}
                 >
-                    {/* Index & Time (Fixed width for alignment) */}
-                    <div className="flex flex-col items-start min-w-[60px] shrink-0 gap-0.5">
-                        <span className="text-[10px] font-bold text-muted-foreground/70">
+                    {/* Fixed C01 / Time Block */}
+                    <div className="flex flex-col gap-1 shrink-0 mt-0.5">
+                        <span className="text-sm font-bold text-muted-foreground/50 leading-none">
                             C{String(index + 1).padStart(2, '0')}
                         </span>
-                        <div className="flex items-center gap-0.5 text-[10px] text-muted-foreground font-mono bg-muted/50 px-1 rounded">
+                        <div className="flex items-center gap-0.5 text-[10px] text-muted-foreground/70 font-mono">
                             <Clock className="h-2.5 w-2.5" />
                             {phase.startTime.toFixed(1)}s
                         </div>
                     </div>
 
-                    {/* Content Preview */}
-                    <div className="flex-1 min-w-0">
-                        <div className="flex items-center justify-between mb-0.5">
-                            <span className="text-xs font-medium text-foreground truncate pr-2">
+                    {/* Title & Chevron */}
+                    <div className="flex-1 min-w-0 flex items-start justify-between">
+                        <div className="space-y-1">
+                            <h4 className="text-sm font-bold text-foreground leading-tight">
                                 {phase.label.replace(/^(Phase|C|c)\s*\d+\s*[-:：]?\s*/i, '') || phase.label}
-                            </span>
+                            </h4>
                             {!isExpanded && (
-                                <span className="text-[10px] text-muted-foreground shrink-0">{duration.toFixed(1)}s</span>
+                                <p className="text-[11px] text-muted-foreground truncate opacity-80 max-w-[200px]">
+                                    {phase.sceneDescription || "..."}
+                                </p>
                             )}
                         </div>
-                        {!isExpanded && (
-                            <p className="text-[10px] text-muted-foreground truncate opacity-80">
-                                {phase.sceneDescription || phase.description || "无描述"}
-                            </p>
-                        )}
-                    </div>
 
-                    {/* Expand Icon */}
-                    <ChevronDown className={cn("h-3.5 w-3.5 text-muted-foreground/50 transition-transform duration-200", isExpanded && "rotate-180")} />
+                        <ChevronDown className={cn("h-4 w-4 text-muted-foreground/30 transition-transform duration-200 mt-0.5", isExpanded && "rotate-180")} />
+                    </div>
                 </div>
 
-                {/* Expanded Details */}
+                {/* Expanded Content */}
                 {isExpanded && (
-                    <div className="px-2 pb-2 text-xs space-y-2.5 border-t border-border/30 bg-muted/5 pt-2">
-                        {/* Time Detail */}
-                        <div className="flex items-center gap-2 text-[10px] text-muted-foreground">
-                            <span className="px-1.5 py-0.5 bg-background rounded border border-border/50">
+                    <div className="px-4 pb-4 pt-1 space-y-4">
+                        {/* Time Badges */}
+                        <div className="flex items-center gap-2">
+                            <span className="inline-flex items-center px-2 py-1 rounded-md bg-muted/30 border border-border/30 text-[11px] text-muted-foreground font-medium">
                                 时长: {duration.toFixed(1)}s
                             </span>
-                            <span className="px-1.5 py-0.5 bg-background rounded border border-border/50">
+                            <span className="inline-flex items-center px-2 py-1 rounded-md bg-muted/30 border border-border/30 text-[11px] text-muted-foreground font-medium">
                                 {phase.startTime.toFixed(1)}s - {phase.endTime.toFixed(1)}s
                             </span>
                         </div>
 
-                        {/* Description Blocks */}
-                        <div className="grid gap-2">
-                            {phase.sceneDescription && (
-                                <div className="space-y-0.5">
-                                    <span className="text-[10px] font-semibold text-muted-foreground flex items-center gap-1">
-                                        <Maximize2 className="h-3 w-3" /> 画面
-                                    </span>
-                                    <p className="text-foreground/90 leading-snug">{phase.sceneDescription}</p>
+                        {/* Content Sections */}
+                        <div className="space-y-3.5">
+                            {/* Scene */}
+                            <div className="space-y-1.5">
+                                <div className="flex items-center gap-1.5 text-muted-foreground">
+                                    <Maximize2 className="h-3.5 w-3.5" />
+                                    <span className="text-[11px] font-semibold">画面</span>
                                 </div>
-                            )}
-                            {phase.action && (
-                                <div className="space-y-0.5">
-                                    <span className="text-[10px] font-semibold text-muted-foreground flex items-center gap-1">
-                                        <Clapperboard className="h-3 w-3" /> 动作
-                                    </span>
-                                    <p className="text-foreground/90 leading-snug">{phase.action}</p>
-                                </div>
-                            )}
+                                <p className="text-xs text-foreground/90 leading-relaxed pl-5">
+                                    {phase.sceneDescription || "暂无画面描述"}
+                                </p>
+                            </div>
 
-                            {phase.cameraInfo && (
-                                <div className="space-y-0.5">
-                                    <span className="text-[10px] font-semibold text-muted-foreground flex items-center gap-1">
-                                        <Camera className="h-3 w-3" /> 运镜
-                                    </span>
-                                    <p className="text-foreground/90 leading-snug bg-background/50 p-1.5 rounded text-[11px] border border-border/30">
-                                        {phase.cameraInfo}
+                            {/* Action */}
+                            {phase.action && (
+                                <div className="space-y-1.5">
+                                    <div className="flex items-center gap-1.5 text-muted-foreground">
+                                        <Clapperboard className="h-3.5 w-3.5" />
+                                        <span className="text-[11px] font-semibold">动作</span>
+                                    </div>
+                                    <p className="text-xs text-foreground/90 leading-relaxed pl-5">
+                                        {phase.action}
                                     </p>
                                 </div>
                             )}
 
+                            {/* Camera */}
+                            <div className="space-y-1.5">
+                                <div className="flex items-center gap-1.5 text-muted-foreground">
+                                    <Camera className="h-3.5 w-3.5" />
+                                    <span className="text-[11px] font-semibold">运镜</span>
+                                </div>
+                                <div className="ml-5">
+                                    <div className="inline-block px-3 py-1.5 bg-muted/20 rounded-md border border-border/40 text-xs text-foreground/80">
+                                        {phase.cameraInfo || "35mm, 固定镜头"}
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* Dialogue (Optional) */}
                             {(phase.dialogue || phase.narration) && (
-                                <div className="space-y-0.5">
-                                    <span className="text-[10px] font-semibold text-muted-foreground flex items-center gap-1">
-                                        <Mic className="h-3 w-3" /> 台词/旁白
-                                    </span>
-                                    {phase.dialogue && (
-                                        <p className="text-foreground/90 italic text-[11px] pl-2 border-l-2 border-primary/30">
-                                            "{phase.dialogue}"
-                                        </p>
-                                    )}
-                                    {phase.narration && (
-                                        <p className="text-muted-foreground italic text-[11px] pl-2 border-l-2 border-muted">
-                                            (旁白) {phase.narration}
-                                        </p>
-                                    )}
+                                <div className="space-y-1.5">
+                                    <div className="flex items-center gap-1.5 text-muted-foreground">
+                                        <Mic className="h-3.5 w-3.5" />
+                                        <span className="text-[11px] font-semibold">台词</span>
+                                    </div>
+                                    <div className="ml-5 space-y-1">
+                                        {phase.dialogue && <p className="text-xs italic text-foreground/80">"{phase.dialogue}"</p>}
+                                        {phase.narration && <p className="text-xs italic text-muted-foreground">(旁白) {phase.narration}</p>}
+                                    </div>
                                 </div>
                             )}
                         </div>
