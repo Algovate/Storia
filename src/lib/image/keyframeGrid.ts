@@ -26,6 +26,7 @@ export interface TimelineGridOptions {
     referenceImages?: Array<{ data: string; mimeType: string; label: string }>;
     imageGenModel?: string;
     aspectRatio?: string;
+    dryRun?: boolean;
 }
 
 /**
@@ -49,7 +50,7 @@ export function determineGridLayout(phaseCount: number): GridLayout {
 export async function generateTimelineGridDirectly(
     phases: ShotTimelinePhase[],
     options: TimelineGridOptions = {}
-): Promise<ImageGenerationResult> {
+): Promise<ImageGenerationResult & { referenceImages?: Array<{ data: string; mimeType: string; label: string }> }> {
     const {
         layout: layoutOption,
         styleContext,
@@ -57,6 +58,7 @@ export async function generateTimelineGridDirectly(
         startFrameImageUrl,
         referenceImages,
         imageGenModel,
+        dryRun = false,
     } = options;
 
     // Auto-determine layout if not specified or 'auto'
@@ -119,6 +121,16 @@ export async function generateTimelineGridDirectly(
         allReferenceImages.push(...sortedRefs);
     } else {
         console.warn('[generateTimelineGridDirectly] Missing referenceImages, character/scene/item consistency may be affected');
+    }
+
+    // DRY RUN: Return early
+    if (dryRun) {
+        return {
+            imageData: '',
+            mimeType: 'image/png',
+            prompt,
+            referenceImages: allReferenceImages,
+        };
     }
 
     // Call image generation model
