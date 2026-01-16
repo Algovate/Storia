@@ -183,8 +183,8 @@ export class YunwuClient {
 
             // Force aspect_ratio and size if not provided, but respect params if they are.
             // User requested 1280x720 support.
-            const size = (params as any).size || '1920x1080';
-            const aspectRatio = (params as any).aspect_ratio || params.aspectRatio || '16:9';
+            const size = params.size || '1920x1080';
+            const aspectRatio = params.aspectRatio || '16:9';
 
             formData.append('aspect_ratio', aspectRatio);
             formData.append('size', size);
