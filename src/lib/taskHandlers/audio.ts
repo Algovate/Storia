@@ -17,11 +17,13 @@ function parseTaskMetadata(metadata?: string | null): {
     batchId?: string;
     total?: number;
     generateSfx?: boolean;
+    trackIds?: string[];
+    forceRegenerate?: boolean;
 } {
     const batchMeta = parseBatchMetadata(metadata);
     const parsed = metadata ? (() => {
         try {
-            return JSON.parse(metadata) as { skipExisting?: boolean; generateSfx?: boolean };
+            return JSON.parse(metadata) as { skipExisting?: boolean; generateSfx?: boolean; trackIds?: string[]; forceRegenerate?: boolean };
         } catch {
             return {};
         }
@@ -31,6 +33,8 @@ function parseTaskMetadata(metadata?: string | null): {
         ...batchMeta,
         skipExisting: parsed.skipExisting,
         generateSfx: parsed.generateSfx,
+        trackIds: parsed.trackIds,
+        forceRegenerate: parsed.forceRegenerate,
     };
 }
 
@@ -121,7 +125,30 @@ export async function handleAudioTaskExecution(task: {
 
         // --- V2 Logic: Multi-Track Generation ---
         if (hasV2Tracks && spec) {
-            const pendingTracks = spec.speechTracks!.filter(t => t.status === 'pending' || !t.audioUrl);
+            let pendingTracks = spec.speechTracks!;
+            const trackIds = metadata.trackIds;
+            const forceRegenerate = metadata.forceRegenerate;
+
+            if (trackIds && trackIds.length > 0) {
+                pendingTracks = pendingTracks.filter(t => trackIds.includes(t.id));
+            } else if (!forceRegenerate) {
+                pendingTracks = pendingTracks.filter(t => t.status === 'pending' || !t.audioUrl);
+            }
+            // If forceRegenerate is true and no trackIds, we process ALL tracks (pendingTracks remains as all tracks)
+            // If trackIds are present, we processed only those, regardless of status (implicit force for those specific tracks if they were already done? or should we check status?
+            // Usually if ID is sent, we want to regen it.
+
+            // Refined logic matching service:
+            pendingTracks = spec.speechTracks!.filter(t => {
+                if (trackIds && trackIds.length > 0) {
+                    if (!trackIds.includes(t.id)) return false;
+                    // If specifically requested, generate it!
+                    return true;
+                }
+                if (forceRegenerate) return true;
+                return t.status === 'pending' || !t.audioUrl;
+            });
+
             let tracksUpdated = false;
 
             if (pendingTracks.length > 0) {

@@ -198,7 +198,7 @@ function buildShotTimelinePrompt(input: ShotTimelineInput): string {
     {
       "startTime": 绝对秒数（支持小数，如0.00）,
       "endTime": 绝对秒数（支持小数，如2.40）,
-      "label": "Phase标题（必须中文，格式：Phase N 或 Phase N - 描述性名称，如'Phase 1 - 角色登场'、'Phase 2 - 推门'，N从1开始编号）",
+      "label": "Phase标题（必须中文，格式：C0N - 描述性名称，例如 'C01 - 角色登场'、'C02 - 推门'，N从1开始编号，保持两位数字）",
       "sceneDescription": "该Phase的画面描述（包含场景、角色状态、环境等视觉元素，必须中文）",
       "action": "该Phase的详细动作描述（该时间段内的具体动作和表演，必须中文）",
       "dialogue": "该Phase的对白（如果有，格式：'角色名：台词'，如'小舞：荣荣，我们可以一起玩吗？'）",
@@ -232,7 +232,7 @@ function normalizePhase(
     return {
         startTime: Number(startTime.toFixed(2)),
         endTime: Number(Math.min(endTime, duration).toFixed(2)),
-        label: phase.label || `Phase ${phaseNumber}`,
+        label: phase.label || `C${String(phaseNumber).padStart(2, '0')}`,
         sceneDescription: phase.sceneDescription || phase.description || "",
         action: phase.action || "",
         dialogue: phase.dialogue || null,
@@ -269,7 +269,7 @@ function createFallbackPlan(input: ShotTimelineInput): ShotTimelinePlan {
             {
                 startTime: 0,
                 endTime: Number(midPoint.toFixed(2)),
-                label: "Phase 1 - 开场",
+                label: "C01 - 开场",
                 sceneDescription: input.sceneDescription || input.action,
                 action: input.action,
                 dialogue: input.dialogue || null,
@@ -281,7 +281,7 @@ function createFallbackPlan(input: ShotTimelineInput): ShotTimelinePlan {
             {
                 startTime: Number(midPoint.toFixed(2)),
                 endTime: Number(duration.toFixed(2)),
-                label: "Phase 2 - 动作延续",
+                label: "C02 - 动作延续",
                 sceneDescription: input.sceneDescription || input.action,
                 action: input.action,
                 dialogue: null,

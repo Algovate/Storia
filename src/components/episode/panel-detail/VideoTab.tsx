@@ -2,7 +2,7 @@ import type { Panel, Character } from "@/types/episode";
 import { supportsAudio, supportsCharacterReference } from "@/lib/video/modelCapabilities";
 
 // Sub-components
-
+import { VideoResultSection } from "./VideoResultSection";
 import { StartFrameSection } from "./StartFrameSection";
 import { ShotTimelineSection } from "./ShotTimelineSection";
 import { CharacterPicker } from "./CharacterPicker";
@@ -61,6 +61,7 @@ export function VideoTab({
 
     return (
         <div className="space-y-4 pt-1 px-1">
+            <VideoResultSection panel={panel} />
             <StartFrameSection
                 panel={panel}
                 onStartFrameChange={onStartFrameChange}

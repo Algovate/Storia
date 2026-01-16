@@ -303,7 +303,9 @@ function TimelinePhaseCard({ phase, index, isLast }: { phase: ShotTimelinePhase;
                 >
                     {/* Index & Time (Fixed width for alignment) */}
                     <div className="flex flex-col items-start min-w-[60px] shrink-0 gap-0.5">
-                        <span className="text-[10px] font-bold text-muted-foreground/70">P{index + 1}</span>
+                        <span className="text-[10px] font-bold text-muted-foreground/70">
+                            C{String(index + 1).padStart(2, '0')}
+                        </span>
                         <div className="flex items-center gap-0.5 text-[10px] text-muted-foreground font-mono bg-muted/50 px-1 rounded">
                             <Clock className="h-2.5 w-2.5" />
                             {phase.startTime.toFixed(1)}s
@@ -313,7 +315,9 @@ function TimelinePhaseCard({ phase, index, isLast }: { phase: ShotTimelinePhase;
                     {/* Content Preview */}
                     <div className="flex-1 min-w-0">
                         <div className="flex items-center justify-between mb-0.5">
-                            <span className="text-xs font-medium text-foreground truncate pr-2">{phase.label}</span>
+                            <span className="text-xs font-medium text-foreground truncate pr-2">
+                                {phase.label.replace(/^(Phase|C|c)\s*\d+\s*[-:：]?\s*/i, '') || phase.label}
+                            </span>
                             {!isExpanded && (
                                 <span className="text-[10px] text-muted-foreground shrink-0">{duration.toFixed(1)}s</span>
                             )}

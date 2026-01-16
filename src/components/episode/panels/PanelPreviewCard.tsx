@@ -1,20 +1,18 @@
-
 "use client";
 
 import Image from "next/image";
 import { Button, Badge, ConfirmDialog, useToast } from "@/components/ui";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/Dialog";
 import {
-    Loader2, Music, Video, ChevronLeft, ChevronRight,
-    LayoutGrid, Play, RotateCcw, XCircle,
-    Sparkles, Volume2, ImageIcon, Trash2, GripVertical, Link2, Link, Edit2, Eye, EyeOff, Wand2
+    Loader2, ChevronLeft, ChevronRight,
+    LayoutGrid, XCircle, Link2, Link, Wand2,
+    Eye, EyeOff, ImageIcon, Music, Volume2, Video
 } from "lucide-react";
 import { useState, useRef } from "react";
+import { FloatingMediaToolbar } from './FloatingMediaToolbar';
+import { PanelScriptEditor } from './PanelScriptEditor';
 import type { Panel } from "@/types/episode";
 import { willTriggerChainGeneration, getChainGenerationTooltip } from "@/lib/video/modelCapabilities";
 import { resolvePanelAudioUrl } from "@/lib/panels/audioUtils";
-import { ImageTab } from "../panel-detail/ImageTab";
-import { NarrativeContentSection } from "../panel-detail/sections/NarrativeContentSection";
 import { DryRunDialog } from "@/components/common/DryRunDialog";
 
 interface PanelPreviewCardProps {
@@ -526,226 +524,40 @@ export function PanelPreviewCard({
 
             {/* Floating Media Toolbar */}
             {panel.imageUrl && (
-                <div
-                    className="absolute flex items-center gap-2 p-1.5 rounded-full bg-black/80 backdrop-blur-md border border-white/10 shadow-2xl z-20 animate-in slide-in-from-bottom-4 fade-in duration-300"
-                    style={{ left: `${toolbarPos.x}%`, top: `${toolbarPos.y}%`, transform: "translate(-50%, -50%)" }}
-                >
-                    <div
-                        className="h-8 w-6 rounded-full bg-white/10 text-white/70 flex items-center justify-center cursor-move touch-none"
-                        title="拖动移动控制条"
-                        onPointerDown={handleToolbarPointerDown}
-                        onPointerMove={handleToolbarPointerMove}
-                        onPointerUp={handleToolbarPointerUp}
-                        onPointerCancel={handleToolbarPointerUp}
-                    >
-                        <GripVertical className="h-3.5 w-3.5" />
-                    </div>
+                <FloatingMediaToolbar
+                    panel={panel}
+                    toolbarPos={toolbarPos}
+                    onPointerDown={handleToolbarPointerDown}
+                    onPointerMove={handleToolbarPointerMove}
+                    onPointerUp={handleToolbarPointerUp}
 
-                    {/* Regenerate Image Control */}
-                    {onRegenerateImage && (
-                        <>
-                            <div className="flex items-center">
-                                <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    className="h-8 w-8 rounded-full text-white/70 hover:bg-white/20 hover:text-white"
-                                    onClick={onRegenerateImage}
-                                    onContextMenu={(e) => {
-                                        e.preventDefault();
-                                        handleDryRun('image');
-                                    }}
-                                    disabled={isRegeneratingImage}
-                                    title="重新生成画面 (右键预览)"
-                                >
-                                    {isRegeneratingImage ? (
-                                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                                    ) : (
-                                        <ImageIcon className="h-3.5 w-3.5" />
-                                    )}
-                                </Button>
-                            </div>
-                            {onEnhanceAction && (
-                                <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    className="h-8 w-8 rounded-full text-white/80 hover:bg-white/20 hover:text-white"
-                                    onClick={onEnhanceAction}
-                                    disabled={isEnhancingAction}
-                                    title="细节增强"
-                                >
-                                    {isEnhancingAction ? (
-                                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                                    ) : (
-                                        <Sparkles className="h-3.5 w-3.5" />
-                                    )}
-                                </Button>
-                            )}
-                            <div className="h-4 w-[1px] bg-white/20" />
-                        </>
-                    )}
+                    onRegenerateImage={onRegenerateImage}
+                    isRegeneratingImage={isRegeneratingImage}
 
-                    {/* Audio Control */}
-                    {resolvedAudioUrl ? (
-                        <div className="flex items-center">
-                            <Button
-                                variant="ghost"
-                                size="icon"
-                                className="h-8 w-8 rounded-full text-white hover:bg-white/20 hover:text-white"
-                                onClick={() => {
-                                    if (!resolvedAudioUrl) return;
-                                    const audio = new Audio(resolvedAudioUrl);
-                                    audio.play();
-                                }}
-                                title="播放配音"
-                            >
-                                <Volume2 className="h-4 w-4 fill-current" />
-                            </Button>
-                            <div className="h-4 w-[1px] bg-white/20 mx-1" />
-                            <Button
-                                variant="ghost"
-                                size="icon"
-                                className="h-8 w-8 rounded-full text-white/70 hover:bg-white/20 hover:text-white"
-                                onClick={onGenerateAudio}
-                                disabled={generatingAudioPanel === panel.id}
-                                title="重新生成配音"
-                            >
-                                {generatingAudioPanel === panel.id ? (
-                                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                                ) : (
-                                    <RotateCcw className="h-3.5 w-3.5" />
-                                )}
-                            </Button>
-                        </div>
-                    ) : (
-                        <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-8 w-8 rounded-full text-white hover:bg-white/20 hover:text-white"
-                            onClick={onGenerateAudio}
-                            disabled={generatingAudioPanel === panel.id}
-                            title="生成配音"
-                            aria-label="生成配音"
-                        >
-                            {generatingAudioPanel === panel.id ? (
-                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                            ) : (
-                                <Music className="h-3.5 w-3.5" />
-                            )}
-                        </Button>
-                    )}
+                    onEnhanceAction={onEnhanceAction}
+                    isEnhancingAction={isEnhancingAction}
 
-                    <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-8 w-8 rounded-full text-white/70 hover:bg-white/20 hover:text-white"
-                        onClick={() => setIsScriptEditorOpen(true)}
-                        title="编辑剧本"
-                    >
-                        <Edit2 className="h-3.5 w-3.5" />
-                    </Button>
+                    resolvedAudioUrl={resolvedAudioUrl}
+                    generatingAudioPanel={generatingAudioPanel}
+                    onGenerateAudio={onGenerateAudio}
 
-                    <div className="h-4 w-[1px] bg-white/20" />
+                    onSetVideoPlaying={onSetVideoPlaying}
+                    generatingVideoPanel={generatingVideoPanel}
+                    generationProgress={generationProgress}
+                    selectedGenerationModel={selectedGenerationModel}
+                    onGenerateVideo={onGenerateVideo}
+                    isGenerating={isGenerating}
 
+                    onDeletePanel={onDeletePanel}
+                    isDeletingPanel={isDeletingPanel}
+                    setShowDeleteDialog={setShowDeleteDialog}
 
+                    isSummaryVisible={isSummaryVisible}
+                    onToggleSummary={() => setIsSummaryVisible((prev) => !prev)}
 
-                    {/* Video Control */}
-                    {panel.videoUrl ? (
-                        <div className="flex items-center">
-                            <Button
-                                variant="ghost"
-                                size="icon"
-                                className="h-8 w-8 rounded-full text-white hover:bg-white/20 hover:text-white"
-                                onClick={() => onSetVideoPlaying(true)}
-                                title="播放视频"
-                            >
-                                <Play className="h-4 w-4 fill-current" />
-                            </Button>
-                            <div className="h-4 w-[1px] bg-white/20 mx-1" />
-
-
-
-                            {/* Progress Ring / Percentage for Chain Task */}
-                            {generatingVideoPanel === panel.id && generationProgress !== undefined && generationProgress > 0 && (
-                                <div className="absolute -bottom-2 w-full text-center">
-                                    <span className="text-[9px] text-white/80 font-mono">{generationProgress}%</span>
-                                </div>
-                            )}
-
-                            <button
-                                className="p-2 rounded-full hover:bg-white/10 transition-colors"
-                                onClick={() => onGenerateVideo(selectedGenerationModel)}
-                                disabled={generatingVideoPanel === panel.id || isGenerating}
-                                title={`重新生成视频(${selectedGenerationModel.startsWith('volcengine') ? 'AI' : '动效'})${generationProgress ? ` ${generationProgress}%` : ''}`}
-                            >
-                                {generatingVideoPanel === panel.id ? (
-                                    <div className="relative">
-                                        <Loader2 className="h-3.5 w-3.5 animate-spin text-white" />
-                                    </div>
-                                ) : (
-                                    <RotateCcw className="h-3.5 w-3.5 text-white" />
-                                )}
-                            </button>
-                        </div>
-                    ) : (
-                        <div className="flex items-center relative">
-                            <Button
-                                variant="ghost"
-                                size="icon"
-                                className="h-8 w-8 rounded-full text-white hover:bg-white/20 hover:text-white"
-                                onClick={() => onGenerateVideo(selectedGenerationModel)}
-                                onContextMenu={(e) => {
-                                    e.preventDefault();
-                                    handleDryRun('video');
-                                }}
-                                disabled={generatingVideoPanel === panel.id || isGenerating}
-                                title={`生成视频(${selectedGenerationModel.startsWith('volcengine') ? 'AI' : '动效'})${generationProgress ? ` ${generationProgress}%` : ''} (右键预览)`}
-                            >
-                                {generatingVideoPanel === panel.id ? (
-                                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                                ) : (
-                                    <Video className="h-3.5 w-3.5" />
-                                )}
-                            </Button>
-
-
-                        </div>
-                    )}
-
-                    {/* Delete Panel Control */}
-                    {onDeletePanel && (
-                        <>
-                            <div className="h-4 w-[1px] bg-white/20" />
-                            <div className="flex items-center">
-                                <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    className="h-8 w-8 rounded-full text-white/50 hover:bg-red-500/20 hover:text-red-400"
-                                    onClick={() => setShowDeleteDialog(true)}
-                                    disabled={isDeletingPanel}
-                                    title="删除分镜"
-                                >
-                                    <Trash2 className="h-3.5 w-3.5" />
-                                </Button>
-                            </div>
-                        </>
-                    )}
-                    <>
-                        <div className="h-4 w-[1px] bg-white/20" />
-                        <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-8 w-8 rounded-full text-white/70 hover:bg-white/20 hover:text-white"
-                            onClick={() => setIsSummaryVisible((prev) => !prev)}
-                            title={isSummaryVisible ? "隐藏剧本摘要" : "显示剧本摘要"}
-                        >
-                            {isSummaryVisible ? (
-                                <EyeOff className="h-3.5 w-3.5" />
-                            ) : (
-                                <Eye className="h-3.5 w-3.5" />
-                            )}
-                        </Button>
-                    </>
-                </div>
+                    handleDryRun={handleDryRun}
+                    onOpenScriptEditor={() => setIsScriptEditorOpen(true)}
+                />
             )}
 
             {/* Delete confirmation dialog */}
@@ -766,48 +578,15 @@ export function PanelPreviewCard({
                 />
             )}
 
-            <Dialog open={isScriptEditorOpen} onOpenChange={setIsScriptEditorOpen} className="max-w-2xl">
-                <DialogContent className="max-h-[85vh] overflow-hidden flex flex-col">
-                    <DialogHeader className="flex items-start justify-between gap-4">
-                        <DialogTitle className="flex items-center gap-2">
-                            分镜 #{panel.order + 1} 剧本编辑
-                        </DialogTitle>
-                    </DialogHeader>
-                    <div className="flex-1 overflow-y-auto pr-2 scrollbar-thin scrollbar-thumb-muted scrollbar-track-transparent space-y-4">
-                        <div>
-                            <div className="text-xs text-muted-foreground mb-2">画面与镜头</div>
-                            <ImageTab panel={panel} onPanelChange={onPanelChange || (() => { })} />
-                        </div>
-                        <div>
-                            <div className="text-xs text-muted-foreground mb-2">对白与旁白</div>
-                            <NarrativeContentSection panel={panel} onPanelChange={onPanelChange || (() => { })} />
-                        </div>
-                    </div>
-                    <DialogFooter className="border-t pt-3">
-                        <Button
-                            variant="ghost"
-                            onClick={() => setIsScriptEditorOpen(false)}
-                            className="h-8"
-                        >
-                            关闭
-                        </Button>
-                        <Button
-                            onClick={() => onSavePanel?.(true)}
-                            disabled={!hasUnsavedChanges || isSaving}
-                            className="h-8"
-                        >
-                            {isSaving ? (
-                                <>
-                                    <Loader2 className="h-3.5 w-3.5 mr-2 animate-spin" />
-                                    保存中...
-                                </>
-                            ) : (
-                                "保存更改"
-                            )}
-                        </Button>
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
+            <PanelScriptEditor
+                isOpen={isScriptEditorOpen}
+                onOpenChange={setIsScriptEditorOpen}
+                panel={panel}
+                onPanelChange={onPanelChange}
+                onSavePanel={onSavePanel}
+                hasUnsavedChanges={hasUnsavedChanges}
+                isSaving={isSaving}
+            />
 
             <DryRunDialog
                 open={isDryRunOpen}

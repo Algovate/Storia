@@ -1,7 +1,8 @@
-
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { generatePanelAudio } from "@/lib/audio/panelAudioService";
+import prisma from "@/lib/db";
+import { AsyncTaskType, AsyncTaskStatus } from "@prisma/client";
+import { emitTaskUpdate } from "@/lib/socket";
 
 const requestSchema = z.object({
     panelId: z.string(),
@@ -19,30 +20,38 @@ export async function POST(
         const body = await request.json();
         const { panelId, trackIds, forceRegenerate } = requestSchema.parse(body);
 
-        const result = await generatePanelAudio({
-            panelId,
-            episodeId,
-            trackIds,
-            forceRegenerate
+        console.log(`[Audio API] Queuing audio generation for panel ${panelId} (force: ${forceRegenerate}, tracks: ${trackIds?.length})`);
+
+        // Create AsyncTask
+        const task = await prisma.asyncTask.create({
+            data: {
+                episodeId,
+                panelId,
+                type: AsyncTaskType.AUDIO_GENERATION,
+                status: AsyncTaskStatus.PENDING,
+                progress: 0,
+                metadata: JSON.stringify({
+                    trackIds,
+                    forceRegenerate,
+                    // If we wanted to support SFX here, we'd add generateSfx property
+                })
+            }
         });
 
-        if (!result.success) {
-            // Determine status code based on error message or assume 500/404
-            // For now, if "Panel not found" -> 404, else 400 or 500
-            const status = result.error === "Panel not found" ? 404 :
-                result.error?.includes("No speech content") ? 400 : 500;
-
-            return NextResponse.json({
-                error: result.error,
-                message: result.message
-            }, { status });
-        }
+        // Emit initial update so client knows a task started
+        emitTaskUpdate({
+            episodeId,
+            taskId: task.id,
+            panelId,
+            status: AsyncTaskStatus.PENDING,
+            progress: 0,
+        });
 
         return NextResponse.json({
             success: true,
-            tracks: result.tracks,
-            message: result.message
-        });
+            taskId: task.id,
+            message: "Audio generation task queued"
+        }, { status: 202 });
 
     } catch (error) {
         console.error("[Audio Generation API] Error:", error);

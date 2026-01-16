@@ -20,11 +20,18 @@ export function formatShotTimeline(
 
     for (const phase of phases) {
         // Format: "0.00–2.40 — "Arrival Drift" (32 mm, shoulder-mounted slow dolly left)"
+        // Format: "0.00–2.40 — "Arrival Drift" (32 mm, shoulder-mounted slow dolly left)"
         const timeRange = `${phase.startTime.toFixed(2)}–${phase.endTime.toFixed(2)}`;
-        const label = phase.label || `Phase ${phases.indexOf(phase) + 1}`;
+        // Format: "0.00–2.40 — [C01] (32 mm, shoulder-mounted slow dolly left)"
+        // User request: No label text, just the ID
+
+        // Add Grid Image Reference [C0N] as the primary label
+        const gridIndex = phases.indexOf(phase) + 1;
+        const gridRef = `[C${String(gridIndex).padStart(2, '0')}]`;
+
         const cameraInfo = phase.cameraInfo || "35mm, static";
 
-        lines.push(`${timeRange} — "${label}" (${cameraInfo})`);
+        lines.push(`${timeRange} — "${gridRef}" (${cameraInfo})`);
 
         // Add detailed description
         // Combine sceneDescription, action, dialogue, narration into a comprehensive description
@@ -57,10 +64,10 @@ export function formatShotTimeline(
             lines.push(fullDescription);
         }
 
-        // Add purpose
-        if (phase.purpose) {
-            lines.push(`Purpose: ${phase.purpose}`);
-        }
+        // User request: No purpose line
+        // if (phase.purpose) {
+        //     lines.push(`Purpose: ${phase.purpose}`);
+        // }
 
         // Add blank line between phases
         lines.push("");

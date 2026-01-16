@@ -6,6 +6,7 @@ import { getVideoAdapter } from "@/lib/videoAdapters";
 import { resolveVideoStyleContext } from '@/lib/video/styleContext';
 import { generateShotSpecFromPanel, type PanelInput } from "@/lib/story/motionPlanner";
 import { parseSoundDesignSpec } from "@/lib/audio/soundDesign";
+import { formatShotTimeline } from "@/lib/video/shotTimelineFormatter";
 
 // Initialize adapters
 import { buildKeyframeSegments, parsePanelKeyframes } from "@/lib/panels/keyframes";
@@ -243,8 +244,20 @@ export async function prepareVideoGenerationContext(
         sceneDescription,
         previousShotContext,
 
-        // Shot Timeline (if available, will be formatted string from ShotTimelinePlan)
-        shotTimeline: panel.shotTimeline || null
+        // Shot Timeline (if available, reformat from JSON to ensure latest format)
+        shotTimeline: (() => {
+            if (panel.shotTimelinePlanJson) {
+                try {
+                    const plan = JSON.parse(panel.shotTimelinePlanJson);
+                    if (plan?.phases) {
+                        return formatShotTimeline(plan.phases);
+                    }
+                } catch (e) {
+                    // fall back to stored string if parse fails
+                }
+            }
+            return panel.shotTimeline || null;
+        })()
     };
 
     const targetDuration = panelInput.videoDuration || 4;

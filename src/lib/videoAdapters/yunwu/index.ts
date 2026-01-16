@@ -28,17 +28,59 @@ export function createYunwuAdapter(): VideoAdapter {
                 };
                 const modelId = modelMapping[parameters.model] || 'sora-2';
 
+                // Handle Reference Image or Start Image (Multipart) if present as Data URI
+                const isStartImageData = inputs.startImage && inputs.startImage.startsWith('data:');
+                const isRefImageData = inputs.characterReferenceUrl && inputs.characterReferenceUrl.startsWith('data:');
+
+                if (isStartImageData || isRefImageData) {
+                    console.log(`[${ADAPTER_NAME}] Detected Data URI image inputs. using multipart upload...`);
+
+                    const imageBuffers: { referenceImage?: Buffer; startImage?: Buffer } = {};
+
+                    // Process Start Image
+                    if (isStartImageData) {
+                        const matches = inputs.startImage!.match(/^data:([A-Za-z-+\/]+);base64,(.+)$/);
+                        if (matches && matches.length === 3) {
+                            imageBuffers.startImage = Buffer.from(matches[2], 'base64');
+                        }
+                    }
+
+                    // Process Reference Image
+                    if (isRefImageData) {
+                        const matches = inputs.characterReferenceUrl!.match(/^data:([A-Za-z-+\/]+);base64,(.+)$/);
+                        if (matches && matches.length === 3) {
+                            imageBuffers.referenceImage = Buffer.from(matches[2], 'base64');
+                        }
+                    }
+
+                    const params = {
+                        model: modelId,
+                        prompt: inputs.positivePrompt,
+                        duration: parameters.duration,
+                        orientation: orientation,
+                        size: "1280x720", // Explicitly set to 720p as requested (1289x720 interprets to standard 720p 16:9)
+                    };
+
+                    // Pass as object to match new signature
+                    const response = await CLIENT.generateVideoMultipart(params, imageBuffers);
+                    if (!response.id) {
+                        return {
+                            success: false,
+                            error: `Yunwu API (Multipart) failed to return task ID. Status: ${response.status}`
+                        };
+                    }
+                    return { success: true, taskId: response.id };
+                }
+
+                // Standard JSON generation (No Image or URL-based)
                 const params = {
                     model: modelId,
                     prompt: inputs.positivePrompt,
-                    images: inputs.startImage ? [inputs.startImage] : [],
+                    images: inputs.startImage && !inputs.startImage.startsWith('data:') ? [inputs.startImage] : [], // Only include if it's a URL, not a data URI
                     duration: parameters.duration,
                     orientation: orientation,
-                    size: "large" as const,
+                    size: "1280x720", // Explicitly set to 720p as requested (1289x720 interprets to standard 720p 16:9)
                 };
-
-                // Note: If inputs.startImage is a local path, it is passed as-is.
-                // The Yunwu API (or the adapter client logic) must handle uploading or URL resolution if required.
 
                 const response = await CLIENT.generateVideo(params);
 

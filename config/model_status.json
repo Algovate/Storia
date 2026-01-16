@@ -6,5 +6,12 @@
   "gptproto-sora-2-pro": false,
   "gptproto-sora-2-reverse": false,
   "gptproto-sora-2-pro-reverse": false,
-  "yunwu-sora-2": false
+  "yunwu-sora-2": false,
+  "sora-2": false,
+  "local-ffmpeg": false,
+  "wan2.6-i2v": false,
+  "seedance-1-0-pro": true,
+  "seedance-pro-fast": false,
+  "wan2.6-t2i": false,
+  "gemini-2-5-flash-image": false
 }
