@@ -93,8 +93,8 @@ export async function generateShotTimelinePlan(
         return parsed;
     } catch (error) {
         console.error("[ShotTimeline] Generation failed:", error);
-        // Return fallback plan
-        return createFallbackPlan(input);
+        // Throw error instead of returning fallback plan
+        throw error;
     }
 }
 

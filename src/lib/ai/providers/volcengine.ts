@@ -193,14 +193,45 @@ export class VolcengineProvider implements AIProvider {
             requestBody.image = imageDataUris.filter(uri => uri && uri.startsWith("data:"));
         }
 
-        const response = await fetch(`${DOUBAO_API_BASE}/api/v3/images/generations`, {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json",
-                "Authorization": `Bearer ${apiKey}`,
-            },
-            body: JSON.stringify(requestBody),
-        });
+        const apiUrl = `${DOUBAO_API_BASE}/api/v3/images/generations`;
+        let response: Response;
+        
+        try {
+            response = await fetch(apiUrl, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "Authorization": `Bearer ${apiKey}`,
+                },
+                body: JSON.stringify(requestBody),
+            });
+        } catch (error: any) {
+            // Network-level errors (connection refused, timeout, DNS failure, etc.)
+            const errorMessage = error?.message || String(error);
+            const errorCode = error?.code || error?.errno || 'UNKNOWN';
+            console.error("[VolcengineProvider] Network error during image generation:", {
+                url: apiUrl,
+                error: errorMessage,
+                code: errorCode,
+                proxy: process.env.HTTPS_PROXY || process.env.HTTP_PROXY || 'none',
+            });
+            
+            // Provide more helpful error messages
+            if (errorMessage.includes('ECONNREFUSED') || errorCode === 'ECONNREFUSED') {
+                throw new Error(`Connection refused to ${apiUrl}. Check network connectivity and proxy settings.`);
+            }
+            if (errorMessage.includes('ETIMEDOUT') || errorMessage.includes('timeout') || errorCode === 'ETIMEDOUT') {
+                throw new Error(`Request timeout to ${apiUrl}. The server may be slow or unreachable.`);
+            }
+            if (errorMessage.includes('ENOTFOUND') || errorCode === 'ENOTFOUND') {
+                throw new Error(`DNS resolution failed for ${apiUrl}. Check your network connection.`);
+            }
+            if (errorMessage.includes('ECONNRESET') || errorCode === 'ECONNRESET') {
+                throw new Error(`Connection reset by server at ${apiUrl}. The server may be overloaded.`);
+            }
+            
+            throw new Error(`Network error during image generation: ${errorMessage} (code: ${errorCode}). URL: ${apiUrl}`);
+        }
 
         if (!response.ok) {
             const errorText = await response.text();

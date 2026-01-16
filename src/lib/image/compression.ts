@@ -47,14 +47,30 @@ export async function compressImage(
             let absolutePath = input;
             if (input.startsWith('/') && !fs.existsSync(input)) {
                 // Try relative to public dir if absolute path fails
-                const publicPath = path.join(process.cwd(), 'public', input);
+                // Remove leading slashes before joining with public dir
+                const publicPath = path.resolve(process.cwd(), 'public', input.replace(/^\/+/, ''));
                 if (fs.existsSync(publicPath)) {
                     absolutePath = publicPath;
+                } else {
+                    // Also try with the original path structure (for backward compatibility)
+                    // Use path.resolve to avoid path.join resetting when input starts with '/'
+                    const publicPathAlt = path.resolve(process.cwd(), 'public', input.replace(/^\/+/, ''));
+                    if (fs.existsSync(publicPathAlt)) {
+                        absolutePath = publicPathAlt;
+                    }
+                }
+            } else if (!input.startsWith('/') && !path.isAbsolute(input)) {
+                // Relative path - try relative to cwd first, then public dir
+                if (!fs.existsSync(input)) {
+                    const publicPath = path.resolve(process.cwd(), 'public', input);
+                    if (fs.existsSync(publicPath)) {
+                        absolutePath = publicPath;
+                    }
                 }
             }
 
             if (!fs.existsSync(absolutePath)) {
-                throw new Error(`Image file not found: ${absolutePath}`);
+                throw new Error(`Image file not found: ${input} (resolved to: ${absolutePath})`);
             }
             inputBuffer = fs.readFileSync(absolutePath);
         }

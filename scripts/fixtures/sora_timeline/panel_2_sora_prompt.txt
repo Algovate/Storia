@@ -1,23 +1,66 @@
-STYLE: NARRATIVE_CINEMA
-Scene: 营帐请缨: 联军大营营帐内. Props: 酒杯 (曹操亲自为关羽斟酒的容器，关羽归来后将其中的温酒一饮而尽。), 青龙偃月刀 (关羽所持的标志性重型长柄兵器，刀身绘有青龙，威武非凡。)
-Character: 关羽 (身姿挺拔如松，长须飘扬，眼神中透露出无畏之色，面带自信的微笑。), 华雄 (体格健壮，骑着高头大马，面目狰狞，目光挑衅。)
-Emotion: 紧张、震撼
-Camera: medium-wide, static, 35mm, medium depth of field
-Lighting: Cinematic lighting, natural looking
-Color Grade: Cinematic grade, film look
-Texture/Film: Film grain, cinematic texture
+SYSTEM DIRECTIVE:
+The provided reference images are identified as [REF-01] to [REF-06].
+These reference images are for internal cinematic guidance only.
+They must NOT appear in the video in any form.
+Do not display, montage, flash, or reveal the reference images.
+Reference identifiers are for internal alignment only, not for visual presentation.
+No static opening, no storyboard reveal, no still frames.
+The video must begin immediately with animated motion from the first frame.
+
+STYLE: NARRATIVE CINEMA, continuous cinematic sequence
 Aspect Ratio: 16:9
-0.00–1.50 — "[C01]" (35mm定焦，固定镜头，中远景)
-凄冷的月光笼罩着空旷荒原，华雄骑在高大的战马上，背景是模糊的营帐轮廓。. 华雄面目狰狞，狂妄地挥舞手中的长刀，发出无声的挑衅，身体随战马喘息而微微起伏。. 镜头固定在远景，展现荒原的肃杀感。冷调月光斜照在华雄狰狞的脸上，勾勒出他狂傲的身影。
-1.50–3.00 — "[C02]" (35mm，固定镜头，捕捉高速掠过的动量感)
-画面右侧突然闯入一道耀眼的青色流光，划破寂静的黑夜。. 关羽策马疾驰，速度快到化为一道残影，青龙偃月刀的刀锋在月光下闪烁。. 动静结合，关羽的快速切入与华雄的静态形成鲜明对比，青色刀光带出强烈的视觉冲击力。
-3.00–4.50 — "[C03]" (35mm，固定镜头，焦点对准挥刀轨迹)
-青龙偃月刀挥出的轨迹留下了层层叠叠的青色残影，空气仿佛被切开。. 关羽侧身挥刀，刀刃在空中划出一道完美的弧线，残影特效强化了挥刀的力量感。. 强调武器特效，刀刃划过的路径上产生半透明的视觉残留，视觉节奏开始提速。
-4.50–6.50 — "[C04]" (35mm，固定镜头，高帧率慢动作感官)
-画面瞬间进入极慢动作（Slow Motion），原本模糊的尘埃在月光下变得颗粒分明。. 华雄的笑容凝固在脸上，刀锋缓缓逼近他的颈部，周围飞溅的碎石在空中悬浮旋转。. 极慢动作处理，强调细节。月光照亮了每一颗飞溅的尘埃，营造出神圣而致命的仪式感。
-6.50–8.00 — "[C05]" (35mm，固定镜头（视觉重心前移），特写)
-刀尖距离华雄颈部仅有数寸，冷冽的寒光反射在华雄的眼球上。. 华雄的瞳孔剧烈收缩，惊愕的神情完全取代了挑衅，瞳孔中清晰地映射出青龙刀的轮廓。. 极致微距感，重点表现角色的心理崩溃。刀刃的寒光与瞳孔的恐惧形成强烈对比。
-8.00–9.50 — "[C06]" (35mm，固定镜头，中景)
-刀锋触及皮肤的前一瞬，青色流光与月光交织在一起，光芒达到最盛。. 关羽的身影与华雄的身影在画面中心交错，刀锋带起的风压让华雄的须发剧烈飘动。. 光效达到峰值，通过光影的剧烈变化预示胜负已定，尘土的颗粒感在强光下更加显著。
-9.50–10.00 — "[C07]" (35mm，固定镜头，中景)
-动作彻底定格或保持极微弱的惯性滑动，月光重归凄冷。. 背景中远处的联军营帐旗帜微微摆动，近景的尘埃缓缓落下，留下无尽的肃杀余韵。. 情绪收尾，从极动回归极静，留给观众回味的空间。
+Lens: 35mm
+Camera: medium-wide to medium, mostly static, perceived motion comes from characters and environment
+Lighting: cinematic, naturalistic moonlight
+Color Grade: cinematic film look
+Texture: subtle film grain, cinematic texture
+Emotion: tension, shock, fatal inevitability
+
+Scene:
+凄冷夜色下的荒原，远处隐约可见联军大营的营帐轮廓。
+月光冷冽，空气凝滞，夜风卷动尘土，天地肃杀而寂静。
+
+Characters:
+关羽 —— 身姿挺拔如松，长须随风而动，神情沉稳而自信。
+华雄 —— 体格健壮，骑在高头大马之上，面目狰狞，神情狂妄。
+
+Props:
+青龙偃月刀 —— 刀身映出青色寒光，沉重而威严。
+
+SEQUENCE TIMING (continuous playback, no visual chapter cards):
+
+[SEG-01 | 0.00–1.50 | aligns with REF-01]
+The video opens with immediate motion.
+冷月之下，荒原上的风持续卷动尘土。
+华雄骑在战马上，战马胸腔起伏，喷吐白色热气。
+他狞笑着挥舞长刀，月光斜照在他狂妄的面庞上。
+
+[SEG-02 | 1.50–3.00 | aligns with REF-02]
+一道耀眼的青色流光骤然切入画面。
+关羽策马疾驰而来，速度快到几乎化为残影。
+青龙偃月刀在月光下闪出冷冽光芒。
+
+[SEG-03 | 3.00–4.50 | aligns with REF-03]
+关羽侧身挥刀。
+刀锋在空中划出完整而致命的弧线。
+青色残影层层叠叠，仿佛空间被切开。
+
+[SEG-04 | 4.50–6.50 | aligns with REF-04]
+时间感知骤然被拉长。
+尘埃在月光中颗粒分明地悬浮。
+华雄的笑容逐渐凝固，刀锋缓慢逼近颈部。
+
+[SEG-05 | 6.50–8.00 | aligns with REF-05]
+刀尖逼近。
+寒光倒映在华雄的瞳孔中。
+他的挑衅彻底崩塌为惊愕与恐惧。
+
+[SEG-06 | 8.00–9.50 | aligns with REF-06]
+青色刀光与月光交织至极限。
+关羽与华雄的身影在画面中央交错而过。
+胜负在这一瞬间已经注定。
+
+[SEG-07 | 9.50–10.00 | resolution]
+动作逐渐衰减为极微弱的惯性。
+月光重新变得凄冷，远处营帐旗帜轻微摆动。
+荒原恢复死寂，只留下肃杀余韵。

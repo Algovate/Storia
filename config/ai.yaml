@@ -170,3 +170,18 @@ image_generation:
     pan_right: "The camera pans right. The scene composition shifts to the left."
     shake: "Dynamic camera shake effect. The angle is askew, conveying movement or impact."
     static: "Static shot with subtle changes in pose, expression, or lighting."
+
+# ------------------------------------------------------------------------------
+# 代理配置
+# ------------------------------------------------------------------------------
+# 代理 URL 应通过环境变量 HTTPS_PROXY 或 HTTP_PROXY 设置（敏感信息）
+# 此处仅配置代理行为逻辑（是否启用、使用的方法等）
+proxy:
+  # 是否启用代理（如果环境变量设置了代理 URL，此项控制是否实际使用代理）
+  enabled: true
+  # 优先使用的方法: "undici" 或 "global-agent"
+  # undici: 使用 undici 库替换全局 fetch（推荐，Node.js 18+）
+  # global-agent: 使用 global-agent 库（备选方案）
+  preferred_method: "undici"
+  # 是否自动回退到其他方法（如果首选方法失败）
+  fallback_enabled: true

@@ -84,6 +84,8 @@ export async function POST(
 
         // Prepare input for Shot Timeline generation
         const duration = panel.targetVideoDuration ?? panel.videoDuration ?? 4;
+        // Normalize dryRun to boolean (handle string "true"/"false" or undefined)
+        const isDryRun = body.dryRun === true || body.dryRun === "true";
         const input = {
             action: panel.action || "",
             sceneDescription: panel.scene?.episodeLocation?.setting || null,
@@ -102,7 +104,7 @@ export async function POST(
                 cameraMotion: previousPanel.cameraMotion || undefined,
                 transitionType: previousPanel.transitionType || undefined,
             } : null,
-            dryRun: body.dryRun,
+            dryRun: isDryRun,
         };
 
         // Generate Shot Timeline plan if requested, or load existing one when only grid is requested
@@ -113,14 +115,31 @@ export async function POST(
         let dryRunResult: any | null = null;
 
         if (generatePlan) {
-            const generatedPlan = await generateShotTimelinePlan(input);
-            if (input.dryRun) {
-                // For dry runs, wrap the mock plan in dryRunResult instead of plan
-                dryRunResult = generatedPlan;
-                plan = null;
-            } else {
-                plan = generatedPlan;
-                formattedTimeline = formatShotTimeline(plan.phases);
+            try {
+                const generatedPlan = await generateShotTimelinePlan(input);
+                if (isDryRun) {
+                    // For dry runs, wrap the mock plan in dryRunResult instead of plan
+                    // The mock plan has schema { prompt, model, config, inputs } and does NOT have phaseCount/phases
+                    dryRunResult = generatedPlan;
+                    plan = null;
+                    formattedTimeline = null;
+                } else {
+                    plan = generatedPlan;
+                    formattedTimeline = formatShotTimeline(plan.phases);
+                }
+            } catch (error: any) {
+                console.error("[ShotTimeline] Failed to generate shot timeline plan:", error);
+                const errorMessage = error?.message || String(error) || "未知错误";
+                return new Response(
+                    JSON.stringify({
+                        error: "Shot Timeline 生成失败",
+                        details: errorMessage,
+                    }),
+                    {
+                        status: 500,
+                        headers: { "Content-Type": "application/json" },
+                    }
+                );
             }
         } else if (generateGrid) {
             // Grid-only mode: require an existing saved ShotTimelinePlan

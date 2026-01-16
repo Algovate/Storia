@@ -7,6 +7,93 @@
  */
 
 import { GoogleGenAI, GenerateContentResponse } from "@google/genai";
+import { getAIConfig } from "@/lib/config/server";
+
+// Setup proxy support for HTTP requests
+// Proxy URL is stored in environment variables (sensitive credential)
+// Proxy behavior logic is configured in config/ai.yaml (loaded server-side)
+const proxyUrl = process.env.HTTPS_PROXY || process.env.https_proxy || 
+                 process.env.HTTP_PROXY || process.env.http_proxy;
+
+if (proxyUrl) {
+    // Load proxy configuration from config file (behavioral logic)
+    let proxyConfig: { enabled: boolean; preferred_method: "undici" | "global-agent"; fallback_enabled: boolean };
+    try {
+        const aiConfig = getAIConfig();
+        proxyConfig = aiConfig.proxy || {
+            enabled: true,
+            preferred_method: "undici",
+            fallback_enabled: true,
+        };
+    } catch (e) {
+        // If config not available (e.g., client-side), use defaults
+        console.warn('[geminiConfig] Failed to load proxy config, using defaults:', e);
+        proxyConfig = {
+            enabled: true,
+            preferred_method: "undici",
+            fallback_enabled: true,
+        };
+    }
+
+    // Check if proxy is enabled in config
+    if (!proxyConfig.enabled) {
+        console.log('[geminiConfig] Proxy URL is set but proxy is disabled in config');
+    } else {
+        console.log(`[geminiConfig] Configuring proxy: ${proxyUrl} (method: ${proxyConfig.preferred_method})`);
+        
+        let configured = false;
+
+        // Method 1: Use undici to replace global fetch (Node.js 18+)
+        if (proxyConfig.preferred_method === "undici") {
+            try {
+                // eslint-disable-next-line @typescript-eslint/no-require-imports
+                const { fetch: undiciFetch, ProxyAgent } = require('undici');
+                const proxyAgent = new ProxyAgent(proxyUrl);
+                
+                // Replace global fetch with undici fetch that supports proxy
+                globalThis.fetch = (async (url: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+                    const urlStr = typeof url === 'string' ? url : url.toString();
+                    if (urlStr.includes('generativelanguage.googleapis.com')) {
+                        console.log(`[geminiConfig] Using proxy for request to: ${urlStr}`);
+                    }
+                    return undiciFetch(url, {
+                        ...init,
+                        dispatcher: proxyAgent,
+                    } as any);
+                }) as typeof fetch;
+                
+                console.log('[geminiConfig] Successfully configured undici fetch with proxy');
+                configured = true;
+            } catch (e) {
+                console.warn('[geminiConfig] Failed to configure undici fetch:', e);
+                // If preferred method failed and fallback enabled, allow trying global-agent
+                if (proxyConfig.fallback_enabled) {
+                    configured = false; // Allow fallback
+                }
+            }
+        }
+
+        // Method 2: Use global-agent (preferred method or fallback)
+        if (!configured && (proxyConfig.preferred_method === "global-agent" || proxyConfig.fallback_enabled)) {
+            try {
+                process.env.GLOBAL_AGENT_HTTP_PROXY = proxyUrl;
+                process.env.GLOBAL_AGENT_HTTPS_PROXY = proxyUrl;
+                // eslint-disable-next-line @typescript-eslint/no-require-imports
+                const { bootstrap } = require('global-agent');
+                bootstrap();
+                console.log('[geminiConfig] Successfully configured global-agent');
+                configured = true;
+            } catch (e) {
+                console.warn('[geminiConfig] Failed to configure global-agent:', e);
+                // global-agent not available, continue without it
+            }
+        }
+
+        if (!configured) {
+            console.warn('[geminiConfig] Failed to configure proxy with any method');
+        }
+    }
+}
 
 // ============================================================================
 // Types and Interfaces
@@ -45,7 +132,7 @@ export interface ContentPart {
 
 
 // Default parameter values
-import { getAIConfig } from "@/lib/config/server";
+// getAIConfig is already imported above
 
 // Default model values (used as fallback when config is missing - though config is required on server)
 

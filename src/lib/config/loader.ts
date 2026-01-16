@@ -224,6 +224,11 @@ export interface AIConfig {
         camera_angles: Record<string, string>;
         camera_motion: Record<string, string>;
     };
+    proxy?: {
+        enabled: boolean;
+        preferred_method: "undici" | "global-agent";
+        fallback_enabled: boolean;
+    };
     sanitization?: SanitizationConfig;
 }
 

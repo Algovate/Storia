@@ -114,3 +114,7 @@ test_*.js
 # Logs
 logs/
 *.log
+*_log.json
+
+# Pipeline generation output
+/output/

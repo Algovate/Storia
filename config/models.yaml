@@ -436,6 +436,36 @@ video_models:
       - "1:1"
     default_aspect_ratio: "16:9"
 
+  # Yunwu Sora 2 Storyboard
+  yunwu-sora-2-storyboard:
+    name: "Yunwu Sora 2 Storyboard"
+    provider: "yunwu"
+    model_id: "sora-2-all"
+    model_family: "sora2"
+    description: "Yunwu Sora 2 Storyboard视频生成模型，支持多镜头脚本控制，支持最长15秒视频生成。"
+    supports_start_frame: true
+    supports_end_frame: false
+    supports_character_ref: true
+    min_duration: 4
+    max_duration: 15
+    default_duration: 15
+    supported_durations:
+      - 4
+      - 8
+      - 12
+      - 15
+    async_generation: true
+    resolutions:
+      - "720p"
+      - "1080p"
+    default_resolution: "1080p"
+    supports_audio: false
+    supported_aspect_ratios:
+      - "16:9"
+      - "9:16"
+      - "1:1"
+    default_aspect_ratio: "16:9"
+
 # ------------------------------------------------------------------------------
 # TTS 语音合成模型
 # ------------------------------------------------------------------------------
@@ -744,6 +774,7 @@ aliases:
   local-ffmpeg: local-ffmpeg
   yunwu-sora-2: yunwu-sora-2
   yunwu-sora-2-openai: yunwu-sora-2-openai
+  yunwu-sora-2-storyboard: yunwu-sora-2-storyboard
 
   # TTS model aliases
   volcengine: doubao-tts

@@ -134,18 +134,32 @@ function useShotTimelineControls({
 
                 const data = await res.json();
 
-                // If dry run, just return the result
-                if (dryRun && data.dryRunResult) {
-                    return {
-                        plan: null,
-                        formattedTimeline: null,
-                        dryRunResult: data.dryRunResult
-                    };
+                // If dry run, check for dryRunResult first (mock plan with { prompt, model, config, inputs })
+                if (dryRun) {
+                    if (data.dryRunResult) {
+                        return {
+                            plan: null,
+                            formattedTimeline: null,
+                            dryRunResult: data.dryRunResult
+                        };
+                    }
+                    // Fallback: if dryRun was requested but dryRunResult is missing, 
+                    // check if plan exists but lacks phaseCount (indicating it's a mock plan)
+                    if (data.plan && typeof data.plan.phaseCount === 'undefined') {
+                        return {
+                            plan: null,
+                            formattedTimeline: null,
+                            dryRunResult: data.plan
+                        };
+                    }
                 }
 
                 const { plan, formattedTimeline, gridImage, gridImageUrl, saved, savedPlan, savedGrid } = data;
 
-                setShotTimelinePlan(plan);
+                // Only set plan if it's a real plan (has phaseCount), not a mock plan
+                if (plan && typeof plan.phaseCount === 'number') {
+                    setShotTimelinePlan(plan);
+                }
 
                 if (savedPlan || saved) {
                     toastRef.current.success(`Shot Timeline 生成并保存成功（${plan?.phaseCount || 0} 个 Phase）`);

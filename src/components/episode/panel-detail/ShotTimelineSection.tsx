@@ -199,14 +199,18 @@ export function ShotTimelineSection({
                             <div className="absolute top-0 bottom-0 left-[19px] w-px bg-border z-0" /> {/* Vertical Timeline Line */}
 
                             <div className="max-h-[320px] overflow-y-auto p-2 space-y-2 relative z-10 scrollbar-thin scrollbar-thumb-border scrollbar-track-transparent">
-                                {activePlan.phases?.map((phase, index) => (
-                                    <TimelinePhaseCard
-                                        key={index}
-                                        phase={phase}
-                                        index={index}
-                                        isLast={index === (activePlan.phases?.length || 0) - 1}
-                                    />
-                                ))}
+                                {(() => {
+                                    const phases = activePlan.phases || [];
+                                    const phasesLength = phases.length;
+                                    return phases.map((phase, index) => (
+                                        <TimelinePhaseCard
+                                            key={index}
+                                            phase={phase}
+                                            index={index}
+                                            isLast={index === phasesLength - 1}
+                                        />
+                                    ));
+                                })()}
                             </div>
                         </div>
                     ) : (

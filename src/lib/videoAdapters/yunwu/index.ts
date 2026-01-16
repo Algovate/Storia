@@ -25,6 +25,7 @@ export function createYunwuAdapter(): VideoAdapter {
                 const modelMapping: Record<string, string> = {
                     'yunwu-sora-2': 'sora-2',
                     'yunwu-sora-2-openai': 'sora-2-all',
+                    'yunwu-sora-2-storyboard': 'sora-2',
                 };
                 const modelId = modelMapping[parameters.model] || 'sora-2';
 
@@ -155,3 +156,4 @@ export function createYunwuAdapter(): VideoAdapter {
 // Register the adapter for both variants
 registerAdapter('yunwu-sora-2', createYunwuAdapter);
 registerAdapter('yunwu-sora-2-openai', createYunwuAdapter);
+registerAdapter('yunwu-sora-2-storyboard', createYunwuAdapter);
