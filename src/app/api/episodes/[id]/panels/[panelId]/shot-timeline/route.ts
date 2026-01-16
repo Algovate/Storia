@@ -102,16 +102,26 @@ export async function POST(
                 cameraMotion: previousPanel.cameraMotion || undefined,
                 transitionType: previousPanel.transitionType || undefined,
             } : null,
+            dryRun: body.dryRun,
         };
 
         // Generate Shot Timeline plan if requested, or load existing one when only grid is requested
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         let plan: any | null = null;
         let formattedTimeline: string | null = null;
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        let dryRunResult: any | null = null;
 
         if (generatePlan) {
-            plan = await generateShotTimelinePlan(input);
-            formattedTimeline = formatShotTimeline(plan.phases);
+            const generatedPlan = await generateShotTimelinePlan(input);
+            if (input.dryRun) {
+                // For dry runs, wrap the mock plan in dryRunResult instead of plan
+                dryRunResult = generatedPlan;
+                plan = null;
+            } else {
+                plan = generatedPlan;
+                formattedTimeline = formatShotTimeline(plan.phases);
+            }
         } else if (generateGrid) {
             // Grid-only mode: require an existing saved ShotTimelinePlan
             if (panel.shotTimelinePlanJson) {
@@ -225,6 +235,7 @@ export async function POST(
             saved: savedPlan || savedGrid,
             savedPlan,
             savedGrid,
+            dryRunResult,
         });
 
     } catch (error) {
@@ -253,7 +264,7 @@ export async function PATCH(
         }
 
         const body = await request.json().catch(() => ({}));
-        const { shotTimeline, shotTimelineGridImageUrl } = body;
+        const { shotTimeline, shotTimelineGridImageUrl, shotTimelinePlanJson } = body;
 
         // Update panel
         const updated = await prisma.panel.update({
@@ -262,6 +273,9 @@ export async function PATCH(
                 ...(shotTimeline !== undefined && {
                     shotTimeline,
                     shotTimelineUpdatedAt: new Date()
+                }),
+                ...(shotTimelinePlanJson !== undefined && {
+                    shotTimelinePlanJson
                 }),
                 ...(shotTimelineGridImageUrl !== undefined && {
                     shotTimelineGridImageUrl,

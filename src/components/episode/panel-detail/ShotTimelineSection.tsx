@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { ChevronDown, ChevronRight, Sparkles, RefreshCw, CheckCircle2, Clock, Camera, Mic, FileText, AlertTriangle, Maximize2, MoreHorizontal, Clapperboard } from "lucide-react";
+import { DryRunDialog } from "@/components/common/DryRunDialog";
 import type { Panel } from "@/types/episode";
 import type { ShotTimelinePlan, ShotTimelinePhase } from "@/types/keyframes";
 import { cn } from "@/lib/utils";
@@ -7,7 +8,7 @@ import { cn } from "@/lib/utils";
 interface ShotTimelineSectionProps {
     panel: Panel;
     onPreviewImageChange?: (url: string | null) => void;
-    onGenerateShotTimelinePlan?: (options?: { saveToPanel?: boolean }) => Promise<{ plan: ShotTimelinePlan; formattedTimeline: string | null; gridImage?: { imageData: string; mimeType: string; prompt: string } | null; gridImageUrl?: string | null; saved?: boolean; savedPlan?: boolean; savedGrid?: boolean }>;
+    onGenerateShotTimelinePlan?: (options?: { saveToPanel?: boolean; dryRun?: boolean }) => Promise<{ plan: ShotTimelinePlan; formattedTimeline: string | null; gridImage?: { imageData: string; mimeType: string; prompt: string } | null; gridImageUrl?: string | null; saved?: boolean; savedPlan?: boolean; savedGrid?: boolean; dryRunResult?: any }>;
     onGenerateShotTimelineGrid?: (options?: { saveToPanel?: boolean; regeneratePlan?: boolean }) => Promise<{ plan: ShotTimelinePlan; formattedTimeline: string | null; gridImage?: { imageData: string; mimeType: string; prompt: string } | null; gridImageUrl?: string | null; saved?: boolean; savedPlan?: boolean; savedGrid?: boolean }>;
     isGeneratingShotTimelinePlan?: boolean;
     isGeneratingShotTimelineGrid?: boolean;
@@ -28,6 +29,12 @@ export function ShotTimelineSection({
     const [isExpanded, setIsExpanded] = useState(true);
     const [localShotTimelinePlan, setLocalShotTimelinePlan] = useState<ShotTimelinePlan | null>(shotTimelinePlan || null);
     const [localShotTimelineGridImage, setLocalShotTimelineGridImage] = useState<string | null>(shotTimelineGridImage || null);
+
+    // Dry Run State
+    const [isDryRunOpen, setIsDryRunOpen] = useState(false);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const [dryRunData, setDryRunData] = useState<any>(null);
+    const [isDryRunLoading, setIsDryRunLoading] = useState(false);
 
     // Automation toggles
     const [autoGenerateGrid, setAutoGenerateGrid] = useState(false);
@@ -82,7 +89,7 @@ export function ShotTimelineSection({
                     <span className="text-sm font-semibold">分镜时间轴</span>
                     {activePlan && (
                         <span className="text-[10px] bg-primary/10 text-primary px-1.5 py-0.5 rounded-full font-medium">
-                            {activePlan.phases.length} 阶段
+                            {activePlan.phases?.length || 0} 阶段
                         </span>
                     )}
                 </div>
@@ -144,12 +151,39 @@ export function ShotTimelineSection({
                                                     }
                                                 });
                                             }}
+                                            onContextMenu={(e) => {
+                                                e.preventDefault();
+                                                e.stopPropagation();
+                                                // Handle Dry Run
+                                                setIsDryRunOpen(true);
+                                                setIsDryRunLoading(true);
+                                                onGenerateShotTimelinePlan({ dryRun: true })
+                                                    .then(res => {
+                                                        if (res.dryRunResult) {
+                                                            setDryRunData(res.dryRunResult);
+                                                        }
+                                                    })
+                                                    .catch(err => {
+                                                        setDryRunData({ error: err.message });
+                                                    })
+                                                    .finally(() => {
+                                                        setIsDryRunLoading(false);
+                                                    });
+                                            }}
                                             disabled={isGeneratingShotTimelinePlan || isGeneratingShotTimelineGrid}
                                             className="h-6 px-2 rounded border border-border bg-background hover:bg-accent hover:text-accent-foreground text-[10px] flex items-center gap-1 transition-colors"
+                                            title="左键: 生成计划 | 右键: 生成预演 (Dry Run)"
                                         >
                                             <Sparkles className="h-3 w-3" />
                                             {activePlan ? "重新生成计划" : "生成计划"}
                                         </button>
+
+                                        <DryRunDialog
+                                            open={isDryRunOpen}
+                                            onOpenChange={setIsDryRunOpen}
+                                            data={dryRunData}
+                                            isLoading={isDryRunLoading}
+                                        />
                                     </>
                                 )}
                             </div>
@@ -165,12 +199,12 @@ export function ShotTimelineSection({
                             <div className="absolute top-0 bottom-0 left-[19px] w-px bg-border z-0" /> {/* Vertical Timeline Line */}
 
                             <div className="max-h-[320px] overflow-y-auto p-2 space-y-2 relative z-10 scrollbar-thin scrollbar-thumb-border scrollbar-track-transparent">
-                                {activePlan.phases.map((phase, index) => (
+                                {activePlan.phases?.map((phase, index) => (
                                     <TimelinePhaseCard
                                         key={index}
                                         phase={phase}
                                         index={index}
-                                        isLast={index === activePlan.phases.length - 1}
+                                        isLast={index === (activePlan.phases?.length || 0) - 1}
                                     />
                                 ))}
                             </div>
@@ -185,8 +219,28 @@ export function ShotTimelineSection({
                                     onClick={() => onGenerateShotTimelinePlan?.({ saveToPanel: true }).then(res => {
                                         if (res?.plan) setLocalShotTimelinePlan(res.plan);
                                     })}
+                                    onContextMenu={(e) => {
+                                        e.preventDefault();
+                                        e.stopPropagation();
+                                        // Handle Dry Run
+                                        setIsDryRunOpen(true);
+                                        setIsDryRunLoading(true);
+                                        onGenerateShotTimelinePlan?.({ dryRun: true })
+                                            .then(res => {
+                                                if (res.dryRunResult) {
+                                                    setDryRunData(res.dryRunResult);
+                                                }
+                                            })
+                                            .catch(err => {
+                                                setDryRunData({ error: err.message });
+                                            })
+                                            .finally(() => {
+                                                setIsDryRunLoading(false);
+                                            });
+                                    }}
                                     disabled={isGeneratingShotTimelinePlan}
                                     className="px-3 py-1.5 bg-primary text-primary-foreground text-xs rounded-md shadow hover:bg-primary/90 transition-colors flex items-center gap-1.5"
+                                    title="左键: 生成计划 | 右键: 生成预演 (Dry Run)"
                                 >
                                     {isGeneratingShotTimelinePlan ? <div className="animate-spin rounded-full h-3 w-3 border-b-2 border-current" /> : <Sparkles className="h-3 w-3" />}
                                     生成分镜计划

@@ -26,6 +26,7 @@ export interface ShotTimelineInput {
         cameraMotion?: string | null;
         transitionType?: string | null;
     } | null;
+    dryRun?: boolean;
 }
 
 /**
@@ -37,6 +38,19 @@ export async function generateShotTimelinePlan(
     const modelName = getEffectiveModel("shot_timeline_analysis", "text");
 
     const prompt = buildShotTimelinePrompt(input);
+
+    if (input.dryRun) {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        return {
+            prompt,
+            model: modelName,
+            config: {
+                temperature: 0.85,
+                responseMimeType: "application/json",
+            },
+            inputs: input,
+        } as any;
+    }
 
     try {
         const response = await unifiedAI.models.generateContent({

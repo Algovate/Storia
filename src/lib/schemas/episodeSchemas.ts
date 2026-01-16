@@ -27,8 +27,7 @@ export const createEpisodeSchema = z.object({
     ttsModel: z.enum(["volcengine", "gemini"]).optional().default(EPISODE_DEFAULTS.ttsModel),
     imageGenModel: z.enum([
         "doubao",
-        "models/qwen3-plus",
-        "models/gemini-3-pro-image-preview"
+        "gemini-3-pro-image-preview"
     ]).optional().default(EPISODE_DEFAULTS.imageGenModel),
     targetDuration: z.number().min(30).max(600).optional().default(EPISODE_DEFAULTS.targetDuration),
     aspectRatio: z.string().optional().default(EPISODE_DEFAULTS.aspectRatio),
