@@ -1,0 +1,17 @@
+template: |
+  STYLE: VINTAGE_REALISM
+  Format: ${styleDetail|VHS, 16mm, CCTV, or Bodycam footage}
+  ${characterContext|Subject: ${characterContext}}
+  ${settingContext|Location: ${settingContext}}
+  ${styleConfig.globalTone|Tone: ${styleConfig.globalTone}}
+  Texture/Film: ${enrichment.texture|${styleConfig.textureContext|Film grain, chromatic aberration, scanlines}}${enrichment.visualDetails|, ${enrichment.visualDetails}}
+  Time: ${timeOfDay|Unspecified time}
+  ${emotion|Mood: ${emotion}}
+  ${rhythmTag|Rhythm: ${rhythmTag}}
+  Lighting: ${enrichment.lighting|${styleConfig.lightingContext|Natural, unscripted}}${enrichment.atmosphere|, ${enrichment.atmosphere}}
+  Color Grade: ${enrichment.visualDetails|${styleConfig.colorContext|Vintage color grading, desaturated tones}}
+  Camera: ${cameraType|Handheld shot}, ${cameraMotion|Handheld, raw, imperfect framing}, ${focalLength|Standard lens}, ${depthOfField|variable depth}
+  ${styleConfig.cameraContext|Camera Language: ${styleConfig.cameraContext}}
+  ${aspectRatio|Aspect Ratio: ${aspectRatio}}
+  Action: ${action} (Candid, unscripted feel)
+  ${negativePrompt|Quality & Constraints: ${negativePrompt}}

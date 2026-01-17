@@ -523,15 +523,38 @@ export function getLoggingConfig(): LoggingConfig {
  */
 export function getSoraTemplatesConfig(): SoraTemplatesConfig {
     if (!_soraTemplatesConfig) {
-        try {
-            _soraTemplatesConfig = loadYaml<SoraTemplatesConfig>("sora-templates.yaml");
-        } catch (e) {
-            // Fallback to empty templates if file is missing
-            console.warn("Failed to load sora-templates.yaml, using empty templates", e);
-            _soraTemplatesConfig = {
-                templates: {}
+        const templates: Record<string, string> = {};
+
+        // Load templates from individual files in config/templates/
+        const TEMPLATES_DIR = path.join(CONFIG_DIR, "templates");
+        if (fs.existsSync(TEMPLATES_DIR)) {
+            const templateFiles = fs.readdirSync(TEMPLATES_DIR)
+                .filter(file => file.endsWith('.yaml') || file.endsWith('.yml'));
+
+            const soraMapping: Record<string, string> = {
+                'sora-product-macro.yaml': 'PRODUCT_MACRO',
+                'sora-abstract-dynamic.yaml': 'ABSTRACT_DYNAMIC',
+                'sora-narrative-cinema.yaml': 'NARRATIVE_CINEMA',
+                'sora-vintage-realism.yaml': 'VINTAGE_REALISM',
+                'sora-world-environment.yaml': 'WORLD_ENVIRONMENT',
             };
+
+            for (const filename of templateFiles) {
+                const templateName = soraMapping[filename];
+                if (!templateName) continue;
+
+                try {
+                    const content = yaml.load(fs.readFileSync(path.join(TEMPLATES_DIR, filename), "utf-8")) as { template?: string };
+                    if (content.template) {
+                        templates[templateName] = content.template;
+                    }
+                } catch (e) {
+                    console.warn(`Failed to load Sora template ${filename}:`, e);
+                }
+            }
         }
+
+        _soraTemplatesConfig = { templates };
     }
     return _soraTemplatesConfig;
 }
@@ -541,44 +564,56 @@ export function getSoraTemplatesConfig(): SoraTemplatesConfig {
  */
 export function getStandardTemplatesConfig(): StandardTemplatesConfig {
     if (!_standardTemplatesConfig) {
-        try {
-            _standardTemplatesConfig = loadYaml<StandardTemplatesConfig>("standard-templates.yaml");
-        } catch (e) {
-            // Fallback to empty templates if file is missing
-            console.warn("Failed to load standard-templates.yaml, using empty templates", e);
-            _standardTemplatesConfig = {
-                templates: {}
+        const templates: Record<string, string> = {};
+
+        // Load templates from individual files in config/templates/
+        const TEMPLATES_DIR = path.join(CONFIG_DIR, "templates");
+        if (fs.existsSync(TEMPLATES_DIR)) {
+            const templateFiles = fs.readdirSync(TEMPLATES_DIR)
+                .filter(file => file.endsWith('.yaml') || file.endsWith('.yml'));
+
+            const standardMapping: Record<string, string> = {
+                'standard-default.yaml': 'default',
             };
+
+            for (const filename of templateFiles) {
+                const templateName = standardMapping[filename];
+                if (!templateName) continue;
+
+                try {
+                    const content = yaml.load(fs.readFileSync(path.join(TEMPLATES_DIR, filename), "utf-8")) as { template?: string };
+                    if (content.template) {
+                        templates[templateName] = content.template;
+                    }
+                } catch (e) {
+                    console.warn(`Failed to load Standard template ${filename}:`, e);
+                }
+            }
         }
+
+        _standardTemplatesConfig = { templates };
     }
     return _standardTemplatesConfig;
 }
 
 /**
  * Get story parse templates configuration
- * Loads templates from both story-parse-templates.yaml and individual template files in config/templates/
- * Throws error if required templates are missing (no fallback)
+ * Loads templates from individual template files in config/templates/
+ * Throws error if required templates are missing
  */
 export function getStoryParseTemplatesConfig(): StoryParseTemplatesConfig {
     if (!_storyParseTemplatesConfig) {
         const templates: Record<string, string> = {};
-        
-        // Load templates from the original story-parse-templates.yaml file
-        try {
-            const legacyConfig = loadYaml<StoryParseTemplatesConfig>("story-parse-templates.yaml");
-            Object.assign(templates, legacyConfig.templates);
-        } catch (e) {
-            // If file doesn't exist, that's okay - we'll load from individual files
-        }
-        
+
         // Load templates from individual files in config/templates/
         const TEMPLATES_DIR = path.join(CONFIG_DIR, "templates");
         if (fs.existsSync(TEMPLATES_DIR)) {
             const templateFiles = fs.readdirSync(TEMPLATES_DIR)
                 .filter(file => file.endsWith('.yaml') || file.endsWith('.yml'));
-            
+
             // Map filename to template name (kebab-case to camelCase)
             const filenameToTemplateName: Record<string, string> = {
+                // Existing mappings
                 'generate-story.yaml': 'generateStory',
                 'improve-story.yaml': 'improveStory',
                 'comic-mode-detector.yaml': 'comicModeDetector',
@@ -595,43 +630,49 @@ export function getStoryParseTemplatesConfig(): StoryParseTemplatesConfig {
                 'visual-audio-analysis.yaml': 'visualAudioAnalysis',
                 'episode-shot-timeline-planner.yaml': 'episodeShotTimelinePlanner',
                 'content-sanitizer.yaml': 'contentSanitizer',
+
+                // New mappings for extracted templates
+                'analyze-characters.yaml': 'analyzeCharacters',
+                'analyze-items.yaml': 'analyzeItems',
+                'split-scenes.yaml': 'splitScenes',
+                'generate-panels-for-scene.yaml': 'generatePanelsForScene',
+                'generate-script.yaml': 'generateScript',
+                'expand-panel-action.yaml': 'expandPanelAction',
             };
-            
+
             for (const filename of templateFiles) {
                 const templateName = filenameToTemplateName[filename];
                 if (!templateName) {
                     // Skip files that don't have a mapping (they might be other config files)
                     continue;
                 }
-                
+
                 try {
                     const filepath = path.join(TEMPLATES_DIR, filename);
                     const content = yaml.load(fs.readFileSync(filepath, "utf-8")) as { template?: string };
                     if (content.template) {
                         templates[templateName] = content.template;
-                    } else {
-                        throw new Error(`Template file ${filename} does not contain a 'template' field`);
                     }
                 } catch (e) {
                     throw new Error(`Failed to load template from ${filename}: ${e instanceof Error ? e.message : String(e)}`);
                 }
             }
         }
-        
+
         _storyParseTemplatesConfig = { templates };
-        
+
         // Validate that all required templates exist
         const requiredTemplates = [
-            // Original templates from story-parse-templates.yaml
             'analyzeCharacters', 'analyzeItems', 'splitScenes', 'generatePanelsForScene', 'generateScript', 'expandPanelAction',
-            // New templates from individual files
             'generateStory', 'improveStory', 'comicModeDetector', 'analyzeCharacter', 'actionPlanner', 'panelEnricher',
             'variationGenerator', 'episodeSplitter', 'audioDirectorPlan', 'voiceRecommend', 'narratorRecommend',
             'dialogueAnalysis', 'visualVideoAnalysis', 'visualAudioAnalysis', 'episodeShotTimelinePlanner', 'contentSanitizer'
         ];
+
         const missingTemplates = requiredTemplates.filter(t => !templates[t]);
-        
+
         if (missingTemplates.length > 0) {
+            // Relax validation slightly if we are in transition, but for now strict.
             throw new Error(`Missing required templates: ${missingTemplates.join(', ')}`);
         }
     }

@@ -1,0 +1,17 @@
+template: |
+  STYLE: WORLD_ENVIRONMENT
+  Location: ${settingContext|${action}}
+  ${characterContext|Subject: ${characterContext}}
+  ${styleConfig.globalTone|Tone: ${styleConfig.globalTone}}
+  Camera: ${cameraMotion|Drone FPV, wide orbit, slow flyover}, ${focalLength|Wide angle 16mm}, ${depthOfField|deep focus}
+  ${styleConfig.cameraContext|Camera Language: ${styleConfig.cameraContext}}
+  Lighting: ${enrichment.lighting|${styleConfig.lightingContext|Natural light}}${enrichment.atmosphere|, ${enrichment.atmosphere}}
+  Color Grade: ${enrichment.visualDetails|${styleConfig.colorContext|Naturalistic, cinematic, 8k}}${enrichment.mood|, ${enrichment.mood}}
+  Texture/Film: ${enrichment.texture|${styleConfig.textureContext|Natural textures, realistic materials}}
+  Time & Weather: ${timeOfDay|Golden hour}
+  ${aspectRatio|Aspect Ratio: ${aspectRatio}}
+  ${enrichmentContext|Details: ${enrichmentContext}}
+  ${emotion|Mood: ${emotion}}
+  ${rhythmTag|Pacing: ${rhythmTag}}
+  Action: ${action}
+  ${negativePrompt|Quality & Constraints: ${negativePrompt}}

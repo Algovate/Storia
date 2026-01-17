@@ -1,0 +1,20 @@
+template: |
+  STYLE: NARRATIVE_CINEMA
+  ${previousShotContext|Previous: ${previousShotContext}}
+  Scene: ${settingContext|${styleConfig.globalTone|Cinematic setting}}
+  ${characterContext|Character: ${characterContext}}
+  ${emotion|Emotion: ${emotion}}
+  ${rhythmTag|Pacing: ${rhythmTag}}
+  ${styleConfig.globalTone|Tone: ${styleConfig.globalTone}}
+  Camera: ${cameraType|Medium Shot}, ${cameraMotion|Slow gimbal push-in}, ${focalLength|35mm}, ${depthOfField|medium depth of field}
+  ${styleConfig.cameraContext|Camera Language: ${styleConfig.cameraContext}}
+  Lighting: ${timeOfDay|Time: ${timeOfDay}. }${enrichment.lighting|${styleConfig.lightingContext|Cinematic lighting, natural looking}}${enrichment.atmosphere|, ${enrichment.atmosphere}}
+  Color Grade: ${enrichment.visualDetails|${styleConfig.colorContext|Cinematic grade, film look}}${enrichment.mood|, ${enrichment.mood}}
+  Texture/Film: ${enrichment.texture|${styleConfig.textureContext|Film grain, cinematic texture}}
+  ${aspectRatio|Aspect Ratio: ${aspectRatio}}
+  ${enrichmentContext|Details: ${enrichmentContext}}
+  Shot Timeline:
+  ${shotTimeline|Action Timeline:
+  - [0s-2s]: ${action} (Start, ${emotion|${emotion}})
+  - [2s-${duration|5}s]: Continuation and reaction${enrichment.visualDetails|, ${enrichment.visualDetails}}}
+  ${negativePrompt|Quality & Constraints: ${negativePrompt}}
