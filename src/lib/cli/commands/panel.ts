@@ -7,6 +7,15 @@ import { generateTimelineAction } from '@/lib/cli/actions/generateTimeline';
 import { generateGridAction } from '@/lib/cli/actions/generateGrid';
 import { generateVideoAction } from '@/lib/cli/actions/generateVideo';
 import type { ShotTimelinePlan } from '@/types/keyframes';
+import {
+    printHeader,
+    printEpisodeInfo,
+    printSection,
+    printLegend,
+    printDetailedHint,
+    outputResult,
+    handleNoData
+} from '../utils/output';
 
 export interface PanelInfoCommandOptions {
     panelIndices?: number[];
@@ -198,16 +207,13 @@ export async function runPanelCommand(episodeId: string, options: PanelCommandOp
 export async function runPanelInfoCommand(episodeId: string, options: PanelInfoCommandOptions = {}) {
     const { panelIndices, json = false, output, detailed = false } = options;
 
-    console.log("=== SHOW PANEL INFO ===");
-    console.log(`Episode: ${episodeId}\n`);
+    if (!json) {
+        printHeader('SHOW PANELS', episodeId);
+    }
 
     try {
         const episode = await prisma.episode.findUnique({
-            where: { id: episodeId },
-            select: {
-                id: true,
-                name: true,
-            }
+            where: { id: episodeId }
         });
 
         if (!episode) {
@@ -220,9 +226,7 @@ export async function runPanelInfoCommand(episodeId: string, options: PanelInfoC
             where: { episodeId },
             include: {
                 scene: {
-                    include: {
-                        episodeLocation: true,
-                    }
+                    include: { episodeLocation: true }
                 },
                 items: true,
             },
@@ -230,8 +234,9 @@ export async function runPanelInfoCommand(episodeId: string, options: PanelInfoC
         });
 
         if (allPanels.length === 0) {
-            console.error(`ERROR: No panels found for episode ${episodeId}`);
-            process.exit(1);
+            handleNoData('panels', 'Run "storia parse" to extract panels.');
+            await prisma.$disconnect();
+            return;
         }
 
         // Filter panels if indices specified
@@ -244,6 +249,23 @@ export async function runPanelInfoCommand(episodeId: string, options: PanelInfoC
             }
         }
 
+        if (!json) {
+            let totalPhases = 0;
+            allPanels.forEach(p => {
+                if (p.shotTimelinePlanJson) {
+                    try {
+                        const plan = JSON.parse(p.shotTimelinePlanJson);
+                        if (Array.isArray(plan)) totalPhases += plan.length;
+                        else if (plan.phases && Array.isArray(plan.phases)) totalPhases += plan.phases.length;
+                    } catch { }
+                }
+            });
+
+            const buffer = (episode as any).editingBuffer || 1.0;
+            const extra = `Target: ${episode.targetDuration}s | Buffer: ${buffer}x | Total Phases: ${totalPhases}`;
+            printEpisodeInfo(episode.name, allPanels.length, 'panels', extra);
+        }
+
         // Prepare output data
         const outputData = {
             episodeId,
@@ -252,18 +274,8 @@ export async function runPanelInfoCommand(episodeId: string, options: PanelInfoC
             panels: panelsToShow.map(panel => {
                 let keyframes: unknown = null;
                 let soundDesignSpec: unknown = null;
-
-                if (panel.keyframes) {
-                    try {
-                        keyframes = JSON.parse(panel.keyframes);
-                    } catch { /* ignore */ }
-                }
-
-                if (panel.soundDesignSpec) {
-                    try {
-                        soundDesignSpec = JSON.parse(panel.soundDesignSpec);
-                    } catch { /* ignore */ }
-                }
+                try { keyframes = panel.keyframes ? JSON.parse(panel.keyframes) : null; } catch { }
+                try { soundDesignSpec = panel.soundDesignSpec ? JSON.parse(panel.soundDesignSpec) : null; } catch { }
 
                 return {
                     id: panel.id,
@@ -272,237 +284,132 @@ export async function runPanelInfoCommand(episodeId: string, options: PanelInfoC
                     action: panel.action,
                     dialogue: panel.dialogue,
                     emotion: panel.emotion,
-                    rhythmTag: panel.rhythmTag,
-                    cameraType: panel.cameraType,
-                    cameraAngle: panel.cameraAngle,
-                    cameraMotion: panel.cameraMotion,
-                    transitionType: panel.transitionType,
                     imageUrl: panel.imageUrl,
-                    imagePrompt: panel.imagePrompt,
                     videoUrl: panel.videoUrl,
                     videoDuration: panel.videoDuration,
                     targetVideoDuration: panel.targetVideoDuration,
-                    shotTimeline: panel.shotTimeline,
-                    shotReason: panel.shotReason,
-                    audioUrl: panel.audioUrl,
-                    narration: panel.narration,
-                    timeOfDay: panel.timeOfDay,
-                    focalLength: panel.focalLength,
-                    depthOfField: panel.depthOfField,
-                    keyframes,
-                    soundDesignSpec,
                     scene: panel.scene ? {
-                        id: panel.scene.id,
                         name: panel.scene.name,
-                        description: panel.scene.description,
-                        location: panel.scene.episodeLocation ? {
-                            name: panel.scene.episodeLocation.name,
-                            setting: panel.scene.episodeLocation.setting,
-                        } : null,
+                        location: panel.scene.episodeLocation?.name
                     } : null,
-                    items: panel.items.map(item => ({
-                        id: item.id,
-                        name: item.name,
-                        description: item.description,
-                    })),
+                    // ... include other fields as needed for JSON ...
+                    shotTimelinePlanJson: panel.shotTimelinePlanJson,
                     charactersOnScreen: panel.charactersOnScreen,
-                    evidenceRefs: panel.evidenceRefs,
-                    evidenceNote: panel.evidenceNote,
+                    items: panel.items
                 };
             }),
         };
 
-        // Output in JSON format
-        if (json) {
-            const jsonOutput = JSON.stringify(outputData, null, 2);
-            if (output) {
-                const outputDir = path.dirname(output);
-                if (!fs.existsSync(outputDir)) {
-                    fs.mkdirSync(outputDir, { recursive: true });
-                }
-                fs.writeFileSync(output, jsonOutput, 'utf-8');
-                console.log(`Panel data saved to: ${output}`);
-            } else {
-                console.log(jsonOutput);
-            }
-        } else {
-            // Human-readable format
-            console.log(`Episode: ${episode.name}`);
-            console.log(`Episode ID: ${episodeId}`);
-            console.log(`Total panels: ${allPanels.length}`);
-            console.log(`Showing: ${panelsToShow.length} panel(s)`);
-            console.log();
+        outputResult(outputData, {
+            json,
+            output,
+            formatter: () => {
+                printSection('PANELS');
 
-            // Show summary list if multiple panels or no indices specified
-            if (!panelIndices || panelIndices.length > 1 || panelsToShow.length > 1) {
-                console.log(`=== PANEL SUMMARY ===`);
-                console.log(`Idx  Dur   Ph  Ch  It  Status     Action`);
-                console.log(`----------------------------------------------------------------`);
-                panelsToShow.forEach(panel => {
-                    const duration = panel.targetVideoDuration ? `${panel.targetVideoDuration}s` : '-';
+                const showSummary = !detailed && (panelIndices?.length !== 1 && panelsToShow.length > 1);
 
-                    let phaseCount = '-';
-                    if (panel.shotTimelinePlanJson) {
+                if (showSummary) {
+                    // Header
+                    console.log(`\x1b[2mIdx   Dur    Ph   Ch   Action\x1b[0m`);
+                    console.log(`\x1b[2m------------------------------------------------------------\x1b[0m`);
+
+                    panelsToShow.forEach(panel => {
+                        const duration = panel.targetVideoDuration ? `${panel.targetVideoDuration}s` : '-';
+
+                        let phaseCount = '-';
                         try {
-                            const plan = JSON.parse(panel.shotTimelinePlanJson);
-                            // Handle both array format and {phases: [...]} object format
-                            if (Array.isArray(plan)) {
-                                phaseCount = plan.length.toString();
-                            } else if (plan.phases && Array.isArray(plan.phases)) {
-                                phaseCount = plan.phases.length.toString();
-                            } else if (typeof plan.phaseCount === 'number') {
-                                phaseCount = plan.phaseCount.toString();
+                            if (panel.shotTimelinePlanJson) {
+                                const plan = JSON.parse(panel.shotTimelinePlanJson);
+                                if (Array.isArray(plan)) phaseCount = plan.length.toString();
+                                else if (plan.phases) phaseCount = plan.phases.length.toString();
                             }
                         } catch { }
-                    }
 
-                    let charCount = '0';
-                    if (panel.charactersOnScreen) {
+                        let charCount = '0';
                         try {
-                            const chars = JSON.parse(panel.charactersOnScreen);
-                            if (Array.isArray(chars)) charCount = chars.length.toString();
+                            if (panel.charactersOnScreen) {
+                                const chars = JSON.parse(panel.charactersOnScreen);
+                                if (Array.isArray(chars)) charCount = chars.length.toString();
+                            }
                         } catch { }
-                    }
 
-                    const itemCount = panel.items.length.toString();
+                        const actionPreview = panel.action.length > 50
+                            ? `${panel.action.substring(0, 50)}...`
+                            : panel.action;
 
-                    const actionPreview = panel.action.length > 40
-                        ? `${panel.action.substring(0, 40)}...`
-                        : panel.action;
+                        // Color status: PENDING (dim), COMPLETED (green), ERROR (red)
+                        let statusColor = '\x1b[2m'; // Dim
+                        const status = panel.status as string;
+                        if (status === 'COMPLETED') statusColor = '\x1b[32m'; // Green
+                        else if (status === 'ERROR') statusColor = '\x1b[31m'; // Red
 
-                    // Format: Idx Dur Ph Ch It Status Action
-                    const idxStr = panel.order.toString().padEnd(4);
-                    const durStr = duration.padEnd(5);
-                    const phStr = phaseCount.padEnd(3);
-                    const chStr = charCount.padEnd(3);
-                    const itStr = itemCount.padEnd(3);
-                    const statusStr = `[${panel.status}]`.padEnd(10);
+                        const idxStr = `#${panel.order}`.padEnd(5);
+                        const durStr = duration.padEnd(6);
+                        const phStr = phaseCount.padEnd(4);
+                        const chStr = charCount.padEnd(4);
 
-                    console.log(`${idxStr} ${durStr} ${phStr} ${chStr} ${itStr} ${statusStr} ${actionPreview}`);
-                });
-                console.log();
+                        // Action text
+                        console.log(`\x1b[1m${idxStr}\x1b[0m ${durStr} ${phStr} ${chStr} ${statusColor}${actionPreview}\x1b[0m`);
+                    });
 
-                if (!detailed && panelsToShow.length > 1) {
-                    console.log("Use specific index (e.g., 0) or --detailed flag to show full details.");
+                    if (!detailed) printDetailedHint();
+
                 } else {
-                    console.log();
-                }
-            }
+                    // Detailed View (for single panel or --detailed)
+                    panelsToShow.forEach((panel, i) => {
+                        if (i > 0) console.log(`\n\x1b[2m${'-'.repeat(40)}\x1b[0m\n`);
 
-            // Show detailed info for each panel
-            if (detailed || panelIndices || panelsToShow.length === 1) {
-                panelsToShow.forEach((panel, idx) => {
-                    if (idx > 0) {
-                        console.log('\n' + '='.repeat(60) + '\n');
-                    }
+                        console.log(`\x1b[1mPANEL #${panel.order}\x1b[0m  \x1b[2m(ID: ${panel.id})\x1b[0m`);
+                        console.log(`Status: ${panel.status} | Duration: ${panel.targetVideoDuration || '?'}s`);
 
-                    console.log(`=== PANEL #${panel.order} ===`);
-                    console.log(`ID: ${panel.id}`);
-                    console.log(`Status: ${panel.status}`);
-                    console.log();
-
-                    // Basic info
-                    console.log(`--- Basic Info ---`);
-                    console.log(`Estimated Duration: ${panel.targetVideoDuration ? panel.targetVideoDuration + 's' : 'Not set'}`);
-                    console.log(`Action: ${panel.action}`);
-                    if (panel.dialogue) console.log(`Dialogue: ${panel.dialogue}`);
-                    if (panel.emotion) console.log(`Emotion: ${panel.emotion}`);
-                    if (panel.rhythmTag) console.log(`Rhythm: ${panel.rhythmTag}`);
-                    if (panel.shotReason) console.log(`Shot Reason: ${panel.shotReason}`);
-                    console.log();
-
-                    // Scene
-                    if (panel.scene) {
-                        console.log(`--- Scene ---`);
-                        console.log(`Scene: ${panel.scene.name}`);
-                        if (panel.scene.description) console.log(`Description: ${panel.scene.description}`);
-                        if (panel.scene.episodeLocation) {
-                            console.log(`Location: ${panel.scene.episodeLocation.name}`);
-                            if (panel.scene.episodeLocation.setting) console.log(`Setting: ${panel.scene.episodeLocation.setting}`);
+                        if (panel.scene) {
+                            const loc = panel.scene.episodeLocation?.name || 'Unknown Location';
+                            console.log(`Scene: #${panel.scene.order + 1} ${panel.scene.name || ''} @ ${loc}`);
                         }
-                        console.log();
-                    }
 
-                    // Characters & Items
-                    console.log(`--- Content ---`);
-                    if (panel.charactersOnScreen) {
-                        try {
-                            const chars = JSON.parse(panel.charactersOnScreen);
-                            console.log(`Characters (${chars.length}): ${chars.join(', ')}`);
-                        } catch {
-                            console.log(`Characters: ${panel.charactersOnScreen}`);
+                        console.log(`\n\x1b[36mAction:\x1b[0m ${panel.action}`);
+                        if (panel.dialogue) console.log(`\x1b[36mDialogue:\x1b[0m ${panel.dialogue}`);
+                        if (panel.emotion) console.log(`\x1b[36mEmotion:\x1b[0m ${panel.emotion}`);
+
+                        // Characters
+                        if (panel.charactersOnScreen) {
+                            try {
+                                const chars = JSON.parse(panel.charactersOnScreen);
+                                if (chars.length) console.log(`\x1b[36mCharacters:\x1b[0m ${chars.join(', ')}`);
+                            } catch { }
                         }
-                    } else {
-                        console.log(`Characters: None`);
-                    }
 
-                    if (panel.items && panel.items.length > 0) {
-                        console.log(`Items (${panel.items.length}): ${panel.items.map(i => i.name).join(', ')}`);
-                    } else {
-                        console.log(`Items: None`);
-                    }
-                    console.log();
+                        // Media Status
+                        const media = [];
+                        if (panel.imageUrl) media.push('Image');
+                        if (panel.videoUrl) media.push('Video');
+                        if (panel.audioUrl) media.push('Audio');
+                        if (media.length) console.log(`\n\x1b[36mMedia:\x1b[0m ${media.join(', ')}`);
 
-                    // Visual/Camera
-                    if (panel.cameraType || panel.cameraAngle || panel.imageUrl) {
-                        console.log(`--- Visual ---`);
-                        if (panel.cameraType) console.log(`Camera Type: ${panel.cameraType}`);
-                        if (panel.cameraAngle) console.log(`Camera Angle: ${panel.cameraAngle}`);
-                        if (panel.cameraMotion) console.log(`Camera Motion: ${panel.cameraMotion}`);
-                        if (panel.imageUrl) console.log(`Image URL: ${panel.imageUrl}`);
-                        console.log();
-                    }
-
-                    // Video & Timeline
-                    console.log(`--- Shot Timeline ---`);
-                    if (panel.shotTimelinePlanJson) {
-                        try {
-                            const parsed = JSON.parse(panel.shotTimelinePlanJson);
-                            // Handle both array and {phases: [...]} object format
-                            const timeline = Array.isArray(parsed) ? parsed : parsed.phases;
-
-                            if (Array.isArray(timeline)) {
-                                console.log(`Total Phases: ${timeline.length}`);
-                                timeline.forEach((phase: unknown, i: number) => {
-                                    const p = phase as { duration?: number; endTime?: number; startTime?: number; cameraMovement?: string; cameraInfo?: string; action?: string };
-                                    const duration = p.duration ?? (p.endTime !== undefined && p.startTime !== undefined ? p.endTime - p.startTime : '?');
-                                    const camera = p.cameraMovement || p.cameraInfo || 'static';
-                                    console.log(`  [Phase ${i + 1}] ${duration}s | ${camera} | ${p.action || ''}`);
-                                });
+                        // Formatted Timeline
+                        if (panel.shotTimelinePlanJson) {
+                            console.log(`\n\x1b[36mShot Timeline:\x1b[0m`);
+                            try {
+                                const parsed = JSON.parse(panel.shotTimelinePlanJson);
+                                const timeline = Array.isArray(parsed) ? parsed : parsed.phases;
+                                if (Array.isArray(timeline)) {
+                                    timeline.forEach((phase: any, idx: number) => {
+                                        const dur = phase.duration || (phase.endTime - phase.startTime) || '?';
+                                        const cam = phase.cameraMovement || phase.cameraInfo || 'static';
+                                        console.log(`  Phase ${idx + 1} (${dur}s): ${cam} | ${phase.action || ''}`);
+                                    });
+                                }
+                            } catch {
+                                console.log('  (Invalid JSON)');
                             }
-                        } catch {
-                            console.log(`(Raw JSON): ${panel.shotTimelinePlanJson}`);
                         }
-                    } else if (panel.shotTimeline) {
-                        console.log(panel.shotTimeline);
-                    } else {
-                        console.log("No timeline data.");
-                    }
-                    console.log();
-
-                    // Audio
-                    if (panel.audioUrl || panel.narration) {
-                        console.log(`--- Audio ---`);
-                        if (panel.audioUrl) console.log(`Audio URL: ${panel.audioUrl}`);
-                        if (panel.narration) console.log(`Narration: ${panel.narration}`);
-                        console.log();
-                    }
-                });
-            }
-
-            // Save to file if output is specified
-            if (output) {
-                const outputDir = path.dirname(output);
-                if (!fs.existsSync(outputDir)) {
-                    fs.mkdirSync(outputDir, { recursive: true });
+                    });
                 }
-                fs.writeFileSync(output, JSON.stringify(outputData, null, 2), 'utf-8');
-                console.log(`\nPanel data saved to: ${output}`);
             }
-        }
+        });
 
     } catch (error) {
-        console.error("ERROR:", error);
+        console.error("ERROR:", error instanceof Error ? error.message : String(error));
         process.exit(1);
     } finally {
         await prisma.$disconnect();

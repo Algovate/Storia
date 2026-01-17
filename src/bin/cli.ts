@@ -155,6 +155,11 @@ Usage:
   show script <episodeId>          Show scriptText and scriptBeats for the episode
   show panels <episodeId>          Show summary of all panels in the episode
   show panel <episodeId> <index>   Show detailed information for specific panel(s)
+  show characters <episodeId>      Show all characters in the episode
+  show scenes <episodeId>          Show all scenes in the episode
+  show locations <episodeId>       Show all locations in the episode
+  show items <episodeId>           Show all items/props in the episode
+  show episode <episodeId>         Show complete episode information
 
 生成类命令（需要 index）:
   panel <episodeId> <index>        Generate content for panel(s) (Step 0-3)
@@ -271,7 +276,7 @@ async function main() {
 			console.error(
 				`ERROR: Missing show subcommand. Usage: storia show <subcommand> <episodeId>`,
 			);
-			console.error(`Subcommands: script, panels, panel\n`);
+			console.error(`Subcommands: script, panels, panel, characters, scenes, locations, items, episode\n`);
 			printUsage();
 			process.exit(1);
 		}
@@ -289,7 +294,7 @@ async function main() {
 		}
 
 		// Import show commands
-		const { showScript, showPanels, showPanel } = await import(
+		const { showScript, showPanels, showPanel, showCharacters, showScenes, showLocations, showItems, showEpisode } = await import(
 			"@/lib/cli/commands/show"
 		);
 
@@ -357,9 +362,43 @@ async function main() {
 
 			await showPanel(episodeId, panelIndices, { json, output, detailed });
 			return;
+		} else if (showSubcommand === "characters") {
+			const json = hasOption(options, "json");
+			const detailed = hasOption(options, "detailed");
+			const output = getOptionValue(optionValues, "output");
+
+			await showCharacters(episodeId, { json, output, detailed });
+			return;
+		} else if (showSubcommand === "scenes") {
+			const json = hasOption(options, "json");
+			const detailed = hasOption(options, "detailed");
+			const output = getOptionValue(optionValues, "output");
+
+			await showScenes(episodeId, { json, output, detailed });
+			return;
+		} else if (showSubcommand === "locations") {
+			const json = hasOption(options, "json");
+			const detailed = hasOption(options, "detailed");
+			const output = getOptionValue(optionValues, "output");
+
+			await showLocations(episodeId, { json, output, detailed });
+			return;
+		} else if (showSubcommand === "items") {
+			const json = hasOption(options, "json");
+			const detailed = hasOption(options, "detailed");
+			const output = getOptionValue(optionValues, "output");
+
+			await showItems(episodeId, { json, output, detailed });
+			return;
+		} else if (showSubcommand === "episode") {
+			const json = hasOption(options, "json");
+			const output = getOptionValue(optionValues, "output");
+
+			await showEpisode(episodeId, { json, output });
+			return;
 		} else {
 			console.error(`ERROR: Unknown show subcommand "${showSubcommand}"\n`);
-			console.error(`Available subcommands: script, panels, panel\n`);
+			console.error(`Available subcommands: script, panels, panel, characters, scenes, locations, items, episode\n`);
 			printUsage();
 			process.exit(1);
 		}
