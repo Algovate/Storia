@@ -77,6 +77,8 @@ export interface AnalyzedPanel {
         /** Negative prompt additions */
         negative?: string;
     };
+    /** Estimated duration in seconds (AI suggested) */
+    estimatedDuration?: number;
 }
 
 /**

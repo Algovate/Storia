@@ -26,7 +26,7 @@ export type RhythmTag = typeof RHYTHM_TAGS[number]["value"];
  */
 export function getRecommendedDuration(rhythmTag: RhythmTag | string | null | undefined): number {
     const config = RHYTHM_TAGS.find(r => r.value === rhythmTag);
-    return config?.defaultDuration ?? 5; // Default to normal pace
+    return config?.defaultDuration ?? 10; // Default to normal pace
 }
 
 /**

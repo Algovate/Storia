@@ -40,6 +40,7 @@ export interface ParsedPanel {
     charactersOnScreen?: string[];
     characterConstraints?: Record<string, unknown>;
     promptConstraints?: Record<string, unknown>;
+    estimatedDuration?: number;
 }
 
 export interface ParsedScene {

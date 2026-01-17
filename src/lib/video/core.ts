@@ -57,7 +57,7 @@ function getValidAudioPath(url: string): string | null {
  * This is the "Raw AI Video" (Silent).
  */
 export async function generateVisualVideo(options: VideoGenerationOptions): Promise<string> {
-    const { imageUrl, duration = 5, outputFilename, outputDir } = options;
+    const { imageUrl, duration = 10, outputFilename, outputDir } = options;
 
     const absoluteImagePath = resolvePath(imageUrl);
     const absoluteItemsDir = path.join(process.cwd(), outputDir);
