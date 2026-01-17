@@ -13,12 +13,6 @@ import { sanitizeTextForTTS } from "../../tts/utils";
 import { getProvidersConfig } from "@/lib/config/server";
 
 /**
- * Volcengine TTS API endpoint from config
- */
-const volcengineTTSConfig = getProvidersConfig().volcengine.tts;
-const VOLCENGINE_API_URL = volcengineTTSConfig.api_url;
-
-/**
  * Volcengine TTS API response
  */
 interface VolcengineResponse {
@@ -46,10 +40,37 @@ export class VolcengineAdapter implements TTSAdapter {
     constructor() {
         this.appId = process.env.VOLCENGINE_TTS_APPID || "";
         this.token = process.env.VOLCENGINE_TTS_TOKEN || "";
-        this.cluster = process.env.VOLCENGINE_TTS_CLUSTER || volcengineTTSConfig.default_cluster;
+        
+        // Lazy-load default cluster from config if env var not set
+        const defaultCluster = process.env.VOLCENGINE_TTS_CLUSTER;
+        if (defaultCluster) {
+            this.cluster = defaultCluster;
+        } else {
+            // Lazy access to config only when needed (in constructor, but only if env var missing)
+            try {
+                const config = getProvidersConfig().volcengine.tts;
+                this.cluster = config.default_cluster;
+            } catch (_error) {
+                // Fallback if config not available
+                console.warn("[Volcengine TTS] Could not load config, using default cluster");
+                this.cluster = "default";
+            }
+        }
 
         if (!this.appId || !this.token) {
             console.warn("[Volcengine TTS] Missing credentials. Set VOLCENGINE_TTS_APPID and VOLCENGINE_TTS_TOKEN environment variables.");
+        }
+    }
+
+    /**
+     * Get Volcengine TTS API URL from config (lazy-loaded)
+     */
+    private getApiUrl(): string {
+        try {
+            const config = getProvidersConfig().volcengine.tts;
+            return config.api_url;
+        } catch (_error) {
+            throw new Error("[Volcengine TTS] Failed to load API URL from config. This adapter requires server-side configuration.");
         }
     }
 
@@ -93,7 +114,8 @@ export class VolcengineAdapter implements TTSAdapter {
         console.log(`[Volcengine TTS] Generating speech: voiceType=${voiceType}, textLength=${textToSpeak.length}`);
 
         try {
-            const response = await fetch(VOLCENGINE_API_URL, {
+            const apiUrl = this.getApiUrl();
+            const response = await fetch(apiUrl, {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json",
