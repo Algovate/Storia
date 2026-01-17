@@ -47,8 +47,31 @@ function findProjectRoot(startDir) {
         currentDir = path.dirname(currentDir);
     }
     
-    // Fallback: if we can't find it, assume we're in the project root already
-    return path.resolve(startDir, '..');
+    // Fallback: if we're in node_modules/.bin and normal search failed,
+    // try to find the package directory (node_modules/storia) as a last resort
+    if (dirName === '.bin' && parentDirName === 'node_modules') {
+        const nodeModulesDir = parentDir;
+        const packageDir = path.join(nodeModulesDir, 'storia');
+        // Even if package.json check failed earlier, try using the package directory
+        // as it's the most likely location when installed as a package
+        if (fs.existsSync(packageDir)) {
+            return packageDir;
+        }
+        // If package directory doesn't exist, walk up from node_modules parent
+        // to find the consuming project's root
+        let fallbackDir = path.dirname(nodeModulesDir);
+        while (fallbackDir !== root) {
+            const packageJsonPath = path.join(fallbackDir, 'package.json');
+            if (fs.existsSync(packageJsonPath)) {
+                // Accept any package.json as project root in fallback
+                return fallbackDir;
+            }
+            fallbackDir = path.dirname(fallbackDir);
+        }
+    }
+    
+    // Last resort: return parent of start directory
+    return path.dirname(path.resolve(startDir));
 }
 
 const projectRoot = findProjectRoot(__dirname);

@@ -143,6 +143,9 @@ export class VolcengineProvider implements AIProvider {
     }
 
     async generateImage(input: ImageGenerationInput): Promise<ImageGenerationOutput> {
+        // Import debug logger once at function start
+        const { debug } = await import('@/lib/cli/utils/logger').catch(() => ({ debug: () => {} }));
+        
         const apiKey = process.env.VOLCENGINE_ARK_API_KEY;
         if (!apiKey) {
             throw new Error("VOLCENGINE_ARK_API_KEY is not set");
@@ -274,7 +277,6 @@ export class VolcengineProvider implements AIProvider {
 
         const result = await response.json() as DoubaoImageResponse;
         // Debug logging
-        const { debug } = await import('@/lib/cli/utils/logger').catch(() => ({ debug: () => {} }));
         debug(`[VolcengineProvider] Received response from Doubao API. Keys: ${Object.keys(result).join(', ')}`);
         if (result.data) {
             debug(`[VolcengineProvider] Response data count: ${result.data.length}`);
@@ -319,6 +321,9 @@ export class VolcengineProvider implements AIProvider {
     }
 
     async editImage(input: ImageEditInput): Promise<ImageGenerationOutput> {
+        // Import debug logger once at function start
+        const { debug } = await import('@/lib/cli/utils/logger').catch(() => ({ debug: () => {} }));
+        
         const apiKey = process.env.VOLCENGINE_ARK_API_KEY;
         if (!apiKey) {
             throw new Error("VOLCENGINE_ARK_API_KEY is not set");
@@ -346,7 +351,6 @@ export class VolcengineProvider implements AIProvider {
             response_format: "b64_json"
         };
 
-        const { debug } = await import('@/lib/cli/utils/logger').catch(() => ({ debug: () => {} }));
         debug(`[VolcengineProvider] Calling SeedEdit API with prompt: "${prompt}"`);
 
         const response = await fetch(`${DOUBAO_API_BASE}/api/v3/images/generations`, {
@@ -365,7 +369,6 @@ export class VolcengineProvider implements AIProvider {
         }
 
         const result = await response.json() as DoubaoImageResponse;
-        const { debug } = await import('@/lib/cli/utils/logger').catch(() => ({ debug: () => {} }));
         debug(`[VolcengineProvider] Received response from SeedEdit API. Keys: ${Object.keys(result).join(', ')}`);
 
         if (result.error) {

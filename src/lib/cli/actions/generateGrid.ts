@@ -1,43 +1,85 @@
 import prisma from '@/lib/infra/db';
 import { generateTimelineGridDirectly } from '@/lib/image/keyframeGrid';
-import { loadPublicImageAsBase64, saveImageToFile } from '@/lib/image/operations';
+import { saveImageToFile } from '@/lib/image/operations';
 import { getStyleContext } from '@/lib/style/composer';
+import { collectPanelReferenceImages } from '@/lib/video/referenceCollector';
+import type { PanelWithRelations, EpisodeWithRelations } from '@/lib/video/referenceCollector';
+import type { ShotTimelinePlan } from '@/types/keyframes';
+
+interface StepOutput {
+    step: number;
+    name: string;
+    startTime: string;
+    success?: boolean;
+    elapsedTimeMs?: number;
+    output?: unknown;
+    error?: string;
+}
 
 export async function generateGridAction(
-    panel: any,
-    episode: any,
-    plan: any,
+    panel: PanelWithRelations,
+    episode: EpisodeWithRelations,
+    plan: ShotTimelinePlan,
     dryRun: boolean,
     model?: string
-) {
+): Promise<StepOutput> {
     console.log("=== STEP 2: Generating Grid Image ===");
     const startTime = Date.now();
-    const stepOutput: any = { step: 2, name: "grid_image", startTime: new Date().toISOString() };
+    const stepOutput: StepOutput = { step: 2, name: "grid_image", startTime: new Date().toISOString() };
 
     try {
-        const refImages = [];
-        for (const char of episode.characters) {
-            if (char.referenceImages?.length) {
-                const ref = char.referenceImages.find((i: any) => i.isConfirmed && i.imageType === 'portrait') || char.referenceImages[0];
-                if (ref?.imageUrl) {
-                    const data = await loadPublicImageAsBase64(ref.imageUrl);
-                    if (data) refImages.push({ data, mimeType: 'image/png', label: `character:${char.name}` });
-                }
-            }
+        // Collect all reference images using the proper collector function
+        // This includes: characters on screen, scene/location, items
+        const referenceImageUrls = collectPanelReferenceImages(panel, episode);
+        
+        // Log what was collected for debugging
+        const totalUrls = referenceImageUrls.length;
+        const nonPanelUrls = referenceImageUrls.filter(url => url !== panel.imageUrl).length;
+        if (totalUrls > 0) {
+            console.log(`[generateGridAction] Collected ${totalUrls} reference image URL(s) (${nonPanelUrls} excluding panel image)`);
         }
 
+        // Convert URLs to reference image format (excluding panel.imageUrl which is passed separately as startFrame)
+        // Note: Pass URLs directly - the provider will handle conversion (supports both local /public paths and remote HTTP/HTTPS URLs)
+        const referenceImages = referenceImageUrls
+            .filter((url) => url && url !== panel.imageUrl) // Remove panel.imageUrl to avoid duplication
+            .filter((url, index, self) => self.indexOf(url) === index) // Remove other duplicates
+            .map((url, index) => {
+                // Determine label based on URL source
+                let label = 'other';
+                if (episode.characters.some(c => 
+                    c.referenceImages?.some(img => img.imageUrl === url) ||
+                    c.seriesCharacter?.imageUrl === url
+                )) {
+                    const char = episode.characters.find(c => 
+                        c.referenceImages?.some(img => img.imageUrl === url) ||
+                        c.seriesCharacter?.imageUrl === url
+                    );
+                    label = `character:${char?.name || 'unknown'}`;
+                } else if (panel.scene?.episodeLocation?.imageUrl === url) {
+                    label = `scene:${panel.scene.episodeLocation.name || 'location'}`;
+                } else if (panel.scene?.items?.some(item => item.imageUrl === url) ||
+                          panel.items?.some(item => item.imageUrl === url)) {
+                    const item = panel.scene?.items?.find(item => item.imageUrl === url) ||
+                                panel.items?.find(item => item.imageUrl === url);
+                    label = `item:${item?.name || 'unknown'}`;
+                }
+                
+                return {
+                    data: url, // Pass URL directly - provider will convert to base64
+                    mimeType: 'image/png',
+                    label: label || `ref_${index + 1}`
+                };
+            });
+
         const styleContext = getStyleContext({ ...episode, series: episode.series });
-        let startFrame: string | undefined;
-        if (panel.imageUrl) {
-            startFrame = await loadPublicImageAsBase64(panel.imageUrl);
-        }
 
         const gridInput = {
             phases: plan.phases,
-            startFrameImageUrl: startFrame,
-            referenceImages: refImages.length ? refImages : undefined,
+            startFrameImageUrl: panel.imageUrl, // Pass URL directly - provider will convert to base64
+            referenceImages: referenceImages.length > 0 ? referenceImages : undefined,
             styleContext,
-            characterDescription: episode.characters.find((c: any) => c.isMain)?.appearance || "",
+            characterDescription: episode.characters.find((c) => c.isMain)?.appearance || "",
             aspectRatio: episode.aspectRatio || "16:9",
             imageGenModel: model,
         };

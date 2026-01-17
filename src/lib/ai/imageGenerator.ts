@@ -1028,7 +1028,7 @@ export async function generatePanelImage(
     let sanitizedConstraints = promptConstraints;
 
     if (!enableLazySanitize && sanitizeEnabled) {
-        const { debug } = await import('@/lib/cli/utils/logger').catch(() => ({ debug: () => {} }));
+        const { debug } = await import('@/lib/cli/utils/logger').catch(() => ({ debug: () => { } }));
         debug("[generatePanelImage] Pre-sanitizing inputs (enableLazySanitize = false)");
         const [sAction, sCharDesc, sDialogue, sNarration, sGlobalNegative, sConstraints] = await Promise.all([
             sanitizeGenerationText(action, episodeConfig, seriesConfig),
@@ -1061,7 +1061,7 @@ export async function generatePanelImage(
             sanitizedConstraints || null
         );
         // Debug logging
-        const { debug } = await import('@/lib/cli/utils/logger').catch(() => ({ debug: () => {} }));
+        const { debug } = await import('@/lib/cli/utils/logger').catch(() => ({ debug: () => { } }));
         debug(`[generatePanelImage] Generation successful. Result keys: ${Object.keys(result).join(',')}, Prompt length: ${result.prompt?.length}`);
         await logImageAudit(episodeId, "generate_panel", result.prompt || "unknown", "Image generated", { model: targetModel, durationMs: Date.now() - startTime, attempt: retryAttempt });
         return result;
@@ -1100,6 +1100,7 @@ export async function generatePanelImage(
                 const retrySanitizedConstraints = promptConstraints ? await sanitizePromptConstraints(promptConstraints, episodeConfig, seriesConfig) : null;
 
                 // Also sanitize positive prompts if they exist
+                const { debug } = await import('@/lib/cli/utils/logger').catch(() => ({ debug: () => { } }));
                 debug("[generatePanelImage] Retrying with sanitized content");
                 const startTime = Date.now();
                 const result = await executeGeneration(
