@@ -1,4 +1,4 @@
-import { prisma } from "@/lib/db";
+import { prisma } from "@/lib/infra/db";
 import type { EpisodeLocation } from "@prisma/client";
 
 export class LocationService {

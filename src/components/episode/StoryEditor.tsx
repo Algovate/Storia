@@ -7,7 +7,7 @@ import { StoryEditorToolbar } from "./StoryEditorToolbar";
 import { SmartAssistant } from "./SmartAssistant";
 import { StoryPreview } from "./StoryPreview";
 import { InlineSceneMarker } from "./InlineSceneMarker";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/infra/utils";
 import { STORY_EDITOR_PLACEHOLDER } from "@/constants/storyEditor";
 import { detectSceneBoundaries, getLineOffset } from "@/lib/story/sceneDetection";
 import type { useStoryEditor } from "@/hooks/useStoryEditor";

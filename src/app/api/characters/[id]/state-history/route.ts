@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
-import prisma from "@/lib/db";
-import { handleApiError, successResponse, notFoundResponse } from "@/lib/apiUtils";
+import prisma from "@/lib/infra/db";
+import { handleApiError, successResponse, notFoundResponse } from "@/lib/api/utils";
 
 // GET /api/characters/[id]/state-history - Get character state history across episodes
 export async function GET(

@@ -8,7 +8,7 @@
  */
 
 import "dotenv/config";
-import { AlibabaAdapter } from "../src/lib/ttsAdapters/alibabaAdapter";
+import { AlibabaAdapter } from "../src/lib/adapters/tts/alibabaAdapter";
 import * as fs from "fs";
 import * as path from "path";
 

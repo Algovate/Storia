@@ -5,15 +5,15 @@ import { supportsAudio } from "@/lib/video/modelCapabilities";
 import { useState } from "react";
 import { Button, CompactSelect, SwitchRow, ChipSelector, Separator, LockedBadge, useToast, Input } from "@/components/ui";
 import { Monitor, Smartphone, Square, Volume2, Mic, Sparkles, Loader2, Play } from "lucide-react";
-import { ASPECT_RATIOS, VIDEO_MODELS, TTS_MODELS } from "@/lib/constants";
+import { ASPECT_RATIOS, VIDEO_MODELS, TTS_MODELS } from "@/lib/config/constants";
 import type { Episode } from "@/types/episode";
 import type { ScriptDetailLevel } from "@/types/script";
-import { VOLCENGINE_VOICES } from "@/lib/ttsAdapters/volcengineVoices";
+import { VOLCENGINE_VOICES } from "@/lib/adapters/tts/volcengineVoices";
 import { useScriptDetailLevel } from "@/hooks/useScriptDetailLevel";
 import { useActiveModels } from "@/hooks/useActiveModels";
 import { ProductionStrategySelector } from "@/components/common/ProductionStrategySelector";
 import { SanitizationConfigPanel } from "@/components/common/SanitizationConfigPanel";
-import { DURATION_OPTIONS } from "@/lib/episodeFormConfig";
+import { DURATION_OPTIONS } from "@/lib/episode/formConfig";
 
 import { SettingsFormState } from "@/hooks/useEpisodeSettings";
 

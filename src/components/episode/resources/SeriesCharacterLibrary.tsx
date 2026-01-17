@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import { Card } from "@/components/ui/Card";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/infra/utils";
 import { Button } from "@/components/ui/Button";
 import { Users, Image as ImageIcon, Check, ArrowDownToLine, Search } from "lucide-react";
 import Image from "next/image";

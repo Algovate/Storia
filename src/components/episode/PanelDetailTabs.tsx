@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/infra/utils";
 import { Video, Info, Volume2, Loader2, Image } from "lucide-react";
 import type { Panel, Character, SeriesItem, EpisodeItem } from "@/types/episode";
 import type { PanelKeyframe } from "@/types/keyframes";

@@ -2,7 +2,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import fs from "fs";
 import path from "path";
-import { SunoAdapter } from "@/lib/musicAdapters/sunoAdapter";
+import { SunoAdapter } from "@/lib/adapters/music/sunoAdapter";
 import { EnhancedSoundEffect } from "@/lib/audio/sfxCategories";
 
 const RUNTIME_SFX_DATA_PATH = path.join(process.cwd(), "public/sfx/sfxData.json");

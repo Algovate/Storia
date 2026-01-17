@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { Sparkles } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/infra/utils";
 
 interface BrandingProps {
     variant?: "full" | "compact" | "icon";

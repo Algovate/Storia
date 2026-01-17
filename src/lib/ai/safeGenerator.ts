@@ -1,8 +1,8 @@
 import { unifiedAI as genAI } from "./unifiedClient";
 import { getEffectiveModel } from "@/lib/config/server";
-import { logger } from "@/lib/logger";
+import { logger } from "@/lib/infra/logger";
 import { sanitizeContent } from "./contentSanitizer";
-import { buildContentArray } from "@/lib/geminiConfig";
+import { buildContentArray } from "@/lib/ai/config";
 import { DEFAULT_TEXT_SAFETY_SETTINGS } from "./safetySettings";
 import type { EpisodeSanitizationConfig, SeriesSanitizationConfig } from "@/types/episode";
 

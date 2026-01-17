@@ -2,7 +2,7 @@ import { Card, Badge, Input, CompactSelect } from "@/components/ui";
 import { MapPin, Users, Package, HelpCircle, Edit } from "lucide-react";
 import type { Panel, Character, EpisodeItem, SeriesItem } from "@/types/episode";
 import Image from "next/image";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/infra/utils";
 import { useState, useMemo } from "react";
 
 // =============================================================================

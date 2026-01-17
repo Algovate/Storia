@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Badge, Button } from "@/components/ui";
 import { AlignLeft, BookText, Link2, MapPin, RefreshCw, Sparkles, Users } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/infra/utils";
 
 interface StoryWorkshopHeaderProps {
     episodeId: string;

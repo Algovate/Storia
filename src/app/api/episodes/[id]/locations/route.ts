@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/db";
+import { prisma } from "@/lib/infra/db";
 import { LocationService } from "@/lib/resources/locationService";
 import { successResponse, errorResponse } from "@/lib/api/response";
 

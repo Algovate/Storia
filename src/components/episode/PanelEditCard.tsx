@@ -3,12 +3,12 @@
 
 import { Button, Card, CardHeader, CardContent, Textarea, Input, Badge } from "@/components/ui";
 import { LayoutGrid, Loader2, Camera, MessageCircle, Heart, Save, Edit2, X, Music } from "lucide-react";
-import { CAMERA_TYPES, EMOTIONS } from "@/lib/constants";
-import { PANEL_UI } from "@/lib/ui-constants";
-import { cn } from "@/lib/utils";
+import { CAMERA_TYPES, EMOTIONS } from "@/lib/config/constants";
+import { PANEL_UI } from "@/lib/config/constants";
+import { cn } from "@/lib/infra/utils";
 import Image from "next/image";
 import type { Panel, SoundDesignSpec } from "@/types/episode";
-import { BGM_LIBRARY, SFX_LIBRARY } from "@/lib/musicLibrary";
+import { BGM_LIBRARY, SFX_LIBRARY } from "@/lib/audio/bgm/library";
 import { AudioTimelineEditor } from "@/components/episode/audio/AudioTimelineEditor";
 
 interface PanelEditCardProps {

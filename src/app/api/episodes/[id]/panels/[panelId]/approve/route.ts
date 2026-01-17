@@ -1,12 +1,12 @@
 import { NextRequest } from "next/server";
-import prisma from "@/lib/db";
+import prisma from "@/lib/infra/db";
 import {
     getRouteParams,
     handleApiError,
     successResponse,
     notFoundResponse,
     badRequestResponse,
-} from "@/lib/apiUtils";
+} from "@/lib/api/utils";
 import {
     validatePanelForManualApproval,
     buildManualApprovalMessage,

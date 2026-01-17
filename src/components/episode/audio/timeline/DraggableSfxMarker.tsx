@@ -1,6 +1,6 @@
 "use client";
 
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/infra/utils";
 import { Music } from "lucide-react";
 import type { SoundEffectTrigger } from "@/types/episode";
 import { DraggableBlock } from "./DraggableBlock";

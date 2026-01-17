@@ -1,4 +1,4 @@
-import { ASPECT_RATIOS } from "@/lib/constants";
+import { ASPECT_RATIOS } from "@/lib/config/constants";
 
 export type ProductionStrategy = "cost-saving" | "balanced" | "quality";
 export type TargetResolution = "720p" | "1080p" | "4k";

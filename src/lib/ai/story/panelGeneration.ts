@@ -1,7 +1,7 @@
-import { buildContentArray } from "../../geminiConfig";
+import { buildContentArray } from "../config";
 import { unifiedAI as genAI } from "../unifiedClient";
 import { getEffectiveModel } from "@/lib/config/server";
-import { logger } from "@/lib/logger";
+import { logger } from "@/lib/infra/logger";
 import { parseJsonFromText } from "../jsonUtils";
 import { DEFAULT_TEXT_SAFETY_SETTINGS } from "../safetySettings";
 import { sanitizeContent } from "../contentSanitizer";

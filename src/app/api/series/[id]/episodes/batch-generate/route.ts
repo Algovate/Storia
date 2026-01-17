@@ -1,9 +1,9 @@
 import { NextRequest } from "next/server";
-import prisma from "@/lib/db";
-import { handleApiError, successResponse, errorResponse } from "@/lib/apiUtils";
+import prisma from "@/lib/infra/db";
+import { handleApiError, successResponse, errorResponse } from "@/lib/api/utils";
 import { z } from "zod";
 import { AsyncTaskStatus, AsyncTaskType } from "@prisma/client";
-import { generateBatchId } from "@/lib/taskHandlers/batchUtils";
+import { generateBatchId } from "@/lib/tasks/handlers/batchUtils";
 
 // Production steps that can be executed
 type ProductionStep = "parse" | "panels" | "audio" | "video";

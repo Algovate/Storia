@@ -7,7 +7,7 @@
  * - Config mapping (configMapper.ts)
  */
 
-import { buildContentArray } from "@/lib/geminiConfig";
+import { buildContentArray } from "@/lib/ai/config";
 import { unifiedAI } from "@/lib/ai/unifiedClient";
 import type { PanelAnalysisInput, VideoDirectorConfig } from "./types";
 import { buildVideoDirectorConfig } from "@/lib/ai/configBuilder";
@@ -24,8 +24,8 @@ export { analyzePanel, analyzePanelBatch } from "./panelAnalyzer";
 export { buildAnalysisPrompt, buildDurationContext, buildPanelPromptSection } from "./promptBuilder";
 export { loadPanelDataForAnalysis, createDefaultConfig } from "./configMapper";
 export { parseAIBatchConfigs } from "@/lib/ai/videoConfigBuilder";
-import { LogTimer } from "@/lib/performance-logger";
-import { logger } from "@/lib/logger"; // Import logger
+import { LogTimer } from "@/lib/infra/performance-logger";
+import { logger } from "@/lib/infra/logger"; // Import logger
 import { logDirectorAudit } from "@/lib/audit/directorAudit";
 
 /**

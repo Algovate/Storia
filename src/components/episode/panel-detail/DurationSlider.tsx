@@ -3,7 +3,7 @@
 import { useState, useEffect, useMemo } from "react";
 import { Slider } from "@/components/ui";
 import { Clock, Video as VideoIcon, Lock, Unlock } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/infra/utils";
 
 interface DurationSliderProps {
     duration: number;

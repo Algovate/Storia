@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { ChevronRight, Home } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/infra/utils";
 
 interface BreadcrumbItem {
     label: string;

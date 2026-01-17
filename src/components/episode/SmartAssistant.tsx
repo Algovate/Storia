@@ -3,7 +3,7 @@
 import { Button, Textarea, Tabs, TabsContent, TabsList, TabsTrigger, Label } from "@/components/ui";
 import { Sparkles, Wand2, Loader2, X } from "lucide-react";
 import { STORY_GENRES, STORY_LENGTHS } from "@/lib/story/templates";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/infra/utils";
 
 interface SmartAssistantProps {
     isOpen: boolean;

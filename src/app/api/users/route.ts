@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import prisma from "@/lib/db";
-import { requireAdmin } from "@/lib/authUtils";
-import { successResponse, handleApiError } from "@/lib/apiUtils";
+import prisma from "@/lib/infra/db";
+import { requireAdmin } from "@/lib/auth/utils";
+import { successResponse, handleApiError } from "@/lib/api/utils";
 
 // GET /api/users - List all users (Admin only)
 export async function GET(request: NextRequest) {

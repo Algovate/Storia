@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Button } from "@/components/ui";
 import { Music2, Loader2, Check } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/infra/utils";
 import { useEpisodeBGM } from "@/hooks/useEpisodeBGM";
 import { EpisodeBGMConfig } from "./EpisodeBGMConfig";
 

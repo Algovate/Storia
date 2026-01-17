@@ -15,8 +15,8 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/Tabs";
-import { cn } from "@/lib/utils";
-import { extractMediaUrls } from "@/lib/utils/mediaDetection";
+import { cn } from "@/lib/infra/utils";
+import { extractMediaUrls } from "@/lib/infra/utils/mediaDetection";
 import { MediaPreview } from "./MediaPreview";
 
 interface AuditLog {

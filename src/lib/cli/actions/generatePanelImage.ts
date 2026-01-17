@@ -1,4 +1,4 @@
-import prisma from '@/lib/db';
+import prisma from '@/lib/infra/db';
 import { generatePanelImage } from '@/lib/ai/imageGenerator';
 import { getStyleContext } from '@/lib/style/composer';
 import { loadPublicImageAsBase64, saveImageToFile } from '@/lib/image/operations';

@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { SoundDesignSpec, SpeechTrack, PanelData } from "@/types/episode";
 import { Button } from "@/components/ui/Button";
 import { Play, Pause, Plus, Wand2, RefreshCw } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/infra/utils";
 
 interface AudioTimelineEditorProps {
     panel: PanelData;

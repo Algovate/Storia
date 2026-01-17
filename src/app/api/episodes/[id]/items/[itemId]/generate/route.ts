@@ -1,6 +1,6 @@
 
 import { NextRequest } from "next/server";
-import prisma from "@/lib/db";
+import prisma from "@/lib/infra/db";
 import { z } from "zod";
 import { AsyncTaskType } from "@prisma/client";
 import {
@@ -8,7 +8,7 @@ import {
     handleApiError,
     successResponse,
     notFoundResponse,
-} from "@/lib/apiUtils";
+} from "@/lib/api/utils";
 
 const generateItemSchema = z.object({
     regenerate: z.boolean().optional(),

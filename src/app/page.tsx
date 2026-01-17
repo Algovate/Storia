@@ -1,5 +1,5 @@
 import { Header } from "@/components/layout";
-import { fetchDashboardData } from "@/lib/dashboard";
+import { fetchDashboardData } from "@/lib/episode/dashboard";
 import { DashboardClient } from "@/components/dashboard/DashboardClient";
 
 export const dynamic = "force-dynamic";

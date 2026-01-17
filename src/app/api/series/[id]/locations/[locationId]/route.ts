@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
-import prisma from "@/lib/db";
-import { handleApiError, notFoundResponse, successResponse, noContentResponse, errorResponse } from "@/lib/apiUtils";
+import prisma from "@/lib/infra/db";
+import { handleApiError, notFoundResponse, successResponse, noContentResponse, errorResponse } from "@/lib/api/utils";
 import { updateSeriesLocationSchema } from "@/lib/schemas/seriesSchemas";
 
 // GET /api/series/[id]/locations/[locationId] - get series location with usage info

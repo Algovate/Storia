@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
-import prisma from "@/lib/db";
-import { getEpisodeId, handleApiError, successResponse, notFoundResponse } from "@/lib/apiUtils";
+import prisma from "@/lib/infra/db";
+import { getEpisodeId, handleApiError, successResponse, notFoundResponse } from "@/lib/api/utils";
 import { callVideoDirectorAI } from "@/app/api/episodes/[id]/video/analyze/aiAnalysis";
 import { parseAIBatchConfigs } from "@/lib/ai/videoConfigBuilder";
 import type { VideoDirectorConfig } from "@/lib/ai/configBuilder";

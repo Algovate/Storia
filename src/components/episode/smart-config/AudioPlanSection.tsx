@@ -6,7 +6,7 @@ import { Loader2, Play, Square, Music } from "lucide-react";
 import type { Panel } from "@/types/episode";
 import type { AudioDirectorSegment } from "@/types/audioDirectorPlan";
 import { parseSoundDesignSpec } from "@/lib/audio/sfxUtils";
-import { logger } from "@/lib/client-logger";
+import { logger } from "@/lib/infra/client-logger";
 import { useBGMPreview } from "./hooks/useBGMPreview";
 import { BGMPreviewButton } from "./components/BGMPreviewButton";
 

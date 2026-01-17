@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
-import prisma from "@/lib/db";
-import { handleApiError, successResponse, notFoundResponse, getRouteParams } from "@/lib/apiUtils";
+import prisma from "@/lib/infra/db";
+import { handleApiError, successResponse, notFoundResponse, getRouteParams } from "@/lib/api/utils";
 
 // PATCH /api/episodes/[id]/locations/[locationId] - update episode location
 export async function PATCH(

@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
-import prisma from "@/lib/db";
-import { badRequestResponse, getRouteParams, handleApiError, successResponse, notFoundResponse } from "@/lib/apiUtils";
+import prisma from "@/lib/infra/db";
+import { badRequestResponse, getRouteParams, handleApiError, successResponse, notFoundResponse } from "@/lib/api/utils";
 import { generateShotTimelinePlan } from "@/lib/ai/shotTimelinePlanner";
 import { formatShotTimeline } from "@/lib/video/shotTimelineFormatter";
 import { generateTimelineGridDirectly } from "@/lib/image/keyframeGrid";

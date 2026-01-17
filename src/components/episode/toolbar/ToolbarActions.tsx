@@ -8,9 +8,9 @@ import {
     Volume2, Mic, Download, ChevronDown, ClipboardList,
     FileArchive, FileVideo, FileAudio, Globe, Sparkles
 } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/infra/utils";
 import type { BatchProgress, Panel } from "@/types/episode";
-import { EXPORT_FORMATS, type ExportFormat } from "@/lib/constants";
+import { EXPORT_FORMATS, type ExportFormat } from "@/lib/config/constants";
 import { useButtonStates } from "@/hooks/panels";
 import { resolvePanelAudioUrl } from "@/lib/panels/audioUtils";
 

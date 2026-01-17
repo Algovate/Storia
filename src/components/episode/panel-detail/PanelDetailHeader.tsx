@@ -1,6 +1,6 @@
 "use client";
 
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/infra/utils";
 import { ChevronRight, AlertTriangle } from "lucide-react";
 import type { Panel, SoundDesignSpec } from "@/types/episode";
 import { formatTime } from "@/lib/config/timeline";

@@ -14,6 +14,7 @@ export * from './videoStitcher';
 export * from './videoStitcherUtils';
 export * from './videoUtils';
 export * from './collectionStitcher';
+export { extractFrame, stitchVideos, mixAudioWithVideo } from './core';
 
 // Video mixing
 export * from './mixing';

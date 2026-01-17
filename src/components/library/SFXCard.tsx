@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/Button";
 import { Zap, Trees, Footprints, MousePointer, Layers, Heart, Download } from "lucide-react";
 import { EnhancedSoundEffect, SFXCategory } from "@/lib/audio/sfxCategories";
 import SFXPreviewPlayer from "@/components/episode/sound/SFXPreviewPlayer";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/infra/utils";
 
 const CATEGORY_ICONS: Record<SFXCategory, React.ElementType> = {
     impact: Zap,

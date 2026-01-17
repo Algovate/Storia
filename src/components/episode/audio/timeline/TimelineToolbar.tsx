@@ -1,7 +1,7 @@
 
 import { Button } from "@/components/ui/Button";
 import { Play, Pause, RefreshCw, Wand2, Image as ImageIcon, Music, Mic } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/infra/utils";
 import { SpeechTrack } from "@/types/episode";
 
 interface TimelineToolbarProps {

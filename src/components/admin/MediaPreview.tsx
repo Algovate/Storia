@@ -2,7 +2,7 @@
 
 import { Button } from "@/components/ui/Button";
 import { Copy, AlertCircle } from "lucide-react";
-import { getMediaType, getFilenameFromUrl, type MediaType } from "@/lib/utils/mediaDetection";
+import { getMediaType, getFilenameFromUrl, type MediaType } from "@/lib/infra/utils/mediaDetection";
 
 interface MediaPreviewProps {
     url: string;

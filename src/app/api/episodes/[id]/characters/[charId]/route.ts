@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
-import prisma from "@/lib/db";
+import prisma from "@/lib/infra/db";
 import { voiceIdToVoiceConfig, transformCharacter } from "@/lib/characters/utils";
-import { handleApiError, successResponse, notFoundResponse, getRouteParams } from "@/lib/apiUtils";
+import { handleApiError, successResponse, notFoundResponse, getRouteParams } from "@/lib/api/utils";
 
 // PATCH /api/episodes/[id]/characters/[charId] - Update character details
 export async function PATCH(

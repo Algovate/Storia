@@ -6,7 +6,7 @@
  */
 
 import { NextRequest, NextResponse } from "next/server";
-import { getTTSAdapter, type TTSEngine, VOLCENGINE_VOICES, DEFAULT_VOLCENGINE_VOICE } from "@/lib/ttsAdapters";
+import { getTTSAdapter, type TTSEngine, VOLCENGINE_VOICES, DEFAULT_VOLCENGINE_VOICE } from "@/lib/adapters/tts";
 import { VOICES } from "@/lib/voice/constants";
 
 // Sample texts for voice preview (Chinese)

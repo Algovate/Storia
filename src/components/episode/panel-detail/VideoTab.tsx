@@ -9,7 +9,7 @@ import { ModelAudioToggle } from "./ModelAudioToggle";
 import { CAMERA_MOTIONS } from "./CameraMotionPicker";
 import { TRANSITIONS } from "./TransitionPicker";
 import { VideoEffectsSection } from "./VideoEffectsSection";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/infra/utils";
 
 interface VideoConfig {
     duration: number;

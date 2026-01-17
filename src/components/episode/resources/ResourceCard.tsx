@@ -5,7 +5,7 @@ import {
     Loader2, Check, Wand2, ChevronDown, ChevronUp,
     Edit2, Eye, Link2, LucideIcon
 } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/infra/utils";
 
 interface ResourceUsage {
     scenes?: Array<{ id: string; name: string | null; order: number }>;

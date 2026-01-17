@@ -1,10 +1,10 @@
 import { NextRequest } from "next/server";
-import prisma from "@/lib/db";
+import prisma from "@/lib/infra/db";
 import {
     handleApiError,
     successResponse,
     badRequestResponse
-} from "@/lib/apiUtils";
+} from "@/lib/api/utils";
 import { AsyncTaskType } from "@prisma/client";
 import { z } from "zod";
 
@@ -59,7 +59,7 @@ export async function POST(
         // Trigger processing (fire-and-forget)
         (async () => {
             try {
-                const { processExpandActionTask } = await import("@/lib/taskHandlers/expandActionQueue");
+                const { processExpandActionTask } = await import("@/lib/tasks/handlers/expandActionQueue");
                 await Promise.all(tasks.map(t => processExpandActionTask(t.id)));
             } catch (err) {
                 console.error(`[AsyncTrigger] Failed to process batch expand action tasks:`, err);

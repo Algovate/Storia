@@ -7,8 +7,8 @@ import {
     IMAGE_GEN_MODELS,
     IMAGE_RESOLUTIONS,
     IMAGE_EDIT_MODELS
-} from "@/lib/constants";
-import { DURATION_OPTIONS } from "@/lib/episodeFormConfig";
+} from "@/lib/config/constants";
+import { DURATION_OPTIONS } from "@/lib/episode/formConfig";
 import { useActiveModels } from "@/hooks/useActiveModels";
 
 

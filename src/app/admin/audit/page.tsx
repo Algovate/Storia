@@ -1,4 +1,4 @@
-import prisma from "@/lib/db";
+import prisma from "@/lib/infra/db";
 import { AuditLogTable } from "@/components/admin/AuditLogTable";
 import { AuditFilters } from "@/components/admin/AuditFilters";
 import { LayoutDashboard, Activity } from "lucide-react";

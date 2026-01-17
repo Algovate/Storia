@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import prisma from "@/lib/db";
-import { handleApiError, successResponse, notFoundResponse, getRouteParams } from "@/lib/apiUtils";
+import prisma from "@/lib/infra/db";
+import { handleApiError, successResponse, notFoundResponse, getRouteParams } from "@/lib/api/utils";
 
 // GET /api/episodes/[id]/items - list items under an episode
 export async function GET(

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Layers, ChevronDown, ChevronRight } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/infra/utils";
 
 interface TransitionPickerProps {
     value?: string;

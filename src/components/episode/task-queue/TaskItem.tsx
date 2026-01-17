@@ -2,7 +2,7 @@
 
 import { Badge } from "@/components/ui";
 import { Clock, Video, Download, ExternalLink, Image as ImageIcon, Music, Mic, Layers, X } from "lucide-react";
-import { cn, formatRelativeTime, formatDuration } from "@/lib/utils";
+import { cn, formatRelativeTime, formatDuration } from "@/lib/infra/utils";
 import type { AsyncTask } from "@/types/task";
 import { statusConfig, typeConfig } from "@/config/task";
 

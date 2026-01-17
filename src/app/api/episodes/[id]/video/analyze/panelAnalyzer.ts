@@ -8,8 +8,8 @@ import type { Character, VoiceConfig } from "@/types/episode";
 import type { PanelAnalysisInput, PanelAnalysisResult } from "./types";
 import { getAnalysisConfig } from "@/lib/config/server";
 import { enrichPanel, type PanelEnrichment } from "@/lib/ai/panelEnricher";
-import { LogTimer } from "@/lib/performance-logger";
-import { logger } from "@/lib/logger";
+import { LogTimer } from "@/lib/infra/performance-logger";
+import { logger } from "@/lib/infra/logger";
 
 // =============================================================================
 // Helper Functions

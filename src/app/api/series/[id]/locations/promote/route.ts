@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
-import prisma from "@/lib/db";
-import { handleApiError, notFoundResponse, successResponse, errorResponse } from "@/lib/apiUtils";
+import prisma from "@/lib/infra/db";
+import { handleApiError, notFoundResponse, successResponse, errorResponse } from "@/lib/api/utils";
 import { z } from "zod";
 
 const promoteLocationSchema = z.object({

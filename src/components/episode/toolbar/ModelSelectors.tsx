@@ -4,8 +4,8 @@ import { useState } from "react";
 import { Film, Palette, Lock, Loader2 } from "lucide-react";
 import type { Episode } from "@/types/episode";
 import { useActiveModels } from "@/hooks/useActiveModels";
-import { VIDEO_MODELS as FALLBACK_VIDEO_MODELS, IMAGE_GEN_MODELS as FALLBACK_IMAGE_MODELS } from "@/lib/constants";
-import { cn } from "@/lib/utils";
+import { VIDEO_MODELS as FALLBACK_VIDEO_MODELS, IMAGE_GEN_MODELS as FALLBACK_IMAGE_MODELS } from "@/lib/config/constants";
+import { cn } from "@/lib/infra/utils";
 
 interface ModelSelectorsProps {
     episode: Episode | null;

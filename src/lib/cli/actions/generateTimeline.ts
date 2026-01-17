@@ -1,4 +1,4 @@
-import prisma from '@/lib/db';
+import prisma from '@/lib/infra/db';
 import { generateShotTimelinePlan } from '@/lib/ai/shotTimelinePlanner';
 import { formatShotTimeline } from '@/lib/video/shotTimelineFormatter';
 

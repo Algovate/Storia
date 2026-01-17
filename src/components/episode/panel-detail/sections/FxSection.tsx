@@ -1,6 +1,6 @@
 "use client";
 
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/infra/utils";
 import { Slider, Switch } from "@/components/ui";
 import { FX_TYPES, FX_DIRECTIONS, DEFAULT_FX_CONFIG } from "@/lib/fx/types";
 import { parseFxConfig, serializeFxConfig, isFxEnabled } from "@/lib/fx/utils";

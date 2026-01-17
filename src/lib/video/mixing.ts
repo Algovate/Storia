@@ -1,10 +1,10 @@
-import prisma from "@/lib/db";
+import prisma from "@/lib/infra/db";
 import { mixAudioWithVideo } from "@/lib/video";
 import path from "path";
 import { resolveSFXPath } from "../audio/sfxResolver";
 import { calculateSFXVolume, getTriggerTime, parseSoundDesignSpec } from "../audio/sfxUtils";
 import type { SoundEffectTrigger } from "@/types/episode";
-import { logger } from "@/lib/logger"; // Import logger
+import { logger } from "@/lib/infra/logger"; // Import logger
 
 /**
  * Mixes audio layers (Dialogue, BGM, SFX) into a raw video file.

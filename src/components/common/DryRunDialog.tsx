@@ -5,7 +5,7 @@ import {
     DialogTitle,
 } from "@/components/ui/Dialog";
 // Tabs removed
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/infra/utils";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Button } from "@/components/ui/Button";
 import { Copy, Terminal, Image as ImageIcon, Wand2, Settings2 } from "lucide-react";

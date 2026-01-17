@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
-import prisma from "@/lib/db";
+import prisma from "@/lib/infra/db";
 import { transformCharacter } from "@/lib/characters/utils";
-import { handleApiError, successResponse, getRouteParams, notFoundResponse } from "@/lib/apiUtils";
+import { handleApiError, successResponse, getRouteParams, notFoundResponse } from "@/lib/api/utils";
 import { analyzeCharacter } from "@/lib/ai/analyzeCharacter";
 import { recommendVoicesBatch, VoiceRecommendParams } from "@/lib/voice/recommender";
 import { voiceIdToVoiceConfig } from "@/lib/characters/utils";

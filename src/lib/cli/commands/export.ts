@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import prisma from '@/lib/db';
+import prisma from '@/lib/infra/db';
 
 export async function runExportCommand(episodeId: string) {
     console.log("=== EXPORT SHOT TIMELINES ===");

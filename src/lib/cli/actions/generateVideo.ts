@@ -1,6 +1,6 @@
-import prisma from '@/lib/db';
+import prisma from '@/lib/infra/db';
 import { prepareVideoGenerationContext } from '@/lib/video/contextBuilder';
-import { getVideoAdapter, type TaskStatus } from '@/lib/videoAdapters';
+import { getVideoAdapter, type TaskStatus } from '@/lib/video/adapters';
 
 export async function generateVideoAction(
     panel: any,

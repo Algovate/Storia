@@ -7,7 +7,7 @@ import { Button, Card, CardHeader, CardTitle, CardContent, CardDescription } fro
 import { useToast } from "@/components/ui";
 import { Upload, Image as ImageIcon, X, Loader2 } from "lucide-react";
 import type { Episode, Panel } from "@/types/episode";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/infra/utils";
 
 interface EpisodeThumbnailManagerProps {
     episodeId: string;

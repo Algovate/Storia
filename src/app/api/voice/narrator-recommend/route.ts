@@ -5,9 +5,9 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { unifiedAI as genAI } from "@/lib/ai/unifiedClient";
-import { buildContentArray } from "@/lib/geminiConfig";
+import { buildContentArray } from "@/lib/ai/config";
 import { getEffectiveModel } from "@/lib/config/server";
-import { VOLCENGINE_VOICES, VOICE_CATEGORY_LABELS } from "@/lib/ttsAdapters/volcengineVoices";
+import { VOLCENGINE_VOICES, VOICE_CATEGORY_LABELS } from "@/lib/adapters/tts/volcengineVoices";
 
 export interface NarratorRecommendRequest {
     representationType?: string; // 表现类型 (comic, live_action, anime, etc.)

@@ -1,13 +1,13 @@
 "use client";
 
 import { useRef, useEffect, Fragment, useState, useMemo } from "react";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/infra/utils";
 import type { Panel } from "@/types/episode";
 import type { AudioDirectorPlan } from "@/types/audioDirectorPlan";
 import { calculatePanelTimeline } from "@/lib/config/timeline";
 import { TimelineItem } from "@/components/episode/unified-timeline/TimelineItem";
 import { TimelineConnector } from "@/components/episode/unified-timeline/TimelineConnector";
-import { BGM_LIBRARY } from "@/lib/musicLibrary";
+import { BGM_LIBRARY } from "@/lib/audio/bgm/library";
 import { parseSoundDesignSpec } from "@/lib/audio/soundDesign";
 import { Play, Square, Volume2 } from "lucide-react";
 

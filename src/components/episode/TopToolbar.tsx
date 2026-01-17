@@ -3,7 +3,7 @@
 
 import { ToolbarStats, ToolbarActions, ModelSelectors } from "@/components/episode/toolbar";
 import type { Episode, Panel, BatchProgress } from "@/types/episode";
-import type { ExportFormat } from "@/lib/constants";
+import type { ExportFormat } from "@/lib/config/constants";
 import { Square, CheckSquare } from "lucide-react";
 
 interface TopToolbarProps {

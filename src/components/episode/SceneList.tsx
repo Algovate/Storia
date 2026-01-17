@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { MapPin } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/infra/utils";
 import { SceneCard, type SceneCardProps } from "./scene/SceneCard";
 import type { Scene, EpisodeLocation } from "@/types/episode";
 

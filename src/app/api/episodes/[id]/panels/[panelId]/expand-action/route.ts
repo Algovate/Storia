@@ -1,9 +1,9 @@
 import { NextRequest } from "next/server";
-import prisma from "@/lib/db";
+import prisma from "@/lib/infra/db";
 import {
     handleApiError,
     notFoundResponse
-} from "@/lib/apiUtils";
+} from "@/lib/api/utils";
 import { AsyncTaskType } from "@prisma/client";
 import { expandPanelAction } from "@/lib/ai/storyEngine";
 
@@ -40,7 +40,7 @@ export async function POST(
         // For production robustness, a real queue worker is better.
         (async () => {
             try {
-                const { processExpandActionTask } = await import("@/lib/taskHandlers/expandActionQueue");
+                const { processExpandActionTask } = await import("@/lib/tasks/handlers/expandActionQueue");
                 await processExpandActionTask(task.id);
             } catch (err) {
                 console.error(`[AsyncTrigger] Failed to process expand action task ${task.id}:`, err);

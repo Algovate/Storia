@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { formatRelativeTime } from "@/lib/utils";
+import { formatRelativeTime } from "@/lib/infra/utils";
 import { Clock } from "lucide-react";
 
 interface RelativeTimeProps {

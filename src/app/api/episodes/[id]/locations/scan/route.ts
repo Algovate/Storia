@@ -1,11 +1,11 @@
 import { NextRequest } from "next/server";
-import prisma from "@/lib/db";
+import prisma from "@/lib/infra/db";
 import {
     getEpisodeId,
     handleApiError,
     successResponse,
     notFoundResponse,
-} from "@/lib/apiUtils";
+} from "@/lib/api/utils";
 
 // POST /api/episodes/[id]/locations/scan
 // Scan existing scenes and generate EpisodeLocation records for unique settings

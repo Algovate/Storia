@@ -1,5 +1,5 @@
 import { isValidVoiceId, VOICES, VOICE_MAPPING, DEFAULT_VOICE } from "@/lib/voice/constants";
-import { VOLCENGINE_VOICES } from "@/lib/ttsAdapters";
+import { VOLCENGINE_VOICES } from "@/lib/adapters/tts";
 
 /**
  * Validates if a voice ID exists in either the Gemini voices list or the Volcengine voices list.

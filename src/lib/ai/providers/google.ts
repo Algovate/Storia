@@ -1,6 +1,6 @@
 
 import { AIProvider, GenerateContentParams, UnifiedResponse, ImageGenerationInput, ImageGenerationOutput } from "./types";
-import { genAI, extractImageFromResponse, buildContentArray } from "@/lib/geminiConfig";
+import { genAI, extractImageFromResponse, buildContentArray } from "@/lib/ai/config";
 import { getEffectiveModel } from "@/lib/config/server";
 import { getImageModelCapabilities } from "@/lib/modelCapabilities";
 import type { GenerateContentResponse } from "@google/genai";

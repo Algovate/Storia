@@ -11,7 +11,7 @@ import { EpisodeCard } from "@/components/episode/EpisodeCard";
 import { EpisodeListCard } from "@/components/episode/EpisodeListCard";
 import { BatchActions } from "@/components/episode/BatchActions";
 import { useEpisodeFilters } from "@/hooks/useEpisodeFilters";
-import type { DashboardData } from "@/lib/dashboard";
+import type { DashboardData } from "@/lib/episode/dashboard";
 
 interface DashboardClientProps {
     data: DashboardData;

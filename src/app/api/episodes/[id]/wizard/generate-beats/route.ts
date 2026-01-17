@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { getEpisodeId, handleApiError, successResponse } from "@/lib/apiUtils";
+import { getEpisodeId, handleApiError, successResponse } from "@/lib/api/utils";
 import { generateScript } from "@/lib/ai/scriptGenerator";
 
 export async function POST(

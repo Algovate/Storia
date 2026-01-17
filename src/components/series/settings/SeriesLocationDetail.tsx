@@ -3,7 +3,7 @@ import { MapPin, Home, Trees, Building2, Ticket, Tent, Globe, Zap, Box } from "l
 import Image from "next/image";
 import type { SeriesLocation, AssetUsage } from "@/types/episode";
 import { SeriesAssetHeader, SeriesAssetUsageCard } from "@/components/series/SharedComponents";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/infra/utils";
 
 interface SeriesLocationDetailData extends SeriesLocation {
     usages: AssetUsage[];

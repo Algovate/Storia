@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect, useCallback } from "react";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/infra/utils";
 import { PIXELS_PER_SECOND } from "./constants";
 
 export interface DraggableBlockProps {

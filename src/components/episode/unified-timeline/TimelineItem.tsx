@@ -11,7 +11,7 @@ import {
     Square,
     Link
 } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/infra/utils";
 import type { Panel } from "@/types/episode";
 import { willTriggerChainGeneration, getChainGenerationTooltip } from "@/lib/video/modelCapabilities";
 import { resolvePanelAudioUrl } from "@/lib/panels/audioUtils";

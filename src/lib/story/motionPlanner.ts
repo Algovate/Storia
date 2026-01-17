@@ -5,7 +5,8 @@
  * Infers motion, camera movements, and prompts from static images and metadata.
  */
 
-import { genAI, buildContentArray } from '../geminiConfig';
+import { buildContentArray } from '../ai/config';
+import { unifiedAI as genAI } from '../ai/unifiedClient';
 import { getEffectiveModel } from "@/lib/config/server";
 import { resolveModelProvider } from "@/lib/ai/modelRegistry";
 import { VideoShotSpec, createDefaultVideoShotSpec, VideoModelParameters } from '@/types/shotSpec';

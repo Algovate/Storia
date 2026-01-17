@@ -1,4 +1,4 @@
-import prisma from "@/lib/db";
+import prisma from "@/lib/infra/db";
 import { generatePanelImage, type CharacterReferenceInput, type HighFidelityOptions, type SceneContext } from "@/lib/ai/imageGenerator";
 import { saveImageToFile, generateThumbnail } from "@/lib/image/operations";
 import { calculateImageSimilarity, type SimilarityResult } from "@/lib/ai/visionAnalysis";

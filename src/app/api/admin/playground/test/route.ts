@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { UnifiedAIClient } from "@/lib/ai/unifiedClient";
-import { getTTSAdapter } from "@/lib/ttsAdapters";
+import { getTTSAdapter } from "@/lib/adapters/tts";
 import { z } from "zod";
 
 const unifiedAI = new UnifiedAIClient();

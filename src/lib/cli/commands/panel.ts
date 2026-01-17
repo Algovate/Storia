@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import prisma from '@/lib/db';
+import prisma from '@/lib/infra/db';
 import { formatShotTimeline } from '@/lib/video/shotTimelineFormatter';
 import { generatePanelImageAction } from '@/lib/cli/actions/generatePanelImage';
 import { generateTimelineAction } from '@/lib/cli/actions/generateTimeline';

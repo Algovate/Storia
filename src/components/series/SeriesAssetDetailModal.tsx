@@ -8,8 +8,8 @@ import { SeriesCharacterEditForm } from "@/components/series/settings/SeriesChar
 import { SeriesLocationEditForm } from "@/components/series/settings/SeriesLocationEditForm";
 import { SeriesItemEditForm } from "@/components/series/settings/SeriesItemEditForm";
 import type { SeriesCharacter, SeriesLocation, SeriesItem, AssetUsage } from "@/types/episode";
-import { cn } from "@/lib/utils";
-import { getItemCategoryLabel } from "@/lib/utils/itemCategories";
+import { cn } from "@/lib/infra/utils";
+import { getItemCategoryLabel } from "@/lib/infra/utils/itemCategories";
 
 // AssetUsage is imported from @/types/episode
 

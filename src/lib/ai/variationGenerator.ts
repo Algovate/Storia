@@ -1,4 +1,4 @@
-import { buildContentArray } from "../geminiConfig";
+import { buildContentArray } from "./config";
 import { unifiedAI as genAI } from "./unifiedClient";
 import { getEffectiveModel } from "@/lib/config/server";
 

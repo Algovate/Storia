@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import prisma from "@/lib/db";
+import prisma from "@/lib/infra/db";
 import { saveImageToFile, generateThumbnail, deletePublicFile } from "@/lib/image/operations";
 import {
     getEpisodeId,
@@ -7,7 +7,7 @@ import {
     successResponse,
     notFoundResponse,
     badRequestResponse,
-} from "@/lib/apiUtils";
+} from "@/lib/api/utils";
 
 // Helper function to safely delete location image files
 async function safeDeleteLocationImageFiles(

@@ -1,8 +1,8 @@
 import { NextRequest } from "next/server";
-import prisma from "@/lib/db";
-import { getEpisodeId, handleApiError, successResponse, badRequestResponse } from "@/lib/apiUtils";
+import prisma from "@/lib/infra/db";
+import { getEpisodeId, handleApiError, successResponse, badRequestResponse } from "@/lib/api/utils";
 import { AsyncTaskStatus, AsyncTaskType } from "@prisma/client";
-import { processEpisodeTasks } from "@/lib/taskPoller";
+import { processEpisodeTasks } from "@/lib/tasks/poller";
 
 export const dynamic = 'force-dynamic';
 

@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { getEpisodeId, handleApiError, successResponse } from "@/lib/apiUtils";
+import { getEpisodeId, handleApiError, successResponse } from "@/lib/api/utils";
 import { splitScenes as splitScenesAI } from "@/lib/ai/story/sceneSegmentation";
 import type { AnalyzedCharacter } from "@/lib/ai/story/types";
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/infra/utils";
 import { Clock, AlertTriangle } from "lucide-react";
 import type { Panel } from "@/types/episode";
 import { DurationSlider } from "./DurationSlider";

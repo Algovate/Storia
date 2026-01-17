@@ -1,6 +1,6 @@
 import {
     buildContentArray
-} from "../geminiConfig";
+} from "./config";
 import { unifiedAI as genAI } from "./unifiedClient";
 import { calculateColorSimilarity } from "../image/analysis";
 import { getEffectiveModel } from "@/lib/config/server";

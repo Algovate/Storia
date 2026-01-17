@@ -33,4 +33,4 @@ export {
 
 // Re-export configuration and utilities
 export { unifiedAI as genAI } from "./unifiedClient";
-export type { ImageGenerationResult } from "../geminiConfig";
+export type { ImageGenerationResult } from "./config";

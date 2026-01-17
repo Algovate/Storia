@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/infra/utils";
 import { Check, AlertCircle, X } from "lucide-react";
 import type { WizardStep } from "@/hooks/useStoryWizard";
 

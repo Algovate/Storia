@@ -3,7 +3,7 @@
  */
 
 import { useState, useMemo, useCallback } from "react";
-import { applyFilters, getDefaultFilters, type EpisodeFilters } from "@/lib/episodeFilters";
+import { applyFilters, getDefaultFilters, type EpisodeFilters } from "@/lib/episode/filters";
 import type { EpisodeWithCounts } from "@/types/episodeFilters";
 
 export function useEpisodeFilters(episodes: EpisodeWithCounts[]) {

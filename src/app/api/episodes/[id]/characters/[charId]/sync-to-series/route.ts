@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
-import prisma from "@/lib/db";
-import { handleApiError, notFoundResponse, successResponse, errorResponse } from "@/lib/apiUtils";
+import prisma from "@/lib/infra/db";
+import { handleApiError, notFoundResponse, successResponse, errorResponse } from "@/lib/api/utils";
 
 // POST /api/episodes/[id]/characters/[charId]/sync-to-series
 // Updates the linked series character with this episode character's data

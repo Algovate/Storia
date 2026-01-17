@@ -2,8 +2,8 @@ import path from "path";
 import fs from "fs";
 import ffmpeg from "fluent-ffmpeg";
 import { PanelData } from "@/types/episode";
-import { downloadEpisodeVideo } from "@/lib/utils/fileUtils";
-import { logger } from "@/lib/logger"; // Import logger
+import { downloadEpisodeVideo } from "@/lib/infra/utils/fileUtils";
+import { logger } from "@/lib/infra/logger"; // Import logger
 
 /**
  * Resolve a video URL to an absolute local path

@@ -5,7 +5,7 @@ import { Sidebar } from "./Sidebar";
 import { EmptyState } from "./EmptyState";
 import { CharacterGrid } from "./CharacterGrid";
 import { Check, ChevronLeft, Plus, Users, Zap, X, Loader2, Upload, Image as ImageIcon } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/infra/utils";
 import type { useCharacters } from "@/hooks/useCharacters";
 import {
     Dialog,

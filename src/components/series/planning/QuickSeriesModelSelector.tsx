@@ -2,7 +2,7 @@
 
 import { Palette, Lock, Unlock } from "lucide-react";
 import { useSeriesData } from "@/hooks/useSeriesData";
-import { IMAGE_GEN_MODELS } from "@/lib/constants";
+import { IMAGE_GEN_MODELS } from "@/lib/config/constants";
 import { useActiveModels } from "@/hooks/useActiveModels";
 import {
     DropdownMenu,

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { DEFAULT_TTS_MODEL, DEFAULT_IMAGE_MODEL, DEFAULT_VIDEO_MODEL } from "@/lib/constants";
+import { DEFAULT_TTS_MODEL, DEFAULT_IMAGE_MODEL, DEFAULT_VIDEO_MODEL } from "@/lib/config/constants";
 
 /**
  * Default values for new episode creation

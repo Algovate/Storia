@@ -5,7 +5,7 @@
 
 import {
     buildContentArray,
-} from "../geminiConfig";
+} from "./config";
 import { unifiedAI as genAI } from "./unifiedClient";
 import { getEffectiveModel } from "@/lib/config/server";
 import { DEFAULT_TEXT_SAFETY_SETTINGS } from "./safetySettings";

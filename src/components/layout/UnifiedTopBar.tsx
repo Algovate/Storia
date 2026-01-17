@@ -1,6 +1,6 @@
 "use client";
 
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/infra/utils";
 
 interface UnifiedTopBarProps {
     left?: React.ReactNode;

@@ -1,7 +1,7 @@
 
 import { useState } from "react";
 import { ChevronDown, ChevronRight, Video } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/infra/utils";
 import { CAMERA_MOTIONS } from "./CameraMotionPicker";
 import { TRANSITIONS } from "./TransitionPicker";
 

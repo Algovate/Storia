@@ -1,5 +1,5 @@
 import { unifiedAI } from "@/lib/ai/unifiedClient";
-import { buildContentArray } from "@/lib/geminiConfig";
+import { buildContentArray } from "@/lib/ai/config";
 import { getEffectiveModel } from "@/lib/config/server";
 import { getBPMRangeForMood } from "@/lib/audio/soundDesign";
 import { parseSoundDesignSpec, serializeSoundDesignSpec } from "@/lib/audio/soundDesign";

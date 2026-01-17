@@ -2,9 +2,9 @@ import { useState, useMemo } from "react";
 import { Button, Input } from "@/components/ui";
 import { Loader2, Sparkles, Volume2 } from "lucide-react";
 import { VOICES } from "@/config/voice";
-import { VOLCENGINE_VOICES, VOICE_CATEGORY_LABELS } from "@/lib/ttsAdapters/volcengineVoices";
+import { VOLCENGINE_VOICES, VOICE_CATEGORY_LABELS } from "@/lib/adapters/tts/volcengineVoices";
 import type { VoiceConfig } from "@/types/episode";
-import type { VoiceCategory } from "@/lib/ttsAdapters/types";
+import type { VoiceCategory } from "@/lib/adapters/tts/types";
 import type { VoiceRecommendation } from "../hooks/useCharacterEdit";
 
 interface CharacterVoiceFormProps {

@@ -1,12 +1,12 @@
 import {
   buildContentArray,
-} from "../geminiConfig";
+} from "./config";
 import { unifiedAI as genAI } from "./unifiedClient";
 import { getEffectiveModel } from "@/lib/config/server";
 import { sanitizeContent } from "./contentSanitizer";
 import { DEFAULT_TEXT_SAFETY_SETTINGS } from "./safetySettings";
 import type { ScriptBeat, ScriptDetailLevel } from "@/types/script";
-import { logger } from "@/lib/logger";
+import { logger } from "@/lib/infra/logger";
 import type { RepresentationType } from "@/lib/style/profiles";
 import { analyzeCharacters, type AnalyzeCharactersOptions } from "./story/characterAnalysis";
 import { analyzeItems, type AnalyzeItemsOptions } from "@/lib/ai/story/itemAnalysis";
@@ -59,7 +59,7 @@ export async function parseStory(
 
   // Step 4: Generate Panels for each scene with Concurrency Limit
   // Use runConcurrentMapped to limit concurrency (e.g. 3) to avoid rate limits while speeding up
-  const { runConcurrentMapped } = await import("@/lib/utils");
+  const { runConcurrentMapped } = await import("@/lib/infra/utils");
   const sceneCount = scenes.length;
 
   const scenesWithPanels = await runConcurrentMapped(scenes, 3, async (scene, index) => {

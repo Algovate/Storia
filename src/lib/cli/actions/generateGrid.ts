@@ -1,4 +1,4 @@
-import prisma from '@/lib/db';
+import prisma from '@/lib/infra/db';
 import { generateTimelineGridDirectly } from '@/lib/image/keyframeGrid';
 import { loadPublicImageAsBase64, saveImageToFile } from '@/lib/image/operations';
 import { getStyleContext } from '@/lib/style/composer';

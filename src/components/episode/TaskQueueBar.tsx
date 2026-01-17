@@ -3,7 +3,7 @@ import { Activity, History, RefreshCw } from "lucide-react";
 import { Badge, Button, Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui";
 import { useTaskQueue } from "@/hooks/useTaskQueue";
 import type { AsyncTask, TaskStats } from "@/types/task";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/infra/utils";
 import { TaskQueuePanel } from "./TaskQueuePanel";
 
 interface TaskQueueBarProps {

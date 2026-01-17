@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
-import prisma from "@/lib/db";
-import { getEpisodeId, handleApiError, successResponse, notFoundResponse } from "@/lib/apiUtils";
+import prisma from "@/lib/infra/db";
+import { getEpisodeId, handleApiError, successResponse, notFoundResponse } from "@/lib/api/utils";
 import { AsyncTaskStatus, AsyncTaskType } from "@prisma/client";
 
 import { z } from "zod";
@@ -119,7 +119,7 @@ export async function POST(
         const queuedPanels = queueResults.filter(r => r.queued);
 
         // Create batch identifier for grouping child tasks
-        const { generateBatchId } = await import("@/lib/taskHandlers/batchUtils");
+        const { generateBatchId } = await import("@/lib/tasks/handlers/batchUtils");
         const batchId = queuedPanels.length > 0 ? generateBatchId() : null;
 
         let tasks: any[] = [];

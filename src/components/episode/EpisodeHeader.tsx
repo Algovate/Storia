@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { BookText, LayoutGrid, Settings } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/infra/utils";
 import { useEffect, useMemo } from "react";
 import { UnifiedTopBar, TopBarDivider, Branding } from "@/components/layout";
 

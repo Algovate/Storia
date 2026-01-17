@@ -3,12 +3,12 @@
  * Generates BGM and SFX from SoundDesignSpec using Suno API
  */
 
-import { SunoAdapter } from "@/lib/musicAdapters/sunoAdapter";
+import { SunoAdapter } from "@/lib/adapters/music/sunoAdapter";
 import { buildBGMPrompt, buildSFXPrompt, extractEpisodeAudioStyle } from "@/lib/audio/sunoPromptBuilder";
 import { parseSoundDesignSpec } from "@/lib/audio/soundDesign";
 import { SoundEffectTrigger, SoundDesignSpec } from "@/types/episode";
 import { Episode, Panel, Scene, AsyncTaskType, Prisma } from "@prisma/client";
-import prisma from "@/lib/db";
+import prisma from "@/lib/infra/db";
 import crypto from "crypto";
 import fs from "fs";
 import path from "path";

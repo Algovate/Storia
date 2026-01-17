@@ -1,5 +1,5 @@
 
-import prisma from "@/lib/db";
+import prisma from "@/lib/infra/db";
 import { parseSoundDesignSpec, serializeSoundDesignSpec, createDefaultSoundDesignSpec, findCharacterFromDialogue } from "@/lib/audio/soundDesign";
 import { SoundDesignSpec, Character } from "@/types/episode";
 

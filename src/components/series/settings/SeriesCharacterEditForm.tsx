@@ -3,7 +3,7 @@ import Image from "next/image";
 import { Badge, Button, Card, CardContent, Input, ScrollArea, Textarea } from "@/components/ui";
 import { Save, User, Image as ImageIcon, Loader2, Star, Swords, Users, Briefcase, UserCircle2, BrainCircuit, History } from "lucide-react";
 import type { SeriesCharacter } from "@/types/episode";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/infra/utils";
 
 interface SeriesCharacterEditFormProps {
     character: SeriesCharacter;

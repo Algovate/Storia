@@ -4,7 +4,7 @@ import { useState } from "react";
 import Image from "next/image";
 import { Card, CardContent, Badge } from "@/components/ui";
 import { CheckCircle2, ChevronDown, ChevronRight } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/infra/utils";
 import type { Panel } from "@/types/episode";
 import { ParamComparisonGrid } from "./ParamComparisonGrid";
 

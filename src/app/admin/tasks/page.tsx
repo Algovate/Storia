@@ -1,7 +1,7 @@
 import { Button } from "@/components/ui/Button";
 import { TasksTable } from "@/components/admin/TasksTable";
 import { ChevronLeft, ChevronRight, RefreshCw, LayoutList, Activity } from "lucide-react";
-import prisma from "@/lib/db";
+import prisma from "@/lib/infra/db";
 import type { AsyncTask } from "@/types/task";
 
 const PAGE_SIZE = 50;

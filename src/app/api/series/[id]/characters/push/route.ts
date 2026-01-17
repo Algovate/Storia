@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
-import prisma from "@/lib/db";
-import { handleApiError, successResponse, notFoundResponse, errorResponse, getRouteParams } from "@/lib/apiUtils";
+import prisma from "@/lib/infra/db";
+import { handleApiError, successResponse, notFoundResponse, errorResponse, getRouteParams } from "@/lib/api/utils";
 import { z } from "zod";
 
 const pushCharacterSchema = z.object({

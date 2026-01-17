@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
-import prisma from "@/lib/db";
+import prisma from "@/lib/infra/db";
 import { EpisodeBGMConfig } from "@/types/episode";
-import { SunoAdapter } from "@/lib/musicAdapters/sunoAdapter";
+import { SunoAdapter } from "@/lib/adapters/music/sunoAdapter";
 import { buildBGMPrompt } from "@/lib/audio/sunoPromptBuilder";
 import { extractEpisodeAudioStyle } from "@/lib/audio/sunoPromptBuilder";
 import { getBPMRangeForMood } from "@/lib/audio/soundDesign";
 import { AsyncTaskType } from "@prisma/client";
-import { emitTaskUpdate } from "@/lib/socket";
+import { emitTaskUpdate } from "@/lib/ws";
 
 // Helper: Parse bgmConfig from episode
 function parseBGMConfig(config: string | null): EpisodeBGMConfig | null {

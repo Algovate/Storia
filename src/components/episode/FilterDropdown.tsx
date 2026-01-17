@@ -2,7 +2,7 @@
 
 import { forwardRef } from "react";
 import { Button } from "@/components/ui";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/infra/utils";
 
 interface FilterOption<T extends string> {
     value: T;

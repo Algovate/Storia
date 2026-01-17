@@ -1,8 +1,8 @@
 import {
     ImageGenerationResult,
-} from "../geminiConfig";
+} from "./config";
 import { getEffectiveModel, getAIConfig } from "@/lib/config/server";
-import { DEFAULT_IMAGE_MODEL } from "@/lib/constants";
+import { DEFAULT_IMAGE_MODEL } from "@/lib/config/constants";
 import { composeStylePrompt, type StyleContext } from "@/lib/style/composer";
 import { getCinematicStylePrompt } from "@/types/style";
 import type { EndFrameEnrichment, KeyframeGenerationContext } from "@/types/keyframes";

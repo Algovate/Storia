@@ -1,6 +1,6 @@
 "use client";
 
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/infra/utils";
 import type { PanelKeyframe } from "@/types/keyframes";
 import { DraggableBlock } from "./DraggableBlock";
 

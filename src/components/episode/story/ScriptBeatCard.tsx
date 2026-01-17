@@ -1,6 +1,6 @@
 "use client";
 
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/infra/utils";
 import type { ScriptBeat, QualityScore } from "@/types/script";
 import { Circle } from "lucide-react";
 

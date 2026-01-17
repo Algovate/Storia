@@ -3,7 +3,7 @@ import { Package, Sword, Wrench, Sparkles, Hammer, Heart } from "lucide-react";
 import Image from "next/image";
 import type { SeriesItem, AssetUsage } from "@/types/episode";
 import { SeriesAssetHeader, SeriesAssetUsageCard } from "@/components/series/SharedComponents";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/infra/utils";
 
 interface SeriesItemDetailData extends SeriesItem {
     usages?: {

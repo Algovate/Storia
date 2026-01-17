@@ -22,10 +22,10 @@ import {
     ScrollText,
     Laugh,
 } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/infra/utils";
 
 import { useNewEpisodeForm } from "@/hooks/useNewEpisodeForm";
-import { DURATION_OPTIONS, TTS_OPTIONS, IMAGE_GEN_OPTIONS } from "@/lib/episodeFormConfig";
+import { DURATION_OPTIONS, TTS_OPTIONS, IMAGE_GEN_OPTIONS } from "@/lib/episode/formConfig";
 
 export default function NewEpisodePage() {
     const {

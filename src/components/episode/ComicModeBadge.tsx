@@ -1,7 +1,7 @@
 "use client";
 
 import { Sparkles, Video, Palette, Box } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/infra/utils";
 import type { RepresentationType } from "@/lib/style/profiles";
 
 interface RepresentationTypeBadgeProps {

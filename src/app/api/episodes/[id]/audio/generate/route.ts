@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import prisma from "@/lib/db";
+import prisma from "@/lib/infra/db";
 import { AsyncTaskType, AsyncTaskStatus } from "@prisma/client";
-import { emitTaskUpdate } from "@/lib/socket";
+import { emitTaskUpdate } from "@/lib/ws";
 
 const requestSchema = z.object({
     panelId: z.string(),

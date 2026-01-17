@@ -2,7 +2,7 @@
  * Panel utility functions for common panel operations
  */
 
-import prisma from "../db";
+import prisma from "../infra/db";
 import type { Panel } from "@prisma/client";
 
 /**

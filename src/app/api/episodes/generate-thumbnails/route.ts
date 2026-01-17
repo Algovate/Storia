@@ -1,6 +1,6 @@
-import prisma from "@/lib/db";
+import prisma from "@/lib/infra/db";
 import { AsyncTaskType } from "@prisma/client";
-import { handleApiError, successResponse } from "@/lib/apiUtils";
+import { handleApiError, successResponse } from "@/lib/api/utils";
 import { getAppConfig } from "@/lib/config/server";
 
 // POST /api/episodes/generate-thumbnails - Generate thumbnails for episodes without one

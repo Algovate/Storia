@@ -1,7 +1,7 @@
 import { Package, Badge } from "lucide-react";
 import { ResourceCard } from "./ResourceCard";
 import type { EpisodeItem } from "@/types/episode";
-import { getItemCategoryLabel } from "@/lib/utils/itemCategories";
+import { getItemCategoryLabel } from "@/lib/infra/utils/itemCategories";
 import { Badge as BadgeComponent } from "@/components/ui";
 
 interface ItemCardProps {

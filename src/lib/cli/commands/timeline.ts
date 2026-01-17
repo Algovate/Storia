@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import prisma from '@/lib/db';
+import prisma from '@/lib/infra/db';
 import { generateEpisodeShotTimelines } from '@/lib/ai/episodeShotTimelinePlanner';
 
 export interface TimelineCommandOptions {

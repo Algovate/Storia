@@ -1,7 +1,7 @@
 import { useState, useMemo, useEffect } from "react";
 import { Card, CardContent, Badge, Button, Tabs, TabsList, TabsTrigger, TabsContent, ConfirmDialog, useToast } from "@/components/ui";
 import { RefreshCw, Video, ChevronDown, ChevronUp, Filter, Trash2 } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/infra/utils";
 import type { AsyncTask } from "@/types/task";
 import { useTaskQueue } from "@/hooks/useTaskQueue";
 import { ActiveTaskList } from "./task-queue/ActiveTaskList";

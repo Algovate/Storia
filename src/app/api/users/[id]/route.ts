@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import prisma from "@/lib/db";
-import { requireAdmin } from "@/lib/authUtils";
-import { successResponse, handleApiError, notFoundResponse, errorResponse } from "@/lib/apiUtils";
+import prisma from "@/lib/infra/db";
+import { requireAdmin } from "@/lib/auth/utils";
+import { successResponse, handleApiError, notFoundResponse, errorResponse } from "@/lib/api/utils";
 import { z } from "zod";
 
 const updateUserSchema = z.object({

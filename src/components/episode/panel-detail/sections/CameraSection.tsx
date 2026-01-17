@@ -1,7 +1,7 @@
 "use client";
 
-import { cn } from "@/lib/utils";
-import { CAMERA_TYPES } from "@/lib/constants";
+import { cn } from "@/lib/infra/utils";
+import { CAMERA_TYPES } from "@/lib/config/constants";
 import { CAMERA_ANGLES } from "@/lib/config/camera";
 import type { Panel } from "@/types/episode";
 

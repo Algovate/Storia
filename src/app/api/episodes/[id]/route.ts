@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import prisma from "@/lib/db";
+import prisma from "@/lib/infra/db";
 import { z } from "zod";
 import { deletePublicFile } from "@/lib/image/operations";
 import {
@@ -9,7 +9,7 @@ import {
     notFoundResponse,
     noContentResponse,
     errorResponse,
-} from "@/lib/apiUtils";
+} from "@/lib/api/utils";
 import { transformCharacters } from "@/lib/characters/utils";
 import type { ScriptBeat } from "@/types/script";
 

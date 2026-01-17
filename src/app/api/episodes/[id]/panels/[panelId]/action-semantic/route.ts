@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import prisma from "@/lib/db";
+import prisma from "@/lib/infra/db";
 import { z } from "zod";
 import {
     getRouteParams,
@@ -7,7 +7,7 @@ import {
     successResponse,
     notFoundResponse,
     badRequestResponse,
-} from "@/lib/apiUtils";
+} from "@/lib/api/utils";
 import { AsyncTaskType } from "@prisma/client";
 import { isActionComicStyle } from "@/lib/style/profiles";
 

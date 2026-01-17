@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import prisma from "@/lib/db";
+import prisma from "@/lib/infra/db";
 
 // GET /api/series/[id]/outline/briefs - List all episode briefs
 export async function GET(

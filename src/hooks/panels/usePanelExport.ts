@@ -1,6 +1,6 @@
 import { useState, useCallback, useRef, useEffect } from "react";
 import type { Panel } from "@/types/episode";
-import type { ExportFormat } from "@/lib/constants";
+import type { ExportFormat } from "@/lib/config/constants";
 
 interface UsePanelExportProps {
     episodeId: string;

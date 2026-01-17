@@ -4,7 +4,7 @@ import { Badge, Button, Card, CardContent, ScrollArea } from "@/components/ui";
 import { Input } from "@/components/ui/Input";
 import Image from "next/image";
 import type { SeriesLocation } from "@/types/episode";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/infra/utils";
 import { useToast } from "@/components/ui";
 
 interface SeriesLocationEditFormProps {

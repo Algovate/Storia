@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import { ScrollArea } from "@/components/ui";
 import { Eye } from "lucide-react";
 import type { Scene } from "@/types/episode";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/infra/utils";
 
 interface ScenePanelPreviewProps {
     scenes: Scene[];

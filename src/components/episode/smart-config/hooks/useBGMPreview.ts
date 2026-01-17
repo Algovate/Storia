@@ -5,7 +5,7 @@
  */
 
 import { useState, useRef, useEffect } from "react";
-import { logger } from "@/lib/client-logger";
+import { logger } from "@/lib/infra/client-logger";
 
 // Mood to sample audio mapping
 const MOOD_SAMPLE_MAP: Record<string, string> = {

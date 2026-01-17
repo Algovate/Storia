@@ -1,6 +1,6 @@
 "use client";
 
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/infra/utils";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
 interface CollapsedSidebarToggleProps {

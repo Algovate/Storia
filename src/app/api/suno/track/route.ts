@@ -1,6 +1,6 @@
 
 import { NextRequest, NextResponse } from "next/server";
-import { SunoAdapter } from "@/lib/musicAdapters/sunoAdapter";
+import { SunoAdapter } from "@/lib/adapters/music/sunoAdapter";
 
 export async function GET(req: NextRequest) {
     try {

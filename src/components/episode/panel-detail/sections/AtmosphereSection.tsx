@@ -1,7 +1,7 @@
 "use client";
 
-import { cn } from "@/lib/utils";
-import { EMOTIONS } from "@/lib/constants";
+import { cn } from "@/lib/infra/utils";
+import { EMOTIONS } from "@/lib/config/constants";
 import { RHYTHM_TAGS } from "@/lib/config/rhythm";
 import type { Panel } from "@/types/episode";
 

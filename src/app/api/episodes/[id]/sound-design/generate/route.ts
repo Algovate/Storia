@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
-import { getRouteParams, handleApiError, successResponse, badRequestResponse, notFoundResponse } from "@/lib/apiUtils";
+import { getRouteParams, handleApiError, successResponse, badRequestResponse, notFoundResponse } from "@/lib/api/utils";
 import { generateFromSoundDesignSpec, generateBatchFromEpisode } from "@/lib/audio/sunoSoundDesignGenerator";
-import prisma from "@/lib/db";
+import prisma from "@/lib/infra/db";
 import { Panel, Scene, Episode } from "@prisma/client";
 import { z } from "zod";
 

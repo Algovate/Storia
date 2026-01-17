@@ -7,7 +7,7 @@ import {
     FileText, Pencil, Eye, Maximize2, Minimize2,
     Sparkles, Wand2, Loader2, Import, Users, Library
 } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/infra/utils";
 
 import type { ScriptDetailLevel } from "@/types/script";
 import { QuickSeriesModelSelector } from "@/components/series/planning/QuickSeriesModelSelector";

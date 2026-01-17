@@ -4,7 +4,7 @@ import { useState, useRef, useEffect } from "react";
 import Image from "next/image";
 import { Button, Card, CardContent, Badge } from "@/components/ui";
 import { Loader2, Wand2, RotateCcw, CheckCircle, XCircle, Clock, Mic, Video as VideoIcon, Play, Pause, FileVideo } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/infra/utils";
 import type { Panel } from "@/types/episode";
 import { resolvePanelAudioUrl } from "@/lib/panels/audioUtils";
 

@@ -3,8 +3,8 @@ import fs from "fs";
 import path from "path";
 import { EnhancedSoundEffect } from "@/lib/audio/sfxCategories";
 import { loadRuntimeSfxLibrary } from "@/lib/audio/sfxLibraryRuntime";
-import prisma from "@/lib/db";
-import { handleSunoTaskPoll } from "@/lib/taskHandlers/suno";
+import prisma from "@/lib/infra/db";
+import { handleSunoTaskPoll } from "@/lib/tasks/handlers/suno";
 import { AsyncTaskType, AsyncTask } from "@prisma/client";
 
 // =============================================================================

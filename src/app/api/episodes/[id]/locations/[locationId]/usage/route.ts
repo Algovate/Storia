@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
-import prisma from "@/lib/db";
-import { handleApiError, successResponse, getRouteParams } from "@/lib/apiUtils";
+import prisma from "@/lib/infra/db";
+import { handleApiError, successResponse, getRouteParams } from "@/lib/api/utils";
 
 // GET /api/episodes/[id]/locations/[locationId]/usage - get location usage info
 export async function GET(

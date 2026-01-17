@@ -3,13 +3,13 @@ import fs from "fs";
 import ffmpeg, { FfmpegCommand } from "fluent-ffmpeg";
 import { PanelData, EpisodeBGMConfig } from "@/types/episode";
 import { generateMixedAudioTrack, EpisodeBGMOptions } from "@/lib/audio/audioMixer";
-import prisma from "@/lib/db";
+import prisma from "@/lib/infra/db";
 import {
     prepareVideoInputs,
     checkVideoAudioPerInput,
     cleanupTempFiles,
 } from "./videoStitcherUtils";
-import { logger } from "@/lib/logger"; // Import logger
+import { logger } from "@/lib/infra/logger"; // Import logger
 import { getVideoConfig } from "@/lib/config/server";
 
 // ============================================================================

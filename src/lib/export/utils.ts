@@ -1,7 +1,7 @@
 import { PanelData } from "@/types/episode";
 
 // Re-export specific modules
-export * from "../utils/fileUtils";
+export * from "../infra/utils/fileUtils";
 export * from "../video/videoStitcher";
 // Generate mixed audio track is now part of videoStitcher's internal dependencies or public API? 
 // It was exported before, let's export it from the new file just in case.

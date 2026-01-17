@@ -15,7 +15,7 @@ import {
     Users,
 } from "lucide-react";
 import { format } from "date-fns";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/infra/utils";
 import { Button, Badge, Card, CardContent } from "@/components/ui";
 
 import type { Panel, GenerationHistory, SeriesItem, EpisodeItem, Character } from "@/types/episode";

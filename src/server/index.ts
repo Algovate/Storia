@@ -15,10 +15,10 @@ import type {
     SocketData,
 } from "../types/socket";
 import { SocketEventType } from "../types/socket";
-import { setSocketIO } from "../lib/socket";
+import { setSocketIO } from "../lib/ws";
 import { getAppConfig, getEnvInt } from "../lib/config/server";
-import prisma from "../lib/db";
-import { processEpisodeTasks } from "../lib/taskPoller";
+import prisma from "../lib/infra/db";
+import { processEpisodeTasks } from "../lib/tasks/poller";
 
 // Load config from YAML with env var overrides
 const appConfig = getAppConfig();

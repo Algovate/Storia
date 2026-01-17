@@ -1,6 +1,6 @@
 "use client";
 
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/infra/utils";
 import { BGM_MOODS } from "@/lib/audio/soundDesign";
 import { Label } from "@/components/ui";
 

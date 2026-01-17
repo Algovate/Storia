@@ -1,12 +1,12 @@
 import { NextRequest } from "next/server";
-import prisma from "@/lib/db";
+import prisma from "@/lib/infra/db";
 import {
     getEpisodeId,
     handleApiError,
     successResponse,
     notFoundResponse,
     errorResponse,
-} from "@/lib/apiUtils";
+} from "@/lib/api/utils";
 import { AsyncTaskType } from "@prisma/client";
 
 // Helper to parse production locks

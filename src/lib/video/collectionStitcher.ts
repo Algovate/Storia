@@ -1,5 +1,5 @@
 import path from "path";
-import { downloadFile } from "@/lib/utils/fileUtils";
+import { downloadFile } from "@/lib/infra/utils/fileUtils";
 import {
     createTempFileManager,
     getVideoDuration,

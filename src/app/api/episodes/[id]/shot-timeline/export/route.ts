@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
-import prisma from "@/lib/db";
-import { getEpisodeId, handleApiError, successResponse, notFoundResponse } from "@/lib/apiUtils";
+import prisma from "@/lib/infra/db";
+import { getEpisodeId, handleApiError, successResponse, notFoundResponse } from "@/lib/api/utils";
 
 // =============================================================================
 // GET /api/episodes/[id]/shot-timeline/export

@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import prisma from "@/lib/db";
+import prisma from "@/lib/infra/db";
 import { generateThumbnail } from "@/lib/image/operations";
 import { deletePublicFile, loadPublicImageAsBase64 } from "@/lib/image/operations";
 import { z } from "zod";
@@ -10,7 +10,7 @@ import {
     notFoundResponse,
     badRequestResponse,
     errorResponse,
-} from "@/lib/apiUtils";
+} from "@/lib/api/utils";
 
 const setThumbnailFromPanelSchema = z.object({
     panelId: z.string(),

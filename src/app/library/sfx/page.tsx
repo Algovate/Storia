@@ -8,7 +8,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Loader2, Download, AlertCircle, CheckCircle2, Trash2, Search, Filter } from "lucide-react";
 import { SFXCategory } from "@/lib/audio/sfxCategories";
 import { SFXCard } from "@/components/library/SFXCard";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/infra/utils";
 
 interface SFXStatus extends EnhancedSoundEffect {
     status: "present" | "missing";

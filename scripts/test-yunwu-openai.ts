@@ -31,7 +31,7 @@ if (fs.existsSync(envPath)) {
     console.log('.env loaded');
 }
 
-import { createYunwuAdapter } from '../src/lib/videoAdapters/yunwu/index';
+import { createYunwuAdapter } from '../src/lib/video/adapters/yunwu/index';
 import { VideoShotSpec } from '../src/types/shotSpec';
 
 async function main() {

@@ -1,5 +1,5 @@
 import { HarmCategory, HarmBlockThreshold } from "@google/genai";
-import { buildContentArray } from "../geminiConfig";
+import { buildContentArray } from "./config";
 import { unifiedAI as genAI } from "./unifiedClient";
 import { getEffectiveModel, getAIConfig } from "../config/server";
 import type { EpisodeSanitizationConfig, SeriesSanitizationConfig } from "@/types/episode";

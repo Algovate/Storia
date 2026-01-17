@@ -2,7 +2,7 @@
 
 import { Button } from "@/components/ui";
 import { Eye, EyeOff, Type, Zap, HelpCircle } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/infra/utils";
 import type { SubtitleType } from "@/types/subtitleTypes";
 
 // Re-export for backward compatibility

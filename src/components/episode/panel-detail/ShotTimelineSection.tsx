@@ -3,7 +3,7 @@ import { ChevronDown, ChevronRight, Sparkles, RefreshCw, CheckCircle2, Clock, Ca
 import { DryRunDialog } from "@/components/common/DryRunDialog";
 import type { Panel } from "@/types/episode";
 import type { ShotTimelinePlan, ShotTimelinePhase } from "@/types/keyframes";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/infra/utils";
 
 interface ShotTimelineSectionProps {
     panel: Panel;

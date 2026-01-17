@@ -1,8 +1,8 @@
 
-import prisma from "@/lib/db";
-import { DEFAULT_VIDEO_MODEL } from "@/lib/constants";
+import prisma from "@/lib/infra/db";
+import { DEFAULT_VIDEO_MODEL } from "@/lib/config/constants";
 import { getVideoModelCapabilities, snapDuration } from "@/lib/modelCapabilities";
-import { getVideoAdapter } from "@/lib/videoAdapters";
+import { getVideoAdapter } from "@/lib/video/adapters";
 import { resolveVideoStyleContext } from '@/lib/video/styleContext';
 import { generateShotSpecFromPanel, type PanelInput } from "@/lib/story/motionPlanner";
 import { parseSoundDesignSpec } from "@/lib/audio/soundDesign";
@@ -13,11 +13,11 @@ import { buildKeyframeSegments, parsePanelKeyframes } from "@/lib/panels/keyfram
 import type { Panel } from "@prisma/client";
 
 // Initialize adapters
-import '@/lib/videoAdapters/localAdapter';
-import '@/lib/videoAdapters/volcengineAdapter';
-import '@/lib/videoAdapters/sora2Adapter';
-import '@/lib/videoAdapters/gptproto';
-import '@/lib/videoAdapters/yunwu';
+import '@/lib/video/adapters/localAdapter';
+import '@/lib/video/adapters/volcengineAdapter';
+import '@/lib/video/adapters/sora2Adapter';
+import '@/lib/video/adapters/gptproto';
+import '@/lib/video/adapters/yunwu';
 
 interface ExtendedPanel extends Panel {
     visualEnrichment?: string;

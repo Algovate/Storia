@@ -2,12 +2,12 @@
 
 import { Search, Grid3x3, List, X } from "lucide-react";
 import { Button } from "@/components/ui";
-import type { EpisodeFilters } from "@/lib/episodeFilters";
+import type { EpisodeFilters } from "@/lib/episode/filters";
 import {
     STATUS_FILTER_OPTIONS,
     MODE_FILTER_OPTIONS,
     SORT_OPTIONS,
-} from "@/lib/episodeFilters";
+} from "@/lib/episode/filters";
 import { FilterDropdown } from "./FilterDropdown";
 import { useClickOutside } from "@/hooks/useClickOutside";
 import { useState, useRef, useCallback } from "react";

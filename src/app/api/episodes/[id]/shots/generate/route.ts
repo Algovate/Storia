@@ -1,9 +1,9 @@
 import { NextRequest } from "next/server";
-import prisma from "@/lib/db";
-import { getEpisodeId, handleApiError, successResponse, notFoundResponse, badRequestResponse } from "@/lib/apiUtils";
+import prisma from "@/lib/infra/db";
+import { getEpisodeId, handleApiError, successResponse, notFoundResponse, badRequestResponse } from "@/lib/api/utils";
 import { z } from "zod";
 import { AsyncTaskStatus, AsyncTaskType } from "@prisma/client";
-import { emitTaskComplete, emitTaskUpdate } from "@/lib/socket";
+import { emitTaskComplete, emitTaskUpdate } from "@/lib/ws";
 
 // =============================================================================
 // Schema
@@ -64,7 +64,7 @@ export async function POST(
         const selectedModel = model || episode?.videoModel || 'local-ffmpeg';
 
         // Create batch identifier for grouping child tasks
-        const { generateBatchId } = await import("@/lib/taskHandlers/batchUtils");
+        const { generateBatchId } = await import("@/lib/tasks/handlers/batchUtils");
         const batchId = panels.length > 0 ? generateBatchId() : null;
 
         if (dryRun) {

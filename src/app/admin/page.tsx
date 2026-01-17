@@ -1,7 +1,7 @@
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/Card";
 import { Activity, Users, CheckCircle2, XCircle, LayoutDashboard, Zap } from "lucide-react";
 
-import prisma from "@/lib/db";
+import prisma from "@/lib/infra/db";
 
 export const dynamic = "force-dynamic";
 

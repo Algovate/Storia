@@ -4,7 +4,7 @@
  */
 import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
-import { prisma } from "@/lib/db";
+import { prisma } from "@/lib/infra/db";
 import { z } from "zod";
 
 const registerSchema = z.object({

@@ -4,7 +4,7 @@ import { useState } from "react";
 import type { EpisodeItem } from "@/types/episode";
 import { Button } from "@/components/ui/Button";
 import { Plus, Package, Loader2 } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/infra/utils";
 import {
     Dialog,
     DialogContent,

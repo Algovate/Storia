@@ -1,12 +1,12 @@
 import { NextRequest } from "next/server";
-import prisma from "@/lib/db";
+import prisma from "@/lib/infra/db";
 import { z } from "zod";
 import {
     getRouteParams,
     handleApiError,
     successResponse,
     notFoundResponse,
-} from "@/lib/apiUtils";
+} from "@/lib/api/utils";
 
 const updateSceneSchema = z.object({
     description: z.string().min(1, "场景描述不能为空").optional(),

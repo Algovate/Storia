@@ -6,7 +6,7 @@
 
 import path from "path";
 import fs from "fs";
-import { getSfxById, getDefaultSFXByType } from "@/lib/musicLibrary";
+import { getSfxById, getDefaultSFXByType } from "@/lib/audio/bgm/library";
 import { getRuntimeSfxById, getRuntimeCandidatesByType } from "@/lib/audio/sfxLibraryRuntime";
 
 // Base directories for audio files

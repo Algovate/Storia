@@ -1,13 +1,13 @@
 import { NextRequest } from "next/server";
-import prisma from "@/lib/db";
+import prisma from "@/lib/infra/db";
 import {
     getEpisodeId,
     handleApiError,
     successResponse,
     notFoundResponse,
     errorResponse,
-} from "@/lib/apiUtils";
-import { emitTaskUpdate } from "@/lib/socket";
+} from "@/lib/api/utils";
+import { emitTaskUpdate } from "@/lib/ws";
 
 export async function POST(
     request: NextRequest,

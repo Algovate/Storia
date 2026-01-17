@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
-import prisma from "@/lib/db";
-import { handleApiError, notFoundResponse, successResponse, errorResponse } from "@/lib/apiUtils";
+import prisma from "@/lib/infra/db";
+import { handleApiError, notFoundResponse, successResponse, errorResponse } from "@/lib/api/utils";
 
 // POST /api/episodes/[id]/scenes/[sceneId]/sync-to-series
 // Updates the linked series location with this episode scene's data

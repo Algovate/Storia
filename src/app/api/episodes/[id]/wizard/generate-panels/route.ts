@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
-import { getEpisodeId, handleApiError, successResponse } from "@/lib/apiUtils";
-import prisma from "@/lib/db";
-import { StoryService } from "@/lib/services/storyService";
+import { getEpisodeId, handleApiError, successResponse } from "@/lib/api/utils";
+import prisma from "@/lib/infra/db";
+import { StoryService } from "@/lib/episode/services/storyService";
 import { convertWizardData } from "@/lib/wizard/typeConversion";
 import type { AnalyzedCharacter, AnalyzedScene } from "@/lib/ai/story/types";
 import type { ScriptBeat } from "@/types/script";

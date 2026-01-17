@@ -1,5 +1,5 @@
 
-import prisma from "@/lib/db";
+import prisma from "@/lib/infra/db";
 import { generateSpeech } from "@/lib/audio/generation";
 import { parseSoundDesignSpec, serializeSoundDesignSpec } from "@/lib/audio/soundDesign";
 import { ensureSpeechTracks } from "@/lib/audio/provisioning";

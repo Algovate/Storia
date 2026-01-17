@@ -6,7 +6,7 @@ import {
     parseSoundDesignSpec,
     serializeSoundDesignSpec,
 } from "@/lib/audio/soundDesign";
-import prisma from "@/lib/db";
+import prisma from "@/lib/infra/db";
 import { logDirectorAudit } from "@/lib/audit/directorAudit";
 
 /**

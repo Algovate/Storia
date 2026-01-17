@@ -1,6 +1,6 @@
 import { Header, PageContainer } from "@/components/layout";
 import { SeriesListClient } from "@/components/series";
-import prisma from "@/lib/db";
+import prisma from "@/lib/infra/db";
 import { Layers } from "lucide-react";
 
 export const dynamic = "force-dynamic";

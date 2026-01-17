@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from "react";
 import type { EnhancedScriptBeat } from "@/types/script";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/infra/utils";
 
 interface TextHighlightOverlayProps {
     textContent: string;

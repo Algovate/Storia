@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
-import prisma from "@/lib/db";
-import { handleApiError, successResponse, notFoundResponse } from "@/lib/apiUtils";
+import prisma from "@/lib/infra/db";
+import { handleApiError, successResponse, notFoundResponse } from "@/lib/api/utils";
 import { generateVariations } from "@/lib/ai/variationGenerator";
 
 // POST /api/series/[id]/used-elements/[elementId]/variations

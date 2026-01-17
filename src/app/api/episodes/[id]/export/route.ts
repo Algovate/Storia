@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import prisma from "@/lib/db";
+import prisma from "@/lib/infra/db";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { AsyncTaskType } from "@prisma/client";
@@ -15,8 +15,8 @@ import {
   successResponse,
   notFoundResponse,
   badRequestResponse,
-} from "@/lib/apiUtils";
-import { emitTaskUpdate, emitTaskComplete } from "@/lib/socket";
+} from "@/lib/api/utils";
+import { emitTaskUpdate, emitTaskComplete } from "@/lib/ws";
 
 // POST /api/episodes/[id]/export - Export comic in specified format
 export async function POST(

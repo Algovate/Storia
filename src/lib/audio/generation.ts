@@ -4,10 +4,10 @@ import ffmpeg from 'fluent-ffmpeg';
 import ffmpegInstaller from '@ffmpeg-installer/ffmpeg';
 import { Readable } from 'stream';
 import { GenerateContentConfig } from '@google/genai';
-import { genAI } from '../geminiConfig';
+import { genAI } from '../ai/config';
 import { getEffectiveModel } from "@/lib/config/server";
 import { resolveModelProvider } from "@/lib/ai/modelRegistry";
-import { getTTSAdapter } from "../ttsAdapters";
+import { getTTSAdapter } from "../adapters/tts";
 import { VoiceConfig, Character } from "@/types/episode";
 import {
     buildTTSPrompt,

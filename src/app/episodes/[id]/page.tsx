@@ -1,5 +1,5 @@
 import { notFound, redirect } from "next/navigation";
-import prisma from "@/lib/db";
+import prisma from "@/lib/infra/db";
 
 interface EpisodePageProps {
     params: Promise<{ id: string }>;

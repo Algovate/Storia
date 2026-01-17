@@ -6,7 +6,7 @@
 import path from "path";
 import fs from "fs";
 import ffmpeg, { FfmpegCommand } from "fluent-ffmpeg";
-import { logger } from "@/lib/logger"; // Import logger
+import { logger } from "@/lib/infra/logger"; // Import logger
 
 // ============================================================================
 // Constants

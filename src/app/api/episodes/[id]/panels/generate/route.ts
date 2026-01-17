@@ -1,15 +1,15 @@
 import { NextRequest } from "next/server";
-import prisma from "@/lib/db";
+import prisma from "@/lib/infra/db";
 import { z } from "zod";
 import type { Panel, PanelStatus } from "@prisma/client";
 import { AsyncTaskType } from "@prisma/client";
-import { getEpisodeId, handleApiError, successResponse, notFoundResponse, badRequestResponse } from "@/lib/apiUtils";
+import { getEpisodeId, handleApiError, successResponse, notFoundResponse, badRequestResponse } from "@/lib/api/utils";
 import {
     loadImageAsBase64,
     type CharacterWithRef,
     type PanelWithScene,
 } from "@/lib/panels/generation";
-import { emitBatchProgress } from "@/lib/socket";
+import { emitBatchProgress } from "@/lib/ws";
 import { getStyleContext } from "@/lib/style/composer";
 import { RepresentationType } from "@/lib/style/profiles";
 

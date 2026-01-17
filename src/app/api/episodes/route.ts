@@ -1,8 +1,8 @@
 import { NextRequest } from "next/server";
-import prisma from "@/lib/db";
-import { handleApiError, successResponse, errorResponse } from "@/lib/apiUtils";
+import prisma from "@/lib/infra/db";
+import { handleApiError, successResponse, errorResponse } from "@/lib/api/utils";
 import { createEpisodeSchema, EPISODE_DEFAULTS } from "@/lib/schemas/episodeSchemas";
-import { getCurrentUser } from "@/lib/authUtils";
+import { getCurrentUser } from "@/lib/auth/utils";
 
 function toJsonString(value: unknown) {
     if (value === undefined) return undefined;

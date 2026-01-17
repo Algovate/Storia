@@ -2,7 +2,7 @@
 
 import { useRef, useState, useEffect, useCallback } from "react";
 import { Button } from "@/components/ui";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/infra/utils";
 import { Play, Pause, Volume2, VolumeX } from "lucide-react";
 import { EnhancedSoundEffect } from "@/lib/audio/sfxCategories";
 

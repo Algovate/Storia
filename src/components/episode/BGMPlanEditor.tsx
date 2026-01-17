@@ -3,10 +3,10 @@
 import { useState } from "react";
 import { Input, Label, Button } from "@/components/ui";
 import { Music, Loader2, Sparkles } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/infra/utils";
 import { BGMPlan } from "@/types/episode";
 import { getBPMRangeForMood } from "@/lib/audio/soundDesign";
-import { BGM_LIBRARY } from "@/lib/musicLibrary";
+import { BGM_LIBRARY } from "@/lib/audio/bgm/library";
 import { useSunoGeneration } from "@/hooks/useSunoGeneration";
 import { BGMMoodSelector } from "./bgm/BGMMoodSelector";
 

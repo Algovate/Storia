@@ -7,7 +7,7 @@ import { EpisodeToolbar } from "./EpisodeToolbar";
 import { BatchActions } from "./BatchActions";
 import { useEpisodeFilters } from "@/hooks/useEpisodeFilters";
 import type { EpisodeWithCounts } from "@/types/episodeFilters";
-import type { SeriesWithCounts } from "@/lib/dashboard";
+import type { SeriesWithCounts } from "@/lib/episode/dashboard";
 
 interface EpisodesListProps {
     episodes: EpisodeWithCounts[];

@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
-import prisma from "@/lib/db";
-import { apiHandler, successResponse, getEpisodeId } from "@/lib/apiUtils";
+import prisma from "@/lib/infra/db";
+import { apiHandler, successResponse, getEpisodeId } from "@/lib/api/utils";
 import { AsyncTaskType } from "@prisma/client";
 
 export async function POST(

@@ -2,7 +2,7 @@
 import { resolveModelProvider } from "./modelRegistry";
 import { getProvider } from "./providers";
 import type { GenerateContentParams, UnifiedResponse, ImageGenerationInput, ImageGenerationOutput } from "./providers/types";
-import { DEFAULT_IMAGE_MODEL } from "@/lib/constants";
+import { DEFAULT_IMAGE_MODEL } from "@/lib/config/constants";
 
 export class UnifiedAIClient {
     public models = {

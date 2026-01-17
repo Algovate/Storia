@@ -1,7 +1,7 @@
 
 import { NextRequest } from "next/server";
-import prisma from "@/lib/db";
-import { getEpisodeId, handleApiError, successResponse, badRequestResponse } from "@/lib/apiUtils";
+import prisma from "@/lib/infra/db";
+import { getEpisodeId, handleApiError, successResponse, badRequestResponse } from "@/lib/api/utils";
 import { resequencePanelOrders, resolveSceneId, shiftPanelOrders } from "@/lib/panels/utils";
 import { z } from "zod";
 

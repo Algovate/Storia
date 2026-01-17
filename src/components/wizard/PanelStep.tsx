@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/Button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Loader2, Clapperboard, ArrowLeft, CheckCircle, Square, CheckSquare } from "lucide-react";
 import type { AnalyzedScene } from "@/lib/ai/story/types";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/infra/utils";
 
 interface PanelStepProps {
     scenes: AnalyzedScene[];

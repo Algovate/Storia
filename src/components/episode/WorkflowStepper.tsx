@@ -1,8 +1,8 @@
 "use client";
 
 import { EpisodeStatus } from "@prisma/client";
-import { EPISODE_STATUS_CONFIG } from "@/lib/constants";
-import { cn } from "@/lib/utils";
+import { EPISODE_STATUS_CONFIG } from "@/lib/config/constants";
+import { cn } from "@/lib/infra/utils";
 import { Check } from "lucide-react";
 
 interface WorkflowStepperProps {

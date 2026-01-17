@@ -3,7 +3,7 @@
 import { CompactSelect, SwitchRow, ChipSelector, Separator, LockedBadge } from "@/components/ui";
 import { Laugh, Wand2, ShieldCheck, ShieldOff } from "lucide-react";
 import { REPRESENTATION_TYPES, STYLE_PRESET_CATALOG, type RepresentationType } from "@/lib/style/profiles";
-import { IMAGE_GEN_MODELS, IMAGE_EDIT_MODELS } from "@/lib/constants";
+import { IMAGE_GEN_MODELS, IMAGE_EDIT_MODELS } from "@/lib/config/constants";
 import { useActiveModels } from "@/hooks/useActiveModels";
 import { SORA_STYLES } from "@/lib/video/soraStyles";
 

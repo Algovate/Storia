@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Video as VideoIcon, ChevronDown, ChevronRight } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/infra/utils";
 
 interface CameraMotionPickerProps {
     value?: string;

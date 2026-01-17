@@ -9,7 +9,7 @@ import { Card } from "@/components/ui";
 import { EpisodeStatusBadge } from "./EpisodeStatusBadge";
 import { RepresentationTypeBadge } from "./ComicModeBadge";
 import { DeleteEpisodeButton } from "./DeleteEpisodeButton";
-import { formatRelativeTime } from "@/lib/utils";
+import { formatRelativeTime } from "@/lib/infra/utils";
 import { BookOpen, Clock, FileText, Users, ImageIcon } from "lucide-react";
 
 interface EpisodeListCardProps {

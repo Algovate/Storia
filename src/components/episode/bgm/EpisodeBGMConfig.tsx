@@ -17,7 +17,7 @@ import { BGM_MOODS } from "@/lib/audio/soundDesign";
 import { BGMMoodSelector } from "./BGMMoodSelector";
 import { BGMPlayer } from "./BGMPlayer";
 import { Switch } from "@/components/ui/switch";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/infra/utils";
 
 interface EpisodeBGMConfigProps {
     episodeId: string;
