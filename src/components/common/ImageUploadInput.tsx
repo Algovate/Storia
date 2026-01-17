@@ -109,6 +109,7 @@ export function ImageUploadInput({
                             alt="Preview"
                             fill
                             className="object-cover"
+                            sizes="(max-width: 768px) 100vw, 50vw"
                             onLoad={() => setIsValidImage(true)}
                             onError={() => setIsValidImage(false)}
                             unoptimized

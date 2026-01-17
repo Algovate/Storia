@@ -30,11 +30,13 @@ export async function POST(
         });
 
         if (!episode) {
+            console.error(`[UseSeriesCharacter] Episode not found: ${episodeId}`);
             return notFoundResponse("Episode");
         }
 
         // Require episode to be part of a series to use series characters
         if (!episode.seriesId) {
+            console.error(`[UseSeriesCharacter] Episode ${episodeId} has no seriesId`);
             return errorResponse(
                 "Episode must be part of a series to use series characters",
                 400
@@ -47,11 +49,15 @@ export async function POST(
         });
 
         if (!seriesCharacter) {
+            console.error(`[UseSeriesCharacter] Series character not found: ${seriesCharacterId}`);
             return notFoundResponse("Series character");
         }
 
         // Validate that the series character belongs to the same series as the episode
         if (seriesCharacter.seriesId !== episode.seriesId) {
+            console.error(
+                `[UseSeriesCharacter] Mismatch: Series char ${seriesCharacterId} (series ${seriesCharacter.seriesId}) vs Episode ${episodeId} (series ${episode.seriesId})`
+            );
             return errorResponse(
                 "Series character does not belong to the same series as the episode",
                 400
@@ -68,10 +74,7 @@ export async function POST(
         if (existingCharacter) {
             // Link existing character to series character
             if (existingCharacter.seriesCharacterId) {
-                return errorResponse(
-                    `Character "${seriesCharacter.name}" is already linked to a series character`,
-                    400
-                );
+                return successResponse(existingCharacter);
             }
 
             // Update existing character to link it
@@ -121,14 +124,14 @@ export async function POST(
                     seriesCharacterId: seriesCharacter.id,
                     referenceImages: seriesCharacter.imageUrl
                         ? {
-                              create: {
-                                  imageUrl: seriesCharacter.imageUrl,
-                                  thumbnailUrl: seriesCharacter.thumbnailUrl || undefined,
-                                  imageData: seriesCharacter.imageData || undefined,
-                                  isConfirmed: seriesCharacter.isConfirmed,
-                                  imageType: "sheet",
-                              },
-                          }
+                            create: {
+                                imageUrl: seriesCharacter.imageUrl,
+                                thumbnailUrl: seriesCharacter.thumbnailUrl || undefined,
+                                imageData: seriesCharacter.imageData || undefined,
+                                isConfirmed: seriesCharacter.isConfirmed,
+                                imageType: "sheet",
+                            },
+                        }
                         : undefined,
                 },
                 include: {

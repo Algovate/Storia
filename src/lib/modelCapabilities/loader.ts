@@ -23,6 +23,7 @@ import {
 // =============================================================================
 
 interface ImageModelYaml {
+    model_id?: string;
     supports_aspect_ratio: boolean;
     supports_resolution: boolean;
     supports_reference_images: boolean;
@@ -31,6 +32,7 @@ interface ImageModelYaml {
 }
 
 interface VideoModelYaml {
+    model_id?: string;
     model_family?: string;
     supports_start_frame: boolean;
     supports_end_frame: boolean;
@@ -45,6 +47,7 @@ interface VideoModelYaml {
 }
 
 interface ImageEditModelYaml {
+    model_id?: string;
     supports_prompt: boolean;
     supports_source_image: boolean;
     supports_seed?: boolean;
@@ -150,18 +153,17 @@ export function getImageModelCapabilities(modelName: string): ImageModelCapabili
         return caps;
     }
 
-    // Fuzzy match for partial model names
+    // Fuzzy match for partial model names OR match by model_id
     for (const [key, value] of Object.entries(config.image_models)) {
-        if (modelName.includes(key) || key.includes(modelName)) {
+        if (modelName.includes(key) || key.includes(modelName) || value.model_id === modelName) {
             const caps = parseImageCapabilities(value);
             imageCapabilitiesCache.set(modelName, caps);
             return caps;
         }
     }
 
-    // Warn about unknown model and return defaults
-    console.warn(`[modelCapabilities] Unknown image model: "${modelName}", using defaults`);
-    return DEFAULT_IMAGE_CAPABILITIES;
+    // WARN: User requested strict error instead of fallback
+    throw new Error(`[modelCapabilities] Unknown image model: "${modelName}". Please ensure it is defined in config/models.yaml`);
 }
 
 /**
@@ -231,18 +233,17 @@ export function getImageEditModelCapabilities(modelName: string): ImageEditModel
         return caps;
     }
 
-    // Fuzzy match for partial model names
+    // Fuzzy match for partial model names OR match by model_id
     for (const [key, value] of Object.entries(config.image_edit_models)) {
-        if (modelName.includes(key) || key.includes(modelName)) {
+        if (modelName.includes(key) || key.includes(modelName) || value.model_id === modelName) {
             const caps = parseImageEditCapabilities(value);
             imageEditCapabilitiesCache.set(modelName, caps);
             return caps;
         }
     }
 
-    // Warn about unknown model and return defaults
-    console.warn(`[modelCapabilities] Unknown image edit model: "${modelName}", using defaults`);
-    return DEFAULT_IMAGE_EDIT_CAPABILITIES;
+    // WARN: User requested strict error instead of fallback
+    throw new Error(`[modelCapabilities] Unknown image edit model: "${modelName}". Please ensure it is defined in config/models.yaml`);
 }
 
 /**
@@ -310,18 +311,17 @@ export function getVideoModelCapabilities(modelName: string): VideoModelCapabili
         return caps;
     }
 
-    // Fuzzy match for partial model names
+    // Fuzzy match for partial model names OR match by model_id
     for (const [key, value] of Object.entries(config.video_models)) {
-        if (modelName.includes(key) || key.includes(modelName)) {
+        if (modelName.includes(key) || key.includes(modelName) || value.model_id === modelName) {
             const caps = parseVideoCapabilities(value);
             videoCapabilitiesCache.set(modelName, caps);
             return caps;
         }
     }
 
-    // Warn about unknown model and return defaults
-    console.warn(`[modelCapabilities] Unknown video model: "${modelName}", using defaults`);
-    return DEFAULT_VIDEO_CAPABILITIES;
+    // WARN: User requested strict error instead of fallback
+    throw new Error(`[modelCapabilities] Unknown video model: "${modelName}". Please ensure it is defined in config/models.yaml`);
 }
 
 /**

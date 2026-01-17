@@ -27,6 +27,7 @@ export interface ShotTimelineInput {
         transitionType?: string | null;
     } | null;
     dryRun?: boolean;
+    model?: string;
 }
 
 /**
@@ -35,7 +36,7 @@ export interface ShotTimelineInput {
 export async function generateShotTimelinePlan(
     input: ShotTimelineInput
 ): Promise<ShotTimelinePlan> {
-    const modelName = getEffectiveModel("shot_timeline_analysis", "text");
+    const modelName = input.model || getEffectiveModel("shot_timeline_analysis", "text");
 
     const prompt = buildShotTimelinePrompt(input);
 
