@@ -1,4 +1,4 @@
-import type { NextRequest } from "next/server";
+import { NextRequest } from "next/server";
 import prisma from "@/lib/infra/db";
 import { z } from "zod";
 import { AsyncTaskType } from "@prisma/client";
@@ -7,6 +7,7 @@ import {
     handleApiError,
     successResponse,
     notFoundResponse,
+    errorResponse,
 } from "@/lib/api/utils";
 
 const generateLocationSchema = z.object({
@@ -24,16 +25,42 @@ export async function POST(
 ) {
     try {
         const { id: episodeId, locationId } = await getRouteParams(params);
+        console.log(`[generate-location] Processing request for episodeId=${episodeId}, locationId=${locationId}`);
         const body = await request.json().catch(() => ({}));
         const requestData = generateLocationSchema.parse(body);
 
-        const location = await prisma.episodeLocation.findFirst({
+        let location = await prisma.episodeLocation.findFirst({
             where: { id: locationId, episodeId },
         });
 
         if (!location) {
+            // Check if location exists but belongs to a different episode
+            const locationAnywhere = await prisma.episodeLocation.findUnique({
+                where: { id: locationId },
+                select: { id: true, episodeId: true, name: true },
+            });
+
+            if (locationAnywhere) {
+                console.log(`[generate-location] Location exists but belongs to different episode: locationId=${locationId}, belongsTo=${locationAnywhere.episodeId}, requestedFor=${episodeId}`);
+                return errorResponse(`Location "${locationAnywhere.name}" belongs to a different episode`, 400);
+            }
+
+            // Check if it's a series location that needs to be promoted
+            const seriesLocation = await prisma.seriesLocation.findUnique({
+                where: { id: locationId },
+                select: { id: true, name: true },
+            });
+
+            if (seriesLocation) {
+                console.log(`[generate-location] Location ID is a series location, not an episode location: locationId=${locationId}`);
+                return errorResponse(`Location "${seriesLocation.name}" is a series location. Please use it in this episode first to create an episode location.`, 400);
+            }
+
+            console.log(`[generate-location] Location not found anywhere: locationId=${locationId}, episodeId=${episodeId}`);
             return notFoundResponse("EpisodeLocation");
         }
+        
+        console.log(`[generate-location] Location found: ${location.name}`);
 
         // Fetch episode config
         const episode = await prisma.episode.findUnique({
@@ -93,6 +120,7 @@ export async function POST(
         }, 202);
 
     } catch (error) {
+        console.error(`[generate-location] Error:`, error);
         return handleApiError(error, "generate location image");
     }
 }
