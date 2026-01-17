@@ -46,6 +46,7 @@ export async function POST(
                         m.generatePanelsForScene(scene, {
                             characters: characters as AnalyzedCharacter[],
                             scriptBeats: beats,
+                            storyText: storyText, // Pass storyText for beat filtering
                             // Optional: Pass target duration or style preference if available in request
                             // For now using defaults
                         })

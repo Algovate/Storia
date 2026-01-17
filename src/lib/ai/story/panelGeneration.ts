@@ -9,6 +9,7 @@ import { sanitizeContent } from "../contentSanitizer";
 import type { AnalyzedCharacter, AnalyzedScene, AnalyzedPanel } from "./types";
 import { getRepresentationTypeLabel, type RepresentationType } from "@/lib/style/profiles";
 import type { EpisodeSanitizationConfig, SeriesSanitizationConfig } from "@/types/episode";
+import { findTextRange, rangesOverlap } from "@/lib/story/textHighlighting";
 
 export interface GeneratePanelsOptions {
     characters: AnalyzedCharacter[]; // REQUIRED: Strong dependency
@@ -20,6 +21,7 @@ export interface GeneratePanelsOptions {
     scriptText?: string;
     scriptBeats?: { id: string; title: string; summary: string; cameraHint?: string; reference?: string; }[];
     scriptDetailLevel?: string;
+    storyText?: string; // Original story text for beat filtering
     sanitizationConfig?: {
         episode?: EpisodeSanitizationConfig | null;
         series?: SeriesSanitizationConfig | null;
@@ -34,6 +36,80 @@ function buildNarrationInstruction(preference: "auto" | "low" | "none"): string 
         return "旁白控制：尽量少用 narration，旁白分镜不超过总数的 20%，优先用 dialogue。";
     }
     return "旁白控制：保持对话与旁白平衡，按剧情需要分配。";
+}
+
+/**
+ * Filter beats that are relevant to a specific scene based on text matching
+ * Uses scene.evidenceRefs and beats.reference to find overlapping text ranges
+ */
+function filterBeatsForScene(
+    scene: AnalyzedScene,
+    beats: { id: string; title: string; summary: string; cameraHint?: string; reference?: string; }[],
+    storyText?: string
+): { id: string; title: string; summary: string; cameraHint?: string; reference?: string; }[] {
+    if (!beats || beats.length === 0) {
+        return [];
+    }
+
+    // If no storyText or scene evidenceRefs, return all beats (fallback behavior)
+    if (!storyText || !scene.evidenceRefs || scene.evidenceRefs.length === 0) {
+        logger.warn(`[filterBeatsForScene] No storyText or scene evidenceRefs, returning all ${beats.length} beats for scene "${scene.name}"`);
+        return beats;
+    }
+
+    // Extract scene evidence content
+    const sceneEvidenceContents: string[] = [];
+    for (const ref of scene.evidenceRefs) {
+        if (typeof ref === 'object' && ref !== null && 'content' in ref) {
+            const content = String(ref.content);
+            if (content.trim()) {
+                sceneEvidenceContents.push(content);
+            }
+        } else if (typeof ref === 'string' && ref.trim()) {
+            sceneEvidenceContents.push(ref);
+        }
+    }
+
+    if (sceneEvidenceContents.length === 0) {
+        logger.warn(`[filterBeatsForScene] No valid evidence content in scene "${scene.name}", returning all ${beats.length} beats`);
+        return beats;
+    }
+
+    // Find text ranges for scene evidence
+    const sceneRanges = sceneEvidenceContents
+        .map(content => findTextRange(storyText, content))
+        .filter((range): range is NonNullable<typeof range> => range !== null);
+
+    if (sceneRanges.length === 0) {
+        logger.warn(`[filterBeatsForScene] Could not find text ranges for scene evidence, returning all ${beats.length} beats for scene "${scene.name}"`);
+        return beats;
+    }
+
+    // Filter beats by checking if their reference overlaps with scene evidence ranges
+    const filteredBeats = beats.filter(beat => {
+        if (!beat.reference || !beat.reference.trim()) {
+            // If beat has no reference, include it (might be relevant)
+            return true;
+        }
+
+        const beatRange = findTextRange(storyText, beat.reference);
+        if (!beatRange) {
+            // If we can't find the beat's reference in storyText, include it (fallback)
+            return true;
+        }
+
+        // Check if beat range overlaps with any scene evidence range
+        const overlaps = sceneRanges.some(sceneRange => rangesOverlap(beatRange, sceneRange));
+        
+        if (overlaps) {
+            logger.debug(`[filterBeatsForScene] Beat "${beat.id}" matches scene "${scene.name}"`);
+        }
+
+        return overlaps;
+    });
+
+    logger.info(`[filterBeatsForScene] Filtered ${beats.length} beats to ${filteredBeats.length} for scene "${scene.name}"`);
+    return filteredBeats;
 }
 
 export async function generatePanelsForScene(
@@ -86,10 +162,14 @@ export async function generatePanelsForScene(
 
     let scriptContext = "";
     if (options.scriptBeats && options.scriptBeats.length > 0) {
-        const beatSummary = options.scriptBeats.map(b =>
-            `- [${b.id}] ${b.title} (${b.summary}) ${b.cameraHint ? `[镜头建议: ${b.cameraHint}]` : ''}`
-        ).join('\n');
-        scriptContext = `
+        // Filter beats to only include those relevant to this scene
+        const filteredBeats = filterBeatsForScene(scene, options.scriptBeats, options.storyText);
+        
+        if (filteredBeats.length > 0) {
+            const beatSummary = filteredBeats.map(b =>
+                `- [${b.id}] ${b.title} (${b.summary}) ${b.cameraHint ? `[镜头建议: ${b.cameraHint}]` : ''}`
+            ).join('\n');
+            scriptContext = `
         **【参考剧本 Beats】**：
         以下是剧本节拍，请重点参考这些 Beats 中的视觉描述和镜头建议来设计分镜：
         ${beatSummary}
@@ -97,6 +177,16 @@ export async function generatePanelsForScene(
         **要求**：
         - 如果 Beat 中有明确的 cameraHint，请尽量采纳。
         - 分镜应覆盖这些 Beats 的关键内容。`;
+        } else {
+            logger.info(`[generatePanelsForScene] No beats matched scene "${scene.name}", using scriptText fallback if available`);
+            // Fallback to scriptText if no beats match
+            if (options.scriptText) {
+                scriptContext = `
+        **【参考原剧本】**：
+        ${options.scriptText.slice(0, 1000)}...
+        `;
+            }
+        }
     } else if (options.scriptText) {
         scriptContext = `
         **【参考原剧本】**：

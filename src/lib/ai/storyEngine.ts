@@ -74,7 +74,8 @@ export async function parseStory(
       sceneCount: sceneCount,
       scriptText: options?.scriptText,
       scriptBeats: options?.scriptBeats,
-      scriptDetailLevel: options?.scriptDetailLevel
+      scriptDetailLevel: options?.scriptDetailLevel,
+      storyText: storyText // Pass storyText for beat filtering
     };
 
     try {

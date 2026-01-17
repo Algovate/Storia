@@ -1,0 +1,40 @@
+flowchart TD
+    Start([开始: rawText 故事文本]) --> Init[1. 初始化<br/>获取 Episode 信息]
+    Init --> SeriesCtx{2. 是否有 Series?}
+    SeriesCtx -->|是| GetSeriesCtx[获取系列上下文<br/>角色/地点/物品]
+    SeriesCtx -->|否| GenerateScript
+    GetSeriesCtx --> GenerateScript[3. 生成剧本<br/>generateScript]
+    
+    GenerateScript --> ScriptResult[scriptText + beats]
+    ScriptResult --> ValidateBeats{4. 验证 Beat 质量?}
+    ValidateBeats -->|是| FilterBeats[过滤低质量 beats<br/>保留通过验证的]
+    ValidateBeats -->|否| ParseStory
+    FilterBeats --> ParseStory[5. 解析故事<br/>parseStory]
+    
+    ParseStory --> Analyze[5.1 分析角色和物品<br/>并行执行<br/>analyzeCharacters<br/>analyzeItems]
+    Analyze --> SplitScenes[5.2 拆分场景<br/>splitScenes<br/>输入: storyText + beats]
+    SplitScenes --> Scenes["scenes[]<br/>每个场景包含:<br/>name, description, mood, setting"]
+    
+    Scenes --> GenPanels[5.3 为每个场景生成分镜<br/>并发执行 最多3个<br/>generatePanelsForScene]
+    
+    GenPanels --> PanelOpts[构建 panelOptions<br/>⚠️ 问题: 传递所有 scriptBeats<br/>未按场景过滤]
+    PanelOpts --> BuildContext[构建 scriptContext<br/>⚠️ 问题: 包含所有 beats<br/>导致重复内容]
+    BuildContext --> AICall[AI 生成分镜<br/>看到重复内容]
+    AICall --> Panels["panels[]<br/>分镜数量过多"]
+    
+    Panels --> ValidateMapping{6. 验证 Beat-Panel 映射?}
+    ValidateMapping -->|是| CheckMapping[检查 beats 与 panels 的对应关系]
+    ValidateMapping -->|否| ExpandActions
+    CheckMapping --> ExpandActions{7. 自动扩展 Action?}
+    
+    ExpandActions -->|是| AssessQuality[评估 action 质量<br/>assessActionQuality]
+    AssessQuality --> Expand[扩展低质量 actions<br/>expandPanelActionIfNeeded]
+    ExpandActions -->|否| SaveDB
+    Expand --> SaveDB[8. 保存到数据库<br/>StoryService.saveParsedStory]
+    
+    SaveDB --> End([完成<br/>返回 scenes + panels])
+    
+    style PanelOpts fill:#ffcccc
+    style BuildContext fill:#ffcccc
+    style AICall fill:#ffcccc
+    style Panels fill:#ffcccc
