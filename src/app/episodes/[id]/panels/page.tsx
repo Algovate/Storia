@@ -329,9 +329,11 @@ export default function PanelsPage({ params }: PanelsPageProps) {
 
     // Cleanup intervals on unmount
     useEffect(() => {
+        const pollingInterval = pollingIntervalRef.current;
+        const singlePanelPoll = singlePanelPollRef.current;
         return () => {
-            if (pollingIntervalRef.current) clearInterval(pollingIntervalRef.current);
-            if (singlePanelPollRef.current) clearInterval(singlePanelPollRef.current);
+            if (pollingInterval) clearInterval(pollingInterval);
+            if (singlePanelPoll) clearInterval(singlePanelPoll);
         };
     }, []);
 

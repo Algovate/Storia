@@ -13,7 +13,6 @@ const createPlotThreadSchema = z.object({
     notes: z.string().max(1000).optional().nullable(),
 });
 
-const updatePlotThreadSchema = createPlotThreadSchema.partial();
 
 // GET /api/series/[id]/plot-threads - List all plot threads for a series
 export async function GET(

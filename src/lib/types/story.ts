@@ -41,6 +41,11 @@ export interface ParsedPanel {
     characterConstraints?: Record<string, unknown>;
     promptConstraints?: Record<string, unknown>;
     estimatedDuration?: number;
+    shotTimeline?: Array<{
+        duration: number;
+        action: string;
+        cameraMovement: string;
+    }>;
 }
 
 export interface ParsedScene {

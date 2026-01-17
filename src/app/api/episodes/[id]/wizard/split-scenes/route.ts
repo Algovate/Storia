@@ -8,7 +8,7 @@ export async function POST(
     { params }: { params: Promise<{ id: string }> }
 ) {
     try {
-        const episodeId = await getEpisodeId(params);
+        await getEpisodeId(params); // Validate episodeId but don't need the value
         const { storyText, characters, beats } = await request.json();
 
         if (!storyText || typeof storyText !== "string") {

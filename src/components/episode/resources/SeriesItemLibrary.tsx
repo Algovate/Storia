@@ -53,7 +53,7 @@ export function SeriesItemLibrary({
             <div className="flex flex-col items-center justify-center py-12 text-muted-foreground bg-muted/10 rounded-lg border border-dashed">
                 <Package className="w-10 h-10 mb-3 opacity-20" />
                 <p>系列资源库暂无物品</p>
-                <p className="text-xs opacity-60 mt-1">从单集"提升"物品后将显示在这里</p>
+                <p className="text-xs opacity-60 mt-1">从单集&ldquo;提升&rdquo;物品后将显示在这里</p>
             </div>
         );
     }

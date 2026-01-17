@@ -1,7 +1,6 @@
 import { NextRequest } from "next/server";
 import prisma from "@/lib/infra/db";
 import {
-    getEpisodeId,
     handleApiError,
     successResponse,
     notFoundResponse,

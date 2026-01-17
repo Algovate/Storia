@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useCallback } from "react";
 import { Slider } from "@/components/ui";
 import { Clock, Video as VideoIcon, Lock, Unlock } from "lucide-react";
 import { cn } from "@/lib/infra/utils";
@@ -43,13 +43,13 @@ export function DurationSlider({
     // Slider range: min=1, max=60, so:
     // - value=1 maps to position 0%
     // - value=60 maps to position 100%
-    const calculatePosition = (value: number): number => {
+    const calculatePosition = useCallback((value: number): number => {
         if (value < sliderMin || value > sliderMax) {
             console.warn(`[DurationSlider] Value ${value} out of range [${sliderMin}, ${sliderMax}]`);
             return value < sliderMin ? 0 : 100;
         }
         return ((value - sliderMin) / sliderRange) * 100;
-    };
+    }, [sliderMin, sliderMax, sliderRange]);
     
     // Track raw input value for real-time feedback
     const [rawValue, setRawValue] = useState(duration);
@@ -96,8 +96,7 @@ export function DurationSlider({
         if (!modelMaxDuration || modelMaxDuration <= 0) return null;
         const percentage = calculatePosition(modelMaxDuration);
         return Math.min(Math.max(percentage, 0), 100); // Clamp between 0 and 100
-        // Note: calculatePosition uses constants (sliderMin, sliderMax, sliderRange), so no need to include them in deps
-    }, [modelMaxDuration]);
+    }, [modelMaxDuration, calculatePosition]);
 
     return (
         <div className={cn(inline ? "space-y-0" : "space-y-2", disabled && !durationLocked && "opacity-60")}>

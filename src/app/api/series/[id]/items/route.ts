@@ -5,17 +5,6 @@ import {
     createSeriesItemSchema,
 } from "@/lib/schemas/seriesSchemas";
 
-function toJsonString(value: unknown) {
-    if (value === undefined) return undefined;
-    if (value === null) return null;
-    if (typeof value === "string") return value;
-    try {
-        return JSON.stringify(value);
-    } catch {
-        return null;
-    }
-}
-
 // GET /api/series/[id]/items - list items under a series
 export async function GET(
     _request: NextRequest,

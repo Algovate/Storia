@@ -2,7 +2,7 @@ import prisma from "@/lib/infra/db";
 import { Prisma, Character, SeriesCharacter, SeriesLocation, SeriesItem, EpisodeItem } from "@prisma/client";
 import { transformCharacters, voiceIdToVoiceConfig } from "@/lib/characters/utils";
 import { recommendVoicesBatch, VoiceRecommendParams } from "@/lib/voice/recommender";
-import { ParsedStoryData, ParsedCharacter, ParsedScene, EvidenceRef, ParsedItem } from "@/lib/types/story";
+import { ParsedStoryData, ParsedCharacter, ParsedScene, EvidenceRef, ParsedItem, ParsedPanel } from "@/lib/types/story";
 import { SeriesService } from "@/lib/episode/services/seriesService";
 import type { ScriptResult } from "@/types/script";
 import { logger } from "@/lib/infra/logger"; // Import logger
@@ -349,6 +349,13 @@ export class StoryService {
                     ? panelData.narration
                     : null;
 
+                // DEBUG: Check for shotTimeline
+                if (panelData.shotTimeline) {
+                    console.log(`[StoryService] Received shotTimeline for panel ${panelData.action.slice(0, 20)}:`, JSON.stringify(panelData.shotTimeline));
+                } else {
+                    console.log(`[StoryService] No shotTimeline for panel ${panelData.action.slice(0, 20)}`);
+                }
+
                 batchPanelsData.push({
                     episodeId,
                     sceneId: scene.id,
@@ -371,6 +378,15 @@ export class StoryService {
                         : null,
                     promptConstraints: panelData.promptConstraints
                         ? JSON.stringify(panelData.promptConstraints)
+                        : null,
+                    // Map structured shot timeline to both fields
+                    shotTimeline: this.formatShotTimeline(panelData.shotTimeline),
+                    shotTimelinePlanJson: panelData.shotTimeline
+                        ? JSON.stringify({
+                            phases: this.normalizePhases(panelData.shotTimeline),
+                            phaseCount: panelData.shotTimeline.length,
+                            reasoning: "Generated during story parsing"
+                        })
                         : null,
                     status: "PENDING"
                 });
@@ -689,5 +705,43 @@ export class StoryService {
         }
 
         return [];
+    }
+
+    private static normalizePhases(timeline: NonNullable<ParsedPanel['shotTimeline']>) {
+        let currentTime = 0;
+        return timeline.map((phase, index) => {
+            const startTime = Number(currentTime.toFixed(2));
+            const endTime = Number((currentTime + phase.duration).toFixed(2));
+            currentTime += phase.duration;
+
+            return {
+                startTime,
+                endTime,
+                label: `C${String(index + 1).padStart(2, '0')}`,
+                action: phase.action,
+                cameraInfo: phase.cameraMovement || "static",
+                description: phase.action, // Fallback
+                purpose: "Visual beat" // Default
+            };
+        });
+    }
+
+    private static formatShotTimeline(timeline: ParsedPanel['shotTimeline']): string | null {
+        if (!timeline || timeline.length === 0) return null;
+
+        const phases = this.normalizePhases(timeline);
+        const lines: string[] = [];
+
+        for (const phase of phases) {
+            const timeRange = `${phase.startTime.toFixed(2)}–${phase.endTime.toFixed(2)}`;
+            const gridRef = `[${phase.label}]`;
+            const cameraInfo = phase.cameraInfo;
+
+            lines.push(`${timeRange} — "${gridRef}" (${cameraInfo})`);
+            lines.push(phase.action);
+            lines.push("");
+        }
+
+        return lines.join("\n").trim();
     }
 }

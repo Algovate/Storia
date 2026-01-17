@@ -276,7 +276,7 @@ export function CharacterSidebar({ characters, hasParsed, onImageClick, ttsModel
                                 )}
                             </div>
                             <p className="text-xs text-muted-foreground mt-2">
-                                也可以稍后通过"生成参考图"功能创建
+                                也可以稍后通过&ldquo;生成参考图&rdquo;功能创建
                             </p>
                         </div>
                     </div>

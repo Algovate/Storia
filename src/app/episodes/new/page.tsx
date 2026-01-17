@@ -541,7 +541,7 @@ export default function NewEpisodePage() {
 
                                                 <div className="space-y-3">
                                                     <div className="flex items-center gap-2">
-                                                        <Image className="h-4 w-4 text-muted-foreground" />
+                                                        <Image className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
                                                         <label className="text-sm font-medium">图像生成</label>
                                                     </div>
                                                     <div className="grid grid-cols-2 gap-2">

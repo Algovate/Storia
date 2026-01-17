@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/infra/db";
 import { requireAdmin } from "@/lib/auth/utils";
-import { successResponse, handleApiError, notFoundResponse, errorResponse } from "@/lib/api/utils";
+import { successResponse, handleApiError, errorResponse } from "@/lib/api/utils";
 import { z } from "zod";
 
 const updateUserSchema = z.object({
@@ -10,7 +10,7 @@ const updateUserSchema = z.object({
 
 // PATCH /api/users/[id] - Update user (Admin only)
 export async function PATCH(
-    request: NextRequest,
+    _request: NextRequest,
     { params }: { params: Promise<{ id: string }> }
 ) {
     try {
@@ -58,7 +58,7 @@ export async function PATCH(
 
 // DELETE /api/users/[id] - Delete user (Admin only)
 export async function DELETE(
-    request: NextRequest,
+    _request: NextRequest,
     { params }: { params: Promise<{ id: string }> }
 ) {
     try {

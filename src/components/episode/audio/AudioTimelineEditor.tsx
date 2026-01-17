@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { SoundDesignSpec, SpeechTrack, PanelData } from "@/types/episode";
 import { Button } from "@/components/ui/Button";
 import { Play, Pause, Plus, Wand2, RefreshCw } from "lucide-react";
@@ -23,7 +23,7 @@ export function AudioTimelineEditor({ panel, spec, onUpdate, onAIPlan, readOnly 
     const audioRefs = useRef<Record<string, HTMLAudioElement>>({});
 
     // Ensure tracks exist, fallback to empty array
-    const tracks = spec?.speechTracks || [];
+    const tracks = useMemo(() => spec?.speechTracks || [], [spec?.speechTracks]);
 
     // Calculate dynamic duration based on tracks & Initialize Audio
     useEffect(() => {

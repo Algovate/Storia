@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import prisma from "@/lib/infra/db";
-import { handleApiError, successResponse, notFoundResponse, noContentResponse } from "@/lib/api/utils";
+import { handleApiError, successResponse, notFoundResponse } from "@/lib/api/utils";
 import { z } from "zod";
 
 const createEventSchema = z.object({

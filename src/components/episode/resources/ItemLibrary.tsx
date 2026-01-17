@@ -171,7 +171,7 @@ export function ItemLibrary({
                 <div className="flex-1 flex flex-col items-center justify-center text-muted-foreground rounded-lg border-2 border-dashed bg-muted/5 m-1">
                     <Package className="w-8 h-8 mb-2 opacity-30" />
                     <p className="text-sm">本集尚未关联任何物品</p>
-                    <p className="text-xs opacity-60 mt-1">请从上方"系列资源库"引入</p>
+                    <p className="text-xs opacity-60 mt-1">请从上方&ldquo;系列资源库&rdquo;引入</p>
                 </div>
             ) : (
                 <div className="flex-1 overflow-y-auto pb-4 custom-scrollbar space-y-3">

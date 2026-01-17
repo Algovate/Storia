@@ -472,7 +472,7 @@ function TimelinePhaseCard({ phase, index, isLast }: { phase: ShotTimelinePhase;
                                         <span className="text-[11px] font-semibold">台词</span>
                                     </div>
                                     <div className="ml-5 space-y-1">
-                                        {phase.dialogue && <p className="text-xs italic text-foreground/80">"{phase.dialogue}"</p>}
+                                        {phase.dialogue && <p className="text-xs italic text-foreground/80">&ldquo;{phase.dialogue}&rdquo;</p>}
                                         {phase.narration && <p className="text-xs italic text-muted-foreground">(旁白) {phase.narration}</p>}
                                     </div>
                                 </div>

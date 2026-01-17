@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import {
     User,
     Settings,
@@ -47,23 +47,23 @@ export default function ProfilePage() {
     const [loading, setLoading] = useState(true);
     const toast = useToast();
 
-    // Fetch profile on mount
-    useEffect(() => {
-        fetchProfile();
-    }, []);
-
-    const fetchProfile = async () => {
+    const fetchProfile = useCallback(async () => {
         try {
             const res = await fetch("/api/profile");
             if (!res.ok) throw new Error("Failed to load profile");
             const data = await res.json();
             setProfile(data);
-        } catch (error) {
+        } catch {
             toast.error("Failed to load profile information");
         } finally {
             setLoading(false);
         }
-    };
+    }, [toast]);
+
+    // Fetch profile on mount
+    useEffect(() => {
+        fetchProfile();
+    }, [fetchProfile]);
 
     if (loading) {
         return (

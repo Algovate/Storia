@@ -79,6 +79,12 @@ export interface AnalyzedPanel {
     };
     /** Estimated duration in seconds (AI suggested) */
     estimatedDuration?: number;
+    /** Internal shot timeline for long-take panels (phases) */
+    shotTimeline?: {
+        duration: number;
+        action: string;
+        cameraMovement: string;
+    }[];
 }
 
 /**

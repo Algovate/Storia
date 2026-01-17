@@ -175,8 +175,8 @@ Index format (Python array syntax):
   --detailed                       Show detailed information (show panels/panel)
 
 工具类命令选项:
-  --detail-level=<level>           Detail level for parsing: low, medium, high (parse command only, default: medium)
-  --wait                           Wait for task completion (parse command only)
+   --detail-level=<level>           Detail level for parsing: low, medium, high (parse command only, default: medium)
+  --no-wait                        Do not wait for task completion (parse command only, default: waits)
   --timeout=<seconds>              Timeout in seconds for waiting (parse command only, default: 600)
 
 Examples:
@@ -198,8 +198,8 @@ Examples:
   # 工具命令
   storia parse ep123456
   storia parse ep123456 --detail-level=high
-  storia parse ep123456 --wait
-  storia parse ep123456 --wait --timeout=900
+  storia parse ep123456 --no-wait
+  storia parse ep123456 --timeout=900
   storia timeline ep123456
   storia export ep123456
         `);
@@ -381,7 +381,8 @@ async function main() {
 			detailLevelStr && ["low", "medium", "high"].includes(detailLevelStr)
 				? (detailLevelStr as "low" | "medium" | "high")
 				: "medium";
-		const wait = hasOption(options, "wait");
+		const noWait = hasOption(options, "no-wait");
+		const wait = !noWait;
 		const timeoutStr = getOptionValue(optionValues, "timeout");
 		const timeout = timeoutStr ? parseInt(timeoutStr, 10) : 600;
 

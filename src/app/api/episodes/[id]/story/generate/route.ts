@@ -53,9 +53,7 @@ export async function POST(
 
         // Trigger worker (Fire and Forget)
         // We fetch the tasks endpoint to trigger processing immediately
-        const protocol = request.headers.get("x-forwarded-proto") || "http";
-        const host = request.headers.get("host");
-        const tasksUrl = `${protocol}://${host}/api/episodes/${episodeId}/tasks`;
+        // Note: tasksUrl construction removed as it was unused
 
         // Use setImmediate or similar to not block? 
         // In Next.js App Router, fetch is just a promise. We can't easily fire-and-forget without waiting unless we don't await.
