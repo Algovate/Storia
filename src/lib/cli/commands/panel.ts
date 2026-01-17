@@ -87,8 +87,9 @@ export async function runPanelCommand(episodeId: string, options: PanelCommandOp
         });
 
         if (!panel) {
-            console.error(`ERROR: Panel not found (Index: ${panelIndex}, Episode: ${episodeId})`);
-            process.exit(1);
+            const error = new Error(`Panel not found (Index: ${panelIndex}, Episode: ${episodeId})`);
+            console.error(`ERROR: ${error.message}`);
+            throw error;
         }
 
         const episode = await prisma.episode.findUnique({
@@ -105,8 +106,9 @@ export async function runPanelCommand(episodeId: string, options: PanelCommandOp
         });
 
         if (!episode) {
-            console.error(`ERROR: Episode not found (ID: ${episodeId})`);
-            process.exit(1);
+            const error = new Error(`Episode not found (ID: ${episodeId})`);
+            console.error(`ERROR: ${error.message}`);
+            throw error;
         }
 
         const previousPanel = await prisma.panel.findFirst({
@@ -147,10 +149,12 @@ export async function runPanelCommand(episodeId: string, options: PanelCommandOp
                 }
             }
 
-            if (plan && plan.phases) {
+            if (plan?.phases) {
                 output.steps.step2 = await generateGridAction(panel, episode, plan, dryRun, models.grid);
             } else {
-                console.error("ERROR: Cannot run Step 2 (Grid) without a valid plan.");
+                const error = new Error("Cannot run Step 2 (Grid) without a valid plan.");
+                console.error(`ERROR: ${error.message}`);
+                throw error;
             }
         }
 
@@ -165,7 +169,7 @@ export async function runPanelCommand(episodeId: string, options: PanelCommandOp
 
     } catch (error) {
         console.error("ERROR:", error);
-        process.exit(1);
+        throw error; // Re-throw to allow caller to handle
     } finally {
         await prisma.$disconnect();
     }
