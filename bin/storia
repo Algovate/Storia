@@ -9,8 +9,7 @@ try {
     const result = spawnSync('npx', ['tsx', cliPath, ...args], {
         stdio: 'inherit',
         cwd: path.join(__dirname, '..'),
-        env: process.env,
-        shell: true
+        env: process.env
     });
     if (result.error) {
         throw result.error;
