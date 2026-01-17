@@ -1028,7 +1028,8 @@ export async function generatePanelImage(
     let sanitizedConstraints = promptConstraints;
 
     if (!enableLazySanitize && sanitizeEnabled) {
-        console.log("[generatePanelImage] Pre-sanitizing inputs (enableLazySanitize = false)");
+        const { debug } = await import('@/lib/cli/utils/logger').catch(() => ({ debug: () => {} }));
+        debug("[generatePanelImage] Pre-sanitizing inputs (enableLazySanitize = false)");
         const [sAction, sCharDesc, sDialogue, sNarration, sGlobalNegative, sConstraints] = await Promise.all([
             sanitizeGenerationText(action, episodeConfig, seriesConfig),
             sanitizeGenerationText(characterDescription, episodeConfig, seriesConfig),
@@ -1059,6 +1060,9 @@ export async function generatePanelImage(
             sanitizedGlobalNegativePrompt || null,
             sanitizedConstraints || null
         );
+        // Debug logging
+        const { debug } = await import('@/lib/cli/utils/logger').catch(() => ({ debug: () => {} }));
+        debug(`[generatePanelImage] Generation successful. Result keys: ${Object.keys(result).join(',')}, Prompt length: ${result.prompt?.length}`);
         await logImageAudit(episodeId, "generate_panel", result.prompt || "unknown", "Image generated", { model: targetModel, durationMs: Date.now() - startTime, attempt: retryAttempt });
         return result;
     } catch (error) {
@@ -1096,7 +1100,7 @@ export async function generatePanelImage(
                 const retrySanitizedConstraints = promptConstraints ? await sanitizePromptConstraints(promptConstraints, episodeConfig, seriesConfig) : null;
 
                 // Also sanitize positive prompts if they exist
-                console.log("[generatePanelImage] Retrying with sanitized content");
+                debug("[generatePanelImage] Retrying with sanitized content");
                 const startTime = Date.now();
                 const result = await executeGeneration(
                     retrySanitizedAction,
@@ -1110,7 +1114,9 @@ export async function generatePanelImage(
                 return result;
 
             } catch (retryErr) {
-                console.error("[generatePanelImage] Retry with sanitized content failed:", retryErr);
+                // Only log error message to avoid leaking base64 data
+                const retryErrorMessage = retryErr instanceof Error ? retryErr.message : String(retryErr);
+                console.error("[generatePanelImage] Retry with sanitized content failed:", retryErrorMessage);
                 throw error; // Throw original error if retry fails
             }
         }

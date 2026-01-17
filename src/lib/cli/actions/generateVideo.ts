@@ -59,8 +59,10 @@ export async function generateVideoAction(
         return stepOutput;
     } catch (e) {
         stepOutput.success = false;
-        stepOutput.error = String(e);
-        console.error("Step 3 failed", e);
+        // Only include error message, not full error object to avoid leaking base64 data
+        const errorMessage = e instanceof Error ? e.message : String(e);
+        stepOutput.error = errorMessage;
+        console.error("Step 3 failed:", errorMessage);
         throw e;
     }
 }

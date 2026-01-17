@@ -5,6 +5,28 @@ import { getProvidersConfig } from "@/lib/config/server";
 
 const VOLCENGINE_API_BASE = "https://ark.cn-beijing.volces.com/api/v3";
 
+/**
+ * Detects if a string is likely a base64-encoded string (without data: prefix)
+ * vs a URL path. Base64 strings are typically long and contain only base64 characters.
+ */
+function isLikelyBase64(str: string): boolean {
+    // Base64 strings are typically very long (images are usually > 1000 chars when base64 encoded)
+    // and contain only base64 characters: A-Z, a-z, 0-9, +, /, = (with = for padding)
+    if (str.length < 100) {
+        return false; // Too short to be a base64 image
+    }
+    
+    // Check if it contains only base64 characters (allowing for whitespace/newlines)
+    const base64Pattern = /^[A-Za-z0-9+/=\s\n\r]*$/;
+    if (!base64Pattern.test(str)) {
+        return false;
+    }
+    
+    // If it's very long (> 1000 chars) and matches base64 pattern, it's likely base64
+    // URLs are typically much shorter
+    return str.length > 1000;
+}
+
 interface DoubaoImageRequest {
     model: string;
     prompt: string;
@@ -152,11 +174,19 @@ export class VolcengineProvider implements AIProvider {
                     if (img.data.startsWith("data:")) {
                         return img.data;
                     }
-                    
+
+                    // Check if it's likely already a base64 string (without data: prefix)
+                    // This check must come BEFORE URL pattern checks because base64 strings
+                    // can start with "/" (which is a valid base64 character)
+                    if (isLikelyBase64(img.data)) {
+                        const mimeType = img.mimeType || "image/png";
+                        return `data:${mimeType};base64,${img.data}`;
+                    }
+
                     // If it's a URL (starts with / or http), convert to base64
                     if (img.data.startsWith("/") || img.data.startsWith("http://") || img.data.startsWith("https://")) {
                         let base64: string | undefined;
-                        
+
                         if (img.data.startsWith("/")) {
                             // Public path - use loadPublicImageAsBase64
                             base64 = await loadPublicImageAsBase64(img.data);
@@ -167,35 +197,38 @@ export class VolcengineProvider implements AIProvider {
                                 if (response.ok) {
                                     const arrayBuffer = await response.arrayBuffer();
                                     base64 = Buffer.from(arrayBuffer).toString("base64");
+                                } else {
+                                    console.error(`[VolcengineProvider] Failed to fetch image from URL: HTTP ${response.status} - ${img.data.substring(0, 100)}...`);
                                 }
                             } catch (error) {
-                                console.error(`[VolcengineProvider] Failed to fetch image from URL: ${img.data}`, error);
+                                console.error(`[VolcengineProvider] Failed to fetch image from URL: ${img.data.substring(0, 100)}...`, error);
                             }
                         }
-                        
+
                         if (base64) {
                             const mimeType = img.mimeType || "image/png";
                             return `data:${mimeType};base64,${base64}`;
                         }
-                        
-                        // Fallback: return as-is (will likely fail, but preserves original behavior)
-                        console.warn(`[VolcengineProvider] Failed to convert image URL to base64: ${img.data}`);
-                        const mimeType = img.mimeType || "image/png";
-                        return `data:${mimeType};base64,${img.data}`;
+
+                        // URL conversion failed - skip this image instead of treating as base64
+                        console.warn(`[VolcengineProvider] Failed to convert image URL to base64. Skipping image: ${img.data.substring(0, 100)}${img.data.length > 100 ? '...' : ''}`);
+                        return null;
                     }
-                    
-                    // Assume it's already base64 (without data: prefix)
+
+                    // Assume it's already base64 (without data: prefix) - for shorter base64 strings
+                    // that didn't match the isLikelyBase64 check
                     const mimeType = img.mimeType || "image/png";
                     return `data:${mimeType};base64,${img.data}`;
                 })
             );
-            
-            requestBody.image = imageDataUris.filter(uri => uri && uri.startsWith("data:"));
+
+            // Filter out null values (failed conversions) and ensure all URIs are valid data URIs
+            requestBody.image = imageDataUris.filter((uri): uri is string => uri !== null && uri.startsWith("data:"));
         }
 
         const apiUrl = `${DOUBAO_API_BASE}/api/v3/images/generations`;
         let response: Response;
-        
+
         try {
             response = await fetch(apiUrl, {
                 method: "POST",
@@ -215,7 +248,7 @@ export class VolcengineProvider implements AIProvider {
                 code: errorCode,
                 proxy: process.env.HTTPS_PROXY || process.env.HTTP_PROXY || 'none',
             });
-            
+
             // Provide more helpful error messages
             if (errorMessage.includes('ECONNREFUSED') || errorCode === 'ECONNREFUSED') {
                 throw new Error(`Connection refused to ${apiUrl}. Check network connectivity and proxy settings.`);
@@ -229,17 +262,26 @@ export class VolcengineProvider implements AIProvider {
             if (errorMessage.includes('ECONNRESET') || errorCode === 'ECONNRESET') {
                 throw new Error(`Connection reset by server at ${apiUrl}. The server may be overloaded.`);
             }
-            
+
             throw new Error(`Network error during image generation: ${errorMessage} (code: ${errorCode}). URL: ${apiUrl}`);
         }
 
         if (!response.ok) {
             const errorText = await response.text();
-            console.error("[VolcengineProvider] Image API error:", response.status, errorText);
-            throw new Error(`Doubao API error: ${response.status} - ${errorText}`);
+            console.error("[VolcengineProvider] Image API error:", response.status, errorText.slice(0, 1000));
+            throw new Error(`Doubao API error: ${response.status} - ${errorText.slice(0, 1000)}`);
         }
 
         const result = await response.json() as DoubaoImageResponse;
+        // Debug logging
+        const { debug } = await import('@/lib/cli/utils/logger').catch(() => ({ debug: () => {} }));
+        debug(`[VolcengineProvider] Received response from Doubao API. Keys: ${Object.keys(result).join(', ')}`);
+        if (result.data) {
+            debug(`[VolcengineProvider] Response data count: ${result.data.length}`);
+            if (result.data.length > 0) {
+                debug(`[VolcengineProvider] First item keys: ${Object.keys(result.data[0]).join(', ')}`);
+            }
+        }
 
         if (result.error) {
             throw new Error(`Doubao API error: ${result.error.code} - ${result.error.message}`);
@@ -304,7 +346,8 @@ export class VolcengineProvider implements AIProvider {
             response_format: "b64_json"
         };
 
-        console.log(`[VolcengineProvider] Calling SeedEdit API with prompt: "${prompt}"`);
+        const { debug } = await import('@/lib/cli/utils/logger').catch(() => ({ debug: () => {} }));
+        debug(`[VolcengineProvider] Calling SeedEdit API with prompt: "${prompt}"`);
 
         const response = await fetch(`${DOUBAO_API_BASE}/api/v3/images/generations`, {
             method: "POST",
@@ -317,11 +360,13 @@ export class VolcengineProvider implements AIProvider {
 
         if (!response.ok) {
             const errorText = await response.text();
-            console.error("[VolcengineProvider] SeedEdit API error:", response.status, errorText);
-            throw new Error(`SeedEdit API error: ${response.status} - ${errorText}`);
+            console.error("[VolcengineProvider] SeedEdit API error:", response.status, errorText.slice(0, 1000));
+            throw new Error(`SeedEdit API error: ${response.status} - ${errorText.slice(0, 1000)}`);
         }
 
         const result = await response.json() as DoubaoImageResponse;
+        const { debug } = await import('@/lib/cli/utils/logger').catch(() => ({ debug: () => {} }));
+        debug(`[VolcengineProvider] Received response from SeedEdit API. Keys: ${Object.keys(result).join(', ')}`);
 
         if (result.error) {
             throw new Error(`SeedEdit API error: ${result.error.code} - ${result.error.message}`);

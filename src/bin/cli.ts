@@ -202,6 +202,8 @@ Index format (Python array syntax):
   --video-model=<model>            Model for video generation (Step 3)
   --dry-run                        Simulate execution without calling AI or saving to DB
   --force                          Force regeneration even if data exists
+  --verbose, -v                    Show detailed progress information
+  --debug                          Show debug logs (includes verbose output)
 
 查看类命令选项:
   --beats                          Show detailed script beats (show script)
@@ -262,8 +264,63 @@ Examples:
   storia items confirm ep123456
         `);
 }
+/**
+ * Global output sanitizer to prevent binary/base64 dumps from flooding the console.
+ * Intercepts console methods and stdout/stderr writes.
+ */
+function installOutputSanitizer() {
+	const MAX_LOG_LENGTH = 2000;
+	const MAX_NO_SPACE_LENGTH = 500; // Likely base64 if long and no spaces
+
+	function sanitizeArg(arg: any): any {
+		if (typeof arg === 'string') {
+			// Check for potential base64 (long string with no spaces)
+			if (arg.length > MAX_NO_SPACE_LENGTH && !arg.includes(' ') && !arg.includes('\n')) {
+				return `${arg.substring(0, 50)}...[TRUNCATED BASE64/BINARY DATA (${arg.length} chars)]...${arg.slice(-20)}`;
+			}
+			// Check for just very long text
+			if (arg.length > MAX_LOG_LENGTH) {
+				return `${arg.substring(0, MAX_LOG_LENGTH)}...[TRUNCATED LONG OUTPUT (${arg.length} chars)]`;
+			}
+		}
+		return arg;
+	}
+
+	// Patch console methods
+	const originalLog = console.log;
+	const originalError = console.error;
+	const originalWarn = console.warn;
+
+	console.log = (...args) => originalLog(...args.map(sanitizeArg));
+	console.error = (...args) => originalError(...args.map(sanitizeArg));
+	console.warn = (...args) => originalWarn(...args.map(sanitizeArg));
+
+	// Patch stdout/stderr write
+	// Note: This is risky if CLI uses interactive prompts or complex cursors, 
+	// but essential for blocking direct stream writes of binary data.
+	const originalStdoutWrite = process.stdout.write.bind(process.stdout);
+	const originalStderrWrite = process.stderr.write.bind(process.stderr);
+
+	process.stdout.write = (chunk: any, encoding?: any, cb?: any) => {
+		if (typeof chunk === 'string') {
+			return originalStdoutWrite(sanitizeArg(chunk), encoding, cb);
+		}
+		return originalStdoutWrite(chunk, encoding, cb);
+	};
+
+	process.stderr.write = (chunk: any, encoding?: any, cb?: any) => {
+		if (typeof chunk === 'string') {
+			return originalStderrWrite(sanitizeArg(chunk), encoding, cb);
+		}
+		return originalStderrWrite(chunk, encoding, cb);
+	};
+}
+
 
 async function main() {
+	// Install global output sanitizer immediately
+	installOutputSanitizer();
+
 	// Import proxy setup first
 	const { setupSystemProxy, setupGlobalAgent } = await import(
 		"@/lib/cli/proxy"
@@ -831,9 +888,16 @@ async function main() {
 				process.exit(1);
 			}
 
-			console.log(
-				`Processing ${panelIndices.length} panel(s): ${panelIndices.join(", ")}`,
-			);
+			// Import logger
+			const { info, success, error: logError, progress: progressLog, setVerboseMode, setDebugMode } = await import('@/lib/cli/utils/logger');
+			
+			// Check for verbose/debug flags
+			const verbose = options.has('verbose') || options.has('v');
+			const debug = options.has('debug');
+			setVerboseMode(verbose);
+			setDebugMode(debug);
+
+			info(`Processing ${panelIndices.length} panel(s): ${panelIndices.join(", ")}`);
 
 			const steps = {
 				image: false,
@@ -871,13 +935,19 @@ async function main() {
 			let successCount = 0;
 			const failedIndices: number[] = [];
 
+			// Show initial info only once
+			const activeSteps = Object.entries(steps).filter(([, v]) => v).map(([k]) => k);
+			info(`Episode: ${episodeId}`);
+			if (verbose) {
+				info(`Steps: ${activeSteps.join(', ')}`);
+				info(`Dry Run: ${dryRun}`);
+				if (forceRegenerate) info(`Force Regenerate: enabled`);
+			}
+			info('');
+
 			for (let i = 0; i < panelIndices.length; i++) {
 				const panelIndex = panelIndices[i];
-				if (i > 0) {
-					console.log(`\n${"=".repeat(60)}`);
-					console.log(`Processing panel ${i + 1}/${panelIndices.length}`);
-					console.log("=".repeat(60));
-				}
+				progressLog(i + 1, panelIndices.length, `Panel #${panelIndex}`);
 
 				try {
 					await runPanelCommand(episodeId, {
@@ -886,29 +956,26 @@ async function main() {
 						forceRegenerate,
 						dryRun,
 						models,
+						verbose,
+						debug,
 					});
 					successCount++;
 				} catch (error) {
 					const message =
 						error instanceof Error ? error.message : String(error);
-					console.error(
-						`\n✗ Failed to process panel ${panelIndex}: ${message}`,
-					);
+					logError(`Panel #${panelIndex}: ${message}`);
 					failedIndices.push(panelIndex);
 					// Continue with next panel
 				}
 			}
 
-			console.log(`\n${"=".repeat(60)}`);
+			info('');
 			if (failedIndices.length === 0) {
-				console.log(
-					`✓ Successfully completed processing ${successCount} panel(s)`,
-				);
+				success(`Completed processing ${successCount} panel(s)`);
 			} else {
-				console.log(
-					`⚠ Completed: ${successCount} succeeded, ${failedIndices.length} failed`,
-				);
-				console.log(`Failed panels: ${failedIndices.join(", ")}`);
+				const { warn } = await import('@/lib/cli/utils/logger');
+				warn(`Completed: ${successCount} succeeded, ${failedIndices.length} failed`);
+				info(`Failed panels: ${failedIndices.join(", ")}`);
 				process.exit(1);
 			}
 

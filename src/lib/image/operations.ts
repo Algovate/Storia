@@ -123,6 +123,18 @@ export async function deletePublicFile(publicUrl: string | null): Promise<void> 
 }
 
 /**
+ * Convert an image URL path (as returned by saveImageToFile) to the actual file system path.
+ * This handles the fact that saveImageToFile returns URLs without the "public/" prefix
+ * even though files are saved in the "public/" directory.
+ */
+export function getImageFilePath(imageUrl: string): string {
+    // Image URLs are in the format /images/filename.png
+    // But files are actually stored in public/images/filename.png
+    const urlPath = imageUrl.replace(/^\//, "");
+    return path.resolve(process.cwd(), "public", urlPath);
+}
+
+/**
  * Save base64 image to file and return URL path
  */
 export async function saveImageToFile(

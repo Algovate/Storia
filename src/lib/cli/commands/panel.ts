@@ -16,6 +16,7 @@ import {
     outputResult,
     handleNoData
 } from '../utils/output';
+// Note: logger is imported dynamically to avoid circular dependencies
 import { getVideoModelCapabilities } from '@/lib/modelCapabilities/loader';
 
 /**
@@ -63,16 +64,19 @@ export interface PanelCommandOptions {
         grid?: string;
         video?: string;
     };
+    verbose?: boolean;
+    debug?: boolean;
 }
 
 export async function runPanelCommand(episodeId: string, options: PanelCommandOptions) {
-    const { panelIndex, steps, forceRegenerate, dryRun, models } = options;
+    const { panelIndex, steps, forceRegenerate, dryRun, models, verbose = false } = options;
+    const { verbose: verboseLog } = await import('@/lib/cli/utils/logger');
 
-    console.log(`Episode: ${episodeId}, Panel Index: ${panelIndex}`);
-    console.log(`Steps to execute: ${Object.entries(steps).filter(([, v]) => v).map(([k]) => k).join(', ')}`);
-    console.log(`Dry Run: ${dryRun}`);
-    if (forceRegenerate) console.log(`Force Regenerate: enabled`);
-    console.log();
+    if (verbose) {
+        verboseLog(`Panel #${panelIndex} | Steps: ${Object.entries(steps).filter(([, v]) => v).map(([k]) => k).join(', ')}`);
+        if (dryRun) verboseLog(`Dry Run: enabled`);
+        if (forceRegenerate) verboseLog(`Force Regenerate: enabled`);
+    }
 
     // Prepare output directory
     const outputDir = path.resolve(process.cwd(), 'output', 'pipeline');
@@ -123,7 +127,7 @@ export async function runPanelCommand(episodeId: string, options: PanelCommandOp
     };
 
     try {
-        console.log("Loading panel and episode data...");
+        if (verbose) verboseLog("Loading panel and episode data...");
 
         const panel = await prisma.panel.findFirst({
             where: { episodeId, order: panelIndex },
@@ -140,7 +144,8 @@ export async function runPanelCommand(episodeId: string, options: PanelCommandOp
 
         if (!panel) {
             const error = new Error(`Panel not found (Index: ${panelIndex}, Episode: ${episodeId})`);
-            console.error(`ERROR: ${error.message}`);
+            const { error: logError } = await import('@/lib/cli/utils/logger');
+            logError(error.message);
             throw error;
         }
 
@@ -217,10 +222,15 @@ export async function runPanelCommand(episodeId: string, options: PanelCommandOp
 
         // Write output
         fs.writeFileSync(outputFile, JSON.stringify(output, null, 2));
-        console.log(`\n✓ Pipeline log saved to: ${outputFile}`);
+        if (verbose) {
+            const { verbose: verboseLog } = await import('@/lib/cli/utils/logger');
+            verboseLog(`Pipeline log: ${outputFile}`);
+        }
 
     } catch (error) {
-        console.error("ERROR:", error);
+        // Only log error message to avoid leaking base64 data
+        const errorMessage = error instanceof Error ? error.message : String(error);
+        console.error("ERROR:", errorMessage);
         throw error; // Re-throw to allow caller to handle
     } finally {
         await prisma.$disconnect();

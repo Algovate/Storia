@@ -23,7 +23,9 @@ export class UnifiedAIClient {
             const requestedModel = input.modelOverride || DEFAULT_IMAGE_MODEL;
             const { providerId, realModelId } = resolveModelProvider(requestedModel);
 
-            console.log(`[UnifiedClient] generateImage request. Input model: ${requestedModel}, Resolved Provider: ${providerId}, Real Model: ${realModelId}`);
+            // Debug logging
+            const { debug } = await import('@/lib/cli/utils/logger').catch(() => ({ debug: () => {} }));
+            debug(`[UnifiedClient] generateImage request. Input model: ${requestedModel}, Resolved Provider: ${providerId}, Real Model: ${realModelId}`);
 
             const provider = getProvider(providerId);
 
