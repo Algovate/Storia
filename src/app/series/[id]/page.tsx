@@ -33,6 +33,7 @@ import type { SeriesCharacter, SeriesLocation, SeriesItem } from "@/types/episod
 import { useSeriesData } from "@/hooks/useSeriesData";
 import { useSeriesTemplates } from "@/hooks/useSeriesTemplates";
 import { useSeriesPlotThreads } from "@/hooks/useSeriesPlotThreads";
+import { useSeriesResources } from "@/hooks/useSeriesResources";
 
 interface SeriesPageProps {
     params: Promise<{ id: string }>;
@@ -95,9 +96,7 @@ export default function SeriesPage({ params }: SeriesPageProps) {
     const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
 
     // Character/Location/Item state (kept inline as quick operations)
-    const [isAddingCharacter, setIsAddingCharacter] = useState(false);
-    const [isAddingLocation, setIsAddingLocation] = useState(false);
-    const [isAddingItem, setIsAddingItem] = useState(false);
+
 
     // Use extracted hooks
     const {
@@ -131,76 +130,18 @@ export default function SeriesPage({ params }: SeriesPageProps) {
         deleteThread,
     } = useSeriesPlotThreads({ seriesId });
 
-    // Character/Location handlers (kept inline - quick operations)
-    async function handleAddCharacter(name: string) {
-        if (!name.trim()) return;
-        setIsAddingCharacter(true);
-        try {
-            const res = await fetch(`/api/series/${seriesId}/characters`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    name: name.trim(),
-                    appearance: "待补充",
-                    clothing: "待补充",
-                    colors: "#000000",
-                }),
-            });
-            if (!res.ok) throw new Error("Failed to add character");
-            const newChar = await res.json();
-
-            toast.success(`角色 "${newChar.name}" 已添加`);
-            router.push(`/series/${seriesId}/characters/${newChar.id}`);
-        } catch {
-            toast.error("添加角色失败");
-        } finally {
-            setIsAddingCharacter(false);
-        }
-    }
-
-    async function handleAddLocation(name: string) {
-        if (!name.trim()) return;
-        setIsAddingLocation(true);
-        try {
-            const res = await fetch(`/api/series/${seriesId}/locations`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    name: name.trim(),
-                }),
-            });
-            if (!res.ok) throw new Error("Failed to add location");
-            const newLoc = await res.json();
-            toast.success(`场景 "${name}" 已添加`);
-            router.push(`/series/${seriesId}/locations/${newLoc.id}`);
-        } catch {
-            toast.error("添加场景失败");
-        } finally {
-            setIsAddingLocation(false);
-        }
-    }
-
-    async function handleAddItem(name: string) {
-        if (!name.trim()) return;
-        setIsAddingItem(true);
-        try {
-            const res = await fetch(`/api/series/${seriesId}/items`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    name: name.trim(),
-                }),
-            });
-            if (!res.ok) throw new Error("Failed to add item");
-            const newItem = await res.json();
-            toast.success(`物品 "${name}" 已添加`);
-            router.push(`/series/${seriesId}/items/${newItem.id}`);
-        } catch {
-            toast.error("添加物品失败");
-        } finally {
-            setIsAddingItem(false);
-        }
-    }
+    const {
+        isAddingCharacter,
+        isAddingLocation,
+        isAddingItem,
+        handleAddCharacter,
+        handleAddLocation,
+        handleAddItem,
+        handleDeleteCharacter,
+        handleDeleteLocation,
+        handleDeleteItem,
+        DeleteResourceDialog,
+    } = useSeriesResources({ seriesId, onRefresh: refreshSeries });
 
     async function handleDelete(force = false) {
         setDeleteDialogState(prev => ({ ...prev, isDeleting: true }));
@@ -344,6 +285,7 @@ export default function SeriesPage({ params }: SeriesPageProps) {
                                     seriesId={seriesId}
                                     onAddCharacter={handleAddCharacter}
                                     isAdding={isAddingCharacter}
+                                    onDeleteCharacter={handleDeleteCharacter}
                                 />
                             )}
 
@@ -354,6 +296,7 @@ export default function SeriesPage({ params }: SeriesPageProps) {
                                     seriesId={seriesId}
                                     onAddLocation={handleAddLocation}
                                     isAdding={isAddingLocation}
+                                    onDeleteLocation={handleDeleteLocation}
                                 />
                             )}
 
@@ -364,6 +307,7 @@ export default function SeriesPage({ params }: SeriesPageProps) {
                                     seriesId={seriesId}
                                     onAddItem={handleAddItem}
                                     isAdding={isAddingItem}
+                                    onDeleteItem={handleDeleteItem}
                                 />
                             )}
 
@@ -464,6 +408,8 @@ export default function SeriesPage({ params }: SeriesPageProps) {
                 isDeleting={deleteDialogState.isDeleting}
                 requiresForceDelete={deleteDialogState.requiresForce}
             />
+
+            <DeleteResourceDialog />
         </div >
     );
 }

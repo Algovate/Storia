@@ -1,5 +1,5 @@
 import { useState, useMemo } from "react";
-import { Package, Filter, SortAsc, Edit } from "lucide-react";
+import { Package, Filter, SortAsc, Edit, Trash2 } from "lucide-react";
 import { Button, Card, CardContent, Badge } from "@/components/ui";
 import Image from "next/image";
 import {
@@ -17,14 +17,16 @@ interface SeriesItemLibraryProps {
     seriesId: string;
     onAddItem: (name: string) => void;
     isAdding: boolean;
+    onDeleteItem: (id: string) => void;
 }
 
 type SortOption = "name" | "recent" | "category";
 type FilterCategory = "all" | "weapon" | "prop" | "decoration" | "tool" | "creature" | "other";
 
 import { SeriesResourceLibraryLayout } from "./SeriesResourceLibraryLayout";
+import { SeriesResourceCard } from "./SeriesResourceCard";
 
-export function SeriesItemLibrary({ items, seriesId, onAddItem, isAdding }: SeriesItemLibraryProps) {
+export function SeriesItemLibrary({ items, seriesId, onAddItem, isAdding, onDeleteItem }: SeriesItemLibraryProps) {
     const [searchQuery, setSearchQuery] = useState("");
     const [sortBy, setSortBy] = useState<SortOption>("recent");
     const [categoryFilter, setCategoryFilter] = useState<FilterCategory>("all");
@@ -113,76 +115,24 @@ export function SeriesItemLibrary({ items, seriesId, onAddItem, isAdding }: Seri
             }
         >
             {filteredItems.map((item) => (
-                <ItemCard
+                <SeriesResourceCard
                     key={item.id}
-                    item={item}
-                    seriesId={seriesId}
+                    title={item.name}
+                    href={`/series/${seriesId}/items/${item.id}`}
+                    imageSrc={item.thumbnailUrl || item.imageUrl}
+                    badge={item.category || undefined}
+                    fallbackIcon={Package}
+                    fallbackText="暂无预览"
+                    onDelete={() => onDeleteItem(item.id)}
+                    subtitle={
+                        item.description ? (
+                            <p className="line-clamp-2">
+                                {item.description}
+                            </p>
+                        ) : null
+                    }
                 />
             ))}
         </SeriesResourceLibraryLayout>
-    );
-}
-
-function ItemCard({ item, seriesId }: { item: SeriesItem; seriesId: string }) {
-    return (
-        <Link href={`/series/${seriesId}/items/${item.id}`}>
-            <Card
-                className="group cursor-pointer hover:shadow-lg hover:border-primary/50 transition-all duration-300 overflow-hidden relative"
-            >
-                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity z-10 duration-300 flex flex-col justify-end p-4">
-                    <div className="translate-y-4 group-hover:translate-y-0 transition-transform duration-300">
-                        <Button size="sm" className="w-full bg-white/10 hover:bg-white/20 backdrop-blur-md border-white/20 text-white">
-                            <Edit className="h-3.5 w-3.5 mr-2" />
-                            查看详情
-                        </Button>
-                    </div>
-                </div>
-
-                <CardContent className="p-0">
-                    {/* Image Area */}
-                    <div className="aspect-video w-full bg-muted relative overflow-hidden">
-                        {item.imageUrl ? (
-                            <Image
-                                src={item.thumbnailUrl || item.imageUrl || ""}
-                                alt={item.name}
-                                fill
-                                className="object-cover transition-transform duration-700 group-hover:scale-105"
-                                sizes="(max-width: 768px) 100vw, (max-width: 1200px) 33vw, 20vw"
-                            />
-                        ) : (
-                            <div className="w-full h-full flex flex-col items-center justify-center bg-blue-500/5 text-blue-600/40 group-hover:text-blue-600/60 transition-colors">
-                                <Package className="h-10 w-10 mb-2" />
-                                <span className="text-[10px] font-medium">暂无预览</span>
-                            </div>
-                        )}
-
-                        {/* Category Badge */}
-                        {item.category && (
-                            <div className="absolute top-2 left-2 z-20">
-                                <Badge variant="secondary" className="bg-background/80 backdrop-blur-sm shadow-sm border text-[10px] h-5 px-1.5 pointer-events-none">
-                                    {item.category}
-                                </Badge>
-                            </div>
-                        )}
-                    </div>
-
-                    {/* Info Area */}
-                    <div className="p-3 bg-card border-t group-hover:bg-muted/30 transition-colors relative z-20">
-                        <div className="flex items-start justify-between gap-2">
-                            <div>
-                                <h4 className="font-semibold text-sm truncate leading-tight group-hover:text-primary transition-colors">
-                                    {item.name}
-                                </h4>
-                                {item.description && (
-                                    <p className="text-[10px] text-muted-foreground/80 mt-1 line-clamp-2">
-                                        {item.description}
-                                    </p>
-                                )}
-                            </div>
-                        </div>
-                    </div>
-                </CardContent>
-            </Card>
-        </Link>
     );
 }

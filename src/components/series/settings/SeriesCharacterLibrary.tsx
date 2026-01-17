@@ -1,5 +1,5 @@
 import { useState, useMemo } from "react";
-import { Users, Filter, SortAsc, Edit } from "lucide-react";
+import { Users, Filter, SortAsc, Edit, Trash2 } from "lucide-react";
 import { Button, Badge, Card, CardContent } from "@/components/ui";
 import {
     DropdownMenu,
@@ -17,14 +17,16 @@ interface SeriesCharacterLibraryProps {
     seriesId: string;
     onAddCharacter: (name: string) => void;
     isAdding: boolean;
+    onDeleteCharacter: (id: string) => void;
 }
 
 type SortOption = "name" | "recent" | "role";
 type FilterRole = "all" | "protagonist" | "antagonist" | "supporting" | "other";
 
 import { SeriesResourceLibraryLayout } from "./SeriesResourceLibraryLayout";
+import { SeriesResourceCard } from "./SeriesResourceCard";
 
-export function SeriesCharacterLibrary({ characters, seriesId, onAddCharacter, isAdding }: SeriesCharacterLibraryProps) {
+export function SeriesCharacterLibrary({ characters, seriesId, onAddCharacter, isAdding, onDeleteCharacter }: SeriesCharacterLibraryProps) {
     const [searchQuery, setSearchQuery] = useState("");
     const [sortBy, setSortBy] = useState<SortOption>("recent");
     const [roleFilter, setRoleFilter] = useState<FilterRole>("all");
@@ -109,81 +111,25 @@ export function SeriesCharacterLibrary({ characters, seriesId, onAddCharacter, i
             }
         >
             {filteredCharacters.map((char) => (
-                <CharacterCard
+                <SeriesResourceCard
                     key={char.id}
-                    character={char}
-                    seriesId={seriesId}
+                    title={char.name}
+                    href={`/series/${seriesId}/characters/${char.id}`}
+                    imageSrc={char.thumbnailUrl || char.imageUrl}
+                    badge={char.storyRole || undefined}
+                    fallbackIcon={Users}
+                    fallbackText="暂无立绘"
+                    onDelete={() => onDeleteCharacter(char.id)}
+                    subtitle={
+                        <div className="flex flex-wrap gap-1.5 items-center">
+                            {char.gender && <span>{char.gender === 'male' ? '男' : char.gender === 'female' ? '女' : char.gender}</span>}
+                            {char.gender && char.ageRange && <span className="w-0.5 h-0.5 rounded-full bg-muted-foreground/50" />}
+                            {char.ageRange && <span>{char.ageRange}</span>}
+                            {!char.gender && !char.ageRange && <span>未设定属性</span>}
+                        </div>
+                    }
                 />
             ))}
         </SeriesResourceLibraryLayout>
-    );
-}
-
-function CharacterCard({ character, seriesId }: { character: SeriesCharacter; seriesId: string }) {
-    const imageSrc = character.thumbnailUrl || character.imageUrl;
-    const shouldUnoptimize = !!imageSrc && (imageSrc.startsWith("http://") || imageSrc.startsWith("data:"));
-
-    return (
-        <Link href={`/series/${seriesId}/characters/${character.id}`}>
-            <Card
-                className="group cursor-pointer hover:shadow-lg hover:border-primary/50 transition-all duration-300 overflow-hidden relative"
-            >
-                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity z-10 duration-300 flex flex-col justify-end p-4">
-                    <div className="translate-y-4 group-hover:translate-y-0 transition-transform duration-300">
-                        <Button size="sm" className="w-full bg-white/10 hover:bg-white/20 backdrop-blur-md border-white/20 text-white">
-                            <Edit className="h-3.5 w-3.5 mr-2" />
-                            查看详情
-                        </Button>
-                    </div>
-                </div>
-
-                <CardContent className="p-0">
-                    {/* Image Area */}
-                    <div className="aspect-video w-full bg-muted relative overflow-hidden">
-                        {imageSrc ? (
-                            <Image
-                                src={imageSrc}
-                                alt={character.name}
-                                fill
-                                className="object-cover transition-transform duration-700 group-hover:scale-105"
-                                sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, (max-width: 1536px) 25vw, 16vw"
-                                unoptimized={shouldUnoptimize}
-                            />
-                        ) : (
-                            <div className="w-full h-full flex flex-col items-center justify-center bg-primary/5 text-primary/40 group-hover:text-primary/60 transition-colors">
-                                <Users className="h-12 w-12 mb-2" />
-                                <span className="text-xs font-medium">暂无立绘</span>
-                            </div>
-                        )}
-
-                        {/* Role Badge (Top Left) */}
-                        {character.storyRole && (
-                            <div className="absolute top-2 left-2 z-20">
-                                <Badge variant="secondary" className="bg-background/80 backdrop-blur-sm shadow-sm border text-[10px] h-5 px-1.5 pointer-events-none">
-                                    {character.storyRole}
-                                </Badge>
-                            </div>
-                        )}
-                    </div>
-
-                    {/* Info Area */}
-                    <div className="p-3 bg-card border-t group-hover:bg-muted/30 transition-colors relative z-20">
-                        <div className="flex items-start justify-between gap-2">
-                            <div>
-                                <h4 className="font-semibold text-sm truncate leading-tight group-hover:text-primary transition-colors">
-                                    {character.name}
-                                </h4>
-                                <div className="text-[10px] text-muted-foreground/80 mt-1 flex flex-wrap gap-1.5 items-center">
-                                    {character.gender && <span>{character.gender === 'male' ? '男' : character.gender === 'female' ? '女' : character.gender}</span>}
-                                    {character.gender && character.ageRange && <span className="w-0.5 h-0.5 rounded-full bg-muted-foreground/50" />}
-                                    {character.ageRange && <span>{character.ageRange}</span>}
-                                    {!character.gender && !character.ageRange && <span>未设定属性</span>}
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </CardContent>
-            </Card>
-        </Link>
     );
 }

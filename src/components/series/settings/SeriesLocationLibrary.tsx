@@ -1,5 +1,5 @@
 import { useState, useMemo } from "react";
-import { MapPin, Filter, SortAsc, Edit } from "lucide-react";
+import { MapPin, Filter, SortAsc, Edit, Trash2 } from "lucide-react";
 import { Button, Card, CardContent, Badge } from "@/components/ui";
 import Image from "next/image";
 import {
@@ -17,14 +17,16 @@ interface SeriesLocationLibraryProps {
     seriesId: string;
     onAddLocation: (name: string) => void;
     isAdding: boolean;
+    onDeleteLocation: (id: string) => void;
 }
 
 type SortOption = "name" | "recent" | "setting";
 type FilterSetting = "all" | "indoor" | "outdoor" | "urban" | "nature" | "space" | "other" | "scifi" | "fantasy";
 
 import { SeriesResourceLibraryLayout } from "./SeriesResourceLibraryLayout";
+import { SeriesResourceCard } from "./SeriesResourceCard";
 
-export function SeriesLocationLibrary({ locations, seriesId, onAddLocation, isAdding }: SeriesLocationLibraryProps) {
+export function SeriesLocationLibrary({ locations, seriesId, onAddLocation, isAdding, onDeleteLocation }: SeriesLocationLibraryProps) {
     const [searchQuery, setSearchQuery] = useState("");
     const [sortBy, setSortBy] = useState<SortOption>("recent");
     const [settingFilter, setSettingFilter] = useState<FilterSetting>("all");
@@ -113,80 +115,28 @@ export function SeriesLocationLibrary({ locations, seriesId, onAddLocation, isAd
             }
         >
             {filteredLocations.map((loc) => (
-                <LocationCard
+                <SeriesResourceCard
                     key={loc.id}
-                    location={loc}
-                    seriesId={seriesId}
+                    title={loc.name}
+                    href={`/series/${seriesId}/locations/${loc.id}`}
+                    imageSrc={loc.thumbnailUrl || loc.imageUrl}
+                    badge={loc.setting || undefined}
+                    fallbackIcon={MapPin}
+                    fallbackText="暂无预览"
+                    onDelete={() => onDeleteLocation(loc.id)}
+                    subtitle={
+                        <div className="flex flex-wrap gap-1.5 items-center">
+                            {loc.mood && (
+                                <span className="flex items-center gap-1">
+                                    <span className="w-1.5 h-1.5 rounded-full bg-orange-400" />
+                                    {loc.mood}
+                                </span>
+                            )}
+                            {!loc.mood && <span className="opacity-50">未设定氛围</span>}
+                        </div>
+                    }
                 />
             ))}
         </SeriesResourceLibraryLayout>
-    );
-}
-
-function LocationCard({ location, seriesId }: { location: SeriesLocation; seriesId: string }) {
-    return (
-        <Link href={`/series/${seriesId}/locations/${location.id}`}>
-            <Card
-                className="group cursor-pointer hover:shadow-lg hover:border-primary/50 transition-all duration-300 overflow-hidden relative"
-            >
-                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity z-10 duration-300 flex flex-col justify-end p-4">
-                    <div className="translate-y-4 group-hover:translate-y-0 transition-transform duration-300">
-                        <Button size="sm" className="w-full bg-white/10 hover:bg-white/20 backdrop-blur-md border-white/20 text-white">
-                            <Edit className="h-3.5 w-3.5 mr-2" />
-                            查看详情
-                        </Button>
-                    </div>
-                </div>
-
-                <CardContent className="p-0">
-                    {/* Image Area */}
-                    <div className="aspect-video w-full bg-muted relative overflow-hidden">
-                        {location.imageUrl ? (
-                            <Image
-                                src={location.thumbnailUrl || location.imageUrl || ""}
-                                alt={location.name}
-                                fill
-                                className="object-cover transition-transform duration-700 group-hover:scale-105"
-                                sizes="(max-width: 768px) 100vw, (max-width: 1200px) 33vw, 20vw"
-                            />
-                        ) : (
-                            <div className="w-full h-full flex flex-col items-center justify-center bg-green-500/5 text-green-600/40 group-hover:text-green-600/60 transition-colors">
-                                <MapPin className="h-10 w-10 mb-2" />
-                                <span className="text-[10px] font-medium">暂无预览</span>
-                            </div>
-                        )}
-
-                        {/* Setting Badge */}
-                        {location.setting && (
-                            <div className="absolute top-2 left-2 z-20">
-                                <Badge variant="secondary" className="bg-background/80 backdrop-blur-sm shadow-sm border text-[10px] h-5 px-1.5 pointer-events-none">
-                                    {location.setting}
-                                </Badge>
-                            </div>
-                        )}
-                    </div>
-
-                    {/* Info Area */}
-                    <div className="p-3 bg-card border-t group-hover:bg-muted/30 transition-colors relative z-20">
-                        <div className="flex items-start justify-between gap-2">
-                            <div>
-                                <h4 className="font-semibold text-sm truncate leading-tight group-hover:text-primary transition-colors">
-                                    {location.name}
-                                </h4>
-                                <div className="text-[10px] text-muted-foreground/80 mt-1 flex flex-wrap gap-1.5 items-center">
-                                    {location.mood && (
-                                        <span className="flex items-center gap-1">
-                                            <span className="w-1.5 h-1.5 rounded-full bg-orange-400" />
-                                            {location.mood}
-                                        </span>
-                                    )}
-                                    {!location.mood && <span className="opacity-50">未设定氛围</span>}
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </CardContent>
-            </Card>
-        </Link>
     );
 }
