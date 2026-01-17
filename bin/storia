@@ -15,7 +15,25 @@ try {
     if (result.error) {
         throw result.error;
     }
-    process.exit(result.status || 0);
+    // Handle signal termination: exit with 128 + signal number (standard convention)
+    if (result.signal) {
+        // Map common signals to their numbers for proper exit code
+        const signalMap = {
+            'SIGINT': 2,
+            'SIGTERM': 15,
+            'SIGKILL': 9,
+            'SIGHUP': 1,
+            'SIGQUIT': 3
+        };
+        const signalNumber = signalMap[result.signal] || 1;
+        process.exit(128 + signalNumber);
+    }
+    // Handle normal exit: use status code, default to 0 for success
+    // Note: result.status is null when terminated by signal, number otherwise
+    process.exit(result.status !== null && result.status !== undefined ? result.status : 0);
 } catch (error) {
-    process.exit(error.status || 1);
+    // Error objects from spawnSync failures don't have 'status' property
+    // They have 'code', 'errno', 'syscall', etc. Use code if available, otherwise default to 1
+    const exitCode = (error.code && typeof error.code === 'number') ? error.code : 1;
+    process.exit(exitCode);
 }
