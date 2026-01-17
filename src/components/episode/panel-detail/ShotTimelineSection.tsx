@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
-import { ChevronDown, ChevronRight, Sparkles, RefreshCw, CheckCircle2, Clock, Camera, Mic, FileText, AlertTriangle, Maximize2, MoreHorizontal, Clapperboard } from "lucide-react";
+import Image from "next/image";
+import { ChevronDown, ChevronRight, Sparkles, RefreshCw, CheckCircle2, Clock, Camera, Mic, AlertTriangle, Maximize2, Clapperboard } from "lucide-react";
 import { DryRunDialog } from "@/components/common/DryRunDialog";
 import type { Panel } from "@/types/episode";
 import type { ShotTimelinePlan, ShotTimelinePhase } from "@/types/keyframes";
@@ -40,8 +41,7 @@ export function ShotTimelineSection({
     const [autoGenerateGrid, setAutoGenerateGrid] = useState(false);
     const [autoRegeneratePlan, setAutoRegeneratePlan] = useState(false);
 
-    // Check if panel has saved shot timeline
-    const hasPlan = !!(localShotTimelinePlan || panel.shotTimelinePlanJson);
+
 
     // Load saved data when panel changes
     useEffect(() => {
@@ -59,7 +59,7 @@ export function ShotTimelineSection({
                 console.error("[ShotTimelineSection] Failed to parse saved plan JSON:", error);
             }
         }
-    }, [panel.shotTimelineGridImageUrl, panel.shotTimelinePlanJson, localShotTimelineGridImage, localShotTimelinePlan]);
+    }, [panel.shotTimelineGridImageUrl, panel.shotTimelinePlanJson, localShotTimelineGridImage, localShotTimelinePlan, shotTimelinePlan]);
 
     // Update local state when props change
     useEffect(() => {
@@ -294,10 +294,14 @@ export function ShotTimelineSection({
 
                             {activeGridImage ? (
                                 <div className="group relative w-full rounded-md overflow-hidden border border-border bg-muted/20">
-                                    <img
+                                    <Image
                                         src={activeGridImage}
                                         alt="Timeline Grid"
+                                        width={0}
+                                        height={0}
+                                        sizes="100vw"
                                         className="w-full h-auto max-h-[300px] object-contain transition-transform duration-500 group-hover:scale-105"
+                                        unoptimized
                                     />
                                     {/* Overlay Actions */}
                                     <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors flex items-center justify-center opacity-0 group-hover:opacity-100">

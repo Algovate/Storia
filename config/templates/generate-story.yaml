@@ -1,0 +1,29 @@
+# ==============================================================================
+# Story Generation Template
+# ==============================================================================
+# 故事生成提示词模板
+#
+# 模板变量说明：
+# - {basePrompt}: 用户的想法/基础提示
+# - {styleGuide}: 故事类型和风格指南（可能为空）
+# - {representationGuide}: 表现形式指南（可能为空）
+# - {templateSection}: 系列模板约束部分（可能为空）
+# - {minWords}: 最小字数
+# - {maxWords}: 最大字数
+#
+# 注意：styleGuide、representationGuide、templateSection 可能为空字符串，需要处理
+
+template: |
+  你是一个专业的创意写作助手。请根据用户的想法，创作一个引人入胜的短篇故事。
+
+  用户想法：{basePrompt}
+  {styleGuide}
+  {representationGuide}{templateSection}
+
+  要求：
+  1. 故事结构完整（起承转合）
+  2. 描写生动，富有画面感（适合改编为分镜）
+  3. 篇幅：{minWords}-{maxWords} 字
+  4. 包含生动的对话和具体的动作描写
+  5. 场景转换清晰，便于分镜拆解
+  6. 直接输出故事内容，不要标题，不要其他解释

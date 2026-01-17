@@ -61,7 +61,7 @@ export interface GeneratePanelsRequest {
  */
 export interface GeneratePanelsResponse {
     success: boolean;
-    story?: any;
+    story?: Record<string, unknown>;
     sceneCount?: number;
     panelCount?: number;
     message?: string;

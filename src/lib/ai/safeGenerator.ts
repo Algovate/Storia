@@ -39,7 +39,7 @@ export interface SafeGenerateOptions {
  */
 export async function safeGenerateContent(
     originalText: string,
-    createPrompt: (text: string) => string,
+    createPrompt: (text: string) => string | Promise<string>,
     options: SafeGenerateOptions
 ): Promise<string> {
     const logPrefix = options.logPrefix || "[safeGenerateContent]";
@@ -58,7 +58,7 @@ export async function safeGenerateContent(
         });
     };
 
-    const prompt = createPrompt(originalText);
+    const prompt = await Promise.resolve(createPrompt(originalText));
 
     try {
         const response = await generate(prompt);
@@ -91,7 +91,7 @@ export async function safeGenerateContent(
             logger.warn(`${logPrefix} Content blocked or empty (${isProhibited ? "PROHIBITED" : "EMPTY"}). Attempting to sanitize...`);
 
             try {
-                // Sanitize the original text
+                // Sanitize the original text and rebuild prompt
                 const sanitizedText = await sanitizeContent(
                     originalText,
                     options.sanitizationConfig?.episode,
@@ -99,7 +99,7 @@ export async function safeGenerateContent(
                 );
 
                 // Re-create prompt with sanitized text
-                const sanitizedPrompt = createPrompt(sanitizedText);
+                const sanitizedPrompt = await Promise.resolve(createPrompt(sanitizedText));
 
                 // Retry generation
                 const retryResponse = await generate(sanitizedPrompt);

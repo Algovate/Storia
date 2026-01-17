@@ -147,17 +147,18 @@ export class YunwuClient {
                 id: response.data.id,
                 status: response.data.status
             };
-        } catch (error: any) {
+        } catch (error: unknown) {
             try {
                 const logPath = path.join(process.cwd(), 'yunwu_debug_log.json');
+                const err = error as { message?: string; response?: { data: unknown } };
                 fs.appendFileSync(logPath, JSON.stringify({
                     timestamp: new Date().toISOString(),
                     type: 'ERROR',
                     endpoint: API_ENDPOINTS.GENERATE,
-                    error: error.message,
-                    response: error.response ? error.response.data : null
+                    error: err.message || String(error),
+                    response: err.response ? err.response.data : null
                 }, null, 2) + '\n,\n');
-            } catch (e) { }
+            } catch { }
 
             if (axios.isAxiosError(error) && error.response) {
                 throw new Error(`Yunwu Generate API failed: ${error.response.status} ${JSON.stringify(error.response.data)}`);
@@ -190,15 +191,15 @@ export class YunwuClient {
             formData.append('size', size);
 
             if (imageBuffers.referenceImage) {
-                const blob = new Blob([imageBuffers.referenceImage as any], { type: 'image/jpeg' });
-                formData.append('input_reference', blob as any, 'reference_image.jpg');
+                const blob = new Blob([imageBuffers.referenceImage as unknown as BlobPart], { type: 'image/jpeg' });
+                formData.append('input_reference', blob as unknown as Blob, 'reference_image.jpg');
             }
 
             if (imageBuffers.startImage) {
-                const blob = new Blob([imageBuffers.startImage as any], { type: 'image/jpeg' });
+                const blob = new Blob([imageBuffers.startImage as unknown as BlobPart], { type: 'image/jpeg' });
                 // Note: Documentation usually refers to start image as 'input_source' or similar in multipart
                 // Assuming 'input_source' for now. If failure, might be 'input_image' or 'images'
-                formData.append('input_source', blob as any, 'start_image.jpg');
+                formData.append('input_source', blob as unknown as Blob, 'start_image.jpg');
             }
 
             // 3. Send Request via Fetch (axios multipart is complex in Node)
@@ -207,7 +208,8 @@ export class YunwuClient {
                 headers: {
                     'Authorization': `Bearer ${this.apiKey || process.env.YUNWU_API_KEY}`,
                 },
-                body: formData as any
+                // Use safe cast for body compat
+                body: formData as unknown as BodyInit
             });
 
             if (!response.ok) {
@@ -226,23 +228,24 @@ export class YunwuClient {
                     endpoint: "https://yunwu.ai/v1/videos",
                     data: data
                 }, null, 2) + '\n,\n');
-            } catch (e) { }
+            } catch { }
 
             return {
                 id: data.id || data.task_id,
                 status: data.status || 'queued'
             };
 
-        } catch (error: any) {
+        } catch (error: unknown) {
             // LOGGING
             try {
                 const logPath = path.join(process.cwd(), 'yunwu_debug_log.json');
+                const errorMessage = error instanceof Error ? error.message : String(error);
                 fs.appendFileSync(logPath, JSON.stringify({
                     timestamp: new Date().toISOString(),
                     type: 'ERROR_MULTIPART',
-                    error: error.message
+                    error: errorMessage
                 }, null, 2) + '\n,\n');
-            } catch (e) { }
+            } catch { }
             throw error;
         }
     }

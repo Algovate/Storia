@@ -2,6 +2,7 @@ import { parseJsonFromText } from "../jsonUtils";
 import { safeGenerateContent } from "../safeGenerator";
 import type { SeriesContext, AnalyzedCharacter } from "./types";
 import type { EpisodeSanitizationConfig, SeriesSanitizationConfig } from "@/types/episode";
+import { getTemplate, buildPrompt } from "./templateUtils";
 
 export interface AnalyzeCharactersOptions {
     seriesContext?: SeriesContext;
@@ -17,7 +18,7 @@ export async function analyzeCharacters(
 ): Promise<AnalyzedCharacter[]> {
     const seriesContext = options?.seriesContext;
 
-    const createPrompt = (text: string) => {
+    const createPrompt = async (text: string) => {
         // Build series context section if available
         let seriesContextSection = "";
         if (seriesContext && seriesContext.characters.length > 0) {
@@ -37,39 +38,11 @@ export async function analyzeCharacters(
     `;
         }
 
-        return `你是一个专业的剧本分析师。请分析以下故事内容，提取所有登场角色的详细信息。
-  
-  故事内容：
-  ${text}
-
-  ${seriesContextSection}
-
-  请以 JSON 格式输出，格式如下：
-  {
-    "characters": [
-      {
-        "name": "角色名",
-        "description": "角色简介",
-        "appearance": "外貌描述（发型、眼睛、脸型等）",
-        "clothing": "服装描述",
-        "colors": "主要颜色（如：金色头发，蓝色眼睛，白色衣服）",
-        "gender": "性别（male/female/other，根据描述推断）",
-        "ageRange": "年龄感（child/teen/adult/elder，根据描述推断）",
-        "profession": "职业（可选，从描述中推断）",
-        "storyRole": "剧情定位（可选，从描述和剧情推断）",
-        "personality": "性格特征（可选，从描述中提取）",
-        "seriesCharacterRef": "系列角色名（可选，如匹配系列角色则填写）"
-      }
-    ]
-  }
-  
-  要求：
-  1. 提取所有有名字或有具体描述的登场角色。
-  2. 根据故事描述推断角色的性别（gender）和年龄感（ageRange）。
-  3. 尝试从角色描述中提取职业（profession）和剧情定位（storyRole）。
-  4. 提取角色的性格特征（personality）。
-  5. 视觉描述（appearance, clothing, colors）需要尽可能详细，以便后续生成一致的角色形象。
-  6. 只输出 JSON，不要其他解释。`;
+        const template = await getTemplate('analyzeCharacters');
+        return buildPrompt(template, {
+            storyText: text,
+            seriesContextSection: seriesContextSection
+        });
     };
 
     const responseText = await safeGenerateContent(storyText, createPrompt, {

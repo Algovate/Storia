@@ -85,7 +85,7 @@ ${storyText}
 // Story Generation & Improvement
 // ============================================================================
 
-import { buildEnhancedPrompt } from "@/lib/story/templates";
+import { buildEnhancedPrompt } from "@/lib/story/templates.server";
 
 export interface StoryGenerationOptions {
     genre?: string;
@@ -100,7 +100,7 @@ export async function generateStory(
     prompt: string,
     options?: StoryGenerationOptions
 ): Promise<string> {
-    const { systemPrompt } = buildEnhancedPrompt(prompt, options);
+    const { systemPrompt } = await buildEnhancedPrompt(prompt, options);
 
     const parts = buildContentArray(systemPrompt);
     const contents = [{ parts }];

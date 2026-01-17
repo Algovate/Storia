@@ -6,6 +6,7 @@
 import { parseAIResponse, clamp } from "./aiResponseParser";
 import { getAnalysisConfig, getEffectiveModel, getAIConfig } from "@/lib/config/server";
 import { unifiedAI } from "./unifiedClient";
+import { getTemplate, buildPrompt } from "./story/templateUtils";
 
 export interface PanelEnrichment {
     shot?: {
@@ -139,33 +140,17 @@ export async function enrichPanel(context: PanelContext): Promise<PanelEnrichmen
     const temperature = typeof cfg.temperature === "number" ? cfg.temperature : 0.3;
     const responseMimeType = cfg.response_mime_type || "application/json";
 
-    const prompt = `你是一名电影分镜指导，请根据以下分镜文本补充镜头细节，让画面更丰满。使用中文简述，输出 JSON。
-## 分镜信息
-- 动作描述: ${context.action}
-- 情绪: ${context.emotion || "未指定"}
-- 对话: ${context.dialogue || "无"}
-- 镜头类型: ${context.cameraType || "未指定"}
-- 机位角度: ${context.cameraAngle || "未指定"}
-- 节奏标签: ${context.rhythmTag || "未指定"}
-- 场景氛围: ${context.sceneMood || "未指定"}
-- 场景地点: ${context.sceneSetting || "未指定"}
-
-## 输出要求
-返回 JSON：
-{
-  "shot": { "type": "景别", "size": "特写/中景/远景", "angle": "机位", "lens": "镜头焦段/DOF", "depth": "景深层次" },
-  "camera": { "motion": "zoom_in/pan_left/static...", "speed": "慢/中/快", "stability": "手持/稳", "rhythmTagHint": "slow/normal/fast/dramatic/pause|null" },
-  "staging": { "foreground": "...", "midground": "...", "background": "...", "subjectPose": "...", "microActions": "手势/目光" },
-  "lighting": { "time": "时段", "key": "主光", "fill": "辅光", "rim": "逆光边缘", "tone": "色调" },
-  "environment": { "props": "...", "particles": "雨/尘/烟", "reflections": "屏幕/玻璃反射" },
-  "audio": { "bgmMoodHint": "tense/sad/epic/calm/mysterious", "ambience": "...", "sfx": [{ "type": "whoosh/impact/door/footstep/...", "triggerTime": 1.2, "intensity": "low|medium|high", "description": "简述" }] },
-  "transition": { "type": "cut/fade/dissolve/wipe", "note": "衔接说明" },
-  "durationHint": { "min": 4, "max": 12, "reason": "慢节奏/情绪铺垫" },
-  "style": { "tags": "电影感/颗粒/浅景深...", "referenceCue": "可选参考提示" },
-  "reasoning": "简要思路"
-}
-
-只返回 JSON，不要其他文字。`;
+    const template = await getTemplate('panelEnricher');
+    const prompt = buildPrompt(template, {
+        action: context.action,
+        emotion: context.emotion || "未指定",
+        dialogue: context.dialogue || "无",
+        cameraType: context.cameraType || "未指定",
+        cameraAngle: context.cameraAngle || "未指定",
+        rhythmTag: context.rhythmTag || "未指定",
+        sceneMood: context.sceneMood || "未指定",
+        sceneSetting: context.sceneSetting || "未指定"
+    });
 
     try {
         const response = await unifiedAI.models.generateContent({

@@ -1,6 +1,6 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest } from "next/server";
 import prisma from "@/lib/infra/db";
-import { getEpisodeId, handleApiError, successResponse, notFoundResponse, errorResponse } from "@/lib/api/utils";
+import { handleApiError, successResponse, notFoundResponse, errorResponse } from "@/lib/api/utils";
 
 /**
  * GET /api/episodes/[id]/panels/[panelId]/items

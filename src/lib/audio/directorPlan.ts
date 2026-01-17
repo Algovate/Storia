@@ -1,6 +1,7 @@
 import { unifiedAI } from "@/lib/ai/unifiedClient";
 import { buildContentArray } from "@/lib/ai/config";
 import { getEffectiveModel } from "@/lib/config/server";
+import { getTemplate, buildPrompt } from "@/lib/ai/story/templateUtils";
 import { getBPMRangeForMood } from "@/lib/audio/soundDesign";
 import { parseSoundDesignSpec, serializeSoundDesignSpec } from "@/lib/audio/soundDesign";
 import type { AudioDirectorPlan, AudioDirectorSegment } from "@/types/audioDirectorPlan";
@@ -69,7 +70,7 @@ function hasClimaxLabel(labels: string[]): boolean {
     );
 }
 
-function buildPrompt(panels: AudioDirectorInputPanel[], targetDuration: number): string {
+async function buildAudioDirectorPlanPrompt(panels: AudioDirectorInputPanel[], targetDuration: number): Promise<string> {
     const compactPanels = panels.map(panel => {
         const kfHints = extractKeyframeHints(panel.keyframes);
         return {
@@ -87,42 +88,11 @@ function buildPrompt(panels: AudioDirectorInputPanel[], targetDuration: number):
         };
     });
 
-    return `你是音频导演，请根据分镜数据规划BGM段落。
-
-输出 JSON:
-{
-  "version": "1.0",
-  "segments": [
-    {
-      "segmentId": "seg_1",
-      "startPanelId": "panel_id",
-      "endPanelId": "panel_id",
-      "mood": "tense|epic|calm|sad|mysterious",
-      "energy": 0.0-1.0,
-      "bpmRange": [min, max],
-      "transitionHint": "rising|falling|steady",
-      "climaxPanelId": "panel_id"
-    }
-  ],
-  "anchors": [
-    { "panelId": "panel_id", "type": "start|turn|climax" }
-  ],
-  "global": {
-    "style": "简短风格描述",
-    "ducking": { "enabled": true, "amount": 0.3 }
-  }
-}
-
-要求:
-1. 根据 sceneMood/emotion/rhythmTag 规划分段
-2. 分段尽量与场景一致，重要转折可切段
-3. energy 反映节奏强度，bpmRange 要合理
-4. 特别注意带有 hasClimaxMarker=true 的分镜，这些是用户标记的高潮点
-5. keyframeLabels 提供了用户对关键帧的备注，用于辅助判断情绪和节奏
-6. 只输出 JSON，不要解释
-
-目标时长: ${targetDuration} 秒
-分镜数据: ${JSON.stringify(compactPanels)}`;
+    const template = await getTemplate('audioDirectorPlan');
+    return buildPrompt(template, {
+        targetDuration: targetDuration.toString(),
+        panelsData: JSON.stringify(compactPanels)
+    });
 }
 
 export async function generateAudioDirectorPlan(
@@ -130,7 +100,7 @@ export async function generateAudioDirectorPlan(
     panels: AudioDirectorInputPanel[],
     targetDuration: number
 ): Promise<AudioDirectorPlan> {
-    const prompt = buildPrompt(panels, targetDuration);
+    const prompt = await buildAudioDirectorPlanPrompt(panels, targetDuration);
     const startTime = performance.now();
     try {
         const parts = buildContentArray(prompt);

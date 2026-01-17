@@ -3,6 +3,7 @@ import { buildContentArray } from "./config";
 import { unifiedAI as genAI } from "./unifiedClient";
 import { getEffectiveModel, getAIConfig } from "../config/server";
 import type { EpisodeSanitizationConfig, SeriesSanitizationConfig } from "@/types/episode";
+import { getTemplate, buildPrompt } from "./story/templateUtils";
 
 
 
@@ -13,13 +14,7 @@ import type { EpisodeSanitizationConfig, SeriesSanitizationConfig } from "@/type
  * @param text The original story text that triggered safety filters
  * @returns The sanitized version of the story
  */
-const SANITIZER_SYSTEM_PROMPT = `You are a professional editor. Your task is to rewrite the following story content to be safe for a general audience.
-
-RULES:
-1. Remove any explicit violence, hate speech, sexual content, or dangerous activities.
-2. Maintain the core narrative, plot points, and character motivations as much as possible.
-3. Replace graphic descriptions with implied or milder language.
-4. Return ONLY the sanitized text. Do not add any conversational filler or "Here is the sanitized version".`;
+// Note: contentSanitizer template is loaded dynamically from config/templates/content-sanitizer.yaml
 
 /**
  * Get effective sanitization config (merging global, series, and episode configs)
@@ -94,7 +89,12 @@ export async function sanitizeContent(
     console.log(`[sanitizeContent] Sanitizing text of length ${text.length}...`);
 
     try {
-        const parts = buildContentArray(SANITIZER_SYSTEM_PROMPT + "\n\nCONTENT TO SANITIZE:\n" + text);
+        const template = await getTemplate('contentSanitizer');
+        const systemPrompt = buildPrompt(template, {
+            text: text
+        });
+
+        const parts = buildContentArray(systemPrompt);
         const contents = [{ parts }];
 
         // Use the configured sanitizer model (defaults to flash for speed)

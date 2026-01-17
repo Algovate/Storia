@@ -91,10 +91,7 @@ function normalizeTransitionDuration(value: number | null): number {
     return Math.min(Math.max(value, config.min_transition_duration), config.max_transition_duration);
 }
 
-interface FilterBuildResult {
-    filterComplexStr: string;
-    hasAudio: boolean;
-}
+
 
 /**
  * Build video scale filters for all inputs

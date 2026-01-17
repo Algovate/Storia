@@ -39,8 +39,8 @@ export async function processEpisodeTasks(episodeId: string): Promise<TaskPollRe
         type: AsyncTaskType | AsyncTaskType[];
         staleCutoff?: Date;
         take?: number;
-        orderBy?: any;
-        handler: (tasks: any[]) => Promise<void>;
+        orderBy?: import("@prisma/client").Prisma.AsyncTaskFindManyArgs['orderBy'];
+        handler: (tasks: import("@prisma/client").AsyncTask[]) => Promise<void>;
     }
 
     const taskConfigs: TaskConfig[] = [
@@ -211,7 +211,7 @@ export async function processEpisodeTasks(episodeId: string): Promise<TaskPollRe
 
     const processTaskType = async (config: TaskConfig) => {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const where: any = {
+        const where: import("@prisma/client").Prisma.AsyncTaskWhereInput = {
             episodeId,
         };
 
@@ -284,7 +284,7 @@ export async function processEpisodeTasks(episodeId: string): Promise<TaskPollRe
     const processableTasks = [];
     for (const task of queuedVideoTasks) {
         if (task.panelId) {
-            const canProcess = await canProcessVideoTask(task.panelId);
+            const canProcess = await canProcessVideoTask();
             if (canProcess) {
                 processableTasks.push(task);
                 if (processableTasks.length >= 5) break;

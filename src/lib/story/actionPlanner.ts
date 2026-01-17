@@ -1,6 +1,7 @@
 import { buildContentArray } from "../ai/config";
 import { unifiedAI as genAI } from "../ai/unifiedClient";
 import { getEffectiveModel } from "@/lib/config/server";
+import { getTemplate, buildPrompt } from "../ai/story/templateUtils";
 
 /**
  * Action Semantic Analysis Result
@@ -26,25 +27,10 @@ export async function analyzeActionSemantic(
     return null;
   }
 
-  const prompt = `你是一个专业的动作漫画分析师。请分析以下动作描述，提取动作的语义信息。
-
-动作描述：${action}
-
-请以 JSON 格式输出，格式如下：
-{
-  "category": "动作类别（如：mecha_combat、melee_attack、ranged_attack、movement、jump、defense等）",
-  "phase": "动作阶段（如：windup蓄力、impact冲击、follow_through跟随、recovery恢复等）",
-  "intensity": "强度（low/medium/high）",
-  "camera": "镜头建议（如：dynamic_close动态特写、wide_angle广角、low_angle低角度、bird_eye鸟瞰等）",
-  "fx_profile": "特效配置（如：impact_heavy重冲击、speed_light轻速度线、explosion_large大爆炸、energy_glow能量光效等）"
-}
-
-要求：
-1. 根据动作类型选择合适的类别和阶段
-2. 根据动作激烈程度判断强度
-3. 推荐最能表现动作张力的镜头角度
-4. 推荐适合的特效配置
-5. 只输出 JSON，不要其他解释`;
+  const template = await getTemplate('actionPlanner');
+  const prompt = buildPrompt(template, {
+    action: action
+  });
 
   try {
     const contents = buildContentArray(prompt);

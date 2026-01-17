@@ -6,10 +6,9 @@ import { StartFrameSection } from "./StartFrameSection";
 import { ShotTimelineSection } from "./ShotTimelineSection";
 import { CharacterPicker } from "./CharacterPicker";
 import { ModelAudioToggle } from "./ModelAudioToggle";
-import { CAMERA_MOTIONS } from "./CameraMotionPicker";
-import { TRANSITIONS } from "./TransitionPicker";
+
 import { VideoEffectsSection } from "./VideoEffectsSection";
-import { cn } from "@/lib/infra/utils";
+
 
 interface VideoConfig {
     duration: number;

@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { Loader2, GitBranch, Plus, X, Link2, Unlink } from "lucide-react";
+import { useState, useEffect, useCallback } from "react";
+import { Loader2, GitBranch, Plus, Link2, Unlink } from "lucide-react";
 import { Button, useToast } from "@/components/ui";
 
 interface PlotThread {
@@ -59,15 +59,7 @@ export function PlotThreadLinker({ episodeId, seriesId }: PlotThreadLinkerProps)
         significance: "moderate" as string,
     });
 
-    useEffect(() => {
-        if (!seriesId) {
-            setIsLoading(false);
-            return;
-        }
-        fetchThreads();
-    }, [episodeId, seriesId]);
-
-    async function fetchThreads() {
+    const fetchThreads = useCallback(async () => {
         try {
             const res = await fetch(`/api/episodes/${episodeId}/plot-threads`);
             if (res.ok) {
@@ -80,7 +72,15 @@ export function PlotThreadLinker({ episodeId, seriesId }: PlotThreadLinkerProps)
         } finally {
             setIsLoading(false);
         }
-    }
+    }, [episodeId]);
+
+    useEffect(() => {
+        if (!seriesId) {
+            setIsLoading(false);
+            return;
+        }
+        fetchThreads();
+    }, [episodeId, seriesId, fetchThreads]);
 
     async function handleLink() {
         if (!linkForm.threadId) return;

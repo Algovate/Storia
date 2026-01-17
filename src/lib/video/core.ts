@@ -237,7 +237,7 @@ export async function mixAudioWithVideo(
                     const stats = fs.statSync(absoluteOutputPath);
                     if (stats.size === 0) {
                         console.error('Mixed video file is empty (0 bytes)!');
-                        try { fs.unlinkSync(absoluteOutputPath); } catch (e) { /* ignore */ }
+                        try { fs.unlinkSync(absoluteOutputPath); } catch { /* ignore */ }
                         reject(new Error('Mixed video file is empty'));
                         return;
                     }

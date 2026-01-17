@@ -1,6 +1,7 @@
 import { buildContentArray } from "../ai/config";
 import { unifiedAI as genAI } from "../ai/unifiedClient";
 import { getEffectiveModel } from "@/lib/config/server";
+import { getTemplate, buildPrompt } from "../ai/story/templateUtils";
 
 /**
  * Comic Mode Detection Result
@@ -16,28 +17,10 @@ export interface ComicModeDetectionResult {
  * Analyzes the story to determine if it should use "normal", "action", or "industrial" mode
  */
 export async function detectComicMode(storyText: string): Promise<ComicModeDetectionResult> {
-  const prompt = `你是一个专业的漫画内容分析师。请分析以下故事内容，判断它应该使用哪种漫画模式。
-
-故事内容：
-${storyText}
-
-请以 JSON 格式输出，格式如下：
-{
-  "mode": "normal" 或 "action" 或 "industrial",
-  "confidence": 0.0 到 1.0 之间的数字（表示置信度），
-  "reason": "判断理由（简短说明）"
-}
-
-判断标准：
-- "action" 模式：如果故事包含大量动作、战斗、机甲、武器、爆炸、快速移动、激烈冲突等元素
-- "industrial" 模式：如果故事是工作流说明、产品演示、教程、商业展示、或需要快速生产的分镜稿（优先可读性，简洁画面）
-- "normal" 模式：如果故事主要是日常叙事、生活向、轻剧情、对话为主、情感表达等内容
-
-要求：
-1. 仔细分析故事中的动作密集度、战斗场景、机甲/武器等关键词
-2. 评估是否为商业/工业内容需要快速生产
-3. 根据故事整体风格做出判断
-4. 只输出 JSON，不要其他解释`;
+  const template = await getTemplate('comicModeDetector');
+  const prompt = buildPrompt(template, {
+    storyText: storyText
+  });
 
   try {
     const contents = buildContentArray(prompt);

@@ -3,7 +3,6 @@ import prisma from "@/lib/infra/db";
 import { getEpisodeId, handleApiError, successResponse, notFoundResponse, badRequestResponse } from "@/lib/api/utils";
 import { z } from "zod";
 import { AsyncTaskStatus, AsyncTaskType } from "@prisma/client";
-import { emitTaskComplete, emitTaskUpdate } from "@/lib/ws";
 
 // =============================================================================
 // Schema
@@ -52,7 +51,7 @@ export async function POST(
         const panelsWithoutImages = panels.filter(p => !p.imageUrl);
         if (panelsWithoutImages.length > 0) {
             return badRequestResponse(
-                `Panels without images: ${panelsWithoutImages.map(p => p.order).join(', ')}`
+                `Panels without images: ${panelsWithoutImages.map(p => p.order).join(', ')} `
             );
         }
 

@@ -1,0 +1,46 @@
+# ==============================================================================
+# Audio Director Plan Template
+# ==============================================================================
+# 音频导演计划提示词模板
+#
+# 模板变量说明：
+# - {targetDuration}: 目标时长（秒）
+# - {panelsData}: 分镜数据（JSON 字符串）
+
+template: |
+  你是音频导演，请根据分镜数据规划BGM段落。
+
+  输出 JSON:
+  {
+    "version": "1.0",
+    "segments": [
+      {
+        "segmentId": "seg_1",
+        "startPanelId": "panel_id",
+        "endPanelId": "panel_id",
+        "mood": "tense|epic|calm|sad|mysterious",
+        "energy": 0.0-1.0,
+        "bpmRange": [min, max],
+        "transitionHint": "rising|falling|steady",
+        "climaxPanelId": "panel_id"
+      }
+    ],
+    "anchors": [
+      { "panelId": "panel_id", "type": "start|turn|climax" }
+    ],
+    "global": {
+      "style": "简短风格描述",
+      "ducking": { "enabled": true, "amount": 0.3 }
+    }
+  }
+
+  要求:
+  1. 根据 sceneMood/emotion/rhythmTag 规划分段
+  2. 分段尽量与场景一致，重要转折可切段
+  3. energy 反映节奏强度，bpmRange 要合理
+  4. 特别注意带有 hasClimaxMarker=true 的分镜，这些是用户标记的高潮点
+  5. keyframeLabels 提供了用户对关键帧的备注，用于辅助判断情绪和节奏
+  6. 只输出 JSON，不要解释
+
+  目标时长: {targetDuration} 秒
+  分镜数据: {panelsData}

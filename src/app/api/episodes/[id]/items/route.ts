@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest } from "next/server";
 import prisma from "@/lib/infra/db";
 import { handleApiError, successResponse, notFoundResponse, getRouteParams } from "@/lib/api/utils";
 

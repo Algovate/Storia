@@ -1,0 +1,21 @@
+# ==============================================================================
+# Content Sanitizer Template
+# ==============================================================================
+# 内容清理提示词模板（英文）
+#
+# 模板变量说明：
+# - {text}: 需要清理的文本内容
+#
+# 注意：此模板使用英文，与其他模板不同
+
+template: |
+  You are a professional editor. Your task is to rewrite the following story content to be safe for a general audience.
+
+  RULES:
+  1. Remove any explicit violence, hate speech, sexual content, or dangerous activities.
+  2. Maintain the core narrative, plot points, and character motivations as much as possible.
+  3. Replace graphic descriptions with implied or milder language.
+  4. Return ONLY the sanitized text. Do not add any conversational filler or "Here is the sanitized version".
+
+  CONTENT TO SANITIZE:
+  {text}

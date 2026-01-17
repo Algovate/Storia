@@ -8,6 +8,7 @@ import { unifiedAI as genAI } from "@/lib/ai/unifiedClient";
 import { buildContentArray } from "@/lib/ai/config";
 import { getEffectiveModel } from "@/lib/config/server";
 import { VOLCENGINE_VOICES, VOICE_CATEGORY_LABELS } from "@/lib/adapters/tts/volcengineVoices";
+import { getTemplate, buildPrompt } from "@/lib/ai/story/templateUtils";
 
 export interface NarratorRecommendRequest {
     representationType?: string; // 表现类型 (comic, live_action, anime, etc.)
@@ -82,40 +83,16 @@ export async function POST(request: NextRequest) {
             }
         }
 
-        const prompt = `你是一个专业的配音导演，需要为项目选择最合适的旁白音色。
-
-## 项目信息：
-- 表现类型：${body.representationType || "未指定"}
-- 类型内风格：${body.stylePreset || "默认"}
-- 细化描述：${body.styleDetail || "未指定"}
-- 项目描述：${body.description || "未提供"}
-- 故事情绪：${body.storyMood || "未指定"}
-- 风格特点：${styleHints.length > 0 ? styleHints.join("、") : "通用"}
-
-## 可用旁白音色：
-${JSON.stringify(voiceDescriptions, null, 2)}
-
-## 任务：
-请根据项目风格选择最匹配的旁白音色，按推荐度排序。
-
-## 返回 JSON 格式：
-{
-  "recommendations": [
-    {
-      "voiceId": "音色ID",
-      "confidence": 匹配度(0-100),
-      "reason": "推荐理由（20字以内）"
-    }
-  ],
-  "analysis": "项目旁白风格分析（30字以内）"
-}
-
-要求：
-1. 必须从提供的旁白音色列表中选择
-2. 考虑项目风格与音色特点的契合度
-3. 悬疑项目适合深沉音色，儿童项目适合温柔音色
-4. 返回所有可用音色的推荐排序
-5. 只输出 JSON，不要其他内容`;
+        const template = await getTemplate('narratorRecommend');
+        const prompt = buildPrompt(template, {
+            representationType: body.representationType || "未指定",
+            stylePreset: body.stylePreset || "默认",
+            styleDetail: body.styleDetail || "未指定",
+            description: body.description || "未提供",
+            storyMood: body.storyMood || "未指定",
+            styleHints: styleHints.length > 0 ? styleHints.join("、") : "通用",
+            voiceDescriptions: JSON.stringify(voiceDescriptions, null, 2)
+        });
 
         const parts = buildContentArray(prompt);
         const contents = [{ parts }];

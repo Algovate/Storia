@@ -6,6 +6,7 @@
 import { getEffectiveModel } from "@/lib/config/server";
 import { unifiedAI } from "./unifiedClient";
 import { parseAIResponse } from "./aiResponseParser";
+import { getTemplate, buildPrompt } from "./story/templateUtils";
 import type { ShotTimelinePlan, ShotTimelinePhase } from "@/types/keyframes";
 
 // =============================================================================
@@ -93,7 +94,7 @@ export async function generateEpisodeShotTimelines(
     input: EpisodeShotTimelineInput
 ): Promise<EpisodeShotTimelineResult> {
     const modelName = input.model || getEffectiveModel("shot_timeline_analysis", "text");
-    const prompt = buildEpisodeTimelinePrompt(input);
+    const prompt = await buildEpisodeTimelinePrompt(input);
 
     if (input.dryRun) {
         console.log("[Dry Run] Generated Prompt preview:");
@@ -177,7 +178,7 @@ export async function generateEpisodeShotTimelines(
 // Prompt Builder
 // =============================================================================
 
-function buildEpisodeTimelinePrompt(input: EpisodeShotTimelineInput): string {
+async function buildEpisodeTimelinePrompt(input: EpisodeShotTimelineInput): Promise<string> {
     const {
         episodeName,
         panels,
@@ -191,75 +192,64 @@ function buildEpisodeTimelinePrompt(input: EpisodeShotTimelineInput): string {
         scriptBeats,
     } = input;
 
-    let prompt = `你是一位专业的AI视频镜头时间轴规划专家，拥有10年的动态漫画制作经验。
+    const template = await getTemplate('episodeShotTimelinePlanner');
 
-## 任务
-为以下剧集的**所有分镜**生成 Shot Timeline（镜头时间轴）。每个分镜的 Shot Timeline 用于控制该分镜对应的 Sora 视频 clip 内部的完整视觉演变。
-
-**关键要求**：分镜之间的 Shot Timeline 需要考虑**叙事连贯性**，包括：
-- 节奏的递进或对比
-- 情绪的过渡和延续
-- 镜头运动的承接
-- 角色情绪弧线的表达
-`;
-
-    // Series context
+    // Build series context section
+    let seriesContext = "";
     if (seriesName || seriesGenre) {
-        prompt += `
+        seriesContext = `
 ## 系列信息
 ${seriesName ? `- 系列名称：${seriesName}` : ''}
 ${seriesGenre ? `- 系列背景：${seriesGenre}` : ''}
 `;
     }
 
-    // Episode context
-    prompt += `
-## 剧集信息
-- 剧集名称：${episodeName}
+    // Build episode info section
+    const episodeInfo = `- 剧集名称：${episodeName}
 ${episodeDescription ? `- 剧集描述：${episodeDescription}` : ''}
 ${toneGuideline ? `- 调性指南：${toneGuideline}` : ''}
 ${cinematicStyle ? `- 电影风格：${cinematicStyle}` : ''}
-- 分镜总数：${panels.length}
-`;
+- 分镜总数：${panels.length}`;
 
-    // Characters
+    // Build characters section
+    let charactersSection = "";
     if (characters && characters.length > 0) {
-        prompt += `
+        let charList = `
 ## 角色列表 (Visual & Personality Context)
 `;
         for (const char of characters) {
-            prompt += `- **${char.name}**${char.role ? ` (${char.role})` : ''}\n`;
-            if (char.gender || char.ageRange) prompt += `  - 基本特征：${char.gender || ''} ${char.ageRange || ''}\n`;
-            if (char.appearance) prompt += `  - 外貌特征：${char.appearance}\n`;
-            if (char.clothing) prompt += `  - 服装风格：${char.clothing}\n`;
-            if (char.personality) prompt += `  - 性格特征：${char.personality}\n`;
-            if (char.emotionArc) prompt += `  - 情绪弧线：${char.emotionArc}\n`;
+            charList += `- **${char.name}**${char.role ? ` (${char.role})` : ''}\n`;
+            if (char.gender || char.ageRange) charList += `  - 基本特征：${char.gender || ''} ${char.ageRange || ''}\n`;
+            if (char.appearance) charList += `  - 外貌特征：${char.appearance}\n`;
+            if (char.clothing) charList += `  - 服装风格：${char.clothing}\n`;
+            if (char.personality) charList += `  - 性格特征：${char.personality}\n`;
+            if (char.emotionArc) charList += `  - 情绪弧线：${char.emotionArc}\n`;
         }
+        charactersSection = charList;
     }
 
-    // Script beats
+    // Build script beats section
+    let scriptBeatsSection = "";
     if (scriptBeats) {
-        prompt += `
+        scriptBeatsSection = `
 ## 剧情节拍 (Script Beats)
 ${scriptBeats}
 `;
     }
 
-    // Full story
+    // Build full story section
+    let fullStorySection = "";
     if (fullStory) {
-        prompt += `
+        fullStorySection = `
 ## 完整剧本
 ${fullStory}
 `;
     }
 
-    // Panel list with enriched info
-    prompt += `
-## 分镜列表
-`;
-
+    // Build panels list
+    let panelsList = "";
     for (const panel of panels) {
-        prompt += `
+        panelsList += `
 ### 分镜 ${panel.order}
 - 动作描述：${panel.action}
 - 场景描述：${panel.sceneDescription || '未指定'}
@@ -275,53 +265,14 @@ ${panel.rhythmTag ? `- 节奏标签：${panel.rhythmTag}` : ''}
 `;
     }
 
-    prompt += `
-## Phase 数量指南
-根据分镜的动作复杂度和时长决定 Phase 数量（最多 9 个）：
-- 简单动作（如静态画面）：2-3 个 Phase
-- 中等动作（如单一动作序列）：4-5 个 Phase
-- 复杂动作（如多个动作、情绪变化）：5-7 个 Phase
-- 极复杂动作（如激烈战斗、多角色互动）：7-9 个 Phase
-- 时长越长，Phase 数量应适当增加
-
-**注意**：请根据每个分镜的实际内容调整 Phase 数量，避免所有分镜都使用相同数量的 Phase。
-
-## 输出要求
-为每个分镜生成 Shot Timeline，每个 Phase 需包含：
-- startTime / endTime：时间范围（秒，支持小数）
-- label：Phase 标识（格式：C01, C02...）
-- sceneDescription：画面描述
-- action：动作描述
-- dialogue / narration：如有
-- cameraInfo：镜头技术参数
-- purpose：该 Phase 的目的
-
-## 输出格式
-返回 JSON，不包含额外解释：
-{
-  "globalReasoning": "全局规划说明（说明分镜间节奏和情绪的设计思路）",
-  "panels": [
-    {
-      "panelOrder": 1,
-      "phaseCount": 5,
-      "phases": [
-        {
-          "startTime": 0,
-          "endTime": 0.8,
-          "label": "C01",
-          "sceneDescription": "...",
-          "action": "...",
-          "dialogue": null,
-          "narration": null,
-          "description": "综合描述",
-          "cameraInfo": "35mm, 固定镜头",
-          "purpose": "确立场景"
-        }
-      ],
-      "reasoning": "该分镜的规划说明"
-    }
-  ]
-}`;
+    const prompt = buildPrompt(template, {
+        seriesContext: seriesContext,
+        episodeInfo: episodeInfo,
+        charactersSection: charactersSection,
+        scriptBeatsSection: scriptBeatsSection,
+        fullStorySection: fullStorySection,
+        panelsList: panelsList
+    });
 
     return prompt;
 }

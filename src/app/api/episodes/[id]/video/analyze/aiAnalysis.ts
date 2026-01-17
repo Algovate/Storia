@@ -15,9 +15,9 @@ import { parseAIBatchConfigs } from "@/lib/ai/videoConfigBuilder";
 import { getAnalysisConfig, getEffectiveModel } from "@/lib/config/server";
 
 // Import from split modules
-import { analyzePanel, analyzePanelBatch } from "./panelAnalyzer";
+import { analyzePanelBatch } from "./panelAnalyzer";
 import { buildAnalysisPrompt } from "./promptBuilder";
-import { loadPanelDataForAnalysis, createDefaultConfig } from "./configMapper";
+import { createDefaultConfig } from "./configMapper";
 
 // Re-export for external consumers
 export { analyzePanel, analyzePanelBatch } from "./panelAnalyzer";
@@ -26,7 +26,7 @@ export { loadPanelDataForAnalysis, createDefaultConfig } from "./configMapper";
 export { parseAIBatchConfigs } from "@/lib/ai/videoConfigBuilder";
 import { LogTimer } from "@/lib/infra/performance-logger";
 import { logger } from "@/lib/infra/logger"; // Import logger
-import { logDirectorAudit } from "@/lib/audit/directorAudit";
+
 
 /**
  * Call AI model to generate video configurations

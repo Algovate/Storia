@@ -1,4 +1,5 @@
 import { getEffectiveModel } from "@/lib/config/server";
+import { getTemplate, buildPrompt } from "./story/templateUtils";
 import { parseJsonFromText } from "./jsonUtils";
 import { safeGenerateContent } from "./safeGenerator";
 import { getRepresentationTypeLabel, type RepresentationType } from "@/lib/style/profiles";
@@ -29,7 +30,7 @@ const DETAIL_GUIDANCE: Record<ScriptDetailLevel, { minBeats: number; maxBeats: n
   },
 };
 
-function buildScriptPrompt(
+async function buildScriptPrompt(
   storyText: string,
   detailLevel: ScriptDetailLevel,
   representationLabel: string,
@@ -39,45 +40,38 @@ function buildScriptPrompt(
   const detail = DETAIL_GUIDANCE[detailLevel];
   const toneLine = tone ? `语气：${tone}` : "语气：保持原始故事氛围。";
 
-  const basePrompt = `你是一个专业的剧本拆解师。请根据以下故事内容输出一个可供视觉分镜参考的剧本 beats 列表。
+  const template = await getTemplate('generateScript');
 
-故事内容：
-${storyText}
-
-表现类型：${representationLabel}
-${toneLine}
-
-输出结构说明：
-{
-  "scriptText": "一句话概括 + 各 beat 之间的过渡（用于给 parseStory 参考）",
-  "beats": [
-    {
-      "id": "beat-01",
-      "title": "片段标题，简短有冲击力",
-      "summary": "60-120 字描述视觉画面、动作、内心与对话",
-      "dialogue": "角色：具体台词（可选）",
-      "emotion": "角色情绪标签（如：紧张、愤怒、释然）",
-      "reference": "从原文中提取的完整片段（60-120字），必须是原文的连续文本，用于定位",
-      "cameraHint": "可选：建议使用的景别/构图关键词（如：close-up, wide, 逆光）",
-      "note": "可选：对分镜/节奏的额外提示"${enhanced ? `,
+  // Build enhanced section for JSON structure
+  const enhancedSection = enhanced ? `,
       "qualityScore": {
         "completeness": 0.9,  // 0-1: 信息完整度（是否足够生成场景）
         "coherence": 0.85,    // 0-1: 连贯性（对话和描述是否一致）
         "visualClarity": 0.9  // 0-1: 视觉清晰度（是否有明确的镜头提示）
-      }` : ''}
-    }
-  ]
-}
+      }` : '';
 
-细节等级：${detailLevel}（${detail.description}）  
-要求 ${detail.minBeats}-${detail.maxBeats} 个 beats，每个 summary 保持 ${detail.minWords}-${detail.maxWords} 字。
-
-${enhanced ? `
+  // Build enhanced instruction section
+  const enhancedInstruction = enhanced ? `
 **重要**：reference 字段必须是从原文中精确复制的连续文本片段，不要改写或总结，这将用于定位 beat 在原文中的位置。
-确保每个 beat 都包含 qualityScore 评分。` : `
-必须包含 reference 片段；dialogue 和 summary 可以互补但不要重复。`}`;
+确保每个 beat 都包含 qualityScore 评分。` : '';
 
-  return basePrompt;
+  const normalInstruction = enhanced ? '' : `
+必须包含 reference 片段；dialogue 和 summary 可以互补但不要重复。`;
+
+  return buildPrompt(template, {
+    storyText: storyText,
+    representationLabel: representationLabel,
+    toneLine: toneLine,
+    enhancedSection: enhancedSection,
+    detailLevel: detailLevel,
+    detailDescription: detail.description,
+    minBeats: detail.minBeats.toString(),
+    maxBeats: detail.maxBeats.toString(),
+    minWords: detail.minWords.toString(),
+    maxWords: detail.maxWords.toString(),
+    enhancedInstruction: enhancedInstruction,
+    normalInstruction: normalInstruction
+  });
 }
 
 function normalizeBeat(rawBeat: unknown, index: number): ScriptBeat {
@@ -253,7 +247,7 @@ export async function generateScript(
     ? getRepresentationTypeLabel(options.representationType)
     : "通用";
 
-  const createPrompt = (text: string) => buildScriptPrompt(
+  const createPrompt = async (text: string) => await buildScriptPrompt(
     text,
     detailLevel,
     representationLabel,

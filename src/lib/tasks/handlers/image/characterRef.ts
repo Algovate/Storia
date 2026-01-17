@@ -33,7 +33,9 @@ export async function processCharacterRefTask(task: AsyncTask, metadata: Record<
         isMain,
         hasExistingRef,
         imageGenModel,
-        imageEditModel
+        imageEditModel,
+        styleReferenceImageUrls: metadataStyleReferenceImageUrls,
+        imageType: metadataImageType
     } = metadata as unknown as CharacterRefTaskMetadata;
 
     if (!characterId) {
@@ -74,10 +76,10 @@ export async function processCharacterRefTask(task: AsyncTask, metadata: Record<
     // Load style reference images (support multiple)
     // Priority: 1. From metadata (styleReferenceImageUrls), 2. From series, 3. Legacy single image
     let styleReferenceImageUrls: string[] = [];
-    
-    if ((metadata as any).styleReferenceImageUrls && Array.isArray((metadata as any).styleReferenceImageUrls)) {
+
+    if (metadataStyleReferenceImageUrls && Array.isArray(metadataStyleReferenceImageUrls)) {
         // Use provided array from metadata
-        styleReferenceImageUrls = (metadata as any).styleReferenceImageUrls;
+        styleReferenceImageUrls = metadataStyleReferenceImageUrls;
     } else if (episode.series?.styleReferenceImages) {
         // Try to load from series
         try {
@@ -169,7 +171,7 @@ export async function processCharacterRefTask(task: AsyncTask, metadata: Record<
 
     // Create or update reference image
     // Create new reference image
-    const imageType = (metadata as any).imageType || "sheet";
+    const imageType = metadataImageType || "sheet";
     await prisma.referenceImage.create({
         data: {
             characterId: characterId as string,

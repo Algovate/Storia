@@ -89,6 +89,33 @@ export function BatchSeriesLinkPanel({ seriesId, onComplete }: BatchSeriesLinkPa
         }
     }, [availableEpisodes, selectedEpisodes.size]);
 
+    const handleBatchSync = useCallback(async (episodeIds: string[]) => {
+        setIsSyncing(true);
+
+        try {
+            const res = await fetch(`/api/series/${seriesId}/episodes/batch-sync`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    episodeIds,
+                }),
+            });
+
+            if (!res.ok) {
+                const error = await res.json();
+                throw new Error(error.message || "批量同步失败");
+            }
+
+            const result = await res.json();
+            toast.success(result.message || "同步任务已启动");
+        } catch (error) {
+            const message = error instanceof Error ? error.message : "批量同步失败";
+            toast.error(message);
+        } finally {
+            setIsSyncing(false);
+        }
+    }, [seriesId, toast]);
+
     const handleBatchLink = useCallback(async () => {
         if (selectedEpisodes.size === 0) return;
 
@@ -136,34 +163,7 @@ export function BatchSeriesLinkPanel({ seriesId, onComplete }: BatchSeriesLinkPa
         } finally {
             setIsLinking(false);
         }
-    }, [seriesId, selectedEpisodes, autoAssignNumbers, autoSync, toast, fetchAvailableEpisodes, onComplete]);
-
-    const handleBatchSync = useCallback(async (episodeIds: string[]) => {
-        setIsSyncing(true);
-
-        try {
-            const res = await fetch(`/api/series/${seriesId}/episodes/batch-sync`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    episodeIds,
-                }),
-            });
-
-            if (!res.ok) {
-                const error = await res.json();
-                throw new Error(error.message || "批量同步失败");
-            }
-
-            const result = await res.json();
-            toast.success(result.message || "同步任务已启动");
-        } catch (error) {
-            const message = error instanceof Error ? error.message : "批量同步失败";
-            toast.error(message);
-        } finally {
-            setIsSyncing(false);
-        }
-    }, [seriesId, toast]);
+    }, [seriesId, selectedEpisodes, autoAssignNumbers, autoSync, toast, fetchAvailableEpisodes, onComplete, handleBatchSync]);
 
     if (isLoading) {
         return (
@@ -235,8 +235,8 @@ export function BatchSeriesLinkPanel({ seriesId, onComplete }: BatchSeriesLinkPa
                         <label
                             key={ep.id}
                             className={`relative group flex flex-col p-3 rounded-xl border cursor-pointer transition-all ${selectedEpisodes.has(ep.id)
-                                    ? "border-primary bg-primary/5 shadow-sm ring-1 ring-primary/20"
-                                    : "hover:bg-muted/50 hover:border-primary/30"
+                                ? "border-primary bg-primary/5 shadow-sm ring-1 ring-primary/20"
+                                : "hover:bg-muted/50 hover:border-primary/30"
                                 }`}
                         >
                             <div className="flex items-start justify-between mb-2">

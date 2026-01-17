@@ -34,7 +34,7 @@ export interface PromptGenerationResult {
 export async function generateVideoPrompt(
     options: PromptGenerationOptions
 ): Promise<PromptGenerationResult> {
-    const { model, skipInference, ...inputContext } = options;
+    const { model, ...inputContext } = options;
 
     // Get model capabilities to determine strategy
     const modelCaps = getVideoModelCapabilities(model);

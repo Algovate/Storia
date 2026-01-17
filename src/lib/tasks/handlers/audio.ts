@@ -44,7 +44,7 @@ import { ensureSpeechTracks } from "@/lib/audio/provisioning";
 import { transformCharacters } from "@/lib/characters/utils";
 import { generateSpeechWithDuration } from "@/lib/audio/generation";
 import { mixAudioTracks } from "@/lib/audio/mixer";
-import { SoundDesignSpec, SpeechTrack, Character } from "@/types/episode";
+import { SoundDesignSpec } from "@/types/episode";
 
 export async function handleAudioTaskExecution(task: {
     id: string;
@@ -108,7 +108,7 @@ export async function handleAudioTaskExecution(task: {
 
         // Auto-upgrade to V2 if tracks are missing
         if (!spec || !spec.speechTracks || spec.speechTracks.length === 0) {
-            const provisioningCharacters = transformCharacters((panel.episode?.characters || []) as any[]);
+            const provisioningCharacters = transformCharacters((panel.episode?.characters || []) as unknown as import("@prisma/client").Prisma.CharacterGetPayload<{ include: { referenceImages: true } }>[]);
             const panelForProvisioning = {
                 ...panel,
                 episode: panel.episode ? {
@@ -234,7 +234,7 @@ export async function handleAudioTaskExecution(task: {
         }
 
         // --- Save Updates ---
-        const updateData: any = {
+        const updateData: Record<string, unknown> = {
             audioUrl: audioUrl || undefined,
         };
 

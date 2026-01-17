@@ -50,20 +50,7 @@ const CAMERA_MOTION_DESCRIPTIONS: Record<string, string> = {
     'pull-out': 'camera pulls back from subject',
 };
 
-// =============================================================================
-// Camera Angle Descriptions
-// =============================================================================
 
-const CAMERA_ANGLE_DESCRIPTIONS: Record<string, string> = {
-    'eye-level': 'eye-level shot',
-    'low-angle': 'low angle shot looking up',
-    'high-angle': 'high angle shot looking down',
-    'bird-eye': "bird's eye view from above",
-    'worm-eye': "worm's eye view from below",
-    'dutch': 'dutch angle tilted frame',
-    'over-shoulder': 'over the shoulder shot',
-    'pov': 'point of view shot',
-};
 
 // =============================================================================
 // Emotion/Mood Descriptions

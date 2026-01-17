@@ -3,6 +3,7 @@ import { safeGenerateContent } from "../safeGenerator";
 import type { AnalyzedCharacter, AnalyzedScene } from "./types";
 import { getRepresentationTypeLabel, type RepresentationType } from "@/lib/style/profiles";
 import type { EpisodeSanitizationConfig, SeriesSanitizationConfig } from "@/types/episode";
+import { getTemplate, buildPrompt } from "./templateUtils";
 
 /**
  * Options for scene splitting operation
@@ -35,7 +36,7 @@ export async function splitScenes(
         ? getRepresentationTypeLabel(options.representationType)
         : "通用";
 
-    const createPrompt = (text: string) => {
+    const createPrompt = async (text: string) => {
         // Build character context string
         let characterContext = "";
         if (characters.length > 0) {
@@ -62,37 +63,13 @@ export async function splitScenes(
     ${beatsSummary}`;
         }
 
-        return `你是一个专业的影视编剧。请分析以下故事内容，将其拆分为一系列独立的场景（Scenes）。
-  
-  故事内容：
-  ${text}
-
-  表现类型：${representationLabel}
-  ${characterContext}
-  ${beatsContext}
-
-  请以 JSON 格式输出，格式如下：
-  {
-    "scenes": [
-      {
-        "name": "场景名称（简短有意义的标题，如：初遇、决战时刻）",
-        "description": "场景视觉描述（包含时间、地点、环境细节，以及该场景内发生的主要情节梗概）",
-        "mood": "场景氛围（如：温馨、紧张、悲伤）",
-        "setting": "场景地点（如：咖啡馆、废弃工厂、外太空）",
-        "sceneReason": "该场景在叙事中的作用（推进/转折/铺垫等）",
-        "evidenceRefs": [
-           { "id": "E1", "content": "对应的原文片段（用以证明该场景的内容）" }
-        ]
-      }
-    ]
-  }
-  
-  要求：
-  1. **结构拆分**：根据时间、地点或主要情节的转换来划分场景。
-  2. **描述准确**：场景描述应概括该场景发生的核心事件和视觉环境。
-  3. **角色一致性**：使用【已知角色列表】中的名字。
-  4. **不要生成分镜（Panels）**，只关注场景层面的结构。
-  5. 只输出 JSON，不要其他解释。`;
+        const template = await getTemplate('splitScenes');
+        return buildPrompt(template, {
+            storyText: text,
+            representationLabel: representationLabel,
+            characterContext: characterContext,
+            beatsContext: beatsContext
+        });
     };
 
     const responseText = await safeGenerateContent(storyText, createPrompt, {

@@ -7,7 +7,7 @@ import {
     parseSoundDesignSpec,
     serializeSoundDesignSpec,
 } from "@/lib/audio/soundDesign";
-import { parseVoiceConfig } from "@/lib/characters/utils";
+
 import type { Character, SoundDesignSpec } from "@/types/episode";
 
 interface SoundDesignAnalysisMetadata {

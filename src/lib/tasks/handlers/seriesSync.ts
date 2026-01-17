@@ -58,7 +58,7 @@ async function updateTaskProgress(
     episodeId: string,
     progress: number,
     status: "RUNNING" | "SUCCEEDED" | "FAILED" = "RUNNING",
-    metadata?: any,
+    metadata?: unknown,
     error?: string
 ) {
     const data: Prisma.AsyncTaskUpdateInput = {
@@ -381,7 +381,7 @@ async function syncLocations(
 
             // Check if scene needs an EpisodeLocation or if existing one needs to be updated
             let episodeLocation = scene.episodeLocation;
-            
+
             if (!episodeLocation) {
                 // Create new EpisodeLocation for this scene
                 episodeLocation = await tx.episodeLocation.create({

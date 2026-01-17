@@ -111,7 +111,7 @@ export function VisualTab({ formState, seriesLocks, updateField }: VisualTabProp
                         onChange={(v) => updateField("imageEditModel", v)}
                         disabled={!!seriesLocks.imageEditModel}
                     />
-                    <p className="text-[11px] text-muted-foreground">用于"快速调整"功能，在现有图像基础上定向编辑 (Image-to-Image)</p>
+                    <p className="text-[11px] text-muted-foreground">用于&quot;快速调整&quot;功能，在现有图像基础上定向编辑 (Image-to-Image)</p>
                 </div>
 
                 <div className="space-y-3 pt-2">

@@ -3,13 +3,11 @@
 import { useState, useEffect, use, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { useToast, LoadingSpinner, CollapsedSidebarToggle, Button } from "@/components/ui";
+import { useToast, LoadingSpinner, Button } from "@/components/ui";
 import { RefreshCw, Sparkles, Library } from "lucide-react";
 import { EpisodeHeader } from "@/components/episode";
 import { TaskQueueMiniBar } from "@/components/episode/TaskQueueMiniBar";
 import { StoryEditor } from "@/components/episode/StoryEditor";
-import { CharacterSidebar } from "@/components/episode/CharacterSidebar";
-import { SceneSidebar } from "@/components/episode/SceneSidebar";
 import { CharacterImageModal } from "@/components/episode/CharacterImageModal";
 import { SceneImageModal } from "@/components/episode/SceneImageModal";
 import { NewAssetsPromotionPanel } from "@/components/episode/NewAssetsPromotionPanel";
@@ -22,7 +20,7 @@ import { useCollapsibleSidebars } from "@/hooks/useCollapsibleSidebars";
 import { useLocations } from "@/hooks/useLocations";
 import { useItems } from "@/hooks/useItems";
 import { ResourceLibraryDialog } from "@/components/episode/resources/ResourceLibraryDialog";
-import type { ScriptDetailLevel, ScriptResult } from "@/types/script";
+import type { ScriptDetailLevel } from "@/types/script";
 
 interface StoryPageProps {
     params: Promise<{ id: string }>;

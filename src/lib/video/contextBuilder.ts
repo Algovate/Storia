@@ -100,14 +100,13 @@ export async function prepareVideoGenerationContext(
     if (!episode) {
         throw new Error(`Episode not found for panel ${panelId}`);
     }
-    // Type assertion valid as we select all style-related fields required by the resolver
-    const styleContext = resolveVideoStyleContext(episode as any);
+    // Link to generated types
+    // Using 'as unknown as Episode' because the Prisma partial return type differs slightly 
+    // from the domain Entity type (mainly around Json vs Interface fields for config),
+    // but the style fields used by resolveVideoStyleContext are compatible strings/scalar values.
+    const styleContext = resolveVideoStyleContext(episode as unknown as import("@/types/episode").Episode);
 
-    // Fetch all panels for chain context computation (kept for toPanelInput compatibility)
-    const allPanels = await prisma.panel.findMany({
-        where: { episodeId: panel.episodeId },
-        orderBy: { order: 'asc' },
-    });
+
 
     // Resolve character consistency reference
     let characterReferenceUrl: string | undefined;
@@ -252,7 +251,7 @@ export async function prepareVideoGenerationContext(
                     if (plan?.phases) {
                         return formatShotTimeline(plan.phases);
                     }
-                } catch (e) {
+                } catch {
                     // fall back to stored string if parse fails
                 }
             }
@@ -305,7 +304,8 @@ export async function prepareVideoGenerationContext(
         }
     }
 
-    const seriesSanitizationRaw = (episode?.series as any)?.sanitizationConfig;
+    // Use 'as unknown' to handle the Prisma JsonValue type mismatch safely
+    const seriesSanitizationRaw = (episode?.series as unknown as { sanitizationConfig: unknown })?.sanitizationConfig;
     if (seriesSanitizationRaw) {
         try {
             const configStr = typeof seriesSanitizationRaw === "string"
@@ -333,7 +333,7 @@ export async function prepareVideoGenerationContext(
     // Format the result for Dry Run preview
     // Priority: Use shotTimelineGridImageUrl if available, otherwise fall back to panel.imageUrl
     const startImageUrl = panel.shotTimelineGridImageUrl || panelInput.imageUrl;
-    const inputs: Record<string, any> = {
+    const inputs: Record<string, unknown> = {
         imageUrl: startImageUrl,
         startImage: startImageUrl,
         videoDuration: panelInput.videoDuration,
@@ -449,7 +449,8 @@ export async function prepareVideoGenerationContext(
     }
 
     // Extract systemPrompt from vendorParams if available (for dryrun display)
-    const systemPrompt = (shotSpec.vendorParams as any)?._systemPrompt;
+    const vendorParams = shotSpec.vendorParams as Record<string, unknown> | undefined;
+    const systemPrompt = vendorParams?._systemPrompt as string | undefined;
 
     return {
         prompt: shotSpec.inputs.positivePrompt,

@@ -140,9 +140,11 @@ async function parseTaskMetadata(task: AsyncTask): Promise<{ success: boolean; m
         logger.error(`Invalid metadata for task ${task.id}:`, e as Error);
         try {
             await markTaskAsFailed(task, task.episodeId, "Invalid task metadata");
-        } catch (markError: any) {
+        } catch (markError: unknown) {
             // Task might have been deleted - safe to ignore
-            if (markError?.code !== 'P2025') throw markError;
+            // Check for Prisma error code safely
+            const isP2025 = typeof markError === 'object' && markError !== null && 'code' in markError && (markError as { code: string }).code === 'P2025';
+            if (!isP2025) throw markError;
         }
         return { success: false };
     }
@@ -164,9 +166,10 @@ async function markTaskAsSucceeded(task: AsyncTask, episodeId: string, progress:
             progress,
             resultUrl
         });
-    } catch (error: any) {
+    } catch (error: unknown) {
         // P2025: Task was deleted/cancelled by another process - safe to ignore
-        if (error?.code === 'P2025') {
+        const isP2025 = typeof error === 'object' && error !== null && 'code' in error && (error as { code: string }).code === 'P2025';
+        if (isP2025) {
             logger.info(`Task ${task.id} was already deleted/cancelled, skipping success update`);
             return;
         }
@@ -191,9 +194,10 @@ async function markTaskAsFailed(task: AsyncTask, episodeId: string, errorMsg: st
             progress: 100,
             error: errorMsg
         });
-    } catch (error: any) {
+    } catch (error: unknown) {
         // P2025: Task was deleted/cancelled by another process - safe to ignore
-        if (error?.code === 'P2025') {
+        const isP2025 = typeof error === 'object' && error !== null && 'code' in error && (error as { code: string }).code === 'P2025';
+        if (isP2025) {
             logger.info(`Task ${task.id} was already deleted/cancelled, skipping failure update`);
             return;
         }
@@ -351,9 +355,10 @@ async function handleAudioDirectorTarget(
                 progress: finalProgress
             });
         }
-    } catch (error: any) {
+    } catch (error: unknown) {
         // P2025: Task was deleted/cancelled by another process - safe to ignore
-        if (error?.code === 'P2025') {
+        const isP2025 = typeof error === 'object' && error !== null && 'code' in error && (error as { code: string }).code === 'P2025';
+        if (isP2025) {
             logger.info(`Task ${task.id} was already deleted/cancelled, skipping audio director update`);
             return { taskId: task.id, status: AsyncTaskStatus.CANCELLED, updated: false };
         }
@@ -381,8 +386,8 @@ async function handleGenericAnalysisTask(
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const loadTimer = LogTimer.start("LoadPanelDataForAnalysis");
     const panelsData = await loadPanelDataForAnalysis(
-        episode as any,
-        currentBatchPanels as any[],
+        episode as unknown as import("@/types/episode").Episode & { panels: import("@/types/episode").Panel[] },
+        currentBatchPanels as unknown as import("@/types/episode").Panel[],
         { perceptionImage: metadata.perceptionImage }
     );
     loadTimer.end();
@@ -446,8 +451,9 @@ async function handleGenericAnalysisTask(
                             metadata: JSON.stringify(updatedMetadata)
                         }
                     });
-                } catch (metadataError: any) {
-                    if (metadataError?.code === 'P2025') {
+                } catch (metadataError: unknown) {
+                    const isP2025 = typeof metadataError === 'object' && metadataError !== null && 'code' in metadataError && (metadataError as { code: string }).code === 'P2025';
+                    if (isP2025) {
                         logger.info(`Task ${task.id} was deleted during audio director plan update`);
                         return { taskId: task.id, status: AsyncTaskStatus.CANCELLED, updated: false };
                     }
@@ -468,9 +474,10 @@ async function handleGenericAnalysisTask(
                 progress: finalProgress
             });
         }
-    } catch (error: any) {
+    } catch (error: unknown) {
         // P2025: Task was deleted/cancelled by another process - safe to ignore
-        if (error?.code === 'P2025') {
+        const isP2025 = typeof error === 'object' && error !== null && 'code' in error && (error as { code: string }).code === 'P2025';
+        if (isP2025) {
             logger.info(`Task ${task.id} was already deleted/cancelled, skipping generic analysis update`);
             return { taskId: task.id, status: AsyncTaskStatus.CANCELLED, updated: false };
         }
@@ -544,7 +551,7 @@ async function applyAudioDirectorPlanForEpisode(
 
     await prisma.$transaction(updateOps);
 
-    const apiKey = process.env.SUNO_API_KEY;
+    // const apiKey = process.env.SUNO_API_KEY;
     /* 
     // AUTO-GENERATION DISABLED: 
     // User feedback indicates this is premature. Users want to review the plan before generating assets.

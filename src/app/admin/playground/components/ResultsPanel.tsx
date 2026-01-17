@@ -1,4 +1,5 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/Card";
+import Image from "next/image";
 import { Button } from "@/components/ui/Button";
 import { Download, Play } from "lucide-react";
 import { ModelDefinition } from "../types";
@@ -64,10 +65,14 @@ export function ResultsPanel({
             <CardContent className="flex-1 overflow-y-auto p-3">
                 {imageResult && (
                     <div className="rounded-lg overflow-hidden border bg-muted/30">
-                        <img
+                        <Image
                             src={`data:${imageResult.mimeType};base64,${imageResult.imageData}`}
                             alt="Generated"
+                            width={0}
+                            height={0}
+                            sizes="100vw"
                             className="w-full h-auto"
+                            unoptimized
                         />
                     </div>
                 )}

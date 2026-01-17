@@ -28,9 +28,9 @@ async function logVideoAudit(
     episodeId: string,
     panelId: string | null,
     action: string,
-    input: any,
-    output: any,
-    metadata?: any
+    input: unknown,
+    output: unknown,
+    metadata?: Record<string, unknown> | null
 ) {
     try {
         // Extract durationMs if present, otherwise use old behavior
@@ -51,7 +51,10 @@ async function logVideoAudit(
 
         const startTime = performance.now() - durationMs;
         const { videoAudit } = await import("@/lib/audit/auditHelper");
-        const { durationMs: _unused, ...restMetadata } = metadata || {};
+        const restMetadata = { ...metadata };
+        if ('durationMs' in restMetadata) {
+            delete restMetadata.durationMs;
+        }
         videoAudit.log(action, episodeId, startTime, input, output, restMetadata, panelId || undefined);
     } catch (e) {
         console.warn("Failed to log video audit", e);
@@ -78,7 +81,7 @@ type TaskMetadata = {
  * Check if a video generation task can be processed.
  * Always returns true now that cross-panel chain dependencies are removed.
  */
-export async function canProcessVideoTask(panelId: string): Promise<boolean> {
+export async function canProcessVideoTask(): Promise<boolean> {
     // Cross-panel continuation chain removed - no dependencies to check
     return true;
 }
@@ -303,7 +306,8 @@ export async function handleQueuedVideoTask(task: {
 
         // Resolve style context using unified resolver
         const { resolveVideoStyleContext } = await import('@/lib/video/styleContext');
-        const styleContext = resolveVideoStyleContext(episode as any);
+        // Cast to domain Episode type for style resolution compatibility
+        const styleContext = resolveVideoStyleContext(episode as unknown as import("@/types/episode").Episode);
 
         // Map to styleConfig format expected by video generation
         const styleConfig = {
@@ -331,11 +335,13 @@ export async function handleQueuedVideoTask(task: {
             if (panel.characterConstraints) {
                 const constraints = JSON.parse(panel.characterConstraints);
                 const charId = constraints.characterReferenceId;
-                if (charId && (episode as any)?.characters) {
-                    const character = (episode as any).characters.find((c: any) => c.id === charId);
+                // Cast to Episode from types to access characters relation safely
+                const episodeWithChars = episode as unknown as import("@/types/episode").Episode;
+                if (charId && episodeWithChars?.characters) {
+                    const character = episodeWithChars.characters.find(c => c.id === charId);
                     if (character) {
-                        const bestImage = character.referenceImages?.find((img: any) => img.isConfirmed && img.imageType === 'portrait')
-                            || character.referenceImages?.find((img: any) => img.isConfirmed)
+                        const bestImage = character.referenceImages?.find(img => img.isConfirmed && img.imageType === 'portrait')
+                            || character.referenceImages?.find(img => img.isConfirmed)
                             || character.referenceImages?.[0];
                         characterReferenceUrl = bestImage?.imageUrl || character.seriesCharacter?.imageUrl || undefined;
                         if (characterReferenceUrl) {
@@ -363,7 +369,8 @@ export async function handleQueuedVideoTask(task: {
         // 3. Start Frame (default)
 
         // Check for shot timeline grid image (stored in panel)
-        const shotTimelineGridImageUrl = (panel as any)?.shotTimelineGridImageUrl || null;
+        // Direct access as it is part of the Panel type now
+        const shotTimelineGridImageUrl = panel.shotTimelineGridImageUrl || null;
 
         if (shotTimelineGridImageUrl) {
             // Priority 1: Use shot timeline grid as reference image
@@ -374,12 +381,17 @@ export async function handleQueuedVideoTask(task: {
             // Handle Reference Grid Strategy (Priority 2)
             // If enabled, we generate a grid of all refs and use it as the visual input
             // Cast episode as any to avoid stale type errors with new field
-            const refStrategy = (episode as any)?.referenceStrategy;
+            // Cast episode to unknown then to shape with referenceStrategy
+            const refStrategy = (episode as unknown as { referenceStrategy?: string })?.referenceStrategy;
             if (refStrategy === "SMART_GRID") {
                 try {
                     // Collect all images
-                    // Cast to any to bypass strict type checks for now as we know the fields strictly exist
-                    const imageUrls = collectPanelReferenceImages(panel as any, episode as any);
+                    // Cast to exported relation types to verify structural compatibility
+                    // We assume the upstream prisma query includes these relations (it does)
+                    const imageUrls = collectPanelReferenceImages(
+                        panel as unknown as import("@/lib/video/referenceCollector").PanelWithRelations,
+                        episode as unknown as import("@/lib/video/referenceCollector").EpisodeWithRelations
+                    );
 
                     if (imageUrls.length > 0) {
                         const gridBuffer = await generateReferenceGrid(imageUrls);
@@ -405,7 +417,7 @@ export async function handleQueuedVideoTask(task: {
 
 
 
-        const isTransitionEnabled = ['fade', 'dissolve', 'wipe'].includes(panel.transitionType || 'cut');
+
 
         // Cross-panel chain removed - no longer use nextPanel as endImage
         const endImageUrl = undefined;
@@ -456,7 +468,7 @@ export async function handleQueuedVideoTask(task: {
             }
         }
 
-        const seriesSanitizationRaw = ((episode as any)?.series as any)?.sanitizationConfig;
+        const seriesSanitizationRaw = (episode as unknown as import("@/types/episode").Episode).series?.sanitizationConfig;
         if (seriesSanitizationRaw) {
             try {
                 const configStr = typeof seriesSanitizationRaw === "string"

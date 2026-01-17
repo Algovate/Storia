@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { format } from "date-fns";
-import { Eye, Copy, Check, AlertCircle, Clock, Database, ChevronRight, Loader2 } from "lucide-react";
+import { Copy, Clock, Database, ChevronRight, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import {
     Sheet,
@@ -12,7 +12,6 @@ import {
     SheetDescription,
 } from "@/components/ui/sheet";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/Tabs";
 import { cn } from "@/lib/infra/utils";
@@ -198,23 +197,8 @@ function JsonViewer({ data, title, onCopy, logId }: { data: any, title?: string,
     const [auditMedia, setAuditMedia] = useState<string[]>([]);
     const [isLoadingMedia, setIsLoadingMedia] = useState(false);
 
-    const jsonString = typeof data === 'string' ? data : JSON.stringify(data, null, 2);
-    // Try to prettify if it was a string
-    let displayString = jsonString;
-    try {
-        if (typeof data === 'string') {
-            displayString = JSON.stringify(JSON.parse(data), null, 2);
-        }
-    } catch { }
-
-    if (!data) return (
-        <div className="p-8 text-center border-2 border-dashed rounded-lg text-muted-foreground text-sm">
-            No data available
-        </div>
-    );
-
     // Check if this is output data that might contain media URLs
-    const mediaUrls = extractMediaUrls(data);
+    const mediaUrls = data ? extractMediaUrls(data) : [];
 
     // Fetch audit media if logId is available and not already loaded
     useEffect(() => {
@@ -231,6 +215,21 @@ function JsonViewer({ data, title, onCopy, logId }: { data: any, title?: string,
                 .finally(() => setIsLoadingMedia(false));
         }
     }, [logId, auditMedia, isLoadingMedia, mediaUrls.length]);
+
+    if (!data) return (
+        <div className="p-8 text-center border-2 border-dashed rounded-lg text-muted-foreground text-sm">
+            No data available
+        </div>
+    );
+
+    const jsonString = typeof data === 'string' ? data : JSON.stringify(data, null, 2);
+    // Try to prettify if it was a string
+    let displayString = jsonString;
+    try {
+        if (typeof data === 'string') {
+            displayString = JSON.stringify(JSON.parse(data), null, 2);
+        }
+    } catch { }
 
     // Combine extracted URLs with loaded audit media URLs
     const allMediaUrls = [

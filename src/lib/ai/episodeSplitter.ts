@@ -9,6 +9,7 @@ import {
 import { unifiedAI as genAI } from "./unifiedClient";
 import { getEffectiveModel } from "@/lib/config/server";
 import { DEFAULT_TEXT_SAFETY_SETTINGS } from "./safetySettings";
+import { getTemplate, buildPrompt } from "./story/templateUtils";
 
 export type SplitStrategy = 'plot_points' | 'even' | 'hybrid';
 
@@ -67,49 +68,12 @@ export async function splitStoryIntoEpisodes(
 
     const strategyInstruction = buildStrategyInstruction(splitStrategy);
 
-    const prompt = `你是一位专业的剧本策划师，擅长将长篇故事拆分为多集剧集。
-你的任务是分析输入的故事文本，将其合理拆分为 ${suggestedEpisodes} 集左右的剧集规划。
-
-拆分原则：
-${strategyInstruction}
-
-对于每集，你需要提供：
-1. episodeNumber: 集数序号
-2. title: 本集标题（简洁有力，体现本集核心）
-3. synopsis: 本集剧情概要（100-200字，包含主要事件）
-4. goal: 本集叙事目标（本集需要完成什么）
-5. hook: 开场钩子（如何吸引观众继续观看）
-6. cliffhanger: 结尾悬念（如何留住观众期待下一集）
-7. focusCharacters: 本集主要出场角色列表
-8. estimatedWordCount: 本集预估字数
-9. confidence: 拆分置信度（0-1，表示这个拆分点的合理程度）
-
-注意事项：
-- Hook 和 Cliffhanger 需要包含具体的"问题/悬念/转折"
-- 避免每集结构过于相似
-- 确保故事线在各集之间保持连贯
-- 每集应有相对独立的叙事弧线
-
-请以 JSON 格式返回，结构为：
-{
-    "episodes": [
-        {
-            "episodeNumber": 1,
-            "title": "...",
-            "synopsis": "...",
-            "goal": "...",
-            "hook": "...",
-            "cliffhanger": "...",
-            "focusCharacters": ["角色A", "角色B"],
-            "estimatedWordCount": 3000,
-            "confidence": 0.85
-        }
-    ]
-}
-
-请分析以下故事文本并拆分为剧集：
-
-${storyText}`;
+    const template = await getTemplate('episodeSplitter');
+    const prompt = buildPrompt(template, {
+        suggestedEpisodes: suggestedEpisodes.toString(),
+        strategyInstruction: strategyInstruction,
+        storyText: storyText
+    });
 
     const parts = buildContentArray(prompt);
     const contents = [{ parts }];

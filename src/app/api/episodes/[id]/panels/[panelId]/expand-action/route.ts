@@ -5,7 +5,7 @@ import {
     notFoundResponse
 } from "@/lib/api/utils";
 import { AsyncTaskType } from "@prisma/client";
-import { expandPanelAction } from "@/lib/ai/storyEngine";
+
 
 // POST /api/episodes/[id]/panels/[panelId]/expand-action
 export async function POST(

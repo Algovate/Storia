@@ -2,6 +2,7 @@ import { unifiedAI } from "./unifiedClient";
 import { getEffectiveModel } from "@/lib/config/server";
 import { parseAIResponse, clamp, isValidEnum } from "./aiResponseParser";
 import { logDirectorAudit } from "@/lib/audit/directorAudit";
+import { getTemplate, buildPrompt } from "./story/templateUtils";
 
 export interface VisualVideoParams {
     cameraMotion?: string;
@@ -92,51 +93,15 @@ export async function analyzeImageForVideoParams(
 ): Promise<VisualVideoParams> {
     const modelName = getVideoPerceptionModel();
 
-    const prompt = `你是一位专业的动态漫画视频导演。分析这张分镜画面，推荐视频参数。
-
-## 画面信息
-- 动作描述: ${panelContext.action}
-- 情绪: ${panelContext.emotion || "未指定"}
-- 对话: ${panelContext.dialogue || "无"}
-- 镜头类型: ${panelContext.cameraType || "未指定"}
-- 场景氛围: ${panelContext.sceneMood || "未指定"}
-- 场景地点: ${panelContext.sceneSetting || "未指定"}
-
-## 分析任务
-请分析画面内容，推荐以下视频参数：
-
-1. **画面构图分析**:
-   - 判断景别：特写/中景/远景
-   - 判断机位角度：eye-level/high-angle/low-angle/dutch/bird-eye/worm-eye
-   - 根据构图推荐 cameraAngle
-
-2. **动作强度分析**:
-   - 判断画面中的动作强度：静态/轻微/中等/激烈
-   - 根据动作强度推荐 duration (2-8秒)
-   - 根据动作类型推荐 cameraMotion (zoom_in/zoom_out/pan_left/pan_right/shake/static)
-   - 根据节奏推荐 rhythmTag (slow/normal/fast/dramatic/pause)
-
-3. **情绪氛围分析**:
-   - 判断画面传达的情绪：平静/紧张/悲伤/兴奋/神秘
-   - 影响 duration 和 transitionType
-
-4. **画面元素识别**:
-   - 人物数量、动作方向、场景类型
-   - 这些信息影响 cameraMotion 和 duration
-
-## 输出要求
-返回 JSON 格式：
-{
-  "cameraMotion": "zoom_in" | "zoom_out" | "pan_left" | "pan_right" | "shake" | "static",
-  "cameraAngle": "eye-level" | "high-angle" | "low-angle" | "dutch" | "bird-eye" | "worm-eye" | null,
-  "duration": 数字 (2-8秒),
-  "rhythmTag": "slow" | "normal" | "fast" | "dramatic" | "pause" | null,
-  "transitionType": "cut" | "fade" | "dissolve" | "wipe",
-  "confidence": 0.0-1.0 (置信度),
-  "reasoning": "详细说明推理逻辑"
-}
-
-只返回 JSON，不要其他文字。`;
+    const template = await getTemplate('visualVideoAnalysis');
+    const prompt = buildPrompt(template, {
+        action: panelContext.action,
+        emotion: panelContext.emotion || "未指定",
+        dialogue: panelContext.dialogue || "无",
+        cameraType: panelContext.cameraType || "未指定",
+        sceneMood: panelContext.sceneMood || "未指定",
+        sceneSetting: panelContext.sceneSetting || "未指定"
+    });
 
     const startTime = performance.now();
     try {
@@ -210,47 +175,14 @@ export async function analyzeImageForAudioParams(
 ): Promise<VisualAudioParams> {
     const modelName = getVideoPerceptionModel();
 
-    const prompt = `你是一位专业的动态漫画音频设计师。分析这张分镜画面，推荐音频参数。
-
-## 画面信息
-- 动作描述: ${panelContext.action}
-- 情绪: ${panelContext.emotion || "未指定"}
-- 对话: ${panelContext.dialogue || "无"}
-- 场景氛围: ${panelContext.sceneMood || "未指定"}
-- 场景地点: ${panelContext.sceneSetting || "未指定"}
-
-## 分析任务
-请分析画面内容，推荐以下音频参数：
-
-1. **情绪识别**:
-   - 判断画面传达的情绪：平静/紧张/悲伤/兴奋/神秘/史诗
-   - 推荐 BGM mood: tense/sad/epic/calm/mysterious
-
-2. **动作识别**:
-   - 识别画面中的动作类型：战斗/冲击/移动/开门/爆炸等
-   - 推荐 SFX 类型和触发点
-   - 判断动作强度，推荐 SFX intensity: low/medium/high
-
-3. **场景氛围**:
-   - 分析场景的整体氛围
-   - 影响 BGM 参数选择
-
-## 输出要求
-返回 JSON 格式：
-{
-  "bgmMood": "tense" | "sad" | "epic" | "calm" | "mysterious",
-  "soundEffects": [
-    {
-      "type": "音效类型 (impact/explosion/whoosh/footstep/door等)",
-      "triggerTime": 数字 (秒，相对于分镜开始),
-      "intensity": "low" | "medium" | "high"
-    }
-  ],
-  "confidence": 0.0-1.0 (置信度),
-  "reasoning": "详细说明推理逻辑"
-}
-
-只返回 JSON，不要其他文字。`;
+    const template = await getTemplate('visualAudioAnalysis');
+    const prompt = buildPrompt(template, {
+        action: panelContext.action,
+        emotion: panelContext.emotion || "未指定",
+        dialogue: panelContext.dialogue || "无",
+        sceneMood: panelContext.sceneMood || "未指定",
+        sceneSetting: panelContext.sceneSetting || "未指定"
+    });
 
     const startTime = performance.now();
     try {

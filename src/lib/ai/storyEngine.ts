@@ -12,7 +12,8 @@ import { analyzeCharacters, type AnalyzeCharactersOptions } from "./story/charac
 import { analyzeItems, type AnalyzeItemsOptions } from "@/lib/ai/story/itemAnalysis";
 import { splitScenes, type SplitScenesOptions } from "./story/sceneSegmentation";
 import { generatePanelsForScene, type GeneratePanelsOptions } from "./story/panelGeneration";
-import { buildEnhancedPrompt } from "@/lib/story/templates";
+import { buildEnhancedPrompt } from "@/lib/story/templates.server";
+import { getTemplate, buildPrompt } from "./story/templateUtils";
 
 import type { SeriesContext, SeriesContextCharacter, SeriesContextLocation } from "./story/types";
 export type { SeriesContext, SeriesContextCharacter, SeriesContextLocation };
@@ -120,7 +121,7 @@ export async function generateStory(
   prompt: string,
   options?: StoryGenerationOptions
 ): Promise<string> {
-  const { systemPrompt } = buildEnhancedPrompt(prompt, options);
+  const { systemPrompt } = await buildEnhancedPrompt(prompt, options);
 
   const contents = buildContentArray(systemPrompt);
 
@@ -146,19 +147,11 @@ export async function improveStory(
   currentText: string,
   instruction: string
 ): Promise<string> {
-  const systemPrompt = `你是一个专业的剧本润色师。请根据用户的指令，优化以下故事文本。
-  
-  原始故事：
-  ${currentText}
-  
-  优化指令：${instruction}
-  
-  要求：
-  1. 严格遵循用户的优化指令。
-  2. 保持原故事的核心情节不变（除非指令要求修改），但**必须**根据指令对文字进行实质性修改润色。
-  3. 显著增强语言感染力和画面感，多使用细腻的感官描写。
-  4. 这是一个重写任务，请输出重写后的完整故事，不要只给出修改建议或只修改局部。
-  5. 直接输出优化后的故事内容，不要输出 Markdown 代码块标记（即不要使用 code block 格式包裹），不要其他解释。`;
+  const template = await getTemplate('improveStory');
+  const systemPrompt = buildPrompt(template, {
+    currentText: currentText,
+    instruction: instruction
+  });
 
   const contents = buildContentArray(systemPrompt);
 
@@ -309,21 +302,12 @@ export async function expandPanelAction(
   - 角色台词：${context.dialogue || "无"}
   ` : "";
 
-  const systemPrompt = `你是一个专业的电影分镜师。请优化以下分镜描述，使其更具画面感和电影感。
+  const template = await getTemplate('expandPanelAction');
+  const systemPrompt = buildPrompt(template, {
+    currentAction: currentAction,
+    contextStr: contextStr
+  });
 
-  原描述：
-  ${currentAction}
-  ${contextStr}
-
-  要求：
-  1. 目标字数控制在 200 - 300 字之间。允许更详细的描述。
-  2. 如果原描述已经很详细，请重点润色辞藻和微调细节，而不是强行加长。
-  3. 增加对光影、色彩、氛围的描写。
-  4. 细化角色的微表情、肢体动作和互动细节。
-  5. 保持原意不变。
-  6. **去重**：如果原描述中包含了对话内容，请在优化时将其剔除，只保留视觉动作描述。Action 中不应包含“说：xxx”这样的文本。
-  7. 确保生成内容符合安全规范，避免使用可能触发敏感词过滤的词汇（如过度血腥、暴力、色情或敏感政治隐喻）。如果原意涉及冲突，请侧重于氛围渲染而非直白的感官刺激。
-  8. 直接输出优化后的段落，不要其他解释。`;
 
   const contents = buildContentArray(systemPrompt);
 
@@ -395,20 +379,10 @@ export async function expandPanelAction(
             - 角色台词：${context.dialogue || "无"}
             ` : "";
 
-        const retryPrompt = `你是一个专业的电影分镜师。请优化以下分镜描述，使其更具画面感和电影感。
-          
-            原描述：
-            ${sanitizedAction}
-            ${contextStr}
-          
-            要求：
-            1. 目标字数控制在 200 - 300 字之间。允许更详细的描述。
-            2. 如果原描述已经很详细，请重点润色辞藻和微调细节，而不是强行加长。
-            3. 增加对光影、色彩、氛围的描写。
-            4. 细化角色的微表情、肢体动作和互动细节。
-            5. 保持原意不变。
-            6. 确保生成内容符合安全规范，避免使用可能触发敏感词过滤的词汇（如过度血腥、暴力、色情或敏感政治隐喻）。如果原意涉及冲突，请侧重于氛围渲染而非直白的感官刺激。
-            7. 直接输出优化后的段落，不要其他解释。`;
+        const retryPrompt = buildPrompt(template, {
+            currentAction: sanitizedAction,
+            contextStr: contextStr
+        });
 
         const retryContents = buildContentArray(retryPrompt);
 

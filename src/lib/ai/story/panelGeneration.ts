@@ -1,6 +1,7 @@
 import { buildContentArray } from "../config";
 import { unifiedAI as genAI } from "../unifiedClient";
 import { getEffectiveModel } from "@/lib/config/server";
+import { getTemplate, buildPrompt } from "./templateUtils";
 import { logger } from "@/lib/infra/logger";
 import { parseJsonFromText } from "../jsonUtils";
 import { DEFAULT_TEXT_SAFETY_SETTINGS } from "../safetySettings";
@@ -79,7 +80,7 @@ export async function generatePanelsForScene(
     
     **重要约束**：
     1. \`charactersOnScreen\` 字段必须严格使用上述列表中的名字。
-    2. 如果画面中出现了列表外的“路人”，请不要将其列入 \`charactersOnScreen\`，除非他们有重要戏份。
+    2. 如果画面中出现了列表外的"路人"，请不要将其列入 \`charactersOnScreen\`，除非他们有重要戏份。
     3. Action 描述中涉及角色动作时，请确保符合其性格特征。`;
     }
 
@@ -103,48 +104,19 @@ export async function generatePanelsForScene(
         `;
     }
 
-    const prompt = `你是一个专业的视觉分镜师。请根据给定的场景信息和角色列表，为该场景设计一系列具体的视觉分镜（Panels）。
-  
-  场景信息：
-  - 名称：${scene.name}
-  - 描述：${scene.description}
-  - 氛围：${scene.mood}
-  - 地点：${scene.setting}
-  - 作用：${scene.sceneReason || '未知'}
-
-  表现类型：${representationLabel}
-  ${characterContext}
-  ${scriptContext}
-
-  请以 JSON 格式输出，格式如下：
-  {
-    "panels": [
-      {
-        "action": "极度详细的视觉画面描述。不要只写‘两人聊天’，要写‘A神情紧张地看着B，手指不自觉地敲击桌面，B则靠在椅背上冷笑’。包含对光影、微表情、肢体语言的描写。",
-        "emotion": "角色情绪",
-        "cameraType": "景别（close-up/medium-close/medium/medium-wide/wide）",
-        "cameraAngle": "机位角度（eye-level/high-angle/low-angle/dutch/bird-eye/worm-eye）",
-        "shotReason": "该分镜的叙事/视觉理由",
-        "dialogue": "角色台词（可选，格式：'角色名：台词'）",
-        "narration": "旁白文本（可选）",
-        "charactersOnScreen": ["角色名1", "角色名2"],
-        "promptConstraints": {
-          "positive": "关键词1, 关键词2",
-          "negative": "关键词3, 关键词4"
-        }
-      }
-    ]
-  }
-
-  **分镜设计要求**：
-  1. 保持叙事连贯性，Action 必须具象化，可直接用于画面生成。
-  2. **Action 纯净性**：Action 字段只能描述画面、动作和神态。**绝对禁止**将 dialogue 或 narration 的具体文本内容抄写到 action 中。
-  3. 区分对话和旁白：dialogue 和 narration 互斥。
-  4. ${narrationInstruction}
-  5. 确保 \`charactersOnScreen\` 是【可用角色列表】的子集。
-  6. ${quantityInstruction}
-  7. **长镜头策略**：既然我们支持 Shot Timeline 技术，对于同一场景内连续发生的动作（如人物走位、动作演变），**请尽量合并为一个长镜头分镜**，利用单一镜头的内部演变来表达，而不要频繁切分镜。只有在必须切换景别（如从全景切特写）或时间跳跃时才分镜。
-  8. 只输出 JSON，不要其他解释。`;
+    const template = await getTemplate('generatePanelsForScene');
+    const prompt = buildPrompt(template, {
+        sceneName: scene.name,
+        sceneDescription: scene.description,
+        sceneMood: scene.mood,
+        sceneSetting: scene.setting,
+        sceneReason: scene.sceneReason || '未知',
+        representationLabel: representationLabel,
+        characterContext: characterContext,
+        scriptContext: scriptContext,
+        narrationInstruction: narrationInstruction,
+        quantityInstruction: quantityInstruction
+    });
 
     const contents = buildContentArray(prompt);
 
@@ -191,7 +163,19 @@ export async function generatePanelsForScene(
                     options.sanitizationConfig?.episode,
                     options.sanitizationConfig?.series
                 );
-                const sanitizedPrompt = prompt.replace(scene.description, sanitizedDesc);
+                // Rebuild prompt with sanitized description
+                const sanitizedPrompt = buildPrompt(template, {
+                    sceneName: scene.name,
+                    sceneDescription: sanitizedDesc,
+                    sceneMood: scene.mood,
+                    sceneSetting: scene.setting,
+                    sceneReason: scene.sceneReason || '未知',
+                    representationLabel: representationLabel,
+                    characterContext: characterContext,
+                    scriptContext: scriptContext,
+                    narrationInstruction: narrationInstruction,
+                    quantityInstruction: quantityInstruction
+                });
                 const retryContents = buildContentArray(sanitizedPrompt);
                 const retryResponse = await genAI.models.generateContent({
                     model: getEffectiveModel("story_parse", "text"),

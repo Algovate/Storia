@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import Image from "next/image";
 import {
     Loader2,
     Search,
@@ -17,7 +18,6 @@ import {
     CardContent,
     CardHeader,
     CardTitle,
-    CardDescription,
 } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
@@ -84,7 +84,7 @@ export default function UserManagementPage() {
             const data = await res.json();
             setUsers(data.users);
             setPagination(data.pagination);
-        } catch (error) {
+        } catch (_error) {
             toast.error("Failed to load users");
         } finally {
             setIsLoading(false);
@@ -196,7 +196,15 @@ export default function UserManagementPage() {
                                                 <div className="flex items-center gap-3">
                                                     <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center text-primary overflow-hidden">
                                                         {user.image ? (
-                                                            <img src={user.image} alt={user.name || "User"} className="h-full w-full object-cover" />
+                                                            <div className="relative w-full h-full">
+                                                                <Image
+                                                                    src={user.image}
+                                                                    alt={user.name || "User"}
+                                                                    fill
+                                                                    className="object-cover"
+                                                                    unoptimized
+                                                                />
+                                                            </div>
                                                         ) : (
                                                             <UserIcon className="h-4 w-4" />
                                                         )}

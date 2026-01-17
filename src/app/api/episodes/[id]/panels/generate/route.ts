@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import prisma from "@/lib/infra/db";
 import { z } from "zod";
-import type { Panel, PanelStatus } from "@prisma/client";
+import type { Panel } from "@prisma/client";
 import { AsyncTaskType } from "@prisma/client";
 import { getEpisodeId, handleApiError, successResponse, notFoundResponse, badRequestResponse } from "@/lib/api/utils";
 import {

@@ -16,6 +16,7 @@ export {
     getLoggingConfig,
     getSoraTemplatesConfig,
     getStandardTemplatesConfig,
+    getStoryParseTemplatesConfig,
     reloadConfig,
 
     // Environment variable helpers
@@ -38,6 +39,7 @@ export {
     type AnalysisConfig,
     type SoraTemplatesConfig,
     type StandardTemplatesConfig,
+    type StoryParseTemplatesConfig,
     type ServerConfig,
     type StorageConfig,
     type AspectRatio,

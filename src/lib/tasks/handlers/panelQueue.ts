@@ -66,15 +66,15 @@ export async function handleQueuedPanelTask(task: AsyncTask) {
 
         // Validate Main Character (Context Logic duplicated from original route for self-contained handler)
         // Update: support multiple images
-        const mainCharacter = (episode.characters as any[]).find((c) => c.isMain);
-        const mainCharConfirmedImages = mainCharacter?.referenceImages?.filter((img: any) => img.isConfirmed) || [];
+        const mainCharacter = episode.characters.find((c) => c.isMain);
+        const mainCharConfirmedImages = mainCharacter?.referenceImages?.filter((img) => img.isConfirmed) || [];
 
         if (!mainCharacter || mainCharConfirmedImages.length === 0) {
             throw new Error("Main character reference image missing or unconfirmed");
         }
 
         // Use the first confirmed image as primary for consistency check (preferably portrait or 1st one)
-        const primaryImage = mainCharConfirmedImages.find((img: any) => img.imageType === "portrait") || mainCharConfirmedImages[0];
+        const primaryImage = mainCharConfirmedImages.find((img) => img.imageType === "portrait") || mainCharConfirmedImages[0];
         const referenceImageData = await loadImageAsBase64(primaryImage.imageUrl);
 
         if (!referenceImageData) {
@@ -114,8 +114,8 @@ export async function handleQueuedPanelTask(task: AsyncTask) {
         // Collect all character reference images for multi-character consistency
         // Nano Banana Pro supports up to 5 human reference images
         const allCharacterRefs: CharacterReferenceInput[] = [];
-        for (const char of episode.characters as any[]) {
-            const confirmedImages = char.referenceImages?.filter((img: any) => img.isConfirmed && img.imageUrl) || [];
+        for (const char of episode.characters) {
+            const confirmedImages = char.referenceImages?.filter((img) => img.isConfirmed && img.imageUrl) || [];
 
             if (confirmedImages.length > 0) {
                 const imagesData: { data: string; type: string }[] = [];
@@ -169,22 +169,24 @@ export async function handleQueuedPanelTask(task: AsyncTask) {
         let episodeSanitizationConfig: EpisodeSanitizationConfig | null = null;
         let seriesSanitizationConfig: SeriesSanitizationConfig | null = null;
 
-        if ((episode as any).sanitizationConfig) {
+        if ((episode as unknown as { sanitizationConfig: unknown }).sanitizationConfig) {
             try {
-                const configStr = typeof (episode as any).sanitizationConfig === "string"
-                    ? (episode as any).sanitizationConfig
-                    : JSON.stringify((episode as any).sanitizationConfig);
+                const configVal = (episode as unknown as { sanitizationConfig: unknown }).sanitizationConfig;
+                const configStr = typeof configVal === "string"
+                    ? configVal
+                    : JSON.stringify(configVal);
                 episodeSanitizationConfig = JSON.parse(configStr) as EpisodeSanitizationConfig;
             } catch {
                 console.warn("[panelQueue] Failed to parse episode sanitizationConfig");
             }
         }
 
-        if ((episode.series as any)?.sanitizationConfig) {
+        if ((episode.series as unknown as { sanitizationConfig: unknown })?.sanitizationConfig) {
             try {
-                const configStr = typeof (episode.series as any).sanitizationConfig === "string"
-                    ? (episode.series as any).sanitizationConfig
-                    : JSON.stringify((episode.series as any).sanitizationConfig);
+                const configVal = (episode.series as unknown as { sanitizationConfig: unknown }).sanitizationConfig;
+                const configStr = typeof configVal === "string"
+                    ? configVal
+                    : JSON.stringify(configVal);
                 seriesSanitizationConfig = JSON.parse(configStr) as SeriesSanitizationConfig;
             } catch {
                 console.warn("[panelQueue] Failed to parse series sanitizationConfig");

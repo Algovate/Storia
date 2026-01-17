@@ -28,7 +28,7 @@ export interface PromptFormatter {
  * Preserves multi-line format with field labels
  */
 export class StructuredFormatter implements PromptFormatter {
-    format(templateResult: string, _input: SoraPromptInput): string {
+    format(templateResult: string): string {
         // For Sora, we keep the structured multi-line format
         // Just clean up empty lines
         return templateResult
@@ -48,7 +48,7 @@ export class StructuredFormatter implements PromptFormatter {
  * Converts multi-line template to single-line continuous format
  */
 export class CompactFormatter implements PromptFormatter {
-    format(templateResult: string, _input: SoraPromptInput): string {
+    format(templateResult: string): string {
         // Convert multi-line to single line
         // Replace newlines with commas, clean up multiple spaces
         return templateResult
@@ -76,7 +76,7 @@ export function getFormatter(modelFamily: string): PromptFormatter {
     if (modelFamily === 'sora2' || modelFamily === 'sora2-pro') {
         return new StructuredFormatter();
     }
-    
+
     // All other models use compact format
     return new CompactFormatter();
 }

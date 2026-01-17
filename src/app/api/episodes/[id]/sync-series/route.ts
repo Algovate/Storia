@@ -9,28 +9,7 @@ import {
 } from "@/lib/api/utils";
 import { AsyncTaskType } from "@prisma/client";
 
-// Helper to parse production locks
-interface ProductionLocks {
-    imageGenModel?: string;
-    videoModel?: string;
-    imageResolution?: string;
-    highFidelityMode?: boolean;
-    thresholds?: {
-        similarity?: number;
-        color?: number;
-        continuity?: number;
-    };
-    defaultAspectRatio?: string;
-}
 
-function parseProductionLocks(raw: string | null | undefined): ProductionLocks | null {
-    if (!raw) return null;
-    try {
-        return JSON.parse(raw) as ProductionLocks;
-    } catch {
-        return null;
-    }
-}
 
 // POST /api/episodes/[id]/sync-series
 // Purpose: sync series-level characters AND baseline settings into a episode (episode) without overwriting local edits.

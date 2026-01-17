@@ -11,6 +11,7 @@ import {
     KeyRound,
     Camera
 } from "lucide-react";
+import Image from "next/image";
 import { useSession } from "next-auth/react";
 import { format } from "date-fns";
 
@@ -89,7 +90,13 @@ export default function ProfilePage() {
                     <CardHeader className="text-center">
                         <div className="mx-auto h-24 w-24 rounded-full bg-primary/10 flex items-center justify-center text-primary overflow-hidden relative group mb-4">
                             {profile.image ? (
-                                <img src={profile.image} alt={profile.name || "User"} className="h-full w-full object-cover" />
+                                <Image
+                                    src={profile.image}
+                                    alt={profile.name || "User"}
+                                    fill
+                                    className="object-cover"
+                                    unoptimized
+                                />
                             ) : (
                                 <User className="h-10 w-10" />
                             )}

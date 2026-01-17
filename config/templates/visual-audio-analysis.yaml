@@ -1,0 +1,56 @@
+# ==============================================================================
+# Visual Audio Analysis Template
+# ==============================================================================
+# 音频参数视觉分析提示词模板
+#
+# 模板变量说明：
+# - {action}: 动作描述
+# - {emotion}: 情绪（可能为空）
+# - {dialogue}: 对话（可能为空）
+# - {sceneMood}: 场景氛围（可能为空）
+# - {sceneSetting}: 场景地点（可能为空）
+#
+# 注意：此模板用于分析图片，图片数据会在运行时附加
+
+template: |
+  你是一位专业的动态漫画音频设计师。分析这张分镜画面，推荐音频参数。
+
+  ## 画面信息
+  - 动作描述: {action}
+  - 情绪: {emotion}
+  - 对话: {dialogue}
+  - 场景氛围: {sceneMood}
+  - 场景地点: {sceneSetting}
+
+  ## 分析任务
+  请分析画面内容，推荐以下音频参数：
+
+  1. **情绪识别**:
+     - 判断画面传达的情绪：平静/紧张/悲伤/兴奋/神秘/史诗
+     - 推荐 BGM mood: tense/sad/epic/calm/mysterious
+
+  2. **动作识别**:
+     - 识别画面中的动作类型：战斗/冲击/移动/开门/爆炸等
+     - 推荐 SFX 类型和触发点
+     - 判断动作强度，推荐 SFX intensity: low/medium/high
+
+  3. **场景氛围**:
+     - 分析场景的整体氛围
+     - 影响 BGM 参数选择
+
+  ## 输出要求
+  返回 JSON 格式：
+  {
+    "bgmMood": "tense" | "sad" | "epic" | "calm" | "mysterious",
+    "soundEffects": [
+      {
+        "type": "音效类型 (impact/explosion/whoosh/footstep/door等)",
+        "triggerTime": 数字 (秒，相对于分镜开始),
+        "intensity": "low" | "medium" | "high"
+      }
+    ],
+    "confidence": 0.0-1.0 (置信度),
+    "reasoning": "详细说明推理逻辑"
+  }
+
+  只返回 JSON，不要其他文字。

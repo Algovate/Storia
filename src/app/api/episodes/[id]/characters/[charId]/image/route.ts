@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import prisma from "@/lib/infra/db";
-import { saveImageToFile, generateThumbnail, deletePublicFile } from "@/lib/image/operations";
+import { saveImageToFile, generateThumbnail } from "@/lib/image/operations";
 import {
     getEpisodeId,
     handleApiError,

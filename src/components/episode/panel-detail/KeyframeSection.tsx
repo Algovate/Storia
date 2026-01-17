@@ -1,9 +1,9 @@
 import { useMemo, useRef, useState, useEffect } from "react";
+import Image from "next/image";
 import { ChevronDown, ChevronRight, Upload, Plus, Sparkles, Save, RefreshCw, CheckCircle2 } from "lucide-react";
 import type { Panel } from "@/types/episode";
 import type { PanelKeyframe, ShotTimelinePlan } from "@/types/keyframes";
 import { FrameDisplay } from "./FrameDisplay";
-import { FrameUploadButton } from "./FrameUploadButton";
 import { KeyframeItem } from "./KeyframeItem";
 import { createKeyframeId, normalizePanelKeyframes, parsePanelKeyframes } from "@/lib/panels/keyframes";
 
@@ -39,8 +39,6 @@ export function KeyframeSection({
     shotTimelinePlan,
     shotTimelineGridImage,
 }: KeyframeSectionProps) {
-    const keyframeFileInputRef = useRef<HTMLInputElement>(null);
-    const [isUploadingKeyframe, setIsUploadingKeyframe] = useState(false);
     const [isExpanded, setIsExpanded] = useState(true);
     const [showShotTimeline, setShowShotTimeline] = useState(false);
     const [localShotTimelinePlan, setLocalShotTimelinePlan] = useState<ShotTimelinePlan | null>(shotTimelinePlan || null);
@@ -53,7 +51,7 @@ export function KeyframeSection({
 
     // Check if panel has saved shot timeline
     const hasSavedShotTimeline = !!(panel.shotTimeline || panel.shotTimelineGridImageUrl);
-    
+
     // Load saved data when panel changes
     useEffect(() => {
         if (panel.shotTimelineGridImageUrl) {
@@ -77,30 +75,6 @@ export function KeyframeSection({
 
 
 
-    const uploadImage = async (
-        file: File,
-        setUploading: React.Dispatch<React.SetStateAction<boolean>>,
-        onSuccess?: (url: string) => void
-    ) => {
-        setUploading(true);
-        try {
-            const formData = new FormData();
-            formData.append("file", file);
-
-            const response = await fetch(`/api/episodes/${panel.episodeId}/panels/${panel.id}/end-frame`, {
-                method: "PUT",
-                body: formData,
-            });
-
-            if (response.ok) {
-                const { imageUrl } = await response.json();
-                onSuccess?.(imageUrl);
-            }
-        } finally {
-            setUploading(false);
-        }
-    };
-
 
 
     const handleAddKeyframe = (imageUrl: string) => {
@@ -123,13 +97,13 @@ export function KeyframeSection({
         handleAddKeyframe("");
     };
 
-    const handleKeyframeUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const file = e.target.files?.[0];
-        if (file) {
-            uploadImage(file, setIsUploadingKeyframe, handleAddKeyframe);
-        }
-        if (keyframeFileInputRef.current) keyframeFileInputRef.current.value = "";
-    };
+    // const handleKeyframeUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    //     const file = e.target.files?.[0];
+    //     if (file) {
+    //         // uploadImage(file, setIsUploadingKeyframe, handleAddKeyframe);
+    //     }
+    //     if (keyframeFileInputRef.current) keyframeFileInputRef.current.value = "";
+    // };
 
     const updateKeyframes = (frames: PanelKeyframe[]) => {
         onKeyframesChange?.(frames);
@@ -223,7 +197,7 @@ export function KeyframeSection({
                                             }
                                             setShowShotTimeline(true);
                                         }
-                                    } catch (error) {
+                                    } catch (_error) {
                                         // Error handled by hook
                                     }
                                 }}
@@ -236,16 +210,7 @@ export function KeyframeSection({
                             </button>
                         </>
                     )}
-                    <button
-                        onClick={(e) => {
-                            e.stopPropagation();
-                            keyframeFileInputRef.current?.click();
-                        }}
-                        className="h-7 w-7 shrink-0 rounded-md border border-border/50 bg-background flex items-center justify-center text-muted-foreground hover:text-primary hover:border-primary/50 hover:bg-primary/5 transition-colors"
-                        title="上传关键帧"
-                    >
-                        <Upload className="h-3.5 w-3.5" />
-                    </button>
+
                     <button
                         onClick={(e) => {
                             e.stopPropagation();
@@ -329,11 +294,15 @@ export function KeyframeSection({
                             )}
                             {(localShotTimelineGridImage || panel.shotTimelineGridImageUrl) && (
                                 <div className="mt-2">
-                                    <img
-                                        src={localShotTimelineGridImage || panel.shotTimelineGridImageUrl || undefined}
+                                    <Image
+                                        src={localShotTimelineGridImage || panel.shotTimelineGridImageUrl || ""}
                                         alt="Shot Timeline Grid"
-                                        className="w-full rounded-md border border-border/60 cursor-pointer hover:opacity-90 transition-opacity"
+                                        width={0}
+                                        height={0}
+                                        sizes="100vw"
+                                        className="w-full h-auto rounded-md border border-border/60 cursor-pointer hover:opacity-90 transition-opacity"
                                         onClick={() => onPreviewImageChange?.(localShotTimelineGridImage || panel.shotTimelineGridImageUrl || null)}
+                                        unoptimized
                                     />
                                     <p className="text-xs text-muted-foreground mt-1">点击查看大图</p>
                                 </div>

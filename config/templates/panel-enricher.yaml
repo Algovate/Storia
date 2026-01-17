@@ -1,0 +1,43 @@
+# ==============================================================================
+# Panel Enricher Template
+# ==============================================================================
+# 分镜细节增强提示词模板
+#
+# 模板变量说明：
+# - {action}: 动作描述
+# - {emotion}: 情绪（可能为空）
+# - {dialogue}: 对话（可能为空）
+# - {cameraType}: 镜头类型（可能为空）
+# - {cameraAngle}: 机位角度（可能为空）
+# - {rhythmTag}: 节奏标签（可能为空）
+# - {sceneMood}: 场景氛围（可能为空）
+# - {sceneSetting}: 场景地点（可能为空）
+
+template: |
+  你是一名电影分镜指导，请根据以下分镜文本补充镜头细节，让画面更丰满。使用中文简述，输出 JSON。
+  ## 分镜信息
+  - 动作描述: {action}
+  - 情绪: {emotion}
+  - 对话: {dialogue}
+  - 镜头类型: {cameraType}
+  - 机位角度: {cameraAngle}
+  - 节奏标签: {rhythmTag}
+  - 场景氛围: {sceneMood}
+  - 场景地点: {sceneSetting}
+
+  ## 输出要求
+  返回 JSON：
+  {
+    "shot": { "type": "景别", "size": "特写/中景/远景", "angle": "机位", "lens": "镜头焦段/DOF", "depth": "景深层次" },
+    "camera": { "motion": "zoom_in/pan_left/static...", "speed": "慢/中/快", "stability": "手持/稳", "rhythmTagHint": "slow/normal/fast/dramatic/pause|null" },
+    "staging": { "foreground": "...", "midground": "...", "background": "...", "subjectPose": "...", "microActions": "手势/目光" },
+    "lighting": { "time": "时段", "key": "主光", "fill": "辅光", "rim": "逆光边缘", "tone": "色调" },
+    "environment": { "props": "...", "particles": "雨/尘/烟", "reflections": "屏幕/玻璃反射" },
+    "audio": { "bgmMoodHint": "tense/sad/epic/calm/mysterious", "ambience": "...", "sfx": [{ "type": "whoosh/impact/door/footstep/...", "triggerTime": 1.2, "intensity": "low|medium|high", "description": "简述" }] },
+    "transition": { "type": "cut/fade/dissolve/wipe", "note": "衔接说明" },
+    "durationHint": { "min": 4, "max": 12, "reason": "慢节奏/情绪铺垫" },
+    "style": { "tags": "电影感/颗粒/浅景深...", "referenceCue": "可选参考提示" },
+    "reasoning": "简要思路"
+  }
+
+  只返回 JSON，不要其他文字。

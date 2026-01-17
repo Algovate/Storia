@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/infra/db";
 import { LocationService } from "@/lib/resources/locationService";
-import { successResponse, errorResponse } from "@/lib/api/response";
+import { errorResponse } from "@/lib/api/response";
 
 export async function GET(
     req: NextRequest,

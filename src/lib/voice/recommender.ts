@@ -13,6 +13,7 @@ import { unifiedAI as genAI } from "@/lib/ai/unifiedClient";
 import { buildContentArray } from "@/lib/ai/config";
 import { getEffectiveModel } from "@/lib/config/server";
 import { VOLCENGINE_VOICES, VOICE_CATEGORY_LABELS } from "@/lib/adapters/tts/volcengineVoices";
+import { getTemplate, buildPrompt } from "@/lib/ai/story/templateUtils";
 
 export interface VoiceRecommendParams {
     name: string;
@@ -74,40 +75,16 @@ export async function recommendVoices(params: VoiceRecommendParams): Promise<Voi
     const startTime = Date.now();
     const { candidates, descriptions } = buildVoiceDescriptions(params.gender);
 
-    const prompt = `你是一个专业的配音导演，需要为动漫/漫画角色选择最合适的配音音色。
-
-## 角色信息：
-- 名称：${params.name}
-- 性别：${params.gender || "未指定"}
-- 年龄段：${params.ageRange || "未指定"}
-- 性格描述：${params.personality || "未提供"}
-- 角色介绍：${params.description || "未提供"}
-- 角色类型：${params.role || "未指定"}
-
-## 可用音色列表：
-${JSON.stringify(descriptions, null, 2)}
-
-## 任务：
-请根据角色的性格、年龄、背景选择最匹配的 3 个音色。
-
-## 返回 JSON 格式：
-{
-  "recommendations": [
-    {
-      "voiceId": "音色ID",
-      "confidence": 匹配度(0-100),
-      "reason": "推荐理由（30字以内）"
-    }
-  ],
-  "analysis": "角色音色分析（50字以内）"
-}
-
-要求：
-1. 首选音色必须在性别和年龄上匹配
-2. 考虑角色性格与音色标签的契合度
-3. 多情感音色适合情绪丰富的角色
-4. confidence 表示匹配程度，最高的排第一
-5. 只输出 JSON，不要其他内容`;
+    const template = await getTemplate('voiceRecommend');
+    const prompt = buildPrompt(template, {
+        name: params.name,
+        gender: params.gender || "未指定",
+        ageRange: params.ageRange || "未指定",
+        personality: params.personality || "未提供",
+        description: params.description || "未提供",
+        role: params.role || "未指定",
+        voiceDescriptions: JSON.stringify(descriptions, null, 2)
+    });
 
     const contents = buildContentArray(prompt);
     const response = await genAI.models.generateContent({

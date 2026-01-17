@@ -152,7 +152,7 @@ async function handleSunoSuccess(
                     const prefix = task.type === AsyncTaskType.BGM_GENERATION ? BGM_PREFIX : SFX_PREFIX;
                     filename = `${prefix}${meta.contentHash}${AUDIO_EXTENSION}`;
                 }
-            } catch (e) {
+            } catch {
                 // Ignore parsing error
             }
         }
@@ -182,8 +182,8 @@ async function handleSunoSuccess(
                     console.log(`[TaskPoll] Installed library SFX: ${libraryPath}`);
 
                     // Cleanup source if we want, but keeping it in /music is fine as backup
-                } catch (err) {
-                    console.error(`[TaskPoll] Failed to install library SFX to ${libraryPath}`, err);
+                } catch {
+                    console.error(`[TaskPoll] Failed to install library SFX to ${libraryPath}`);
                 }
             }
         } else if (task.panelId) {

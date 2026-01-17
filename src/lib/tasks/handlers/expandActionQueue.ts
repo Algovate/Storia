@@ -4,7 +4,7 @@
  */
 
 import prisma from "@/lib/infra/db";
-import { AsyncTaskStatus, AsyncTaskType } from "@prisma/client";
+import { AsyncTaskStatus } from "@prisma/client";
 import { expandPanelAction } from "@/lib/ai/storyEngine";
 import { emitTaskComplete } from "@/lib/ws";
 

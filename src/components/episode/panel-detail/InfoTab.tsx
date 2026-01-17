@@ -14,7 +14,7 @@ import {
     ChevronRight,
     Users,
 } from "lucide-react";
-import { format } from "date-fns";
+
 import { cn } from "@/lib/infra/utils";
 import { Button, Badge, Card, CardContent } from "@/components/ui";
 

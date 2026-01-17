@@ -49,13 +49,14 @@ export function getModelFamily(modelName: string): VideoModelFamily {
 /**
  * Determine the badge for a model based on its configuration
  */
-export function getModelBadge(config: any, key: string): string {
-    if (config.badge) return config.badge;
+export function getModelBadge(config: Record<string, unknown>, key: string): string {
+    if (config.badge) return config.badge as string;
 
     // Use explicit model family if available
     if (config.model_family) {
         // Format family for display
-        switch (config.model_family) {
+        const family = config.model_family as string;
+        switch (family) {
             case 'sora2':
                 return 'Sora 2';
             case 'sora2-pro':
@@ -66,12 +67,13 @@ export function getModelBadge(config: any, key: string): string {
                 return ''; // Don't show badge for 'other'
             default:
                 // Capitalize first letter for other families
-                return config.model_family.charAt(0).toUpperCase() + config.model_family.slice(1);
+                return family.charAt(0).toUpperCase() + family.slice(1);
         }
     }
 
     // Fallback heuristic
-    const lowerName = (config.name || key).toLowerCase();
+    const name = config.name as string | undefined;
+    const lowerName = (name || key).toLowerCase();
     if (lowerName.includes('pro') || lowerName.includes('plus') || lowerName.includes('max')) {
         return 'Pro';
     }

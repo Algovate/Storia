@@ -1,6 +1,8 @@
 "use client";
 
 import { Button } from "@/components/ui/Button";
+import Image from "next/image";
+import { useState } from "react";
 import { Copy, AlertCircle } from "lucide-react";
 import { getMediaType, getFilenameFromUrl, type MediaType } from "@/lib/infra/utils/mediaDetection";
 
@@ -68,22 +70,27 @@ function MediaContent({ url, type }: MediaContentProps) {
 }
 
 function ImagePreview({ url }: { url: string }) {
-    const handleError = (e: React.SyntheticEvent<HTMLImageElement>) => {
-        const target = e.currentTarget;
-        target.style.display = 'none';
-        const parent = target.parentElement;
-        if (parent) {
-            parent.innerHTML = '<div class="text-sm text-destructive p-4 text-center flex items-center justify-center gap-2"><svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>Failed to load image</div>';
-        }
-    };
+    const [hasError, setHasError] = useState(false);
+
+    if (hasError) {
+        return (
+            <div className="text-sm text-destructive p-4 text-center flex items-center justify-center gap-2">
+                <AlertCircle className="h-4 w-4" />
+                Failed to load image
+            </div>
+        );
+    }
 
     return (
-        <div className="flex justify-center">
-            <img
+        <div className="flex justify-center relative">
+            <Image
                 src={url}
                 alt="Generated content"
-                className="max-w-full h-auto max-h-[400px] rounded border shadow-sm"
-                onError={handleError}
+                width={800}
+                height={600}
+                className="max-w-full h-auto max-h-[400px] rounded border shadow-sm w-auto"
+                onError={() => setHasError(true)}
+                unoptimized
             />
         </div>
     );

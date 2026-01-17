@@ -1,12 +1,10 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
 import { Button } from "@/components/ui";
-import { Loader2, Play, Square, Music } from "lucide-react";
+import { Loader2, Music } from "lucide-react";
 import type { Panel } from "@/types/episode";
 import type { AudioDirectorSegment } from "@/types/audioDirectorPlan";
 import { parseSoundDesignSpec } from "@/lib/audio/sfxUtils";
-import { logger } from "@/lib/infra/client-logger";
 import { useBGMPreview } from "./hooks/useBGMPreview";
 import { BGMPreviewButton } from "./components/BGMPreviewButton";
 
@@ -134,7 +132,7 @@ export function AudioPlanSection({
                 </>
             ) : (
                 <div className="text-xs text-muted-foreground mt-2">
-                    先运行"智能导演 · 仅音频"生成分段计划
+                    先运行&quot;智能导演 · 仅音频&quot;生成分段计划
                 </div>
             )}
         </div>

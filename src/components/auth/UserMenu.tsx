@@ -3,6 +3,7 @@
 import { useSession, signOut } from "next-auth/react";
 import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { User, LogOut, Settings, Shield } from "lucide-react";
 
 /**
@@ -54,10 +55,13 @@ export function UserMenu() {
                 className="flex items-center gap-2 p-1 rounded-full hover:bg-slate-700/50 transition-colors"
             >
                 {user.image ? (
-                    <img
+                    <Image
                         src={user.image}
                         alt={user.name || "User"}
-                        className="w-8 h-8 rounded-full object-cover"
+                        width={32}
+                        height={32}
+                        className="rounded-full object-cover"
+                        unoptimized
                     />
                 ) : (
                     <div className="w-8 h-8 rounded-full bg-gradient-to-br from-purple-500 to-pink-500 flex items-center justify-center text-white text-sm font-semibold">

@@ -6,9 +6,9 @@ interface LogDirectorParams {
     panelId?: string;
     type: string;
     action: string;
-    input?: string | object;
-    output?: string | object;
-    metadata?: object;
+    input?: unknown;
+    output?: unknown;
+    metadata?: unknown;
 }
 
 /**
@@ -39,7 +39,7 @@ export async function logDirectorAudit(params: LogDirectorParams) {
  * Returns null if the value is null or undefined.
  * Returns the string as-is if it's already a string.
  */
-function serializeField(value: string | object | undefined | null): string | null {
+function serializeField(value: unknown): string | null {
     if (value === undefined || value === null) {
         return null;
     }

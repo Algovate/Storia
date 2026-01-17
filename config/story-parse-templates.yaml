@@ -1,0 +1,205 @@
+# ==============================================================================
+# Story Parse Templates Configuration
+# ==============================================================================
+# 剧本解析过程中使用的提示词模板
+#
+# 模板变量说明：
+# - {variableName} 表示变量占位符，会在运行时替换为实际值
+# - 支持条件性变量（如 {seriesContextSection}），如果为空则不显示该部分
+#
+# 模板列表：
+# - analyzeCharacters: 角色分析模板
+# - analyzeItems: 物品分析模板
+# - splitScenes: 场景拆分模板
+# - generatePanelsForScene: 分镜生成模板
+# - generateScript: 脚本 beats 生成模板
+# - expandPanelAction: 分镜扩展模板
+
+templates:
+  analyzeCharacters: |
+    你是一个专业的剧本分析师。请分析以下故事内容，提取所有登场角色的详细信息。
+
+    故事内容：
+    {storyText}
+
+    {seriesContextSection}
+
+    请以 JSON 格式输出，格式如下：
+    {
+      "characters": [
+        {
+          "name": "角色名",
+          "description": "角色简介",
+          "appearance": "外貌描述（发型、眼睛、脸型等）",
+          "clothing": "服装描述",
+          "colors": "主要颜色（如：金色头发，蓝色眼睛，白色衣服）",
+          "gender": "性别（male/female/other，根据描述推断）",
+          "ageRange": "年龄感（child/teen/adult/elder，根据描述推断）",
+          "profession": "职业（可选，从描述中推断）",
+          "storyRole": "剧情定位（可选，从描述和剧情推断）",
+          "personality": "性格特征（可选，从描述中提取）",
+          "seriesCharacterRef": "系列角色名（可选，如匹配系列角色则填写）"
+        }
+      ]
+    }
+
+    要求：
+    1. 提取所有有名字或有具体描述的登场角色。
+    2. 根据故事描述推断角色的性别（gender）和年龄感（ageRange）。
+    3. 尝试从角色描述中提取职业（profession）和剧情定位（storyRole）。
+    4. 提取角色的性格特征（personality）。
+    5. 视觉描述（appearance, clothing, colors）需要尽可能详细，以便后续生成一致的角色形象。
+    6. 只输出 JSON，不要其他解释。
+
+  analyzeItems: |
+    你是一个专业的剧本分析师。请分析以下故事内容，提取所有重要的道具、物品、车辆或关键物体（Items）。
+
+    故事内容：
+    {storyText}
+
+    {seriesContextSection}
+
+    请以 JSON 格式输出，格式如下：
+    {
+      "items": [
+        {
+          "name": "物品名称",
+          "description": "物品简介（用途、来源等）",
+          "type": "物品类型（如：weapon, vehicle, electronics, key_item, clothing, furniture, other）",
+          "appearance": "视觉外观描述（颜色、材质、形状、新旧程度等，用于绘图参考）",
+          "storyRole": "剧情作用（可选，如：作案工具、定情信物）",
+          "seriesItemRef": "系列物品名（可选，如匹配系列物品则填写）"
+        }
+      ]
+    }
+
+    要求：
+    1. 提取所有对剧情有影响或视觉上显著的物品（不提取背景中无关紧要的杂物）。
+    2. 根据故事描述推断物品的类型（type）。
+    3. 视觉描述（appearance）需要尽可能详细，以便后续生成一致的物品形象。
+    4. 只输出 JSON，不要其他解释。
+
+  splitScenes: |
+    你是一个专业的影视编剧。请分析以下故事内容，将其拆分为一系列独立的场景（Scenes）。
+
+    故事内容：
+    {storyText}
+
+    表现类型：{representationLabel}
+    {characterContext}
+    {beatsContext}
+
+    请以 JSON 格式输出，格式如下：
+    {
+      "scenes": [
+        {
+          "name": "场景名称（简短有意义的标题，如：初遇、决战时刻）",
+          "description": "场景视觉描述（包含时间、地点、环境细节，以及该场景内发生的主要情节梗概）",
+          "mood": "场景氛围（如：温馨、紧张、悲伤）",
+          "setting": "场景地点（如：咖啡馆、废弃工厂、外太空）",
+          "sceneReason": "该场景在叙事中的作用（推进/转折/铺垫等）",
+          "evidenceRefs": [
+             { "id": "E1", "content": "对应的原文片段（用以证明该场景的内容）" }
+          ]
+        }
+      ]
+    }
+
+    要求：
+    1. **结构拆分**：根据时间、地点或主要情节的转换来划分场景。
+    2. **描述准确**：场景描述应概括该场景发生的核心事件和视觉环境。
+    3. **角色一致性**：使用【已知角色列表】中的名字。
+    4. **不要生成分镜（Panels）**，只关注场景层面的结构。
+    5. 只输出 JSON，不要其他解释。
+
+  generatePanelsForScene: |
+    你是一个专业的视觉分镜师。请根据给定的场景信息和角色列表，为该场景设计一系列具体的视觉分镜（Panels）。
+
+    场景信息：
+    - 名称：{sceneName}
+    - 描述：{sceneDescription}
+    - 氛围：{sceneMood}
+    - 地点：{sceneSetting}
+    - 作用：{sceneReason}
+
+    表现类型：{representationLabel}
+    {characterContext}
+    {scriptContext}
+
+    请以 JSON 格式输出，格式如下：
+    {
+      "panels": [
+        {
+          "action": "极度详细的视觉画面描述。不要只写'两人聊天'，要写'A神情紧张地看着B，手指不自觉地敲击桌面，B则靠在椅背上冷笑'。包含对光影、微表情、肢体语言的描写。",
+          "emotion": "角色情绪",
+          "cameraType": "景别（close-up/medium-close/medium/medium-wide/wide）",
+          "cameraAngle": "机位角度（eye-level/high-angle/low-angle/dutch/bird-eye/worm-eye）",
+          "shotReason": "该分镜的叙事/视觉理由",
+          "dialogue": "角色台词（可选，格式：'角色名：台词'）",
+          "narration": "旁白文本（可选）",
+          "charactersOnScreen": ["角色名1", "角色名2"],
+          "promptConstraints": {
+            "positive": "关键词1, 关键词2",
+            "negative": "关键词3, 关键词4"
+          }
+        }
+      ]
+    }
+
+    **分镜设计要求**：
+    1. 保持叙事连贯性，Action 必须具象化，可直接用于画面生成。
+    2. **Action 纯净性**：Action 字段只能描述画面、动作和神态。**绝对禁止**将 dialogue 或 narration 的具体文本内容抄写到 action 中。
+    3. 区分对话和旁白：dialogue 和 narration 互斥。
+    4. {narrationInstruction}
+    5. 确保 `charactersOnScreen` 是【可用角色列表】的子集。
+    6. {quantityInstruction}
+    7. **长镜头策略**：既然我们支持 Shot Timeline 技术，对于同一场景内连续发生的动作（如人物走位、动作演变），**请尽量合并为一个长镜头分镜**，利用单一镜头的内部演变来表达，而不要频繁切分镜。只有在必须切换景别（如从全景切特写）或时间跳跃时才分镜。
+    8. 只输出 JSON，不要其他解释。
+
+  generateScript: |
+    你是一个专业的剧本拆解师。请根据以下故事内容输出一个可供视觉分镜参考的剧本 beats 列表。
+
+    故事内容：
+    {storyText}
+
+    表现类型：{representationLabel}
+    {toneLine}
+
+    输出结构说明：
+    {
+      "scriptText": "一句话概括 + 各 beat 之间的过渡（用于给 parseStory 参考）",
+      "beats": [
+        {
+          "id": "beat-01",
+          "title": "片段标题，简短有冲击力",
+          "summary": "60-120 字描述视觉画面、动作、内心与对话",
+          "dialogue": "角色：具体台词（可选）",
+          "emotion": "角色情绪标签（如：紧张、愤怒、释然）",
+          "reference": "从原文中提取的完整片段（60-120字），必须是原文的连续文本，用于定位",
+          "cameraHint": "可选：建议使用的景别/构图关键词（如：close-up, wide, 逆光）",
+          "note": "可选：对分镜/节奏的额外提示"{enhancedSection}
+        }
+      ]
+    }
+
+    细节等级：{detailLevel}（{detailDescription}）
+    要求 {minBeats}-{maxBeats} 个 beats，每个 summary 保持 {minWords}-{maxWords} 字。
+
+    {enhancedInstruction}{normalInstruction}
+
+  expandPanelAction: |
+    你是一个专业的电影分镜师。请优化以下分镜描述，使其更具画面感和电影感。
+
+    原描述：
+    {currentAction}
+    {contextStr}
+
+    要求：
+    1. 目标字数控制在 200 - 300 字之间。允许更详细的描述。
+    2. 如果原描述已经很详细，请重点润色辞藻和微调细节，而不是强行加长。
+    3. 增加对光影、色彩、氛围的描写。
+    4. 细化角色的微表情、肢体动作和互动细节。
+    5. 保持原意不变。
+    6. **去重**：如果原描述中包含了对话内容，请在优化时将其剔除，只保留视觉动作描述。Action 中不应包含"说：xxx"这样的文本。
+    7. 确保生成内容符合安全规范，避免使用可能触发敏感词过滤的词汇（如过度血腥、暴力、色情或敏感政治隐喻）。如果原意涉及冲突，请侧重于氛围渲染而非直白的感官刺激。
+    8. 直接输出优化后的段落，不要其他解释。
