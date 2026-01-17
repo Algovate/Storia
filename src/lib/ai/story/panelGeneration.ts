@@ -126,26 +126,32 @@ export async function generatePanelsForScene(
     const baseTargetDuration = options.targetDuration || 0;
     const effectiveDuration = Math.round(baseTargetDuration * editingBuffer);
 
+    // Calculate Scene-level budgets
+    const totalScenes = options.sceneCount && options.sceneCount > 0 ? options.sceneCount : 1;
+    const sceneBaseDuration = Math.round(baseTargetDuration / totalScenes);
+    const sceneEffectiveDuration = Math.round(sceneBaseDuration * editingBuffer);
+
     // Panel budget estimation
     let quantityInstruction = "场景内的分镜数量应适中（通常 3-6 个），足以讲清楚该场景的情节。";
+    let minShots = 3; // Default
+    let maxShots = 6; // Default
 
     // If targetDuration is provided, try to guide the pace (using effectiveDuration for allocation)
-    if (effectiveDuration && options.sceneCount && options.sceneCount > 0) {
-        // Average duration allocated per scene (use effective, not target)
-        const avgSceneTime = effectiveDuration / options.sceneCount;
+    if (sceneEffectiveDuration > 0) {
+        // Average duration allocated per scene is now sceneEffectiveDuration
 
-        // Target ~7s per shot for a more cinematic, less rushed feel
-        // If it's a very short scene (e.g. < 10s), still ensure at least 1-2 shots
-        const targetShots = Math.max(2, Math.round(avgSceneTime / 7));
+        // Target ~10s per shot (User requested default 10s)
+        const targetShots = Math.max(1, Math.round(sceneEffectiveDuration / 10));
 
         // Give a range to allow creative flexibility
-        // e.g. target 4 -> range 3-5
-        const minShots = Math.max(1, targetShots - 1);
-        const maxShots = targetShots + 1;
+        minShots = Math.max(1, targetShots - 1);
+        maxShots = targetShots + 1;
 
-        quantityInstruction = `本场景建议设计 ${minShots} - ${maxShots} 个分镜（基于总时长和场景数估算的节奏）。请尽量控制数量在此范围内。`;
+        quantityInstruction = `本场景参考分镜数：${minShots} - ${maxShots} 个（基于时长参考 ${sceneEffectiveDuration}s）。这是一个软性建议，如果需要更多分镜来保证质量，请随意调整。`;
 
-        logger.info(`[generatePanelsForScene] Target pacing: ${effectiveDuration}s / ${options.sceneCount} scenes = ${avgSceneTime.toFixed(1)}s/scene. Suggesting ${minShots}-${maxShots} shots. (Buffer: ${editingBuffer}x)`);
+        logger.info(`[generatePanelsForScene] Scene Pacing Guide: ${sceneEffectiveDuration}s (Soft Limit) for scene "${scene.name}". Suggesting ${minShots}-${maxShots} shots.`);
+    } else {
+        logger.info(`[generatePanelsForScene] No duration guidance. Effective: ${sceneEffectiveDuration}, Target: ${baseTargetDuration}`);
     }
 
     // Build character context
@@ -198,6 +204,10 @@ export async function generatePanelsForScene(
         `;
     }
 
+    // Calculate per-panel target duration
+    // User requested explicit default to 10s
+    const targetPanelDuration = 10;
+
     const template = await getTemplate('generatePanelsForScene');
     const prompt = buildPrompt(template, {
         sceneName: scene.name,
@@ -210,9 +220,10 @@ export async function generatePanelsForScene(
         scriptContext: scriptContext,
         narrationInstruction: narrationInstruction,
         quantityInstruction: quantityInstruction,
-        targetDuration: baseTargetDuration.toString(),
-        effectiveDuration: effectiveDuration.toString(),
-        editingBuffer: editingBuffer.toString()
+        targetDuration: sceneBaseDuration.toString(),     // Scene-level target
+        effectiveDuration: sceneEffectiveDuration.toString(), // Scene-level effective (with buffer)
+        editingBuffer: editingBuffer.toString(),
+        targetPanelDuration: targetPanelDuration.toString() // NEW: Explicit per-panel target
     });
 
     const contents = buildContentArray(prompt);
@@ -233,7 +244,51 @@ export async function generatePanelsForScene(
         }
 
         const parsed = parseJsonFromText(text) as { panels: AnalyzedPanel[] };
-        return parsed.panels || [];
+
+        // Post-processing: Enforce Duration Limits
+        const validatedPanels = (parsed.panels || []).map(p => {
+            // 1. Clamp estimatedDuration to max 10s
+            const originalDuration = p.estimatedDuration || 5;
+            let finalDuration = originalDuration;
+
+            if (finalDuration > 10) {
+                logger.warn(`[generatePanelsForScene] Clamping panel duration from ${finalDuration}s to 10s. Action: ${p.action.slice(0, 20)}...`);
+                finalDuration = 10;
+            }
+
+            // 2. Validate/Scale Shot Timeline
+            if (p.shotTimeline && p.shotTimeline.length > 0) {
+                const totalPhaseDuration = p.shotTimeline.reduce((sum, ph) => sum + ph.duration, 0);
+
+                // If timeline exceeds 10s, scale it down
+                if (totalPhaseDuration > 10) {
+                    const scaleFactor = 10 / totalPhaseDuration;
+                    logger.warn(`[generatePanelsForScene] Scaling shotTimeline by ${scaleFactor.toFixed(2)} (Total: ${totalPhaseDuration}s -> 10s)`);
+
+                    p.shotTimeline = p.shotTimeline.map(ph => ({
+                        ...ph,
+                        duration: Number((ph.duration * scaleFactor).toFixed(1))
+                    }));
+
+                    // Re-sum to ensure precision (optional, but good for consistency)
+                    finalDuration = 10;
+                } else {
+                    // If timeline is valid, ensure estimatedDuration matches timeline sum if it was clamped
+                    // Or simply trust timeline sum if it's different from estimatedDuration
+                    if (Math.abs(totalPhaseDuration - finalDuration) > 1.0) {
+                        // If gap is large, prefer timeline sum (unless it exceeds 10)
+                        finalDuration = Math.min(10, totalPhaseDuration);
+                    }
+                }
+            }
+
+            return {
+                ...p,
+                estimatedDuration: finalDuration
+            };
+        });
+
+        return validatedPanels;
 
     } catch (error) {
         const err = error as Error;

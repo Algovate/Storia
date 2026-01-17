@@ -16,27 +16,20 @@ template: |
   {characterContext}
   {scriptContext}
 
-  请以 JSON 格式输出，格式如下：
+  请以 JSON 格式输出，必须包含多个分镜（Panels），格式如下：
   {
     "panels": [
       {
-        "action": "极度详细的视觉画面描述。不要只写'两人聊天'，要写'A神情紧张地看着B，手指不自觉地敲击桌面，B则靠在椅背上冷笑'。包含对光影、微表情、肢体语言的描写。",
-        "emotion": "角色情绪",
-        "cameraType": "景别（close-up/medium-close/medium/medium-wide/wide）",
-        "cameraAngle": "机位角度（eye-level/high-angle/low-angle/dutch/bird-eye/worm-eye）",
-        "shotReason": "该分镜的叙事/视觉理由",
-        "dialogue": "角色台词（可选，格式：'角色名：台词'）",
-        "narration": "旁白文本（可选）",
-        "charactersOnScreen": ["角色名1", "角色名2"],
-        "promptConstraints": {
-          "positive": "关键词1, 关键词2",
-          "negative": "关键词3, 关键词4"
-        },
-        "estimatedDuration": 3,
-        "shotTimeline": [
-           { "duration": 2, "action": "起幅动作...", "cameraMovement": "static" },
-           { "duration": 3, "action": "发展动作... (不要分镜)", "cameraMovement": "pan right" }
-        ]
+        "action": "分镜1：关羽且听且行... (Duration <= 10s)",
+        "estimatedDuration": 5,
+        "shotTimeline": [ { "duration": 5, "action": "...", "cameraMovement": "..." } ]
+        ...
+      },
+      {
+        "action": "分镜2：接上个镜头，关羽猛然... (Duration <= 10s)",
+        "estimatedDuration": 4,
+        "shotTimeline": [ { "duration": 4, "action": "...", "cameraMovement": "..." } ]
+        ...
       }
     ]
   }
@@ -49,9 +42,14 @@ template: |
   5. {narrationInstruction}
   6. 确保 `charactersOnScreen` 是【可用角色列表】的子集。
   7. {quantityInstruction}
-  8. **长镜头策略 (Long Take)**：我们大力推崇“长镜头”美学。对于同一场景内连续发生的动作（如人物走位、动作演变、连续对话），**请合并为一个长镜头分镜**，而不要切碎分镜。
-  9. **必须填充 `shotTimeline`**：每个分镜**必须**包含 `shotTimeline` 数组。
-     - 如果是长镜头，请规划多个 phase（起幅、发展、落幅）。
-     - 即使是固定单镜头，也至少包含一个 phase。
-  10. **预估时长**：务必为每个分镜估算 `estimatedDuration`（单位：秒）。该字段必须等于 `shotTimeline` 中所有 phase 持续时间之和。
-  11. 只输出 JSON，不要其他解释。
+  8. **短镜头策略 (Short Cuts)**：由于视频模型限制（Max 10s），**请勿设计长镜头**。对于连续发生的动作，请拆分为多个连续的短镜头（Panels），每个控制在 5-8秒。避免单个分镜承载过多剧情。
+  11. **软性时间参考 (Soft Budget)**：当前场景的参考时长约为 {effectiveDuration}s。
+      - **允许超出**：为了保证每个分镜的质量（10s时长 + 丰富细节），**完全允许超出此预算**。
+      - **优先级**：优先保证分镜的叙事完整性和视觉丰富度，**不要**为了凑时长而强制压缩。
+      - **Guideline**: 如果需要更多分镜来讲清楚故事，请自由发挥。
+      - **Total Duration**: Must be **<= 10.0 seconds** (Hard Max).
+      - **Phase Density**: Please maximize the number of phases to tell a rich story, but **do not exceed 9 phases**. (Aim for high density, e.g., 5-9 phases).
+      - **Pacing**: Use multiple fast cuts to pack information into the 10s limit.
+      - **Structure**: `shotTimeline` should have multiple small phases summing to the Total Duration.
+      - **Target**: Defaults to **10 seconds** per panel.
+  13. 只输出 JSON，不要其他解释。

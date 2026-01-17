@@ -173,6 +173,16 @@ Usage:
   timeline <episodeId>             Generate shot timelines for all panels in the episode
   export <episodeId>               Export all shot timelines to JSON
 
+资源管理命令:
+  characters generate <episodeId>  Generate reference images for characters missing them
+  characters confirm <episodeId>   Confirm unconfirmed reference images for characters
+  scenes generate <episodeId>     Generate reference images for scenes missing them
+  scenes confirm <episodeId>       Confirm unconfirmed reference images for scenes
+  locations generate <episodeId>   Generate reference images for locations missing them
+  locations confirm <episodeId>    Confirm unconfirmed reference images for locations
+  items generate <episodeId>       Generate reference images for items missing them
+  items confirm <episodeId>        Confirm unconfirmed reference images for items
+
 Index format (Python array syntax):
   Single:           0, 5
   Slice:            0:5, :3, 2:, :
@@ -204,8 +214,13 @@ Index format (Python array syntax):
   --no-save                        Don't save to episode, only display (story command only)
   --detail-level=<level>           Detail level for parsing: low, medium, high (parse command only, default: medium)
   --no-wait                        Do not wait for task completion (parse command only, default: waits)
-  --timeout=<seconds>              Timeout in seconds for waiting (parse command only, default: 600)
+  --timeout=<seconds>              Timeout in seconds for waiting (parse/resource generate commands, default: 600)
   --editing-buffer=<multiplier>    Generate extra material for editing (parse command only, range: 1.0-3.0, default: 1.0)
+
+资源管理命令选项:
+  --wait                           Wait for task completion (generate commands, default: false)
+  --timeout=<seconds>              Timeout in seconds for waiting (generate commands, default: 600)
+  --auto-confirm                   Automatically confirm generated reference images (generate commands, requires --wait)
 
 Examples:
   # 查看命令
@@ -234,6 +249,17 @@ Examples:
   storia parse ep123456 --timeout=900
   storia timeline ep123456
   storia export ep123456
+
+  # 资源管理命令
+  storia characters generate ep123456
+  storia characters generate ep123456 --wait --auto-confirm
+  storia characters confirm ep123456
+  storia scenes generate ep123456 --wait
+  storia scenes confirm ep123456
+  storia locations generate ep123456 --wait --auto-confirm
+  storia locations confirm ep123456
+  storia items generate ep123456 --wait
+  storia items confirm ep123456
         `);
 }
 
@@ -399,6 +425,234 @@ async function main() {
 		} else {
 			console.error(`ERROR: Unknown show subcommand "${showSubcommand}"\n`);
 			console.error(`Available subcommands: script, panels, panel, characters, scenes, locations, items, episode\n`);
+			printUsage();
+			process.exit(1);
+		}
+	}
+
+	// Handle 'characters' command with subcommands
+	if (subcommand === "characters") {
+		if (positional.length < 2) {
+			console.error(
+				`ERROR: Missing characters subcommand. Usage: storia characters <subcommand> <episodeId>`,
+			);
+			console.error(`Subcommands: generate, confirm\n`);
+			printUsage();
+			process.exit(1);
+		}
+
+		const charactersSubcommand = positional[1];
+		const episodeId = positional[2];
+
+		if (!episodeId) {
+			console.error(
+				`ERROR: Missing episodeId. Usage: storia characters ${charactersSubcommand} <episodeId>`,
+			);
+			console.error(`Example: storia characters ${charactersSubcommand} ep123456\n`);
+			printUsage();
+			process.exit(1);
+		}
+
+		// Import characters commands
+		const { runGenerateRefsCommand, runConfirmRefsCommand } = await import(
+			"@/lib/cli/commands/characters"
+		);
+
+		if (charactersSubcommand === "generate") {
+			const wait = hasOption(options, "wait");
+			const timeoutStr = getOptionValue(optionValues, "timeout");
+			const timeout = timeoutStr ? parseInt(timeoutStr, 10) : 600;
+			const autoConfirm = hasOption(options, "auto-confirm");
+
+			if (Number.isNaN(timeout) || timeout <= 0) {
+				console.error(`ERROR: Invalid timeout value: ${timeoutStr}`);
+				console.error("Timeout must be a positive number of seconds.");
+				process.exit(1);
+			}
+
+			await runGenerateRefsCommand(episodeId, {
+				wait,
+				timeout,
+				autoConfirm,
+			});
+			return;
+		} else if (charactersSubcommand === "confirm") {
+			await runConfirmRefsCommand(episodeId, {});
+			return;
+		} else {
+			console.error(`ERROR: Unknown characters subcommand "${charactersSubcommand}"\n`);
+			console.error(`Available subcommands: generate, confirm\n`);
+			printUsage();
+			process.exit(1);
+		}
+	}
+
+	// Handle 'scenes' command with subcommands
+	if (subcommand === "scenes") {
+		if (positional.length < 2) {
+			console.error(
+				`ERROR: Missing scenes subcommand. Usage: storia scenes <subcommand> <episodeId>`,
+			);
+			console.error(`Subcommands: generate, confirm\n`);
+			printUsage();
+			process.exit(1);
+		}
+
+		const scenesSubcommand = positional[1];
+		const episodeId = positional[2];
+
+		if (!episodeId) {
+			console.error(
+				`ERROR: Missing episodeId. Usage: storia scenes ${scenesSubcommand} <episodeId>`,
+			);
+			console.error(`Example: storia scenes ${scenesSubcommand} ep123456\n`);
+			printUsage();
+			process.exit(1);
+		}
+
+		// Import scenes commands
+		const { runGenerateRefsCommand, runConfirmRefsCommand } = await import(
+			"@/lib/cli/commands/scenes"
+		);
+
+		if (scenesSubcommand === "generate") {
+			const wait = hasOption(options, "wait");
+			const timeoutStr = getOptionValue(optionValues, "timeout");
+			const timeout = timeoutStr ? parseInt(timeoutStr, 10) : 600;
+			const autoConfirm = hasOption(options, "auto-confirm");
+
+			if (Number.isNaN(timeout) || timeout <= 0) {
+				console.error(`ERROR: Invalid timeout value: ${timeoutStr}`);
+				console.error("Timeout must be a positive number of seconds.");
+				process.exit(1);
+			}
+
+			await runGenerateRefsCommand(episodeId, {
+				wait,
+				timeout,
+				autoConfirm,
+			});
+			return;
+		} else if (scenesSubcommand === "confirm") {
+			await runConfirmRefsCommand(episodeId, {});
+			return;
+		} else {
+			console.error(`ERROR: Unknown scenes subcommand "${scenesSubcommand}"\n`);
+			console.error(`Available subcommands: generate, confirm\n`);
+			printUsage();
+			process.exit(1);
+		}
+	}
+
+	// Handle 'locations' command with subcommands
+	if (subcommand === "locations") {
+		if (positional.length < 2) {
+			console.error(
+				`ERROR: Missing locations subcommand. Usage: storia locations <subcommand> <episodeId>`,
+			);
+			console.error(`Subcommands: generate, confirm\n`);
+			printUsage();
+			process.exit(1);
+		}
+
+		const locationsSubcommand = positional[1];
+		const episodeId = positional[2];
+
+		if (!episodeId) {
+			console.error(
+				`ERROR: Missing episodeId. Usage: storia locations ${locationsSubcommand} <episodeId>`,
+			);
+			console.error(`Example: storia locations ${locationsSubcommand} ep123456\n`);
+			printUsage();
+			process.exit(1);
+		}
+
+		// Import locations commands
+		const { runGenerateRefsCommand, runConfirmRefsCommand } = await import(
+			"@/lib/cli/commands/locations"
+		);
+
+		if (locationsSubcommand === "generate") {
+			const wait = hasOption(options, "wait");
+			const timeoutStr = getOptionValue(optionValues, "timeout");
+			const timeout = timeoutStr ? parseInt(timeoutStr, 10) : 600;
+			const autoConfirm = hasOption(options, "auto-confirm");
+
+			if (Number.isNaN(timeout) || timeout <= 0) {
+				console.error(`ERROR: Invalid timeout value: ${timeoutStr}`);
+				console.error("Timeout must be a positive number of seconds.");
+				process.exit(1);
+			}
+
+			await runGenerateRefsCommand(episodeId, {
+				wait,
+				timeout,
+				autoConfirm,
+			});
+			return;
+		} else if (locationsSubcommand === "confirm") {
+			await runConfirmRefsCommand(episodeId, {});
+			return;
+		} else {
+			console.error(`ERROR: Unknown locations subcommand "${locationsSubcommand}"\n`);
+			console.error(`Available subcommands: generate, confirm\n`);
+			printUsage();
+			process.exit(1);
+		}
+	}
+
+	// Handle 'items' command with subcommands
+	if (subcommand === "items") {
+		if (positional.length < 2) {
+			console.error(
+				`ERROR: Missing items subcommand. Usage: storia items <subcommand> <episodeId>`,
+			);
+			console.error(`Subcommands: generate, confirm\n`);
+			printUsage();
+			process.exit(1);
+		}
+
+		const itemsSubcommand = positional[1];
+		const episodeId = positional[2];
+
+		if (!episodeId) {
+			console.error(
+				`ERROR: Missing episodeId. Usage: storia items ${itemsSubcommand} <episodeId>`,
+			);
+			console.error(`Example: storia items ${itemsSubcommand} ep123456\n`);
+			printUsage();
+			process.exit(1);
+		}
+
+		// Import items commands
+		const { runGenerateRefsCommand, runConfirmRefsCommand } = await import(
+			"@/lib/cli/commands/items"
+		);
+
+		if (itemsSubcommand === "generate") {
+			const wait = hasOption(options, "wait");
+			const timeoutStr = getOptionValue(optionValues, "timeout");
+			const timeout = timeoutStr ? parseInt(timeoutStr, 10) : 600;
+			const autoConfirm = hasOption(options, "auto-confirm");
+
+			if (Number.isNaN(timeout) || timeout <= 0) {
+				console.error(`ERROR: Invalid timeout value: ${timeoutStr}`);
+				console.error("Timeout must be a positive number of seconds.");
+				process.exit(1);
+			}
+
+			await runGenerateRefsCommand(episodeId, {
+				wait,
+				timeout,
+				autoConfirm,
+			});
+			return;
+		} else if (itemsSubcommand === "confirm") {
+			await runConfirmRefsCommand(episodeId, {});
+			return;
+		} else {
+			console.error(`ERROR: Unknown items subcommand "${itemsSubcommand}"\n`);
+			console.error(`Available subcommands: generate, confirm\n`);
 			printUsage();
 			process.exit(1);
 		}

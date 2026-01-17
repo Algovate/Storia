@@ -27,7 +27,7 @@ const DEFAULT_FORM_STATE: SeriesFormState = {
     toneGuideline: "",
     imageGenModel: "doubao",
     imageEditModel: "doubao-seededit-3-0-i2i",
-    videoModel: "seedance-1-0-pro",
+    videoModel: "volcengine-seedance-1-0-pro",
     imageResolution: "1K",
     highFidelityMode: false,
     lockImageGenModel: false,

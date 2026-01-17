@@ -1,14 +1,64 @@
 #!/usr/bin/env node
 const { spawnSync } = require('child_process');
 const path = require('path');
+const fs = require('fs');
 
-const cliPath = path.join(__dirname, '../src/bin/cli.ts');
+// Find project root by walking up from __dirname until we find package.json
+// This handles both local execution (__dirname = bin/) and installed execution (__dirname = node_modules/.bin/)
+function findProjectRoot(startDir) {
+    let currentDir = path.resolve(startDir);
+    const root = path.parse(currentDir).root;
+    
+    // If we're in node_modules/.bin, try to find the package directory first
+    // Check if current directory is .bin and parent is node_modules
+    const dirName = path.basename(currentDir);
+    const parentDir = path.dirname(currentDir);
+    const parentDirName = path.basename(parentDir);
+    if (dirName === '.bin' && parentDirName === 'node_modules') {
+        const nodeModulesDir = parentDir;
+        const packageDir = path.join(nodeModulesDir, 'storia');
+        const packageJsonPath = path.join(packageDir, 'package.json');
+        if (fs.existsSync(packageJsonPath)) {
+            try {
+                const packageJson = JSON.parse(fs.readFileSync(packageJsonPath, 'utf8'));
+                if (packageJson.bin?.storia) {
+                    return packageDir;
+                }
+            } catch {
+                // Continue with normal search
+            }
+        }
+    }
+    
+    // Normal search: walk up until we find package.json with bin.storia
+    while (currentDir !== root) {
+        const packageJsonPath = path.join(currentDir, 'package.json');
+        if (fs.existsSync(packageJsonPath)) {
+            // Verify it's the right package by checking the bin field
+            try {
+                const packageJson = JSON.parse(fs.readFileSync(packageJsonPath, 'utf8'));
+                if (packageJson.bin?.storia) {
+                    return currentDir;
+                }
+            } catch {
+                // Continue searching if package.json is invalid
+            }
+        }
+        currentDir = path.dirname(currentDir);
+    }
+    
+    // Fallback: if we can't find it, assume we're in the project root already
+    return path.resolve(startDir, '..');
+}
+
+const projectRoot = findProjectRoot(__dirname);
+const cliPath = path.join(projectRoot, 'src/bin/cli.ts');
 const args = process.argv.slice(2);
 
 try {
     const result = spawnSync('npx', ['tsx', cliPath, ...args], {
         stdio: 'inherit',
-        cwd: path.join(__dirname, '..'),
+        cwd: projectRoot,
         env: process.env
     });
     if (result.error) {

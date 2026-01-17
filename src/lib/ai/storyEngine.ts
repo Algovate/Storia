@@ -63,7 +63,7 @@ export async function parseStory(
   };
 
   const scenes = await splitScenes(storyText, splitOptions);
-  logger.info(`[parseStory] Split into ${scenes.length} scenes.`);
+  logger.info(`[parseStory] Split into ${scenes.length} scenes. Target Duration: ${options?.targetDuration}`); // Added Log
 
   // Step 4: Generate Panels for each scene with Concurrency Limit
   // Use runConcurrentMapped to limit concurrency (e.g. 3) to avoid rate limits while speeding up

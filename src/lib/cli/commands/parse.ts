@@ -19,8 +19,7 @@ async function waitForTaskCompletion(
 	const timeoutMs = timeoutSeconds * 1000;
 	let lastProgress: number | null = null;
 
-	console.log(`\nWaiting for task completion (timeout: ${timeoutSeconds}s)...`);
-	console.log(`Task ID: ${taskId}\n`);
+	console.log(`Waiting... (Task: ${taskId})`);
 
 	while (Date.now() - startTime < timeoutMs) {
 		const task = await prisma.asyncTask.findUnique({
@@ -29,6 +28,7 @@ async function waitForTaskCompletion(
 				status: true,
 				progress: true,
 				error: true,
+				metadata: true
 			},
 		});
 
@@ -38,30 +38,53 @@ async function waitForTaskCompletion(
 
 		// Show progress if it changed
 		if (task.progress !== null && task.progress !== lastProgress) {
-			console.log(`Progress: ${task.progress}%`);
+			let stepDescription = '';
+			// Try to parse metadata for step info
+			try {
+				if (task.metadata) {
+					const meta = JSON.parse(task.metadata);
+					if (meta.message) stepDescription = meta.message;
+					else if (meta.step) stepDescription = meta.step;
+				}
+			} catch (e) { }
+
+			// Fallback heuristics
+			if (!stepDescription) {
+				if (task.progress < 10) stepDescription = 'Initializing...';
+				else if (task.progress < 30) stepDescription = 'Analyzing Script...';
+				else if (task.progress < 60) stepDescription = 'Generating Scenes...';
+				else if (task.progress < 90) stepDescription = 'Creating Panels...';
+				else stepDescription = 'Finalizing...';
+			}
+
+			// Move cursor up line and clear (simple animation effect if supported, else just new lines)
+			// For safety in this environment, just print new line but formatted nicely
+			process.stdout.write(`\r\x1b[KProgress: \x1b[33m${task.progress}%\x1b[0m | ${stepDescription}`);
 			lastProgress = task.progress;
 		}
 
 		// Check final status
 		if (task.status === "SUCCEEDED") {
-			console.log("\n✓ Story parsing completed successfully");
+			console.log("\n\x1b[32m✓ Parsing completed successfully\x1b[0m");
 			return;
 		}
 
 		if (task.status === "FAILED") {
+			console.log(); // New line
 			throw new Error(`Parsing failed: ${task.error || "Unknown error"}`);
 		}
 
 		if (task.status === "CANCELLED") {
+			console.log();
 			throw new Error("Parsing was cancelled");
 		}
 
 		// Wait before next poll
-		await new Promise((resolve) => setTimeout(resolve, 5000));
+		await new Promise((resolve) => setTimeout(resolve, 2000));
 	}
 
 	throw new Error(
-		`Parsing timeout after ${timeoutSeconds} seconds. Task may still be running in the background.`,
+		`Parsing timeout after ${timeoutSeconds} seconds. Task may still be running.`,
 	);
 }
 
@@ -72,15 +95,7 @@ export async function runParseCommand(
 	episodeId: string,
 	options: ParseCommandOptions = {},
 ) {
-	const { detailLevel = "medium", wait = false, timeout = 600, editingBuffer = 1.0 } = options;
-
-	console.log("=== PARSE STORY ===");
-	console.log(`Episode: ${episodeId}`);
-	console.log(`Detail Level: ${detailLevel}`);
-	if (editingBuffer !== 1.0) {
-		console.log(`Editing Buffer: ${editingBuffer}x (generating ${Math.round(editingBuffer * 100)}% extra material)`);
-	}
-	console.log();
+	const { detailLevel = "medium", wait = false, timeout = 600 } = options;
 
 	try {
 		// Fetch episode with story
@@ -107,6 +122,7 @@ export async function runParseCommand(
 		}
 
 		const rawText = episode.story.rawText.trim();
+		const editingBuffer = options.editingBuffer ?? (episode as any).editingBuffer ?? 1.0;
 
 		if (rawText.length < 10) {
 			console.error(
@@ -130,8 +146,18 @@ export async function runParseCommand(
 				? { min: 9, max: 12 }
 				: undefined;
 
+		// Display Task Configuration
+		console.log(`\x1b[36mParsing Story for Episode [${episodeId}]\x1b[0m`);
+		const configParts = [
+			`Detail: \x1b[33m${detailLevel}\x1b[0m`,
+			`Target: \x1b[33m${targetDuration}s\x1b[0m`,
+			`Input: ${rawText.length} chars`,
+			`Narration: ${narrationPreference}`,
+			`Buffer: ${editingBuffer}x`
+		];
+		console.log(configParts.join(' | ') + '\n');
+
 		// Create Async Task
-		console.log("Creating parsing task...");
 		const task = await prisma.asyncTask.create({
 			data: {
 				episodeId,
@@ -148,13 +174,11 @@ export async function runParseCommand(
 			},
 		});
 
-		console.log(`✓ Parsing task created: ${task.id}`);
-
 		if (wait) {
 			// Wait for task completion
 			await waitForTaskCompletion(task.id, timeout);
 		} else {
-			console.log("\nTask is running in the background.");
+			console.log(`Task [${task.id}] is running in the background.`);
 			console.log("Use --wait flag to wait for completion.");
 		}
 	} catch (error) {

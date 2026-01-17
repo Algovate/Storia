@@ -16,6 +16,29 @@ import {
     outputResult,
     handleNoData
 } from '../utils/output';
+import { getVideoModelCapabilities } from '@/lib/modelCapabilities/loader';
+
+/**
+ * Get user-friendly display name for a video model
+ * Maps internal IDs to user-friendly names with provider prefix
+ */
+function getDisplayModelName(modelName: string): string {
+    // If already has provider prefix, return as is
+    if (modelName.startsWith('volcengine-') || modelName.startsWith('local-') || 
+        modelName.startsWith('gptproto-') || modelName.startsWith('yunwu-')) {
+        return modelName;
+    }
+    
+    // Map common internal IDs to user-friendly names
+    const displayNameMap: Record<string, string> = {
+        'seedance-1-5-pro': 'volcengine-seedance-1-5-pro',
+        'seedance-1-0-pro': 'volcengine-seedance-1-0-pro',
+        'seedance-pro-fast': 'volcengine-seedance-pro-fast',
+        'sora-2': 'sora-2',
+    };
+    
+    return displayNameMap[modelName] || modelName;
+}
 
 export interface PanelInfoCommandOptions {
     panelIndices?: number[];
@@ -261,8 +284,25 @@ export async function runPanelInfoCommand(episodeId: string, options: PanelInfoC
                 }
             });
 
+            const totalDuration = allPanels.reduce((acc, p) => acc + (p.targetVideoDuration || 0), 0);
             const buffer = (episode as any).editingBuffer || 1.0;
-            const extra = `Target: ${episode.targetDuration}s | Buffer: ${buffer}x | Total Phases: ${totalPhases}`;
+
+            let modelStr = '';
+            try {
+                if (episode.videoModel) {
+                    const caps = getVideoModelCapabilities(episode.videoModel);
+                    const durRange = caps.supportedDurations
+                        ? `[${caps.supportedDurations.join('/')}s]`
+                        : `${caps.minDuration}-${caps.maxDuration}s`;
+                    const displayName = getDisplayModelName(episode.videoModel);
+                    modelStr = ` | Model: ${displayName} (${durRange})`;
+                }
+            } catch (e) { }
+
+            const timeStr = `Time: \x1b[33m${totalDuration}s\x1b[0m / ${episode.targetDuration}s`;
+            const bufferStr = ` | Buffer: ${buffer}x`;
+
+            const extra = `Phases: ${totalPhases} | ${timeStr}${bufferStr}${modelStr}`;
             printEpisodeInfo(episode.name, allPanels.length, 'panels', extra);
         }
 

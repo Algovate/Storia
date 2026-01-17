@@ -1,6 +1,6 @@
 import prisma from '@/lib/infra/db';
 import {
-    ShowCommandOptions,
+    type ShowCommandOptions,
     printHeader,
     printEpisodeInfo,
     printSection,
@@ -9,6 +9,12 @@ import {
     handleNoData,
     outputResult
 } from '../utils/output';
+import type {
+    GenerateRefsCommandOptions,
+    ConfirmRefsCommandOptions,
+} from '../utils/tasks';
+import { generateRefs, confirmRefs } from '../utils/refs';
+import type { TaskInfo } from '../utils/refs';
 
 export type ScenesCommandOptions = ShowCommandOptions;
 
@@ -68,7 +74,8 @@ export async function runScenesCommand(episodeId: string, options: ScenesCommand
 
         const scenes = episode.story.scenes;
         if (!json) {
-            const extra = (episode as any).editingBuffer ? `Target: ${episode.targetDuration}s | Buffer: ${(episode as any).editingBuffer}x` : `Target: ${episode.targetDuration}s`;
+            const editingBuffer = (episode as { editingBuffer?: number }).editingBuffer;
+            const extra = editingBuffer ? `Target: ${episode.targetDuration}s | Buffer: ${editingBuffer}x` : `Target: ${episode.targetDuration}s`;
             printEpisodeInfo(episode.name, scenes.length, 'scenes', extra);
         }
 
@@ -133,4 +140,134 @@ export async function runScenesCommand(episodeId: string, options: ScenesCommand
     } finally {
         await prisma.$disconnect();
     }
+}
+
+/**
+ * Generate reference images for scenes that are missing them
+ */
+export async function runGenerateRefsCommand(
+    episodeId: string,
+    options: GenerateRefsCommandOptions = {}
+) {
+    interface SceneTaskInfo extends TaskInfo {
+        sceneId: string;
+    }
+
+    await generateRefs(
+        episodeId,
+        options,
+        {
+            resourceType: 'scene',
+            resourceTypePlural: 'scenes',
+            fetchEpisode: async (id) => {
+                const episode = await prisma.episode.findUnique({
+                    where: { id },
+                    include: {
+                        story: {
+                            select: {
+                                scenes: {
+                                    include: { referenceImage: true },
+                                    orderBy: { order: 'asc' }
+                                }
+                            }
+                        }
+                    },
+                });
+                if (!episode?.story?.scenes) return null;
+                return {
+                    id: episode.id,
+                    imageGenModel: episode.imageGenModel,
+                    aspectRatio: episode.aspectRatio,
+                    resources: episode.story.scenes,
+                };
+            },
+            filterNeedingRefs: (scenes) => {
+                return scenes.filter(scene => {
+                    const hasConfirmedRef = scene.referenceImage?.isConfirmed;
+                    return !hasConfirmedRef;
+                });
+            },
+            getResourceName: (scene) => scene.name || `Scene ${scene.order + 1}`,
+            getResourceDisplay: (scene) => {
+                const hasUnconfirmed = scene.referenceImage ? ' (has unconfirmed)' : '';
+                return `#${scene.order + 1} \x1b[1m${scene.name || 'Untitled'}\x1b[0m${hasUnconfirmed}`;
+            },
+            createTaskMetadata: (scene, episode) => ({
+                sceneId: scene.id,
+                description: scene.description,
+                setting: scene.setting,
+                mood: scene.mood,
+                imageGenModel: episode.imageGenModel,
+                aspectRatio: episode.aspectRatio,
+            }),
+            getTaskInfo: (scene, taskId): SceneTaskInfo => ({
+                id: scene.id,
+                name: scene.name || `Scene ${scene.order + 1}`,
+                taskId,
+                sceneId: scene.id,
+            }),
+            confirmResource: async (taskInfo) => {
+                const scene = await prisma.scene.findUnique({
+                    where: { id: taskInfo.sceneId },
+                    include: { referenceImage: true }
+                });
+                if (scene?.referenceImage) {
+                    await prisma.sceneReferenceImage.update({
+                        where: { id: scene.referenceImage.id },
+                        data: { isConfirmed: true },
+                    });
+                }
+            },
+            noResourcesMessage: "Run 'storia parse' to extract scenes from the story.",
+        }
+    );
+}
+
+/**
+ * Confirm unconfirmed reference images for scenes
+ */
+export async function runConfirmRefsCommand(
+    episodeId: string,
+    _options: ConfirmRefsCommandOptions = {}
+) {
+    await confirmRefs(
+        episodeId,
+        {
+            resourceType: 'scene',
+            resourceTypePlural: 'scenes',
+            fetchEpisode: async (id) => {
+                const episode = await prisma.episode.findUnique({
+                    where: { id },
+                    include: {
+                        story: {
+                            select: {
+                                scenes: {
+                                    include: { referenceImage: true },
+                                    orderBy: { order: 'asc' }
+                                }
+                            }
+                        }
+                    },
+                });
+                if (!episode?.story?.scenes) return null;
+                return { resources: episode.story.scenes };
+            },
+            filterNeedingConfirm: (scenes) => {
+                return scenes.filter(scene => scene.referenceImage && !scene.referenceImage.isConfirmed);
+            },
+            getResourceName: (scene) => scene.name || `Scene ${scene.order + 1}`,
+            getResourceDisplay: (scene) => {
+                return `#${scene.order + 1} \x1b[1m${scene.name || `Scene ${scene.order + 1}`}\x1b[0m`;
+            },
+            confirmResource: async (scene) => {
+                if (!scene.referenceImage) {
+                    throw new Error("No reference image found");
+                }
+                await prisma.sceneReferenceImage.update({
+                    where: { id: scene.referenceImage.id },
+                    data: { isConfirmed: true },
+                });
+            },
+        }
+    );
 }

@@ -1,6 +1,6 @@
 import prisma from '@/lib/infra/db';
 import {
-    ShowCommandOptions,
+    type ShowCommandOptions,
     printHeader,
     printEpisodeInfo,
     printSection,
@@ -9,6 +9,12 @@ import {
     handleNoData,
     outputResult
 } from '../utils/output';
+import type {
+    GenerateRefsCommandOptions,
+    ConfirmRefsCommandOptions,
+} from '../utils/tasks';
+import { generateRefs, confirmRefs } from '../utils/refs';
+import type { TaskInfo } from '../utils/refs';
 
 export type LocationsCommandOptions = ShowCommandOptions;
 
@@ -58,7 +64,8 @@ export async function runLocationsCommand(episodeId: string, options: LocationsC
         }
 
         if (!json) {
-            const extra = (episode as any).editingBuffer ? `Target: ${episode.targetDuration}s | Buffer: ${(episode as any).editingBuffer}x` : `Target: ${episode.targetDuration}s`;
+            const editingBuffer = (episode as { editingBuffer?: number }).editingBuffer;
+            const extra = editingBuffer ? `Target: ${episode.targetDuration}s | Buffer: ${editingBuffer}x` : `Target: ${episode.targetDuration}s`;
             printEpisodeInfo(episode.name, episode.locations.length, 'locations', extra);
         }
 
@@ -131,4 +138,114 @@ export async function runLocationsCommand(episodeId: string, options: LocationsC
     } finally {
         await prisma.$disconnect();
     }
+}
+
+/**
+ * Generate reference images for locations that are missing them
+ */
+export async function runGenerateRefsCommand(
+    episodeId: string,
+    options: GenerateRefsCommandOptions = {}
+) {
+    interface LocationTaskInfo extends TaskInfo {
+        locationId: string;
+    }
+
+    await generateRefs(
+        episodeId,
+        options,
+        {
+            resourceType: 'location',
+            resourceTypePlural: 'locations',
+            fetchEpisode: async (id) => {
+                const episode = await prisma.episode.findUnique({
+                    where: { id },
+                    include: {
+                        locations: {
+                            orderBy: { name: 'asc' }
+                        }
+                    },
+                });
+                if (!episode) return null;
+                return {
+                    id: episode.id,
+                    imageGenModel: episode.imageGenModel,
+                    aspectRatio: episode.aspectRatio,
+                    resources: episode.locations,
+                };
+            },
+            filterNeedingRefs: (locations) => {
+                return locations.filter(loc => !loc.imageUrl || !loc.isConfirmed);
+            },
+            getResourceName: (loc) => loc.name,
+            getResourceDisplay: (loc) => {
+                const hasUnconfirmed = loc.imageUrl ? ' (has unconfirmed)' : '';
+                return `\x1b[1m${loc.name}\x1b[0m${hasUnconfirmed}`;
+            },
+            createTaskMetadata: (loc, episode) => ({
+                subType: "LOCATION_REF",
+                locationId: loc.id,
+                locationName: loc.name,
+                description: loc.description || "",
+                setting: loc.setting || "",
+                mood: loc.mood || "",
+                imageGenModel: episode.imageGenModel,
+                aspectRatio: episode.aspectRatio,
+            }),
+            getTaskInfo: (loc, taskId): LocationTaskInfo => ({
+                id: loc.id,
+                name: loc.name,
+                taskId,
+                locationId: loc.id,
+            }),
+            confirmResource: async (taskInfo) => {
+                await prisma.episodeLocation.update({
+                    where: { id: taskInfo.locationId },
+                    data: { isConfirmed: true },
+                });
+            },
+            noResourcesMessage: "Run 'storia parse' to extract locations from the story.",
+        }
+    );
+}
+
+/**
+ * Confirm unconfirmed reference images for locations
+ */
+export async function runConfirmRefsCommand(
+    episodeId: string,
+    _options: ConfirmRefsCommandOptions = {}
+) {
+    await confirmRefs(
+        episodeId,
+        {
+            resourceType: 'location',
+            resourceTypePlural: 'locations',
+            fetchEpisode: async (id) => {
+                const episode = await prisma.episode.findUnique({
+                    where: { id },
+                    include: {
+                        locations: {
+                            orderBy: { name: 'asc' }
+                        }
+                    },
+                });
+                if (!episode) return null;
+                return { resources: episode.locations };
+            },
+            filterNeedingConfirm: (locations) => {
+                return locations.filter(loc => loc.imageUrl && !loc.isConfirmed);
+            },
+            getResourceName: (loc) => loc.name,
+            getResourceDisplay: (loc) => {
+                return `\x1b[1m${loc.name}\x1b[0m`;
+            },
+            confirmResource: async (loc) => {
+                await prisma.episodeLocation.update({
+                    where: { id: loc.id },
+                    data: { isConfirmed: true },
+                });
+            },
+        }
+    );
 }

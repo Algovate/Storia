@@ -762,6 +762,7 @@ aliases:
   # Video model aliases
   volcengine-seedance: seedance-1-5-pro
   volcengine-seedance-1-5-pro: seedance-1-5-pro
+  volcengine-seedance-1-0-pro: seedance-1-0-pro
   volcengine-seedance-pro-fast: seedance-pro-fast
   sora2: sora-2
   gptproto-sora2: gptproto-sora-2

@@ -31,7 +31,7 @@ export interface SettingsFormState {
 
 const defaultFormState: SettingsFormState = {
     aspectRatio: "16:9",
-    videoModel: "seedance-1-0-pro",
+    videoModel: "volcengine-seedance-1-0-pro",
     ttsModel: "volcengine",
     representationType: "comic",
     stylePreset: null,

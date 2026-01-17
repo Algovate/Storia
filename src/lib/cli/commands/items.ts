@@ -1,6 +1,6 @@
 import prisma from '@/lib/infra/db';
 import {
-    ShowCommandOptions,
+    type ShowCommandOptions,
     printHeader,
     printEpisodeInfo,
     printSection,
@@ -9,6 +9,12 @@ import {
     handleNoData,
     outputResult
 } from '../utils/output';
+import type {
+    GenerateRefsCommandOptions,
+    ConfirmRefsCommandOptions,
+} from '../utils/tasks';
+import { generateRefs, confirmRefs } from '../utils/refs';
+import type { TaskInfo } from '../utils/refs';
 
 export type ItemsCommandOptions = ShowCommandOptions;
 
@@ -64,7 +70,8 @@ export async function runItemsCommand(episodeId: string, options: ItemsCommandOp
         }
 
         if (!json) {
-            const extra = (episode as any).editingBuffer ? `Target: ${episode.targetDuration}s | Buffer: ${(episode as any).editingBuffer}x` : `Target: ${episode.targetDuration}s`;
+            const editingBuffer = (episode as { editingBuffer?: number }).editingBuffer;
+            const extra = editingBuffer ? `Target: ${episode.targetDuration}s | Buffer: ${editingBuffer}x` : `Target: ${episode.targetDuration}s`;
             printEpisodeInfo(episode.name, episode.items.length, 'items', extra);
         }
 
@@ -135,4 +142,114 @@ export async function runItemsCommand(episodeId: string, options: ItemsCommandOp
     } finally {
         await prisma.$disconnect();
     }
+}
+
+/**
+ * Generate reference images for items that are missing them
+ */
+export async function runGenerateRefsCommand(
+    episodeId: string,
+    options: GenerateRefsCommandOptions = {}
+) {
+    interface ItemTaskInfo extends TaskInfo {
+        itemId: string;
+    }
+
+    await generateRefs(
+        episodeId,
+        options,
+        {
+            resourceType: 'item',
+            resourceTypePlural: 'items',
+            fetchEpisode: async (id) => {
+                const episode = await prisma.episode.findUnique({
+                    where: { id },
+                    include: {
+                        items: {
+                            orderBy: { name: 'asc' }
+                        }
+                    },
+                });
+                if (!episode) return null;
+                return {
+                    id: episode.id,
+                    imageGenModel: episode.imageGenModel,
+                    aspectRatio: episode.aspectRatio,
+                    resources: episode.items,
+                };
+            },
+            filterNeedingRefs: (items) => {
+                return items.filter(item => !item.imageUrl || !item.isConfirmed);
+            },
+            getResourceName: (item) => item.name,
+            getResourceDisplay: (item) => {
+                const hasUnconfirmed = item.imageUrl ? ' (has unconfirmed)' : '';
+                const category = item.category ? ` [${item.category}]` : '';
+                return `\x1b[1m${item.name}\x1b[0m${category}${hasUnconfirmed}`;
+            },
+            createTaskMetadata: (item, episode) => ({
+                subType: "ITEM_REF",
+                itemId: item.id,
+                itemName: item.name,
+                description: item.description || "",
+                category: item.category || "other",
+                imageGenModel: episode.imageGenModel,
+            }),
+            getTaskInfo: (item, taskId): ItemTaskInfo => ({
+                id: item.id,
+                name: item.name,
+                taskId,
+                itemId: item.id,
+            }),
+            confirmResource: async (taskInfo) => {
+                await prisma.episodeItem.update({
+                    where: { id: taskInfo.itemId },
+                    data: { isConfirmed: true },
+                });
+            },
+            noResourcesMessage: "Items are extracted during story parsing if mentioned in the story.",
+        }
+    );
+}
+
+/**
+ * Confirm unconfirmed reference images for items
+ */
+export async function runConfirmRefsCommand(
+    episodeId: string,
+    _options: ConfirmRefsCommandOptions = {}
+) {
+    await confirmRefs(
+        episodeId,
+        {
+            resourceType: 'item',
+            resourceTypePlural: 'items',
+            fetchEpisode: async (id) => {
+                const episode = await prisma.episode.findUnique({
+                    where: { id },
+                    include: {
+                        items: {
+                            orderBy: { name: 'asc' }
+                        }
+                    },
+                });
+                if (!episode) return null;
+                return { resources: episode.items };
+            },
+            filterNeedingConfirm: (items) => {
+                return items.filter(item => item.imageUrl && !item.isConfirmed);
+            },
+            getResourceName: (item) => item.name,
+            getResourceDisplay: (item) => {
+                const category = item.category ? ` [${item.category}]` : '';
+                return `\x1b[1m${item.name}\x1b[0m${category}`;
+            },
+            confirmResource: async (item) => {
+                await prisma.episodeItem.update({
+                    where: { id: item.id },
+                    data: { isConfirmed: true },
+                });
+            },
+        }
+    );
 }
