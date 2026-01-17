@@ -7,6 +7,13 @@ import { generateTimelineAction } from '@/lib/cli/actions/generateTimeline';
 import { generateGridAction } from '@/lib/cli/actions/generateGrid';
 import { generateVideoAction } from '@/lib/cli/actions/generateVideo';
 
+export interface PanelInfoCommandOptions {
+    panelIndices?: number[];
+    json?: boolean;
+    output?: string;
+    detailed?: boolean;
+}
+
 export interface PanelCommandOptions {
     panelIndex: number;
     steps: {
@@ -170,6 +177,332 @@ export async function runPanelCommand(episodeId: string, options: PanelCommandOp
     } catch (error) {
         console.error("ERROR:", error);
         throw error; // Re-throw to allow caller to handle
+    } finally {
+        await prisma.$disconnect();
+    }
+}
+
+export async function runPanelInfoCommand(episodeId: string, options: PanelInfoCommandOptions = {}) {
+    const { panelIndices, json = false, output, detailed = false } = options;
+
+    console.log("=== SHOW PANEL INFO ===");
+    console.log(`Episode: ${episodeId}\n`);
+
+    try {
+        const episode = await prisma.episode.findUnique({
+            where: { id: episodeId },
+            select: {
+                id: true,
+                name: true,
+            }
+        });
+
+        if (!episode) {
+            console.error(`ERROR: Episode not found (ID: ${episodeId})`);
+            process.exit(1);
+        }
+
+        // Determine which panels to show
+        const allPanels = await prisma.panel.findMany({
+            where: { episodeId },
+            include: {
+                scene: {
+                    include: {
+                        episodeLocation: true,
+                    }
+                },
+                items: true,
+            },
+            orderBy: { order: 'asc' },
+        });
+
+        if (allPanels.length === 0) {
+            console.error(`ERROR: No panels found for episode ${episodeId}`);
+            process.exit(1);
+        }
+
+        // Filter panels if indices specified
+        let panelsToShow = allPanels;
+        if (panelIndices && panelIndices.length > 0) {
+            panelsToShow = allPanels.filter(panel => panelIndices.includes(panel.order));
+            if (panelsToShow.length === 0) {
+                console.error(`ERROR: No panels found with specified indices: ${panelIndices.join(', ')}`);
+                process.exit(1);
+            }
+        }
+
+        // Prepare output data
+        const outputData = {
+            episodeId,
+            episodeName: episode.name,
+            totalPanels: allPanels.length,
+            panels: panelsToShow.map(panel => {
+                let keyframes: unknown = null;
+                let soundDesignSpec: unknown = null;
+                
+                if (panel.keyframes) {
+                    try {
+                        keyframes = JSON.parse(panel.keyframes);
+                    } catch { /* ignore */ }
+                }
+                
+                if (panel.soundDesignSpec) {
+                    try {
+                        soundDesignSpec = JSON.parse(panel.soundDesignSpec);
+                    } catch { /* ignore */ }
+                }
+
+                return {
+                    id: panel.id,
+                    order: panel.order,
+                    status: panel.status,
+                    action: panel.action,
+                    dialogue: panel.dialogue,
+                    emotion: panel.emotion,
+                    rhythmTag: panel.rhythmTag,
+                    cameraType: panel.cameraType,
+                    cameraAngle: panel.cameraAngle,
+                    cameraMotion: panel.cameraMotion,
+                    transitionType: panel.transitionType,
+                    imageUrl: panel.imageUrl,
+                    imagePrompt: panel.imagePrompt,
+                    videoUrl: panel.videoUrl,
+                    videoDuration: panel.videoDuration,
+                    targetVideoDuration: panel.targetVideoDuration,
+                    shotTimeline: panel.shotTimeline,
+                    shotReason: panel.shotReason,
+                    audioUrl: panel.audioUrl,
+                    narration: panel.narration,
+                    timeOfDay: panel.timeOfDay,
+                    focalLength: panel.focalLength,
+                    depthOfField: panel.depthOfField,
+                    keyframes,
+                    soundDesignSpec,
+                    scene: panel.scene ? {
+                        id: panel.scene.id,
+                        name: panel.scene.name,
+                        description: panel.scene.description,
+                        location: panel.scene.episodeLocation ? {
+                            name: panel.scene.episodeLocation.name,
+                            setting: panel.scene.episodeLocation.setting,
+                        } : null,
+                    } : null,
+                    items: panel.items.map(item => ({
+                        id: item.id,
+                        name: item.name,
+                        description: item.description,
+                    })),
+                    charactersOnScreen: panel.charactersOnScreen,
+                    evidenceRefs: panel.evidenceRefs,
+                    evidenceNote: panel.evidenceNote,
+                };
+            }),
+        };
+
+        // Output in JSON format
+        if (json) {
+            const jsonOutput = JSON.stringify(outputData, null, 2);
+            if (output) {
+                const outputDir = path.dirname(output);
+                if (!fs.existsSync(outputDir)) {
+                    fs.mkdirSync(outputDir, { recursive: true });
+                }
+                fs.writeFileSync(output, jsonOutput, 'utf-8');
+                console.log(`Panel data saved to: ${output}`);
+            } else {
+                console.log(jsonOutput);
+            }
+        } else {
+            // Human-readable format
+            console.log(`Episode: ${episode.name}`);
+            console.log(`Episode ID: ${episodeId}`);
+            console.log(`Total panels: ${allPanels.length}`);
+            console.log(`Showing: ${panelsToShow.length} panel(s)`);
+            console.log();
+
+            // Show summary list if multiple panels or no indices specified
+            if (!panelIndices || panelIndices.length > 1 || panelsToShow.length > 1) {
+                console.log(`=== PANEL SUMMARY ===`);
+                panelsToShow.forEach(panel => {
+                    const hasImage = !!panel.imageUrl;
+                    const hasVideo = !!panel.videoUrl;
+                    const hasAudio = !!panel.audioUrl;
+                    const hasTimeline = !!panel.shotTimeline;
+                    const mediaStatus = [
+                        hasImage ? 'IMG' : '',
+                        hasVideo ? 'VID' : '',
+                        hasAudio ? 'AUD' : '',
+                        hasTimeline ? 'TL' : '',
+                    ].filter(Boolean).join(',') || 'none';
+                    
+                    const actionPreview = panel.action.length > 50 
+                        ? `${panel.action.substring(0, 50)}...` 
+                        : panel.action;
+                    
+                    console.log(`  ${panel.order}: [${panel.status}] ${actionPreview} (${mediaStatus})`);
+                });
+                console.log();
+                
+                if (!detailed && panelsToShow.length > 1) {
+                    console.log("Use specific index (e.g., 0) or --detailed flag to show full details.");
+                } else {
+                    console.log();
+                }
+            }
+
+            // Show detailed info for each panel
+            if (detailed || panelIndices || panelsToShow.length === 1) {
+                panelsToShow.forEach((panel, idx) => {
+                    if (idx > 0) {
+                        console.log('\n' + '='.repeat(60) + '\n');
+                    }
+
+                    console.log(`=== PANEL #${panel.order} ===`);
+                    console.log(`ID: ${panel.id}`);
+                    console.log(`Status: ${panel.status}`);
+                    console.log();
+
+                    // Basic info
+                    console.log(`--- Basic Info ---`);
+                    console.log(`Action: ${panel.action}`);
+                    if (panel.dialogue) {
+                        console.log(`Dialogue: ${panel.dialogue}`);
+                    }
+                    if (panel.emotion) {
+                        console.log(`Emotion: ${panel.emotion}`);
+                    }
+                    if (panel.rhythmTag) {
+                        console.log(`Rhythm: ${panel.rhythmTag}`);
+                    }
+                    if (panel.shotReason) {
+                        console.log(`Shot Reason: ${panel.shotReason}`);
+                    }
+                    console.log();
+
+                    // Visual/Camera
+                    if (panel.cameraType || panel.cameraAngle || panel.imageUrl) {
+                        console.log(`--- Visual ---`);
+                        if (panel.cameraType) {
+                            console.log(`Camera Type: ${panel.cameraType}`);
+                        }
+                        if (panel.cameraAngle) {
+                            console.log(`Camera Angle: ${panel.cameraAngle}`);
+                        }
+                        if (panel.cameraMotion) {
+                            console.log(`Camera Motion: ${panel.cameraMotion}`);
+                        }
+                        if (panel.timeOfDay) {
+                            console.log(`Time of Day: ${panel.timeOfDay}`);
+                        }
+                        if (panel.focalLength) {
+                            console.log(`Focal Length: ${panel.focalLength}`);
+                        }
+                        if (panel.depthOfField) {
+                            console.log(`Depth of Field: ${panel.depthOfField}`);
+                        }
+                        if (panel.imageUrl) {
+                            console.log(`Image URL: ${panel.imageUrl}`);
+                        }
+                        if (panel.imagePrompt) {
+                            const promptPreview = panel.imagePrompt.length > 100 
+                                ? `${panel.imagePrompt.substring(0, 100)}...` 
+                                : panel.imagePrompt;
+                            console.log(`Image Prompt: ${promptPreview}`);
+                        }
+                        console.log();
+                    }
+
+                    // Video
+                    if (panel.videoUrl || panel.videoDuration || panel.shotTimeline) {
+                        console.log(`--- Video ---`);
+                        if (panel.videoUrl) {
+                            console.log(`Video URL: ${panel.videoUrl}`);
+                        }
+                        if (panel.videoDuration !== null) {
+                            console.log(`Duration: ${panel.videoDuration}s`);
+                        }
+                        if (panel.targetVideoDuration !== null) {
+                            console.log(`Target Duration: ${panel.targetVideoDuration}s`);
+                        }
+                        if (panel.transitionType) {
+                            console.log(`Transition: ${panel.transitionType}`);
+                        }
+                        if (panel.shotTimeline) {
+                            const timelinePreview = panel.shotTimeline.length > 200 
+                                ? `${panel.shotTimeline.substring(0, 200)}...` 
+                                : panel.shotTimeline;
+                            console.log(`Shot Timeline: ${timelinePreview}`);
+                        }
+                        console.log();
+                    }
+
+                    // Audio
+                    if (panel.audioUrl || panel.narration) {
+                        console.log(`--- Audio ---`);
+                        if (panel.audioUrl) {
+                            console.log(`Audio URL: ${panel.audioUrl}`);
+                        }
+                        if (panel.narration) {
+                            console.log(`Narration: ${panel.narration}`);
+                        }
+                        console.log();
+                    }
+
+                    // Scene
+                    if (panel.scene) {
+                        console.log(`--- Scene ---`);
+                        console.log(`Scene: ${panel.scene.name}`);
+                        if (panel.scene.description) {
+                            console.log(`Description: ${panel.scene.description}`);
+                        }
+                        if (panel.scene.location) {
+                            console.log(`Location: ${panel.scene.location.name}`);
+                            if (panel.scene.location.setting) {
+                                console.log(`Setting: ${panel.scene.location.setting}`);
+                            }
+                        }
+                        console.log();
+                    }
+
+                    // Items
+                    if (panel.items && panel.items.length > 0) {
+                        console.log(`--- Items (${panel.items.length}) ---`);
+                        panel.items.forEach(item => {
+                            console.log(`  - ${item.name}${item.description ? `: ${item.description}` : ''}`);
+                        });
+                        console.log();
+                    }
+
+                    // Characters
+                    if (panel.charactersOnScreen) {
+                        try {
+                            const chars = JSON.parse(panel.charactersOnScreen);
+                            if (Array.isArray(chars) && chars.length > 0) {
+                                console.log(`--- Characters on Screen ---`);
+                                chars.forEach((char: string) => {
+                                    console.log(`  - ${char}`);
+                                });
+                                console.log();
+                            }
+                        } catch { /* ignore */ }
+                    }
+                });
+            }
+
+            // Save to file if output is specified
+            if (output) {
+                const outputDir = path.dirname(output);
+                if (!fs.existsSync(outputDir)) {
+                    fs.mkdirSync(outputDir, { recursive: true });
+                }
+                fs.writeFileSync(output, JSON.stringify(outputData, null, 2), 'utf-8');
+                console.log(`\nPanel data saved to: ${output}`);
+            }
+        }
+
+    } catch (error) {
+        console.error("ERROR:", error);
+        process.exit(1);
     } finally {
         await prisma.$disconnect();
     }

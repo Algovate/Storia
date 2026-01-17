@@ -1,31 +1,31 @@
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 // Setup environment and CWD
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 // Move to project root (from src/bin/ to project root)
-const rootDir = path.join(__dirname, '../..');
+const rootDir = path.join(__dirname, "../..");
 process.chdir(rootDir);
 console.log(`Changed CWD to project root: ${rootDir}`);
 
 // Load .env manually
-const envPath = path.resolve(process.cwd(), '.env');
+const envPath = path.resolve(process.cwd(), ".env");
 if (fs.existsSync(envPath)) {
-    const envConfig = fs.readFileSync(envPath, 'utf-8');
-    envConfig.split('\n').forEach(line => {
-        const match = line.match(/^([^=]+)=(.*)$/);
-        if (match) {
-            const key = match[1].trim();
-            const value = match[2].trim().replace(/^['"](.*)['"]$/, '$1'); // Remove quotes if present
-            if (key && !key.startsWith('#') && !process.env[key]) {
-                process.env[key] = value;
-            }
-        }
-    });
-    console.log('.env loaded');
+	const envConfig = fs.readFileSync(envPath, "utf-8");
+	envConfig.split("\n").forEach((line) => {
+		const match = line.match(/^([^=]+)=(.*)$/);
+		if (match) {
+			const key = match[1].trim();
+			const value = match[2].trim().replace(/^['"](.*)['"]$/, "$1"); // Remove quotes if present
+			if (key && !key.startsWith("#") && !process.env[key]) {
+				process.env[key] = value;
+			}
+		}
+	});
+	console.log(".env loaded");
 }
 
 /**
@@ -35,268 +35,526 @@ if (fs.existsSync(envPath)) {
  * - Slice: "0:5", ":3", "2:", ":"
  * - Comma-separated: "0,2,4"
  * - Combined: "0,2:5,7"
- * 
+ *
  * @param indexStr Index string in Python array syntax
  * @param maxLength Maximum length of the array (for slice resolution)
  * @returns Array of valid indices (0-based)
  */
 function parseIndexExpression(indexStr: string, maxLength: number): number[] {
-    const indices = new Set<number>();
-    
-    // Split by comma to handle multiple expressions
-    const parts = indexStr.split(',').map(p => p.trim());
-    
-    for (const part of parts) {
-        if (part.includes(':')) {
-            // Slice syntax: start:end, :end, start:, :
-            const [startStr, endStr] = part.split(':').map(s => s.trim());
-            const start = startStr === '' ? 0 : parseInt(startStr, 10);
-            const end = endStr === '' ? maxLength : parseInt(endStr, 10);
-            
-            if (Number.isNaN(start) || Number.isNaN(end) || start < 0 || end < 0) {
-                throw new Error(`Invalid slice syntax: ${part}`);
-            }
-            
-            // Python slice: start is inclusive, end is exclusive
-            for (let i = start; i < end && i < maxLength; i++) {
-                indices.add(i);
-            }
-        } else {
-            // Single index
-            const index = parseInt(part, 10);
-            if (Number.isNaN(index) || index < 0) {
-                throw new Error(`Invalid index: ${part}`);
-            }
-            if (index < maxLength) {
-                indices.add(index);
-            }
-        }
-    }
-    
-    return Array.from(indices).sort((a, b) => a - b);
+	const indices = new Set<number>();
+
+	// Split by comma to handle multiple expressions
+	const parts = indexStr.split(",").map((p) => p.trim());
+
+	for (const part of parts) {
+		if (part.includes(":")) {
+			// Slice syntax: start:end, :end, start:, :
+			const [startStr, endStr] = part.split(":").map((s) => s.trim());
+			const start = startStr === "" ? 0 : parseInt(startStr, 10);
+			const end = endStr === "" ? maxLength : parseInt(endStr, 10);
+
+			if (Number.isNaN(start) || Number.isNaN(end) || start < 0 || end < 0) {
+				throw new Error(`Invalid slice syntax: ${part}`);
+			}
+
+			// Python slice: start is inclusive, end is exclusive
+			for (let i = start; i < end && i < maxLength; i++) {
+				indices.add(i);
+			}
+		} else {
+			// Single index
+			const index = parseInt(part, 10);
+			if (Number.isNaN(index) || index < 0) {
+				throw new Error(`Invalid index: ${part}`);
+			}
+			if (index < maxLength) {
+				indices.add(index);
+			}
+		}
+	}
+
+	return Array.from(indices).sort((a, b) => a - b);
 }
 
-async function main() {
-    // Import proxy setup first
-    const { setupSystemProxy, setupGlobalAgent } = await import('@/lib/cli/proxy');
-    setupSystemProxy();
-    await setupGlobalAgent();
+/**
+ * Parse command line arguments into positional args and options
+ * Separates flags (--*) from positional arguments
+ */
+function parseArguments(args: string[]): {
+	positional: string[];
+	options: Set<string>;
+	optionValues: Map<string, string>;
+} {
+	const positional: string[] = [];
+	const options = new Set<string>();
+	const optionValues = new Map<string, string>();
 
-    // Now import commands
-    const { runTimelineCommand } = await import('@/lib/cli/commands/timeline');
-    const { runExportCommand } = await import('@/lib/cli/commands/export');
-    const { runPanelCommand } = await import('@/lib/cli/commands/panel');
+	for (const arg of args) {
+		if (arg.startsWith("--")) {
+			if (arg.includes("=")) {
+				// Option with value: --key=value
+				const [key, ...valueParts] = arg.split("=");
+				const keyName = key.slice(2); // Remove '--'
+				optionValues.set(keyName, valueParts.join("="));
+				options.add(keyName);
+			} else {
+				// Boolean flag: --flag
+				const keyName = arg.slice(2); // Remove '--'
+				options.add(keyName);
+			}
+		} else {
+			// Positional argument
+			positional.push(arg);
+		}
+	}
 
-    // Parse command line arguments
-    const subcommand = process.argv[2];
-    const episodeId = process.argv[3];
-    const panelIndexArg = process.argv[4];
+	return { positional, options, optionValues };
+}
 
-    // Helper to print usage
-    function printUsage() {
-        console.log(`
+/**
+ * Helper to get option value
+ */
+function getOptionValue(
+	optionValues: Map<string, string>,
+	key: string,
+): string | undefined {
+	return optionValues.get(key);
+}
+
+/**
+ * Helper to check if option is set
+ */
+function hasOption(options: Set<string>, key: string): boolean {
+	return options.has(key);
+}
+
+// Helper to print usage
+function printUsage() {
+	console.log(`
 Usage:
-  storia <command> <episodeId> [index] [options]
+  storia <command> <episodeId> [arguments] [options]
 
-Commands:
-  timeline <episodeId>           Generate shot timelines for all panels in the episode
-  export <episodeId>             Export all shot timelines to JSON
-  panel <episodeId> <index>      Generate content for panel(s) (Step 0-3)
-  image <episodeId> <index>      Generate panel image(s) only (Step 0)
-  grid <episodeId> <index>       Generate grid image(s) only (Step 2)
-  video <episodeId> <index>      Generate video clip(s) only (Step 3)
+查看类命令（只读，不需要 index）:
+  show script <episodeId>          Show scriptText and scriptBeats for the episode
+  show panels <episodeId>          Show summary of all panels in the episode
+  show panel <episodeId> <index>   Show detailed information for specific panel(s)
+
+生成类命令（需要 index）:
+  panel <episodeId> <index>        Generate content for panel(s) (Step 0-3)
+  image <episodeId> <index>        Generate panel image(s) only (Step 0)
+  grid <episodeId> <index>         Generate grid image(s) only (Step 2)
+  video <episodeId> <index>        Generate video clip(s) only (Step 3)
+
+工具类命令:
+  parse <episodeId>                Parse or re-parse story for the episode (creates scenes/panels)
+  timeline <episodeId>             Generate shot timelines for all panels in the episode
+  export <episodeId>               Export all shot timelines to JSON
 
 Index format (Python array syntax):
   Single:           0, 5
   Slice:            0:5, :3, 2:, :
   Multiple:         0,2,4 or 0,2:5,7
 
-Options:
-  --step=<step>           Panel command step: 0|image, 1|timeline, 2|grid, 3|video, or all (default)
-  --model=<model>         Use model for all steps (fallback if step-specific not set)
-  --image-model=<model>   Model for image generation (Step 0)
-  --timeline-model=<model> Model for timeline planning (Step 1)
-  --grid-model=<model>    Model for grid generation (Step 2)
-  --video-model=<model>   Model for video generation (Step 3)
-  --dry-run               Simulate execution without calling AI or saving to DB
-  --force                 Force regeneration even if data exists
+通用选项:
+  --help, -h                       Show this help message
+  --json                           Output in JSON format (查看类命令)
+  --output=<file>                  Save output to file (查看类命令)
+
+生成类命令选项:
+  --step=<step>                    Panel command step: 0|image, 1|timeline, 2|grid, 3|video, or all (default)
+  --model=<model>                  Use model for all steps (fallback if step-specific not set)
+  --image-model=<model>            Model for image generation (Step 0)
+  --timeline-model=<model>         Model for timeline planning (Step 1)
+  --grid-model=<model>             Model for grid generation (Step 2)
+  --video-model=<model>            Model for video generation (Step 3)
+  --dry-run                        Simulate execution without calling AI or saving to DB
+  --force                          Force regeneration even if data exists
+
+查看类命令选项:
+  --beats                          Show detailed script beats (show script)
+  --detailed                       Show detailed information (show panels/panel)
+
+工具类命令选项:
+  --detail-level=<level>           Detail level for parsing: low, medium, high (parse command only, default: medium)
+  --wait                           Wait for task completion (parse command only)
+  --timeout=<seconds>              Timeout in seconds for waiting (parse command only, default: 600)
 
 Examples:
-  storia timeline ep123456
+  # 查看命令
+  storia show script ep123456
+  storia show script ep123456 --beats
+  storia show script ep123456 --json --output=script.json
+  storia show panels ep123456
+  storia show panels ep123456 --detailed
+  storia show panel ep123456 0
+  storia show panel ep123456 0:5 --detailed --json
+
+  # 生成命令
   storia panel ep123456 0
+  storia panel ep123456 0:5 --step=image
   storia image ep123456 :3
   storia video ep123456 0,2,4
+
+  # 工具命令
+  storia parse ep123456
+  storia parse ep123456 --detail-level=high
+  storia parse ep123456 --wait
+  storia parse ep123456 --wait --timeout=900
+  storia timeline ep123456
+  storia export ep123456
         `);
-    }
+}
 
-    if (!subcommand || subcommand === 'help' || subcommand === '-h' || subcommand === '--help') {
-        printUsage();
-        process.exit(subcommand === 'help' || subcommand === '-h' || subcommand === '--help' ? 0 : 1);
-    }
+async function main() {
+	// Import proxy setup first
+	const { setupSystemProxy, setupGlobalAgent } = await import(
+		"@/lib/cli/proxy"
+	);
+	setupSystemProxy();
+	await setupGlobalAgent();
 
-    // Known commands
-    const knownCommands = ['timeline', 'export', 'episode-timeline', 'panel', 'image', 'grid', 'video'];
-    
-    if (!knownCommands.includes(subcommand)) {
-        console.error(`ERROR: Unknown command "${subcommand}"\n`);
-        printUsage();
-        process.exit(1);
-    }
+	// Parse all arguments (skip node executable and script path)
+	const rawArgs = process.argv.slice(2);
+	const { positional, options, optionValues } = parseArguments(rawArgs);
 
-    if (!episodeId) {
-        console.error(`ERROR: Missing episodeId. Usage: storia ${subcommand} <episodeId>`);
-        console.error(`Example: storia ${subcommand} ep123456\n`);
-        printUsage();
-        process.exit(1);
-    }
+	// Handle help
+	if (
+		positional.length === 0 ||
+		hasOption(options, "help") ||
+		hasOption(options, "h") ||
+		positional[0] === "help" ||
+		positional[0] === "-h" ||
+		positional[0] === "--help"
+	) {
+		printUsage();
+		process.exit(
+			positional[0] === "help" ||
+				hasOption(options, "help") ||
+				hasOption(options, "h")
+				? 0
+				: 1,
+		);
+	}
 
-    // Helper to extract model argument value
-    const getModelArg = (prefix: string): string | undefined => {
-        const arg = process.argv.find(arg => arg.startsWith(prefix));
-        return arg?.split('=')[1];
-    };
+	const subcommand = positional[0];
 
-    // Parse model args - semantic names only, with --model as fallback
-    const genericModelArg = getModelArg('--model=');
-    const models = {
-        image: getModelArg('--image-model=') ?? genericModelArg,
-        timeline: getModelArg('--timeline-model=') ?? genericModelArg,
-        grid: getModelArg('--grid-model=') ?? genericModelArg,
-        video: getModelArg('--video-model=') ?? genericModelArg,
-    };
+	// Handle 'show' command with subcommands
+	if (subcommand === "show") {
+		if (positional.length < 2) {
+			console.error(
+				`ERROR: Missing show subcommand. Usage: storia show <subcommand> <episodeId>`,
+			);
+			console.error(`Subcommands: script, panels, panel\n`);
+			printUsage();
+			process.exit(1);
+		}
 
-    const dryRun = process.argv.includes('--dry-run') || process.argv.includes('true');
-    const forceRegenerate = process.argv.includes('--force') || process.argv.includes('--regenerate');
-    const stepArg = process.argv.find(arg => arg.startsWith('--step='))?.split('=')[1];
+		const showSubcommand = positional[1];
+		const episodeId = positional[2];
 
-    // Dispatch
-    if (subcommand === 'timeline' || subcommand === 'episode-timeline') {
-        await runTimelineCommand(episodeId, { dryRun, model: models.timeline });
-    } else if (subcommand === 'export') {
-        await runExportCommand(episodeId);
-    } else {
-        // Handle panel/image/grid/video commands
-        const isPanelCmd = subcommand === 'panel';
-        const isImageCmd = subcommand === 'image';
-        const isGridCmd = subcommand === 'grid';
-        const isVideoCmd = subcommand === 'video';
+		if (!episodeId) {
+			console.error(
+				`ERROR: Missing episodeId. Usage: storia show ${showSubcommand} <episodeId>`,
+			);
+			console.error(`Example: storia show ${showSubcommand} ep123456\n`);
+			printUsage();
+			process.exit(1);
+		}
 
-        if (isPanelCmd || isImageCmd || isGridCmd || isVideoCmd) {
-            if (!panelIndexArg) {
-                console.error(`ERROR: Panel index required for command "${subcommand}"`);
-                console.error(`Usage: storia ${subcommand} <episodeId> <index>`);
-                console.error(`Example: storia ${subcommand} ${episodeId} 0\n`);
-                printUsage();
-                process.exit(1);
-            }
+		// Import show commands
+		const { showScript, showPanels, showPanel } = await import(
+			"@/lib/cli/commands/show"
+		);
 
-            const actualIndexStr = panelIndexArg;
+		if (showSubcommand === "script") {
+			const showBeats = hasOption(options, "beats");
+			const json = hasOption(options, "json");
+			const output = getOptionValue(optionValues, "output");
 
-            // Get panel count from database to resolve slices
-            const prisma = (await import('@/lib/infra/db')).default;
-            const panelCount = await prisma.panel.count({
-                where: { episodeId }
-            });
+			await showScript(episodeId, { showBeats, json, output });
+			return;
+		} else if (showSubcommand === "panels") {
+			const json = hasOption(options, "json");
+			const detailed = hasOption(options, "detailed");
+			const output = getOptionValue(optionValues, "output");
 
-            if (panelCount === 0) {
-                console.error(`ERROR: No panels found for episode ${episodeId}`);
-                process.exit(1);
-            }
+			await showPanels(episodeId, { json, output, detailed });
+			return;
+		} else if (showSubcommand === "panel") {
+			const indexArg = positional[3];
 
-            // Parse index expression
-            let panelIndices: number[];
-            try {
-                panelIndices = parseIndexExpression(actualIndexStr, panelCount);
-            } catch (error) {
-                const message = error instanceof Error ? error.message : String(error);
-                console.error(`ERROR: Invalid index expression "${actualIndexStr}": ${message}`);
-                console.error(`Available panels: 0-${panelCount - 1}`);
-                process.exit(1);
-            }
+			if (!indexArg) {
+				console.error(`ERROR: Panel index required for "show panel" command`);
+				console.error(`Usage: storia show panel <episodeId> <index>`);
+				console.error(`Example: storia show panel ${episodeId} 0\n`);
+				printUsage();
+				process.exit(1);
+			}
 
-            if (panelIndices.length === 0) {
-                console.error(`ERROR: No valid panel indices found in "${actualIndexStr}"`);
-                console.error(`Available panels: 0-${panelCount - 1}`);
-                process.exit(1);
-            }
+			// Get panel count for index resolution
+			const prisma = (await import("@/lib/infra/db")).default;
+			const panelCount = await prisma.panel.count({
+				where: { episodeId },
+			});
 
-            console.log(`Processing ${panelIndices.length} panel(s): ${panelIndices.join(', ')}`);
+			if (panelCount === 0) {
+				console.error(`ERROR: No panels found for episode ${episodeId}`);
+				await prisma.$disconnect();
+				process.exit(1);
+			}
 
-            const steps = {
-                image: false,
-                timeline: false,
-                grid: false,
-                video: false,
-            };
+			// Parse indices
+			let panelIndices: number[];
+			try {
+				panelIndices = parseIndexExpression(indexArg, panelCount);
+			} catch (error) {
+				const message = error instanceof Error ? error.message : String(error);
+				console.error(
+					`ERROR: Invalid index expression "${indexArg}": ${message}`,
+				);
+				console.error(`Available panels: 0-${panelCount - 1}`);
+				await prisma.$disconnect();
+				process.exit(1);
+			}
 
-            if (isImageCmd) steps.image = true;
-            else if (isGridCmd) steps.grid = true;
-            else if (isVideoCmd) steps.video = true;
-            else {
-                // Panel command
-                const s = stepArg === 'all' || !stepArg ? 'all' : stepArg;
-                if (s === 'image' || s === '0') steps.image = true;
-                else if (s === 'timeline' || s === '1') steps.timeline = true;
-                else if (s === 'grid' || s === '2') steps.grid = true;
-                else if (s === 'video' || s === '3') steps.video = true;
-                else {
-                    steps.image = true;
-                    steps.timeline = true;
-                    steps.grid = true;
-                    steps.video = true;
-                }
-            }
+			if (panelIndices.length === 0) {
+				console.error(`ERROR: No valid panel indices found in "${indexArg}"`);
+				console.error(`Available panels: 0-${panelCount - 1}`);
+				await prisma.$disconnect();
+				process.exit(1);
+			}
 
-            // Auto-include dependencies with --force logic
-            if (forceRegenerate) {
-                if (steps.grid && !steps.timeline) steps.timeline = true;
-                if (steps.video && !steps.timeline) steps.timeline = true;
-                if (steps.video && !steps.grid) steps.grid = true;
-            }
+			const json = hasOption(options, "json");
+			const detailed = hasOption(options, "detailed");
+			const output = getOptionValue(optionValues, "output");
 
-            // Process each panel
-            let successCount = 0;
-            let failedIndices: number[] = [];
+			await showPanel(episodeId, panelIndices, { json, output, detailed });
+			return;
+		} else {
+			console.error(`ERROR: Unknown show subcommand "${showSubcommand}"\n`);
+			console.error(`Available subcommands: script, panels, panel\n`);
+			printUsage();
+			process.exit(1);
+		}
+	}
 
-            for (let i = 0; i < panelIndices.length; i++) {
-                const panelIndex = panelIndices[i];
-                if (i > 0) {
-                    console.log(`\n${'='.repeat(60)}`);
-                    console.log(`Processing panel ${i + 1}/${panelIndices.length}`);
-                    console.log('='.repeat(60));
-                }
-                
-                try {
-                    await runPanelCommand(episodeId, {
-                        panelIndex,
-                        steps,
-                        forceRegenerate,
-                        dryRun,
-                        models
-                    });
-                    successCount++;
-                } catch (error) {
-                    const message = error instanceof Error ? error.message : String(error);
-                    console.error(`\n✗ Failed to process panel ${panelIndex}: ${message}`);
-                    failedIndices.push(panelIndex);
-                    // Continue with next panel
-                }
-            }
+	// Handle other commands (timeline, export, panel, image, grid, video)
+	const episodeId = positional[1];
 
-            console.log(`\n${'='.repeat(60)}`);
-            if (failedIndices.length === 0) {
-                console.log(`✓ Successfully completed processing ${successCount} panel(s)`);
-            } else {
-                console.log(`⚠ Completed: ${successCount} succeeded, ${failedIndices.length} failed`);
-                console.log(`Failed panels: ${failedIndices.join(', ')}`);
-                process.exit(1);
-            }
-        } else {
-            console.error(`Unknown command: ${subcommand}`);
-            printUsage();
-            process.exit(1);
-        }
-    }
+	if (!episodeId) {
+		console.error(
+			`ERROR: Missing episodeId. Usage: storia ${subcommand} <episodeId>`,
+		);
+		console.error(`Example: storia ${subcommand} ep123456\n`);
+		printUsage();
+		process.exit(1);
+	}
+
+	// Known commands (excluding 'show' which is handled above)
+	const knownCommands = [
+		"parse",
+		"timeline",
+		"export",
+		"episode-timeline",
+		"panel",
+		"image",
+		"grid",
+		"video",
+	];
+
+	if (!knownCommands.includes(subcommand)) {
+		console.error(`ERROR: Unknown command "${subcommand}"\n`);
+		printUsage();
+		process.exit(1);
+	}
+
+	// Import commands
+	const { runTimelineCommand } = await import("@/lib/cli/commands/timeline");
+	const { runExportCommand } = await import("@/lib/cli/commands/export");
+	const { runParseCommand } = await import("@/lib/cli/commands/parse");
+	const { runPanelCommand } = await import("@/lib/cli/commands/panel");
+
+	// Dispatch tool commands first
+	if (subcommand === "parse") {
+		const detailLevelStr = getOptionValue(optionValues, "detail-level");
+		const detailLevel =
+			detailLevelStr && ["low", "medium", "high"].includes(detailLevelStr)
+				? (detailLevelStr as "low" | "medium" | "high")
+				: "medium";
+		const wait = hasOption(options, "wait");
+		const timeoutStr = getOptionValue(optionValues, "timeout");
+		const timeout = timeoutStr ? parseInt(timeoutStr, 10) : 600;
+
+		if (Number.isNaN(timeout) || timeout <= 0) {
+			console.error(`ERROR: Invalid timeout value: ${timeoutStr}`);
+			console.error("Timeout must be a positive number of seconds.");
+			process.exit(1);
+		}
+
+		await runParseCommand(episodeId, {
+			detailLevel,
+			wait,
+			timeout,
+		});
+		return;
+	}
+
+	// Parse model args - semantic names only, with --model as fallback
+	const genericModelArg = getOptionValue(optionValues, "model");
+	const models = {
+		image: getOptionValue(optionValues, "image-model") ?? genericModelArg,
+		timeline: getOptionValue(optionValues, "timeline-model") ?? genericModelArg,
+		grid: getOptionValue(optionValues, "grid-model") ?? genericModelArg,
+		video: getOptionValue(optionValues, "video-model") ?? genericModelArg,
+	};
+
+	const dryRun = hasOption(options, "dry-run");
+	const forceRegenerate =
+		hasOption(options, "force") || hasOption(options, "regenerate");
+	const stepArg = getOptionValue(optionValues, "step");
+
+	// Dispatch other tool commands
+	if (subcommand === "timeline" || subcommand === "episode-timeline") {
+		await runTimelineCommand(episodeId, { dryRun, model: models.timeline });
+	} else if (subcommand === "export") {
+		await runExportCommand(episodeId);
+	} else {
+		// Handle panel/image/grid/video commands (all require index)
+		const isPanelCmd = subcommand === "panel";
+		const isImageCmd = subcommand === "image";
+		const isGridCmd = subcommand === "grid";
+		const isVideoCmd = subcommand === "video";
+
+		if (isPanelCmd || isImageCmd || isGridCmd || isVideoCmd) {
+			const indexArg = positional[2];
+
+			if (!indexArg) {
+				console.error(
+					`ERROR: Panel index required for command "${subcommand}"`,
+				);
+				console.error(`Usage: storia ${subcommand} <episodeId> <index>`);
+				console.error(`Example: storia ${subcommand} ${episodeId} 0\n`);
+				printUsage();
+				process.exit(1);
+			}
+
+			// Get panel count from database to resolve slices
+			const prisma = (await import("@/lib/infra/db")).default;
+			const panelCount = await prisma.panel.count({
+				where: { episodeId },
+			});
+
+			if (panelCount === 0) {
+				console.error(`ERROR: No panels found for episode ${episodeId}`);
+				await prisma.$disconnect();
+				process.exit(1);
+			}
+
+			// Parse index expression
+			let panelIndices: number[];
+			try {
+				panelIndices = parseIndexExpression(indexArg, panelCount);
+			} catch (error) {
+				const message = error instanceof Error ? error.message : String(error);
+				console.error(
+					`ERROR: Invalid index expression "${indexArg}": ${message}`,
+				);
+				console.error(`Available panels: 0-${panelCount - 1}`);
+				await prisma.$disconnect();
+				process.exit(1);
+			}
+
+			if (panelIndices.length === 0) {
+				console.error(`ERROR: No valid panel indices found in "${indexArg}"`);
+				console.error(`Available panels: 0-${panelCount - 1}`);
+				await prisma.$disconnect();
+				process.exit(1);
+			}
+
+			console.log(
+				`Processing ${panelIndices.length} panel(s): ${panelIndices.join(", ")}`,
+			);
+
+			const steps = {
+				image: false,
+				timeline: false,
+				grid: false,
+				video: false,
+			};
+
+			if (isImageCmd) steps.image = true;
+			else if (isGridCmd) steps.grid = true;
+			else if (isVideoCmd) steps.video = true;
+			else {
+				// Panel command
+				const s = stepArg === "all" || !stepArg ? "all" : stepArg;
+				if (s === "image" || s === "0") steps.image = true;
+				else if (s === "timeline" || s === "1") steps.timeline = true;
+				else if (s === "grid" || s === "2") steps.grid = true;
+				else if (s === "video" || s === "3") steps.video = true;
+				else {
+					steps.image = true;
+					steps.timeline = true;
+					steps.grid = true;
+					steps.video = true;
+				}
+			}
+
+			// Auto-include dependencies with --force logic
+			if (forceRegenerate) {
+				if (steps.grid && !steps.timeline) steps.timeline = true;
+				if (steps.video && !steps.timeline) steps.timeline = true;
+				if (steps.video && !steps.grid) steps.grid = true;
+			}
+
+			// Process each panel
+			let successCount = 0;
+			const failedIndices: number[] = [];
+
+			for (let i = 0; i < panelIndices.length; i++) {
+				const panelIndex = panelIndices[i];
+				if (i > 0) {
+					console.log(`\n${"=".repeat(60)}`);
+					console.log(`Processing panel ${i + 1}/${panelIndices.length}`);
+					console.log("=".repeat(60));
+				}
+
+				try {
+					await runPanelCommand(episodeId, {
+						panelIndex,
+						steps,
+						forceRegenerate,
+						dryRun,
+						models,
+					});
+					successCount++;
+				} catch (error) {
+					const message =
+						error instanceof Error ? error.message : String(error);
+					console.error(
+						`\n✗ Failed to process panel ${panelIndex}: ${message}`,
+					);
+					failedIndices.push(panelIndex);
+					// Continue with next panel
+				}
+			}
+
+			console.log(`\n${"=".repeat(60)}`);
+			if (failedIndices.length === 0) {
+				console.log(
+					`✓ Successfully completed processing ${successCount} panel(s)`,
+				);
+			} else {
+				console.log(
+					`⚠ Completed: ${successCount} succeeded, ${failedIndices.length} failed`,
+				);
+				console.log(`Failed panels: ${failedIndices.join(", ")}`);
+				process.exit(1);
+			}
+
+			await prisma.$disconnect();
+		}
+	}
 }
 
 main().catch(console.error);
