@@ -79,6 +79,7 @@ function parseIndexExpression(indexStr: string, maxLength: number): number[] {
 /**
  * Parse command line arguments into positional args and options
  * Separates flags (--*) from positional arguments
+ * Supports both --key=value and --key value formats
  */
 function parseArguments(args: string[]): {
 	positional: string[];
@@ -89,7 +90,15 @@ function parseArguments(args: string[]): {
 	const options = new Set<string>();
 	const optionValues = new Map<string, string>();
 
-	for (const arg of args) {
+	// Known options that take values (not boolean flags)
+	const valueOptions = new Set([
+		'prompt', 'genre', 'length', 'representation-type', 'output',
+		'detail-level', 'timeout', 'editing-buffer',
+		'step', 'model', 'image-model', 'timeline-model', 'grid-model', 'video-model'
+	]);
+
+	for (let i = 0; i < args.length; i++) {
+		const arg = args[i];
 		if (arg.startsWith("--")) {
 			if (arg.includes("=")) {
 				// Option with value: --key=value
@@ -98,9 +107,17 @@ function parseArguments(args: string[]): {
 				optionValues.set(keyName, valueParts.join("="));
 				options.add(keyName);
 			} else {
-				// Boolean flag: --flag
+				// Check if this is a known value option and next arg is the value
 				const keyName = arg.slice(2); // Remove '--'
-				options.add(keyName);
+				if (valueOptions.has(keyName) && i + 1 < args.length && !args[i + 1].startsWith("--")) {
+					// Next argument is the value: --key value
+					optionValues.set(keyName, args[i + 1]);
+					options.add(keyName);
+					i++; // Skip the next argument since we consumed it as a value
+				} else {
+					// Boolean flag: --flag
+					options.add(keyName);
+				}
 			}
 		} else {
 			// Positional argument
@@ -146,6 +163,7 @@ Usage:
   video <episodeId> <index>        Generate video clip(s) only (Step 3)
 
 工具类命令:
+  story <episodeId>                Generate a story from a prompt
   parse <episodeId>                Parse or re-parse story for the episode (creates scenes/panels)
   timeline <episodeId>             Generate shot timelines for all panels in the episode
   export <episodeId>               Export all shot timelines to JSON
@@ -175,9 +193,14 @@ Index format (Python array syntax):
   --detailed                       Show detailed information (show panels/panel)
 
 工具类命令选项:
-   --detail-level=<level>           Detail level for parsing: low, medium, high (parse command only, default: medium)
+  --prompt="<text>"                 Story idea/prompt (story command only, required)
+  --genre=<genre>                  Story genre preference (story command only)
+  --length=<short|medium|long>     Story length preference (story command only)
+  --no-save                        Don't save to episode, only display (story command only)
+  --detail-level=<level>           Detail level for parsing: low, medium, high (parse command only, default: medium)
   --no-wait                        Do not wait for task completion (parse command only, default: waits)
   --timeout=<seconds>              Timeout in seconds for waiting (parse command only, default: 600)
+  --editing-buffer=<multiplier>    Generate extra material for editing (parse command only, range: 1.0-3.0, default: 1.0)
 
 Examples:
   # 查看命令
@@ -196,9 +219,13 @@ Examples:
   storia video ep123456 0,2,4
 
   # 工具命令
+  storia story ep123456 --prompt="一个关于时间旅行的科幻故事"
+  storia story ep123456 --prompt="温馨的家庭故事" --genre="drama" --length="short"
+  storia story ep123456 --prompt="悬疑侦探故事" --output=story.txt --no-save
   storia parse ep123456
   storia parse ep123456 --detail-level=high
   storia parse ep123456 --no-wait
+  storia parse ep123456 --editing-buffer=2.0  # Generate 2x material for editing
   storia parse ep123456 --timeout=900
   storia timeline ep123456
   storia export ep123456
@@ -352,6 +379,7 @@ async function main() {
 
 	// Known commands (excluding 'show' which is handled above)
 	const knownCommands = [
+		"story",
 		"parse",
 		"timeline",
 		"export",
@@ -369,13 +397,41 @@ async function main() {
 	}
 
 	// Import commands
+	const { runStoryCommand } = await import("@/lib/cli/commands/story");
 	const { runTimelineCommand } = await import("@/lib/cli/commands/timeline");
 	const { runExportCommand } = await import("@/lib/cli/commands/export");
 	const { runParseCommand } = await import("@/lib/cli/commands/parse");
 	const { runPanelCommand } = await import("@/lib/cli/commands/panel");
 
 	// Dispatch tool commands first
-	if (subcommand === "parse") {
+	if (subcommand === "story") {
+		const prompt = getOptionValue(optionValues, "prompt");
+		if (!prompt) {
+			console.error('ERROR: --prompt is required for story command');
+			console.error('Usage: storia story <episodeId> --prompt="your story idea"');
+			console.error('Example: storia story ep123456 --prompt="一个关于时间旅行的科幻故事"\n');
+			printUsage();
+			process.exit(1);
+		}
+
+		const genre = getOptionValue(optionValues, "genre");
+		const length = getOptionValue(optionValues, "length");
+		const representationType = getOptionValue(optionValues, "representation-type");
+		const save = !hasOption(options, "no-save");
+		const output = getOptionValue(optionValues, "output");
+		const json = hasOption(options, "json");
+
+		await runStoryCommand(episodeId, {
+			prompt,
+			genre,
+			length,
+			representationType,
+			save,
+			output,
+			json,
+		});
+		return;
+	} else if (subcommand === "parse") {
 		const detailLevelStr = getOptionValue(optionValues, "detail-level");
 		const detailLevel =
 			detailLevelStr && ["low", "medium", "high"].includes(detailLevelStr)
@@ -392,10 +448,20 @@ async function main() {
 			process.exit(1);
 		}
 
+		const editingBufferStr = getOptionValue(optionValues, "editing-buffer");
+		const editingBuffer = editingBufferStr ? parseFloat(editingBufferStr) : 1.0;
+
+		if (Number.isNaN(editingBuffer) || editingBuffer < 1.0 || editingBuffer > 3.0) {
+			console.error(`ERROR: Invalid editing-buffer value: ${editingBufferStr}`);
+			console.error("Editing buffer must be between 1.0 and 3.0 (e.g., 2.0 for 2x material).");
+			process.exit(1);
+		}
+
 		await runParseCommand(episodeId, {
 			detailLevel,
 			wait,
 			timeout,
+			editingBuffer,
 		});
 		return;
 	}

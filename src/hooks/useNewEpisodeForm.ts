@@ -48,6 +48,7 @@ export function useNewEpisodeForm(options?: UseNewEpisodeFormOptions) {
     const [stylePreset, setStylePreset] = useState<string | null>(null);
     const [styleDetail, setStyleDetail] = useState("");
     const [targetDuration, setTargetDuration] = useState("90");
+    const [editingBuffer, setEditingBuffer] = useState(1.0);
     const [sandiaoMode, setSandiaoMode] = useState(false);
     const [isTargetDurationLocked, setIsTargetDurationLocked] = useState(false);
 
@@ -241,6 +242,7 @@ export function useNewEpisodeForm(options?: UseNewEpisodeFormOptions) {
                     stylePreset,
                     styleDetail,
                     targetDuration: parseInt(targetDuration),
+                    editingBuffer,
                     sandiaoMode,
                 }),
             });
@@ -266,7 +268,7 @@ export function useNewEpisodeForm(options?: UseNewEpisodeFormOptions) {
         } finally {
             setIsLoading(false);
         }
-    }, [name, description, seriesId, episodeNumber, ttsModel, imageGenModel, representationType, stylePreset, styleDetail, targetDuration, sandiaoMode, router, options]);
+    }, [name, description, seriesId, episodeNumber, ttsModel, imageGenModel, representationType, stylePreset, styleDetail, targetDuration, editingBuffer, sandiaoMode, router, options]);
 
     const isValid = name.trim().length > 0;
 
@@ -304,6 +306,8 @@ export function useNewEpisodeForm(options?: UseNewEpisodeFormOptions) {
         setStyleDetail,
         targetDuration,
         setTargetDuration,
+        editingBuffer,
+        setEditingBuffer,
         isTargetDurationLocked,
         sandiaoMode,
         setSandiaoMode,

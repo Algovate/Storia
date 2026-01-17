@@ -5,6 +5,7 @@ export interface ParseCommandOptions {
 	detailLevel?: "low" | "medium" | "high";
 	wait?: boolean;
 	timeout?: number;
+	editingBuffer?: number;
 }
 
 /**
@@ -71,11 +72,14 @@ export async function runParseCommand(
 	episodeId: string,
 	options: ParseCommandOptions = {},
 ) {
-	const { detailLevel = "medium", wait = false, timeout = 600 } = options;
+	const { detailLevel = "medium", wait = false, timeout = 600, editingBuffer = 1.0 } = options;
 
 	console.log("=== PARSE STORY ===");
 	console.log(`Episode: ${episodeId}`);
 	console.log(`Detail Level: ${detailLevel}`);
+	if (editingBuffer !== 1.0) {
+		console.log(`Editing Buffer: ${editingBuffer}x (generating ${Math.round(editingBuffer * 100)}% extra material)`);
+	}
 	console.log();
 
 	try {
@@ -115,8 +119,8 @@ export async function runParseCommand(
 		// Determine parameters from episode settings
 		const narrationPreference =
 			episode.narrationPreference === "auto" ||
-			episode.narrationPreference === "low" ||
-			episode.narrationPreference === "none"
+				episode.narrationPreference === "low" ||
+				episode.narrationPreference === "none"
 				? (episode.narrationPreference as "auto" | "low" | "none")
 				: "auto";
 
@@ -139,6 +143,7 @@ export async function runParseCommand(
 					narrationPreference,
 					targetDuration,
 					panelCountRange,
+					editingBuffer,
 				}),
 			},
 		});

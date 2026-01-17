@@ -29,7 +29,7 @@ export async function POST(
         const body = await request.json().catch(() => ({}));
         const requestData = generateLocationSchema.parse(body);
 
-        let location = await prisma.episodeLocation.findFirst({
+        const location = await prisma.episodeLocation.findFirst({
             where: { id: locationId, episodeId },
         });
 

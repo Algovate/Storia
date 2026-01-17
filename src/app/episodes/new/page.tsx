@@ -57,6 +57,8 @@ export default function NewEpisodePage() {
         setStyleDetail,
         targetDuration,
         setTargetDuration,
+        editingBuffer,
+        setEditingBuffer,
         isTargetDurationLocked,
         sandiaoMode,
         setSandiaoMode,
@@ -481,6 +483,32 @@ export default function NewEpisodePage() {
                                                     该系列已锁定目标时长，无法修改
                                                 </p>
                                             )}
+                                        </div>
+
+                                        <div className="space-y-3">
+                                            <div className="flex items-center gap-2">
+                                                <Film className="h-4 w-4 text-muted-foreground" />
+                                                <label className="text-sm font-medium">剪辑缓冲</label>
+                                                <span className="text-xs text-muted-foreground">(后期素材倍数)</span>
+                                            </div>
+                                            <div className="flex items-center gap-3">
+                                                <Input
+                                                    type="number"
+                                                    min={1.0}
+                                                    max={3.0}
+                                                    step={0.1}
+                                                    value={editingBuffer}
+                                                    onChange={(e) => setEditingBuffer(parseFloat(e.target.value) || 1.0)}
+                                                    disabled={isLoading}
+                                                    className="h-10 w-24 rounded-lg border-border/60 bg-background focus:bg-background"
+                                                />
+                                                <span className="text-sm text-muted-foreground">
+                                                    × (生成 {Math.round(parseInt(targetDuration) * editingBuffer)}s 素材)
+                                                </span>
+                                            </div>
+                                            <div className="text-xs text-muted-foreground">
+                                                生成额外素材用于后期剪辑。1.0 = 无缓冲，2.0 = 双倍素材
+                                            </div>
                                         </div>
 
                                         {isSeriesSelected ? (

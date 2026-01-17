@@ -8,6 +8,10 @@ template: |
   - 地点：{sceneSetting}
   - 作用：{sceneReason}
 
+  时长分配（考虑剪辑需求）：
+  - 目标剪辑时长：{targetDuration}秒
+  - 实际分配时长：{effectiveDuration}秒 (含 {editingBuffer}x 剪辑缓冲)
+
   表现类型：{representationLabel}
   {characterContext}
   {scriptContext}

@@ -26,6 +26,7 @@ interface StoryParsingMetadata {
     targetDuration?: number;
     panelCountRange?: { min: number; max: number };
     detailLevel?: ScriptDetailLevel;
+    editingBuffer?: number;
     result?: {
         story: unknown;
         characters: unknown[];
@@ -251,7 +252,7 @@ export async function handleStoryParsingTask(task: AsyncTask) {
         await updateProgress(task, 10, "初始化");
 
         const metadata = JSON.parse(task.metadata || "{}") as StoryParsingMetadata;
-        const { rawText, narrationPreference, targetDuration, panelCountRange } = metadata;
+        const { rawText, narrationPreference, targetDuration, panelCountRange, editingBuffer } = metadata;
 
         const episode = await prisma.episode.findUnique({
             where: { id: task.episodeId },
@@ -368,6 +369,7 @@ export async function handleStoryParsingTask(task: AsyncTask) {
                 scriptText: scriptResult?.scriptText,
                 scriptBeats: scriptResult?.beats,
                 scriptDetailLevel: scriptResult?.detailLevel || requestedDetailLevel,
+                editingBuffer, // NEW: Pass editing buffer to parseStory
             }),
             parseTimeout,
             "故事解析超时（10分钟）"
@@ -529,7 +531,8 @@ export async function handleStoryParsingTask(task: AsyncTask) {
                 rawText,
                 parsedData as import("@/lib/types/story").ParsedStoryData,
                 narrationPreference,
-                scriptResult || undefined
+                scriptResult || undefined,
+                editingBuffer // NEW: Pass editing buffer to StoryService
             ),
             saveTimeout,
             "保存到数据库超时（3分钟）"

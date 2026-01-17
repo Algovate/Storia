@@ -28,7 +28,7 @@ export async function PATCH(
         */
 
         const { id } = await params;
-        const body = await request.json();
+        const body = await _request.json();
 
         const validatedData = updateUserSchema.parse(body);
 

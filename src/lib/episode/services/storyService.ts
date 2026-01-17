@@ -16,11 +16,12 @@ export class StoryService {
         rawText: string,
         parsedData: ParsedStoryData,
         narrationPreference: "auto" | "low" | "none" = "auto",
-        script?: ScriptResult
+        script?: ScriptResult,
+        editingBuffer = 1.0
     ) {
         const episode = await prisma.episode.findUnique({
             where: { id: episodeId },
-            select: { seriesId: true },
+            select: { seriesId: true, targetDuration: true },
         });
         const seriesCharacterMap = await SeriesService.getSeriesCharacterMap(episode?.seriesId);
         const seriesLocationMap = await SeriesService.getSeriesLocationMap(episode?.seriesId);
@@ -81,10 +82,15 @@ export class StoryService {
                 createdEpisodeItems
             );
 
-            // 5. Update episode status
+            // 5. Update episode status and buffer metadata
+            const targetDuration = episode?.targetDuration || 180;
             await tx.episode.update({
                 where: { id: episodeId },
-                data: { status: "STORY_READY" },
+                data: {
+                    status: "STORY_READY",
+                    editingBuffer,
+                    effectiveDuration: Math.round(targetDuration * editingBuffer),
+                },
             });
 
             return { story, characters: savedCharacters, sceneCount, panelCount, createdEpisodeItems };

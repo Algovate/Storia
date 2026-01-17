@@ -142,6 +142,9 @@ model Episode {
   sanitizationConfig           String? // JSON: EpisodeSanitizationConfig - episode-level sanitize settings
   productionStrategy           String? // Optimization strategy: "cost-saving" | "balanced" | "quality"
   referenceStrategy            String             @default("SINGLE_FRAME") // "SINGLE_FRAME" | "SMART_GRID"
+  // Editing Buffer (post-production workflow support)
+  editingBuffer                Float?             @default(1.0) // Multiplier for generating extra material (e.g., 2.0 = 2x footage)
+  effectiveDuration            Int? // Actual total generation duration (targetDuration × editingBuffer)
   // Global Style Parameters (match Series for standalone episodes)
   colorPalette                 String? // JSON: palette/name/hex[]
   lightingStyle                String? // Preferred lighting description
@@ -685,9 +688,11 @@ model Panel {
 
   // Video Director Config (AI-assisted)
   videoDuration       Float? // Actual duration of the generated video file
-  targetVideoDuration Float? // Target/Desired duration set by user
-  durationLocked      Boolean @default(false) // Lock duration to prevent AI overrides
-  cameraMotion        String? // zoom_in | zoom_out | pan_left | pan_right | shake | static
+  targetVideoDuration   Float?  // Target/Desired duration set by user (post-edit target)
+  rawGenerationDuration Float?  // Actual generation duration (targetVideoDuration × editingBuffer)
+  editingBuffer         Float?  // Inherited from Episode or panel-specific override
+  durationLocked        Boolean @default(false) // Lock duration to prevent AI overrides
+  cameraMotion          String? // zoom_in | zoom_out | pan_left | pan_right | shake | static
   transitionType      String? // cut | fade | dissolve | wipe
 
   // Sound Design (新增)

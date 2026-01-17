@@ -30,6 +30,7 @@ export const createEpisodeSchema = z.object({
         "gemini-3-pro-image-preview"
     ]).optional().default(EPISODE_DEFAULTS.imageGenModel),
     targetDuration: z.number().min(30).max(600).optional().default(EPISODE_DEFAULTS.targetDuration),
+    editingBuffer: z.number().min(1.0).max(3.0).optional().default(1.0),
     aspectRatio: z.string().optional().default(EPISODE_DEFAULTS.aspectRatio),
     sandiaoMode: z.boolean().optional().default(false),
 });

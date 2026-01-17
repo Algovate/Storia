@@ -18,6 +18,7 @@ export interface GeneratePanelsOptions {
     narrationPreference?: "auto" | "low" | "none";
     targetDuration?: number; // Total episode target duration, used to estimate panel count per scene
     sceneCount?: number; // Total scenes in episode, to allocate panel budget
+    editingBuffer?: number; // Multiplier for generating extra material (e.g., 2.0 = 2x footage)
     scriptText?: string;
     scriptBeats?: { id: string; title: string; summary: string; cameraHint?: string; reference?: string; }[];
     scriptDetailLevel?: string;
@@ -60,13 +61,11 @@ function filterBeatsForScene(
     // Extract scene evidence content
     const sceneEvidenceContents: string[] = [];
     for (const ref of scene.evidenceRefs) {
-        if (typeof ref === 'object' && ref !== null && 'content' in ref) {
+        if (ref && typeof ref === 'object' && 'content' in ref) {
             const content = String(ref.content);
             if (content.trim()) {
                 sceneEvidenceContents.push(content);
             }
-        } else if (typeof ref === 'string' && ref.trim()) {
-            sceneEvidenceContents.push(ref);
         }
     }
 
@@ -100,7 +99,7 @@ function filterBeatsForScene(
 
         // Check if beat range overlaps with any scene evidence range
         const overlaps = sceneRanges.some(sceneRange => rangesOverlap(beatRange, sceneRange));
-        
+
         if (overlaps) {
             logger.debug(`[filterBeatsForScene] Beat "${beat.id}" matches scene "${scene.name}"`);
         }
@@ -122,13 +121,18 @@ export async function generatePanelsForScene(
         : "通用";
     const narrationInstruction = buildNarrationInstruction(options.narrationPreference || "auto");
 
+    // Editing buffer support: calculate effective duration for AI
+    const editingBuffer = options.editingBuffer || 1.0;
+    const baseTargetDuration = options.targetDuration || 0;
+    const effectiveDuration = Math.round(baseTargetDuration * editingBuffer);
+
     // Panel budget estimation
     let quantityInstruction = "场景内的分镜数量应适中（通常 3-6 个），足以讲清楚该场景的情节。";
 
-    // If targetDuration is provided, try to guide the pace (e.g. ~6-8s per shot)
-    if (options.targetDuration && options.sceneCount && options.sceneCount > 0) {
-        // Average duration allocated per scene
-        const avgSceneTime = options.targetDuration / options.sceneCount;
+    // If targetDuration is provided, try to guide the pace (using effectiveDuration for allocation)
+    if (effectiveDuration && options.sceneCount && options.sceneCount > 0) {
+        // Average duration allocated per scene (use effective, not target)
+        const avgSceneTime = effectiveDuration / options.sceneCount;
 
         // Target ~7s per shot for a more cinematic, less rushed feel
         // If it's a very short scene (e.g. < 10s), still ensure at least 1-2 shots
@@ -141,7 +145,7 @@ export async function generatePanelsForScene(
 
         quantityInstruction = `本场景建议设计 ${minShots} - ${maxShots} 个分镜（基于总时长和场景数估算的节奏）。请尽量控制数量在此范围内。`;
 
-        logger.info(`[generatePanelsForScene] Target pacing: ${options.targetDuration}s / ${options.sceneCount} scenes = ${avgSceneTime.toFixed(1)}s/scene. Suggesting ${minShots}-${maxShots} shots.`);
+        logger.info(`[generatePanelsForScene] Target pacing: ${effectiveDuration}s / ${options.sceneCount} scenes = ${avgSceneTime.toFixed(1)}s/scene. Suggesting ${minShots}-${maxShots} shots. (Buffer: ${editingBuffer}x)`);
     }
 
     // Build character context
@@ -164,7 +168,7 @@ export async function generatePanelsForScene(
     if (options.scriptBeats && options.scriptBeats.length > 0) {
         // Filter beats to only include those relevant to this scene
         const filteredBeats = filterBeatsForScene(scene, options.scriptBeats, options.storyText);
-        
+
         if (filteredBeats.length > 0) {
             const beatSummary = filteredBeats.map(b =>
                 `- [${b.id}] ${b.title} (${b.summary}) ${b.cameraHint ? `[镜头建议: ${b.cameraHint}]` : ''}`
@@ -205,7 +209,10 @@ export async function generatePanelsForScene(
         characterContext: characterContext,
         scriptContext: scriptContext,
         narrationInstruction: narrationInstruction,
-        quantityInstruction: quantityInstruction
+        quantityInstruction: quantityInstruction,
+        targetDuration: baseTargetDuration.toString(),
+        effectiveDuration: effectiveDuration.toString(),
+        editingBuffer: editingBuffer.toString()
     });
 
     const contents = buildContentArray(prompt);

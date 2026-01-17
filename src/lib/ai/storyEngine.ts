@@ -18,6 +18,12 @@ import { getTemplate, buildPrompt } from "./story/templateUtils";
 import type { SeriesContext, SeriesContextCharacter, SeriesContextLocation } from "./story/types";
 export type { SeriesContext, SeriesContextCharacter, SeriesContextLocation };
 
+// Assuming ParsedStoryData and ScriptResult are defined elsewhere or will be defined.
+// For the purpose of this edit, I'll add placeholder types if they don't exist in the provided context.
+// If they exist in the full document, this would be redundant.
+// type ParsedStoryData = any; // Placeholder
+// type ScriptResult = any; // Placeholder
+
 export async function parseStory(
   storyText: string,
   options?: {
@@ -29,6 +35,7 @@ export async function parseStory(
     scriptText?: string;
     scriptBeats?: ScriptBeat[];
     scriptDetailLevel?: ScriptDetailLevel;
+    editingBuffer?: number;
   }
 ) {
   logger.info("[parseStory] Starting decoupled story parsing...");
@@ -381,8 +388,8 @@ export async function expandPanelAction(
             ` : "";
 
         const retryPrompt = buildPrompt(template, {
-            currentAction: sanitizedAction,
-            contextStr: contextStr
+          currentAction: sanitizedAction,
+          contextStr: contextStr
         });
 
         const retryContents = buildContentArray(retryPrompt);
