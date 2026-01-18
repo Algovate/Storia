@@ -1,7 +1,8 @@
-import prisma from '@/lib/infra/db';
 import { generatePanelImage } from '@/lib/ai/imageGenerator';
 import { getStyleContext } from '@/lib/style/composer';
-import { loadPublicImageAsBase64, saveImageToFile, getImageFilePath } from '@/lib/image/operations';
+import { loadPublicImageAsBase64 } from '@/lib/image/operations';
+import type { StepOutput } from './types';
+import { savePanelImage, formatElapsedTime, extractErrorMessage } from './utils';
 
 export async function generatePanelImageAction(
     panel: any,
@@ -9,10 +10,14 @@ export async function generatePanelImageAction(
     previousPanel: any,
     dryRun: boolean,
     model?: string
-) {
-    const { verbose, success } = await import('@/lib/cli/utils/logger');
+): Promise<StepOutput> {
+    const { verbose, success, error: logError } = await import('@/lib/cli/utils/logger');
     const startTime = Date.now();
-    const stepOutput: any = { step: 0, name: "panel_image", startTime: new Date().toISOString() };
+    const stepOutput: StepOutput = {
+        step: 0,
+        name: "panel_image",
+        startTime: new Date().toISOString(),
+    };
 
     try {
         verbose("Generating panel image...");
@@ -83,17 +88,22 @@ export async function generatePanelImageAction(
 
             if (imageResult.imageData) {
                 const filename = `panel_${panel.id}_${Date.now()}.png`;
-                const imageUrl = await saveImageToFile(imageResult.imageData, filename);
-                await prisma.panel.update({ where: { id: panel.id }, data: { imageUrl } });
-                panel.imageUrl = imageUrl; // Update local
-                stepOutput.output = { success: true, imageUrl, prompt: imageResult.prompt };
-                const absolutePath = getImageFilePath(imageUrl);
-                const fs = await import('node:fs');
-                const stats = fs.statSync(absolutePath);
-                const fileSizeMB = (stats.size / (1024 * 1024)).toFixed(2);
-                const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
-                success(`Image saved (${fileSizeMB}MB, ${elapsed}s)`);
-                verbose(`  Path: ${absolutePath}`);
+                const savedImage = await savePanelImage(
+                    imageResult.imageData,
+                    panel.id,
+                    filename
+                );
+                
+                panel.imageUrl = savedImage.url; // Update local
+                stepOutput.output = {
+                    success: true,
+                    imageUrl: savedImage.url,
+                    prompt: imageResult.prompt,
+                };
+
+                const elapsed = formatElapsedTime(startTime);
+                success(`Image saved (${savedImage.fileSizeMB}MB, ${elapsed}s)`);
+                verbose(`  Path: ${savedImage.absolutePath}`);
             } else {
                 stepOutput.output = { success: false, error: "No image data returned" };
             }
@@ -102,13 +112,13 @@ export async function generatePanelImageAction(
         }
 
         stepOutput.success = true;
+        stepOutput.elapsedTimeMs = Date.now() - startTime;
         return stepOutput;
     } catch (e) {
         stepOutput.success = false;
         // Only include error message, not full error object to avoid leaking base64 data
-        const errorMessage = e instanceof Error ? e.message : String(e);
+        const errorMessage = extractErrorMessage(e);
         stepOutput.error = errorMessage;
-        const { error: logError } = await import('@/lib/cli/utils/logger');
         logError(`Panel image generation failed: ${errorMessage}`);
         throw e;
     }

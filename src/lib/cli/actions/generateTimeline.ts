@@ -1,6 +1,64 @@
 import prisma from '@/lib/infra/db';
 import { generateShotTimelinePlan } from '@/lib/ai/shotTimelinePlanner';
 import { formatShotTimeline } from '@/lib/video/shotTimelineFormatter';
+import type { StepOutput } from './types';
+import { formatElapsedTime, extractErrorMessage } from './utils';
+
+export interface TimelineActionResult {
+    stepOutput: StepOutput;
+    plan: any;
+    formattedTimeline: string | null;
+}
+
+/**
+ * Builds input for shot timeline generation
+ */
+function buildTimelineInput(
+    panel: any,
+    previousPanel: any,
+    dryRun: boolean,
+    model?: string
+) {
+    return {
+        action: panel.action || "",
+        sceneDescription: panel.scene?.episodeLocation?.setting || null,
+        emotion: panel.emotion || null,
+        cameraMotion: panel.cameraMotion || null,
+        cameraType: panel.cameraType || null,
+        focalLength: panel.focalLength || null,
+        dialogue: panel.dialogue || null,
+        narration: null,
+        duration: panel.targetVideoDuration ?? panel.videoDuration ?? 4,
+        previousPanelContext: previousPanel
+            ? {
+                  action: previousPanel.action,
+                  emotion: previousPanel.emotion,
+                  cameraMotion: previousPanel.cameraMotion,
+                  transitionType: previousPanel.transitionType,
+              }
+            : null,
+        dryRun,
+        model,
+    };
+}
+
+/**
+ * Saves timeline plan to database
+ */
+async function saveTimelinePlan(
+    panelId: string,
+    formattedTimeline: string,
+    plan: any
+): Promise<void> {
+    await prisma.panel.update({
+        where: { id: panelId },
+        data: {
+            shotTimeline: formattedTimeline,
+            shotTimelinePlanJson: JSON.stringify(plan),
+            shotTimelineUpdatedAt: new Date(),
+        },
+    });
+}
 
 export async function generateTimelineAction(
     panel: any,
@@ -8,63 +66,57 @@ export async function generateTimelineAction(
     dryRun: boolean,
     forceRegenerate: boolean,
     model?: string
-) {
-    console.log("=== STEP 1: Checking/Generating Shot Timeline ===");
+): Promise<TimelineActionResult> {
+    const { section, verbose, success, error: logError } = await import('@/lib/cli/utils/logger');
+    section("=== STEP 1: Checking/Generating Shot Timeline ===");
 
     if (panel.shotTimeline && panel.shotTimelinePlanJson && !forceRegenerate) {
-        console.log("✓ Existing timeline found (skipping)");
+        success("Existing timeline found (skipping)");
         try {
             const plan = JSON.parse(panel.shotTimelinePlanJson);
             return {
-                stepOutput: { step: 1, skipped: true, success: true },
+                stepOutput: {
+                    step: 1,
+                    name: "shot_timeline",
+                    startTime: new Date().toISOString(),
+                    skipped: true,
+                    success: true,
+                },
                 plan,
-                formattedTimeline: panel.shotTimeline
+                formattedTimeline: panel.shotTimeline,
             };
-        } catch { }
+        } catch {
+            // Continue with generation if parsing fails
+        }
     }
 
-    const stepOutput: any = { step: 1, name: "shot_timeline", startTime: new Date().toISOString() };
     const startTime = Date.now();
+    const stepOutput: StepOutput = {
+        step: 1,
+        name: "shot_timeline",
+        startTime: new Date().toISOString(),
+    };
 
     try {
-        const input = {
-            action: panel.action || "",
-            sceneDescription: panel.scene?.episodeLocation?.setting || null,
-            emotion: panel.emotion || null,
-            cameraMotion: panel.cameraMotion || null,
-            cameraType: panel.cameraType || null,
-            focalLength: panel.focalLength || null,
-            dialogue: panel.dialogue || null,
-            narration: null,
-            duration: panel.targetVideoDuration ?? panel.videoDuration ?? 4,
-            previousPanelContext: previousPanel ? {
-                action: previousPanel.action,
-                emotion: previousPanel.emotion,
-                cameraMotion: previousPanel.cameraMotion,
-                transitionType: previousPanel.transitionType,
-            } : null,
-            dryRun,
-            model,
-        };
+        const input = buildTimelineInput(panel, previousPanel, dryRun, model);
 
         if (dryRun) {
             const result = await generateShotTimelinePlan(input);
             stepOutput.output = { dryRun: true, request: result };
+            stepOutput.success = true;
             return { stepOutput, plan: null, formattedTimeline: null };
         }
 
+        // Generate timeline plan
         const plan = await generateShotTimelinePlan(input);
         const formattedTimeline = formatShotTimeline(plan.phases);
 
-        await prisma.panel.update({
-            where: { id: panel.id },
-            data: {
-                shotTimeline: formattedTimeline,
-                shotTimelinePlanJson: JSON.stringify(plan),
-                shotTimelineUpdatedAt: new Date()
-            }
-        });
-        console.log(`✓ Timeline generated and saved (${plan.phaseCount} phases)`);
+        // Save to database
+        await saveTimelinePlan(panel.id, formattedTimeline, plan);
+
+        const elapsed = formatElapsedTime(startTime);
+        success(`Timeline generated and saved (${plan.phaseCount} phases, ${elapsed}s)`);
+        verbose(`  Phases: ${plan.phases?.length || 0}`);
 
         stepOutput.output = { plan, formattedTimeline, phaseCount: plan.phaseCount };
         stepOutput.success = true;
@@ -74,9 +126,9 @@ export async function generateTimelineAction(
     } catch (e) {
         stepOutput.success = false;
         // Only include error message, not full error object to avoid leaking base64 data
-        const errorMessage = e instanceof Error ? e.message : String(e);
+        const errorMessage = extractErrorMessage(e);
         stepOutput.error = errorMessage;
-        console.error("Step 1 failed:", errorMessage);
+        logError(`Step 1 failed: ${errorMessage}`);
         throw e;
     }
 }
