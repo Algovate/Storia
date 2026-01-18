@@ -10,7 +10,7 @@
 image_models:
   # Doubao Seedream 4.5 - 火山引擎豆包即梦模型
   doubao:
-    name: "DoubaoSeedream-4.5"
+    name: "Seedream-4.5"
     provider: "volcengine"
     model_id: "doubao-seedream-4-5-251128"
     description: "火山引擎豆包即梦模型，支持多种宽高比和参考图像，适合高质量的图像生成需求。"
@@ -29,7 +29,7 @@ image_models:
 
   # Wan 2.6 T2I - 阿里云通义万相 (User Requested)
   wan2.6-t2i:
-    name: "Wan 2.6 Text to Image"
+    name: "Wan2.6-T2I"
     provider: "alibaba"
     model_id: "wan2.6-t2i" # Validated model ID from documentation
     description: "阿里云通义万相文本生成图像模型，支持多种宽高比和负面提示词，适合商业场景的图像生成。"
@@ -81,7 +81,7 @@ image_models:
 image_edit_models:
   # SeedEdit 3.0 - 火山引擎图像编辑模型
   doubao-seededit-3-0-i2i:
-    name: "SeedEdit 3.0"
+    name: "SeedEdit-3.0"
     provider: "volcengine"
     model_id: "doubao-seededit-3-0-i2i-250628"
     description: "火山引擎图像编辑模型，支持人像编辑、背景更改、视角转换等多种编辑功能，适用于广告设计、电商等场景。"
@@ -121,7 +121,7 @@ image_edit_models:
 video_models:
   # Wan 2.6 I2V - 阿里云通义万相
   wan2.6-i2v:
-    name: "Wan 2.6 I2V"
+    name: "Wan-2.6-I2V"
     provider: "alibaba"
     model_id: "wan2.6-i2v"
     model_family: "other"
@@ -146,7 +146,7 @@ video_models:
 
   # Volcengine Seedance 1.5 Pro - 完整功能
   seedance-1-5-pro:
-    name: "Seedance 1.5 Pro"
+    name: "Seedance-1.5-Pro"
     provider: "volcengine"
     model_id: "seedance-1-5-pro"
     model_family: "seedance"
@@ -169,7 +169,7 @@ video_models:
 
   # Volcengine Seedance 1.0 Pro
   seedance-1-0-pro:
-    name: "Seedance 1.0 Pro"
+    name: "Seedance-1.0-Pro"
     provider: "volcengine"
     model_id: "seedance-1-0-pro"
     model_family: "seedance"
@@ -192,7 +192,7 @@ video_models:
 
   # Volcengine Seedance Pro Fast - 不支持结束帧
   seedance-pro-fast:
-    name: "Seedance Pro Fast"
+    name: "Seedance-Pro-Fast"
     provider: "volcengine"
     model_id: "seedance-pro-fast"
     model_family: "seedance"
@@ -214,7 +214,7 @@ video_models:
 
   # OpenAI Sora 2 - 只支持离散时长
   sora-2:
-    name: "Sora 2"
+    name: "Sora-2"
     provider: "openai"
     model_id: "sora-2"
     model_family: "sora2"
@@ -381,7 +381,7 @@ video_models:
 
   # Yunwu Sora 2
   yunwu-sora-2:
-    name: "Yunwu Sora 2"
+    name: "Yunwu-Sora-2"
     provider: "yunwu"
     model_id: "sora-2-all"
     model_family: "sora2"
@@ -409,7 +409,7 @@ video_models:
 
   # Yunwu Sora 2 OpenAI
   yunwu-sora-2-openai:
-    name: "Yunwu Sora 2 OpenAI"
+    name: "Yunwu-Sora-2-OpenAI"
     provider: "yunwu"
     model_id: "sora-2-all"
     model_family: "sora2"

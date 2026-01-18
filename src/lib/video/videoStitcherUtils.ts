@@ -1,9 +1,10 @@
 import path from "path";
 import fs from "fs";
 import ffmpeg from "fluent-ffmpeg";
-import { PanelData } from "@/types/episode";
-import { downloadEpisodeVideo } from "@/lib/infra/utils/fileUtils";
+import type { PanelData } from "@/types/episode";
+import { downloadEpisodeVideo, downloadFile, isYunwuUrl } from "@/lib/infra/utils/fileUtils";
 import { logger } from "@/lib/infra/logger"; // Import logger
+import prisma from "@/lib/infra/db";
 
 /**
  * Resolve a video URL to an absolute local path
@@ -28,11 +29,7 @@ export async function downloadToTempFile(url: string, outputDir: string): Promis
     const filename = `temp_${Date.now()}_${Math.random().toString(36).substring(7)}.mp4`;
     const localPath = path.join(outputDir, filename);
 
-    const response = await fetch(url);
-    if (!response.ok) throw new Error(`Failed to download: ${url}`);
-
-    const buffer = Buffer.from(await response.arrayBuffer());
-    fs.writeFileSync(localPath, buffer);
+    await downloadFile(url, localPath);
     return localPath;
 }
 
@@ -53,7 +50,40 @@ async function prepareEpisodeInputs(
 
         if (url.startsWith('http://') || url.startsWith('https://')) {
             try {
-                const localPath = await downloadEpisodeVideo(url, episodeId, panel.id);
+                let taskId: string | undefined;
+                let model: string | undefined;
+                
+                // For Yunwu URLs, taskId is required - query database for AsyncTask
+                if (isYunwuUrl(url)) {
+                    const asyncTask = await prisma.asyncTask.findFirst({
+                        where: {
+                            panelId: panel.id,
+                            type: 'VIDEO_GENERATION',
+                            externalId: { not: null }
+                        },
+                        orderBy: { createdAt: 'desc' },
+                        select: {
+                            externalId: true,
+                            model: true
+                        }
+                    });
+                    
+                    if (asyncTask?.externalId) {
+                        taskId = asyncTask.externalId;
+                        model = asyncTask.model || undefined;
+                        logger.info(`[Stitch] Found taskId ${taskId} for Yunwu video panel ${panel.id}`);
+                    } else {
+                        // If no taskId found, downloadEpisodeVideo will throw an error
+                        logger.warn(`[Stitch] Yunwu URL detected but no taskId found for panel ${panel.id}`);
+                    }
+                }
+                
+                const localPath = await downloadEpisodeVideo(
+                    url,
+                    episodeId,
+                    panel.id,
+                    taskId ? { taskId, model } : undefined
+                );
                 if (localPath) {
                     const absPath = path.join(process.cwd(), 'public', localPath);
                     validInputs.push(absPath);

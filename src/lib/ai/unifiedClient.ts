@@ -3,11 +3,54 @@ import { resolveModelProvider } from "./modelRegistry";
 import { getProvider } from "./providers";
 import type { GenerateContentParams, UnifiedResponse, ImageGenerationInput, ImageGenerationOutput } from "./providers/types";
 import { DEFAULT_IMAGE_MODEL } from "@/lib/config/constants";
+import { logAIRequest, extractPromptFromParams, getCallerFromStack, type AIRequestInfo, type ConfigSource } from "@/lib/cli/utils/aiRequestLogger";
+
+/**
+ * Context information for AI requests (optional, for verbose logging)
+ */
+export interface AICallContext {
+    /** Caller identifier (e.g., "MotionPlanner.inferMotionFromAction") */
+    caller?: string;
+    /** Configuration source information */
+    configSource?: ConfigSource;
+    /** Strategy used (e.g., "template-sora", "template-standard") */
+    strategy?: string;
+    /** Template file path (e.g., "config/templates/sora-narrative-cinema.yaml") */
+    templateFile?: string;
+}
 
 export class UnifiedAIClient {
     public models = {
-        generateContent: async (params: GenerateContentParams): Promise<UnifiedResponse> => {
-            const { providerId, realModelId } = resolveModelProvider(params.model);
+        generateContent: async (params: GenerateContentParams, context?: AICallContext): Promise<UnifiedResponse> => {
+            const { providerId, realModelId, modelName } = resolveModelProvider(params.model);
+
+            // Extract prompt for logging
+            const prompt = extractPromptFromParams(params);
+            
+            // Log AI request in verbose mode
+            if (typeof window === 'undefined') {
+                // Only in Node.js environment (CLI context)
+                try {
+                    const { isVerbose } = await import('@/lib/cli/utils/logger');
+                    if (isVerbose()) {
+                        const requestInfo: AIRequestInfo = {
+                            prompt,
+                            model: params.model,
+                            provider: providerId,
+                            realModelId,
+                            modelName,
+                            config: params.config,
+                            caller: context?.caller || getCallerFromStack(),
+                            configSource: context?.configSource,
+                            strategy: context?.strategy,
+                            templateFile: context?.templateFile,
+                        };
+                        logAIRequest(requestInfo);
+                    }
+                } catch {
+                    // Ignore if logger is not available (e.g., in non-CLI contexts)
+                }
+            }
 
             const provider = getProvider(providerId);
 

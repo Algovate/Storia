@@ -6,9 +6,10 @@
  */
 
 import { buildContentArray } from '../ai/config';
-import { unifiedAI as genAI } from '../ai/unifiedClient';
+import { unifiedAI as genAI, type AICallContext } from '../ai/unifiedClient';
 import { getEffectiveModel } from "@/lib/config/server";
 import { resolveModelProvider } from "@/lib/ai/modelRegistry";
+import type { ConfigSource } from '@/lib/cli/utils/aiRequestLogger';
 import { VideoShotSpec, createDefaultVideoShotSpec, VideoModelParameters } from '@/types/shotSpec';
 import { generateVideoPrompt } from '@/lib/video/promptGenerationService';
 import { sanitizeGenerationText } from '@/lib/ai/generationSanitizer';
@@ -16,7 +17,7 @@ import type { EpisodeSanitizationConfig, SeriesSanitizationConfig } from '@/type
 import { getVideoModelCapabilities, snapDuration } from '@/lib/modelCapabilities';
 import { parsePanelKeyframes } from '@/lib/panels/keyframes';
 import { formatShotTimeline } from '@/lib/video/shotTimelineFormatter';
-import type { ShotTimelinePhase } from '@/types/keyframes';
+import { parseAIResponse } from '@/lib/ai/aiResponseParser';
 
 // =============================================================================
 // Types
@@ -145,6 +146,118 @@ const RHYTHM_DURATION_MAP: Record<string, number> = {
 };
 
 // =============================================================================
+// Helper Functions
+// =============================================================================
+
+/**
+ * Validator for MotionInference objects
+ */
+function isValidMotionInference(parsed: unknown): parsed is MotionInference {
+    return (
+        typeof parsed === 'object' &&
+        parsed !== null &&
+        'motionPrompt' in parsed &&
+        typeof (parsed as MotionInference).motionPrompt === 'string' &&
+        'cameraMotion' in parsed &&
+        typeof (parsed as MotionInference).cameraMotion === 'string' &&
+        'motionLevel' in parsed &&
+        typeof (parsed as MotionInference).motionLevel === 'number' &&
+        'negativePrompt' in parsed &&
+        typeof (parsed as MotionInference).negativePrompt === 'string'
+    );
+}
+
+/**
+ * Create default MotionInference result
+ */
+function createDefaultMotionInference(
+    action: string,
+    emotion?: string | null
+): MotionInference {
+    return {
+        motionLevel: 5,
+        cameraMotion: 'static',
+        motionPrompt: buildMotionPrompt(action, emotion),
+        negativePrompt: '',
+    };
+}
+
+/**
+ * Validate and normalize MotionInference values
+ */
+function normalizeMotionInference(
+    result: MotionInference,
+    action: string,
+    emotion?: string | null
+): MotionInference {
+    // Clamp motionLevel to valid range
+    result.motionLevel = Math.max(1, Math.min(10, result.motionLevel || 5));
+    
+    // Validate cameraMotion
+    const validCameraMotions = ['zoom_in', 'zoom_out', 'pan_left', 'pan_right', 'shake', 'static'] as const;
+    if (!validCameraMotions.includes(result.cameraMotion as typeof validCameraMotions[number])) {
+        result.cameraMotion = 'static';
+    }
+    
+    // Ensure motionPrompt exists
+    if (!result.motionPrompt) {
+        result.motionPrompt = buildMotionPrompt(action, emotion);
+    }
+    
+    return result;
+}
+
+/**
+ * Log detailed error information when JSON parsing/validation fails
+ */
+function logParseError(
+    text: string,
+    parseError: Error | null,
+    parsedJson: unknown | null
+): void {
+    const textPreview = text.length > 500 
+        ? `${text.substring(0, 500)}... [truncated, total length: ${text.length}]` 
+        : text;
+    
+    if (parseError) {
+        console.warn(
+            `[MotionPlanner] Failed to parse JSON response, using defaults.\n` +
+            `Parse error: ${parseError.message}\n` +
+            `Response text (first 500 chars): ${textPreview}\n` +
+            `Response length: ${text.length} characters`
+        );
+    } else if (parsedJson && !isValidMotionInference(parsedJson)) {
+        console.warn(
+            `[MotionPlanner] JSON response did not pass validation, using defaults.\n` +
+            `Parsed value type: ${typeof parsedJson}\n` +
+            `Response text (first 500 chars): ${textPreview}\n` +
+            `Response length: ${text.length} characters`
+        );
+    } else {
+        console.warn(
+            `[MotionPlanner] Failed to parse/validate JSON response, using defaults.\n` +
+            `Response text (first 500 chars): ${textPreview}\n` +
+            `Response length: ${text.length} characters`
+        );
+    }
+}
+
+/**
+ * Attempt to parse JSON and capture error details
+ */
+function attemptJsonParse(text: string): { error: Error | null; parsed: unknown | null } {
+    try {
+        const jsonMatch = text.match(/\{[\s\S]*\}/);
+        const jsonText = jsonMatch ? jsonMatch[0] : text;
+        const parsed = JSON.parse(jsonText);
+        return { error: null, parsed };
+    } catch (error) {
+        const err = error instanceof Error ? error : new Error(String(error));
+        return { error: err, parsed: null };
+    }
+}
+
+// =============================================================================
 // Core Functions
 // =============================================================================
 
@@ -181,47 +294,48 @@ export async function inferMotionFromAction(
         // Resolve model alias to full model ID
         const modelAlias = getEffectiveModel("action_analysis", "text");
         const { realModelId } = resolveModelProvider(modelAlias);
+        
+        // Prepare AI call context for verbose logging
+        const context: AICallContext = {
+            caller: 'MotionPlanner.inferMotionFromAction',
+            configSource: {
+                modelConfig: `config/models.yaml -> action_analysis (${modelAlias})`,
+            },
+        };
+        
         const response = await genAI.models.generateContent({
             model: realModelId,
             contents,
             config: {
                 responseMimeType: 'application/json',
             },
-        });
+        }, context);
 
         const text = response.text?.trim() || '';
-        if (text) {
-            let result: MotionInference;
-            try {
-                // Try to extract JSON from text (in case there's extra text before/after)
-                const jsonMatch = text.match(/\{[\s\S]*\}/);
-                const jsonText = jsonMatch ? jsonMatch[0] : text;
-                result = JSON.parse(jsonText) as MotionInference;
-            } catch (_parseError) {
-                console.warn(`[MotionPlanner] Failed to parse JSON response, using defaults. Text: ${text.substring(0, 200)}...`);
-                // Return default values if JSON parsing fails
-                return {
-                    motionLevel: 5,
-                    cameraMotion: 'static',
-                    motionPrompt: buildMotionPrompt(action, emotion),
-                    negativePrompt: '',
-                };
-            }
-
-            // Validate and clamp values
-            result.motionLevel = Math.max(1, Math.min(10, result.motionLevel || 5));
-            if (!['zoom_in', 'zoom_out', 'pan_left', 'pan_right', 'shake', 'static'].includes(result.cameraMotion)) {
-                result.cameraMotion = 'static';
-            }
-            // Ensure motionPrompt exists
-            if (!result.motionPrompt) {
-                result.motionPrompt = buildMotionPrompt(action, emotion);
-            }
-
-            return result;
+        if (!text) {
+            console.warn('[MotionPlanner] Empty response from AI, using defaults');
+            return createDefaultMotionInference(action, emotion);
         }
+
+        const defaultResult = createDefaultMotionInference(action, emotion);
+        
+        // Attempt to parse JSON to capture error details
+        const { error: parseError, parsed: parsedJson } = attemptJsonParse(text);
+        
+        // Use parseAIResponse with validator
+        const result = parseAIResponse<MotionInference>(text, defaultResult, isValidMotionInference);
+
+        // If parsing or validation failed, log detailed error information
+        if (result === defaultResult && text.trim() !== '') {
+            logParseError(text, parseError, parsedJson);
+        }
+
+        // Validate and normalize values
+        return normalizeMotionInference(result, action, emotion);
     } catch (error) {
-        console.error('[MotionPlanner] AI inference failed:', error);
+        const errorMessage = error instanceof Error ? error.message : String(error);
+        const errorStack = error instanceof Error ? error.stack : undefined;
+        console.error(`[MotionPlanner] AI inference failed: ${errorMessage}`, errorStack ? `\nStack: ${errorStack}` : '');
     }
 
     // Fallback to rule-based inference

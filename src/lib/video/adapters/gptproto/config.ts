@@ -3,6 +3,7 @@
  */
 
 import { ApiFormat, ModelVariant } from './types';
+import { getVideoConfig } from '@/lib/config/server';
 
 // =============================================================================
 // API Endpoints
@@ -58,12 +59,30 @@ export const DURATION_CONFIG: Record<ApiFormat, Record<ModelVariant, number[]>> 
 // Size Mappings
 // =============================================================================
 
-export const SIZE_MAP: Record<string, string> = {
-    '16:9': '1280x720',
-    '9:16': '720x1280',
-    '1:1': '1280x720',  // No square support, use landscape
-    '4:3': '1280x720',
-    '3:4': '720x1280',
-};
+/**
+ * Get default size from global config
+ */
+export function getDefaultSize(): string {
+    const config = getVideoConfig();
+    return config.generation?.default_size || '1280x720';
+}
 
-export const DEFAULT_SIZE = '1280x720';
+/**
+ * Get size map from global config
+ */
+export function getSizeMap(): Record<string, string> {
+    const config = getVideoConfig();
+    return config.generation?.size_map || {
+        '16:9': '1280x720',
+        '9:16': '720x1280',
+        '1:1': '1280x720',
+        '4:3': '1280x720',
+        '3:4': '720x1280',
+    };
+}
+
+// Keep backward compatibility - export as constants that call functions
+// Note: These are evaluated once at module load time, so they won't update if config changes
+// For dynamic values, use getDefaultSize() and getSizeMap() functions instead
+export const DEFAULT_SIZE = getDefaultSize();
+export const SIZE_MAP = getSizeMap();

@@ -2,10 +2,12 @@
 import axios from 'axios';
 import * as fs from 'fs';
 import * as path from 'path';
+import { getSizeForAspectRatio } from '@/lib/video/utils/resolutionResolver';
 
 const API_ENDPOINTS = {
     GENERATE: "https://yunwu.ai/v1/video/create",
     CHECK_STATUS: "https://yunwu.ai/v1/video/query",
+    DOWNLOAD_CONTENT: "https://yunwu.ai/v1/videos",
 };
 
 export interface YunwuGenerateParams {
@@ -102,10 +104,10 @@ export class YunwuClient {
 
         // 3. Apply Size Strategy
         if (modelConfig.sizeStrategy === 'explicit-resolution') {
-            // Determine resolution based on aspect ratio (defaulting to 1080p class)
-            if (data.aspect_ratio === '9:16') data.size = "1080x1920";
-            else if (data.aspect_ratio === '1:1') data.size = "1024x1024";
-            else data.size = "1920x1080";
+            // Determine resolution based on aspect ratio (using config)
+            data.size = getSizeForAspectRatio(data.aspect_ratio);
+            // Override for 1:1 aspect ratio (special case)
+            if (data.aspect_ratio === '1:1') data.size = "1024x1024";
         } else {
             // Default 'large-preset'
             data.size = params.size || "large";
@@ -183,9 +185,9 @@ export class YunwuClient {
             formData.append('seconds', String(params.duration || modelConfig.defaultDuration));
 
             // Force aspect_ratio and size if not provided, but respect params if they are.
-            // User requested 1280x720 support.
-            const size = params.size || '1920x1080';
             const aspectRatio = params.aspectRatio || '16:9';
+            // Get resolution from config (with aspect ratio fallback)
+            const size = params.size || getSizeForAspectRatio(aspectRatio);
 
             formData.append('aspect_ratio', aspectRatio);
             formData.append('size', size);
@@ -315,6 +317,30 @@ export class YunwuClient {
                     };
                 }
                 throw new Error(`Yunwu Status API failed: ${error.response.status} ${JSON.stringify(error.response.data)}`);
+            }
+            throw error;
+        }
+    }
+
+    /**
+     * Download video content using the /v1/videos/{id}/content endpoint
+     * This is the primary method for downloading Yunwu videos (direct OSS download is skipped)
+     */
+    async downloadVideoContent(taskId: string): Promise<Buffer> {
+        try {
+            const response = await axios.get(
+                `${API_ENDPOINTS.DOWNLOAD_CONTENT}/${taskId}/content`,
+                {
+                    headers: this.getHeaders(),
+                    responseType: 'arraybuffer',
+                    timeout: 300000, // 5 minutes for large video files
+                }
+            );
+
+            return Buffer.from(response.data);
+        } catch (error) {
+            if (axios.isAxiosError(error) && error.response) {
+                throw new Error(`Yunwu Download Content API failed: ${error.response.status} ${JSON.stringify(error.response.data)}`);
             }
             throw error;
         }

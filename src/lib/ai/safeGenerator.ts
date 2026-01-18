@@ -1,10 +1,11 @@
-import { unifiedAI as genAI } from "./unifiedClient";
+import { unifiedAI as genAI, type AICallContext } from "./unifiedClient";
 import { getEffectiveModel } from "@/lib/config/server";
 import { logger } from "@/lib/infra/logger";
 import { sanitizeContent } from "./contentSanitizer";
 import { buildContentArray } from "@/lib/ai/config";
 import { DEFAULT_TEXT_SAFETY_SETTINGS } from "./safetySettings";
 import type { EpisodeSanitizationConfig, SeriesSanitizationConfig } from "@/types/episode";
+import type { ConfigSource } from '@/lib/cli/utils/aiRequestLogger';
 
 export interface SafeGenerateOptions {
     /**
@@ -46,8 +47,17 @@ export async function safeGenerateContent(
     const currentModel = getEffectiveModel(options.modelKey as any, "text");
     const safetySettings = options.safetySettings || DEFAULT_TEXT_SAFETY_SETTINGS;
 
-    const generate = async (promptText: string) => {
+    const generate = async (promptText: string, isRetry: boolean = false) => {
         const contents = buildContentArray(promptText);
+        
+        // Prepare AI call context for verbose logging
+        const context: AICallContext = {
+            caller: `${logPrefix}${isRetry ? ' (retry)' : ''}`,
+            configSource: {
+                modelConfig: `config/models.yaml -> ${options.modelKey} (${currentModel})`,
+            },
+        };
+        
         return await genAI.models.generateContent({
             model: currentModel,
             contents,
@@ -55,7 +65,7 @@ export async function safeGenerateContent(
                 responseMimeType: "application/json",
                 safetySettings,
             },
-        });
+        }, context);
     };
 
     const prompt = await Promise.resolve(createPrompt(originalText));
@@ -102,7 +112,7 @@ export async function safeGenerateContent(
                 const sanitizedPrompt = await Promise.resolve(createPrompt(sanitizedText));
 
                 // Retry generation
-                const retryResponse = await generate(sanitizedPrompt);
+                const retryResponse = await generate(sanitizedPrompt, true);
                 const retryText = retryResponse.text || "";
 
                 if (!retryText.trim()) {

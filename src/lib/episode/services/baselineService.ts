@@ -6,6 +6,8 @@ export interface ProductionLocks {
     imageEditModel?: string;
     videoModel?: string;
     imageResolution?: string;
+    videoResolution?: boolean;
+    aspectRatio?: boolean;
     highFidelityMode?: boolean;
     thresholds?: {
         similarity?: number;
@@ -135,6 +137,10 @@ export class BaselineService {
                 return !!productionLocks.videoModel;
             case "imageResolution":
                 return !!productionLocks.imageResolution;
+            case "videoResolution":
+                return !!productionLocks.videoResolution;
+            case "aspectRatio":
+                return !!productionLocks.aspectRatio;
             case "highFidelityMode":
                 return productionLocks.highFidelityMode !== undefined;
             default:
@@ -153,6 +159,8 @@ export class BaselineService {
         if (productionLocks.imageEditModel) locked.push("imageEditModel");
         if (productionLocks.videoModel) locked.push("videoModel");
         if (productionLocks.imageResolution) locked.push("imageResolution");
+        if (productionLocks.videoResolution) locked.push("videoResolution");
+        if (productionLocks.aspectRatio) locked.push("aspectRatio");
         if (productionLocks.highFidelityMode !== undefined) locked.push("highFidelityMode");
 
         return locked;

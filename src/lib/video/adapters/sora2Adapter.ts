@@ -15,6 +15,8 @@ import { VideoAdapter, GenerationResult, TaskStatus, AdapterCapabilities, regist
 import { VideoShotSpec } from '@/types/shotSpec';
 import { getProvidersConfig } from '@/lib/config/server';
 import { getVideoModelCapabilities, snapDuration } from '@/lib/modelCapabilities';
+import { logVideoRequest, type VideoRequestInfo, type FormDataField, type ImageInfo } from '@/lib/cli/utils/videoRequestLogger';
+import { getSizeForAspectRatio } from '@/lib/video/utils/resolutionResolver';
 // import * as fs from 'node:fs';
 // import * as path from 'node:path';
 
@@ -74,8 +76,9 @@ export class Sora2Adapter implements VideoAdapter {
             const durationValue = snapDuration('sora-2', parameters.duration || 5);
             const seconds = String(durationValue);
 
-            // Use default size (16:9 landscape HD)
-            const size = '1280x720';
+            // Get resolution from config (with aspect ratio fallback)
+            const aspectRatio = inputs.aspectRatio || '16:9';
+            const size = getSizeForAspectRatio(aspectRatio);
 
             // Build FormData for multipart upload
             const formData = new FormData();
@@ -84,11 +87,68 @@ export class Sora2Adapter implements VideoAdapter {
             formData.append('seconds', seconds);
             formData.append('size', size);
 
+            // Track FormData fields for verbose logging
+            const formDataFields: FormDataField[] = [
+                { name: 'model', value: 'sora-2', type: 'text' },
+                { name: 'prompt', value: inputs.positivePrompt, type: 'text' },
+                { name: 'seconds', value: seconds, type: 'text' },
+                { name: 'size', value: size, type: 'text' },
+            ];
+
+            const imageInfos: ImageInfo[] = [];
+
             // Add image reference if available
             if (inputs.startImage) {
                 const imageBlob = await this.prepareImageBlob(inputs.startImage);
                 if (imageBlob) {
                     formData.append('input_reference', imageBlob, 'input_reference.png');
+                    
+                    // Extract image info for logging
+                    const imageInfo: ImageInfo = {
+                        field: 'input_reference',
+                        filename: 'input_reference.png',
+                        size: imageBlob.size,
+                        mimeType: imageBlob.type,
+                        source: inputs.startImage.length > 100 ? `${inputs.startImage.substring(0, 100)}...` : inputs.startImage,
+                    };
+                    imageInfos.push(imageInfo);
+                    
+                    formDataFields.push({
+                        name: 'input_reference',
+                        value: 'input_reference.png',
+                        type: 'file',
+                        fileInfo: {
+                            filename: 'input_reference.png',
+                            size: imageBlob.size,
+                            mimeType: imageBlob.type,
+                        },
+                    });
+                }
+            }
+
+            // Log video request in verbose mode
+            if (typeof window === 'undefined') {
+                // Only in Node.js environment (CLI context)
+                try {
+                    const { isVerbose } = await import('@/lib/cli/utils/logger');
+                    if (isVerbose()) {
+                        const requestInfo: VideoRequestInfo = {
+                            adapter: 'Sora2Adapter',
+                            model: 'sora-2',
+                            provider: 'openai',
+                            endpoint: this.baseUrl,
+                            prompt: inputs.positivePrompt,
+                            formData: {
+                                fields: formDataFields,
+                            },
+                            images: imageInfos.length > 0 ? imageInfos : undefined,
+                            duration: durationValue,
+                            size,
+                        };
+                        logVideoRequest(requestInfo);
+                    }
+                } catch {
+                    // Ignore if logger is not available (e.g., in non-CLI contexts)
                 }
             }
 
@@ -200,7 +260,7 @@ export class Sora2Adapter implements VideoAdapter {
                     return { status: 'pending' };
                 case 'running':
                     return { status: 'processing' };
-                case 'completed':
+                case 'completed': {
                     // For completed tasks, fetch the video content URL
                     let videoUrl = result.output?.video_url;
 
@@ -224,6 +284,7 @@ export class Sora2Adapter implements VideoAdapter {
                         status: 'completed',
                         assetUrl: videoUrl,
                     };
+                }
                 case 'failed':
                     return {
                         status: 'failed',

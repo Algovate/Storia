@@ -126,7 +126,7 @@ async function prepareNextChainedSegment(
  * Handle video task completion: download, mix audio, and update panel
  */
 async function handleVideoCompletion(
-    task: Pick<VideoTaskContext, 'id' | 'panelId' | 'model'>,
+    task: Pick<VideoTaskContext, 'id' | 'panelId' | 'model' | 'externalId'>,
     episodeId: string,
     resultUrl: string
 ): Promise<string> {
@@ -140,7 +140,16 @@ async function handleVideoCompletion(
         let videoUrlToSave = resultUrl;
         if (resultUrl.startsWith('http://') || resultUrl.startsWith('https://')) {
             // Download remote video to local storage
-            const localPath = await downloadEpisodeVideo(resultUrl, episodeId, task.panelId);
+            // Pass taskId (externalId) and model (required for Yunwu URLs)
+            const localPath = await downloadEpisodeVideo(
+                resultUrl,
+                episodeId,
+                task.panelId,
+                {
+                    taskId: task.externalId || undefined,
+                    model: task.model || undefined
+                }
+            );
             if (localPath) {
                 videoUrlToSave = localPath;
                 logger.info(`[handleVideoCompletion] Successfully downloaded video to ${localPath}`);
@@ -655,7 +664,7 @@ export async function handleVideoTaskPoll(
             if (newStatus === "SUCCEEDED" && resultUrl && task.panelId) {
                 try {
                     resultUrl = await handleVideoCompletion(
-                        { id: task.id, panelId: task.panelId, model: task.model },
+                        { id: task.id, panelId: task.panelId, model: task.model, externalId: task.externalId },
                         episodeId,
                         resultUrl
                     );

@@ -894,11 +894,18 @@ export interface VideoProcessingConfig {
     video_generation_estimate_ms: number;
 }
 
+export interface VideoGenerationConfig {
+    default_size: string;
+    default_aspect_ratio: string;
+    size_map: Record<string, string>;
+}
+
 export interface VideoConfig {
     encoding: VideoEncodingConfig;
     stitching: VideoStitchingConfig;
     durations: VideoDurationsConfig;
     processing: VideoProcessingConfig;
+    generation: VideoGenerationConfig;
 }
 
 let _videoConfig: VideoConfig | null = null;

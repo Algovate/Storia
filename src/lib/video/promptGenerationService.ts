@@ -10,6 +10,8 @@ import { generateSoraPrompt, type SoraPromptInput } from './aiSoraPrompt';
 import { buildStandardVideoPrompt } from './templatePromptBuilder';
 import { getVideoModelCapabilities } from '@/lib/modelCapabilities';
 import { getVideoModelInfo } from '@/lib/modelCapabilities/loader';
+import { getSoraTemplateFileName } from './templateMapper';
+import { verbose } from '@/lib/cli/utils/logger';
 
 /**
  * Format model display string: id (name) to match models list format
@@ -66,12 +68,29 @@ export async function generateVideoPrompt(
     // Note: skipInference flag is now less relevant regarding cost, but we keep the logical branch
     if (isSoraModel) {
         try {
+            // Determine template file from style
+            const styleKey = inputContext.targetStyle || 'NARRATIVE_CINEMA';
+            const templateFile = getSoraTemplateFileName(styleKey);
+            const templatePath = templateFile ? `config/templates/${templateFile}` : null;
+            
+            // Log configuration source for verbose mode
+            const configSourceParts: string[] = [];
+            if (inputContext.targetStyle) {
+                // Determine where the style came from (would need to pass this from caller)
+                configSourceParts.push(`Style: ${styleKey}`);
+            }
+            if (templatePath) {
+                configSourceParts.push(`Template: ${templatePath}`);
+            }
+            
+            verbose(`[PromptGenerationService] Strategy: template-sora${configSourceParts.length > 0 ? ` (${configSourceParts.join(', ')})` : ''}`);
+            
             // Merge global negative prompt into the context if needed
             // (Note: aiSoraPrompt handles formatting, we just pass the raw inputs)
             const result = await generateSoraPrompt(inputContext);
 
             console.log(`[PromptGenerationService] Successfully generated Sora prompt using style: ${inputContext.targetStyle || 'NARRATIVE_CINEMA'}`);
-            console.log(`[PromptGenerationService] Generated prompt preview: ${result.prompt.substring(0, 200)}...`);
+            verbose(`[PromptGenerationService] Generated prompt: ${result.prompt.length} chars, negative: ${result.negativePrompt.length} chars`);
 
             return {
                 prompt: result.prompt,
@@ -87,6 +106,7 @@ export async function generateVideoPrompt(
         }
     } else {
         console.log(`[PromptGenerationService] Model ${modelDisplay} is not a Sora model (family: ${modelCaps.modelFamily}), using standard template`);
+        verbose(`[PromptGenerationService] Strategy: template-standard`);
     }
 
     // Strategy 2: Template-Based Prompt (Standard Models or Fallback)

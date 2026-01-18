@@ -6,6 +6,7 @@ import { GenerationResult, TaskStatus } from '../index';
 import { GptprotoAdapterConfig, OfficialCreateResponse, OfficialStatusResponse } from './types';
 import { API_ENDPOINTS } from './config';
 import { prepareImageBlob, mapAspectRatioToSize } from './utils';
+import { logVideoRequest, type VideoRequestInfo, type FormDataField, type ImageInfo } from '@/lib/cli/utils/videoRequestLogger';
 
 /**
  * Generate video using Official API format
@@ -24,6 +25,16 @@ export async function generateOfficial(
     formData.append('seconds', String(duration));
     formData.append('size', mapAspectRatioToSize(aspectRatio));
 
+    // Track FormData fields for verbose logging
+    const formDataFields: FormDataField[] = [
+        { name: 'model', value: config.modelVariant, type: 'text' },
+        { name: 'prompt', value: prompt, type: 'text' },
+        { name: 'seconds', value: String(duration), type: 'text' },
+        { name: 'size', value: mapAspectRatioToSize(aspectRatio), type: 'text' },
+    ];
+
+    const imageInfos: ImageInfo[] = [];
+
     // Log the prompt being sent
     console.log(`[${config.logPrefix}] Sending prompt:`, prompt.substring(0, 200));
 
@@ -32,11 +43,57 @@ export async function generateOfficial(
         if (imageBlob) {
             formData.append('input_reference', imageBlob, 'input_reference.png');
             console.log(`[${config.logPrefix}] Image attached: ${imageBlob.size} bytes, type: ${imageBlob.type}`);
+            
+            // Extract image info for logging
+            imageInfos.push({
+                field: 'input_reference',
+                filename: 'input_reference.png',
+                size: imageBlob.size,
+                mimeType: imageBlob.type,
+                source: startImage.length > 100 ? `${startImage.substring(0, 100)}...` : startImage,
+            });
+            
+            formDataFields.push({
+                name: 'input_reference',
+                value: 'input_reference.png',
+                type: 'file',
+                fileInfo: {
+                    filename: 'input_reference.png',
+                    size: imageBlob.size,
+                    mimeType: imageBlob.type,
+                },
+            });
         } else {
             console.warn(`[${config.logPrefix}] Failed to attach image, generating text-to-video instead`);
         }
     } else {
         console.log(`[${config.logPrefix}] No start image provided, using text-to-video`);
+    }
+
+    // Log video request in verbose mode (before sending)
+    if (typeof window === 'undefined') {
+        try {
+            const { isVerbose } = await import('@/lib/cli/utils/logger');
+            if (isVerbose()) {
+                const requestInfo: VideoRequestInfo = {
+                    adapter: `GptProtoAdapter (${config.apiFormat})`,
+                    model: config.modelVariant,
+                    provider: 'gptproto',
+                    endpoint: API_ENDPOINTS.official.create,
+                    prompt,
+                    formData: {
+                        fields: formDataFields,
+                    },
+                    images: imageInfos.length > 0 ? imageInfos : undefined,
+                    duration,
+                    size: mapAspectRatioToSize(aspectRatio),
+                    aspectRatio: aspectRatio || undefined,
+                };
+                logVideoRequest(requestInfo);
+            }
+        } catch {
+            // Ignore if logger is not available
+        }
     }
 
     const response = await fetch(API_ENDPOINTS.official.create, {

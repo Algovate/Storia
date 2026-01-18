@@ -118,6 +118,7 @@ model Episode {
   stylePreset                  String? // Type-specific style preset identifier
   styleDetail                  String? // Custom style detail prompt
   aspectRatio                  String             @default("16:9") // Aspect ratio for all panels in this episode
+  videoResolution              String? // Video resolution override (inherits from Series if null)
   videoModel                   String             @default("local-ffmpeg") // Video generation model: "local-ffmpeg" | "volcengine-v2"
   ttsModel                     String             @default("volcengine") // TTS engine: "volcengine" | "gemini"
   narratorVoiceConfig          String? // JSON: VoiceConfig for episode-level narrator voice
@@ -196,6 +197,7 @@ model Series {
   imageResolution      String? // Preferred resolution for the series (e.g. "1K" | "2K" | "4K")
   targetDuration       Int?                @default(180) // Default target duration for episodes in seconds
   aspectRatio          String              @default("16:9") // Default aspect ratio for episodes
+  videoResolution      String? // Default video resolution (e.g., "1280x720")
   imageGenModel        String? // Preferred image generation model (e.g. "gemini" | "doubao")
   imageEditModel       String? // Preferred image edit model for guided improvements (i2i)
   highFidelityMode     Boolean             @default(false) // Enable high-fidelity multi-character consistency

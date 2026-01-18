@@ -3,6 +3,8 @@ import { VideoAdapter, GenerationResult, TaskStatus, AdapterCapabilities, regist
 import { VideoShotSpec } from '@/types/shotSpec';
 import { getVideoModelCapabilities } from '@/lib/modelCapabilities';
 import { YunwuClient } from './client';
+import { logVideoRequest, type VideoRequestInfo, type FormDataField, type ImageInfo } from '@/lib/cli/utils/videoRequestLogger';
+import { getSizeForAspectRatio } from '@/lib/video/utils/resolutionResolver';
 
 const ADAPTER_NAME = 'yunwu-sora-2';
 const CLIENT = new YunwuClient();
@@ -37,12 +39,24 @@ export function createYunwuAdapter(): VideoAdapter {
                     console.log(`[${ADAPTER_NAME}] Detected Data URI image inputs. using multipart upload...`);
 
                     const imageBuffers: { referenceImage?: Buffer; startImage?: Buffer } = {};
+                    const imageInfos: ImageInfo[] = [];
 
                     // Process Start Image
                     if (isStartImageData) {
                         const matches = inputs.startImage!.match(/^data:([A-Za-z-+\/]+);base64,(.+)$/);
                         if (matches && matches.length === 3) {
                             imageBuffers.startImage = Buffer.from(matches[2], 'base64');
+                            
+                            // Extract image info for logging
+                            const base64Data = matches[2];
+                            const size = Math.round((base64Data.length * 3) / 4);
+                            imageInfos.push({
+                                field: 'input_source',
+                                filename: 'start_image.jpg',
+                                size,
+                                mimeType: matches[1],
+                                source: inputs.startImage!.length > 100 ? `${inputs.startImage!.substring(0, 100)}...` : inputs.startImage!,
+                            });
                         }
                     }
 
@@ -51,16 +65,77 @@ export function createYunwuAdapter(): VideoAdapter {
                         const matches = inputs.characterReferenceUrl!.match(/^data:([A-Za-z-+\/]+);base64,(.+)$/);
                         if (matches && matches.length === 3) {
                             imageBuffers.referenceImage = Buffer.from(matches[2], 'base64');
+                            
+                            // Extract image info for logging
+                            const base64Data = matches[2];
+                            const size = Math.round((base64Data.length * 3) / 4);
+                            imageInfos.push({
+                                field: 'input_reference',
+                                filename: 'reference_image.jpg',
+                                size,
+                                mimeType: matches[1],
+                                source: inputs.characterReferenceUrl!.length > 100 ? `${inputs.characterReferenceUrl!.substring(0, 100)}...` : inputs.characterReferenceUrl!,
+                            });
                         }
                     }
 
+                    // Get resolution from config (with aspect ratio fallback)
+                    const aspectRatio = parameters.aspectRatio || '16:9';
+                    const size = getSizeForAspectRatio(aspectRatio);
+                    
                     const params = {
                         model: modelId,
                         prompt: inputs.positivePrompt,
                         duration: parameters.duration,
                         orientation: orientation,
-                        size: "1280x720", // Explicitly set to 720p as requested (1289x720 interprets to standard 720p 16:9)
+                        size,
                     };
+
+                    // Log video request in verbose mode (before sending)
+                    if (typeof window === 'undefined') {
+                        try {
+                            const { isVerbose } = await import('@/lib/cli/utils/logger');
+                            if (isVerbose()) {
+                                const formDataFields: FormDataField[] = [
+                                    { name: 'model', value: modelId, type: 'text' },
+                                    { name: 'prompt', value: inputs.positivePrompt, type: 'text' },
+                                    { name: 'seconds', value: String(params.duration || 5), type: 'text' },
+                                    { name: 'aspect_ratio', value: params.orientation === 'portrait' ? '9:16' : params.orientation === 'square' ? '1:1' : '16:9', type: 'text' },
+                                    { name: 'size', value: params.size, type: 'text' },
+                                ];
+                                
+                                // Add image fields
+                                imageInfos.forEach((img) => {
+                                    formDataFields.push({
+                                        name: img.field,
+                                        value: img.filename || img.field,
+                                        type: 'file',
+                                        fileInfo: {
+                                            filename: img.filename,
+                                            size: img.size,
+                                            mimeType: img.mimeType,
+                                        },
+                                    });
+                                });
+                                
+                                const requestInfo: VideoRequestInfo = {
+                                    adapter: 'YunwuAdapter',
+                                    model: modelId,
+                                    provider: 'yunwu',
+                                    endpoint: 'https://yunwu.ai/v1/videos',
+                                    prompt: inputs.positivePrompt,
+                                    formData: { fields: formDataFields },
+                                    images: imageInfos.length > 0 ? imageInfos : undefined,
+                                    duration: params.duration,
+                                    size: params.size,
+                                    aspectRatio: params.orientation === 'portrait' ? '9:16' : params.orientation === 'square' ? '1:1' : '16:9',
+                                };
+                                logVideoRequest(requestInfo);
+                            }
+                        } catch {
+                            // Ignore if logger is not available
+                        }
+                    }
 
                     // Pass as object to match new signature
                     const response = await CLIENT.generateVideoMultipart(params, imageBuffers);
@@ -74,14 +149,59 @@ export function createYunwuAdapter(): VideoAdapter {
                 }
 
                 // Standard JSON generation (No Image or URL-based)
+                // Get resolution from config (with aspect ratio fallback)
+                const aspectRatio = parameters.aspectRatio || '16:9';
+                const size = getSizeForAspectRatio(aspectRatio);
+                
                 const params = {
                     model: modelId,
                     prompt: inputs.positivePrompt,
                     images: inputs.startImage && !inputs.startImage.startsWith('data:') ? [inputs.startImage] : [], // Only include if it's a URL, not a data URI
                     duration: parameters.duration,
                     orientation: orientation,
-                    size: "1280x720", // Explicitly set to 720p as requested (1289x720 interprets to standard 720p 16:9)
+                    size,
                 };
+
+                // Log video request in verbose mode (before sending)
+                if (typeof window === 'undefined') {
+                    try {
+                        const { isVerbose } = await import('@/lib/cli/utils/logger');
+                        if (isVerbose()) {
+                            const imageInfos: ImageInfo[] = [];
+                            if (params.images && params.images.length > 0) {
+                                params.images.forEach((imgUrl) => {
+                                    imageInfos.push({
+                                        field: 'image_url',
+                                        source: imgUrl.length > 100 ? `${imgUrl.substring(0, 100)}...` : imgUrl,
+                                    });
+                                });
+                            }
+                            
+                            const requestInfo: VideoRequestInfo = {
+                                adapter: 'YunwuAdapter',
+                                model: modelId,
+                                provider: 'yunwu',
+                                endpoint: 'https://yunwu.ai/v1/video/create',
+                                prompt: inputs.positivePrompt,
+                                jsonBody: {
+                                    model: params.model,
+                                    prompt: params.prompt,
+                                    image_url: params.images?.[0],
+                                    duration: params.duration,
+                                    aspect_ratio: params.orientation === 'portrait' ? '9:16' : params.orientation === 'square' ? '1:1' : '16:9',
+                                    size: params.size,
+                                },
+                                images: imageInfos.length > 0 ? imageInfos : undefined,
+                                duration: params.duration,
+                                size: params.size,
+                                aspectRatio: params.orientation === 'portrait' ? '9:16' : params.orientation === 'square' ? '1:1' : '16:9',
+                            };
+                            logVideoRequest(requestInfo);
+                        }
+                    } catch {
+                        // Ignore if logger is not available
+                    }
+                }
 
                 const response = await CLIENT.generateVideo(params);
 

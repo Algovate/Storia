@@ -11,6 +11,7 @@ import { VideoAdapter, GenerationResult, TaskStatus, AdapterCapabilities, regist
 import { VideoShotSpec, VolcengineParams } from '@/types/shotSpec';
 import { getProvidersConfig } from '@/lib/config/server';
 import { getVideoModelCapabilities, snapDuration } from '@/lib/modelCapabilities';
+import { logVideoRequest, type VideoRequestInfo, type ImageInfo } from '@/lib/cli/utils/videoRequestLogger';
 // import * as fs from 'node:fs';
 // import * as path from 'node:path';
 
@@ -145,6 +146,70 @@ export class VolcengineAdapter implements VideoAdapter {
             // Only add generate_audio if model supports it
             if (modelCaps.supportsAudio && volcParams?.style_preset === 'with_audio') {
                 requestBody.generate_audio = true;
+            }
+
+            // Log video request in verbose mode (before sending)
+            if (typeof window === 'undefined') {
+                try {
+                    const { isVerbose } = await import('@/lib/cli/utils/logger');
+                    if (isVerbose()) {
+                        // Extract image info from content
+                        const imageInfos: ImageInfo[] = [];
+                        content.forEach((item) => {
+                            if (item.type === 'image_url' && item.image_url) {
+                                const url = item.image_url.url;
+                                const role = item.role || 'unknown';
+                                
+                                // Try to extract size from data URI
+                                let size: number | undefined;
+                                let mimeType: string | undefined;
+                                if (url.startsWith('data:')) {
+                                    const match = url.match(/^data:([^;]+);base64,(.+)$/);
+                                    if (match) {
+                                        mimeType = match[1];
+                                        const base64Data = match[2];
+                                        size = Math.round((base64Data.length * 3) / 4);
+                                    }
+                                }
+                                
+                                imageInfos.push({
+                                    field: role === 'first_frame' ? 'startImage' : role === 'last_frame' ? 'endImage' : 'image',
+                                    source: url.length > 100 ? `${url.substring(0, 100)}...` : url,
+                                    size,
+                                    mimeType,
+                                });
+                            }
+                        });
+                        
+                        const requestInfo: VideoRequestInfo = {
+                            adapter: 'VolcengineAdapter',
+                            model: modelName,
+                            provider: 'volcengine',
+                            endpoint: `${this.baseUrl}/api/v3/contents/generations/tasks`,
+                            prompt: inputs.positivePrompt, // Original prompt (not including --dur)
+                            jsonBody: {
+                                model: modelName,
+                                content: content.map((item) => {
+                                    // Simplify content for display
+                                    if (item.type === 'text') {
+                                        return { type: 'text', text: item.text?.substring(0, 200) + (item.text && item.text.length > 200 ? '...' : '') };
+                                    }
+                                    if (item.type === 'image_url') {
+                                        return { type: 'image_url', role: item.role, url: item.image_url?.url?.substring(0, 100) + '...' };
+                                    }
+                                    return item;
+                                }),
+                                ...(requestBody.generate_audio ? { generate_audio: true } : {}),
+                            },
+                            images: imageInfos.length > 0 ? imageInfos : undefined,
+                            duration,
+                            otherParams: requestBody.generate_audio ? { generate_audio: true } : undefined,
+                        };
+                        logVideoRequest(requestInfo);
+                    }
+                } catch {
+                    // Ignore if logger is not available
+                }
             }
 
             // Submit task

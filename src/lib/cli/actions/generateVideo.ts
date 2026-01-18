@@ -3,6 +3,8 @@ import { prepareVideoGenerationContext } from '@/lib/video/contextBuilder';
 import { getVideoAdapter, type TaskStatus } from '@/lib/video/adapters';
 import { getVideoModelInfo } from '@/lib/modelCapabilities/loader';
 import { downloadEpisodeVideo } from '@/lib/infra/utils/fileUtils';
+import { getSoraTemplateFileName } from '@/lib/video/templateMapper';
+import { getVideoModelCapabilities } from '@/lib/modelCapabilities';
 import * as path from 'node:path';
 import type { StepOutput } from './types';
 import { formatElapsedTime, extractErrorMessage, logVideoGenerationApiCall } from './utils';
@@ -13,7 +15,7 @@ export async function generateVideoAction(
     model?: string,
     logApiCalls: boolean = false
 ): Promise<StepOutput> {
-    const { section, verbose, success, error: logError } = await import('@/lib/cli/utils/logger');
+    const { section, verbose, info, success, error: logError } = await import('@/lib/cli/utils/logger');
     section("=== STEP 3: Generating Video Clip ===");
 
     const startTime = Date.now();
@@ -34,6 +36,42 @@ export async function generateVideoAction(
             const displayName = modelInfo.name || modelId;
             const provider = modelInfo.provider || 'unknown';
             verbose(`Using model: ${displayName} (${provider}/${modelInfo.modelId})`);
+
+            // Determine and output reference image type and template info
+            const [panelData, episodeData] = await Promise.all([
+                prisma.panel.findUnique({
+                    where: { id: panel.id },
+                    select: { shotTimelineGridImageUrl: true, imageUrl: true }
+                }),
+                prisma.episode.findUnique({
+                    where: { id: panel.episodeId },
+                    select: { referenceStrategy: true, soraGenerationStyle: true, series: { select: { soraGenerationStyle: true } } }
+                })
+            ]);
+
+            // Determine reference image type with details
+            let referenceImageInfo: string;
+            if (panelData?.shotTimelineGridImageUrl) {
+                const gridFileName = panelData.shotTimelineGridImageUrl.split('/').pop() || 'unknown';
+                referenceImageInfo = `Shot Timeline Grid (${gridFileName})`;
+            } else if (episodeData?.referenceStrategy === "SMART_GRID") {
+                referenceImageInfo = "SMART_GRID (composite grid from multiple references)";
+            } else {
+                const startFrameName = panelData?.imageUrl?.split('/').pop() || 'default';
+                referenceImageInfo = `Start Frame (${startFrameName})`;
+            }
+            info(`Reference image: ${referenceImageInfo}`);
+
+            // Output template file info (for Sora models)
+            const modelCaps = getVideoModelCapabilities(modelId);
+            const isSoraModel = ['sora2', 'sora2-pro'].includes(modelCaps.modelFamily);
+            if (isSoraModel) {
+                const soraStyle = episodeData?.soraGenerationStyle || episodeData?.series?.soraGenerationStyle || null;
+                const templateFileName = getSoraTemplateFileName(soraStyle);
+                if (templateFileName) {
+                    info(`Template: ${templateFileName}`);
+                }
+            }
 
             const adapter = getVideoAdapter(modelId);
 
@@ -109,7 +147,16 @@ export async function generateVideoAction(
                             throw new Error('Panel missing episodeId, cannot download video');
                         }
 
-                        const localPath = await downloadEpisodeVideo(status.assetUrl, episodeId, panel.id);
+                        // Pass taskId and model for download (required for Yunwu URLs)
+                        const localPath = await downloadEpisodeVideo(
+                            status.assetUrl,
+                            episodeId,
+                            panel.id,
+                            {
+                                taskId: result.taskId || undefined,
+                                model: modelId
+                            }
+                        );
                         if (localPath) {
                             finalVideoUrl = localPath;
                             // Convert relative path to absolute path for display
@@ -147,7 +194,16 @@ export async function generateVideoAction(
                         throw new Error('Panel missing episodeId, cannot download video');
                     }
 
-                    const localPath = await downloadEpisodeVideo(result.assetUrl, episodeId, panel.id);
+                    // Pass taskId and model for download (required for Yunwu URLs)
+                    const localPath = await downloadEpisodeVideo(
+                        result.assetUrl,
+                        episodeId,
+                        panel.id,
+                        {
+                            taskId: result.taskId || undefined,
+                            model: modelId
+                        }
+                    );
                     if (localPath) {
                         finalVideoUrl = localPath;
                         // Convert relative path to absolute path for display

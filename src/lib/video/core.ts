@@ -2,6 +2,7 @@ import ffmpeg from 'fluent-ffmpeg';
 import ffmpegInstaller from '@ffmpeg-installer/ffmpeg';
 import path from 'path';
 import fs from 'fs';
+import { downloadFile } from '@/lib/infra/utils/fileUtils';
 
 // Set ffmpeg path
 ffmpeg.setFfmpegPath(ffmpegInstaller.path);
@@ -281,14 +282,13 @@ export async function getVideoDuration(videoUrl: string): Promise<number | null>
                 const headers = apiKey ? { 'Authorization': apiKey } : undefined;
 
                 console.log(`[getVideoDuration] Downloading authenticated video to temp file for duration extraction`);
-                const response = await fetch(videoUrl, { headers });
-                if (!response.ok) {
-                    console.warn(`[getVideoDuration] Failed to download video for duration extraction: ${response.status}`);
+                try {
+                    await downloadFile(videoUrl, tempFilePath, headers);
+                    absoluteVideoPath = tempFilePath;
+                } catch (error) {
+                    console.warn(`[getVideoDuration] Failed to download video for duration extraction:`, error instanceof Error ? error.message : String(error));
                     return null;
                 }
-                const buffer = await response.arrayBuffer();
-                fs.writeFileSync(tempFilePath, Buffer.from(buffer));
-                absoluteVideoPath = tempFilePath;
             } else {
                 // Try direct ffprobe on remote URL (may work for some URLs)
                 absoluteVideoPath = videoUrl;

@@ -126,6 +126,7 @@ function toPanelInput(
         aspectRatio,
         styleDetail,
         globalNegativePrompt,
+        shotTimeline: panel.shotTimeline || null,
     };
 }
 
@@ -410,8 +411,10 @@ export async function handleQueuedVideoTask(task: {
                     console.error("[VideoQueue] Failed to generate reference grid during queue processing:", e);
                     // Fallback to normal single frame (do nothing)
                 }
+            } else {
+                // Priority 3: Use start frame (default)
+                console.log(`[VideoQueue] Using start frame as reference image (default, from panel.imageUrl).`);
             }
-            // Priority 3: Use start frame (default, already set in panelInput.imageUrl)
         }
 
 

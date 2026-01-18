@@ -56,6 +56,7 @@ export interface Episode {
     stylePreset?: string | null;
     styleDetail?: string | null;
     aspectRatio?: string; // Aspect ratio for all panels (default "16:9")
+    videoResolution?: string | null; // Video resolution override (inherits from Series if null)
     videoModel?: string; // Video generation model (default "volcengine-seedance")
     ttsModel?: string; // TTS engine: "volcengine" | "gemini" (default "volcengine")
     narratorVoiceConfig?: VoiceConfig | null; // Episode-level narrator voice configuration
@@ -118,6 +119,9 @@ export interface Series {
     imageEditModel?: string | null;
     highFidelityMode?: boolean | null;
     videoModel?: string | null;
+    targetDuration?: number | null;
+    aspectRatio?: string | null;
+    videoResolution?: string | null; // Default video resolution (e.g., "1280x720")
     representationType?: RepresentationType | null;
     sandiaoMode?: boolean | null;
     sanitizationConfig?: SeriesSanitizationConfig | null; // Series-level sanitization settings

@@ -53,3 +53,17 @@ processing:
   
   # Progress estimation
   video_generation_estimate_ms: 480000 # 8 minutes
+
+# Video generation defaults
+generation:
+  # Default resolution for 16:9 aspect ratio (landscape)
+  default_size: "1280x720"
+  default_aspect_ratio: "16:9"
+  
+  # Resolution mapping by aspect ratio
+  size_map:
+    "16:9": "1280x720"
+    "9:16": "720x1280"
+    "1:1": "1280x720"  # No square support, use landscape
+    "4:3": "1280x720"
+    "3:4": "720x1280"

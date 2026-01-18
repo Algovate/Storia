@@ -4,6 +4,7 @@ import * as path from "node:path";
 import { PanelData } from "@/types/episode";
 import { generateSrtContent, generateTextSubtitles } from "./subtitleUtils";
 import { generateCapCutDraft, generateCapCutDraftInfo, generateCapCutDraftJson } from "./capcut";
+import { downloadFile } from "@/lib/infra/utils/fileUtils";
 
 // ============================================================================
 // ZIP Export Functions
@@ -145,16 +146,33 @@ export async function createVideoZip(
         archive.on("error", reject);
         archive.pipe(output);
 
+        const tempDir = path.join(process.cwd(), 'public', 'temp_frames');
+        if (!fs.existsSync(tempDir)) {
+            fs.mkdirSync(tempDir, { recursive: true });
+        }
+
         const promises = videoPanels.map(async (p) => {
+            let tempFilePath: string | null = null;
             try {
-                const res = await fetch(p.url);
-                if (res.ok) {
-                    const buf = Buffer.from(await res.arrayBuffer());
-                    const name = `${episodeName}_video_${String(p.order).padStart(3, "0")}.mp4`;
-                    archive.append(buf, { name });
-                }
+                // Download to temp file using downloadFile for consistent error handling
+                tempFilePath = path.join(tempDir, `video_${p.order}_${Date.now()}_${Math.random().toString(36).substring(7)}.mp4`);
+                await downloadFile(p.url, tempFilePath);
+
+                // Read file and add to archive
+                const buf = fs.readFileSync(tempFilePath);
+                const name = `${episodeName}_video_${String(p.order).padStart(3, "0")}.mp4`;
+                archive.append(buf, { name });
             } catch (e) {
                 console.error(`Failed to add video for panel ${p.order}`, e);
+            } finally {
+                // Clean up temp file
+                if (tempFilePath && fs.existsSync(tempFilePath)) {
+                    try {
+                        fs.unlinkSync(tempFilePath);
+                    } catch (cleanupErr) {
+                        console.warn(`Failed to cleanup temp file ${tempFilePath}:`, cleanupErr);
+                    }
+                }
             }
         });
 
