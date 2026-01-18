@@ -9,6 +9,23 @@
 import { generateSoraPrompt, type SoraPromptInput } from './aiSoraPrompt';
 import { buildStandardVideoPrompt } from './templatePromptBuilder';
 import { getVideoModelCapabilities } from '@/lib/modelCapabilities';
+import { getVideoModelInfo } from '@/lib/modelCapabilities/loader';
+
+/**
+ * Format model display string: id (name) to match models list format
+ */
+function formatModelDisplay(modelId: string, modelInfo: ReturnType<typeof getVideoModelInfo>): string {
+    return `${modelInfo.modelId || modelId} (${modelInfo.name || modelId})`;
+}
+
+/**
+ * Merge negative prompts from multiple sources, deduplicating values
+ */
+function mergeNegativePrompts(...prompts: (string | null | undefined)[]): string {
+    const validPrompts = prompts.filter(Boolean) as string[];
+    const allNegatives = validPrompts.flatMap(p => p.split(',').map(s => s.trim()).filter(Boolean));
+    return [...new Set(allNegatives)].join(', ');
+}
 
 export interface PromptGenerationOptions extends SoraPromptInput {
     // Shared options
@@ -36,11 +53,14 @@ export async function generateVideoPrompt(
 ): Promise<PromptGenerationResult> {
     const { model, ...inputContext } = options;
 
-    // Get model capabilities to determine strategy
+    // Get model capabilities and info to determine strategy
     const modelCaps = getVideoModelCapabilities(model);
+    const modelInfo = getVideoModelInfo(model);
     const isSoraModel = ['sora2', 'sora2-pro'].includes(modelCaps.modelFamily);
+    const modelDisplay = formatModelDisplay(model, modelInfo);
 
-    console.log(`[PromptGenerationService] Model: ${model}, Family: ${modelCaps.modelFamily}, IsSora: ${isSoraModel}, TargetStyle: ${inputContext.targetStyle || 'NARRATIVE_CINEMA (default)'}`);
+    const targetStyle = inputContext.targetStyle || 'NARRATIVE_CINEMA (default)';
+    console.log(`[PromptGenerationService] Model: ${modelDisplay}, Family: ${modelCaps.modelFamily}, IsSora: ${isSoraModel}, TargetStyle: ${targetStyle}`);
 
     // Strategy 1: Sora Template Prompt (Sora Models)
     // Note: skipInference flag is now less relevant regarding cost, but we keep the logical branch
@@ -66,7 +86,7 @@ export async function generateVideoPrompt(
             // Fall through to template strategy
         }
     } else {
-        console.log(`[PromptGenerationService] Model ${model} is not a Sora model (family: ${modelCaps.modelFamily}), using standard template`);
+        console.log(`[PromptGenerationService] Model ${modelDisplay} is not a Sora model (family: ${modelCaps.modelFamily}), using standard template`);
     }
 
     // Strategy 2: Template-Based Prompt (Standard Models or Fallback)
@@ -93,17 +113,11 @@ export async function generateVideoPrompt(
         // targetStyle is ignored by standard builder
     });
 
-    // Handle Negative Prompt Merging for Standard Strategy
-    // Template builder returns a default negative prompt, we should append the user's/global one
-    const negatives = [
+    // Merge negative prompts from template result and input context
+    const mergedNegative = mergeNegativePrompts(
         standardResult.negativePrompt,
-        inputContext.negativePrompt,
-        // If there was a explicit global negative prompt passed in context (sometimes passed as separate arg in old code)
-        // inputContext.negativePrompt usually contains the merged one in the caller, but let's be safe
-    ].filter(Boolean);
-
-    // Dedup and join
-    const mergedNegative = [...new Set(negatives.join(', ').split(',').map(s => s.trim()).filter(Boolean))].join(', ');
+        inputContext.negativePrompt
+    );
 
     return {
         prompt: standardResult.prompt,
