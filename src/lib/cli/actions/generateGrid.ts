@@ -1,6 +1,6 @@
 import prisma from '@/lib/infra/db';
 import { generateTimelineGridDirectly } from '@/lib/image/keyframeGrid';
-import { saveImageToFile } from '@/lib/image/operations';
+import { saveImageToFile, getImageFilePath } from '@/lib/image/operations';
 import { getStyleContext } from '@/lib/style/composer';
 import { collectPanelReferenceImages } from '@/lib/video/referenceCollector';
 import type { PanelWithRelations, EpisodeWithRelations } from '@/lib/video/referenceCollector';
@@ -93,7 +93,8 @@ export async function generateGridAction(
                     where: { id: panel.id },
                     data: { shotTimelineGridImageUrl: url, shotTimelineGridUpdatedAt: new Date() }
                 });
-                console.log(`✓ Grid saved: ${url}`);
+                const absolutePath = getImageFilePath(url);
+                console.log(`✓ Grid saved: ${absolutePath}`);
                 stepOutput.output = { success: true, imageUrl: url, prompt: result.prompt };
             }
         } else {

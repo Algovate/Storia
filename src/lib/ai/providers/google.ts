@@ -5,6 +5,28 @@ import { getEffectiveModel } from "@/lib/config/server";
 import { getImageModelCapabilities } from "@/lib/modelCapabilities";
 import type { GenerateContentResponse } from "@google/genai";
 
+/**
+ * Detects if a string is likely a base64-encoded string (without data: prefix)
+ * vs a URL path. Base64 strings are typically long and contain only base64 characters.
+ */
+function isLikelyBase64(str: string): boolean {
+    // Base64 strings are typically very long (images are usually > 1000 chars when base64 encoded)
+    // and contain only base64 characters: A-Z, a-z, 0-9, +, /, = (with = for padding)
+    if (str.length < 100) {
+        return false; // Too short to be a base64 image
+    }
+    
+    // Check if it contains only base64 characters (allowing for whitespace/newlines)
+    const base64Pattern = /^[A-Za-z0-9+/=\s\n\r]*$/;
+    if (!base64Pattern.test(str)) {
+        return false;
+    }
+    
+    // If it's very long (> 1000 chars) and matches base64 pattern, it's likely base64
+    // URLs are typically much shorter
+    return str.length > 1000;
+}
+
 export class GoogleProvider implements AIProvider {
     id = "google";
 
@@ -128,11 +150,79 @@ export class GoogleProvider implements AIProvider {
     async generateImage(input: ImageGenerationInput): Promise<ImageGenerationOutput> {
         const { prompt, referenceImages, aspectRatio, resolution } = input;
 
-        // Build content array with prompt and reference images
-        const images = referenceImages?.map(img => ({
-            data: img.data,
-            mimeType: img.mimeType || "image/png",
-        }));
+        // Convert reference images to base64 if needed
+        // buildContentArray expects base64 data (without data: prefix), not URLs/paths
+        const images = referenceImages ? (await Promise.all(
+            referenceImages.map(async (img) => {
+                let base64Data = img.data;
+                const mimeType = img.mimeType || "image/png";
+
+                try {
+                    // If already a data URI, extract the base64 portion
+                    if (base64Data.startsWith("data:")) {
+                        const parts = base64Data.split(",");
+                        if (parts.length === 2) {
+                            base64Data = parts[1];
+                        }
+                    }
+                    // Check if it's likely already a base64 string (without data: prefix)
+                    // This check must come BEFORE URL pattern checks because base64 strings
+                    // can start with "/" (which is a valid base64 character)
+                    else if (isLikelyBase64(base64Data)) {
+                        // Already base64, use as-is
+                    }
+                    // If it's a URL (starts with / or http), convert to base64
+                    else if (base64Data.startsWith("/") || base64Data.startsWith("http://") || base64Data.startsWith("https://")) {
+                        let base64: string | undefined;
+
+                        if (base64Data.startsWith("/")) {
+                            // Public path - use loadPublicImageAsBase64
+                            const { loadPublicImageAsBase64 } = await import("@/lib/image/operations");
+                            // loadPublicImageAsBase64 will log detailed error information including absolute path
+                            base64 = await loadPublicImageAsBase64(base64Data);
+                            
+                            // If loading failed and we have label information, log the source entity
+                            if (!base64 && img.label) {
+                                console.warn(`[GoogleProvider] Image missing from entity: ${img.label}`);
+                            }
+                        } else {
+                            // HTTP URL - fetch and convert
+                            try {
+                                const response = await fetch(base64Data);
+                                if (response.ok) {
+                                    const arrayBuffer = await response.arrayBuffer();
+                                    base64 = Buffer.from(arrayBuffer).toString("base64");
+                                } else {
+                                    console.error(`[GoogleProvider] Failed to fetch image from URL: HTTP ${response.status} - ${base64Data.substring(0, 100)}...`);
+                                }
+                            } catch (error) {
+                                console.error(`[GoogleProvider] Failed to fetch image from URL: ${base64Data.substring(0, 100)}...`, error);
+                            }
+                        }
+
+                        if (base64) {
+                            base64Data = base64;
+                        } else {
+                            // URL conversion failed - skip this image
+                            // Error details are already logged above
+                            return null;
+                        }
+                    }
+                    // Assume it's already base64 (without data: prefix) - for shorter base64 strings
+                    // that didn't match the isLikelyBase64 check
+                    // This is handled by default - base64Data is already set
+
+                    return {
+                        data: base64Data,
+                        mimeType,
+                    };
+                } catch (error) {
+                    // Log error and skip this image
+                    console.error(`[GoogleProvider] Failed to process image: ${img.label || base64Data.substring(0, 100)}`, error);
+                    return null;
+                }
+            })
+        )).filter((img): img is { data: string; mimeType: string } => img !== null) : undefined;
 
         const parts = buildContentArray(prompt, images);
         const contents = [{ parts }];
