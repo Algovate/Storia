@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
 import fs from "fs";
 import path from "path";
-import { EnhancedSoundEffect } from "@/lib/audio/sfxCategories";
+import type { EnhancedSoundEffect } from "@/lib/audio/sfxCategories";
 import { loadRuntimeSfxLibrary } from "@/lib/audio/sfxLibraryRuntime";
 import prisma from "@/lib/infra/db";
 import { handleSunoTaskPoll } from "@/lib/tasks/handlers/suno";
-import { AsyncTaskType, AsyncTask } from "@prisma/client";
+import { AsyncTaskType, type AsyncTask } from "@prisma/client";
 
 // =============================================================================
 // Constants
@@ -99,12 +99,33 @@ function getSfxStatus(
 }
 
 /**
+ * Ensure SFX directory structure exists
+ */
+function ensureSfxDirectoryStructure(publicSfxPath: string): void {
+    if (!fs.existsSync(publicSfxPath)) {
+        fs.mkdirSync(publicSfxPath, { recursive: true });
+    }
+
+    // Ensure category subdirectories exist
+    const categories = ["impact", "environment", "foley", "ui", "transition", "emotion"];
+    for (const category of categories) {
+        const categoryPath = path.join(publicSfxPath, category);
+        if (!fs.existsSync(categoryPath)) {
+            fs.mkdirSync(categoryPath, { recursive: true });
+        }
+    }
+}
+
+/**
  * Build the complete status list for all SFX entries
  */
 function buildStatusList(
     publicSfxPath: string,
     taskStatusMap: Map<string, SfxStatus>
 ): SfxStatusEntry[] {
+    // Ensure directory structure exists before checking files
+    ensureSfxDirectoryStructure(publicSfxPath);
+
     return loadRuntimeSfxLibrary().map(sfx => {
         const filePath = path.join(publicSfxPath, sfx.category, sfx.filename);
         const status = getSfxStatus(sfx.id, filePath, taskStatusMap);
