@@ -92,15 +92,15 @@ export async function generateVideoAction(
             
             const parts: string[] = [];
             if (characterRefs.length > 0) {
-                const charNames = characterRefs.map(r => r.label).join(', ');
+                const charNames = characterRefs.map(r => r.label || '').filter(Boolean).join(', ');
                 parts.push(`${characterRefs.length} character(s): ${charNames}`);
             }
             if (sceneRefs.length > 0) {
-                const sceneNames = sceneRefs.map(r => r.label.replace('Scene: ', '')).join(', ');
+                const sceneNames = sceneRefs.map(r => r.label?.replace('Scene: ', '') || '').filter(Boolean).join(', ');
                 parts.push(`${sceneRefs.length} scene(s): ${sceneNames}`);
             }
             if (itemRefs.length > 0) {
-                const itemNames = itemRefs.map(r => r.label.replace('Item: ', '')).join(', ');
+                const itemNames = itemRefs.map(r => r.label?.replace('Item: ', '') || '').filter(Boolean).join(', ');
                 parts.push(`${itemRefs.length} item(s): ${itemNames}`);
             }
             
