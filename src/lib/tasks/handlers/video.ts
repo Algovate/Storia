@@ -440,7 +440,7 @@ async function processNextChainSegment(
         // UPDATE TASK TO CONTINUE RUNNING
         chain.currentSegment += 1;
 
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+         
         await prisma.asyncTask.update({
             where: { id: task.id },
             data: {
@@ -538,7 +538,7 @@ export async function handleVideoTaskPoll(
         const taskTimeoutMs = config.task_timeout_ms;
 
         // Get task createdAt from database
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+         
         const taskRecord = await prisma.asyncTask.findUnique({
             where: { id: task.id },
             select: { createdAt: true, metadata: true }
@@ -563,7 +563,7 @@ export async function handleVideoTaskPoll(
 
         if (actualTaskAge > taskTimeoutMs) {
             logger.warn(`[TaskPoll] Task ${task.id} has timed out (age: ${Math.round(actualTaskAge / 1000 / 60)} minutes)`);
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+             
             await prisma.asyncTask.update({
                 where: { id: task.id },
                 data: {
@@ -648,7 +648,7 @@ export async function handleVideoTaskPoll(
         // Update task in database (always update progress for better feedback)
         const shouldUpdate = newStatus !== task.status || resultUrl || progress !== undefined;
         if (shouldUpdate) {
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+             
             await prisma.asyncTask.update({
                 where: { id: task.id },
                 data: {
@@ -758,7 +758,7 @@ export async function handleVideoTaskPoll(
 
         // Update task with error if we can't check status
         try {
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+             
             await prisma.asyncTask.update({
                 where: { id: task.id },
                 data: {

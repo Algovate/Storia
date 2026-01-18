@@ -383,7 +383,7 @@ async function handleGenericAnalysisTask(
     // 1. Prepare data
     // Cast to any to bypass strict compatibility check with configMapper's stricter type definition
     // which expects SoundDesignSpec object but implementation handles string.
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+     
     const loadTimer = LogTimer.start("LoadPanelDataForAnalysis");
     const panelsData = await loadPanelDataForAnalysis(
         episode as unknown as import("@/types/episode").Episode & { panels: import("@/types/episode").Panel[] },

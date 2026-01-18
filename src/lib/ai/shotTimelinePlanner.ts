@@ -41,7 +41,7 @@ export async function generateShotTimelinePlan(
     const prompt = buildShotTimelinePrompt(input);
 
     if (input.dryRun) {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+         
         return {
             prompt,
             model: modelName,

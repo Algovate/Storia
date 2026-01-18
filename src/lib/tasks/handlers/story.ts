@@ -413,7 +413,7 @@ export async function handleStoryParsingTask(task: AsyncTask) {
                     }
                 }));
 
-                // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                 
                 const mappingValidation = validateBeatPanelMapping(
                     enhancedBeats,
                     typedParsedData.scenes as unknown as import("@/types/episode").Scene[],
