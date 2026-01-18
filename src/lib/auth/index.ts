@@ -5,7 +5,7 @@
  */
 import NextAuth, { type NextAuthConfig } from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
-import { PrismaAdapter } from "@auth/prisma-adapter";
+// import { PrismaAdapter } from "@auth/prisma-adapter"; // JWT 策略下不需要 adapter
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/infra/db";
 
@@ -24,11 +24,12 @@ declare module "next-auth" {
     }
 
     interface User {
+        id?: string;
         role?: string;
     }
 }
 
-declare module "@auth/core/jwt" {
+declare module "next-auth/jwt" {
     interface JWT {
         id: string;
         role: string;
@@ -36,7 +37,8 @@ declare module "@auth/core/jwt" {
 }
 
 export const authConfig: NextAuthConfig = {
-    adapter: PrismaAdapter(prisma),
+    // 注意: 使用 JWT 策略时不需要 adapter，因为 JWT 不存储在数据库中
+    // adapter: PrismaAdapter(prisma), // JWT 策略下禁用 adapter
     session: {
         strategy: "jwt", // 使用 JWT 模式以支持 Credentials provider
     },
@@ -92,7 +94,7 @@ export const authConfig: NextAuthConfig = {
     callbacks: {
         async jwt({ token, user }) {
             if (user) {
-                token.id = user.id!;
+                token.id = user.id || "";
                 token.role = user.role || "user";
             }
             return token;
