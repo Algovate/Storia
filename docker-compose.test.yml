@@ -24,7 +24,10 @@ services:
       - VOLCENGINE_TTS_APPID=${VOLCENGINE_TTS_APPID:-}
       - VOLCENGINE_TTS_TOKEN=${VOLCENGINE_TTS_TOKEN:-}
       - SUNO_API_KEY=${SUNO_API_KEY:-}
-      - PUBLIC_BASE_URL=${PUBLIC_BASE_URL:-http://localhost:3000}
+      - PUBLIC_BASE_URL=${PUBLIC_BASE_URL:-http://localhost:3033}
+      # NextAuth v5 需要 AUTH_URL 来指定应用的公网URL（用于生成回调链接）
+      # 测试环境可以使用 localhost，但建议设置为实际访问地址
+      - AUTH_URL=${AUTH_URL:-${PUBLIC_BASE_URL:-http://localhost:3033}}
       - PORT=3000
       - HOSTNAME=0.0.0.0
       # 任务轮询间隔（可选）

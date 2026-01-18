@@ -25,6 +25,9 @@ nano .env.production
 **必需的环境变量**:
 - `DATABASE_URL`: PostgreSQL 连接字符串
 - `LLM_API_KEY`: Gemini API 密钥
+- `AUTH_URL`: 应用的公网访问地址（用于登录回调，如 `https://your-domain.com`）
+
+**重要提示**: 如果不设置 `AUTH_URL`，登录成功后可能会跳转到 `localhost`。请确保在生产环境中设置正确的公网URL。
 
 ### 2. 启动服务
 
@@ -193,6 +196,25 @@ sudo systemctl reload nginx
 检查 Nginx 配置中的 WebSocket 代理设置，确保：
 - `Upgrade` 和 `Connection` 头正确设置
 - `proxy_read_timeout` 设置足够大
+
+### 登录后跳转到 localhost
+
+如果登录成功后跳转到 `localhost`，请检查：
+
+1. **设置 AUTH_URL 环境变量**：
+   ```bash
+   AUTH_URL="https://your-domain.com"
+   ```
+   必须设置为应用的公网访问地址，不能是 `localhost` 或 `127.0.0.1`
+
+2. **重启应用**：
+   ```bash
+   docker-compose restart app
+   # 或
+   pm2 restart storia
+   ```
+
+3. **验证配置**：确保环境变量已正确加载
 
 ### 磁盘空间不足
 

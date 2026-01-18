@@ -39,6 +39,10 @@ declare module "next-auth/jwt" {
 export const authConfig: NextAuthConfig = {
     // 注意: 使用 JWT 策略时不需要 adapter，因为 JWT 不存储在数据库中
     // adapter: PrismaAdapter(prisma), // JWT 策略下禁用 adapter
+    // 设置信任的主机，允许从公网URL访问（部署环境必需）
+    // NextAuth v5 会自动从 AUTH_URL 环境变量读取公网URL
+    // 如果未设置 AUTH_URL，会尝试从请求头推断（需要 trustHost: true）
+    trustHost: true,
     session: {
         strategy: "jwt", // 使用 JWT 模式以支持 Credentials provider
     },
@@ -101,8 +105,8 @@ export const authConfig: NextAuthConfig = {
         },
         async session({ session, token }) {
             if (session.user) {
-                session.user.id = token.id;
-                session.user.role = token.role;
+                session.user.id = token.id as string;
+                session.user.role = token.role as string;
             }
             return session;
         },

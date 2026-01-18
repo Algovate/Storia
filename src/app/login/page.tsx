@@ -12,12 +12,47 @@ import { Loader2, ArrowRight } from "lucide-react";
 import { PageLayout, BrandLogo } from "@/components/landing";
 
 /**
+ * 验证和清理 callbackUrl，防止开放重定向攻击
+ * - 如果 callbackUrl 是完整 URL，提取路径部分
+ * - 确保路径是相对路径（以 / 开头）
+ * - 如果路径无效，返回默认路径 "/"
+ */
+function sanitizeCallbackUrl(callbackUrl: string | null): string {
+    if (!callbackUrl) {
+        return "/";
+    }
+
+    try {
+        // 如果包含协议（http:// 或 https://），说明是完整 URL
+        if (callbackUrl.startsWith("http://") || callbackUrl.startsWith("https://")) {
+            // 提取路径部分
+            const url = new URL(callbackUrl);
+            callbackUrl = url.pathname + url.search;
+        }
+
+        // 验证路径是否安全：必须以 / 开头，且不包含协议或域名
+        if (callbackUrl.startsWith("/") && !callbackUrl.includes("://")) {
+            // 确保路径不包含危险字符（基本验证）
+            if (!callbackUrl.includes("<") && !callbackUrl.includes(">")) {
+                return callbackUrl;
+            }
+        }
+    } catch {
+        // URL 解析失败，使用默认路径
+    }
+
+    // 如果验证失败，返回默认路径
+    return "/";
+}
+
+/**
  * 登录表单组件 (需要 useSearchParams，必须放在 Suspense 中)
  */
 function LoginForm() {
     const router = useRouter();
     const searchParams = useSearchParams();
-    const callbackUrl = searchParams.get("callbackUrl") || "/";
+    const rawCallbackUrl = searchParams.get("callbackUrl");
+    const callbackUrl = sanitizeCallbackUrl(rawCallbackUrl);
     const error = searchParams.get("error");
 
     const [email, setEmail] = useState("");

@@ -16,6 +16,9 @@ services:
       - VOLCENGINE_TTS_TOKEN=${VOLCENGINE_TTS_TOKEN:-}
       - SUNO_API_KEY=${SUNO_API_KEY:-}
       - PUBLIC_BASE_URL=${PUBLIC_BASE_URL:-http://localhost:3000}
+      # NextAuth v5 需要 AUTH_URL 来指定应用的公网URL（用于生成回调链接）
+      # 如果未设置，NextAuth 会尝试从请求头推断，但部署环境建议显式设置
+      - AUTH_URL=${AUTH_URL:-${PUBLIC_BASE_URL:-http://localhost:3000}}
       - PORT=3000
       - HOSTNAME=0.0.0.0
     volumes:

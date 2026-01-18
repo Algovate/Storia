@@ -559,6 +559,11 @@ HOSTNAME=0.0.0.0
 # 公网 URL (用于回调和 Webhook)
 PUBLIC_BASE_URL="https://your-domain.com"
 
+# NextAuth 认证 URL (必需，用于登录回调)
+# 必须设置为应用的公网访问地址，否则登录后会跳转到 localhost
+# 如果未设置，会尝试使用 PUBLIC_BASE_URL，但建议显式设置
+AUTH_URL="https://your-domain.com"
+
 # 存储配置 (如果使用 OSS)
 OSS_REGION="oss-cn-hangzhou"
 OSS_ACCESS_KEY_ID="your-key-id"
