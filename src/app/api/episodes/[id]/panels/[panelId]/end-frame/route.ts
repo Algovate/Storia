@@ -3,7 +3,7 @@ import prisma from "@/lib/infra/db";
 import { handleApiError, successResponse, badRequestResponse } from "@/lib/api/utils";
 import { writeFile, mkdir } from "fs/promises";
 import path from "path";
-import { v4 as uuidv4 } from "uuid";
+import { uuidv4Async } from "@/lib/utils/uuid";
 import { AsyncTaskType } from "@prisma/client";
 
 // POST /api/episodes/[id]/panels/[panelId]/end-frame
@@ -106,7 +106,7 @@ export async function PUT(
         }
 
         const buffer = Buffer.from(await file.arrayBuffer());
-        const filename = `keyframe_${panelId}_${Date.now()}_${uuidv4()}.png`;
+        const filename = `keyframe_${panelId}_${Date.now()}_${await uuidv4Async()}.png`;
 
         // Ensure directory exists
         const uploadDir = path.join(process.cwd(), "public", "uploads");

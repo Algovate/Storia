@@ -19,6 +19,7 @@ import { setSocketIO } from "../lib/ws";
 import { getAppConfig, getEnvInt } from "../lib/config/server";
 import prisma from "../lib/infra/db";
 import { processEpisodeTasks } from "../lib/tasks/poller";
+import { preloadUuid } from "../lib/utils/uuid";
 
 // Load config from YAML with env var overrides
 const appConfig = getAppConfig();
@@ -31,7 +32,9 @@ const taskPollIntervalMs = getEnvInt("TASK_POLL_INTERVAL_MS", 5000);
 const app = next({ dev, hostname, port });
 const handle = app.getRequestHandler();
 
-app.prepare().then(() => {
+app.prepare().then(async () => {
+    // Preload uuid module for synchronous access in compiled CommonJS code
+    await preloadUuid();
     // Create HTTP server
     const httpServer = createServer((req, res) => {
         const parsedUrl = parse(req.url!, true);

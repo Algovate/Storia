@@ -1,4 +1,4 @@
-import { v4 as uuidv4 } from 'uuid';
+import { uuidv4 } from '@/lib/utils/uuid';
 import { Panel, Character, SpeechTrack, SoundDesignSpec } from "@/types/episode";
 import { findCharacterFromDialogue, createVoiceLineSpec } from "@/lib/audio/soundDesign";
 import { parseMultiSpeakerDialogue } from "@/lib/tts/promptBuilder";

@@ -6,7 +6,7 @@
  * Uses V3 HTTP unidirectional API for TTS 2.0 support
  */
 
-import { v4 as uuidv4 } from "uuid";
+import { uuidv4Async } from "@/lib/utils/uuid";
 import type { TTSAdapter, TTSRequest, TTSResult, TTSVoice } from "./types";
 import { VOLCENGINE_VOICES, DEFAULT_VOLCENGINE_VOICE, getVolcengineVoice } from "./volcengineVoices";
 import { sanitizeTextForTTS } from "../../tts/utils";
@@ -103,7 +103,7 @@ export class VolcengineAdapter implements TTSAdapter {
                 loudness_ratio: request.volume || 1.0,
             },
             request: {
-                reqid: uuidv4(),
+                reqid: await uuidv4Async(),
                 text: textToSpeak,
                 text_type: "plain",
                 operation: "query",
