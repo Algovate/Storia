@@ -5,9 +5,14 @@ import { getVideoModelCapabilities } from '@/lib/modelCapabilities';
 import { YunwuClient } from './client';
 import { logVideoRequest, type VideoRequestInfo, type FormDataField, type ImageInfo } from '@/lib/cli/utils/videoRequestLogger';
 import { getSizeForAspectRatio } from '@/lib/video/utils/resolutionResolver';
+import * as fs from 'fs';
+import * as path from 'path';
 
 const ADAPTER_NAME = 'yunwu-sora-2';
 const CLIENT = new YunwuClient();
+
+// Default style for Yunwu API
+const DEFAULT_STYLE = 'anime';
 
 export function createYunwuAdapter(): VideoAdapter {
     return {
@@ -15,7 +20,7 @@ export function createYunwuAdapter(): VideoAdapter {
 
         async generate(spec: VideoShotSpec): Promise<GenerationResult> {
             try {
-                const { inputs, parameters } = spec;
+                const { inputs, parameters, vendorParams } = spec;
 
                 // Map Aspect Ratio to Orientation
                 let orientation: 'landscape' | 'portrait' | 'square' = 'landscape';
@@ -30,13 +35,49 @@ export function createYunwuAdapter(): VideoAdapter {
                     'yunwu-sora-2-storyboard': 'sora-2',
                 };
                 const modelId = modelMapping[parameters.model] || 'sora-2';
+                const isOpenAIModel = parameters.model === 'yunwu-sora-2-openai';
 
-                // Handle Reference Image or Start Image (Multipart) if present as Data URI
+                // Helper function to convert URL path to Buffer
+                const urlPathToBuffer = (urlPath: string): Buffer | null => {
+                    if (urlPath.startsWith('http://') || urlPath.startsWith('https://')) {
+                        return null; // Don't handle HTTP URLs here
+                    }
+                    
+                    // Handle public path like /images/...
+                    if (urlPath.startsWith('/')) {
+                        const publicPath = path.resolve(process.cwd(), 'public', urlPath.replace(/^\/+/, ''));
+                        if (fs.existsSync(publicPath)) {
+                            try {
+                                return fs.readFileSync(publicPath);
+                            } catch (error) {
+                                console.error(`[${ADAPTER_NAME}] Failed to read file: ${publicPath}`, error);
+                                return null;
+                            }
+                        }
+                    }
+                    
+                    return null;
+                };
+
+                // Handle Reference Image or Start Image (Multipart)
+                // For OpenAI model, always use multipart. For others, only if data URI
                 const isStartImageData = inputs.startImage && inputs.startImage.startsWith('data:');
                 const isRefImageData = inputs.characterReferenceUrl && inputs.characterReferenceUrl.startsWith('data:');
+                
+                // Check if we have URL paths that need conversion (for OpenAI model)
+                const startImageUrlPath = inputs.startImage && !isStartImageData && !inputs.startImage.startsWith('http') 
+                    ? inputs.startImage : null;
+                const refImageUrlPath = inputs.characterReferenceUrl && !isRefImageData && !inputs.characterReferenceUrl.startsWith('http')
+                    ? inputs.characterReferenceUrl : null;
 
-                if (isStartImageData || isRefImageData) {
-                    console.log(`[${ADAPTER_NAME}] Detected Data URI image inputs. using multipart upload...`);
+                // Determine if we should use multipart:
+                // 1. If we have data URI images (any model)
+                // 2. If OpenAI model has local/URL path images (non-HTTP)
+                const shouldUseMultipart = (isStartImageData || isRefImageData) || 
+                                          (isOpenAIModel && (startImageUrlPath || refImageUrlPath || isStartImageData || isRefImageData));
+
+                if (shouldUseMultipart) {
+                    console.log(`[${ADAPTER_NAME}] Using multipart upload${isOpenAIModel ? ' (yunwu-sora-2-openai requires multipart)' : ' (Data URI detected)'}...`);
 
                     const imageBuffers: { referenceImage?: Buffer; startImage?: Buffer } = {};
                     const imageInfos: ImageInfo[] = [];
@@ -58,6 +99,19 @@ export function createYunwuAdapter(): VideoAdapter {
                                 source: inputs.startImage!.length > 100 ? `${inputs.startImage!.substring(0, 100)}...` : inputs.startImage!,
                             });
                         }
+                    } else if (startImageUrlPath) {
+                        // Convert URL path to Buffer
+                        const buffer = urlPathToBuffer(startImageUrlPath);
+                        if (buffer) {
+                            imageBuffers.startImage = buffer;
+                            imageInfos.push({
+                                field: 'input_source',
+                                filename: path.basename(startImageUrlPath) || 'start_image.jpg',
+                                size: buffer.length,
+                                mimeType: 'image/jpeg',
+                                source: startImageUrlPath,
+                            });
+                        }
                     }
 
                     // Process Reference Image
@@ -77,11 +131,28 @@ export function createYunwuAdapter(): VideoAdapter {
                                 source: inputs.characterReferenceUrl!.length > 100 ? `${inputs.characterReferenceUrl!.substring(0, 100)}...` : inputs.characterReferenceUrl!,
                             });
                         }
+                    } else if (refImageUrlPath) {
+                        // Convert URL path to Buffer
+                        const buffer = urlPathToBuffer(refImageUrlPath);
+                        if (buffer) {
+                            imageBuffers.referenceImage = buffer;
+                            imageInfos.push({
+                                field: 'input_reference',
+                                filename: path.basename(refImageUrlPath) || 'reference_image.jpg',
+                                size: buffer.length,
+                                mimeType: 'image/jpeg',
+                                source: refImageUrlPath,
+                            });
+                        }
                     }
 
                     // Get resolution from config (with aspect ratio fallback)
                     const aspectRatio = parameters.aspectRatio || '16:9';
                     const size = getSizeForAspectRatio(aspectRatio);
+                    
+                    // Get style from vendorParams (mapped from episode.representationType)
+                    // Default to "anime" for Yunwu API
+                    const style = ((vendorParams as Record<string, unknown>)?.style as string | undefined) || DEFAULT_STYLE;
                     
                     const params = {
                         model: modelId,
@@ -89,6 +160,9 @@ export function createYunwuAdapter(): VideoAdapter {
                         duration: parameters.duration,
                         orientation: orientation,
                         size,
+                        watermark: false,
+                        private: false,
+                        style,
                     };
 
                     // Log video request in verbose mode (before sending)
@@ -102,6 +176,9 @@ export function createYunwuAdapter(): VideoAdapter {
                                     { name: 'seconds', value: String(params.duration || 5), type: 'text' },
                                     { name: 'aspect_ratio', value: params.orientation === 'portrait' ? '9:16' : params.orientation === 'square' ? '1:1' : '16:9', type: 'text' },
                                     { name: 'size', value: params.size, type: 'text' },
+                                    { name: 'watermark', value: String(params.watermark ?? false), type: 'text' },
+                                    { name: 'private', value: String(params.private ?? false), type: 'text' },
+                                    { name: 'style', value: params.style || DEFAULT_STYLE, type: 'text' },
                                 ];
                                 
                                 // Add image fields

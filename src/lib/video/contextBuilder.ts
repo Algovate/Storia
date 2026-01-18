@@ -56,6 +56,7 @@ export async function prepareVideoGenerationContext(
             sanitizationConfig: true,
             seriesId: true,
             // Episode-level style fields
+            representationType: true,
             stylePreset: true,
             styleDetail: true,
             aspectRatio: true,
@@ -256,7 +257,10 @@ export async function prepareVideoGenerationContext(
                 }
             }
             return panel.shotTimeline || null;
-        })()
+        })(),
+        
+        // Representation type from Episode
+        representationType: episode?.representationType || null,
     };
 
     const targetDuration = panelInput.videoDuration || 4;

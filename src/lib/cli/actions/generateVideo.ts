@@ -108,15 +108,33 @@ export async function generateVideoAction(
             }
 
             if (result.taskId && adapter.checkStatus) {
+                const pollingStartTime = Date.now();
+                let pollCount = 0;
+                let lastStatus: string | null = null;
                 verbose(`Task ID: ${result.taskId}, polling...`);
-                // Simple polling loop
+                
+                // Improved polling loop with better feedback
                 let status: TaskStatus = { status: 'processing' };
                 while (status.status === 'processing' || status.status === 'pending') {
                     await new Promise((r) => setTimeout(r, 5000));
+                    pollCount++;
                     status = await adapter.checkStatus(result.taskId);
-                    verbose(
-                        `Status: ${status.status}${status.progress ? ` (${status.progress}%)` : ''}`
-                    );
+                    
+                    // Calculate elapsed time
+                    const elapsedSeconds = Math.floor((Date.now() - pollingStartTime) / 1000);
+                    const elapsedStr = elapsedSeconds < 60 
+                        ? `${elapsedSeconds}s` 
+                        : `${Math.floor(elapsedSeconds / 60)}m ${elapsedSeconds % 60}s`;
+                    
+                    // Only log when status changes or every 5 polls to reduce noise
+                    const statusChanged = status.status !== lastStatus;
+                    const shouldLog = statusChanged || pollCount % 5 === 0;
+                    
+                    if (shouldLog) {
+                        const progressStr = status.progress ? ` (${status.progress}%)` : '';
+                        verbose(`[${pollCount}] Status: ${status.status}${progressStr} - ${elapsedStr} elapsed`);
+                        lastStatus = status.status;
+                    }
                 }
 
                 if (status.status === 'completed' && status.assetUrl) {

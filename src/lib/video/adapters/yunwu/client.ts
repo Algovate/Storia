@@ -10,6 +10,9 @@ const API_ENDPOINTS = {
     DOWNLOAD_CONTENT: "https://yunwu.ai/v1/videos",
 };
 
+// Default values for Yunwu API
+const DEFAULT_STYLE = 'anime';
+
 export interface YunwuGenerateParams {
     prompt: string;
     images?: string[];
@@ -18,6 +21,9 @@ export interface YunwuGenerateParams {
     size?: string; // allow '1920x1080', '1280x720' etc.
     model?: string;
     aspectRatio?: string; // e.g. '16:9'
+    watermark?: boolean;
+    private?: boolean;
+    style?: string;
 }
 
 export interface YunwuGenerateResponse {
@@ -191,6 +197,11 @@ export class YunwuClient {
 
             formData.append('aspect_ratio', aspectRatio);
             formData.append('size', size);
+
+            // Add watermark, private, style parameters (with defaults)
+            formData.append('watermark', String(params.watermark ?? false));
+            formData.append('private', String(params.private ?? false));
+            formData.append('style', params.style || DEFAULT_STYLE);
 
             if (imageBuffers.referenceImage) {
                 const blob = new Blob([imageBuffers.referenceImage as unknown as BlobPart], { type: 'image/jpeg' });

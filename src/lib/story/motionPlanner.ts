@@ -99,6 +99,8 @@ export interface PanelInput {
     depthOfField?: string | null;
     // Shot Timeline (formatted string from ShotTimelinePlan)
     shotTimeline?: string | null;
+    // Representation type from Episode (for vendor-specific parameters)
+    representationType?: string | null;
 }
 
 // =============================================================================
@@ -593,6 +595,20 @@ export async function generateShotSpecFromPanel(
     // Set aspect ratio if available (crucial for accurate generation)
     if (panel.aspectRatio) {
         spec.inputs.aspectRatio = panel.aspectRatio;
+    }
+
+    // Map representationType to vendor-specific style parameter (for Yunwu API)
+    if (panel.representationType) {
+        // Map representationType to Yunwu API style parameter
+        // Currently only 'anime' is explicitly supported by Yunwu API
+        if (panel.representationType === 'anime') {
+            spec.vendorParams = {
+                ...spec.vendorParams,
+                style: 'anime',
+            };
+        }
+        // Other representationTypes (comic, live_action, illustration, three_d)
+        // may not need style parameter or need different handling
     }
 
     return spec;
