@@ -3,7 +3,10 @@
  *
  * Uses dynamic import to support uuid v13+ (ES Module) in CommonJS context.
  * This module lazily loads uuid on first use and caches it for synchronous access.
+ * Falls back to Node.js built-in crypto.randomUUID() if module isn't loaded yet.
  */
+
+import { randomUUID } from 'crypto';
 
 let uuidV4: (() => string) | null = null;
 let uuidLoadPromise: Promise<void> | null = null;
@@ -39,18 +42,17 @@ async function ensureUuidLoaded(): Promise<void> {
 /**
  * Synchronous UUID v4 generator
  *
- * NOTE: This will throw if called before the module is loaded.
- * For server-side code that gets compiled to CommonJS, ensure this module
- * is imported early or use uuidv4Async() for async contexts.
+ * Uses the preloaded uuid module if available, otherwise falls back to
+ * Node.js built-in crypto.randomUUID() for synchronous operation.
+ * This ensures the function works even if preload hasn't completed.
  */
 export function uuidv4(): string {
-    if (!uuidV4) {
-        throw new Error(
-            'uuid module not loaded. Use uuidv4Async() in async contexts, ' +
-            'or ensure uuid module is preloaded by calling ensureUuidLoaded() first.'
-        );
+    if (uuidV4) {
+        return uuidV4();
     }
-    return uuidV4();
+    // Fallback to Node.js built-in crypto.randomUUID() if module not loaded yet
+    // This ensures synchronous operation even before preload completes
+    return randomUUID();
 }
 
 /**
