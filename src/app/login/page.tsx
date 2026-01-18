@@ -104,13 +104,7 @@ function LoginForm() {
             </CardContent>
             <CardFooter className="flex flex-col gap-2 text-center text-sm">
                 <div className="text-muted-foreground">
-                    还没有账号？{" "}
-                    <Link
-                        href="/register"
-                        className="text-primary hover:underline underline-offset-4"
-                    >
-                        立即注册
-                    </Link>
+                    如需创建账号，请联系管理员
                 </div>
             </CardFooter>
         </Card>

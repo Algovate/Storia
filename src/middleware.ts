@@ -2,23 +2,17 @@
  * Next.js 中间件 - 路由保护
  * 
  * 未认证用户访问受保护页面时自动重定向到登录页
+ * 默认所有路径都需要认证，只有明确标记为公开的路径才允许未登录访问
  */
 import { auth } from "@/lib/auth";
 import { NextResponse } from "next/server";
-
-// 需要认证的路径模式
-const protectedPaths = [
-    "/episodes",
-    "/series",
-    "/admin",
-    "/library",
-];
 
 // 公开路径（不需要认证）
 const publicPaths = [
     "/login",
     "/register",
     "/api/auth",
+    "/api/health",
 ];
 
 export default auth((req) => {
@@ -36,14 +30,7 @@ export default auth((req) => {
         return setPathnameHeader(NextResponse.next());
     }
 
-    // 检查是否是需要保护的路径
-    const isProtectedPath = protectedPaths.some((path) => pathname.startsWith(path));
-
-    // 如果不是受保护的路径，允许访问
-    if (!isProtectedPath) {
-        return setPathnameHeader(NextResponse.next());
-    }
-
+    // 默认所有路径都需要认证（除非是公开路径）
     // 检查用户是否已认证
     const isAuthenticated = !!req.auth?.user;
 
