@@ -1,0 +1,37 @@
+{
+  "compilerOptions": {
+    "outDir": "./dist/server",
+    "rootDir": "./src",
+    "baseUrl": ".",
+    "noEmit": false,
+    "noEmitOnError": false,
+    "module": "commonjs",
+    "target": "ES2020",
+    "moduleResolution": "node",
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "strict": true,
+    "resolveJsonModule": true,
+    "declaration": false,
+    "sourceMap": false,
+    "isolatedModules": false,
+    "lib": ["ES2022", "DOM"],
+    "paths": {
+      "@/*": ["./src/*"]
+    }
+  },
+  "include": [
+    "src/server/**/*",
+    "src/types/**/*",
+    "src/lib/ws/**/*",
+    "src/lib/config/**/*",
+    "src/lib/infra/**/*",
+    "src/lib/tasks/**/*"
+  ],
+  "exclude": [
+    "node_modules",
+    "dist",
+    "**/*.test.ts",
+    "**/*.spec.ts"
+  ]
+}

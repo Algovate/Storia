@@ -118,3 +118,4 @@ logs/
 
 # Pipeline generation output
 /output/
+dist/
