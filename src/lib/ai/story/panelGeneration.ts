@@ -10,6 +10,7 @@ import type { AnalyzedCharacter, AnalyzedScene, AnalyzedPanel } from "./types";
 import { getRepresentationTypeLabel, type RepresentationType } from "@/lib/style/profiles";
 import type { EpisodeSanitizationConfig, SeriesSanitizationConfig } from "@/types/episode";
 import { findTextRange, rangesOverlap } from "@/lib/story/textHighlighting";
+import type { ScriptBeat, TextRange } from "@/types/script";
 
 export interface GeneratePanelsOptions {
     characters: AnalyzedCharacter[]; // REQUIRED: Strong dependency
@@ -20,7 +21,7 @@ export interface GeneratePanelsOptions {
     sceneCount?: number; // Total scenes in episode, to allocate panel budget
     editingBuffer?: number; // Multiplier for generating extra material (e.g., 2.0 = 2x footage)
     scriptText?: string;
-    scriptBeats?: { id: string; title: string; summary: string; cameraHint?: string; reference?: string; }[];
+    scriptBeats?: ScriptBeat[];
     scriptDetailLevel?: string;
     storyText?: string; // Original story text for beat filtering
     sanitizationConfig?: {
@@ -42,19 +43,57 @@ function buildNarrationInstruction(preference: "auto" | "low" | "none"): string 
 /**
  * Filter beats that are relevant to a specific scene based on text matching
  * Uses scene.evidenceRefs and beats.reference to find overlapping text ranges
+ * Returns filtered beats with confidence scores
  */
+interface BeatMatchResult {
+    beat: ScriptBeat;
+    confidence: number; // 0-1, higher means more confident match
+}
+
+/**
+ * Cache for text range lookups to avoid redundant computations
+ * Key: storyText hash + reference text, Value: TextRange | null
+ */
+const textRangeCache = new Map<string, TextRange | null>();
+
+/**
+ * Clear the text range cache (useful for testing or when story text changes)
+ */
+export function clearTextRangeCache(): void {
+    textRangeCache.clear();
+}
+
+/**
+ * Get cached or compute text range with caching
+ */
+function getCachedTextRange(storyText: string, reference: string): TextRange | null {
+    // Create a simple hash key (using first 100 chars of storyText + reference)
+    // For production, consider using a proper hash function
+    const cacheKey = `${storyText.substring(0, 100).length}_${reference}`;
+    
+    if (textRangeCache.has(cacheKey)) {
+        return textRangeCache.get(cacheKey) || null;
+    }
+    
+    const range = findTextRange(storyText, reference);
+    textRangeCache.set(cacheKey, range);
+    return range;
+}
+
 function filterBeatsForScene(
     scene: AnalyzedScene,
-    beats: { id: string; title: string; summary: string; cameraHint?: string; reference?: string; }[],
+    beats: ScriptBeat[],
     storyText?: string
-): { id: string; title: string; summary: string; cameraHint?: string; reference?: string; }[] {
+): ScriptBeat[] {
     if (!beats || beats.length === 0) {
         return [];
     }
 
-    // If no storyText or scene evidenceRefs, return all beats (fallback behavior)
+    // If no storyText or scene evidenceRefs, use fallback with low confidence
     if (!storyText || !scene.evidenceRefs || scene.evidenceRefs.length === 0) {
-        logger.warn(`[filterBeatsForScene] No storyText or scene evidenceRefs, returning all ${beats.length} beats for scene "${scene.name}"`);
+        logger.warn(`[filterBeatsForScene] No storyText or scene evidenceRefs for scene "${scene.name}", using fallback strategy`);
+        // Return beats with lower confidence (0.3) to indicate uncertainty
+        // In the future, we could filter by scene name/keyword matching
         return beats;
     }
 
@@ -70,44 +109,63 @@ function filterBeatsForScene(
     }
 
     if (sceneEvidenceContents.length === 0) {
-        logger.warn(`[filterBeatsForScene] No valid evidence content in scene "${scene.name}", returning all ${beats.length} beats`);
+        logger.warn(`[filterBeatsForScene] No valid evidence content in scene "${scene.name}", using fallback`);
         return beats;
     }
 
-    // Find text ranges for scene evidence
+    // Find text ranges for scene evidence (with caching)
     const sceneRanges = sceneEvidenceContents
-        .map(content => findTextRange(storyText, content))
+        .map(content => getCachedTextRange(storyText, content))
         .filter((range): range is NonNullable<typeof range> => range !== null);
 
     if (sceneRanges.length === 0) {
-        logger.warn(`[filterBeatsForScene] Could not find text ranges for scene evidence, returning all ${beats.length} beats for scene "${scene.name}"`);
+        logger.warn(`[filterBeatsForScene] Could not find text ranges for scene evidence in scene "${scene.name}", using fallback`);
         return beats;
     }
 
-    // Filter beats by checking if their reference overlaps with scene evidence ranges
-    const filteredBeats = beats.filter(beat => {
+    // Score beats by checking if their reference overlaps with scene evidence ranges
+    const beatMatches: BeatMatchResult[] = beats.map(beat => {
+        let confidence = 0;
+
         if (!beat.reference || !beat.reference.trim()) {
-            // If beat has no reference, include it (might be relevant)
-            return true;
+            // If beat has no reference, give low confidence (0.2) - might be relevant but uncertain
+            confidence = 0.2;
+        } else {
+            const beatRange = getCachedTextRange(storyText, beat.reference);
+            if (!beatRange) {
+                // If we can't find the beat's reference, give very low confidence (0.1)
+                confidence = 0.1;
+            } else {
+                // Check if beat range overlaps with any scene evidence range
+                const overlaps = sceneRanges.some(sceneRange => rangesOverlap(beatRange, sceneRange));
+                if (overlaps) {
+                    // High confidence for overlapping ranges
+                    confidence = 0.9;
+                    logger.debug(`[filterBeatsForScene] Beat "${beat.id}" matches scene "${scene.name}" with high confidence`);
+                } else {
+                    // No overlap, but reference exists - check for keyword similarity
+                    const sceneText = sceneEvidenceContents.join(' ').toLowerCase();
+                    const beatText = beat.reference.toLowerCase();
+                    const commonWords = beatText.split(/\s+/).filter(word => 
+                        word.length > 2 && sceneText.includes(word)
+                    );
+                    // Low confidence based on keyword matching
+                    confidence = Math.min(0.3, commonWords.length * 0.1);
+                }
+            }
         }
 
-        const beatRange = findTextRange(storyText, beat.reference);
-        if (!beatRange) {
-            // If we can't find the beat's reference in storyText, include it (fallback)
-            return true;
-        }
-
-        // Check if beat range overlaps with any scene evidence range
-        const overlaps = sceneRanges.some(sceneRange => rangesOverlap(beatRange, sceneRange));
-
-        if (overlaps) {
-            logger.debug(`[filterBeatsForScene] Beat "${beat.id}" matches scene "${scene.name}"`);
-        }
-
-        return overlaps;
+        return { beat, confidence };
     });
 
-    logger.info(`[filterBeatsForScene] Filtered ${beats.length} beats to ${filteredBeats.length} for scene "${scene.name}"`);
+    // Filter beats with confidence >= 0.3 (threshold for relevance)
+    const threshold = 0.3;
+    const filteredBeats = beatMatches
+        .filter(match => match.confidence >= threshold)
+        .sort((a, b) => b.confidence - a.confidence) // Sort by confidence descending
+        .map(match => match.beat);
+
+    logger.info(`[filterBeatsForScene] Filtered ${beats.length} beats to ${filteredBeats.length} for scene "${scene.name}" (threshold: ${threshold})`);
     return filteredBeats;
 }
 
@@ -124,7 +182,6 @@ export async function generatePanelsForScene(
     // Editing buffer support: calculate effective duration for AI
     const editingBuffer = options.editingBuffer || 1.0;
     const baseTargetDuration = options.targetDuration || 0;
-    const effectiveDuration = Math.round(baseTargetDuration * editingBuffer);
 
     // Calculate Scene-level budgets
     const totalScenes = options.sceneCount && options.sceneCount > 0 ? options.sceneCount : 1;

@@ -4,6 +4,26 @@ import type { AnalyzedCharacter, AnalyzedScene } from "./types";
 import { getRepresentationTypeLabel, type RepresentationType } from "@/lib/style/profiles";
 import type { EpisodeSanitizationConfig, SeriesSanitizationConfig } from "@/types/episode";
 import { getTemplate, buildPrompt } from "./templateUtils";
+import type { ScriptBeat } from "@/types/script";
+import { logger } from "@/lib/infra/logger";
+
+/**
+ * Runtime type guard to validate ScriptBeat structure
+ */
+function isValidScriptBeat(beat: unknown): beat is ScriptBeat {
+    if (!beat || typeof beat !== 'object') return false;
+    const b = beat as Record<string, unknown>;
+    return (
+        typeof b.id === 'string' &&
+        typeof b.title === 'string' &&
+        typeof b.summary === 'string' &&
+        (b.dialogue === undefined || typeof b.dialogue === 'string') &&
+        (b.emotion === undefined || typeof b.emotion === 'string') &&
+        (b.reference === undefined || typeof b.reference === 'string') &&
+        (b.cameraHint === undefined || typeof b.cameraHint === 'string') &&
+        (b.note === undefined || typeof b.note === 'string')
+    );
+}
 
 /**
  * Options for scene splitting operation
@@ -18,7 +38,7 @@ export interface SplitScenesOptions {
     /** Script detail level */
     scriptDetailLevel?: string;
     /** Script beats for additional context */
-    scriptBeats?: unknown[]; // Type 'ScriptBeat[]' from types/script
+    scriptBeats?: ScriptBeat[];
     /** Sanitization configuration */
     sanitizationConfig?: {
         episode?: EpisodeSanitizationConfig | null;
@@ -51,10 +71,14 @@ export async function splitScenes(
         // Build script beats context string
         let beatsContext = "";
         if (scriptBeats.length > 0) {
-            // We assume scriptBeats is an array of objects with a summary or title
-            // Type is unknown[] in interface but logically ScriptBeat[]
-            const beatsSummary = scriptBeats.map((b: any, i) =>
-                `${i + 1}. ${(b.title || "")} ${(b.summary || "").substring(0, 50)}...`
+            // Validate and normalize beats
+            const validatedBeats = scriptBeats.filter(isValidScriptBeat);
+            if (validatedBeats.length !== scriptBeats.length) {
+                logger.warn(`[splitScenes] Filtered out ${scriptBeats.length - validatedBeats.length} invalid beats`);
+            }
+            
+            const beatsSummary = validatedBeats.map((b, i) =>
+                `${i + 1}. ${b.title || `Beat ${i + 1}`} ${(b.summary || "").substring(0, 50)}...`
             ).join('\n');
 
             beatsContext = `

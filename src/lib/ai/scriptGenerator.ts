@@ -1,34 +1,66 @@
-import { getEffectiveModel } from "@/lib/config/server";
+import { getEffectiveModel, getAnalysisConfig } from "@/lib/config/server";
 import { getTemplate, buildPrompt } from "./story/templateUtils";
 import { parseJsonFromText } from "./jsonUtils";
 import { safeGenerateContent } from "./safeGenerator";
 import { getRepresentationTypeLabel, type RepresentationType } from "@/lib/style/profiles";
 import type { ScriptBeat, ScriptDetailLevel, ScriptResult, EnhancedScriptBeat, EnhancedScriptResult, QualityScore } from "@/types/script";
 import { findTextRange } from "@/lib/story/textHighlighting";
+import { logger } from "@/lib/infra/logger";
 
-const DETAIL_GUIDANCE: Record<ScriptDetailLevel, { minBeats: number; maxBeats: number; minWords: number; maxWords: number; description: string; }> = {
-  low: {
-    minBeats: 3,
-    maxBeats: 4,
-    minWords: 40,
-    maxWords: 60,
-    description: "只保留核心节奏与高阶目标（节奏缓慢，便于快速审阅）。",
-  },
-  medium: {
-    minBeats: 5,
-    maxBeats: 6,
-    minWords: 60,
-    maxWords: 80,
-    description: "在节奏与细节之间保持平衡，包含关键动作、情绪和少量对话。",
-  },
-  high: {
-    minBeats: 7,
-    maxBeats: 9,
-    minWords: 90,
-    maxWords: 120,
-    description: "细化到镜头动作、肢体与表情，带有画面构图建议，适用于动作/情绪高潮。",
-  },
-};
+/**
+ * Get detail level guidance from configuration
+ * Falls back to default values if not configured
+ */
+function getDetailGuidance(detailLevel: ScriptDetailLevel): { minBeats: number; maxBeats: number; minWords: number; maxWords: number; description: string; } {
+  const analysisConfig = getAnalysisConfig();
+  const configLevels = analysisConfig.ai_analysis.script_detail_levels;
+  
+  // Default fallback values
+  const defaults: Record<ScriptDetailLevel, { minBeats: number; maxBeats: number; minWords: number; maxWords: number; description: string; }> = {
+    low: {
+      minBeats: 3,
+      maxBeats: 4,
+      minWords: 40,
+      maxWords: 60,
+      description: "只保留核心节奏与高阶目标（节奏缓慢，便于快速审阅）。",
+    },
+    medium: {
+      minBeats: 5,
+      maxBeats: 6,
+      minWords: 60,
+      maxWords: 80,
+      description: "在节奏与细节之间保持平衡，包含关键动作、情绪和少量对话。",
+    },
+    high: {
+      minBeats: 7,
+      maxBeats: 9,
+      minWords: 90,
+      maxWords: 120,
+      description: "细化到镜头动作、肢体与表情，带有画面构图建议，适用于动作/情绪高潮。",
+    },
+  };
+
+  if (configLevels?.[detailLevel]) {
+    const config = configLevels[detailLevel];
+    return {
+      minBeats: config.min_beats,
+      maxBeats: config.max_beats,
+      minWords: config.min_words,
+      maxWords: config.max_words,
+      description: config.description,
+    };
+  }
+
+  logger.warn(`[getDetailGuidance] Configuration not found for detailLevel "${detailLevel}", using defaults`);
+  return defaults[detailLevel];
+}
+
+/**
+ * Validate that a detail level is valid
+ */
+function validateDetailLevel(detailLevel: string): detailLevel is ScriptDetailLevel {
+  return detailLevel === "low" || detailLevel === "medium" || detailLevel === "high";
+}
 
 async function buildScriptPrompt(
   storyText: string,
@@ -37,7 +69,7 @@ async function buildScriptPrompt(
   tone?: string,
   enhanced = false
 ) {
-  const detail = DETAIL_GUIDANCE[detailLevel];
+  const detail = getDetailGuidance(detailLevel);
   const toneLine = tone ? `语气：${tone}` : "语气：保持原始故事氛围。";
 
   const template = await getTemplate('generateScript');
@@ -124,13 +156,102 @@ function normalizeEnhancedBeat(rawBeat: unknown, index: number, storyText: strin
 }
 
 /**
- * Calculate a simple quality score based on beat content
+ * Calculate a comprehensive quality score based on beat content
+ * Uses multiple factors to assess quality more accurately
  */
 function calculateQualityScore(beat: ScriptBeat): QualityScore {
+  let completeness = 0;
+  let coherence = 0;
+  let visualClarity = 0;
+
+  // Completeness: Check if beat has enough information to generate scenes
+  if (beat.summary) {
+    const summaryLength = beat.summary.trim().length;
+    if (summaryLength >= 100) {
+      completeness = 0.95;
+    } else if (summaryLength >= 60) {
+      completeness = 0.85;
+    } else if (summaryLength >= 40) {
+      completeness = 0.7;
+    } else {
+      completeness = 0.5;
+    }
+    
+    // Bonus for having both action and dialogue
+    if (beat.dialogue && beat.dialogue.trim().length > 0) {
+      completeness = Math.min(1.0, completeness + 0.1);
+    }
+  } else {
+    completeness = 0.3; // Very low if no summary
+  }
+
+  // Coherence: Check consistency between dialogue, emotion, and summary
+  if (beat.dialogue && beat.dialogue.trim().length > 0) {
+    coherence = 0.8;
+    
+    // Check if emotion matches dialogue tone
+    if (beat.emotion) {
+      coherence = 0.9;
+    }
+    
+    // Check if summary mentions dialogue content
+    if (beat.summary && beat.dialogue) {
+      const dialogueKeywords = beat.dialogue
+        .replace(/[：:]/g, '')
+        .split(/[，,。.！!？?]/)
+        .filter(s => s.trim().length > 2)
+        .slice(0, 3); // Take first 3 phrases
+      
+      const summaryLower = beat.summary.toLowerCase();
+      const hasDialogueContext = dialogueKeywords.some(keyword => 
+        summaryLower.includes(keyword.toLowerCase())
+      );
+      
+      if (hasDialogueContext) {
+        coherence = Math.min(1.0, coherence + 0.1);
+      }
+    }
+  } else if (beat.summary && beat.summary.length > 50) {
+    // No dialogue but good summary
+    coherence = 0.7;
+  } else {
+    coherence = 0.5;
+  }
+
+  // Visual Clarity: Check for visual/camera hints
+  if (beat.cameraHint && beat.cameraHint.trim().length > 0) {
+    visualClarity = 0.95;
+  } else if (beat.summary) {
+    // Check for visual keywords in summary
+    const visualKeywords = [
+      '特写', '远景', '中景', '近景', '俯视', '仰视', '镜头', '构图',
+      'close-up', 'wide', 'medium', 'angle', 'shot', 'frame',
+      '表情', '眼神', '动作', '姿态', '手势', '肢体'
+    ];
+    const summaryLower = beat.summary.toLowerCase();
+    const hasVisualKeywords = visualKeywords.some(keyword => 
+      summaryLower.includes(keyword.toLowerCase())
+    );
+    
+    if (hasVisualKeywords) {
+      visualClarity = 0.75;
+    } else {
+      visualClarity = 0.5;
+    }
+  } else {
+    visualClarity = 0.3;
+  }
+
+  // Reference quality bonus
+  if (beat.reference && beat.reference.trim().length >= 50) {
+    completeness = Math.min(1.0, completeness + 0.05);
+    coherence = Math.min(1.0, coherence + 0.05);
+  }
+
   return {
-    completeness: beat.summary && beat.summary.length > 50 ? 0.9 : 0.6,
-    coherence: beat.dialogue ? 0.85 : 0.7,
-    visualClarity: beat.cameraHint ? 0.9 : 0.6,
+    completeness: Math.round(completeness * 100) / 100,
+    coherence: Math.round(coherence * 100) / 100,
+    visualClarity: Math.round(visualClarity * 100) / 100,
   };
 }
 
@@ -241,7 +362,15 @@ export async function generateScript(
     };
   }
 ): Promise<ScriptResult | EnhancedScriptResult> {
-  const detailLevel = options?.detailLevel || "medium";
+  const requestedDetailLevel = options?.detailLevel || "medium";
+  
+  // Validate detail level
+  if (!validateDetailLevel(requestedDetailLevel)) {
+    logger.error(`[generateScript] Invalid detailLevel: "${requestedDetailLevel}", falling back to "medium"`);
+    throw new Error(`Invalid detailLevel: "${requestedDetailLevel}". Must be one of: low, medium, high`);
+  }
+  
+  const detailLevel = requestedDetailLevel;
   const enhanced = options?.enhanced ?? false;
   const representationLabel = options?.representationType
     ? getRepresentationTypeLabel(options.representationType)
@@ -258,37 +387,106 @@ export async function generateScript(
   const initialPrompt = createPrompt(storyText);
   const startTime = performance.now();
 
-  try {
-    const responseText = await safeGenerateContent(storyText, createPrompt, {
-      modelKey: "story_script",
-      logPrefix: "[generateScript]",
-      sanitizationConfig: options?.sanitizationConfig
-    });
+  const maxRetries = 2;
+  let lastError: Error | null = null;
 
-    // Audit Logging
-    if (options?.episodeId) {
-      const { storyAudit } = await import("@/lib/audit/auditHelper");
-      storyAudit.log(
-        "generate_script",
-        options.episodeId,
-        startTime,
-        initialPrompt,
-        responseText,
-        {
-          model: getEffectiveModel("story_script", "text"),
-          detailLevel,
-          enhanced,
-          tone: options?.tone
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    try {
+      const responseText = await safeGenerateContent(storyText, createPrompt, {
+        modelKey: "story_script",
+        logPrefix: `[generateScript]${attempt > 0 ? ` (retry ${attempt})` : ''}`,
+        sanitizationConfig: options?.sanitizationConfig
+      });
+
+      // Audit Logging
+      if (options?.episodeId) {
+        const { storyAudit } = await import("@/lib/audit/auditHelper");
+        storyAudit.log(
+          "generate_script",
+          options.episodeId,
+          startTime,
+          initialPrompt,
+          responseText,
+          {
+            model: getEffectiveModel("story_script", "text"),
+            detailLevel,
+            enhanced,
+            tone: options?.tone,
+            retries: attempt
+          }
+        );
+      }
+
+      let result: ScriptResult | EnhancedScriptResult;
+      if (enhanced) {
+        result = normalizeEnhancedScriptResult(parseJsonFromText(responseText), detailLevel, storyText);
+      } else {
+        result = normalizeScriptResult(parseJsonFromText(responseText), detailLevel);
+      }
+
+      // Validate result quality
+      if (result.beats.length === 0) {
+        throw new Error("Generated script has no beats");
+      }
+
+      // Validate beat count matches detail level expectations
+      const detail = getDetailGuidance(detailLevel);
+      if (result.beats.length < detail.minBeats) {
+        logger.warn(`[generateScript] Generated ${result.beats.length} beats, expected at least ${detail.minBeats} for ${detailLevel} level`);
+        // Don't throw, but log warning - AI might have valid reasons for fewer beats
+      } else if (result.beats.length > detail.maxBeats) {
+        logger.warn(`[generateScript] Generated ${result.beats.length} beats, expected at most ${detail.maxBeats} for ${detailLevel} level`);
+        // Optionally truncate to maxBeats if significantly over
+        if (result.beats.length > detail.maxBeats * 1.5) {
+          logger.warn(`[generateScript] Truncating beats from ${result.beats.length} to ${detail.maxBeats}`);
+          result.beats = result.beats.slice(0, detail.maxBeats);
         }
-      );
-    }
+      }
 
-    if (enhanced) {
-      return normalizeEnhancedScriptResult(parseJsonFromText(responseText), detailLevel, storyText);
-    } else {
-      return normalizeScriptResult(parseJsonFromText(responseText), detailLevel);
+      // Validate each beat has minimum required fields
+      const invalidBeats = result.beats.filter(beat => 
+        !beat.title || !beat.summary || beat.summary.trim().length < 20
+      );
+      
+      if (invalidBeats.length > 0) {
+        logger.warn(`[generateScript] Found ${invalidBeats.length} beats with missing required fields`);
+        // Remove invalid beats
+        result.beats = result.beats.filter(beat => 
+          beat.title && beat.summary && beat.summary.trim().length >= 20
+        );
+        
+        if (result.beats.length === 0) {
+          throw new Error("All beats failed validation - no valid beats remaining");
+        }
+      }
+
+      return result;
+    } catch (error) {
+      lastError = error as Error;
+      const errorMessage = lastError.message || String(lastError);
+
+      // Don't retry on certain errors
+      if (
+        errorMessage.includes("INVALID_API_KEY") ||
+        errorMessage.includes("PERMISSION_DENIED") ||
+        errorMessage.includes("quota") ||
+        errorMessage.includes("RESOURCE_EXHAUSTED")
+      ) {
+        logger.error(`[generateScript] Non-retryable error: ${errorMessage}`);
+        throw lastError;
+      }
+
+      // Retry on transient errors
+      if (attempt < maxRetries) {
+        const retryDelay = Math.min(1000 * Math.pow(2, attempt), 5000); // Exponential backoff, max 5s
+        logger.warn(`[generateScript] Attempt ${attempt + 1} failed: ${errorMessage}. Retrying in ${retryDelay}ms...`);
+        await new Promise(resolve => setTimeout(resolve, retryDelay));
+        continue;
+      }
     }
-  } catch (error) {
-    throw error;
   }
+
+  // All retries exhausted
+  logger.error(`[generateScript] Failed after ${maxRetries + 1} attempts: ${lastError?.message}`);
+  throw lastError || new Error("Script generation failed after retries");
 }

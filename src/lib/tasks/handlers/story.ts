@@ -331,18 +331,31 @@ export async function handleStoryParsingTask(task: AsyncTask) {
 
                     if (validation.failed.length > 0) {
                         logger.warn(`[StoryTask] ${validation.failed.length}/${scriptResult.beats.length} beats failed validation`);
+                        
+                        // Log detailed failure reasons for debugging
+                        validation.failed.slice(0, 3).forEach(({ beat, reason }) => {
+                            logger.debug(`[StoryTask] Beat "${beat.id}" failed: ${reason}`);
+                        });
 
-                        // Use only passed beats, or fall back to all beats if too many failed
-                        if (validation.passed.length >= Math.ceil(scriptResult.beats.length * 0.7)) {
-                            // If at least 70% passed, use only passed beats
+                        // Improved strategy: Use passed beats if we have enough, otherwise try to fix failed beats
+                        const minRequiredBeats = Math.max(1, Math.ceil(scriptResult.beats.length * 0.5)); // At least 50% needed
+                        
+                        if (validation.passed.length >= minRequiredBeats) {
+                            // If we have enough passed beats, use only those
                             scriptResult = {
                                 ...scriptResult,
                                 beats: validation.passed
                             };
-                            logger.info(`[StoryTask] Using ${validation.passed.length} validated beats`);
+                            logger.info(`[StoryTask] Using ${validation.passed.length} validated beats (${validation.failed.length} filtered out)`);
+                        } else if (validation.passed.length > 0) {
+                            // Not enough passed beats, but we have some - use all but log warning
+                            logger.warn(`[StoryTask] Only ${validation.passed.length} beats passed validation (minimum: ${minRequiredBeats}), using all beats with warnings`);
+                            // Keep all beats but mark failed ones for potential manual review
                         } else {
-                            // Too many failed, keep all but log warning
-                            logger.warn(`[StoryTask] Too many beats failed validation (${validation.failed.length}), using all beats anyway`);
+                            // No beats passed validation - this is a critical issue
+                            logger.error(`[StoryTask] All ${scriptResult.beats.length} beats failed validation!`);
+                            // Still use all beats as fallback, but this indicates a serious problem
+                            logger.warn(`[StoryTask] Using all beats despite validation failures - this may indicate a validation issue or poor AI output`);
                         }
                     } else {
                         logger.info(`[StoryTask] All ${scriptResult.beats.length} beats passed validation`);

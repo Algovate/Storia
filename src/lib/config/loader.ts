@@ -338,6 +338,20 @@ export interface DurationBudgetConfig {
     default_target_seconds: number;
 }
 
+export interface ScriptDetailLevelConfig {
+    min_beats: number;
+    max_beats: number;
+    min_words: number;
+    max_words: number;
+    description: string;
+}
+
+export interface ScriptDetailLevelsConfig {
+    low: ScriptDetailLevelConfig;
+    medium: ScriptDetailLevelConfig;
+    high: ScriptDetailLevelConfig;
+}
+
 export interface AIAnalysisConfig {
     batch_size: number;
     concurrency: number;
@@ -349,6 +363,7 @@ export interface AIAnalysisConfig {
     action_expansion?: ActionExpansionConfig;
     perception_image: PerceptionImageConfig;
     duration_budget: DurationBudgetConfig;
+    script_detail_levels?: ScriptDetailLevelsConfig;
 }
 
 export interface AnalysisConfig {
