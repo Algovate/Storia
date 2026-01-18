@@ -1,7 +1,7 @@
 "use client";
 
-import { createContext, useContext, useEffect, useRef, useState, useCallback, ReactNode } from "react";
-import { io, Socket } from "socket.io-client";
+import { createContext, useContext, useEffect, useRef, useState, useCallback, type ReactNode } from "react";
+import { io, type Socket } from "socket.io-client";
 import type {
     ServerToClientEvents,
     ClientToServerEvents,
@@ -114,10 +114,11 @@ export function SocketProvider({
                 ? `(attempt ${reconnectAttemptsRef.current}/${maxReconnectAttempts})`
                 : "(max attempts reached)";
             console.debug("[SocketProvider] Connection error:", err.message, attemptInfo);
-            setIsConnecting(false);
+            setIsConnecting(true); // Set connecting during retry attempts
             
-            // Only show error after first attempt to avoid noise
+            // Only show error after max attempts to avoid noise
             if (reconnectAttemptsRef.current >= maxReconnectAttempts) {
+                setIsConnecting(false);
                 setError("WebSocket 连接失败。实时更新功能可能不可用，但应用仍可正常使用。");
                 console.warn("[SocketProvider] Max reconnection attempts reached, stopping reconnection");
             } else {
@@ -125,22 +126,9 @@ export function SocketProvider({
             }
         };
 
-        const handleReconnectAttempt = (attemptNumber: number) => {
-            console.debug("[SocketProvider] Reconnection attempt:", attemptNumber);
-            setIsConnecting(true);
-        };
-
-        const handleReconnectFailed = () => {
-            console.error("[SocketProvider] Reconnection failed after all attempts");
-            setIsConnecting(false);
-            setError("WebSocket 连接失败。实时更新功能可能不可用，但应用仍可正常使用。");
-        };
-
         socket.on("connect", handleConnect);
         socket.on("disconnect", handleDisconnect);
         socket.on("connect_error", handleConnectError);
-        socket.on("reconnect_attempt", handleReconnectAttempt);
-        socket.on("reconnect_failed", handleReconnectFailed);
 
     }, [enabled]);
 
