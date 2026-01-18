@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { AlertCircle } from "lucide-react";
@@ -37,10 +36,8 @@ export default function RegisterPage() {
                         </p>
                     </CardContent>
                     <CardFooter className="flex flex-col gap-2">
-                        <Button asChild className="w-full">
-                            <Link href="/login">
-                                返回登录
-                            </Link>
+                        <Button href="/login" className="w-full">
+                            返回登录
                         </Button>
                     </CardFooter>
                 </Card>
