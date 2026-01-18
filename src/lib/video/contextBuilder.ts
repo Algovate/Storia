@@ -351,8 +351,8 @@ export async function prepareVideoGenerationContext(
     if (initialEndImageUrl) {
         inputs.endImageUrl = initialEndImageUrl;
     }
-    if (characterReferenceUrl) {
-        inputs.characterReferenceUrl = characterReferenceUrl;
+    if (initialPanelInput.characterReferenceUrl) {
+        inputs.characterReferenceUrl = initialPanelInput.characterReferenceUrl;
     }
     if (hasKeyframeSegments) {
         inputs.keyframes = keyframeSegments;

@@ -163,7 +163,7 @@ export async function generateGridAction(
                 // Log success with file details
                 const elapsed = formatElapsedTime(startTime);
                 success(`Grid saved (${savedImage.fileSizeMB}MB, ${elapsed}s)`);
-                verbose(`  Path: ${savedImage.absolutePath}`);
+                success(`Grid image saved to: ${savedImage.absolutePath}`);
 
                 stepOutput.output = {
                     success: true,

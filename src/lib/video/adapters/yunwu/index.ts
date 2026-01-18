@@ -81,10 +81,46 @@ function parseDataUriImage(dataUri: string, defaultFilename: string): { buffer: 
 }
 
 /**
+ * Converts URL path to Buffer (supports HTTP URLs and local file paths)
+ */
+async function urlPathToBuffer(urlPath: string): Promise<Buffer | null> {
+    // Handle HTTP/HTTPS URLs - download and convert to Buffer
+    if (urlPath.startsWith('http://') || urlPath.startsWith('https://')) {
+        try {
+            const response = await fetch(urlPath);
+            if (!response.ok) {
+                console.error(`[${ADAPTER_NAME}] Failed to fetch image from URL: HTTP ${response.status} - ${urlPath.substring(0, 100)}...`);
+                return null;
+            }
+            const arrayBuffer = await response.arrayBuffer();
+            return Buffer.from(arrayBuffer);
+        } catch (error) {
+            console.error(`[${ADAPTER_NAME}] Failed to fetch image from URL: ${urlPath.substring(0, 100)}...`, error);
+            return null;
+        }
+    }
+    
+    // Handle public path like /images/...
+    if (urlPath.startsWith('/')) {
+        const publicPath = path.resolve(process.cwd(), 'public', urlPath.replace(/^\/+/, ''));
+        if (!fs.existsSync(publicPath)) {
+            throw new Error(`[${ADAPTER_NAME}] Reference image file not found: ${publicPath} (URL path: ${urlPath}). Please ensure the shot timeline grid image has been generated and saved.`);
+        }
+        try {
+            return fs.readFileSync(publicPath);
+        } catch (error) {
+            throw new Error(`[${ADAPTER_NAME}] Failed to read reference image file: ${publicPath}. Error: ${error instanceof Error ? error.message : String(error)}`);
+        }
+    }
+    
+    return null;
+}
+
+/**
  * Converts a URL path to buffer and returns image info
  */
-function parseUrlPathImage(urlPath: string, urlPathToBuffer: (path: string) => Buffer | null, defaultFilename: string): { buffer: Buffer; info: ImageInfo } | null {
-    const buffer = urlPathToBuffer(urlPath);
+async function parseUrlPathImage(urlPath: string, defaultFilename: string): Promise<{ buffer: Buffer; info: ImageInfo } | null> {
+    const buffer = await urlPathToBuffer(urlPath);
     if (!buffer) {
         return null;
     }
@@ -99,6 +135,40 @@ function parseUrlPathImage(urlPath: string, urlPathToBuffer: (path: string) => B
             source: urlPath,
         },
     };
+}
+
+/**
+ * Process reference image with priority: characterReferenceUrl > startImage
+ * Returns image buffer and info if successfully processed, null otherwise
+ */
+async function processReferenceImage(
+    characterReferenceUrl: string | undefined,
+    startImage: string | undefined
+): Promise<{ buffer: Buffer; info: ImageInfo } | null> {
+    const isRefImageData = characterReferenceUrl?.startsWith('data:') ?? false;
+    const isStartImageData = startImage?.startsWith('data:') ?? false;
+    
+    // Priority 1: characterReferenceUrl (data URI)
+    if (isRefImageData && characterReferenceUrl) {
+        return parseDataUriImage(characterReferenceUrl, 'reference_image.jpg');
+    }
+    
+    // Priority 2: characterReferenceUrl (URL path)
+    if (characterReferenceUrl && !isRefImageData) {
+        return parseUrlPathImage(characterReferenceUrl, 'reference_image.jpg');
+    }
+    
+    // Priority 3: startImage (data URI)
+    if (isStartImageData && startImage) {
+        return parseDataUriImage(startImage, 'start_image.jpg');
+    }
+    
+    // Priority 4: startImage (URL path)
+    if (startImage && !isStartImageData) {
+        return parseUrlPathImage(startImage, 'start_image.jpg');
+    }
+    
+    return null;
 }
 
 export function createYunwuAdapter(): VideoAdapter {
@@ -120,95 +190,34 @@ export function createYunwuAdapter(): VideoAdapter {
                 const isOpenAIModel = parameters.model === 'yunwu-sora-2-openai';
                 const orientation = aspectRatioToOrientation(parameters.aspectRatio);
 
-                // Helper function to convert URL path to Buffer
-                const urlPathToBuffer = (urlPath: string): Buffer | null => {
-                    if (urlPath.startsWith('http://') || urlPath.startsWith('https://')) {
-                        return null; // Don't handle HTTP URLs here
-                    }
-                    
-                    // Handle public path like /images/...
-                    if (urlPath.startsWith('/')) {
-                        const publicPath = path.resolve(process.cwd(), 'public', urlPath.replace(/^\/+/, ''));
-                        if (fs.existsSync(publicPath)) {
-                            try {
-                                return fs.readFileSync(publicPath);
-                            } catch (error) {
-                                console.error(`[${ADAPTER_NAME}] Failed to read file: ${publicPath}`, error);
-                                return null;
-                            }
-                        }
-                    }
-                    
-                    return null;
-                };
+                // Common video parameters
+                const aspectRatio = parameters.aspectRatio || '16:9';
+                const size = getSizeForAspectRatio(aspectRatio);
+                const duration = snapDurationUp(parameters.model, parameters.duration || 5);
+                const style = ((vendorParams as Record<string, unknown>)?.style as string | undefined) || DEFAULT_STYLE;
 
-                // Handle Reference Image or Start Image (Multipart)
-                // For OpenAI model, always use multipart. For others, only if data URI
-                const isStartImageData = inputs.startImage?.startsWith('data:') ?? false;
-                const isRefImageData = inputs.characterReferenceUrl?.startsWith('data:') ?? false;
-                
-                // Check if we have URL paths that need conversion (for OpenAI model)
-                const startImageUrlPath = inputs.startImage && !isStartImageData && !inputs.startImage?.startsWith('http') 
-                    ? inputs.startImage : null;
-                const refImageUrlPath = inputs.characterReferenceUrl && !isRefImageData && !inputs.characterReferenceUrl?.startsWith('http')
-                    ? inputs.characterReferenceUrl : null;
-
-                // Determine if we should use multipart:
-                // 1. If we have data URI images (any model)
-                // 2. If OpenAI model has local/URL path images (non-HTTP)
-                const shouldUseMultipart = (isStartImageData || isRefImageData) || 
-                                          (isOpenAIModel && (startImageUrlPath || refImageUrlPath || isStartImageData || isRefImageData));
+                // Determine if we should use multipart upload
+                // OpenAI model always uses multipart; others use multipart only for data URIs
+                const hasDataUri = inputs.startImage?.startsWith('data:') || inputs.characterReferenceUrl?.startsWith('data:');
+                const hasImageUrl = !!(inputs.startImage || inputs.characterReferenceUrl);
+                const shouldUseMultipart = hasDataUri || (isOpenAIModel && hasImageUrl);
 
                 if (shouldUseMultipart) {
                     console.log(`[${ADAPTER_NAME}] Using multipart upload${isOpenAIModel ? ' (yunwu-sora-2-openai requires multipart)' : ' (Data URI detected)'}...`);
 
-                    // Sora models only support one reference image (input_reference)
-                    // Priority: characterReferenceUrl > startImage
-                    // Both map to input_reference field, not separate fields
+                    // Process reference image with priority: characterReferenceUrl > startImage
+                    const imageResult = await processReferenceImage(
+                        inputs.characterReferenceUrl,
+                        inputs.startImage
+                    );
+
                     const imageBuffers: { referenceImage?: Buffer } = {};
                     const imageInfos: ImageInfo[] = [];
 
-                    // Process reference image with priority: characterReferenceUrl > startImage
-                    let referenceProcessed = false;
-
-                    // Try characterReferenceUrl first (priority)
-                    if (isRefImageData && inputs.characterReferenceUrl) {
-                        const result = parseDataUriImage(inputs.characterReferenceUrl, 'reference_image.jpg');
-                        if (result) {
-                            imageBuffers.referenceImage = result.buffer;
-                            imageInfos.push(result.info);
-                            referenceProcessed = true;
-                        }
-                    } else if (refImageUrlPath) {
-                        const result = parseUrlPathImage(refImageUrlPath, urlPathToBuffer, 'reference_image.jpg');
-                        if (result) {
-                            imageBuffers.referenceImage = result.buffer;
-                            imageInfos.push(result.info);
-                            referenceProcessed = true;
-                        }
+                    if (imageResult) {
+                        imageBuffers.referenceImage = imageResult.buffer;
+                        imageInfos.push(imageResult.info);
                     }
-
-                    // Fallback to startImage if no characterReferenceUrl
-                    if (!referenceProcessed) {
-                        if (isStartImageData && inputs.startImage) {
-                            const result = parseDataUriImage(inputs.startImage, 'start_image.jpg');
-                            if (result) {
-                                imageBuffers.referenceImage = result.buffer;
-                                imageInfos.push(result.info);
-                            }
-                        } else if (startImageUrlPath) {
-                            const result = parseUrlPathImage(startImageUrlPath, urlPathToBuffer, 'start_image.jpg');
-                            if (result) {
-                                imageBuffers.referenceImage = result.buffer;
-                                imageInfos.push(result.info);
-                            }
-                        }
-                    }
-
-                    const aspectRatio = parameters.aspectRatio || '16:9';
-                    const size = getSizeForAspectRatio(aspectRatio);
-                    const style = ((vendorParams as Record<string, unknown>)?.style as string | undefined) || DEFAULT_STYLE;
-                    const duration = snapDurationUp(parameters.model, parameters.duration || 5);
                     
                     const params = {
                         model: modelId,
@@ -282,9 +291,6 @@ export function createYunwuAdapter(): VideoAdapter {
                 }
 
                 // Standard JSON generation (No Image or URL-based)
-                const aspectRatio = parameters.aspectRatio || '16:9';
-                const size = getSizeForAspectRatio(aspectRatio);
-                const duration = snapDurationUp(parameters.model, parameters.duration || 5);
                 
                 const params = {
                     model: modelId,
