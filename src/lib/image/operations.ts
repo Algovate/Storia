@@ -58,10 +58,32 @@ export async function loadPublicImageAsBase64(imageUrl: string): Promise<string 
         const err = error as NodeJS.ErrnoException;
         const errorCode = err.code || 'UNKNOWN';
         const errorMessage = err.message || String(error);
-        console.error(`[loadPublicImageAsBase64] Failed to load image:
+        
+        // Provide more meaningful feedback for missing files
+        if (errorCode === 'ENOENT') {
+            console.warn(`[loadPublicImageAsBase64] Image file not found (data inconsistency detected):
+  • Database reference: ${imageUrl}
+  • Expected file path: ${filePath}
+  • Issue: Database has imageUrl but file doesn't exist on disk
+  
+  Possible causes:
+  - File was manually deleted or removed by cleanup scripts
+  - Database was updated but file save operation failed
+  - Filesystem was cleared without updating database
+  
+  Impact: Generation will continue without this reference image.
+  This may affect visual consistency between panels if loading a previous panel image.
+  
+  Recommended actions:
+  1. Check if the image was moved or renamed
+  2. Regenerate the missing image if needed
+  3. Or update the database to remove the orphaned imageUrl reference`);
+        } else {
+            console.error(`[loadPublicImageAsBase64] Failed to load image:
   URL: ${imageUrl}
   Resolved path: ${filePath}
   Error: ${errorMessage} (${errorCode})`);
+        }
         return undefined;
     }
 }

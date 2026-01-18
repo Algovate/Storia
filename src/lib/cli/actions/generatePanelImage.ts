@@ -43,7 +43,14 @@ export async function generatePanelImageAction(
         // Previous panel
         let previousPanelImage: string | undefined;
         if (previousPanel?.imageUrl) {
+            const { verbose } = await import('@/lib/cli/utils/logger');
+            verbose(`Loading previous panel image (Panel #${previousPanel.order}) for continuity...`);
             previousPanelImage = await loadPublicImageAsBase64(previousPanel.imageUrl);
+            if (!previousPanelImage) {
+                verbose(`  ⚠️  Previous panel image not available - generation will continue without it`);
+            } else {
+                verbose(`  ✓ Previous panel image loaded`);
+            }
         }
 
         // Item contexts
