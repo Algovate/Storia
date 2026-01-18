@@ -1,4 +1,4 @@
-import { Header, PageContainer } from "@/components/layout";
+import { PageContainer } from "@/components/layout";
 import { SeriesListClient } from "@/components/series";
 import prisma from "@/lib/infra/db";
 import { Layers } from "lucide-react";
@@ -21,13 +21,6 @@ export default async function SeriesPage() {
 
     return (
         <div className="min-h-screen bg-background">
-            <Header
-                navItems={[
-                    { label: "工作台", href: "/" },
-                    { label: "系列管理", href: "/series" },
-                    { label: "素材库", href: "/library/sfx" },
-                ]}
-            />
             <main className="py-8">
                 <PageContainer maxWidth="full" className="space-y-8">
                     <div className="flex items-center gap-2 mb-8">

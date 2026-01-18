@@ -6,6 +6,7 @@ import { BookText, LayoutGrid, Settings } from "lucide-react";
 import { cn } from "@/lib/infra/utils";
 import { useEffect, useMemo } from "react";
 import { UnifiedTopBar, TopBarDivider, Branding } from "@/components/layout";
+import { UserMenu } from "@/components/auth/UserMenu";
 
 interface EpisodeHeaderProps {
     episodeId: string;
@@ -97,6 +98,9 @@ export function EpisodeHeader({ episodeId, episodeName, seriesId, seriesName, cl
     const rightContent = (
         <div className="flex items-center space-x-2">
             {children}
+            <div className="pl-2 border-l border-border/50 ml-2">
+                <UserMenu />
+            </div>
         </div>
     );
 

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Trash2 } from "lucide-react";
 import { Button } from "@/components/ui";
 import { UnifiedTopBar, TopBarDivider, Branding } from "@/components/layout";
+import { UserMenu } from "@/components/auth/UserMenu";
 
 export type SeriesMode = "planning" | "assets" | "settings";
 
@@ -70,6 +71,9 @@ export function SeriesHeader({ seriesName, onDelete, currentMode = "planning", o
                     <Trash2 className="h-4 w-4" />
                 </Button>
             )}
+            <div className="pl-2 border-l border-border/50 ml-2">
+                <UserMenu />
+            </div>
         </div>
     );
 

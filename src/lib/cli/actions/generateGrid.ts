@@ -90,7 +90,7 @@ export async function generateGridAction(
 ): Promise<StepOutput> {
     const { section, verbose, success, error: logError } = await import('@/lib/cli/utils/logger');
     section("=== STEP 2: Generating Grid Image ===");
-    
+
     const startTime = Date.now();
     const stepOutput: StepOutput = {
         step: 2,
@@ -123,7 +123,7 @@ export async function generateGridAction(
         // Prepare grid generation input
         const gridInput = {
             phases: plan.phases,
-            startFrameImageUrl: panel.imageUrl, // Pass URL directly - provider will convert to base64
+            startFrameImageUrl: panel.imageUrl || undefined, // Pass URL directly - provider will convert to base64
             referenceImages: referenceImages.length > 0 ? referenceImages : undefined,
             styleContext,
             characterDescription: episode.characters.find((c) => c.isMain)?.appearance || "",

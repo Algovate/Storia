@@ -1,7 +1,8 @@
-import type { Panel, Episode, Character, EpisodeLocation, EpisodeItem, Scene, SeriesCharacter, ReferenceImage } from "@prisma/client";
+import type { Panel, Episode, Character, EpisodeLocation, EpisodeItem, Scene, SeriesCharacter, ReferenceImage, Series } from "@prisma/client";
 
 // Helper type for the deep episode include we need
 export type EpisodeWithRelations = Episode & {
+    series: Series | null;
     characters: (Character & {
         referenceImages: ReferenceImage[];
         seriesCharacter: SeriesCharacter | null;

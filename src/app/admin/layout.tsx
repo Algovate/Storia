@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { LayoutDashboard, ListCheck, Settings, ShieldAlert, Database, Play, ChevronLeft, ChevronRight, Users } from "lucide-react";
+import { UserMenu } from "@/components/auth/UserMenu";
 
 export default function AdminLayout({
     children,
@@ -105,6 +106,9 @@ export default function AdminLayout({
 
             {/* Main Content */}
             <main className="flex-1 flex flex-col min-w-0 overflow-hidden">
+                <header className="h-14 border-b bg-background/95 backdrop-blur flex items-center justify-end px-6 sticky top-0 z-10">
+                    <UserMenu />
+                </header>
                 <div className="flex-1 overflow-auto p-8">
                     {children}
                 </div>

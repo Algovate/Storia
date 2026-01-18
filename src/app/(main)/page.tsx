@@ -1,4 +1,3 @@
-import { Header } from "@/components/layout";
 import { fetchDashboardData } from "@/lib/episode/dashboard";
 import { DashboardClient } from "@/components/dashboard/DashboardClient";
 
@@ -9,7 +8,6 @@ export default async function DashboardPage() {
 
     return (
         <div className="min-h-screen bg-background">
-            <Header showNewEpisode={false} />
             <DashboardClient data={data} />
         </div>
     );
