@@ -15,6 +15,45 @@ const CLIENT = new YunwuClient();
 const DEFAULT_STYLE = 'anime';
 
 /**
+ * Snap duration up to the next supported discrete value (ceil behavior)
+ * For yunwu-sora-2 with [4, 8, 12]:
+ * - 5s -> 8s (up)
+ * - 8s -> 8s (exact match)
+ * - 9s -> 12s (up)
+ * - 12s+ -> 12s (max)
+ */
+function snapDurationUp(modelName: string, requestedDuration: number): number {
+    const caps = getVideoModelCapabilities(modelName);
+    
+    // Clamp to min/max first
+    const clampedDuration = Math.max(caps.minDuration, Math.min(caps.maxDuration, requestedDuration));
+    
+    // If model has discrete supported durations, round up to the next one
+    if (caps.supportedDurations && caps.supportedDurations.length > 0) {
+        // Sort durations (should already be sorted, but ensure)
+        const sortedDurations = [...caps.supportedDurations].sort((a, b) => a - b);
+        
+        // Find first supported duration that is >= requested duration
+        // If not found (shouldn't happen after clamping), fallback to max
+        return sortedDurations.find(d => d >= clampedDuration) ?? sortedDurations[sortedDurations.length - 1];
+    }
+    
+    return Math.round(clampedDuration);
+}
+
+/**
+ * Convert aspect ratio string to orientation type
+ */
+function aspectRatioToOrientation(aspectRatio?: string): 'landscape' | 'portrait' | 'square' {
+    switch (aspectRatio) {
+        case '9:16': return 'portrait';
+        case '1:1': return 'square';
+        case '16:9':
+        default: return 'landscape';
+    }
+}
+
+/**
  * Parses a data URI (base64) and returns buffer and image info
  */
 function parseDataUriImage(dataUri: string, defaultFilename: string): { buffer: Buffer; info: ImageInfo } | null {
@@ -70,20 +109,16 @@ export function createYunwuAdapter(): VideoAdapter {
             try {
                 const { inputs, parameters, vendorParams } = spec;
 
-                // Map Aspect Ratio to Orientation
-                let orientation: 'landscape' | 'portrait' | 'square' = 'landscape';
-                if (parameters.aspectRatio === '9:16') orientation = 'portrait';
-                else if (parameters.aspectRatio === '1:1') orientation = 'square';
-                else if (parameters.aspectRatio === '16:9') orientation = 'landscape';
-
-                // Prepare params
-                const modelMapping: Record<string, string> = {
+                // Map model names to upstream model IDs
+                const MODEL_MAPPING: Record<string, string> = {
                     'yunwu-sora-2': 'sora-2',
                     'yunwu-sora-2-openai': 'sora-2-all',
                     'yunwu-sora-2-storyboard': 'sora-2',
-                };
-                const modelId = modelMapping[parameters.model] || 'sora-2';
+                } as const;
+
+                const modelId = MODEL_MAPPING[parameters.model] || 'sora-2';
                 const isOpenAIModel = parameters.model === 'yunwu-sora-2-openai';
+                const orientation = aspectRatioToOrientation(parameters.aspectRatio);
 
                 // Helper function to convert URL path to Buffer
                 const urlPathToBuffer = (urlPath: string): Buffer | null => {
@@ -170,19 +205,16 @@ export function createYunwuAdapter(): VideoAdapter {
                         }
                     }
 
-                    // Get resolution from config (with aspect ratio fallback)
                     const aspectRatio = parameters.aspectRatio || '16:9';
                     const size = getSizeForAspectRatio(aspectRatio);
-                    
-                    // Get style from vendorParams (mapped from episode.representationType)
-                    // Default to "anime" for Yunwu API
                     const style = ((vendorParams as Record<string, unknown>)?.style as string | undefined) || DEFAULT_STYLE;
+                    const duration = snapDurationUp(parameters.model, parameters.duration || 5);
                     
                     const params = {
                         model: modelId,
                         prompt: inputs.positivePrompt,
-                        duration: parameters.duration,
-                        orientation: orientation,
+                        duration,
+                        orientation,
                         size,
                         watermark: false,
                         private: false,
@@ -250,16 +282,16 @@ export function createYunwuAdapter(): VideoAdapter {
                 }
 
                 // Standard JSON generation (No Image or URL-based)
-                // Get resolution from config (with aspect ratio fallback)
                 const aspectRatio = parameters.aspectRatio || '16:9';
                 const size = getSizeForAspectRatio(aspectRatio);
+                const duration = snapDurationUp(parameters.model, parameters.duration || 5);
                 
                 const params = {
                     model: modelId,
                     prompt: inputs.positivePrompt,
-                    images: inputs.startImage && !inputs.startImage.startsWith('data:') ? [inputs.startImage] : [], // Only include if it's a URL, not a data URI
-                    duration: parameters.duration,
-                    orientation: orientation,
+                    images: inputs.startImage && !inputs.startImage.startsWith('data:') ? [inputs.startImage] : [],
+                    duration,
+                    orientation,
                     size,
                 };
 

@@ -88,9 +88,10 @@ export async function generateVideoPrompt(
             // Generate Sora prompt (Note: aiSoraPrompt handles formatting, we just pass the raw inputs)
             const result = await generateSoraPrompt(inputContext);
 
-            // Merge global negative prompt with result negative prompt
+            // Merge negative prompts from template result, panel-specific, and global contexts
             const mergedNegativePrompt = mergeNegativePrompts(
                 result.negativePrompt,
+                inputContext.negativePrompt,
                 inputContext.globalNegativePrompt
             );
 
