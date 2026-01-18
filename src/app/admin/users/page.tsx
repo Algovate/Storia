@@ -60,6 +60,8 @@ export default function UserManagementPage() {
     const [page, setPage] = useState(1);
     const [debouncedSearch, setDebouncedSearch] = useState("");
     const toast = useToast();
+    // Extract stable error method to avoid recreating fetchUsers on every toast event
+    const showError = toast.error;
 
     // Search debounce
     useEffect(() => {
@@ -85,11 +87,11 @@ export default function UserManagementPage() {
             setUsers(data.users);
             setPagination(data.pagination);
         } catch (_error) {
-            toast.error("Failed to load users");
+            showError("Failed to load users");
         } finally {
             setIsLoading(false);
         }
-    }, [page, debouncedSearch, toast]);
+    }, [page, debouncedSearch, showError]);
 
     useEffect(() => {
         fetchUsers();
