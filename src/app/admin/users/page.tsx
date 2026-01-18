@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import Image from "next/image";
 import {
     Loader2,
@@ -71,7 +71,7 @@ export default function UserManagementPage() {
     }, [search]);
 
     // Fetch users
-    const fetchUsers = async () => {
+    const fetchUsers = useCallback(async () => {
         setIsLoading(true);
         try {
             const params = new URLSearchParams({
@@ -89,11 +89,11 @@ export default function UserManagementPage() {
         } finally {
             setIsLoading(false);
         }
-    };
+    }, [page, debouncedSearch, toast]);
 
     useEffect(() => {
         fetchUsers();
-    }, [page, debouncedSearch]);
+    }, [fetchUsers]);
 
     // Actions
     const handleUpdateRole = async (userId: string, newRole: string) => {
