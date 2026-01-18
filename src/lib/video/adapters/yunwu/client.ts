@@ -298,6 +298,9 @@ export class YunwuClient {
             } else if (rawStatus === 'failed' || rawStatus === 'failure') {
                 status = 'failed';
                 errorMessage = detail.failure_reason || "Unknown failure";
+                
+                // Log full failure response for debugging (similar to success logging)
+                console.error(`[YunwuClient] checkStatus failed response for ${taskId}:`, JSON.stringify(data, null, 2));
             } else if (rawStatus === 'processing' || rawStatus === 'running') {
                 status = 'processing';
                 if (detail.pending_info && typeof detail.pending_info.progress_pct === 'number') {

@@ -9,6 +9,61 @@ import * as path from 'node:path';
 import type { StepOutput } from './types';
 import { formatElapsedTime, extractErrorMessage, logVideoGenerationApiCall } from './utils';
 
+/**
+ * Formats elapsed time in a human-readable format
+ */
+function formatElapsedTimeFromStart(startTime: number): string {
+    const elapsedSeconds = Math.floor((Date.now() - startTime) / 1000);
+    return elapsedSeconds < 60 
+        ? `${elapsedSeconds}s` 
+        : `${Math.floor(elapsedSeconds / 60)}m ${elapsedSeconds % 60}s`;
+}
+
+/**
+ * Downloads remote video and returns local path, or returns the original URL if already local
+ */
+async function processVideoUrl(
+    videoUrl: string,
+    episodeId: string,
+    panelId: string,
+    taskId: string | undefined,
+    modelId: string
+): Promise<{ finalUrl: string; absolutePath: string }> {
+    // Download remote video to local storage if it's a remote URL
+    if (videoUrl.startsWith('http://') || videoUrl.startsWith('https://')) {
+        if (!episodeId) {
+            throw new Error('Panel missing episodeId, cannot download video');
+        }
+
+        const localPath = await downloadEpisodeVideo(
+            videoUrl,
+            episodeId,
+            panelId,
+            { taskId, model: modelId }
+        );
+        
+        if (localPath) {
+            const absolutePath = path.join(process.cwd(), 'public', localPath);
+            return { finalUrl: localPath, absolutePath };
+        }
+    }
+    
+    // Local path already, convert to absolute path
+    const absolutePath = path.isAbsolute(videoUrl)
+        ? videoUrl
+        : path.join(process.cwd(), 'public', videoUrl);
+    return { finalUrl: videoUrl, absolutePath };
+}
+
+/**
+ * Formats failure error message with full status details
+ */
+function formatFailureError(status: TaskStatus): Error {
+    const errorDetails = status.error || 'Unknown error';
+    const statusInfo = JSON.stringify(status, null, 2);
+    return new Error(`Video failed: ${errorDetails}\nFull status response: ${statusInfo}`);
+}
+
 export async function generateVideoAction(
     panel: any,
     dryRun: boolean,
@@ -120,17 +175,12 @@ export async function generateVideoAction(
                     pollCount++;
                     status = await adapter.checkStatus(result.taskId);
                     
-                    // Calculate elapsed time
-                    const elapsedSeconds = Math.floor((Date.now() - pollingStartTime) / 1000);
-                    const elapsedStr = elapsedSeconds < 60 
-                        ? `${elapsedSeconds}s` 
-                        : `${Math.floor(elapsedSeconds / 60)}m ${elapsedSeconds % 60}s`;
-                    
                     // Only log when status changes or every 5 polls to reduce noise
                     const statusChanged = status.status !== lastStatus;
                     const shouldLog = statusChanged || pollCount % 5 === 0;
                     
                     if (shouldLog) {
+                        const elapsedStr = formatElapsedTimeFromStart(pollingStartTime);
                         const progressStr = status.progress ? ` (${status.progress}%)` : '';
                         verbose(`[${pollCount}] Status: ${status.status}${progressStr} - ${elapsedStr} elapsed`);
                         lastStatus = status.status;
@@ -156,95 +206,43 @@ export async function generateVideoAction(
                         );
                     }
 
-                    let finalVideoUrl = status.assetUrl;
+                    const { finalUrl, absolutePath } = await processVideoUrl(
+                        status.assetUrl,
+                        panel.episodeId,
+                        panel.id,
+                        result.taskId,
+                        modelId
+                    );
 
-                    // Download remote video to local storage if it's a remote URL
-                    if (status.assetUrl.startsWith('http://') || status.assetUrl.startsWith('https://')) {
-                        const episodeId = panel.episodeId;
-                        if (!episodeId) {
-                            throw new Error('Panel missing episodeId, cannot download video');
-                        }
-
-                        // Pass taskId and model for download (required for Yunwu URLs)
-                        const localPath = await downloadEpisodeVideo(
-                            status.assetUrl,
-                            episodeId,
-                            panel.id,
-                            {
-                                taskId: result.taskId || undefined,
-                                model: modelId
-                            }
-                        );
-                        if (localPath) {
-                            finalVideoUrl = localPath;
-                            // Convert relative path to absolute path for display
-                            const absolutePath = path.join(process.cwd(), 'public', localPath);
-                            success(`Video completed (${formatElapsedTime(startTime)}s): ${status.assetUrl}`);
-                            success(`Video saved to: ${absolutePath}`);
-                        } else {
-                            verbose(`Warning: Failed to download video, keeping remote URL: ${status.assetUrl}`);
-                        }
-                    } else {
-                        // Local path already, show absolute path
-                        const absolutePath = path.isAbsolute(finalVideoUrl)
-                            ? finalVideoUrl
-                            : path.join(process.cwd(), 'public', finalVideoUrl);
-                        success(`Video completed (${formatElapsedTime(startTime)}s): ${status.assetUrl}`);
-                        success(`Video saved to: ${absolutePath}`);
-                    }
+                    success(`Video completed (${formatElapsedTime(startTime)}s): ${status.assetUrl}`);
+                    success(`Video saved to: ${absolutePath}`);
 
                     await prisma.panel.update({
                         where: { id: panel.id },
-                        data: { videoUrl: finalVideoUrl },
+                        data: { videoUrl: finalUrl },
                     });
-                    stepOutput.output = { success: true, videoUrl: finalVideoUrl };
+                    stepOutput.output = { success: true, videoUrl: finalUrl };
                 } else {
-                    throw new Error(`Video failed: ${status.error || 'Unknown error'}`);
+                    throw formatFailureError(status);
                 }
             } else if (result.assetUrl) {
                 // Synchronous success
-                let finalVideoUrl = result.assetUrl;
+                const { finalUrl, absolutePath } = await processVideoUrl(
+                    result.assetUrl,
+                    panel.episodeId,
+                    panel.id,
+                    result.taskId,
+                    modelId
+                );
 
-                // Download remote video to local storage if it's a remote URL
-                if (result.assetUrl.startsWith('http://') || result.assetUrl.startsWith('https://')) {
-                    const episodeId = panel.episodeId;
-                    if (!episodeId) {
-                        throw new Error('Panel missing episodeId, cannot download video');
-                    }
-
-                    // Pass taskId and model for download (required for Yunwu URLs)
-                    const localPath = await downloadEpisodeVideo(
-                        result.assetUrl,
-                        episodeId,
-                        panel.id,
-                        {
-                            taskId: result.taskId || undefined,
-                            model: modelId
-                        }
-                    );
-                    if (localPath) {
-                        finalVideoUrl = localPath;
-                        // Convert relative path to absolute path for display
-                        const absolutePath = path.join(process.cwd(), 'public', localPath);
-                        success(`Video completed (${formatElapsedTime(startTime)}s): ${result.assetUrl}`);
-                        success(`Video saved to: ${absolutePath}`);
-                    } else {
-                        verbose(`Warning: Failed to download video, keeping remote URL: ${result.assetUrl}`);
-                    }
-                } else {
-                    // Local path already, show absolute path
-                    const absolutePath = path.isAbsolute(finalVideoUrl)
-                        ? finalVideoUrl
-                        : path.join(process.cwd(), 'public', finalVideoUrl);
-                    success(`Video completed (${formatElapsedTime(startTime)}s): ${result.assetUrl}`);
-                    success(`Video saved to: ${absolutePath}`);
-                }
+                success(`Video completed (${formatElapsedTime(startTime)}s): ${result.assetUrl}`);
+                success(`Video saved to: ${absolutePath}`);
 
                 await prisma.panel.update({
                     where: { id: panel.id },
-                    data: { videoUrl: finalVideoUrl },
+                    data: { videoUrl: finalUrl },
                 });
-                stepOutput.output = { success: true, videoUrl: finalVideoUrl };
+                stepOutput.output = { success: true, videoUrl: finalUrl };
             }
         } else {
             stepOutput.output = { dryRun: true };
