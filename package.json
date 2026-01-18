@@ -9,7 +9,7 @@
     "dev": "next dev --turbopack",
     "dev:ws": "npx tsx src/server/index.ts",
     "build": "next build",
-    "start": "node --import tsx src/server/index.ts",
+    "start": "next start",
     "lint": "next lint",
     "db:generate": "prisma generate",
     "db:push": "prisma db push",
