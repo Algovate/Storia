@@ -911,8 +911,6 @@ async function main() {
 			setVerboseMode(verbose);
 			setDebugMode(debug);
 
-			info(`Processing ${panelIndices.length} panel(s): ${panelIndices.join(", ")}`);
-
 			const steps = {
 				image: false,
 				timeline: false,
@@ -949,15 +947,14 @@ async function main() {
 			let successCount = 0;
 			const failedIndices: number[] = [];
 
-			// Show initial info only once
-			const activeSteps = Object.entries(steps).filter(([, v]) => v).map(([k]) => k);
-			info(`Episode: ${episodeId}`);
+			// Show initial info only in verbose mode
 			if (verbose) {
+				const activeSteps = Object.entries(steps).filter(([, v]) => v).map(([k]) => k);
+				info(`Episode: ${episodeId}`);
 				info(`Steps: ${activeSteps.join(', ')}`);
-				info(`Dry Run: ${dryRun}`);
+				if (dryRun) info(`Dry Run: enabled`);
 				if (forceRegenerate) info(`Force Regenerate: enabled`);
 			}
-			info('');
 
 			for (let i = 0; i < panelIndices.length; i++) {
 				const panelIndex = panelIndices[i];

@@ -66,13 +66,23 @@ export class UnifiedAIClient {
             const requestedModel = input.modelOverride || DEFAULT_IMAGE_MODEL;
             const { providerId, realModelId, modelName } = resolveModelProvider(requestedModel);
 
-            // Output model information for visibility
-            const displayName = modelName || requestedModel;
-            console.log(`[UnifiedClient] Using model: ${displayName} (${providerId}/${realModelId})`);
-
-            // Debug logging (more detailed)
-            const { debug } = await import('@/lib/cli/utils/logger').catch(() => ({ debug: () => {} }));
-            debug(`[UnifiedClient] generateImage request. Input model: ${requestedModel}, Resolved Provider: ${providerId}, Real Model: ${realModelId}`);
+            // Output model information only in verbose mode
+            try {
+                const { isVerbose, verbose, debug } = await import('@/lib/cli/utils/logger').catch(() => ({ 
+                    isVerbose: () => false, 
+                    verbose: () => {}, 
+                    debug: () => {} 
+                }));
+                
+                if (isVerbose()) {
+                    const displayName = modelName || requestedModel;
+                    verbose(`[UnifiedClient] Using model: ${displayName} (${providerId}/${realModelId})`);
+                }
+                
+                debug(`[UnifiedClient] generateImage request. Input model: ${requestedModel}, Resolved Provider: ${providerId}, Real Model: ${realModelId}`);
+            } catch {
+                // Ignore if logger is not available
+            }
 
             const provider = getProvider(providerId);
 

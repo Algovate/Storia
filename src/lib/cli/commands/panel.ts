@@ -174,7 +174,9 @@ export async function runPanelCommand(episodeId: string, options: PanelCommandOp
             orderBy: { order: 'desc' }
         });
 
-        console.log("✓ Data loaded\n");
+        if (verbose) {
+            verboseLog("Data loaded");
+        }
 
         // STEP 0: Panel Image
         if (steps.image) {
@@ -200,7 +202,9 @@ export async function runPanelCommand(episodeId: string, options: PanelCommandOp
                     try {
                         plan = JSON.parse(panel.shotTimelinePlanJson) as ShotTimelinePlan;
                         formattedTimeline = panel.shotTimeline || (plan.phases ? formatShotTimeline(plan.phases) : null);
-                        console.log(`✓ Loaded plan from database (${plan?.phases?.length || 0} phases)`);
+                        if (verbose) {
+                            verboseLog(`Loaded plan from database (${plan?.phases?.length || 0} phases)`);
+                        }
                     } catch {
                         console.error("Failed to parse stored plan");
                     }

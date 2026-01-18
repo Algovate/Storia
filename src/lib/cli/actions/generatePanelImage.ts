@@ -2,7 +2,7 @@ import { generatePanelImage } from '@/lib/ai/imageGenerator';
 import { getStyleContext } from '@/lib/style/composer';
 import { loadPublicImageAsBase64 } from '@/lib/image/operations';
 import type { StepOutput } from './types';
-import { savePanelImage, formatElapsedTime, extractErrorMessage, logImageGenerationApiCall } from './utils';
+import { savePanelImage, formatElapsedTime, extractErrorMessage, logImageGenerationApiCall, formatSuccessMessage, logFilePath } from './utils';
 
 export async function generatePanelImageAction(
     panel: any,
@@ -136,8 +136,8 @@ export async function generatePanelImageAction(
                 };
 
                 const elapsed = formatElapsedTime(startTime);
-                success(`Image saved (${savedImage.fileSizeMB}MB, ${elapsed}s)`);
-                verbose(`  Path: ${savedImage.absolutePath}`);
+                success(formatSuccessMessage('Image saved', savedImage.fileSizeMB, elapsed));
+                logFilePath(savedImage.absolutePath, verbose);
             } else {
                 stepOutput.output = { success: false, error: "No image data returned" };
             }

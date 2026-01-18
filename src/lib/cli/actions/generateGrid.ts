@@ -5,7 +5,7 @@ import { collectPanelReferenceImages } from '@/lib/video/referenceCollector';
 import type { PanelWithRelations, EpisodeWithRelations } from '@/lib/video/referenceCollector';
 import type { ShotTimelinePlan } from '@/types/keyframes';
 import type { StepOutput } from './types';
-import { saveImageWithInfo, formatElapsedTime, extractErrorMessage, logImageGenerationApiCall } from './utils';
+import { saveImageWithInfo, formatElapsedTime, extractErrorMessage, logImageGenerationApiCall, formatSuccessMessage, logFilePath } from './utils';
 
 /**
  * Determines the label for a reference image based on its source
@@ -89,8 +89,10 @@ export async function generateGridAction(
     model?: string,
     logApiCalls: boolean = false
 ): Promise<StepOutput> {
-    const { section, verbose, success, error: logError } = await import('@/lib/cli/utils/logger');
-    section("=== STEP 2: Generating Grid Image ===");
+    const { section, verbose, success, error: logError, isVerbose } = await import('@/lib/cli/utils/logger');
+    if (isVerbose()) {
+        section("=== STEP 2: Generating Grid Image ===");
+    }
 
     const startTime = Date.now();
     const stepOutput: StepOutput = {
@@ -162,8 +164,8 @@ export async function generateGridAction(
 
                 // Log success with file details
                 const elapsed = formatElapsedTime(startTime);
-                success(`Grid saved (${savedImage.fileSizeMB}MB, ${elapsed}s)`);
-                success(`Grid image saved to: ${savedImage.absolutePath}`);
+                success(formatSuccessMessage('Grid saved', savedImage.fileSizeMB, elapsed));
+                logFilePath(savedImage.absolutePath, verbose);
 
                 stepOutput.output = {
                     success: true,

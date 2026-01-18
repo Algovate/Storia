@@ -55,6 +55,73 @@ export function formatElapsedTime(startTime: number): string {
 }
 
 /**
+ * Formats elapsed time from start timestamp for display (handles minutes)
+ */
+export function formatElapsedTimeForDisplay(startTime: number): string {
+    const elapsedSeconds = Math.floor((Date.now() - startTime) / 1000);
+    if (elapsedSeconds < 60) {
+        return `${elapsedSeconds}s`;
+    }
+    const minutes = Math.floor(elapsedSeconds / 60);
+    const seconds = elapsedSeconds % 60;
+    return seconds > 0 ? `${minutes}m ${seconds}s` : `${minutes}m`;
+}
+
+/**
+ * Formats success message for saved files
+ * Example: "Image saved (0.83MB, 27.0s)" or "Timeline generated (4 phases, 12.5s)"
+ */
+export function formatSuccessMessage(
+    resourceType: string,
+    fileSizeMB?: string,
+    elapsed?: string,
+    metadata?: Record<string, string | number>
+): string {
+    const infoParts: string[] = [];
+    
+    if (fileSizeMB) {
+        infoParts.push(`${fileSizeMB}MB`);
+    }
+    
+    if (metadata) {
+        const metaParts = Object.entries(metadata)
+            .map(([key, value]) => `${value} ${key}`)
+            .join(', ');
+        if (metaParts) {
+            infoParts.push(metaParts);
+        }
+    }
+    
+    if (elapsed) {
+        infoParts.push(`${elapsed}s`);
+    }
+    
+    if (infoParts.length > 0) {
+        return `${resourceType} (${infoParts.join(', ')})`;
+    }
+    
+    return resourceType;
+}
+
+/**
+ * Logs file path in verbose mode
+ */
+export function logFilePath(path: string, verbose?: (message: string) => void): void {
+    if (verbose) {
+        verbose(`  Path: ${path}`);
+    }
+}
+
+/**
+ * Logs URL in verbose mode
+ */
+export function logUrl(url: string, verbose?: (message: string) => void): void {
+    if (verbose) {
+        verbose(`  URL: ${url}`);
+    }
+}
+
+/**
  * Extracts error message safely without leaking sensitive data
  */
 export function extractErrorMessage(error: unknown): string {

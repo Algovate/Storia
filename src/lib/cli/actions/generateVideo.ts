@@ -7,17 +7,7 @@ import { getSoraTemplateFileName } from '@/lib/video/templateMapper';
 import { getVideoModelCapabilities } from '@/lib/modelCapabilities';
 import * as path from 'node:path';
 import type { StepOutput } from './types';
-import { formatElapsedTime, extractErrorMessage, logVideoGenerationApiCall } from './utils';
-
-/**
- * Formats elapsed time in a human-readable format
- */
-function formatElapsedTimeFromStart(startTime: number): string {
-    const elapsedSeconds = Math.floor((Date.now() - startTime) / 1000);
-    return elapsedSeconds < 60 
-        ? `${elapsedSeconds}s` 
-        : `${Math.floor(elapsedSeconds / 60)}m ${elapsedSeconds % 60}s`;
-}
+import { formatElapsedTime, formatElapsedTimeForDisplay, extractErrorMessage, logVideoGenerationApiCall, logUrl, logFilePath } from './utils';
 
 /**
  * Downloads remote video and returns local path, or returns the original URL if already local
@@ -70,8 +60,10 @@ export async function generateVideoAction(
     model?: string,
     logApiCalls: boolean = false
 ): Promise<StepOutput> {
-    const { section, verbose, info, success, error: logError } = await import('@/lib/cli/utils/logger');
-    section("=== STEP 3: Generating Video Clip ===");
+    const { section, verbose, success, error: logError, isVerbose } = await import('@/lib/cli/utils/logger');
+    if (isVerbose()) {
+        section("=== STEP 3: Generating Video Clip ===");
+    }
 
     const startTime = Date.now();
     const stepOutput: StepOutput = {
@@ -86,13 +78,13 @@ export async function generateVideoAction(
         if (!dryRun) {
             const modelId = model || videoContext.model;
 
-            // Output model information for visibility
+            // Output model and configuration info (verbose only)
             const modelInfo = getVideoModelInfo(modelId);
             const displayName = modelInfo.name || modelId;
             const provider = modelInfo.provider || 'unknown';
             verbose(`Using model: ${displayName} (${provider}/${modelInfo.modelId})`);
 
-            // Determine and output reference image type and template info
+            // Determine and output reference image type and template info (verbose only)
             const [panelData, episodeData] = await Promise.all([
                 prisma.panel.findUnique({
                     where: { id: panel.id },
@@ -104,27 +96,29 @@ export async function generateVideoAction(
                 })
             ]);
 
-            // Determine reference image type with details
-            let referenceImageInfo: string;
-            if (panelData?.shotTimelineGridImageUrl) {
-                const gridFileName = panelData.shotTimelineGridImageUrl.split('/').pop() || 'unknown';
-                referenceImageInfo = `Shot Timeline Grid (${gridFileName})`;
-            } else if (episodeData?.referenceStrategy === "SMART_GRID") {
-                referenceImageInfo = "SMART_GRID (composite grid from multiple references)";
-            } else {
-                const startFrameName = panelData?.imageUrl?.split('/').pop() || 'default';
-                referenceImageInfo = `Start Frame (${startFrameName})`;
-            }
-            info(`Reference image: ${referenceImageInfo}`);
+            if (isVerbose()) {
+                // Determine reference image type with details
+                let referenceImageInfo: string;
+                if (panelData?.shotTimelineGridImageUrl) {
+                    const gridFileName = panelData.shotTimelineGridImageUrl.split('/').pop() || 'unknown';
+                    referenceImageInfo = `Shot Timeline Grid (${gridFileName})`;
+                } else if (episodeData?.referenceStrategy === "SMART_GRID") {
+                    referenceImageInfo = "SMART_GRID (composite grid from multiple references)";
+                } else {
+                    const startFrameName = panelData?.imageUrl?.split('/').pop() || 'default';
+                    referenceImageInfo = `Start Frame (${startFrameName})`;
+                }
+                verbose(`Reference image: ${referenceImageInfo}`);
 
-            // Output template file info (for Sora models)
-            const modelCaps = getVideoModelCapabilities(modelId);
-            const isSoraModel = ['sora2', 'sora2-pro'].includes(modelCaps.modelFamily);
-            if (isSoraModel) {
-                const soraStyle = episodeData?.soraGenerationStyle || episodeData?.series?.soraGenerationStyle || null;
-                const templateFileName = getSoraTemplateFileName(soraStyle);
-                if (templateFileName) {
-                    info(`Template: ${templateFileName}`);
+                // Output template file info (for Sora models)
+                const modelCaps = getVideoModelCapabilities(modelId);
+                const isSoraModel = ['sora2', 'sora2-pro'].includes(modelCaps.modelFamily);
+                if (isSoraModel) {
+                    const soraStyle = episodeData?.soraGenerationStyle || episodeData?.series?.soraGenerationStyle || null;
+                    const templateFileName = getSoraTemplateFileName(soraStyle);
+                    if (templateFileName) {
+                        verbose(`Template: ${templateFileName}`);
+                    }
                 }
             }
 
@@ -180,7 +174,7 @@ export async function generateVideoAction(
                     const shouldLog = statusChanged || pollCount % 5 === 0;
                     
                     if (shouldLog) {
-                        const elapsedStr = formatElapsedTimeFromStart(pollingStartTime);
+                        const elapsedStr = formatElapsedTimeForDisplay(pollingStartTime);
                         const progressStr = status.progress ? ` (${status.progress}%)` : '';
                         verbose(`[${pollCount}] Status: ${status.status}${progressStr} - ${elapsedStr} elapsed`);
                         lastStatus = status.status;
@@ -214,8 +208,10 @@ export async function generateVideoAction(
                         modelId
                     );
 
-                    success(`Video completed (${formatElapsedTime(startTime)}s): ${status.assetUrl}`);
-                    success(`Video saved to: ${absolutePath}`);
+                    const elapsed = formatElapsedTime(startTime);
+                    success(`Video completed (${elapsed}s)`);
+                    logUrl(status.assetUrl, verbose);
+                    logFilePath(absolutePath, verbose);
 
                     await prisma.panel.update({
                         where: { id: panel.id },
@@ -235,8 +231,10 @@ export async function generateVideoAction(
                     modelId
                 );
 
-                success(`Video completed (${formatElapsedTime(startTime)}s): ${result.assetUrl}`);
-                success(`Video saved to: ${absolutePath}`);
+                const elapsed = formatElapsedTime(startTime);
+                success(`Video completed (${elapsed}s)`);
+                logUrl(result.assetUrl, verbose);
+                logFilePath(absolutePath, verbose);
 
                 await prisma.panel.update({
                     where: { id: panel.id },

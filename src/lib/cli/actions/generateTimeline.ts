@@ -2,7 +2,7 @@ import prisma from '@/lib/infra/db';
 import { generateShotTimelinePlan } from '@/lib/ai/shotTimelinePlanner';
 import { formatShotTimeline } from '@/lib/video/shotTimelineFormatter';
 import type { StepOutput } from './types';
-import { formatElapsedTime, extractErrorMessage } from './utils';
+import { formatElapsedTime, formatSuccessMessage, extractErrorMessage } from './utils';
 
 export interface TimelineActionResult {
     stepOutput: StepOutput;
@@ -67,8 +67,10 @@ export async function generateTimelineAction(
     forceRegenerate: boolean,
     model?: string
 ): Promise<TimelineActionResult> {
-    const { section, verbose, success, error: logError } = await import('@/lib/cli/utils/logger');
-    section("=== STEP 1: Checking/Generating Shot Timeline ===");
+    const { section, success, error: logError, isVerbose } = await import('@/lib/cli/utils/logger');
+    if (isVerbose()) {
+        section("=== STEP 1: Checking/Generating Shot Timeline ===");
+    }
 
     if (panel.shotTimeline && panel.shotTimelinePlanJson && !forceRegenerate) {
         success("Existing timeline found (skipping)");
@@ -115,8 +117,7 @@ export async function generateTimelineAction(
         await saveTimelinePlan(panel.id, formattedTimeline, plan);
 
         const elapsed = formatElapsedTime(startTime);
-        success(`Timeline generated and saved (${plan.phaseCount} phases, ${elapsed}s)`);
-        verbose(`  Phases: ${plan.phases?.length || 0}`);
+        success(formatSuccessMessage('Timeline generated', undefined, elapsed, { phases: plan.phaseCount }));
 
         stepOutput.output = { plan, formattedTimeline, phaseCount: plan.phaseCount };
         stepOutput.success = true;
