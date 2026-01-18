@@ -160,6 +160,7 @@ Usage:
   show locations <episodeId>       Show all locations in the episode
   show items <episodeId>           Show all items/props in the episode
   show episode <episodeId>         Show complete episode information
+  models [episodeId]               List available AI models (optional episodeId)
 
 生成类命令（需要 index）:
   panel <episodeId> <index>        Generate content for panel(s) (Step 0-3)
@@ -190,8 +191,10 @@ Index format (Python array syntax):
 
 通用选项:
   --help, -h                       Show this help message
-  --json                           Output in JSON format (查看类命令)
-  --output=<file>                  Save output to file (查看类命令)
+  --json                           Output in JSON format (Show/Models commands)
+  --output=<file>                  Save output to file (Show/Models commands)
+  --type=<type>                    Filter models by type: image, video, tts, etc. (Models command only)
+  --enabled                        Show only enabled models (Models command only)
 
 生成类命令选项:
   --step=<step>                    Panel command step: 0|image, 1|timeline, 2|grid, 3|video, or all (default)
@@ -715,10 +718,10 @@ async function main() {
 		}
 	}
 
-	// Handle other commands (timeline, export, panel, image, grid, video)
+	// Handle other commands (timeline, export, panel, image, grid, video, models)
 	const episodeId = positional[1];
 
-	if (!episodeId) {
+	if (!episodeId && subcommand !== "models") {
 		console.error(
 			`ERROR: Missing episodeId. Usage: storia ${subcommand} <episodeId>`,
 		);
@@ -738,6 +741,7 @@ async function main() {
 		"image",
 		"grid",
 		"video",
+		"models",
 	];
 
 	if (!knownCommands.includes(subcommand)) {
@@ -752,9 +756,17 @@ async function main() {
 	const { runExportCommand } = await import("@/lib/cli/commands/export");
 	const { runParseCommand } = await import("@/lib/cli/commands/parse");
 	const { runPanelCommand } = await import("@/lib/cli/commands/panel");
+	const { runModelsCommand } = await import("@/lib/cli/commands/models");
 
 	// Dispatch tool commands first
-	if (subcommand === "story") {
+	if (subcommand === "models") {
+		const type = getOptionValue(optionValues, "type");
+		const json = hasOption(options, "json");
+		const enabled = hasOption(options, "enabled");
+		// episodeId is optional for models command, it might be undefined if run as `storia models`
+		await runModelsCommand(episodeId, { type, json, enabled });
+		return;
+	} else if (subcommand === "story") {
 		const prompt = getOptionValue(optionValues, "prompt");
 		if (!prompt) {
 			console.error('ERROR: --prompt is required for story command');
@@ -890,7 +902,7 @@ async function main() {
 
 			// Import logger
 			const { info, success, error: logError, progress: progressLog, setVerboseMode, setDebugMode } = await import('@/lib/cli/utils/logger');
-			
+
 			// Check for verbose/debug flags
 			const verbose = options.has('verbose') || options.has('v');
 			const debug = options.has('debug');
