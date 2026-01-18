@@ -29,7 +29,8 @@ declare module "next-auth" {
     }
 }
 
-declare module "next-auth/jwt" {
+// NextAuth v5 使用 @auth/core/jwt 而不是 next-auth/jwt
+declare module "@auth/core/jwt" {
     interface JWT {
         id: string;
         role: string;
