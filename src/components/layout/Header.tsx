@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { Button } from "@/components/ui";
 import { Plus, Settings, Menu, X } from "lucide-react";
 import { useState } from "react";
@@ -30,6 +31,7 @@ export function Header({
     rightContent
 }: HeaderProps) {
     const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+    const pathname = usePathname();
 
     const leftContent = (
         <Branding variant="full" />
@@ -79,7 +81,7 @@ export function Header({
                 rightContent
             ) : (
                 <>
-                    {showNewEpisode && (
+                    {showNewEpisode && pathname !== "/" && (
                         <Link href="/episodes/new">
                             <Button size="sm" className="hidden sm:flex">
                                 <Plus className="mr-2 h-4 w-4" />
@@ -141,7 +143,7 @@ export function Header({
                         </Link>
                     ))}
 
-                    {!rightContent && showNewEpisode && (
+                    {!rightContent && showNewEpisode && pathname !== "/" && (
                         <Link href="/episodes/new" className="block mt-2">
                             <Button variant="outline" className="w-full justify-start">
                                 <Plus className="mr-2 h-4 w-4" />

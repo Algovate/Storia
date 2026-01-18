@@ -24,10 +24,16 @@ const publicPaths = [
 export default auth((req) => {
     const { pathname } = req.nextUrl;
 
+    // 设置 pathname 头以便在布局中使用（在所有响应中设置）
+    const setPathnameHeader = (response: NextResponse) => {
+        response.headers.set("x-pathname", pathname);
+        return response;
+    };
+
     // 检查是否是公开路径
     const isPublicPath = publicPaths.some((path) => pathname.startsWith(path));
     if (isPublicPath) {
-        return NextResponse.next();
+        return setPathnameHeader(NextResponse.next());
     }
 
     // 检查是否是需要保护的路径
@@ -35,7 +41,7 @@ export default auth((req) => {
 
     // 如果不是受保护的路径，允许访问
     if (!isProtectedPath) {
-        return NextResponse.next();
+        return setPathnameHeader(NextResponse.next());
     }
 
     // 检查用户是否已认证
@@ -48,7 +54,7 @@ export default auth((req) => {
         return NextResponse.redirect(loginUrl);
     }
 
-    return NextResponse.next();
+    return setPathnameHeader(NextResponse.next());
 });
 
 export const config = {

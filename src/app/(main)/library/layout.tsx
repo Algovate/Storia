@@ -9,7 +9,7 @@ export default function LibraryLayout({
     children: React.ReactNode;
 }) {
     return (
-        <div className="flex min-h-screen flex-col bg-background">
+        <>
             <Header
                 episodeName="素材库"
                 navItems={[{ label: "音效库", href: "/library/sfx" }]}
@@ -21,7 +21,7 @@ export default function LibraryLayout({
                     </Link>
                 }
             />
-            <main className="flex-1 container py-6">{children}</main>
-        </div>
+            <main className="container py-6">{children}</main>
+        </>
     );
 }
