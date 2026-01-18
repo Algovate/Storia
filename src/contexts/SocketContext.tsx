@@ -38,6 +38,9 @@ export function SocketProvider({
     const [isConnected, setIsConnected] = useState(false);
     const [isConnecting, setIsConnecting] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const reconnectAttemptsRef = useRef(0);
+    const maxReconnectAttempts = 5;
+    const isManuallyDisconnectedRef = useRef(false);
 
     // Store episodeId in ref for access in callbacks
     const episodeIdRef = useRef(episodeId);
@@ -55,6 +58,14 @@ export function SocketProvider({
         if (!enabled) return;
         if (socketRef.current?.connected) return;
 
+        // Clean up existing socket before creating a new one
+        if (socketRef.current) {
+            socketRef.current.removeAllListeners();
+            socketRef.current.disconnect();
+            socketRef.current = null;
+        }
+
+        isManuallyDisconnectedRef.current = false;
         setIsConnecting(true);
         setError(null);
 
@@ -69,42 +80,74 @@ export function SocketProvider({
             addTrailingSlash: false,
             transports: ["websocket", "polling"],
             reconnection: true,
-            reconnectionAttempts: 5,
+            reconnectionAttempts: maxReconnectAttempts,
             reconnectionDelay: 1000,
             reconnectionDelayMax: 5000,
         });
 
         socketRef.current = socket;
 
-        socket.on("connect", () => {
+        const handleConnect = () => {
             console.debug("[SocketProvider] Connected to server");
             setIsConnected(true);
             setIsConnecting(false);
             setError(null);
+            reconnectAttemptsRef.current = 0; // Reset on successful connection
 
             if (episodeIdRef.current) {
                 socket.emit(SocketEventType.JOIN_EPISODE, episodeIdRef.current);
             }
-        });
+        };
 
-        socket.on("disconnect", (reason) => {
+        const handleDisconnect = (reason: string) => {
             console.debug("[SocketProvider] Disconnected:", reason);
             setIsConnected(false);
-            if (reason === "io server disconnect") {
+            // Only manually reconnect if server disconnected us (not if we disconnected)
+            if (reason === "io server disconnect" && !isManuallyDisconnectedRef.current) {
                 socket.connect();
             }
-        });
+        };
 
-        socket.on("connect_error", (err) => {
-            console.debug("[SocketProvider] Connection error:", err.message);
+        const handleConnectError = (err: Error) => {
+            reconnectAttemptsRef.current += 1;
+            const attemptInfo = reconnectAttemptsRef.current < maxReconnectAttempts 
+                ? `(attempt ${reconnectAttemptsRef.current}/${maxReconnectAttempts})`
+                : "(max attempts reached)";
+            console.debug("[SocketProvider] Connection error:", err.message, attemptInfo);
             setIsConnecting(false);
-            setError(err.message);
-        });
+            
+            // Only show error after first attempt to avoid noise
+            if (reconnectAttemptsRef.current >= maxReconnectAttempts) {
+                setError("WebSocket 连接失败。实时更新功能可能不可用，但应用仍可正常使用。");
+                console.warn("[SocketProvider] Max reconnection attempts reached, stopping reconnection");
+            } else {
+                setError(null); // Clear error during retry attempts
+            }
+        };
+
+        const handleReconnectAttempt = (attemptNumber: number) => {
+            console.debug("[SocketProvider] Reconnection attempt:", attemptNumber);
+            setIsConnecting(true);
+        };
+
+        const handleReconnectFailed = () => {
+            console.error("[SocketProvider] Reconnection failed after all attempts");
+            setIsConnecting(false);
+            setError("WebSocket 连接失败。实时更新功能可能不可用，但应用仍可正常使用。");
+        };
+
+        socket.on("connect", handleConnect);
+        socket.on("disconnect", handleDisconnect);
+        socket.on("connect_error", handleConnectError);
+        socket.on("reconnect_attempt", handleReconnectAttempt);
+        socket.on("reconnect_failed", handleReconnectFailed);
 
     }, [enabled]);
 
     const reconnect = useCallback(() => {
+        reconnectAttemptsRef.current = 0; // Reset attempts on manual reconnect
         if (socketRef.current) {
+            socketRef.current.removeAllListeners();
             socketRef.current.disconnect();
             socketRef.current = null;
         }
@@ -119,6 +162,8 @@ export function SocketProvider({
         return () => {
             if (socketRef.current) {
                 console.debug("[SocketProvider] Cleaning up connection");
+                isManuallyDisconnectedRef.current = true;
+                socketRef.current.removeAllListeners();
                 if (episodeIdRef.current) {
                     socketRef.current.emit(SocketEventType.LEAVE_EPISODE, episodeIdRef.current);
                 }

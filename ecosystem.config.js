@@ -13,12 +13,12 @@ module.exports = {
     {
       name: 'storia',
       script: 'npm',
-      args: 'start',
+      args: 'run start:ws',            // ⚠️ 重要：使用 start:ws 以启用 WebSocket 支持
       cwd: '/var/www/storia',
 
       // 进程管理
-      instances: 2,                    // 使用 2 个实例（可根据 CPU 核心数调整）
-      exec_mode: 'cluster',            // 集群模式
+      instances: 1,                    // ⚠️ WebSocket 服务器建议使用单实例（cluster 模式不支持 WebSocket）
+      exec_mode: 'fork',               // ⚠️ 改为 fork 模式（WebSocket 不支持 cluster）
 
       // 环境变量
       env: {

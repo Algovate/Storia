@@ -68,4 +68,5 @@ HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=3 \
   CMD node -e "require('http').get('http://localhost:3000/api/health', r => process.exit(r.statusCode === 200 ? 0 : 1))"
 
 # 🔥 启动时自动迁移数据库（不丢数据）
-CMD sh -c "npx prisma migrate deploy && npm run start"
+# ⚠️ 重要：使用 start:ws 以启用 WebSocket 支持
+CMD sh -c "npx prisma migrate deploy && npm run start:ws"
