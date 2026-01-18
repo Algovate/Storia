@@ -177,7 +177,7 @@ export class YunwuClient {
 
     async generateVideoMultipart(
         params: YunwuGenerateParams,
-        imageBuffers: { referenceImage?: Buffer; startImage?: Buffer }
+        imageBuffers: { referenceImage?: Buffer }
     ): Promise<YunwuGenerateResponse> {
         try {
             // 1. Resolve Model Configuration
@@ -203,16 +203,11 @@ export class YunwuClient {
             formData.append('private', String(params.private ?? false));
             formData.append('style', params.style || DEFAULT_STYLE);
 
+            // Sora models only support one reference image (input_reference)
+            // All images (characterReferenceUrl or startImage) are mapped to input_reference
             if (imageBuffers.referenceImage) {
                 const blob = new Blob([imageBuffers.referenceImage as unknown as BlobPart], { type: 'image/jpeg' });
                 formData.append('input_reference', blob as unknown as Blob, 'reference_image.jpg');
-            }
-
-            if (imageBuffers.startImage) {
-                const blob = new Blob([imageBuffers.startImage as unknown as BlobPart], { type: 'image/jpeg' });
-                // Note: Documentation usually refers to start image as 'input_source' or similar in multipart
-                // Assuming 'input_source' for now. If failure, might be 'input_image' or 'images'
-                formData.append('input_source', blob as unknown as Blob, 'start_image.jpg');
             }
 
             // 3. Send Request via Fetch (axios multipart is complex in Node)

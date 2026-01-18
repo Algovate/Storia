@@ -194,15 +194,7 @@ function validateDownloadedVideo(localPath: string, panelId: string): boolean {
 /**
  * Clean up partial download file
  */
-function cleanupPartialDownload(
-    episodeId: string,
-    panelId: string,
-    timestamp: number
-): void {
-    const videoDir = path.join(process.cwd(), "public", "video", "generated", episodeId);
-    const filename = `${panelId}_${timestamp}.mp4`;
-    const localPath = path.join(videoDir, filename);
-    
+function cleanupPartialDownload(localPath: string): void {
     if (fs.existsSync(localPath)) {
         try {
             fs.unlinkSync(localPath);
@@ -246,7 +238,7 @@ export async function downloadEpisodeVideo(
 
         // Validate downloaded file
         if (!validateDownloadedVideo(localPath, panelId)) {
-            cleanupPartialDownload(episodeId, panelId, timestamp);
+            cleanupPartialDownload(localPath);
             return null;
         }
 
@@ -256,7 +248,7 @@ export async function downloadEpisodeVideo(
         const errorMessage = err instanceof Error ? err.message : String(err);
         console.error(`[Download] Failed to download video for panel ${panelId} from ${remoteUrl}:`, errorMessage);
 
-        cleanupPartialDownload(episodeId, panelId, timestamp);
+        cleanupPartialDownload(localPath);
         return null;
     }
 }

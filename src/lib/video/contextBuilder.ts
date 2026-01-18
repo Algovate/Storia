@@ -293,6 +293,12 @@ export async function prepareVideoGenerationContext(
         videoDuration: initialDuration,
     };
 
+    // Apply Sora model reference image priority rule:
+    // If using Shot Timeline Grid, clear characterReferenceUrl (Sora only supports one reference image)
+    if (panel.shotTimelineGridImageUrl) {
+        initialPanelInput.characterReferenceUrl = undefined;
+    }
+
     // Parse sanitization configs
     let episodeSanitizationConfig = null;
     let seriesSanitizationConfig = null;

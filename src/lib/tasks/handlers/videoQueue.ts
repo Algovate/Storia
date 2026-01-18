@@ -104,7 +104,8 @@ function toPanelInput(
     },
     aspectRatio?: string | null,
     styleDetail?: string | null,
-    globalNegativePrompt?: string | null
+    globalNegativePrompt?: string | null,
+    representationType?: string | null
 ) {
     const soundSpec = panel.soundDesignSpec ? JSON.parse(panel.soundDesignSpec as string) : {};
     const enableModelAudio = soundSpec.enableModelAudio !== undefined
@@ -127,6 +128,7 @@ function toPanelInput(
         styleDetail,
         globalNegativePrompt,
         shotTimeline: panel.shotTimeline || null,
+        representationType,
     };
 }
 
@@ -269,6 +271,7 @@ export async function handleQueuedVideoTask(task: {
                 sanitizationConfig: true,
                 seriesId: true,
                 // Episode-level style fields
+                representationType: true,
                 referenceStrategy: true,
                 stylePreset: true,
                 styleDetail: true,
@@ -323,6 +326,7 @@ export async function handleQueuedVideoTask(task: {
         const mergedNegativePrompt = styleContext.globalNegativePrompt;
         const aspectRatio = styleContext.aspectRatio;
         const styleDetail = styleContext.styleDetail;
+        const representationType = episode?.representationType || null;
 
         // Fetch all panels for chain context computation
         const allPanels = await prisma.panel.findMany({
@@ -360,7 +364,7 @@ export async function handleQueuedVideoTask(task: {
         const modelCaps = getVideoModelCapabilities(selectedModel);
 
         const panelInput = {
-            ...toPanelInput(panel, selectedModel, episodeVideoConfig, allPanels, styleConfig, aspectRatio, styleDetail, mergedNegativePrompt),
+            ...toPanelInput(panel, selectedModel, episodeVideoConfig, allPanels, styleConfig, aspectRatio, styleDetail, mergedNegativePrompt, representationType),
             characterReferenceUrl,
         };
 
