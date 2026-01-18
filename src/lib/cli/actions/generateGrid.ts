@@ -106,13 +106,54 @@ export async function generateGridAction(
         // This includes: characters on screen, scene/location, items
         const referenceImageUrls = collectPanelReferenceImages(panel, episode);
 
-        // Log what was collected for debugging
+        // Log what was collected for debugging with detailed breakdown
         const totalUrls = referenceImageUrls.length;
         const nonPanelUrls = referenceImageUrls.filter((url) => url !== panel.imageUrl).length;
+        
         if (totalUrls > 0) {
-            verbose(
-                `Collected ${totalUrls} reference image URL(s) (${nonPanelUrls} excluding panel image)`
-            );
+            verbose(`Collected ${totalUrls} reference image URL(s) (${nonPanelUrls} excluding panel image)`);
+            
+            // Categorize reference images for detailed breakdown
+            const characterUrls = new Set<string>();
+            const locationUrls = new Set<string>();
+            const itemUrls = new Set<string>();
+            
+            // Identify character references
+            if (episode?.characters) {
+                for (const char of episode.characters) {
+                    const bestImage = char.referenceImages?.find(img => img.isConfirmed && img.imageType === 'portrait')
+                        || char.referenceImages?.find(img => img.isConfirmed)
+                        || char.referenceImages?.[0];
+                    const url = bestImage?.imageUrl || char.seriesCharacter?.imageUrl;
+                    if (url && referenceImageUrls.includes(url)) {
+                        characterUrls.add(url);
+                    }
+                }
+            }
+            
+            // Identify location reference
+            if (panel.scene?.episodeLocation?.imageUrl && referenceImageUrls.includes(panel.scene.episodeLocation.imageUrl)) {
+                locationUrls.add(panel.scene.episodeLocation.imageUrl);
+            }
+            
+            // Identify item references
+            const allItems = [...(panel.scene?.items || []), ...(panel.items || [])];
+            for (const item of allItems) {
+                if (item.imageUrl && referenceImageUrls.includes(item.imageUrl)) {
+                    itemUrls.add(item.imageUrl);
+                }
+            }
+            
+            // Show breakdown
+            if (characterUrls.size > 0 || locationUrls.size > 0 || itemUrls.size > 0) {
+                const parts: string[] = [];
+                if (characterUrls.size > 0) parts.push(`${characterUrls.size} character(s)`);
+                if (locationUrls.size > 0) parts.push(`${locationUrls.size} location(s)`);
+                if (itemUrls.size > 0) parts.push(`${itemUrls.size} item(s)`);
+                verbose(`  Breakdown: ${parts.join(', ')}`);
+            }
+        } else {
+            verbose(`No reference images collected`);
         }
 
         // Build reference images array

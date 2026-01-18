@@ -31,13 +31,37 @@ export async function generatePanelImageAction(
             const refImg = mainCharacter.referenceImages.find((img: any) => img.isConfirmed && img.imageType === 'portrait')
                 || mainCharacter.referenceImages.find((img: any) => img.isConfirmed)
                 || mainCharacter.referenceImages[0];
-            if (refImg?.imageUrl) characterReferenceImage = await loadPublicImageAsBase64(refImg.imageUrl);
+            if (refImg?.imageUrl) {
+                const charName = mainCharacter.name || mainCharacter.seriesCharacter?.name || 'Unknown';
+                const imageType = refImg.imageType || 'other';
+                const isConfirmed = refImg.isConfirmed ? 'confirmed' : 'unconfirmed';
+                verbose(`Loading character reference image (${charName}, ${imageType}, ${isConfirmed})...`);
+                characterReferenceImage = await loadPublicImageAsBase64(refImg.imageUrl);
+                if (!characterReferenceImage) {
+                    verbose(`  ⚠️  Character reference image not available - generation will continue without it`);
+                } else {
+                    verbose(`  ✓ Character reference image loaded`);
+                }
+            } else if (mainCharacter) {
+                verbose(`  ⚠️  No character reference image URL found for ${mainCharacter.name || 'main character'}`);
+            }
+        } else if (mainCharacter) {
+            verbose(`  ⚠️  No reference images found for character: ${mainCharacter.name || 'main character'}`);
         }
 
         // Scene reference
         let sceneReferenceImage: string | undefined;
         if (panel.scene?.episodeLocation?.imageUrl) {
+            const locationName = panel.scene.episodeLocation.name || panel.scene.episodeLocation.setting || 'location';
+            verbose(`Loading scene/location reference image (${locationName})...`);
             sceneReferenceImage = await loadPublicImageAsBase64(panel.scene.episodeLocation.imageUrl);
+            if (!sceneReferenceImage) {
+                verbose(`  ⚠️  Scene/location reference image not available - generation will continue without it`);
+            } else {
+                verbose(`  ✓ Scene/location reference image loaded`);
+            }
+        } else if (panel.scene) {
+            verbose(`  ⚠️  No location reference image found for scene`);
         }
 
         // Previous panel
@@ -55,10 +79,31 @@ export async function generatePanelImageAction(
 
         // Item contexts
         const itemContexts = [];
-        for (const item of panel.items) {
-            let itemRef: string | undefined;
-            if (item.imageUrl) itemRef = await loadPublicImageAsBase64(item.imageUrl);
-            itemContexts.push({ name: item.name, description: item.description || "", referenceImage: itemRef });
+        if (panel.items && panel.items.length > 0) {
+            verbose(`Loading item reference images (${panel.items.length} item(s))...`);
+            let loadedCount = 0;
+            for (const item of panel.items) {
+                let itemRef: string | undefined;
+                if (item.imageUrl) {
+                    itemRef = await loadPublicImageAsBase64(item.imageUrl);
+                    if (itemRef) {
+                        loadedCount++;
+                        verbose(`  ✓ Item reference loaded: ${item.name}`);
+                    } else {
+                        verbose(`  ⚠️  Item reference not available: ${item.name}`);
+                    }
+                } else {
+                    verbose(`  ⚠️  No image URL for item: ${item.name}`);
+                }
+                itemContexts.push({ name: item.name, description: item.description || "", referenceImage: itemRef });
+            }
+            if (loadedCount > 0) {
+                verbose(`  ✓ Loaded ${loadedCount}/${panel.items.length} item reference(s)`);
+            } else {
+                verbose(`  ⚠️  No item reference images loaded`);
+            }
+        } else {
+            verbose(`  No items found in panel`);
         }
 
         stepOutput.input = { model: model || 'default' };

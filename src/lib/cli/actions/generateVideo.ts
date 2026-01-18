@@ -75,6 +75,40 @@ export async function generateVideoAction(
     try {
         const videoContext = await prepareVideoGenerationContext(panel.id, model);
 
+        // Log reference images collected by prepareVideoGenerationContext (verbose only)
+        if (isVerbose() && videoContext.referenceImages && videoContext.referenceImages.length > 0) {
+            verbose(`Reference images collected: ${videoContext.referenceImages.length} image(s)`);
+            
+            // Categorize reference images by label
+            const characterRefs = videoContext.referenceImages.filter(ref => 
+                ref.label && !ref.label.startsWith('Scene:') && !ref.label.startsWith('Item:')
+            );
+            const sceneRefs = videoContext.referenceImages.filter(ref => 
+                ref.label && ref.label.startsWith('Scene:')
+            );
+            const itemRefs = videoContext.referenceImages.filter(ref => 
+                ref.label && ref.label.startsWith('Item:')
+            );
+            
+            const parts: string[] = [];
+            if (characterRefs.length > 0) {
+                const charNames = characterRefs.map(r => r.label).join(', ');
+                parts.push(`${characterRefs.length} character(s): ${charNames}`);
+            }
+            if (sceneRefs.length > 0) {
+                const sceneNames = sceneRefs.map(r => r.label.replace('Scene: ', '')).join(', ');
+                parts.push(`${sceneRefs.length} scene(s): ${sceneNames}`);
+            }
+            if (itemRefs.length > 0) {
+                const itemNames = itemRefs.map(r => r.label.replace('Item: ', '')).join(', ');
+                parts.push(`${itemRefs.length} item(s): ${itemNames}`);
+            }
+            
+            if (parts.length > 0) {
+                parts.forEach(part => verbose(`  ${part}`));
+            }
+        }
+
         if (!dryRun) {
             const modelId = model || videoContext.model;
 
