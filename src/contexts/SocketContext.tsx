@@ -59,7 +59,26 @@ export function SocketProvider({
 
         console.debug("[SocketProvider] Initializing connection...");
 
-        const socket: TypedSocket = io({
+        // Determine the Socket.io server URL
+        // Priority:
+        // 1. NEXT_PUBLIC_SOCKET_URL environment variable (if set) - for explicit override
+        // 2. Otherwise, use relative URL (current origin) - works for both haoju.ai and localhost
+        const getSocketUrl = (): string | undefined => {
+            if (typeof window === "undefined") return undefined;
+
+            // Check for explicit Socket.io URL override
+            const envSocketUrl = process.env.NEXT_PUBLIC_SOCKET_URL;
+            if (envSocketUrl) {
+                return envSocketUrl;
+            }
+
+            // Default: use relative URL (current origin)
+            // This automatically works whether accessing from haoju.ai or localhost
+            // The Socket.io server should be on the same origin as the app
+            return undefined;
+        };
+
+        const socket: TypedSocket = io(getSocketUrl(), {
             path: "/api/socket",
             addTrailingSlash: false,
             transports: ["websocket", "polling"],
