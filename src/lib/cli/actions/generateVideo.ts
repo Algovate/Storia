@@ -1,6 +1,7 @@
 import prisma from '@/lib/infra/db';
 import { prepareVideoGenerationContext } from '@/lib/video/contextBuilder';
 import { getVideoAdapter, type TaskStatus } from '@/lib/video/adapters';
+import { getVideoModelInfo } from '@/lib/modelCapabilities/loader';
 
 export async function generateVideoAction(
     panel: any,
@@ -15,9 +16,15 @@ export async function generateVideoAction(
         const videoContext = await prepareVideoGenerationContext(panel.id, model);
 
         if (!dryRun) {
-            const adapter = getVideoAdapter(model || videoContext.model);
-            if (!adapter) throw new Error("No adapter found");
+            const modelId = model || videoContext.model;
+            
+            // Output model information for visibility
+            const modelInfo = getVideoModelInfo(modelId);
+            const displayName = modelInfo.name || modelId;
+            const provider = modelInfo.provider || 'unknown';
+            console.log(`[VideoGeneration] Using model: ${displayName} (${provider}/${modelInfo.modelId})`);
 
+            const adapter = getVideoAdapter(modelId);
             const result = await adapter.generate(videoContext.shotSpec);
             if (!result.success) throw new Error(result.error || "Video generation failed");
 

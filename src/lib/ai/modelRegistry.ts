@@ -38,6 +38,7 @@ function loadConfig(): ModelsYaml {
 export interface ResolvedModel {
     providerId: string;
     realModelId: string;
+    modelName?: string;
 }
 
 export function resolveModelProvider(modelId: string): ResolvedModel {
@@ -57,7 +58,8 @@ export function resolveModelProvider(modelId: string): ResolvedModel {
     if (modelDef) {
         return {
             providerId: modelDef.provider,
-            realModelId: modelDef.model_id || canonicalId
+            realModelId: modelDef.model_id || canonicalId,
+            modelName: modelDef.name as string | undefined
         };
     }
 

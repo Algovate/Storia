@@ -32,6 +32,8 @@ interface ImageModelYaml {
 }
 
 interface VideoModelYaml {
+    name?: string;
+    provider?: string;
     model_id?: string;
     model_family?: string;
     supports_start_frame: boolean;
@@ -366,6 +368,43 @@ export function getRegisteredVideoModels(): string[] {
 export function getRegisteredImageEditModels(): string[] {
     const config = loadModelsConfig();
     return Object.keys(config.image_edit_models);
+}
+
+/**
+ * Get video model information (name and provider) from config
+ * Uses the same matching logic as getVideoModelCapabilities for consistency
+ */
+export function getVideoModelInfo(modelId: string): { name?: string; provider?: string; modelId: string } {
+    const config = loadModelsConfig();
+    const resolvedName = resolveAlias(modelId);
+
+    // Direct match: check if model exists in config
+    const yamlConfig = config.video_models[resolvedName];
+    if (yamlConfig) {
+        return {
+            name: yamlConfig.name,
+            provider: yamlConfig.provider,
+            modelId: yamlConfig.model_id || resolvedName
+        };
+    }
+
+    // Fuzzy match: partial model names or match by model_id
+    for (const [key, value] of Object.entries(config.video_models)) {
+        if (modelId.includes(key) || key.includes(modelId) || value.model_id === modelId) {
+            return {
+                name: value.name,
+                provider: value.provider,
+                modelId: value.model_id || key
+            };
+        }
+    }
+
+    // Fallback: model not found in config, return basic info
+    return {
+        name: undefined,
+        provider: undefined,
+        modelId
+    };
 }
 
 // =============================================================================

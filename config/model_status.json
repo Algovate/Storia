@@ -13,5 +13,5 @@
   "seedance-1-0-pro": true,
   "seedance-pro-fast": false,
   "wan2.6-t2i": false,
-  "gemini-2-5-flash-image": false
+  "gemini-2-5-flash-image": true
 }

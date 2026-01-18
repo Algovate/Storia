@@ -21,9 +21,13 @@ export class UnifiedAIClient {
         generateImage: async (input: ImageGenerationInput): Promise<ImageGenerationOutput> => {
             // Determine model to use
             const requestedModel = input.modelOverride || DEFAULT_IMAGE_MODEL;
-            const { providerId, realModelId } = resolveModelProvider(requestedModel);
+            const { providerId, realModelId, modelName } = resolveModelProvider(requestedModel);
 
-            // Debug logging
+            // Output model information for visibility
+            const displayName = modelName || requestedModel;
+            console.log(`[UnifiedClient] Using model: ${displayName} (${providerId}/${realModelId})`);
+
+            // Debug logging (more detailed)
             const { debug } = await import('@/lib/cli/utils/logger').catch(() => ({ debug: () => {} }));
             debug(`[UnifiedClient] generateImage request. Input model: ${requestedModel}, Resolved Provider: ${providerId}, Real Model: ${realModelId}`);
 

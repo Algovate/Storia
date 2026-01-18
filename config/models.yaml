@@ -10,7 +10,7 @@
 image_models:
   # Doubao Seedream 4.5 - 火山引擎豆包即梦模型
   doubao:
-    name: "Doubao Seedream 4.5"
+    name: "DoubaoSeedream-4.5"
     provider: "volcengine"
     model_id: "doubao-seedream-4-5-251128"
     description: "火山引擎豆包即梦模型，支持多种宽高比和参考图像，适合高质量的图像生成需求。"
@@ -46,7 +46,7 @@ image_models:
 
   # Gemini 2.5 Flash Image - 高速图像生成模型
   gemini-2-5-flash-image:
-    name: "Gemini 2.5 Flash Image"
+    name: "NanoBanana"
     provider: "google"
     model_id: "models/gemini-2.5-flash-image"
     description: "Google Gemini 2.5 高速图像生成模型，支持参考图像和多宽高比，生成速度快，适合快速原型设计。"
@@ -64,7 +64,7 @@ image_models:
 
   # Gemini 3 Pro Image - 专业图像模型
   gemini-3-pro-image-preview:
-    name: "Gemini 3 Pro Image"
+    name: "NanoBananaPro"
     provider: "google"
     model_id: "models/gemini-3-pro-image-preview"
     description: "Google Gemini 3 Pro 专业图像生成模型，提供最高质量的图像生成能力，支持参考图像和多宽高比。"
