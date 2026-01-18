@@ -44,12 +44,24 @@ function inferMimeType(filePath: string): string {
  */
 export async function loadPublicImageAsBase64(imageUrl: string): Promise<string | undefined> {
     if (!imageUrl?.startsWith("/")) return undefined;
+    
+    const filePath = resolvePublicPath(imageUrl);
+    if (!filePath) {
+        console.error(`[loadPublicImageAsBase64] Invalid path resolution for URL: ${imageUrl}`);
+        return undefined;
+    }
+    
     try {
-        const filePath = resolvePublicPath(imageUrl);
-        if (!filePath) return undefined;
         const data = await fs.readFile(filePath);
         return data.toString("base64");
-    } catch {
+    } catch (error) {
+        const err = error as NodeJS.ErrnoException;
+        const errorCode = err.code || 'UNKNOWN';
+        const errorMessage = err.message || String(error);
+        console.error(`[loadPublicImageAsBase64] Failed to load image:
+  URL: ${imageUrl}
+  Resolved path: ${filePath}
+  Error: ${errorMessage} (${errorCode})`);
         return undefined;
     }
 }

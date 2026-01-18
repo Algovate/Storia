@@ -192,7 +192,14 @@ export class VolcengineProvider implements AIProvider {
 
                         if (img.data.startsWith("/")) {
                             // Public path - use loadPublicImageAsBase64
+                            // loadPublicImageAsBase64 will log detailed error information including absolute path
                             base64 = await loadPublicImageAsBase64(img.data);
+                            
+                            // If loading failed and we have label information, log the source entity
+                            // (URL and path are already logged by loadPublicImageAsBase64 above)
+                            if (!base64 && img.label) {
+                                console.warn(`[VolcengineProvider] Image missing from entity: ${img.label}`);
+                            }
                         } else {
                             // HTTP URL - fetch and convert
                             try {
@@ -214,7 +221,12 @@ export class VolcengineProvider implements AIProvider {
                         }
 
                         // URL conversion failed - skip this image instead of treating as base64
-                        console.warn(`[VolcengineProvider] Failed to convert image URL to base64. Skipping image: ${img.data.substring(0, 100)}${img.data.length > 100 ? '...' : ''}`);
+                        // For local paths, error details (including absolute path) are already logged by loadPublicImageAsBase64
+                        // For HTTP URLs, error details are logged in the catch block above
+                        // Only log a fallback warning for HTTP URLs that didn't log errors above
+                        if (!img.data.startsWith("/") && !base64) {
+                            console.warn(`[VolcengineProvider] Failed to convert image URL to base64. Skipping image: ${img.data.substring(0, 100)}${img.data.length > 100 ? '...' : ''}`);
+                        }
                         return null;
                     }
 
