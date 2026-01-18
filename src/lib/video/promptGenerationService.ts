@@ -85,16 +85,21 @@ export async function generateVideoPrompt(
             
             verbose(`[PromptGenerationService] Strategy: template-sora${configSourceParts.length > 0 ? ` (${configSourceParts.join(', ')})` : ''}`);
             
-            // Merge global negative prompt into the context if needed
-            // (Note: aiSoraPrompt handles formatting, we just pass the raw inputs)
+            // Generate Sora prompt (Note: aiSoraPrompt handles formatting, we just pass the raw inputs)
             const result = await generateSoraPrompt(inputContext);
 
+            // Merge global negative prompt with result negative prompt
+            const mergedNegativePrompt = mergeNegativePrompts(
+                result.negativePrompt,
+                inputContext.globalNegativePrompt
+            );
+
             console.log(`[PromptGenerationService] Successfully generated Sora prompt using style: ${inputContext.targetStyle || 'NARRATIVE_CINEMA'}`);
-            verbose(`[PromptGenerationService] Generated prompt: ${result.prompt.length} chars, negative: ${result.negativePrompt.length} chars`);
+            verbose(`[PromptGenerationService] Generated prompt: ${result.prompt.length} chars, negative: ${mergedNegativePrompt.length} chars`);
 
             return {
                 prompt: result.prompt,
-                negativePrompt: result.negativePrompt,
+                negativePrompt: mergedNegativePrompt,
                 confidence: result.confidence,
                 usedStrategy: 'template-sora',
                 systemPrompt: result.systemPrompt
@@ -133,10 +138,11 @@ export async function generateVideoPrompt(
         // targetStyle is ignored by standard builder
     });
 
-    // Merge negative prompts from template result and input context
+    // Merge negative prompts from template result, panel-specific, and global contexts
     const mergedNegative = mergeNegativePrompts(
         standardResult.negativePrompt,
-        inputContext.negativePrompt
+        inputContext.negativePrompt,
+        inputContext.globalNegativePrompt
     );
 
     return {
