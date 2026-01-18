@@ -689,13 +689,13 @@ model Panel {
   narration   String? // Optional narration text if different from dialogue
 
   // Video Director Config (AI-assisted)
-  videoDuration       Float? // Actual duration of the generated video file
-  targetVideoDuration   Float?  // Target/Desired duration set by user (post-edit target)
-  rawGenerationDuration Float?  // Actual generation duration (targetVideoDuration × editingBuffer)
-  editingBuffer         Float?  // Inherited from Episode or panel-specific override
+  videoDuration         Float? // Actual duration of the generated video file
+  targetVideoDuration   Float? // Target/Desired duration set by user (post-edit target)
+  rawGenerationDuration Float? // Actual generation duration (targetVideoDuration × editingBuffer)
+  editingBuffer         Float? // Inherited from Episode or panel-specific override
   durationLocked        Boolean @default(false) // Lock duration to prevent AI overrides
   cameraMotion          String? // zoom_in | zoom_out | pan_left | pan_right | shake | static
-  transitionType      String? // cut | fade | dissolve | wipe
+  transitionType        String? // cut | fade | dissolve | wipe
 
   // Sound Design (新增)
   soundDesignSpec String? // JSON: SoundDesignSpec { voiceLine?, soundEffects?, bgm? }
