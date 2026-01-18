@@ -210,7 +210,9 @@ export async function POST(
               }
             }
 
-            const exportUrlAsync = `/exports/${episodeId}/${filenameAsync}`;
+            // Calculate public URL path (remove 'public/' prefix from storage path)
+            const publicExportsPath = exportsStoragePath.replace(/^public\/?/, '');
+            const exportUrlAsync = `/${publicExportsPath}/${episodeId}/${filenameAsync}`;
 
             // Update episode with full movie URL
             await prisma.episode.update({

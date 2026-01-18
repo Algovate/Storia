@@ -128,11 +128,15 @@ export async function handleExportTask(task: AsyncTask) {
             .filter(Boolean) as string[];
 
         const safeEpisodeName = sanitizeEpisodeName(episode.name);
+        
+        // Calculate public URL path (remove 'public/' prefix from storage path)
+        const publicExportsPath = exportsStoragePath.replace(/^public\/?/, '');
+        
         let exportUrl: string;
         let filename: string;
 
         switch (format) {
-            case "webtoon":
+            case "webtoon": {
                 filename = `${safeEpisodeName}_webtoon.html`;
                 const htmlContent = generateWebtoonHtml(
                     episode.name,
@@ -140,10 +144,11 @@ export async function handleExportTask(task: AsyncTask) {
                     episode.panels as PanelData[]
                 );
                 fs.writeFileSync(path.join(exportDir, filename), htmlContent);
-                exportUrl = `/exports/${task.episodeId}/${filename}`;
+                exportUrl = `/${publicExportsPath}/${task.episodeId}/${filename}`;
                 break;
+            }
 
-            case "png":
+            case "png": {
                 filename = `${safeEpisodeName}_panels.zip`;
                 const zipPath = path.join(exportDir, filename);
                 await createPanelsZip(
@@ -156,8 +161,9 @@ export async function handleExportTask(task: AsyncTask) {
                     task.episodeId,
                     { description: episode.description || episode.story?.rawText || "", thumbnailUrl: episode.thumbnailUrl }
                 );
-                exportUrl = `/exports/${task.episodeId}/${filename}`;
+                exportUrl = `/${publicExportsPath}/${task.episodeId}/${filename}`;
                 break;
+            }
 
             case "audio-zip": {
                 filename = `${safeEpisodeName}_audio.zip`;
@@ -171,7 +177,7 @@ export async function handleExportTask(task: AsyncTask) {
                 }
 
                 await createAudioZip(audioPanels, audioZipPath, safeEpisodeName);
-                exportUrl = `/exports/${task.episodeId}/${filename}`;
+                exportUrl = `/${publicExportsPath}/${task.episodeId}/${filename}`;
                 break;
             }
 
@@ -187,11 +193,11 @@ export async function handleExportTask(task: AsyncTask) {
                 }
 
                 await createVideoZip(videoPanels, videoZipPath, safeEpisodeName);
-                exportUrl = `/exports/${task.episodeId}/${filename}`;
+                exportUrl = `/${publicExportsPath}/${task.episodeId}/${filename}`;
                 break;
             }
 
-            case "capcut":
+            case "capcut": {
                 filename = `${safeEpisodeName}_capcut_draft.zip`;
                 const capcutZipPath = path.join(exportDir, filename);
                 await createCapCutZip(
@@ -200,8 +206,9 @@ export async function handleExportTask(task: AsyncTask) {
                     episode.panels as PanelData[],
                     { width, height, fps: 30 }
                 );
-                exportUrl = `/exports/${task.episodeId}/${filename}`;
+                exportUrl = `/${publicExportsPath}/${task.episodeId}/${filename}`;
                 break;
+            }
 
             default:
                 throw new Error("Unknown export format");

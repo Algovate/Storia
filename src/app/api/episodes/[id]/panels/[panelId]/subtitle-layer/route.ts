@@ -85,6 +85,12 @@ export async function GET(
             }
         }
 
+        // Get configured exports path for URL generation
+        const { getStorageExportsPath } = await import("@/lib/config/server");
+        const exportsStoragePath = getStorageExportsPath();
+        // Calculate public URL path (remove 'public/' prefix from storage path)
+        const publicExportsPath = exportsStoragePath.replace(/^public\/?/, '');
+
         switch (format) {
             case "png": {
                 const imageData = await generateSubtitleLayerPNG(width, height, dialogueConfig, sfxConfig);
@@ -92,7 +98,7 @@ export async function GET(
                 const filename = `panel_${panelId}_subtitle_layer.png`;
                 fs.writeFileSync(path.join(exportDir, filename), Buffer.from(imageData, "base64"));
                 return successResponse({
-                    url: `/exports/${episodeId}/subtitle-layers/${filename}`,
+                    url: `/${publicExportsPath}/${episodeId}/subtitle-layers/${filename}`,
                     format: "png",
                     panelId,
                 });
@@ -109,7 +115,7 @@ export async function GET(
                 const filename = `panel_${panelId}_subtitle_layer.svg`;
                 fs.writeFileSync(path.join(exportDir, filename), svgContent, "utf-8");
                 return successResponse({
-                    url: `/exports/${episodeId}/subtitle-layers/${filename}`,
+                    url: `/${publicExportsPath}/${episodeId}/subtitle-layers/${filename}`,
                     format: "svg",
                     panelId,
                 });
