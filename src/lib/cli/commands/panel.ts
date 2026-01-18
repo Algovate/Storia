@@ -66,10 +66,11 @@ export interface PanelCommandOptions {
     };
     verbose?: boolean;
     debug?: boolean;
+    logApiCalls?: boolean;
 }
 
 export async function runPanelCommand(episodeId: string, options: PanelCommandOptions) {
-    const { panelIndex, steps, forceRegenerate, dryRun, models, verbose = false } = options;
+    const { panelIndex, steps, forceRegenerate, dryRun, models, verbose = false, logApiCalls = false } = options;
     const { verbose: verboseLog } = await import('@/lib/cli/utils/logger');
 
     if (verbose) {
@@ -177,7 +178,7 @@ export async function runPanelCommand(episodeId: string, options: PanelCommandOp
 
         // STEP 0: Panel Image
         if (steps.image) {
-            output.steps.step0 = await generatePanelImageAction(panel, episode, previousPanel, dryRun, models.image);
+            output.steps.step0 = await generatePanelImageAction(panel, episode, previousPanel, dryRun, models.image, logApiCalls);
         }
 
         // STEP 1: Shot Timeline
@@ -207,7 +208,7 @@ export async function runPanelCommand(episodeId: string, options: PanelCommandOp
             }
 
             if (plan?.phases) {
-                output.steps.step2 = await generateGridAction(panel, episode, plan, dryRun, models.grid);
+                output.steps.step2 = await generateGridAction(panel, episode, plan, dryRun, models.grid, logApiCalls);
             } else {
                 const error = new Error("Cannot run Step 2 (Grid) without a valid plan.");
                 console.error(`ERROR: ${error.message}`);
@@ -217,7 +218,7 @@ export async function runPanelCommand(episodeId: string, options: PanelCommandOp
 
         // STEP 3: Video
         if (steps.video) {
-            output.steps.step3 = await generateVideoAction(panel, dryRun, models.video);
+            output.steps.step3 = await generateVideoAction(panel, dryRun, models.video, logApiCalls);
         }
 
         // Write output

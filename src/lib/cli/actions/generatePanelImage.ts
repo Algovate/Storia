@@ -2,14 +2,15 @@ import { generatePanelImage } from '@/lib/ai/imageGenerator';
 import { getStyleContext } from '@/lib/style/composer';
 import { loadPublicImageAsBase64 } from '@/lib/image/operations';
 import type { StepOutput } from './types';
-import { savePanelImage, formatElapsedTime, extractErrorMessage } from './utils';
+import { savePanelImage, formatElapsedTime, extractErrorMessage, logImageGenerationApiCall } from './utils';
 
 export async function generatePanelImageAction(
     panel: any,
     episode: any,
     previousPanel: any,
     dryRun: boolean,
-    model?: string
+    model?: string,
+    logApiCalls: boolean = false
 ): Promise<StepOutput> {
     const { verbose, success, error: logError } = await import('@/lib/cli/utils/logger');
     const startTime = Date.now();
@@ -56,6 +57,8 @@ export async function generatePanelImageAction(
         stepOutput.input = { model: model || 'default' };
 
         if (!dryRun) {
+            const targetModel = model || 'default';
+            
             const imageResult = await generatePanelImage(
                 panel.action || "",
                 panel.emotion || null,
@@ -85,6 +88,30 @@ export async function generatePanelImageAction(
                 itemContexts.length ? itemContexts : null,
                 { timeOfDay: panel.timeOfDay, focalLength: panel.focalLength, depthOfField: panel.depthOfField }
             );
+
+            // Log API call if enabled
+            if (logApiCalls && imageResult) {
+                const referenceImages = [
+                    characterReferenceImage ? { data: characterReferenceImage, mimeType: 'image/png', label: 'character' } : null,
+                    sceneReferenceImage ? { data: sceneReferenceImage, mimeType: 'image/png', label: 'scene' } : null,
+                    previousPanelImage ? { data: previousPanelImage, mimeType: 'image/png', label: 'previous' } : null,
+                    ...itemContexts.filter(ctx => ctx.referenceImage).map(ctx => ({
+                        data: ctx.referenceImage!,
+                        mimeType: 'image/png',
+                        label: `item-${ctx.name}`
+                    }))
+                ].filter(Boolean) as Array<{ data: string; mimeType: string; label: string }>;
+                
+                await logImageGenerationApiCall(
+                    episode.id,
+                    panel.id,
+                    targetModel,
+                    episode.aspectRatio || "16:9",
+                    imageResult,
+                    referenceImages,
+                    verbose
+                );
+            }
 
             if (imageResult.imageData) {
                 const filename = `panel_${panel.id}_${Date.now()}.png`;

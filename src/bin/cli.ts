@@ -207,6 +207,7 @@ Index format (Python array syntax):
   --force                          Force regeneration even if data exists
   --verbose, -v                    Show detailed progress information
   --debug                          Show debug logs (includes verbose output)
+  --log-api-calls                  Save AI API request/response logs to output/api-logs/ directory
 
 查看类命令选项:
   --beats                          Show detailed script beats (show script)
@@ -906,6 +907,7 @@ async function main() {
 			// Check for verbose/debug flags
 			const verbose = options.has('verbose') || options.has('v');
 			const debug = options.has('debug');
+			const logApiCalls = options.has('log-api-calls');
 			setVerboseMode(verbose);
 			setDebugMode(debug);
 
@@ -970,6 +972,7 @@ async function main() {
 						models,
 						verbose,
 						debug,
+						logApiCalls,
 					});
 					successCount++;
 				} catch (error) {

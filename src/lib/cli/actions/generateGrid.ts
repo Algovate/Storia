@@ -5,7 +5,7 @@ import { collectPanelReferenceImages } from '@/lib/video/referenceCollector';
 import type { PanelWithRelations, EpisodeWithRelations } from '@/lib/video/referenceCollector';
 import type { ShotTimelinePlan } from '@/types/keyframes';
 import type { StepOutput } from './types';
-import { saveImageWithInfo, formatElapsedTime, extractErrorMessage } from './utils';
+import { saveImageWithInfo, formatElapsedTime, extractErrorMessage, logImageGenerationApiCall } from './utils';
 
 /**
  * Determines the label for a reference image based on its source
@@ -86,7 +86,8 @@ export async function generateGridAction(
     episode: EpisodeWithRelations,
     plan: ShotTimelinePlan,
     dryRun: boolean,
-    model?: string
+    model?: string,
+    logApiCalls: boolean = false
 ): Promise<StepOutput> {
     const { section, verbose, success, error: logError } = await import('@/lib/cli/utils/logger');
     section("=== STEP 2: Generating Grid Image ===");
@@ -132,8 +133,28 @@ export async function generateGridAction(
         };
 
         if (!dryRun) {
+            const targetModel = model || 'default';
+            
             // Generate grid image
             const result = await generateTimelineGridDirectly(plan.phases, gridInput);
+
+            // Log API call if enabled
+            if (logApiCalls && result) {
+                await logImageGenerationApiCall(
+                    episode.id,
+                    panel.id,
+                    targetModel,
+                    episode.aspectRatio || "16:9",
+                    {
+                        prompt: result.prompt,
+                        imageData: result.imageData,
+                        mimeType: result.mimeType,
+                        referenceImages: result.referenceImages
+                    },
+                    referenceImages,
+                    verbose
+                );
+            }
 
             if (result.imageData) {
                 // Save grid image and update panel

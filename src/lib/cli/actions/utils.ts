@@ -60,3 +60,100 @@ export function formatElapsedTime(startTime: number): string {
 export function extractErrorMessage(error: unknown): string {
     return error instanceof Error ? error.message : String(error);
 }
+
+/**
+ * Helper function to log image generation API calls
+ * Centralizes the common logging logic for image generation
+ */
+export async function logImageGenerationApiCall(
+    episodeId: string,
+    panelId: string | undefined,
+    model: string | undefined,
+    aspectRatio: string,
+    result: {
+        prompt?: string;
+        imageData?: string;
+        mimeType?: string;
+        error?: string;
+        referenceImages?: Array<{ data: string; mimeType: string; label: string }>;
+    },
+    referenceImages?: Array<{ data: string; mimeType: string; label: string }>,
+    verbose?: (message: string) => void
+): Promise<void> {
+    if (!result) return;
+
+    const { logImageApiCall } = await import('@/lib/cli/utils/apiLogger');
+    const { resolveModelProvider } = await import('@/lib/ai/modelRegistry');
+
+    const targetModel = model || 'default';
+    const modelInfo = resolveModelProvider(targetModel);
+
+    const logPath = await logImageApiCall(
+        episodeId,
+        panelId,
+        targetModel,
+        modelInfo.providerId,
+        {
+            prompt: result.prompt || '',
+            model: targetModel,
+            aspectRatio,
+            referenceImages: result.referenceImages || referenceImages
+        },
+        {
+            imageData: result.imageData,
+            mimeType: result.mimeType,
+            error: result.error
+        }
+    );
+
+    if (logPath && verbose) {
+        verbose(`API log saved to: ${logPath}`);
+    }
+}
+
+/**
+ * Helper function to log video generation API calls
+ * Centralizes the common logging logic for video generation
+ */
+export async function logVideoGenerationApiCall(
+    episodeId: string,
+    panelId: string | undefined,
+    model: string,
+    provider: string | undefined,
+    request: {
+        prompt?: string;
+        model?: string;
+        duration?: number;
+        size?: string;
+        startImage?: string;
+        endImage?: string;
+        parameters?: unknown;
+        [key: string]: unknown;
+    },
+    response: {
+        success: boolean;
+        taskId?: string;
+        assetUrl?: string;
+        videoUrl?: string;
+        error?: string;
+        progress?: number;
+        metadata?: unknown;
+        [key: string]: unknown;
+    },
+    verbose?: (message: string) => void
+): Promise<void> {
+    const { logVideoApiCall } = await import('@/lib/cli/utils/apiLogger');
+
+    const logPath = await logVideoApiCall(
+        episodeId,
+        panelId,
+        model,
+        provider,
+        request,
+        response
+    );
+
+    if (logPath && verbose) {
+        verbose(`API log saved to: ${logPath}`);
+    }
+}
