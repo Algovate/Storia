@@ -53,6 +53,10 @@ COPY --from=builder /app/.next ./.next
 COPY --from=builder /app/public ./public
 COPY --from=builder /app/prisma ./prisma
 COPY --from=builder /app/config ./config
+# Next.js custom server needs access to source files at runtime
+COPY --from=builder /app/next.config.ts ./next.config.ts
+COPY --from=builder /app/src/app ./src/app
+COPY --from=builder /app/src/middleware.ts ./src/middleware.ts
 # 方案 B：只复制编译后的服务器代码和启动脚本
 COPY --from=builder /app/dist/server ./dist/server
 COPY --from=builder /app/scripts/start-server.js ./scripts/start-server.js
