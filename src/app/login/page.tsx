@@ -8,7 +8,8 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Label } from "@/components/ui/Label";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/Card";
-import { Loader2 } from "lucide-react";
+import { Loader2, ArrowRight } from "lucide-react";
+import { PageLayout, BrandLogo } from "@/components/landing";
 
 /**
  * 登录表单组件 (需要 useSearchParams，必须放在 Suspense 中)
@@ -52,17 +53,21 @@ function LoginForm() {
     };
 
     return (
-        <Card className="w-full max-w-md shadow-lg border-border/50">
-            <CardHeader className="space-y-1 text-center">
-                <CardTitle className="text-2xl font-bold">登录</CardTitle>
-                <CardDescription>
+        <Card className="w-full max-w-md glass-card shadow-xl border-border/50 animate-in-up">
+            <CardHeader className="space-y-1 text-center pb-6">
+                <CardTitle className="text-3xl md:text-4xl font-bold">
+                    <span className="gradient-text">登录</span>
+                </CardTitle>
+                <CardDescription className="text-base">
                     欢迎回来，请使用您的邮箱登录
                 </CardDescription>
             </CardHeader>
             <CardContent>
-                <form onSubmit={handleSubmit} className="space-y-4">
+                <form onSubmit={handleSubmit} className="space-y-5">
                     <div className="space-y-2">
-                        <Label htmlFor="email">邮箱</Label>
+                        <Label htmlFor="email" className="text-sm font-medium">
+                            邮箱
+                        </Label>
                         <Input
                             id="email"
                             type="email"
@@ -70,10 +75,13 @@ function LoginForm() {
                             onChange={(e) => setEmail(e.target.value)}
                             required
                             placeholder="your@email.com"
+                            className="h-11 bg-background/50 border-border/50 focus:border-primary/50 transition-all duration-300"
                         />
                     </div>
                     <div className="space-y-2">
-                        <Label htmlFor="password">密码</Label>
+                        <Label htmlFor="password" className="text-sm font-medium">
+                            密码
+                        </Label>
                         <Input
                             id="password"
                             type="password"
@@ -81,28 +89,36 @@ function LoginForm() {
                             onChange={(e) => setPassword(e.target.value)}
                             required
                             placeholder="••••••••"
+                            className="h-11 bg-background/50 border-border/50 focus:border-primary/50 transition-all duration-300"
                         />
                     </div>
 
                     {errorMessage && (
-                        <div className="text-sm font-medium text-destructive text-center p-2 bg-destructive/10 rounded-md">
+                        <div className="text-sm font-medium text-destructive text-center p-3 bg-destructive/10 rounded-lg border border-destructive/20 animate-scale-in">
                             {errorMessage}
                         </div>
                     )}
 
-                    <Button className="w-full" type="submit" disabled={isLoading}>
+                    <Button
+                        className="ripple w-full h-11 text-base font-semibold gradient-animated text-white glow-primary hover:scale-[1.02] transition-all duration-300 shadow-lg shadow-primary/20"
+                        type="submit"
+                        disabled={isLoading}
+                    >
                         {isLoading ? (
                             <>
-                                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                <Loader2 className="mr-2 h-5 w-5 animate-spin" />
                                 登录中...
                             </>
                         ) : (
-                            "登录"
+                            <>
+                                登录
+                                <ArrowRight className="ml-2 h-5 w-5" />
+                            </>
                         )}
                     </Button>
                 </form>
             </CardContent>
-            <CardFooter className="flex flex-col gap-2 text-center text-sm">
+            <CardFooter className="flex flex-col gap-2 text-center text-sm pt-6">
                 <div className="text-muted-foreground">
                     如需创建账号，请联系管理员
                 </div>
@@ -116,21 +132,21 @@ function LoginForm() {
  */
 function LoginFormSkeleton() {
     return (
-        <Card className="w-full max-w-md shadow-lg border-border/50 animate-pulse">
-            <CardHeader className="space-y-2 text-center">
-                <div className="h-8 bg-muted rounded w-1/3 mx-auto" />
-                <div className="h-4 bg-muted rounded w-2/3 mx-auto" />
+        <Card className="w-full max-w-md glass-card shadow-xl border-border/50 animate-pulse">
+            <CardHeader className="space-y-2 text-center pb-6">
+                <div className="h-10 bg-muted/50 rounded w-1/3 mx-auto" />
+                <div className="h-5 bg-muted/50 rounded w-2/3 mx-auto" />
             </CardHeader>
-            <CardContent className="space-y-4">
+            <CardContent className="space-y-5">
                 <div className="space-y-2">
-                    <div className="h-4 bg-muted rounded w-12" />
-                    <div className="h-10 bg-muted rounded" />
+                    <div className="h-4 bg-muted/50 rounded w-12" />
+                    <div className="h-11 bg-muted/50 rounded" />
                 </div>
                 <div className="space-y-2">
-                    <div className="h-4 bg-muted rounded w-12" />
-                    <div className="h-10 bg-muted rounded" />
+                    <div className="h-4 bg-muted/50 rounded w-12" />
+                    <div className="h-11 bg-muted/50 rounded" />
                 </div>
-                <div className="h-10 bg-muted rounded mt-4" />
+                <div className="h-11 bg-muted/50 rounded mt-4" />
             </CardContent>
         </Card>
     );
@@ -141,24 +157,34 @@ function LoginFormSkeleton() {
  */
 export default function LoginPage() {
     return (
-        <div className="min-h-screen flex items-center justify-center p-4 bg-muted/30">
-            <div className="w-full max-w-md flex flex-col items-center gap-8">
-                {/* Logo/Brand */}
-                <div className="text-center space-y-2">
-                    <h1 className="text-3xl font-bold tracking-tighter">好剧工坊</h1>
-                    <p className="text-muted-foreground">让好故事动起来</p>
+        <PageLayout backgroundVariant="minimal" backgroundOpacity={60}>
+            <div className="min-h-screen flex items-center justify-center p-4">
+                <div className="w-full max-w-md flex flex-col items-center gap-8 animate-in-up">
+                    {/* Enhanced Logo/Brand */}
+                    <div className="text-center space-y-3 animate-bounce-in">
+                        <BrandLogo href="/" size="lg" />
+                    </div>
+
+                    {/* Login Card with Suspense */}
+                    <Suspense fallback={<LoginFormSkeleton />}>
+                        <LoginForm />
+                    </Suspense>
+
+                    {/* Enhanced Footer */}
+                    <div className="text-center space-y-2 animate-in-up delay-300">
+                        <p className="text-muted-foreground text-sm">
+                            © 2026 好剧工坊. All rights reserved.
+                        </p>
+                        <Link
+                            href="/landing"
+                            className="text-sm text-primary hover:text-primary/80 transition-colors inline-flex items-center gap-1"
+                        >
+                            返回首页
+                            <ArrowRight className="w-3 h-3" />
+                        </Link>
+                    </div>
                 </div>
-
-                {/* Login Card with Suspense */}
-                <Suspense fallback={<LoginFormSkeleton />}>
-                    <LoginForm />
-                </Suspense>
-
-                {/* Footer */}
-                <p className="text-muted-foreground text-sm">
-                    © 2026 好剧工坊. All rights reserved.
-                </p>
             </div>
-        </div>
+        </PageLayout>
     );
 }

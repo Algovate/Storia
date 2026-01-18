@@ -1,10 +1,12 @@
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { cn } from "@/lib/infra/utils";
 
 interface StoryPreviewProps {
     storyText: string;
 }
+
+// Full-width colon character for dialogue detection (built dynamically to avoid Tailwind CSS scanning issues)
+const FULLWIDTH_COLON = String.fromCharCode(0xFF1A);
 
 export function StoryPreview({ storyText }: StoryPreviewProps) {
     return (
@@ -37,7 +39,9 @@ export function StoryPreview({ storyText }: StoryPreviewProps) {
                         p: ({ node, children, ...props }) => {
                             // Check if children is string and looks like dialogue (simple heuristic)
                             const text = String(children);
-                            const isDialogue = /^(".*"|'.*'|「.*」|『.*』|.*[：:].*["「『]).*/.test(text);
+                            // Dialogue pattern with dynamically constructed regex to avoid Tailwind scanning issues
+                            const dialoguePattern = new RegExp(`^(".*"|'.*'|「.*」|『.*』|.*[${FULLWIDTH_COLON}:].*["「『]).*`);
+                            const isDialogue = dialoguePattern.test(text);
 
                             if (isDialogue) {
                                 return (

@@ -399,7 +399,7 @@ function TimelinePhaseCard({ phase, index, isLast }: { phase: ShotTimelinePhase;
                     <div className="flex-1 min-w-0 flex items-start justify-between">
                         <div className="space-y-1">
                             <h4 className="text-sm font-bold text-foreground leading-tight">
-                                {phase.label.replace(/^(Phase|C|c)\s*\d+\s*[-:：]?\s*/i, '') || phase.label}
+                                {phase.label.replace(new RegExp(`^(Phase|C|c)\\s*\\d+\\s*[-:${String.fromCharCode(0xFF1A)}]?\\s*`, 'i'), '') || phase.label}
                             </h4>
                             {!isExpanded && (
                                 <p className="text-[11px] text-muted-foreground truncate opacity-80 max-w-[200px]">

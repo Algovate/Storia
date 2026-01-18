@@ -149,6 +149,73 @@
   html {
     scroll-behavior: smooth;
   }
+
+  /* Reduced motion support */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+
+  /* Mobile optimizations */
+  @media (max-width: 768px) {
+    /* Reduce animation intensity on mobile */
+    .animate-float {
+      animation-duration: 8s;
+    }
+
+    .animate-gradient {
+      animation-duration: 12s;
+    }
+
+    /* Smaller blur effects on mobile */
+    .blur-3xl {
+      --tw-blur: blur(64px);
+    }
+
+    .blur-2xl {
+      --tw-blur: blur(40px);
+    }
+
+    /* Optimize glass effects for mobile */
+    .glass,
+    .glass-card {
+      backdrop-filter: blur(12px) saturate(150%);
+      -webkit-backdrop-filter: blur(12px) saturate(150%);
+    }
+
+    /* Reduce particle effects on mobile */
+    .animate-particle-float {
+      display: none;
+    }
+  }
+
+  /* Touch device optimizations */
+  @media (hover: none) and (pointer: coarse) {
+    /* Larger touch targets */
+    .ripple,
+    button,
+    a {
+      min-height: 44px;
+      min-width: 44px;
+    }
+
+    /* Disable hover effects on touch devices */
+    .hover-lift:hover {
+      transform: none;
+    }
+
+    .icon-bounce:hover,
+    .icon-rotate:hover,
+    .icon-pulse:hover {
+      animation: none;
+    }
+  }
 }
 
 /* ============================================
@@ -340,6 +407,132 @@
     animation-delay: 500ms;
   }
 
+  .delay-600 {
+    animation-delay: 600ms;
+  }
+
+  .delay-700 {
+    animation-delay: 700ms;
+  }
+
+  .delay-800 {
+    animation-delay: 800ms;
+  }
+
+  /* New Animation Utilities */
+  .animate-bounce-in {
+    animation: bounceIn 0.6s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+  }
+
+  .animate-slide-in-left {
+    animation: slideInLeft 0.5s ease-out;
+  }
+
+  .animate-slide-in-right {
+    animation: slideInRight 0.5s ease-out;
+  }
+
+  .animate-scale-in {
+    animation: scaleIn 0.4s ease-out;
+  }
+
+  .animate-rotate-gradient {
+    animation: rotateGradient 8s linear infinite;
+  }
+
+  .animate-particle-float {
+    animation: particleFloat 3s ease-in-out infinite;
+  }
+
+  .animate-shimmer-enhanced {
+    position: relative;
+    overflow: hidden;
+  }
+
+  .animate-shimmer-enhanced::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: -100%;
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(
+      90deg,
+      transparent,
+      rgba(255, 255, 255, 0.3),
+      transparent
+    );
+    animation: shimmerEnhanced 2s infinite;
+  }
+
+  /* Enhanced Gradient Variations */
+  .gradient-vibrant-1 {
+    background: linear-gradient(135deg, hsl(var(--primary)) 0%, hsl(var(--chart-2)) 50%, hsl(var(--chart-3)) 100%);
+  }
+
+  .gradient-vibrant-2 {
+    background: linear-gradient(135deg, hsl(var(--chart-2)) 0%, hsl(var(--chart-3)) 100%);
+  }
+
+  .gradient-vibrant-3 {
+    background: linear-gradient(135deg, hsl(var(--chart-4)) 0%, hsl(var(--chart-5)) 100%);
+  }
+
+  .gradient-animated {
+    background: linear-gradient(135deg, hsl(var(--primary)) 0%, hsl(var(--chart-2)) 50%, hsl(var(--chart-3)) 100%);
+    background-size: 200% 200%;
+    animation: gradientMove 8s ease infinite;
+  }
+
+  /* Ripple Effect */
+  .ripple {
+    position: relative;
+    overflow: hidden;
+  }
+
+  .ripple::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 0;
+    height: 0;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.5);
+    transform: translate(-50%, -50%);
+    transition: width 0.6s, height 0.6s;
+  }
+
+  .ripple:active::before {
+    width: 300px;
+    height: 300px;
+  }
+
+  /* Scroll Reveal */
+  .scroll-reveal {
+    opacity: 0;
+    transform: translateY(30px);
+    transition: opacity 0.6s ease-out, transform 0.6s ease-out;
+  }
+
+  .scroll-reveal.revealed {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  /* Icon Animations */
+  .icon-bounce:hover {
+    animation: iconBounce 0.6s ease;
+  }
+
+  .icon-rotate:hover {
+    animation: iconRotate 0.6s ease;
+  }
+
+  .icon-pulse:hover {
+    animation: iconPulse 1s ease-in-out infinite;
+  }
+
   /* Story Editor Typography */
   .story-editor-container {
     background-color: hsl(var(--editor-bg));
@@ -471,6 +664,133 @@
 
   50% {
     background-position: 100% 50%;
+  }
+}
+
+@keyframes bounceIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+
+  50% {
+    opacity: 1;
+    transform: scale(1.05);
+  }
+
+  70% {
+    transform: scale(0.9);
+  }
+
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes slideInLeft {
+  from {
+    opacity: 0;
+    transform: translateX(-50px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes slideInRight {
+  from {
+    opacity: 0;
+    transform: translateX(50px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes scaleIn {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes rotateGradient {
+  0% {
+    background-position: 0% 50%;
+  }
+
+  50% {
+    background-position: 100% 50%;
+  }
+
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+@keyframes particleFloat {
+  0%,
+  100% {
+    transform: translateY(0) translateX(0);
+    opacity: 0.4;
+  }
+
+  50% {
+    transform: translateY(-20px) translateX(10px);
+    opacity: 1;
+  }
+}
+
+@keyframes shimmerEnhanced {
+  0% {
+    left: -100%;
+  }
+
+  100% {
+    left: 100%;
+  }
+}
+
+@keyframes iconBounce {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+
+  50% {
+    transform: translateY(-10px);
+  }
+}
+
+@keyframes iconRotate {
+  from {
+    transform: rotate(0deg);
+  }
+
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes iconPulse {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+
+  50% {
+    transform: scale(1.1);
+    opacity: 0.8;
   }
 }
 
