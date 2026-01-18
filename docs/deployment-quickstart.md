@@ -31,12 +31,23 @@ nano .env.production
 
 ### 2. 启动服务
 
+**注意**：要启用 WebSocket，需要确保 Dockerfile 使用 WebSocket 服务器。检查 `Dockerfile` 的 CMD：
+
+```dockerfile
+# 应使用 WebSocket 服务器
+CMD sh -c "npx prisma migrate deploy && npx tsx src/server/index.ts"
+```
+
+如果使用 `npm run start`，需要修改 `package.json` 添加 `start:ws` 脚本。
+
+然后启动：
+
 ```bash
 # 构建并启动所有服务
 docker-compose up -d --build
 
-# 查看日志
-docker-compose logs -f app
+# 查看日志（应看到 Socket.io 相关日志）
+docker-compose logs -f app | grep Socket
 ```
 
 ### 3. 初始化数据库
@@ -137,6 +148,24 @@ npm run build
 
 ### 6. 启动应用（使用 PM2）
 
+**重要**：要启用 WebSocket 功能，需要修改 `ecosystem.config.js` 使用 WebSocket 服务器：
+
+```javascript
+module.exports = {
+  apps: [{
+    name: 'storia',
+    script: 'npx',  // 改为 npx
+    args: 'tsx src/server/index.ts',  // 使用 WebSocket 服务器
+    cwd: '/var/www/storia',
+    instances: 1,  // WebSocket 建议单实例
+    exec_mode: 'fork',  // 使用 fork 模式
+    // ... 其他配置
+  }]
+};
+```
+
+然后启动：
+
 ```bash
 # 安装 PM2
 npm install -g pm2
@@ -150,6 +179,8 @@ pm2 save
 # 设置开机自启
 pm2 startup
 ```
+
+**验证 WebSocket**：检查日志应显示 `> Socket.io server running on path: /api/socket`
 
 ### 7. 配置 Nginx
 
@@ -193,9 +224,21 @@ sudo systemctl reload nginx
 
 ### WebSocket 连接失败
 
-检查 Nginx 配置中的 WebSocket 代理设置，确保：
-- `Upgrade` 和 `Connection` 头正确设置
-- `proxy_read_timeout` 设置足够大
+检查以下配置：
+
+1. **Nginx 配置**：
+   - 确保 `Upgrade` 和 `Connection` 头正确设置
+   - `proxy_read_timeout` 设置足够大（建议 86400）
+   - `/api/socket` 路径正确代理到应用服务器
+
+2. **客户端配置**：
+   - 默认情况下，Socket.io 客户端会自动使用当前页面的 origin 作为服务器地址
+   - 如果遇到 404 错误，请在 `config/app.yaml` 中配置 `socket_url`：
+     ```yaml
+     server:
+       socket_url: "https://your-domain.com"  # 或 "http://localhost:3000" (开发环境)
+     ```
+   - 注意：根据项目规则，配置逻辑应使用配置文件而非环境变量
 
 ### 登录后跳转到 localhost
 

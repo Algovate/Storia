@@ -152,7 +152,9 @@ export async function handleAudioTaskExecution(task: {
             let tracksUpdated = false;
 
             if (pendingTracks.length > 0) {
-                const outputDir = `public/audio/${panel.id.substring(0, 8)}`;
+                const { getStorageAudioPath } = await import("@/lib/config/server");
+                const audioStoragePath = getStorageAudioPath();
+                const outputDir = `${audioStoragePath}/${panel.id.substring(0, 8)}`;
 
                 // Process sequentially to be safe with rate limits, or Promise.all if confident
                 // Using Promise.all for now
@@ -197,7 +199,9 @@ export async function handleAudioTaskExecution(task: {
                     }));
 
                     const mixFilename = `panel_mix_${panel.id}_${Date.now()}.mp3`;
-                    const mixDir = `public/audio/${panel.id.substring(0, 8)}`;
+                    const { getStorageAudioPath } = await import("@/lib/config/server");
+                    const audioStoragePath = getStorageAudioPath();
+                    const mixDir = `${audioStoragePath}/${panel.id.substring(0, 8)}`;
 
                     try {
                         const mixUrl = await mixAudioTracks(

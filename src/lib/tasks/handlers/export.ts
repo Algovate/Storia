@@ -14,6 +14,7 @@ import {
 import { emitTaskUpdate, emitTaskComplete } from "@/lib/ws";
 import type { PanelData } from "@/types/episode";
 import { claimAsyncTask } from "@/lib/tasks/handlers/taskClaim";
+import { getStorageExportsPath } from "@/lib/config/server";
 
 interface ExportTaskMetadata {
     format?: string;
@@ -105,7 +106,8 @@ export async function handleExportTask(task: AsyncTask) {
             throw new Error("No panels to export");
         }
 
-        const exportsBaseDir = path.join(process.cwd(), "public", "exports");
+        const exportsStoragePath = getStorageExportsPath();
+        const exportsBaseDir = path.join(process.cwd(), exportsStoragePath);
         const exportDir = path.join(exportsBaseDir, task.episodeId);
         if (!fs.existsSync(exportDir)) {
             fs.mkdirSync(exportDir, { recursive: true });

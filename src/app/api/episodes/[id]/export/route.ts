@@ -108,7 +108,9 @@ export async function POST(
     }
 
     // Setup export directory (video-full)
-    const exportsBaseDir = path.join(process.cwd(), "public", "exports");
+    const { getStorageExportsPath } = await import("@/lib/config/server");
+    const exportsStoragePath = getStorageExportsPath();
+    const exportsBaseDir = path.join(process.cwd(), exportsStoragePath);
     const exportDir = path.join(exportsBaseDir, episodeId);
     if (!fs.existsSync(exportDir)) {
       fs.mkdirSync(exportDir, { recursive: true });

@@ -19,6 +19,7 @@ export interface ServerConfig {
     hostname: string;
     port: number;
     socket_path: string;
+    socket_url?: string;  // Optional: Socket.io server URL (if different from current origin)
     cors_origin: string;
     ping_timeout: number;
     ping_interval: number;
@@ -26,6 +27,9 @@ export interface ServerConfig {
 
 export interface StorageConfig {
     public_images_path: string;
+    public_video_path?: string;      // Optional: Video storage path
+    public_audio_path?: string;       // Optional: Audio storage path
+    public_exports_path?: string;    // Optional: Exports storage path
     thumbnail: {
         width: number;
         height: number;

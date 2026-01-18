@@ -6,6 +6,9 @@
  * 
  * For server-side YAML configuration, use:
  * import { getAppConfig, getAIConfig, getProvidersConfig } from "@/lib/config/server";
+ * 
+ * For client-side configuration access, use:
+ * import { getSocketUrl } from "@/lib/config/client";
  */
 
 // =============================================================================

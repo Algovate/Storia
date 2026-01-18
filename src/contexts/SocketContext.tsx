@@ -7,6 +7,7 @@ import type {
     ClientToServerEvents,
 } from "@/types/socket";
 import { SocketEventType } from "@/types/socket";
+import { getSocketUrl } from "@/lib/config/client";
 
 // Typed Socket client
 type TypedSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
@@ -59,26 +60,11 @@ export function SocketProvider({
 
         console.debug("[SocketProvider] Initializing connection...");
 
-        // Determine the Socket.io server URL
-        // Priority:
-        // 1. NEXT_PUBLIC_SOCKET_URL environment variable (if set) - for explicit override
-        // 2. Otherwise, use relative URL (current origin) - works for both haoju.ai and localhost
-        const getSocketUrl = (): string | undefined => {
-            if (typeof window === "undefined") return undefined;
+        // Get Socket.io server URL from config (via client-safe utility)
+        // Configuration comes from config/app.yaml, following workspace rules
+        const socketUrl = getSocketUrl();
 
-            // Check for explicit Socket.io URL override
-            const envSocketUrl = process.env.NEXT_PUBLIC_SOCKET_URL;
-            if (envSocketUrl) {
-                return envSocketUrl;
-            }
-
-            // Default: use relative URL (current origin)
-            // This automatically works whether accessing from haoju.ai or localhost
-            // The Socket.io server should be on the same origin as the app
-            return undefined;
-        };
-
-        const socket: TypedSocket = io(getSocketUrl(), {
+        const socket: TypedSocket = io(socketUrl, {
             path: "/api/socket",
             addTrailingSlash: false,
             transports: ["websocket", "polling"],

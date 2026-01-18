@@ -33,8 +33,10 @@ async function getImageDimensions(imageUrl: string): Promise<{ width: number; he
 }
 
 // Helper to ensure export directory exists
-function ensureExportDir(episodeId: string): string {
-    const exportDir = path.join(process.cwd(), "public", "exports", episodeId, "subtitle-layers");
+async function ensureExportDir(episodeId: string): Promise<string> {
+    const { getStorageExportsPath } = await import("@/lib/config/server");
+    const exportsStoragePath = getStorageExportsPath();
+    const exportDir = path.join(process.cwd(), exportsStoragePath, episodeId, "subtitle-layers");
     if (!fs.existsSync(exportDir)) {
         fs.mkdirSync(exportDir, { recursive: true });
     }
@@ -86,7 +88,7 @@ export async function GET(
         switch (format) {
             case "png": {
                 const imageData = await generateSubtitleLayerPNG(width, height, dialogueConfig, sfxConfig);
-                const exportDir = ensureExportDir(episodeId);
+                const exportDir = await ensureExportDir(episodeId);
                 const filename = `panel_${panelId}_subtitle_layer.png`;
                 fs.writeFileSync(path.join(exportDir, filename), Buffer.from(imageData, "base64"));
                 return successResponse({
@@ -103,7 +105,7 @@ export async function GET(
 
             case "svg": {
                 const svgContent = generateSubtitleLayerSVG(width, height, dialogueConfig, sfxConfig);
-                const exportDir = ensureExportDir(episodeId);
+                const exportDir = await ensureExportDir(episodeId);
                 const filename = `panel_${panelId}_subtitle_layer.svg`;
                 fs.writeFileSync(path.join(exportDir, filename), svgContent, "utf-8");
                 return successResponse({

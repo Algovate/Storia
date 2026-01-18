@@ -100,7 +100,9 @@ export async function generatePanelAudio(options: GeneratePanelAudioOptions): Pr
 
         const results = await Promise.all(targets.map(async (track) => {
             try {
-                const outputDir = `public/audio/${panel.id.substring(0, 8)}`;
+                const { getStorageAudioPath } = await import("@/lib/config/server");
+                const audioStoragePath = getStorageAudioPath();
+                const outputDir = `${audioStoragePath}/${panel.id.substring(0, 8)}`;
                 const outputFilename = `track_${track.id}_${Date.now()}.mp3`;
 
                 // Uses existing generateSpeech which handles Volcengine/Gemini choice internally

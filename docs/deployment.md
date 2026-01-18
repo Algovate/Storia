@@ -336,6 +336,33 @@ docker-compose exec app npx prisma db push
 docker-compose logs -f app
 ```
 
+#### 5. 启用 WebSocket 支持
+
+**重要**：WebSocket 功能需要启动自定义服务器（而不是标准的 `next start`）。
+
+**Docker 部署**（已自动启用）：
+- Dockerfile 默认使用 `npm run start`，但需要修改为使用 WebSocket 服务器
+- 修改 `Dockerfile` 的 CMD：
+  ```dockerfile
+  CMD sh -c "npx prisma migrate deploy && npx tsx src/server/index.ts"
+  ```
+
+**传统部署**（PM2）：
+- 修改 `ecosystem.config.js`：
+  ```javascript
+  {
+    name: 'storia',
+    script: 'npx',
+    args: 'tsx src/server/index.ts',  // 使用 WebSocket 服务器
+    // ... 其他配置
+  }
+  ```
+
+**验证 WebSocket**：
+- 检查服务器日志应显示：`> Socket.io server running on path: /api/socket`
+- 浏览器控制台不应有 WebSocket 连接错误
+- 确保 Nginx 已配置 WebSocket 代理（见下方 Nginx 配置）
+
 ---
 
 ### 传统部署
@@ -397,6 +424,161 @@ pm2 startup  # 设置开机自启
 #### 3. 配置 Nginx
 
 参考上面的 Nginx 配置，将 `proxy_pass http://app` 改为 `proxy_pass http://localhost:3000`。
+
+**重要**：确保 Nginx 配置中包含 WebSocket 代理（见上方 Docker 部署的 Nginx 配置示例）。
+
+---
+
+## 启用 WebSocket 支持
+
+WebSocket 用于实时任务更新、面板生成进度等实时功能。**默认情况下，使用 `next start` 不会启用 WebSocket**，需要启动自定义服务器。
+
+### 开发环境
+
+开发环境已配置好，直接运行：
+
+```bash
+# 启动带 WebSocket 的开发服务器
+npm run dev:ws
+```
+
+### 生产环境
+
+#### 方式 1: 使用 PM2（推荐）
+
+修改 `ecosystem.config.js`：
+
+```javascript
+module.exports = {
+  apps: [{
+    name: 'storia',
+    script: 'npx',  // 改为使用 npx
+    args: 'tsx src/server/index.ts',  // 使用 WebSocket 服务器
+    cwd: '/var/www/storia',
+    instances: 1,  // WebSocket 服务器建议使用单实例
+    exec_mode: 'fork',  // 改为 fork 模式（WebSocket 不支持 cluster）
+    env: {
+      NODE_ENV: 'production',
+      PORT: 3000,
+      HOSTNAME: '0.0.0.0',
+    },
+    // ... 其他配置保持不变
+  }]
+};
+```
+
+**注意**：
+- WebSocket 服务器建议使用单实例（`instances: 1`）和 `fork` 模式
+- 如果需要多实例，考虑使用 Redis 适配器进行 Socket.io 集群部署
+
+#### 方式 2: 使用 Docker
+
+修改 `Dockerfile` 的 CMD：
+
+```dockerfile
+# 原配置（不启用 WebSocket）
+# CMD sh -c "npx prisma migrate deploy && npm run start"
+
+# 修改为（启用 WebSocket）
+CMD sh -c "npx prisma migrate deploy && npx tsx src/server/index.ts"
+```
+
+或者修改 `package.json` 添加生产环境启动脚本：
+
+```json
+{
+  "scripts": {
+    "start": "next start",
+    "start:ws": "npx tsx src/server/index.ts"
+  }
+}
+```
+
+然后在 Dockerfile 中使用：
+```dockerfile
+CMD sh -c "npx prisma migrate deploy && npm run start:ws"
+```
+
+#### 方式 3: 直接运行
+
+```bash
+# 构建应用
+npm run build
+
+# 启动 WebSocket 服务器
+NODE_ENV=production npx tsx src/server/index.ts
+```
+
+### 验证 WebSocket 是否启用
+
+1. **检查服务器日志**：
+   ```
+   > Ready on http://0.0.0.0:3000
+   > Socket.io server running on path: /api/socket
+   [Socket] Socket.io instance registered
+   ```
+
+2. **检查浏览器控制台**：
+   - 打开浏览器开发者工具
+   - 访问应用页面
+   - 不应看到 WebSocket 连接错误（如 404）
+   - 应看到 `[SocketProvider] Connected to server` 日志
+
+3. **测试实时功能**：
+   - 启动一个任务（如生成面板）
+   - 应能看到实时进度更新，无需刷新页面
+
+### Nginx 配置要求
+
+确保 Nginx 配置包含 WebSocket 代理：
+
+```nginx
+# WebSocket 代理
+location /api/socket {
+    proxy_pass http://localhost:3000;  # 或 http://app（Docker）
+    proxy_http_version 1.1;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection "upgrade";
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_read_timeout 86400;  # 24 小时超时
+}
+```
+
+### 故障排查
+
+如果 WebSocket 连接失败：
+
+1. **检查服务器是否启动**：
+   ```bash
+   # PM2
+   pm2 logs storia | grep Socket
+   
+   # Docker
+   docker-compose logs app | grep Socket
+   ```
+
+2. **检查端口和路径**：
+   - 确认服务器监听在正确的端口（默认 3000）
+   - 确认 Socket.io 路径为 `/api/socket`（可在 `config/app.yaml` 中配置）
+
+3. **检查 Nginx 配置**：
+   - 确保 WebSocket 代理配置正确
+   - 测试 Nginx 配置：`sudo nginx -t`
+   - 重载 Nginx：`sudo systemctl reload nginx`
+
+4. **检查防火墙**：
+   - 确保允许 WebSocket 升级（HTTP Upgrade 请求）
+
+5. **检查客户端配置**：
+   - 如果访问域名与服务器域名不同，在 `config/app.yaml` 中配置 `socket_url`：
+     ```yaml
+     server:
+       socket_url: "https://your-socket-server.com"
+     ```
+   - 注意：根据项目规则，配置逻辑应使用配置文件而非环境变量
 
 ---
 
@@ -563,6 +745,13 @@ PUBLIC_BASE_URL="https://your-domain.com"
 # 必须设置为应用的公网访问地址，否则登录后会跳转到 localhost
 # 如果未设置，会尝试使用 PUBLIC_BASE_URL，但建议显式设置
 AUTH_URL="https://your-domain.com"
+
+# Socket.io 客户端 URL (可选)
+# 默认情况下，客户端会自动使用当前页面的 origin 作为 Socket.io 服务器地址
+# 如果需要显式指定（例如开发环境访问远程服务器），请在 config/app.yaml 中配置：
+# server:
+#   socket_url: "https://your-domain.com"
+# 注意：根据项目规则，配置逻辑应使用配置文件而非环境变量
 
 # 存储配置 (如果使用 OSS)
 OSS_REGION="oss-cn-hangzhou"
@@ -829,8 +1018,16 @@ tar -xzf /var/backups/storia/files_20240101_120000.tar.gz -C /
    ```
 
 3. **WebSocket 连接失败**
-   - 检查 Nginx 配置中的 WebSocket 代理设置
+   - 检查 Nginx 配置中的 WebSocket 代理设置（确保 `/api/socket` 路径正确代理）
    - 确认防火墙允许 WebSocket 升级
+   - 检查客户端配置：
+     * 默认情况下，Socket.io 客户端会自动使用当前页面的 origin
+     * 如果客户端连接失败（如 404 错误），请在 `config/app.yaml` 中配置 `socket_url`：
+     *   ```yaml
+     *   server:
+     *     socket_url: "https://your-domain.com"
+     *   ```
+     * 注意：根据项目规则，配置逻辑应使用配置文件而非环境变量
 
 4. **FFmpeg 错误**
    ```bash

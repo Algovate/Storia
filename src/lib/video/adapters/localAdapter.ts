@@ -5,12 +5,13 @@
  * Used when no AI video model is available.
  */
 
-import { VideoAdapter, GenerationResult, AdapterCapabilities, registerAdapter } from './index';
-import { VideoShotSpec } from '@/types/shotSpec';
+import { registerAdapter, type VideoAdapter, type GenerationResult, type AdapterCapabilities } from './index';
+import type { VideoShotSpec } from '@/types/shotSpec';
 import ffmpeg from 'fluent-ffmpeg';
 import ffmpegInstaller from '@ffmpeg-installer/ffmpeg';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { getStorageVideoPath } from '@/lib/config/server';
 
 ffmpeg.setFfmpegPath(ffmpegInstaller.path);
 
@@ -36,8 +37,9 @@ export class LocalFfmpegAdapter implements VideoAdapter {
                 };
             }
 
-            // Generate output path
-            const outputDir = path.join(process.cwd(), 'public', 'video', 'generated');
+            // Generate output path using configured storage path
+            const videoStoragePath = getStorageVideoPath();
+            const outputDir = path.join(process.cwd(), videoStoragePath, 'generated');
             if (!fs.existsSync(outputDir)) {
                 fs.mkdirSync(outputDir, { recursive: true });
             }
@@ -50,8 +52,10 @@ export class LocalFfmpegAdapter implements VideoAdapter {
             // Generate video
             await this.runFfmpeg(absoluteImagePath, outputPath, duration, filter);
 
-            // Return public URL
-            const publicUrl = `/video/generated/${outputFilename}`;
+            // Return public URL (relative to public directory)
+            // Remove 'public/' prefix from storage path to get public URL path
+            const publicPath = videoStoragePath.replace(/^public\/?/, '');
+            const publicUrl = `/${publicPath}/generated/${outputFilename}`;
             return {
                 success: true,
                 assetUrl: publicUrl,

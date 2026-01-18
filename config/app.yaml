@@ -11,6 +11,9 @@ server:
   hostname: localhost
   port: 3000
   socket_path: /api/socket
+  # Optional: Socket.io server URL (if different from current origin)
+  # If not set, defaults to same origin as the app (recommended)
+  # socket_url: "https://your-socket-server.com"
   cors_origin: "*"  # 生产环境应限制
   ping_timeout: 60000
   ping_interval: 25000
@@ -20,6 +23,9 @@ server:
 # ------------------------------------------------------------------------------
 storage:
   public_images_path: public/images
+  public_video_path: public/video
+  public_audio_path: public/audio
+  public_exports_path: public/exports
   thumbnail:
     width: 400
     height: 300

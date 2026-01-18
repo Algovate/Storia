@@ -215,7 +215,9 @@ export async function downloadEpisodeVideo(
     panelId: string,
     options?: { taskId?: string; model?: string }
 ): Promise<string | null> {
-    const videoDir = path.join(process.cwd(), "public", "video", "generated", episodeId);
+    const { getStorageVideoPath } = await import("@/lib/config/server");
+    const videoStoragePath = getStorageVideoPath();
+    const videoDir = path.join(process.cwd(), videoStoragePath, "generated", episodeId);
     ensureDirectoryExists(videoDir);
 
     const timestamp = Date.now();
@@ -242,7 +244,9 @@ export async function downloadEpisodeVideo(
             return null;
         }
 
-        const relativePath = `/video/generated/${episodeId}/${filename}`;
+        // Calculate public URL path (remove 'public/' prefix from storage path)
+        const publicPath = videoStoragePath.replace(/^public\/?/, '');
+        const relativePath = `/${publicPath}/generated/${episodeId}/${filename}`;
         return relativePath;
     } catch (err) {
         const errorMessage = err instanceof Error ? err.message : String(err);

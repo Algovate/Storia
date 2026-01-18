@@ -5,6 +5,7 @@ import { resolveSFXPath } from "../audio/sfxResolver";
 import { calculateSFXVolume, getTriggerTime, parseSoundDesignSpec } from "../audio/sfxUtils";
 import type { SoundEffectTrigger } from "@/types/episode";
 import { logger } from "@/lib/infra/logger"; // Import logger
+import { getStorageVideoPath } from "@/lib/config/server";
 
 /**
  * Mixes audio layers (Dialogue, BGM, SFX) into a raw video file.
@@ -86,7 +87,8 @@ export async function mixVideoForPanel(
 
         // 3. Mix Audio
         const filename = `video_${panel.id}_${Date.now()}.mp4`;
-        const outputDir = path.join("public", "video", episodeId);
+        const videoStoragePath = getStorageVideoPath();
+        const outputDir = path.join(videoStoragePath, episodeId);
 
         const mixedVideoUrl = await mixAudioWithVideo(
             rawVideoUrl,

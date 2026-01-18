@@ -491,7 +491,9 @@ export async function generatePanelSpeech(
         throw new Error("No text to generate speech from");
     }
 
-    const outputDir = `public/audio/${panel.id.substring(0, 8)}`;
+    const { getStorageAudioPath } = await import("@/lib/config/server");
+    const audioStoragePath = getStorageAudioPath();
+    const outputDir = `${audioStoragePath}/${panel.id.substring(0, 8)}`;
     const outputFilename = `panel_${panel.id}_${Date.now()}.mp3`;
 
     const characters = panel.episode?.characters || [];
