@@ -23,20 +23,20 @@ export function StoryPreview({ storyText }: StoryPreviewProps) {
                     remarkPlugins={[remarkGfm]}
                     components={{
                         // Headers - Script Style
-                        h1: ({ node, ...props }) => (
+                        h1: ({ ...props }) => (
                             <div className="flex flex-col items-center mt-12 mb-8 pb-4 border-b border-border/50">
                                 <h1 className="text-3xl font-bold text-center !mb-2 text-foreground" {...props} />
                             </div>
                         ),
-                        h2: ({ node, ...props }) => (
+                        h2: ({ ...props }) => (
                             <h2 className="text-2xl font-bold mt-10 mb-4 flex items-center gap-3 text-primary/90" {...props} />
                         ),
-                        h3: ({ node, ...props }) => (
+                        h3: ({ ...props }) => (
                             <h3 className="text-xl font-semibold mt-8 mb-3 text-foreground/80 border-l-4 border-primary/40 pl-3" {...props} />
                         ),
 
                         // Paragraphs - Detect Dialogue
-                        p: ({ node, children, ...props }) => {
+                        p: ({ children, ...props }) => {
                             // Check if children is string and looks like dialogue (simple heuristic)
                             const text = String(children);
                             // Dialogue pattern with dynamically constructed regex to avoid Tailwind scanning issues
@@ -55,7 +55,7 @@ export function StoryPreview({ storyText }: StoryPreviewProps) {
                         },
 
                         // Blockquotes - Scene Description or Emphasis
-                        blockquote: ({ node, ...props }) => (
+                        blockquote: ({ ...props }) => (
                             <blockquote className="my-6 text-muted-foreground italic border-l-4 border-primary/30 pl-4 py-2" {...props} />
                         )
                     }}

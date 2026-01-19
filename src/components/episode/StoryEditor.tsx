@@ -1,4 +1,4 @@
-import { useState, useMemo, useRef, useCallback, useEffect } from "react";
+import { useState, useMemo, useRef, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { useKeyboardShortcuts } from "@/hooks/useKeyboardShortcuts";
 import { useEnhancedBeats } from "@/hooks/useEnhancedBeats";
@@ -11,8 +11,7 @@ import { cn } from "@/lib/infra/utils";
 import { STORY_EDITOR_PLACEHOLDER } from "@/constants/storyEditor";
 import { detectSceneBoundaries, getLineOffset } from "@/lib/story/sceneDetection";
 import type { useStoryEditor } from "@/hooks/useStoryEditor";
-import type { EnhancedScriptBeat } from "@/types/script";
-import type { Scene, EpisodeLocation } from "@/types/episode";
+import type { EpisodeLocation } from "@/types/episode";
 import type { useScenes } from "@/hooks/useScenes";
 
 // New enhanced components
@@ -25,16 +24,10 @@ interface StoryEditorProps {
     storyEditor: ReturnType<typeof useStoryEditor>;
     hasParsed: boolean;
     episodeId: string;
-    episodeName?: string;
     seriesId?: string | null;
-    seriesName?: string | null;
-    episodeNumber?: number | null;
     characterCount: number;
     sceneCount: number;
-    onSyncSeries?: () => void;
-    isSyncingSeries?: boolean;
     scenes: ReturnType<typeof useScenes>;
-    onOpenResourceLibrary?: () => void;
     locations?: EpisodeLocation[]; // Added locations prop
 }
 
@@ -44,16 +37,10 @@ export function StoryEditor({
     storyEditor,
     hasParsed,
     episodeId,
-    episodeName,
     seriesId,
-    seriesName,
-    episodeNumber,
     characterCount,
     sceneCount,
-    onSyncSeries,
-    isSyncingSeries,
     scenes,
-    onOpenResourceLibrary,
     locations = [], // Default to empty array
 }: StoryEditorProps) {
     // Track expanded scene markers
@@ -62,7 +49,6 @@ export function StoryEditor({
 
     // Enhanced editor state
     const [selectedBeatId, setSelectedBeatId] = useState<string | null>(null);
-    const [selectedSceneId, setSelectedSceneId] = useState<string | null>(null);
     const [isLeftPanelCollapsed, setIsLeftPanelCollapsed] = useState(false);
     const [isRightPanelCollapsed, setIsRightPanelCollapsed] = useState(false);
 
@@ -99,13 +85,6 @@ export function StoryEditor({
         storyText: storyEditor.storyText || "",
     });
 
-    // Get highlighted scenes based on selected beat
-    const highlightedSceneIds = useMemo(() => {
-        if (!selectedBeatId) return [];
-        const beat = enhancedBeats.find(b => b.id === selectedBeatId);
-        return beat?.sceneIds || [];
-    }, [selectedBeatId, enhancedBeats]);
-
     // Router for navigation
     const router = useRouter();
 
@@ -116,7 +95,6 @@ export function StoryEditor({
 
     // Handle scene navigation - jump to panels page
     const handleSceneClick = useCallback((sceneId: string) => {
-        setSelectedSceneId(sceneId);
         // Navigate to panels page with scene highlight
         router.push(`/episodes/${episodeId}/panels?highlightScene=${sceneId}`);
     }, [router, episodeId]);
@@ -148,7 +126,6 @@ export function StoryEditor({
                 sceneCount={sceneCount}
                 viewMode={viewMode}
                 setViewMode={setViewMode}
-                onOpenResourceLibrary={onOpenResourceLibrary}
             />
 
             <div className="flex-1 flex overflow-hidden">

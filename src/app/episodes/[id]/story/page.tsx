@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useEffect, use, useMemo } from "react";
-import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useToast, LoadingSpinner, Button } from "@/components/ui";
 import { RefreshCw, Sparkles, Library } from "lucide-react";
@@ -16,7 +15,6 @@ import { useCharacters } from "@/hooks/useCharacters";
 import { useScenes } from "@/hooks/useScenes";
 import { useEpisode } from "@/hooks/useEpisode";
 import { useParseResultSync } from "@/hooks/useParseResultSync";
-import { useCollapsibleSidebars } from "@/hooks/useCollapsibleSidebars";
 import { useLocations } from "@/hooks/useLocations";
 import { useItems } from "@/hooks/useItems";
 import { ResourceLibraryDialog } from "@/components/episode/resources/ResourceLibraryDialog";
@@ -28,7 +26,6 @@ interface StoryPageProps {
 
 
 export default function StoryPage({ params }: StoryPageProps) {
-    const router = useRouter();
     const { id: episodeId } = use(params);
     const toast = useToast();
 
@@ -37,11 +34,6 @@ export default function StoryPage({ params }: StoryPageProps) {
     const [taskLastUpdate, setTaskLastUpdate] = useState<number>(0);
     const [isSyncingSeries, setIsSyncingSeries] = useState(false);
 
-    // Collapsible sidebars with keyboard shortcuts and persistence
-    const {
-        isLeftOpen: isCharacterSidebarOpen,
-        setIsLeftOpen: setIsCharacterSidebarOpen,
-    } = useCollapsibleSidebars({ episodeId: episodeId, defaultRightOpen: false });
 
     // New assets from parsing (for promotion to series)
     interface NewAsset { id: string; name: string; description?: string | null; }
@@ -215,14 +207,10 @@ export default function StoryPage({ params }: StoryPageProps) {
                     storyEditor={storyEditor}
                     hasParsed={hasParsed}
                     episodeId={episodeId}
-                    episodeName={episode?.name}
                     seriesId={episode?.seriesId || null}
-                    seriesName={episode?.series?.name}
-                    episodeNumber={episode?.episodeNumber || null}
                     characterCount={characters.characters.length}
                     sceneCount={scenes.scenes.length}
                     scenes={scenes}
-                    onOpenResourceLibrary={() => setIsResourceLibraryOpen(true)}
                     locations={locations.locations}
                 />
             </main>

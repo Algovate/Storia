@@ -153,6 +153,8 @@ export async function handleStoryGenerationTask(task: AsyncTask) {
         const metadata = JSON.parse(task.metadata || "{}") as StoryGenerationMetadata;
         const { type, prompt, currentText, genre, length, representationType } = metadata;
 
+        await updateProgress(task, 25, "准备生成故事");
+
         let result = "";
 
         if (type === "create") {
@@ -163,6 +165,8 @@ export async function handleStoryGenerationTask(task: AsyncTask) {
         } else {
             throw new Error("Invalid generation type");
         }
+
+        await updateProgress(task, 75, "整理生成结果");
 
         const completionMetadata = { ...metadata, result };
 
@@ -209,7 +213,7 @@ export async function handleStoryGenerationTask(task: AsyncTask) {
             episodeId: task.episodeId,
             status: "SUCCEEDED",
             progress: 100,
-            metadata: completionMetadata
+            metadata: { result }
         });
 
         return { taskId: task.id, status: "SUCCEEDED", updated: true };
@@ -619,7 +623,7 @@ export async function handleStoryParsingTask(task: AsyncTask) {
             episodeId: task.episodeId,
             status: "SUCCEEDED",
             progress: 100,
-            metadata: completionResult // Send result directly in metadata or as result? metadata field in payload.
+            metadata: { result: completionResult }
         });
 
         return { taskId: task.id, status: "SUCCEEDED", updated: true };

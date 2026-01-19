@@ -1,3 +1,6 @@
+import type { Character, Scene } from "@/types/episode";
+import type { ScriptResult } from "@/types/script";
+
 export interface AsyncTask {
     id: string;
     episodeId: string;
@@ -24,3 +27,30 @@ export interface TaskStats {
     succeeded: number;
     failed: number;
 }
+
+export interface StoryParsingResult {
+    story?: {
+        scenes?: Scene[];
+    };
+    characters?: Character[];
+    sceneCount: number;
+    panelCount: number;
+    newCharacters?: { id: string; name: string; description?: string | null }[];
+    newScenes?: { id: string; name: string; setting?: string | null }[];
+    newItems?: { id: string; name: string; description?: string | null; category?: string | null }[];
+    script?: ScriptResult;
+    message?: string;
+}
+
+export interface StoryParsingTaskMetadata {
+    result?: StoryParsingResult;
+    metrics?: Record<string, unknown>;
+}
+
+export interface StoryGenerationTaskMetadata {
+    result?: string;
+}
+
+export type StoryTaskResult = StoryParsingResult | string;
+
+export type StoryTaskMetadata = StoryParsingTaskMetadata | StoryGenerationTaskMetadata;

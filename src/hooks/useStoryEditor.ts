@@ -6,6 +6,7 @@ import { useAsyncTaskWaiter } from "@/hooks/useAsyncTaskWaiter";
 import type { TaskUpdatePayload } from "@/types/socket";
 import { useScriptDetailLevel } from "@/hooks/useScriptDetailLevel";
 import type { ScriptResult } from "@/types/script";
+import type { StoryGenerationTaskMetadata, StoryParsingTaskMetadata } from "@/types/task";
 import { getUserFriendlyErrorMessage } from "@/lib/utils/errorMessages";
 import { apiPatch, apiPost } from "@/lib/utils/apiClient";
 
@@ -146,19 +147,10 @@ export function useStoryEditor({ episodeId, initialText = "", initialScript = nu
                     throw new Error(payload.error || "解析任务失败");
                 }
 
-                const metadata = payload.metadata as { result?: ParseSuccessData; story?: unknown };
+                const metadata = payload.metadata as StoryParsingTaskMetadata;
 
                 if (metadata?.result) {
                     resultData = metadata.result;
-                } else if (metadata?.story) {
-                    resultData = metadata as unknown as ParseSuccessData;
-                } else {
-                    if (typeof payload.metadata === 'string') {
-                        try {
-                            const parsedMeta = JSON.parse(payload.metadata);
-                            resultData = parsedMeta.result || parsedMeta;
-                        } catch { /* ignore */ }
-                    }
                 }
             }
 
@@ -239,16 +231,9 @@ export function useStoryEditor({ episodeId, initialText = "", initialScript = nu
                     throw new Error(payload.error || "生成任务失败");
                 }
 
-                // Safe extract metadata
-                let meta = payload.metadata;
-                if (typeof meta === 'string') {
-                    try { meta = JSON.parse(meta); } catch { /* ignore */ }
-                }
-
-                interface StoryTaskMetadata { result?: string; story?: unknown; }
-                const metaResult = meta as StoryTaskMetadata;
-                if (metaResult?.result) {
-                    resultText = metaResult.result;
+                const meta = payload.metadata as StoryGenerationTaskMetadata;
+                if (meta?.result) {
+                    resultText = meta.result;
                 }
             }
 

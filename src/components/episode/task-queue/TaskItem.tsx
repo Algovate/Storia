@@ -3,7 +3,7 @@
 import { Badge } from "@/components/ui";
 import { Clock, Video, Download, ExternalLink, Image as ImageIcon, Music, Mic, Layers, X } from "lucide-react";
 import { cn, formatRelativeTime, formatDuration } from "@/lib/infra/utils";
-import type { AsyncTask } from "@/types/task";
+import type { AsyncTask, StoryTaskResult } from "@/types/task";
 import { statusConfig, typeConfig } from "@/config/task";
 
 function truncateText(text: string, maxLength: number): string {
@@ -13,7 +13,7 @@ function truncateText(text: string, maxLength: number): string {
 
 interface TaskMetadata {
     format?: string;
-    result?: string | { message?: string; sceneCount?: number; panelCount?: number };
+    result?: StoryTaskResult | { message?: string; sceneCount?: number; panelCount?: number };
     prompt?: string;
     sceneCount?: number;
     panelCount?: number;
@@ -114,11 +114,11 @@ function getResultSummary(task: AsyncTask, metadata: TaskMetadata): string | nul
         }
         case "STORY_PARSING": {
             const result = metadata?.result;
-            const message = typeof result === 'object' && result !== null ? result.message : null;
+            const message = typeof result === "object" && result !== null ? result.message : null;
             if (message) return String(message);
 
-            const sceneCount = (typeof result === 'object' && result !== null ? result.sceneCount : undefined) ?? metadata?.sceneCount;
-            const panelCount = (typeof result === 'object' && result !== null ? result.panelCount : undefined) ?? metadata?.panelCount;
+            const sceneCount = (typeof result === "object" && result !== null ? result.sceneCount : undefined) ?? metadata?.sceneCount;
+            const panelCount = (typeof result === "object" && result !== null ? result.panelCount : undefined) ?? metadata?.panelCount;
 
             if (typeof sceneCount === "number" || typeof panelCount === "number") {
                 const sceneText = typeof sceneCount === "number" ? `${sceneCount} 场景` : "未知场景";

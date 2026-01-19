@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Button, CompactSelect } from "@/components/ui";
 import {
     FileText, Pencil, Eye, Maximize2, Minimize2,
-    Sparkles, Wand2, Loader2, Import, Users, Library
+    Sparkles, Wand2, Loader2, Import
 } from "lucide-react";
 import { cn } from "@/lib/infra/utils";
 
