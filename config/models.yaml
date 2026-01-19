@@ -9,7 +9,7 @@
 # ------------------------------------------------------------------------------
 image_models:
   # Doubao Seedream 4.5 - 火山引擎豆包即梦模型
-  doubao:
+  doubao-seedream-4-5:
     name: "Seedream-4.5"
     provider: "volcengine"
     model_id: "doubao-seedream-4-5-251128"
@@ -25,7 +25,28 @@ image_models:
       - "4:3"
       - "3:4"
       - "1:1"
-    min_pixels: 3686400  # 最小像素要求 (~1920x1920)
+    min_pixels: 3686400  # 最小像素要求: 2560x1440=3686400 或 4096x4096=16777216
+    aspect_ratio_range: [0.0625, 16]  # 宽高比范围 [1/16, 16]
+
+  # Doubao Seedream 4.0 - 火山引擎豆包即梦模型
+  doubao-seedream-4-0:
+    name: "Seedream-4.0"
+    provider: "volcengine"
+    model_id: "doubao-seedream-4-0-250828"
+    description: "火山引擎豆包即梦模型 4.0，支持多种宽高比和参考图像，与 4.5 版本共享相同 API。"
+    supports_aspect_ratio: true
+    supports_resolution: true
+    supports_reference_images: true
+    max_reference_images: 5
+    default_aspect_ratio: "1:1"
+    supported_aspect_ratios:
+      - "16:9"
+      - "9:16"
+      - "4:3"
+      - "3:4"
+      - "1:1"
+    min_pixels: 921600  # 最小像素要求: 1280x720=921600 或 4096x4096=16777216
+    aspect_ratio_range: [0.0625, 16]  # 宽高比范围 [1/16, 16]
 
   # Wan 2.6 T2I - 阿里云通义万相 (User Requested)
   wan2.6-t2i:
@@ -732,8 +753,11 @@ music_models:
 # ------------------------------------------------------------------------------
 aliases:
   # Image model aliases
-  doubao: doubao
-  doubao-seedream-4-5: doubao
+  doubao: doubao-seedream-4-5
+  doubao-seedream-4-5: doubao-seedream-4-5
+  doubao-seedream-4-0: doubao-seedream-4-0
+  seedream-4-0: doubao-seedream-4-0
+  doubao-seedream-4-0-250828: doubao-seedream-4-0
   "models/qwen3-plus": qwen3-plus
   "models/gemini-3-pro-image-preview": gemini-3-pro-image-preview
   "models/gemini-2.0-flash-preview-image-generation": gemini-2.0-flash-preview-image-generation
