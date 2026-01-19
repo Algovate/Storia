@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useToast } from "@/components/ui/Toast"; // Updated import to use named export if needed, or default
 import type { Series } from "@/types/episode";
 import type { SeriesFormState } from "@/types/series";
+import { DEFAULT_SINGLE_CLIP_MODE } from "@/lib/video/utils/videoConfigUtils";
 
 interface UseSeriesDataOptions {
     seriesId: string;
@@ -41,7 +42,7 @@ const DEFAULT_FORM_STATE: SeriesFormState = {
     lockAspectRatio: false,
     productionStrategy: "cost-saving",
     lockProductionStrategy: true,
-    singleClipMode: true,
+    singleClipMode: DEFAULT_SINGLE_CLIP_MODE,
     lockSingleClipMode: true,
 };
 
@@ -119,7 +120,7 @@ export function useSeriesData({ seriesId }: UseSeriesDataOptions) {
                 lockAspectRatio: locks.aspectRatio !== undefined,
                 productionStrategy: data.productionStrategy || "cost-saving",
                 lockProductionStrategy: locks.productionStrategy ?? true,
-                singleClipMode: locks.singleClipMode ?? true,
+                singleClipMode: locks.singleClipMode ?? DEFAULT_SINGLE_CLIP_MODE,
                 lockSingleClipMode: locks.lockSingleClipMode ?? true,
             });
         } catch (error) {

@@ -6,6 +6,7 @@ import { Clock, AlertTriangle } from "lucide-react";
 import type { Panel } from "@/types/episode";
 import { DurationSlider } from "./DurationSlider";
 import { getMaxDuration, getDiscreteDurations } from "@/lib/video/modelCapabilities";
+import { isSingleClipModeActive } from "@/lib/video/utils/videoConfigUtils";
 
 interface PanelTimelineSectionProps {
     panel: Panel;
@@ -31,11 +32,10 @@ export function PanelTimelineSection({
         return max !== Infinity ? max : undefined;
     }, [videoModel]);
     
-    // Check if target duration exceeds model limit in singleClipMode
-    // Note: singleClipMode defaults to true if undefined, so we check it explicitly
+    // Check if target duration exceeds model limit in single clip mode
     const targetDuration = videoConfig?.duration;
-    const isSingleClipModeActive = singleClipMode !== false; // true if true or undefined
-    const exceedsModelLimit = isSingleClipModeActive 
+    const isActive = isSingleClipModeActive(singleClipMode);
+    const exceedsModelLimit = isActive 
         && modelMaxDuration !== undefined 
         && modelMaxDuration > 0
         && targetDuration !== undefined
@@ -85,9 +85,9 @@ export function PanelTimelineSection({
                                 <p className="leading-relaxed text-[11px]">
                                     设定的目标时长为 <span className="font-mono font-bold text-red-900 dark:text-red-100">{targetDuration.toFixed(1)}秒</span>，
                                     但模型最大支持 <span className="font-mono font-bold text-red-900 dark:text-red-100">{modelMaxDuration}秒</span>。
-                                    {isSingleClipModeActive && (
+                                    {isActive && (
                                         <span className="block mt-1 text-[10px] font-medium bg-red-100/50 dark:bg-red-900/30 px-2 py-1 rounded border border-red-200 dark:border-red-700">
-                                            在单镜头模式下，超出部分将无法生成或被截断。请将时长调整为 {modelMaxDuration}秒 以内。
+                                            在单片段模式下，超出部分将无法生成或被截断。请将时长调整为 {modelMaxDuration}秒 以内。
                                         </span>
                                     )}
                                 </p>

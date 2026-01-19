@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from "react";
 import { useToast } from "@/components/ui";
 import type { Episode, VoiceConfig, Series } from "@/types/episode";
 import type { RepresentationType } from "@/lib/style/profiles";
+import { getSingleClipMode, DEFAULT_SINGLE_CLIP_MODE } from "@/lib/video/utils/videoConfigUtils";
 
 export interface SettingsFormState {
     aspectRatio: string;
@@ -50,7 +51,7 @@ const defaultFormState: SettingsFormState = {
     sandiaoMode: false,
     productionStrategy: "cost-saving",
     referenceStrategy: "SINGLE_FRAME",
-    singleClipMode: true,
+    singleClipMode: DEFAULT_SINGLE_CLIP_MODE,
 };
 
 
@@ -110,7 +111,7 @@ export function useEpisodeSettings(episodeId: string) {
                 narratorVoiceId: data.narratorVoiceConfig?.voiceId || "",
                 enableModelAudio: data.videoGenerationConfig?.enableModelAudio ?? true,
                 transitionDuration: data.videoGenerationConfig?.transitionDuration ?? 0.35,
-                singleClipMode: data.videoGenerationConfig?.singleClipMode ?? true,
+                singleClipMode: getSingleClipMode(data.videoGenerationConfig),
                 targetDuration: data.targetDuration || 90,
                 narrationPreference: ["auto", "low", "none"].includes(data.narrationPreference)
                     ? data.narrationPreference : "auto",
@@ -198,7 +199,7 @@ export function useEpisodeSettings(episodeId: string) {
                     narratorVoiceId: updatedEpisode.narratorVoiceConfig?.voiceId || "",
                     enableModelAudio: updatedEpisode.videoGenerationConfig?.enableModelAudio ?? true,
                     transitionDuration: updatedEpisode.videoGenerationConfig?.transitionDuration ?? 0.35,
-                    singleClipMode: updatedEpisode.videoGenerationConfig?.singleClipMode ?? true,
+                    singleClipMode: getSingleClipMode(updatedEpisode.videoGenerationConfig),
                     targetDuration: updatedEpisode.targetDuration || 90,
                     narrationPreference: ["auto", "low", "none"].includes(updatedEpisode.narrationPreference)
                         ? updatedEpisode.narrationPreference : "auto",

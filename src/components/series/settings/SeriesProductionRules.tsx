@@ -159,15 +159,15 @@ export function SeriesProductionRules({ formState, updateField, series, seriesId
                     <div className="pt-2 border-t border-border/50 space-y-4">
                         <SwitchRow
                             icon={Square}
-                            label="单镜头生成模式 (默认)"
-                            description="强制单个分镜生成连续的单视频片段，而非拼接多片段"
+                            label="单片段模式 (默认)"
+                            description="强制单个分镜生成连续的单视频片段，而非分段拼接"
                             checked={formState.singleClipMode}
                             onCheckedChange={(v) => updateField("singleClipMode", v)}
                             disabled={isVideoDisabled}
                         />
                         <SwitchRow
                             icon={Lock}
-                            label="锁定单镜头模式"
+                            label="锁定单片段模式"
                             description="强制所有剧集遵循此设置"
                             checked={formState.lockSingleClipMode}
                             onCheckedChange={(v) => updateField("lockSingleClipMode", v)}

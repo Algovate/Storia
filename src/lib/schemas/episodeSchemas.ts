@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { DEFAULT_TTS_MODEL, DEFAULT_IMAGE_MODEL, DEFAULT_VIDEO_MODEL } from "@/lib/config/constants";
+import { DEFAULT_SINGLE_CLIP_MODE } from "@/lib/video/utils/videoConfigUtils";
 
 /**
  * Default values for new episode creation
@@ -10,7 +11,7 @@ export const EPISODE_DEFAULTS = {
     videoModel: DEFAULT_VIDEO_MODEL,
     targetDuration: 90, // 1.5 minutes
     aspectRatio: "16:9",
-    videoGenerationConfig: { enableModelAudio: true, transitionDuration: 0.35, singleClipMode: true },
+    videoGenerationConfig: { enableModelAudio: true, transitionDuration: 0.35, singleClipMode: DEFAULT_SINGLE_CLIP_MODE },
 } as const;
 
 /**

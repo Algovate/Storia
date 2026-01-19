@@ -252,8 +252,8 @@ export function VideoAudioTab({ formState, seriesLocks, updateField, episode, li
 
                     <SwitchRow
                         icon={Square}
-                        label={`单镜头生成模式${seriesLocks.lockSingleClipMode ? " (已锁定)" : ""}`}
-                        description="强制单个分镜生成连续的单视频片段，而非拼接多片段"
+                        label={`单片段模式${seriesLocks.lockSingleClipMode ? " (已锁定)" : ""}`}
+                        description="强制单个分镜生成连续的单视频片段，而非分段拼接"
                         checked={formState.singleClipMode}
                         onCheckedChange={(v) => updateField("singleClipMode", v)}
                         disabled={!!seriesLocks.lockSingleClipMode || isVideoDisabled}
