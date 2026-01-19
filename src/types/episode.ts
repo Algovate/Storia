@@ -74,6 +74,8 @@ export interface Episode {
     targetDuration?: number | null; // Target video duration in seconds
     sandiaoMode?: boolean; // Long-strip comedy format (9-12 panels)
     sanitizationConfig?: EpisodeSanitizationConfig | null; // Episode-level sanitization settings
+    productionStrategy?: string | null; // Production strategy (e.g., "cost-saving")
+    referenceStrategy?: string | null; // Reference image strategy (e.g., "SINGLE_FRAME", "SMART_GRID")
     // Global Style Parameters (match Series for standalone episodes)
     colorPalette?: unknown; // JSON: palette/name/hex[]
     lightingStyle?: string | null; // Preferred lighting description

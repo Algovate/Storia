@@ -82,8 +82,8 @@ function buildFormStateFromEpisode(data: Episode): SettingsFormState {
         skipConsistencyCheck: data.skipConsistencyCheck ?? true,
         audioDirectorAutoGenerateBgm: data.audioDirectorAutoGenerateBgm ?? true,
         sandiaoMode: data.sandiaoMode ?? false,
-        productionStrategy: "cost-saving", // Default value, should come from series if needed
-        referenceStrategy: "SINGLE_FRAME", // Default value, should come from series if needed
+        productionStrategy: data.productionStrategy || "cost-saving",
+        referenceStrategy: data.referenceStrategy || "SINGLE_FRAME",
     };
 }
 
