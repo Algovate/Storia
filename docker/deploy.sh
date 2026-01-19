@@ -133,7 +133,7 @@ sleep 10
 # 检查容器状态
 if ! $DOCKER_COMPOSE_CMD -f "$COMPOSE_FILE" ps | grep -q "Up"; then
     echo -e "${YELLOW}警告: 容器可能未正常启动，请检查日志${NC}"
-    echo "查看日志: $DOCKER_COMPOSE_CMD -f "$COMPOSE_FILE" logs app"
+    echo "查看日志: $DOCKER_COMPOSE_CMD -f \"$COMPOSE_FILE\" logs app"
 fi
 
 # 初始化数据库
@@ -142,7 +142,7 @@ if $DOCKER_COMPOSE_CMD -f "$COMPOSE_FILE" exec -T app npx prisma db push > /dev/
     echo -e "${GREEN}✓ 数据库初始化完成${NC}"
 else
     echo -e "${YELLOW}警告: 数据库初始化可能失败，请手动执行:${NC}"
-    echo "  $DOCKER_COMPOSE_CMD -f "$COMPOSE_FILE" exec app npx prisma db push"
+    echo "  $DOCKER_COMPOSE_CMD -f \"$COMPOSE_FILE\" exec app npx prisma db push"
 fi
 
 echo ""
@@ -161,9 +161,9 @@ echo "  - 访问地址: http://${SERVER_IP}:3000"
 echo "  - 本地访问: http://localhost:3000"
 echo ""
 echo "常用命令:"
-echo "  查看日志:   $DOCKER_COMPOSE_CMD -f "$COMPOSE_FILE" logs -f app"
-echo "  停止服务:   $DOCKER_COMPOSE_CMD -f "$COMPOSE_FILE" down"
-echo "  重启服务:   $DOCKER_COMPOSE_CMD -f "$COMPOSE_FILE" restart app"
-echo "  查看状态:   $DOCKER_COMPOSE_CMD -f "$COMPOSE_FILE" ps"
-echo "  数据库管理: $DOCKER_COMPOSE_CMD -f "$COMPOSE_FILE" exec app npx prisma studio"
+echo "  查看日志:   $DOCKER_COMPOSE_CMD -f \"$COMPOSE_FILE\" logs -f app"
+echo "  停止服务:   $DOCKER_COMPOSE_CMD -f \"$COMPOSE_FILE\" down"
+echo "  重启服务:   $DOCKER_COMPOSE_CMD -f \"$COMPOSE_FILE\" restart app"
+echo "  查看状态:   $DOCKER_COMPOSE_CMD -f \"$COMPOSE_FILE\" ps"
+echo "  数据库管理: $DOCKER_COMPOSE_CMD -f \"$COMPOSE_FILE\" exec app npx prisma studio"
 echo ""
