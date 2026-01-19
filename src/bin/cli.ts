@@ -1236,11 +1236,11 @@ async function main() {
 				if (forceRegenerate) info(`Force Regenerate: enabled`);
 			}
 
-			// Check for prepend-black-frame option (only for grid command)
-			const prependBlackFrame = isGridCmd && hasOption(options, "prepend-black-frame");
+			// Check for prepend-black-frame option (for grid command or panel command with grid step)
+			const prependBlackFrame = (isGridCmd || (isPanelCmd && steps.grid)) && hasOption(options, "prepend-black-frame");
 
-			// Check for layout option (only for grid command)
-			const gridLayout = isGridCmd ? parseLayoutOption(optionValues) : undefined;
+			// Check for layout option (for grid command or panel command with grid step)
+			const gridLayout = (isGridCmd || (isPanelCmd && steps.grid)) ? parseLayoutOption(optionValues) : undefined;
 
 			for (let i = 0; i < panelIndices.length; i++) {
 				const panelIndex = panelIndices[i];
