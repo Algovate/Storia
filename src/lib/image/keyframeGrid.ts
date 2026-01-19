@@ -91,6 +91,23 @@ export async function generateTimelineGridDirectly(
     // Limit phases to grid capacity
     // When prependBlackFrame is true, one slot is reserved for the black frame
     const maxPhases = prependBlackFrame ? gridCount - 1 : gridCount;
+    
+    // Validate and warn if phases will be truncated
+    if (phases.length > maxPhases) {
+        const truncatedCount = phases.length - maxPhases;
+        const layoutInfo = layoutOption === 'auto' || !layoutOption 
+            ? `auto-selected ${layout} layout` 
+            : `explicit ${layout} layout`;
+        
+        console.warn(
+            `[generateTimelineGridDirectly] Phase truncation warning: ` +
+            `${phases.length} phase(s) provided, but only ${maxPhases} can fit in ${layoutInfo} ` +
+            `${prependBlackFrame ? '(1 slot reserved for black frame)' : ''}. ` +
+            `${truncatedCount} phase(s) will be dropped. ` +
+            `Consider using --layout=auto to automatically select a larger grid if needed.`
+        );
+    }
+    
     const processPhases = phases.slice(0, maxPhases);
 
     // Build grid prompt
