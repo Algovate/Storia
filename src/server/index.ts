@@ -5,8 +5,10 @@
  * for real-time updates during panel generation and async task tracking.
  */
 
+import express from "express";
 import { createServer } from "http";
 import { parse } from "url";
+import path from "path";
 import next from "next";
 import { Server as SocketIOServer } from "socket.io";
 import type {
@@ -35,11 +37,31 @@ const handle = app.getRequestHandler();
 app.prepare().then(async () => {
     // Preload uuid module for synchronous access in compiled CommonJS code
     await preloadUuid();
-    // Create HTTP server
-    const httpServer = createServer((req, res) => {
-        const parsedUrl = parse(req.url!, true);
-        handle(req, res, parsedUrl);
+
+    // -----------------------
+    // Express app
+    // -----------------------
+    const expressApp = express();
+
+    // Serve dynamic resources from public/
+    const dynamicDirs = ["images", "audio", "video", "exports"];
+    dynamicDirs.forEach((dir) => {
+        expressApp.use(
+            `/${dir}`,
+            express.static(path.join(process.cwd(), `public/${dir}`), {
+                fallthrough: false, // 文件不存在直接 404
+            })
+        );
     });
+
+    // Fallback: Next handler for all other requests
+    expressApp.all(/(.*)/, (req, res) => {
+        const parsedUrl = parse(req.url!, true);
+        return handle(req, res, parsedUrl);
+    });
+
+    // Create HTTP server
+    const httpServer = createServer(expressApp);
 
     // Initialize Socket.io with typed events
     const io = new SocketIOServer<ClientToServerEvents, ServerToClientEvents, Record<string, never>, SocketData>(httpServer, {

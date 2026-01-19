@@ -8,6 +8,7 @@ const socketUrl = loadSocketUrlFromConfig();
 const nextConfig: NextConfig = {
     serverExternalPackages: ['fluent-ffmpeg', '@ffmpeg-installer/ffmpeg'],
     images: {
+        unoptimized: true,
         remotePatterns: [
             {
                 protocol: "https",
