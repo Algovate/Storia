@@ -49,3 +49,32 @@ template: |
   Any mentions of time, phase, or duration are conceptual only.
   They do NOT represent a timeline or sequence.
   Each panel is an independent visual reference sample.
+
+# Layout-specific semantic descriptions
+layoutSemantics:
+  '4grid': |
+    This is a 2×2 grid layout (4 panels total), suitable for 1-4 visual state samples.
+    The compact 2×2 arrangement provides a balanced reference matrix for concise action sequences.
+  '6grid': |
+    This is a 2×3 grid layout (6 panels total), suitable for 5-6 visual state samples.
+    The horizontal 2×3 arrangement offers more reference points while maintaining visual clarity.
+  '9grid': |
+    This is a 3×3 grid layout (9 panels total), suitable for 7-9 visual state samples.
+    The 3×3 arrangement provides comprehensive visual coverage for complex action sequences.
+    One panel may function as a non-semantic placeholder to reduce narrative weight.
+
+# Default style description when styleContext is not provided
+defaultStyle: |
+  Clean and neutral visual style with consistent color palette and lighting.
+  Avoid dramatic or cinematic framing. Use straightforward compositions that serve as visual references.
+
+# Note about black frame placeholder (inserted before layout semantic when prependBlackFrame is true)
+blackFrameNote: |
+  NOTE: The first panel (C00) is a black frame placeholder and should be excluded from visual interpretation.
+
+# Description for black frame placeholder panel
+blackFrameDescription: |
+  C00 | Black frame placeholder:
+  Pure black or near-black frame with no visual content.
+  This panel exists solely as a technical placeholder and must NOT be interpreted as any scene, frame, or visual content.
+  It should be completely ignored when generating the video sequence.

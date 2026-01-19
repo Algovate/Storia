@@ -11,6 +11,40 @@ interface UseSeriesDataOptions {
     seriesId: string;
 }
 
+// Helper function to safely parse JSON from string or return object
+function parseJsonField<T>(value: unknown): T | null {
+    if (!value) return null;
+    if (typeof value === "string") {
+        try {
+            return JSON.parse(value) as T;
+        } catch {
+            return null;
+        }
+    }
+    return value as T;
+}
+
+// Helper function to extract singleClipMode from data or productionLocks
+function extractSingleClipMode(
+    data: Series,
+    locks: Record<string, unknown>
+): boolean {
+    // Check if data has singleClipMode as a direct field (extracted by API)
+    if (typeof (data as { singleClipMode?: boolean }).singleClipMode === 'boolean') {
+        return (data as { singleClipMode: boolean }).singleClipMode;
+    }
+    // Otherwise read from parsed productionLocks
+    return typeof locks.singleClipMode === 'boolean' 
+        ? locks.singleClipMode 
+        : DEFAULT_SINGLE_CLIP_MODE;
+}
+
+// Helper function to parse color palette to string format
+function parseColorPaletteToString(colorPalette: unknown): string {
+    const parsed = parseJsonField<{ hex?: string[] }>(colorPalette);
+    return parsed?.hex?.join(", ") || "";
+}
+
 const DEFAULT_FORM_STATE: SeriesFormState = {
     name: "",
     description: "",
@@ -65,30 +99,22 @@ export function useSeriesData({ seriesId }: UseSeriesDataOptions) {
         try {
             const res = await fetch(`/api/series/${seriesId}`);
             if (!res.ok) throw new Error("Failed to fetch series");
-            const data = await res.json();
+            const data = await res.json() as Series;
             setSeries(data);
 
             // Parse production locks
-            let locks: Record<string, boolean> = {};
-            if (data.productionLocks) {
-                try {
-                    locks = typeof data.productionLocks === "string"
-                        ? JSON.parse(data.productionLocks)
-                        : data.productionLocks;
-                } catch { /* ignore */ }
-            }
+            // biome-ignore lint/correctness/useExhaustiveDependencies: parseJsonField is a stable utility function
+            const locks = parseJsonField<Record<string, unknown>>(data.productionLocks) ?? {};
+
+            // Extract singleClipMode (configuration value, not a lock flag)
+            // biome-ignore lint/correctness/useExhaustiveDependencies: extractSingleClipMode is a stable utility function
+            const singleClipModeValue = extractSingleClipMode(data, locks);
 
             // Parse color palette
-            let colorPaletteStr = "";
-            if (data.colorPalette) {
-                try {
-                    const palette = typeof data.colorPalette === "string"
-                        ? JSON.parse(data.colorPalette)
-                        : data.colorPalette;
-                    colorPaletteStr = palette.hex?.join(", ") || "";
-                } catch { /* ignore */ }
-            }
+            // biome-ignore lint/correctness/useExhaustiveDependencies: parseColorPaletteToString is a stable utility function
+            const colorPaletteStr = parseColorPaletteToString(data.colorPalette);
 
+            // Build form state from data and locks
             setFormState({
                 name: data.name || "",
                 description: data.description || "",
@@ -120,8 +146,10 @@ export function useSeriesData({ seriesId }: UseSeriesDataOptions) {
                 lockAspectRatio: locks.aspectRatio !== undefined,
                 productionStrategy: data.productionStrategy || "cost-saving",
                 lockProductionStrategy: locks.productionStrategy ?? true,
-                singleClipMode: locks.singleClipMode ?? DEFAULT_SINGLE_CLIP_MODE,
-                lockSingleClipMode: locks.lockSingleClipMode ?? true,
+                singleClipMode: singleClipModeValue,
+                lockSingleClipMode: typeof locks.lockSingleClipMode === 'boolean' 
+                    ? locks.lockSingleClipMode 
+                    : true,
             });
         } catch (error) {
             console.error("Failed to fetch series:", error);

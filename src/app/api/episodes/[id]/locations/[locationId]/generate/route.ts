@@ -56,6 +56,31 @@ export async function POST(
                 return errorResponse(`Location "${seriesLocation.name}" is a series location. Please use it in this episode first to create an episode location.`, 400);
             }
 
+            // Check if it's a scene ID (common mistake - scene IDs being passed instead of location IDs)
+            const scene = await prisma.scene.findFirst({
+                where: { id: locationId },
+                include: {
+                    story: {
+                        select: { episodeId: true }
+                    }
+                }
+            });
+
+            if (scene) {
+                const sceneEpisodeId = scene.story?.episodeId;
+                if (sceneEpisodeId === episodeId) {
+                    console.log(`[generate-location] Location ID is actually a scene ID: locationId=${locationId}, sceneId=${locationId}, episodeId=${episodeId}`);
+                    return errorResponse(
+                        `The provided ID is a scene ID, not a location ID. Scenes cannot generate location images directly. ` +
+                        `Please use the scene's linked location (episodeLocationId) or create a location first.`,
+                        400
+                    );
+                } else {
+                    console.log(`[generate-location] Scene ID belongs to different episode: locationId=${locationId}, sceneEpisodeId=${sceneEpisodeId}, requestedFor=${episodeId}`);
+                    return errorResponse(`Scene belongs to a different episode`, 400);
+                }
+            }
+
             console.log(`[generate-location] Location not found anywhere: locationId=${locationId}, episodeId=${episodeId}`);
             return notFoundResponse("EpisodeLocation");
         }

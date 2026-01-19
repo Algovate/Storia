@@ -35,6 +35,7 @@ import { calculatePanelStatistics } from "@/lib/panels/utils";
 import { useLocations } from "@/hooks/useLocations";
 import { useItems } from "@/hooks/useItems";
 import { useCharacters } from "@/hooks/useCharacters";
+import { getSingleClipModeFromEpisode } from "@/lib/video/utils/videoConfigUtils";
 
 
 interface PanelsPageProps {
@@ -872,7 +873,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                             targetDuration={targetDuration}
                                             isPlaying={isVideoPlaying}
                                             onPlayChange={setIsVideoPlaying}
-                                            singleClipMode={episode?.videoGenerationConfig?.singleClipMode}
+                                            singleClipMode={getSingleClipModeFromEpisode(episode)}
                                         />
                                     )}
                                 </div>

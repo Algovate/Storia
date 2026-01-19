@@ -152,22 +152,22 @@ async function processReferenceImage(
     
     // Priority 1: characterReferenceUrl (data URI)
     if (isRefImageData && characterReferenceUrl) {
-        return parseDataUriImage(characterReferenceUrl, 'reference_image.jpg');
+        return await parseDataUriImage(characterReferenceUrl, 'reference_image.jpg');
     }
     
     // Priority 2: characterReferenceUrl (URL path)
     if (characterReferenceUrl && !isRefImageData) {
-        return parseUrlPathImage(characterReferenceUrl, 'reference_image.jpg');
+        return await parseUrlPathImage(characterReferenceUrl, 'reference_image.jpg');
     }
     
     // Priority 3: startImage (data URI)
     if (isStartImageData && startImage) {
-        return parseDataUriImage(startImage, 'start_image.jpg');
+        return await parseDataUriImage(startImage, 'start_image.jpg');
     }
     
     // Priority 4: startImage (URL path)
     if (startImage && !isStartImageData) {
-        return parseUrlPathImage(startImage, 'start_image.jpg');
+        return await parseUrlPathImage(startImage, 'start_image.jpg');
     }
     
     return null;
