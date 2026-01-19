@@ -5,7 +5,6 @@ import { getVideoModelCapabilities } from '@/lib/modelCapabilities';
 import { YunwuClient } from './client';
 import { logVideoRequest, type VideoRequestInfo, type FormDataField, type ImageInfo } from '@/lib/cli/utils/videoRequestLogger';
 import { getSizeForAspectRatio } from '@/lib/video/utils/resolutionResolver';
-import * as fs from 'fs';
 import * as path from 'path';
 
 const ADAPTER_NAME = 'yunwu-sora-2';
@@ -55,69 +54,67 @@ function aspectRatioToOrientation(aspectRatio?: string): 'landscape' | 'portrait
 
 /**
  * Parses a data URI (base64) and returns buffer and image info
+ * Automatically resizes to Sora's standard reference image size (1280x720)
  */
-function parseDataUriImage(dataUri: string, defaultFilename: string): { buffer: Buffer; info: ImageInfo } | null {
+async function parseDataUriImage(dataUri: string, defaultFilename: string): Promise<{ buffer: Buffer; info: ImageInfo } | null> {
     const matches = dataUri.match(/^data:([A-Za-z-+\/]+);base64,(.+)$/);
     if (!matches || matches.length !== 3) {
         return null;
     }
 
     const buffer = Buffer.from(matches[2], 'base64');
-    const base64Data = matches[2];
-    const size = Math.round((base64Data.length * 3) / 4);
-    const mimeType = matches[1];
     const source = dataUri.length > 100 ? `${dataUri.substring(0, 100)}...` : dataUri;
 
+    // Base image info (will be updated after resize)
+    const baseImageInfo: Omit<ImageInfo, 'size' | 'mimeType'> = {
+        field: 'input_reference',
+        filename: defaultFilename,
+        source,
+    };
+
+    // Resize to Sora's standard reference image size (1280x720)
+    const { resizeImageBufferToSora } = await import('./utils/imageResizer');
+    const result = await resizeImageBufferToSora(buffer, baseImageInfo, ADAPTER_NAME);
+
     return {
-        buffer,
-        info: {
-            field: 'input_reference',
-            filename: defaultFilename,
-            size,
-            mimeType,
-            source,
-        },
+        buffer: result.buffer,
+        info: result.info,
     };
 }
 
 /**
  * Converts URL path to Buffer (supports HTTP URLs and local file paths)
+ * Uses common image loader utility for consistency
+ * For yunwu adapter, throws error if local file not found (strict validation)
  */
 async function urlPathToBuffer(urlPath: string): Promise<Buffer | null> {
-    // Handle HTTP/HTTPS URLs - download and convert to Buffer
-    if (urlPath.startsWith('http://') || urlPath.startsWith('https://')) {
-        try {
-            const response = await fetch(urlPath);
-            if (!response.ok) {
-                console.error(`[${ADAPTER_NAME}] Failed to fetch image from URL: HTTP ${response.status} - ${urlPath.substring(0, 100)}...`);
-                return null;
-            }
-            const arrayBuffer = await response.arrayBuffer();
-            return Buffer.from(arrayBuffer);
-        } catch (error) {
-            console.error(`[${ADAPTER_NAME}] Failed to fetch image from URL: ${urlPath.substring(0, 100)}...`, error);
-            return null;
+    try {
+        const { loadImageBuffer } = await import('./utils/imageLoader');
+        const buffer = await loadImageBuffer(urlPath, `[${ADAPTER_NAME}]`);
+        
+        if (!buffer && urlPath.startsWith('/')) {
+            // For yunwu adapter, throw error if local file not found (strict validation)
+            const publicPath = path.resolve(process.cwd(), 'public', urlPath.replace(/^\/+/, ''));
+            throw new Error(
+                `[${ADAPTER_NAME}] Reference image file not found: ${publicPath} (URL path: ${urlPath}). ` +
+                `Please ensure the shot timeline grid image has been generated and saved.`
+            );
         }
+        
+        return buffer;
+    } catch (error) {
+        // Re-throw if it's already our custom error
+        if (error instanceof Error && error.message.includes(ADAPTER_NAME)) {
+            throw error;
+        }
+        // Otherwise, return null for graceful handling
+        return null;
     }
-    
-    // Handle public path like /images/...
-    if (urlPath.startsWith('/')) {
-        const publicPath = path.resolve(process.cwd(), 'public', urlPath.replace(/^\/+/, ''));
-        if (!fs.existsSync(publicPath)) {
-            throw new Error(`[${ADAPTER_NAME}] Reference image file not found: ${publicPath} (URL path: ${urlPath}). Please ensure the shot timeline grid image has been generated and saved.`);
-        }
-        try {
-            return fs.readFileSync(publicPath);
-        } catch (error) {
-            throw new Error(`[${ADAPTER_NAME}] Failed to read reference image file: ${publicPath}. Error: ${error instanceof Error ? error.message : String(error)}`);
-        }
-    }
-    
-    return null;
 }
 
 /**
  * Converts a URL path to buffer and returns image info
+ * Automatically resizes to Sora's standard reference image size (1280x720)
  */
 async function parseUrlPathImage(urlPath: string, defaultFilename: string): Promise<{ buffer: Buffer; info: ImageInfo } | null> {
     const buffer = await urlPathToBuffer(urlPath);
@@ -125,15 +122,20 @@ async function parseUrlPathImage(urlPath: string, defaultFilename: string): Prom
         return null;
     }
 
+    // Base image info (will be updated after resize)
+    const baseImageInfo: Omit<ImageInfo, 'size' | 'mimeType'> = {
+        field: 'input_reference',
+        filename: path.basename(urlPath) || defaultFilename,
+        source: urlPath,
+    };
+
+    // Resize to Sora's standard reference image size (1280x720)
+    const { resizeImageBufferToSora } = await import('./utils/imageResizer');
+    const result = await resizeImageBufferToSora(buffer, baseImageInfo, ADAPTER_NAME);
+
     return {
-        buffer,
-        info: {
-            field: 'input_reference',
-            filename: path.basename(urlPath) || defaultFilename,
-            size: buffer.length,
-            mimeType: 'image/jpeg',
-            source: urlPath,
-        },
+        buffer: result.buffer,
+        info: result.info,
     };
 }
 
@@ -206,6 +208,7 @@ export function createYunwuAdapter(): VideoAdapter {
                     console.log(`[${ADAPTER_NAME}] Using multipart upload${isOpenAIModel ? ' (yunwu-sora-2-openai requires multipart)' : ' (Data URI detected)'}...`);
 
                     // Process reference image with priority: characterReferenceUrl > startImage
+                    // Images are automatically resized to Sora's standard reference size (1280x720)
                     const imageResult = await processReferenceImage(
                         inputs.characterReferenceUrl,
                         inputs.startImage

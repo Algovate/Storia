@@ -1,0 +1,51 @@
+template: |
+  Create a clean visual reference sheet arranged in a {columns}×{rows} grid
+  ({gridCount} panels total), with a 16:9 aspect ratio.
+  All panels are equal in size and evenly spaced.
+
+  CORE SEMANTIC DEFINITION:
+  This is a visual reference sheet / control matrix.
+  It is NOT a storyboard, shot list, frame sequence, or narrative layout.
+  The images are NOT intended to be shown as final content.
+  They exist solely as visual guidance for a video generation model.
+
+  There is NO temporal order, progression, or sequence between panels.
+  Each panel represents an independent visual state sample.
+
+  LAYOUT SEMANTIC:
+  {layoutSemantic}
+
+  GLOBAL VISUAL RULES:
+  {style}
+  {characterDescription}
+  All panels share a consistent visual style, color palette, and lighting language.
+  Use neutral compositions with no cinematic framing and no dramatic or narrative action.
+  Avoid opening or ending cues.
+
+  REFERENCE IDENTIFIERS:
+  Each panel may include a small, unobtrusive reference identifier
+  (e.g., R01–R{gridCount}).
+  Identifiers are for distinction only and do NOT imply order, priority, or time.
+  Do not emphasize identifier placement or position.
+
+  NO visible borders, frames, labels, captions, dialogue text,
+  or explanatory text should appear in the images.
+
+  PLACEHOLDER RULE (OPTIONAL, RECOMMENDED FOR 9-GRID):
+  One panel may function as a non-semantic placeholder.
+  It exists only to reduce narrative weight within the reference matrix.
+  It does NOT represent any scene, frame, phase, or starting point.
+
+  PLACEHOLDER DESCRIPTION (IF USED):
+  PX | Non-semantic placeholder:
+  Minimal or abstract visual information.
+  No recognizable environment, subject, or narrative meaning.
+  This panel must NOT be interpreted as an opening frame or visible content.
+
+  PANEL CONTENT REQUIREMENTS:
+  {phaseDescriptions}
+
+  IMPORTANT:
+  Any mentions of time, phase, or duration are conceptual only.
+  They do NOT represent a timeline or sequence.
+  Each panel is an independent visual reference sample.

@@ -24,6 +24,7 @@ export interface ImageGenerationInput {
     referenceImages?: Array<{ data: string; mimeType?: string; label?: string }>;
     aspectRatio?: string;
     resolution?: "1K" | "2K" | "4K";
+    size?: string;  // Direct size specification, e.g., "1280x720" (takes precedence over aspectRatio mapping)
     usageContext?: ImageUsageContext;
     modelOverride?: string;
 }

@@ -336,18 +336,30 @@ export class Sora2Adapter implements VideoAdapter {
     // Private Helpers
     // ===========================================================================
 
+    /**
+     * Prepare image blob for Sora API upload
+     * Automatically resizes to Sora's standard reference image size (1280x720)
+     * This ensures grid images generated at higher resolutions (e.g., 2560x1440)
+     * are properly scaled down to Sora's expected input size
+     */
     private async prepareImageBlob(imagePath: string): Promise<Blob | null> {
         try {
-            const { compressImage } = await import('@/lib/image/compression');
+            const { loadImageBuffer } = await import('./utils/imageLoader');
+            const { resizeToSoraReference, DEFAULT_SORA_OPTIONS } = await import('@/lib/image/soraImageResizer');
 
-            // compression.ts handles fetching URLs and reading files
-            const compressedBuffer = await compressImage(imagePath, {
-                maxDimension: 1280, // Sora 2 likely works well with 1280
-                quality: 80,
-                format: 'jpeg' // JPEG is preferred for consistent MIME handling
+            // Load image buffer
+            const imageBuffer = await loadImageBuffer(imagePath, '[Sora2Adapter]');
+            if (!imageBuffer) {
+                return null;
+            }
+
+            // Resize to Sora reference size
+            const resizedBuffer = await resizeToSoraReference(imageBuffer, {
+                quality: DEFAULT_SORA_OPTIONS.quality,
+                format: DEFAULT_SORA_OPTIONS.format,
             });
 
-            return new Blob([new Uint8Array(compressedBuffer)], { type: 'image/jpeg' });
+            return new Blob([new Uint8Array(resizedBuffer)], { type: 'image/jpeg' });
 
         } catch (error) {
             console.error('[Sora2Adapter] Failed to prepare image:', error);

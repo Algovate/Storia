@@ -2,7 +2,6 @@
  * GPTProto Utility Functions
  */
 
-import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { SIZE_MAP, DEFAULT_SIZE } from './config';
 
@@ -63,46 +62,34 @@ export function mapAspectRatioToSize(aspectRatio?: string): string {
 
 /**
  * Prepare image blob for upload
+ * Automatically resizes to Sora's standard reference image size (1280x720)
  */
 export async function prepareImageBlob(imagePath: string, logPrefix: string): Promise<Blob | null> {
     try {
-        let imageBuffer: Buffer;
+        const { loadImageBuffer } = await import('../utils/imageLoader');
+        const { resizeToSoraReference } = await import('@/lib/image/soraImageResizer');
 
-        if (imagePath.startsWith('http://') || imagePath.startsWith('https://')) {
-            const response = await fetch(imagePath);
-            if (!response.ok) {
-                console.error(`[${logPrefix}] Failed to fetch image:`, imagePath);
-                return null;
-            }
-            imageBuffer = Buffer.from(await response.arrayBuffer());
-        } else {
-            let absolutePath = imagePath;
-            if (imagePath.startsWith('/') && !fs.existsSync(imagePath)) {
-                absolutePath = path.join(process.cwd(), 'public', imagePath);
-            }
-
-            if (!fs.existsSync(absolutePath)) {
-                console.error(`[${logPrefix}] Image not found:`, absolutePath);
-                return null;
-            }
-
-            imageBuffer = fs.readFileSync(absolutePath);
+        // Load image buffer
+        const imageBuffer = await loadImageBuffer(imagePath, logPrefix);
+        if (!imageBuffer) {
+            return null;
         }
 
-        // Convert to JPEG and resize for better API compatibility
+        // Resize to Sora's standard reference image size (1280x720)
         try {
-            const { compressImage } = await import('@/lib/image/compression');
-            const processedBuffer = await compressImage(imageBuffer, {
-                maxDimension: 1280,
-                quality: 85, // Keeping 85 as per original logic, though 80 is fine too
-                format: 'jpeg'
+            const processedBuffer = await resizeToSoraReference(imageBuffer, {
+                quality: 85, // Keeping 85 as per original logic
+                format: 'jpeg',
             });
 
-            console.log(`[${logPrefix}] Image processed: ${imageBuffer.length} -> ${processedBuffer.length} bytes`);
+            console.log(
+                `[${logPrefix}] Image resized to 1280x720: ` +
+                `${Math.round(imageBuffer.length / 1024)}KB -> ${Math.round(processedBuffer.length / 1024)}KB`
+            );
             return new Blob([new Uint8Array(processedBuffer)], { type: 'image/jpeg' });
-        } catch {
-            // Fallback if compression fails (though compressImage handles its own errors, we wrap here for safety)
-            console.warn(`[${logPrefix}] Compression failed, using original image format`);
+        } catch (error) {
+            // Fallback if resize fails
+            console.warn(`[${logPrefix}] Resize failed, using original image format:`, error);
             const ext = path.extname(imagePath).toLowerCase();
             const mimeType = ext === '.png' ? 'image/png' : 'image/jpeg';
             return new Blob([new Uint8Array(imageBuffer)], { type: mimeType });

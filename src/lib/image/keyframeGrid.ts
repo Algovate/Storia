@@ -5,13 +5,38 @@
 
 import type { ShotTimelinePhase } from "@/types/keyframes";
 import type { StyleContext } from "@/lib/style/composer";
-import { getEffectiveModel } from "@/lib/config/server";
+import { getEffectiveModel, getGridTemplatesConfig, getGridConfig } from "@/lib/config/server";
 import { unifiedAI } from "@/lib/ai/unifiedClient";
 import { composeStylePrompt } from "@/lib/style/composer";
 import { sanitizeGenerationText } from "@/lib/ai/generationSanitizer";
+import { adaptResolutionForModel } from "./modelResolutionAdapter";
 
 export type GridLayout = '4grid' | '6grid' | '9grid';
 export type GridLayoutOption = GridLayout | 'auto';
+
+// =============================================================================
+// Constants
+// =============================================================================
+
+/**
+ * Default aspect ratio for grid generation
+ */
+const DEFAULT_ASPECT_RATIO = '16:9' as const;
+
+/**
+ * Reference image priority mapping
+ */
+const REFERENCE_IMAGE_PRIORITY: Record<string, number> = {
+    'character': 1,
+    'scene': 2,
+    'item': 3,
+    'other': 4
+};
+
+/**
+ * Default priority for unknown reference image types
+ */
+const DEFAULT_REFERENCE_PRIORITY = 4;
 
 export interface ImageGenerationResult {
     imageData: string; // Base64 data URI
@@ -19,17 +44,38 @@ export interface ImageGenerationResult {
     prompt: string;
 }
 
+/**
+ * Options for generating timeline grid images
+ */
 export interface TimelineGridOptions {
+    /** Grid layout type or 'auto' to determine automatically */
     layout?: GridLayoutOption;
+    /** Style context for prompt composition */
     styleContext?: StyleContext;
+    /** Character description for visual consistency */
     characterDescription?: string;
+    /** Start frame image URL (primary visual reference) */
     startFrameImageUrl?: string;
+    /** Additional reference images (characters, scenes, items) */
     referenceImages?: Array<{ data: string; mimeType: string; label: string }>;
+    /** Image generation model override */
     imageGenModel?: string;
+    /** Aspect ratio for grid generation (default: "16:9") */
     aspectRatio?: string;
+    /** If true, return prompt without generating image */
     dryRun?: boolean;
+    /** If true, prepend a black frame placeholder at C00 */
     prependBlackFrame?: boolean;
 }
+
+/**
+ * Grid layout dimensions mapping
+ */
+const GRID_DIMENSIONS: Record<GridLayout, { columns: number; rows: number }> = {
+    '4grid': { columns: 2, rows: 2 },
+    '6grid': { columns: 3, rows: 2 },
+    '9grid': { columns: 3, rows: 3 },
+};
 
 /**
  * Determine the most concise grid layout based on phase count
@@ -43,6 +89,96 @@ export function determineGridLayout(phaseCount: number): GridLayout {
     } else {
         return '9grid';
     }
+}
+
+/**
+ * Determine grid layout from options and phase count
+ * 
+ * @param layoutOption - Layout option ('auto', specific layout, or undefined)
+ * @param phaseCount - Number of phases to display
+ * @param prependBlackFrame - Whether a black frame slot is needed
+ * @returns Determined grid layout
+ */
+function determineLayout(
+    layoutOption: GridLayoutOption | undefined,
+    phaseCount: number,
+    prependBlackFrame: boolean
+): GridLayout {
+    // Auto-determine layout if not specified or 'auto'
+    // When prependBlackFrame is true, we need one extra slot for the black frame
+    const totalSlotsNeeded = phaseCount + (prependBlackFrame ? 1 : 0);
+    
+    if (layoutOption === 'auto' || !layoutOption) {
+        return determineGridLayout(totalSlotsNeeded);
+    }
+    
+    return layoutOption;
+}
+
+/**
+ * Validate that phases fit within grid capacity and warn if truncation is needed
+ * 
+ * @param phaseCount - Number of phases provided
+ * @param maxPhases - Maximum phases that fit in the grid
+ * @param layout - Selected grid layout
+ * @param layoutOption - Original layout option
+ * @param prependBlackFrame - Whether black frame is prepended
+ */
+function validatePhaseCapacity(
+    phaseCount: number,
+    maxPhases: number,
+    layout: GridLayout,
+    layoutOption: GridLayoutOption | undefined,
+    prependBlackFrame: boolean
+): void {
+    if (phaseCount <= maxPhases) {
+        return; // No truncation needed
+    }
+    
+    const truncatedCount = phaseCount - maxPhases;
+    const layoutInfo = layoutOption === 'auto' || !layoutOption 
+        ? `auto-selected ${layout} layout` 
+        : `explicit ${layout} layout`;
+    
+    console.warn(
+        `[generateTimelineGridDirectly] Phase truncation warning: ` +
+        `${phaseCount} phase(s) provided, but only ${maxPhases} can fit in ${layoutInfo} ` +
+        `${prependBlackFrame ? '(1 slot reserved for black frame)' : ''}. ` +
+        `${truncatedCount} phase(s) will be dropped. ` +
+        `Consider using --layout=auto to automatically select a larger grid if needed.`
+    );
+}
+
+/**
+ * Get grid dimensions for a given layout
+ * 
+ * @param layout - Grid layout type
+ * @returns Object with columns and rows
+ */
+export function getGridDimensions(layout: GridLayout): { columns: number; rows: number } {
+    return GRID_DIMENSIONS[layout];
+}
+
+/**
+ * Get grid image resolution for a given aspect ratio
+ * Uses grid-specific configuration (optimized for Sora video input)
+ * Automatically adjusts to meet model's minimum pixel requirement if needed
+ * 
+ * @param aspectRatio - Aspect ratio string (e.g., "16:9")
+ * @param modelName - Optional model name to check minimum pixel requirements
+ * @returns Resolution string (e.g., "1280x720" or adjusted resolution)
+ */
+export function getGridResolution(aspectRatio: string, modelName?: string): string {
+    const gridConfig = getGridConfig();
+    const resolutionMap = gridConfig.resolution_map || {};
+    let targetResolution = resolutionMap[aspectRatio] || gridConfig.default_resolution;
+    
+    // Adapt resolution for model requirements if model name is provided
+    if (modelName) {
+        targetResolution = adaptResolutionForModel(targetResolution, modelName);
+    }
+    
+    return targetResolution;
 }
 
 /**
@@ -64,49 +200,14 @@ export async function generateTimelineGridDirectly(
         prependBlackFrame = false,
     } = options;
 
-    // Auto-determine layout if not specified or 'auto'
-    // When prependBlackFrame is true, we need one extra slot for the black frame
-    const totalSlotsNeeded = phases.length + (prependBlackFrame ? 1 : 0);
-    const layout = layoutOption === 'auto' || !layoutOption
-        ? determineGridLayout(totalSlotsNeeded)
-        : layoutOption;
-
-    // Determine grid dimensions
-    let columns: number;
-    let rows: number;
-
-    if (layout === '4grid') {
-        columns = 2;
-        rows = 2; // 4宫格：2x2
-    } else if (layout === '6grid') {
-        columns = 3;
-        rows = 2; // 6宫格：2x3
-    } else {
-        columns = 3;
-        rows = 3; // 9宫格：3x3
-    }
-
+    // Determine grid layout and validate phase capacity
+    const layout = determineLayout(layoutOption, phases.length, prependBlackFrame);
+    const { columns, rows } = getGridDimensions(layout);
     const gridCount = columns * rows;
-
-    // Limit phases to grid capacity
-    // When prependBlackFrame is true, one slot is reserved for the black frame
     const maxPhases = prependBlackFrame ? gridCount - 1 : gridCount;
     
     // Validate and warn if phases will be truncated
-    if (phases.length > maxPhases) {
-        const truncatedCount = phases.length - maxPhases;
-        const layoutInfo = layoutOption === 'auto' || !layoutOption 
-            ? `auto-selected ${layout} layout` 
-            : `explicit ${layout} layout`;
-        
-        console.warn(
-            `[generateTimelineGridDirectly] Phase truncation warning: ` +
-            `${phases.length} phase(s) provided, but only ${maxPhases} can fit in ${layoutInfo} ` +
-            `${prependBlackFrame ? '(1 slot reserved for black frame)' : ''}. ` +
-            `${truncatedCount} phase(s) will be dropped. ` +
-            `Consider using --layout=auto to automatically select a larger grid if needed.`
-        );
-    }
+    validatePhaseCapacity(phases.length, maxPhases, layout, layoutOption, prependBlackFrame);
     
     const processPhases = phases.slice(0, maxPhases);
 
@@ -120,7 +221,55 @@ export async function generateTimelineGridDirectly(
     );
 
     // Prepare reference images (required for visual consistency)
-    // Priority: start frame > character > scene > item
+    const allReferenceImages = prepareReferenceImages(startFrameImageUrl, referenceImages);
+
+    // DRY RUN: Return early
+    if (dryRun) {
+        return {
+            imageData: '',
+            mimeType: 'image/png',
+            prompt,
+            referenceImages: allReferenceImages,
+        };
+    }
+
+    // Call image generation model
+    // If imageGenModel is provided, use it; otherwise get the effective model for 'image_generation'
+    const targetModel = imageGenModel || getEffectiveModel('image_generation', 'image');
+
+    // Get grid-specific resolution (optimized for Sora input, default 1280x720)
+    // Automatically adjusted to meet model's minimum pixel requirement if needed
+    const aspectRatio = options.aspectRatio || DEFAULT_ASPECT_RATIO;
+    const gridResolution = getGridResolution(aspectRatio, targetModel);
+
+    const result = await unifiedAI.models.generateImage({
+        prompt,
+        referenceImages: allReferenceImages.length > 0 ? allReferenceImages : undefined,
+        usageContext: 'panel', // Shot timeline grid is panel-level reference
+        aspectRatio: aspectRatio,
+        size: gridResolution,  // Use grid configuration resolution (optimized for Sora)
+        modelOverride: targetModel
+    });
+
+    return {
+        imageData: result.imageData,
+        mimeType: result.mimeType,
+        prompt
+    };
+}
+
+/**
+ * Prepare reference images for grid generation
+ * Priority: start frame > character > scene > item
+ * 
+ * @param startFrameImageUrl - Start frame image URL
+ * @param referenceImages - Additional reference images (characters, scenes, items)
+ * @returns Array of reference images sorted by priority
+ */
+function prepareReferenceImages(
+    startFrameImageUrl?: string,
+    referenceImages?: Array<{ data: string; mimeType: string; label: string }>
+): Array<{ data: string; mimeType: string; label: string }> {
     const allReferenceImages: Array<{ data: string; mimeType: string; label: string }> = [];
 
     // 1. Start Frame (required, as primary visual reference)
@@ -137,10 +286,11 @@ export async function generateTimelineGridDirectly(
     // 2. Other reference images (characters, scene, items, required)
     if (referenceImages && referenceImages.length > 0) {
         // Sort by priority: character > scene > item
-        const sortedRefs = referenceImages.sort((a, b) => {
-            const priority: Record<string, number> = { 'character': 1, 'scene': 2, 'item': 3, 'other': 4 };
-            const aPriority = priority[a.label?.split(':')[0]?.toLowerCase() as keyof typeof priority] || 4;
-            const bPriority = priority[b.label?.split(':')[0]?.toLowerCase() as keyof typeof priority] || 4;
+        const sortedRefs = [...referenceImages].sort((a, b) => {
+            const aType = a.label?.split(':')[0]?.toLowerCase() || 'other';
+            const bType = b.label?.split(':')[0]?.toLowerCase() || 'other';
+            const aPriority = REFERENCE_IMAGE_PRIORITY[aType] || DEFAULT_REFERENCE_PRIORITY;
+            const bPriority = REFERENCE_IMAGE_PRIORITY[bType] || DEFAULT_REFERENCE_PRIORITY;
             return aPriority - bPriority;
         });
         allReferenceImages.push(...sortedRefs);
@@ -148,34 +298,12 @@ export async function generateTimelineGridDirectly(
         console.warn('[generateTimelineGridDirectly] Missing referenceImages, character/scene/item consistency may be affected');
     }
 
-    // DRY RUN: Return early
-    if (dryRun) {
-        return {
-            imageData: '',
-            mimeType: 'image/png',
-            prompt,
-            referenceImages: allReferenceImages,
-        };
-    }
-
-    // Call image generation model
-    // If imageGenModel is provided, use it; otherwise get the effective model for 'image_generation'
-    const targetModel = imageGenModel || getEffectiveModel('image_generation', 'image');
-
-    const result = await unifiedAI.models.generateImage({
-        prompt,
-        referenceImages: allReferenceImages.length > 0 ? allReferenceImages : undefined,
-        usageContext: 'panel', // Shot timeline grid is panel-level reference
-        aspectRatio: options.aspectRatio || '16:9',
-        modelOverride: targetModel
-    });
-
-    return {
-        imageData: result.imageData,
-        mimeType: result.mimeType,
-        prompt
-    };
+    return allReferenceImages;
 }
+
+// =============================================================================
+// Grid Prompt Building
+// =============================================================================
 
 /**
  * Build grid prompt from Phase descriptions
@@ -188,100 +316,196 @@ async function buildGridPrompt(
     characterDescription?: string,
     prependBlackFrame?: boolean
 ): Promise<string> {
-    // Determine grid dimensions
-    let columns: number;
-    let rows: number;
-    let gridName: string;
-
-    if (layout === '4grid') {
-        columns = 2;
-        rows = 2;
-        gridName = '4宫格';
-    } else if (layout === '6grid') {
-        columns = 3;
-        rows = 2;
-        gridName = '6宫格';
-    } else {
-        columns = 3;
-        rows = 3;
-        gridName = '9宫格';
-    }
-
+    const { columns, rows } = getGridDimensions(layout);
     const gridCount = columns * rows;
+    const gridConfig = getGridTemplatesConfig();
+    
+    // Build grid labels and metadata
+    const gridLabels = buildGridLabels(gridCount, prependBlackFrame);
+    const labelRange = buildLabelRange(gridCount, prependBlackFrame);
+    const exampleLabels = buildExampleLabels(gridCount, prependBlackFrame);
+    
+    // Build phase descriptions
+    const phaseDescriptions = buildPhaseDescriptions(phases, gridLabels, prependBlackFrame);
+    
+    // Build optional components
+    const blackFrameDescription = prependBlackFrame 
+        ? `${gridConfig.blackFrameDescription}\n`
+        : '';
+    
+    const [styleDesc, charDesc] = await Promise.all([
+        buildStyleDescription(styleContext, gridConfig.defaultStyle),
+        buildCharacterDescription(characterDescription)
+    ]);
+    
+    const layoutSemantic = gridConfig.layoutSemantics[layout];
+    const blackFrameNote = prependBlackFrame ? gridConfig.blackFrameNote : '';
+    
+    // Build prompt from template with variable substitution
+    const prompt = substituteTemplateVariables(
+        gridConfig.template,
+        {
+            columns,
+            rows,
+            gridCount,
+            labelRange,
+            exampleLabels,
+            layoutSemantic,
+            styleDesc,
+            charDesc,
+            blackFrameNote,
+            blackFrameDescription,
+            phaseDescriptions
+        }
+    );
+    
+    return cleanPromptWhitespace(prompt);
+}
 
-    // Build grid labels
-    // When prependBlackFrame is true, start from C00; otherwise start from C01
+/**
+ * Build grid labels array
+ * When prependBlackFrame is true, start from C00; otherwise start from C01
+ */
+function buildGridLabels(gridCount: number, prependBlackFrame: boolean): string[] {
     const startIndex = prependBlackFrame ? 0 : 1;
-    const gridLabels = Array.from({ length: gridCount }, (_, i) =>
+    return Array.from({ length: gridCount }, (_, i) =>
         `C${String(startIndex + i).padStart(2, '0')}`
     );
+}
 
-    // Build label range string for prompt
-    const labelRange = prependBlackFrame
-        ? `C00到C${String(gridCount - 1).padStart(2, '0')}`
-        : `C01到C${String(gridCount).padStart(2, '0')}`;
+/**
+ * Build label range string for prompt
+ */
+function buildLabelRange(gridCount: number, prependBlackFrame: boolean): string {
+    if (prependBlackFrame) {
+        return `C00到C${String(gridCount - 1).padStart(2, '0')}`;
+    }
+    return `C01到C${String(gridCount).padStart(2, '0')}`;
+}
 
-    // Build phase descriptions
-    // When prependBlackFrame is true: gridLabels[0] = C00 (black frame), gridLabels[1] = C01 (first phase), ...
-    //   So phases should use gridLabels[index + 1]
-    // When prependBlackFrame is false: gridLabels[0] = C01 (first phase), gridLabels[1] = C02 (second phase), ...
-    //   So phases should use gridLabels[index]
-    const phaseDescriptions = phases.map((phase, index) => {
+/**
+ * Build example labels string for prompt
+ */
+function buildExampleLabels(gridCount: number, prependBlackFrame: boolean): string {
+    if (prependBlackFrame) {
+        return `C00, C01, ..., C${String(gridCount - 1).padStart(2, '0')}`;
+    }
+    return `C01, C02, ..., C${String(gridCount).padStart(2, '0')}`;
+}
+
+/**
+ * Build phase descriptions with grid labels
+ */
+function buildPhaseDescriptions(
+    phases: ShotTimelinePhase[],
+    gridLabels: string[],
+    prependBlackFrame: boolean
+): string {
+    return phases.map((phase, index) => {
+        // When prependBlackFrame is true: gridLabels[0] = C00 (black frame), 
+        //   gridLabels[1] = C01 (first phase), so phases use gridLabels[index + 1]
+        // When prependBlackFrame is false: gridLabels[0] = C01 (first phase),
+        //   so phases use gridLabels[index]
         const gridLabelIndex = prependBlackFrame ? index + 1 : index;
         const gridLabel = gridLabels[gridLabelIndex];
         const timeRange = `${phase.startTime.toFixed(1)}-${phase.endTime.toFixed(1)}秒`;
-
-        // Build complete Phase description (scene, action, dialogue, narration)
-        let desc = '';
-        if (phase.sceneDescription) {
-            desc += `画面描述：${phase.sceneDescription}。`;
-        }
-        if (phase.action) {
-            desc += `动作：${phase.action}。`;
-        }
-        if (phase.dialogue) {
-            desc += `对白：${phase.dialogue}。`;
-        }
-        if (phase.narration) {
-            desc += `旁白：${phase.narration}。`;
-        }
-        if (phase.cameraInfo) {
-            desc += `镜头：${phase.cameraInfo}。`;
-        }
-
-        // Format: label | time range | complete description
-        return `${gridLabel} | ${timeRange} | ${desc}`;
+        const description = buildPhaseDescription(phase);
+        
+        return `${gridLabel} | ${timeRange} | ${description}`;
     }).join('\n');
+}
 
-    // Prepend black frame description if enabled
-    const blackFrameDescription = prependBlackFrame 
-        ? `C00 | 0.00-0.00秒 | 画面描述：全黑画面，纯黑色，无任何内容。\n`
-        : '';
-
-    // Get style prompt
-    const style = styleContext ? await composeStylePrompt(styleContext) : null;
-    const safeCharDesc = characterDescription ? await sanitizeGenerationText(characterDescription) : '';
-
-    // Build final prompt (reference: docs/sora/动作序列6宫格图.prompt)
-    const blackFrameNote = prependBlackFrame 
-        ? '\n重要提示：C00必须是全黑画面（纯黑色，无任何内容、文字或图案）。'
-        : '';
+/**
+ * Build description text for a single phase
+ */
+function buildPhaseDescription(phase: ShotTimelinePhase): string {
+    const parts: string[] = [];
     
-    // Build example labels for prompt
-    const exampleLabels = prependBlackFrame
-        ? `C00, C01, ..., C${String(gridCount - 1).padStart(2, '0')}`
-        : `C01, C02, ..., C${String(gridCount).padStart(2, '0')}`;
+    if (phase.sceneDescription) {
+        parts.push(`视觉状态：${phase.sceneDescription}。`);
+    }
+    if (phase.action) {
+        parts.push(`动作：${phase.action}。`);
+    }
+    if (phase.dialogue) {
+        parts.push(`对白：${phase.dialogue}。`);
+    }
+    if (phase.narration) {
+        parts.push(`旁白：${phase.narration}。`);
+    }
+    if (phase.cameraInfo) {
+        parts.push(`镜头：${phase.cameraInfo}。`);
+    }
     
-    const prompt = `你是一位专业的漫画分镜师，创建一个${columns}x${rows}网格（${gridCount}个）布局的${gridName}故事分镜图，宽高比是16:9，每张分镜图尺寸需要一样，请严格遵守以下的[通用规则]，并根据[分镜画面要求]依次把${labelRange}的图片生成在一张图上，共${gridCount}个画面，按顺序排列，不需要多余的分镜图。
+    return parts.join('');
+}
 
-[通用规则]
-${style ? `风格：${style.positive}。避免：${style.negative}。` : '风格：干净利落的漫画风格，构图充满强烈的视觉冲击力。'}
-${safeCharDesc ? `角色描述：${safeCharDesc}。人物要严格根据角色描述输出，保持一致性。` : ''}
-每个分镜的左上角，标注分镜编号，格式为：${labelRange}（例如：${exampleLabels}）。
-画面不需要出现任何文字，也不需要出现对白、旁白的文字描述。${blackFrameNote}
+/**
+ * Build style description from style context or use default
+ */
+async function buildStyleDescription(
+    styleContext: StyleContext | undefined,
+    defaultStyle: string
+): Promise<string> {
+    if (!styleContext) {
+        return defaultStyle;
+    }
+    
+    const style = await composeStylePrompt(styleContext);
+    return `风格：${style.positive}。避免：${style.negative}。`;
+}
 
-[分镜画面要求]
-${blackFrameDescription}${phaseDescriptions}`;
+/**
+ * Build character description with sanitization
+ */
+async function buildCharacterDescription(characterDescription?: string): Promise<string> {
+    if (!characterDescription) {
+        return '';
+    }
+    
+    const safeCharDesc = await sanitizeGenerationText(characterDescription);
+    return `角色描述：${safeCharDesc}。人物要严格根据角色描述输出，保持一致性。`;
+}
 
-    return prompt;
+/**
+ * Template variable substitution interface
+ */
+interface TemplateVariables {
+    columns: number;
+    rows: number;
+    gridCount: number;
+    labelRange: string;
+    exampleLabels: string;
+    layoutSemantic: string;
+    styleDesc: string;
+    charDesc: string;
+    blackFrameNote: string;
+    blackFrameDescription: string;
+    phaseDescriptions: string;
+}
+
+/**
+ * Substitute template variables in prompt template
+ */
+function substituteTemplateVariables(template: string, variables: TemplateVariables): string {
+    return template
+        .replace(/{columns}/g, String(variables.columns))
+        .replace(/{rows}/g, String(variables.rows))
+        .replace(/{gridCount}/g, String(variables.gridCount))
+        .replace(/{labelRange}/g, variables.labelRange)
+        .replace(/{exampleLabels}/g, variables.exampleLabels)
+        .replace(/{layoutSemantic}/g, variables.layoutSemantic)
+        .replace(/{style}/g, variables.styleDesc)
+        .replace(/{characterDescription}/g, variables.charDesc)
+        .replace(/{blackFrameNote}/g, variables.blackFrameNote)
+        .replace(/{blackFrameDescription}/g, variables.blackFrameDescription)
+        .replace(/{phaseDescriptions}/g, variables.phaseDescriptions);
+}
+
+/**
+ * Clean up empty lines that might result from empty optional fields
+ * Removes lines that contain only whitespace (but preserves intentional blank lines)
+ */
+function cleanPromptWhitespace(prompt: string): string {
+    return prompt.replace(/^[ \t]+$/gm, '');
 }

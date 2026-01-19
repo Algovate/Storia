@@ -7,12 +7,12 @@ encoding:
   crf: "23"
   pixel_format: "yuv420p"
   mov_flags: "+faststart"
-  
+
   audio_codec: "aac"
   audio_bitrate: "192k"
-  
+
   scale_filter: "scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2,setsar=1"
-  
+
 # Stitching and detailed transition settings
 stitching:
   # Transition logic
@@ -21,7 +21,7 @@ stitching:
   max_transition_duration: 2.0
   cut_duration: 0.01
   transition_safety_margin: 0.5
-  
+
   # Safety limits
   max_filter_complex_length: 50000
   warn_filter_complex_length: 10000
@@ -31,15 +31,15 @@ durations:
   # Budget constraints
   default_min: 2
   default_max: 120
-  
+
   # Extension segment constraints
   extension_min: 30
   extension_max: 60
-  
+
   # Rhythm multipliers
   fast_rhythm_multiplier: 0.4
   slow_rhythm_multiplier: 0.8
-  
+
   # Default fallback if nothing else specified
   default_target: 5
 
@@ -47,10 +47,10 @@ durations:
 processing:
   # Sync delay for file system consistency check
   chain_file_sync_delay_ms: 3000
-  
+
   # Task execution timeouts
   task_timeout_ms: 1800000 # 30 minutes
-  
+
   # Progress estimation
   video_generation_estimate_ms: 480000 # 8 minutes
 
@@ -59,7 +59,7 @@ generation:
   # Default resolution for 16:9 aspect ratio (landscape)
   default_size: "1280x720"
   default_aspect_ratio: "16:9"
-  
+
   # Resolution mapping by aspect ratio
   size_map:
     "16:9": "1280x720"
@@ -67,3 +67,16 @@ generation:
     "1:1": "1280x720"  # No square support, use landscape
     "4:3": "1280x720"
     "3:4": "720x1280"
+
+# Grid reference sheet generation (for Sora input)
+grid:
+  # Resolution mapping for grid images (optimized for Sora video input)
+  # These resolutions are used when generating timeline grid reference sheets
+  resolution_map:
+    "16:9": "1280x720"   # Sora standard 720p landscape
+    "9:16": "720x1280"   # Sora standard 720p portrait
+    "4:3": "1280x720"    # Use landscape for compatibility
+    "3:4": "720x1280"    # Use portrait for compatibility
+    "1:1": "1280x1280"   # Square format (if needed)
+  default_resolution: "1280x720"
+  default_aspect_ratio: "16:9"

@@ -20,6 +20,7 @@ export {
     getSoraTemplatesConfig,
     getStandardTemplatesConfig,
     getStoryParseTemplatesConfig,
+    getGridTemplatesConfig,
     reloadConfig,
 
     // Environment variable helpers
@@ -43,6 +44,7 @@ export {
     type SoraTemplatesConfig,
     type StandardTemplatesConfig,
     type StoryParseTemplatesConfig,
+    type GridTemplatesConfig,
     type ServerConfig,
     type StorageConfig,
     type AspectRatio,
@@ -52,6 +54,8 @@ export {
     // Video types and getters
     getVideoConfig,
     type VideoConfig,
+    getGridConfig,
+    type GridConfig,
 } from "./loader";
 
 // =============================================================================

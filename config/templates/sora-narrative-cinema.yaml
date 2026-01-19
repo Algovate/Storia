@@ -8,7 +8,15 @@ template: |
   The reference images serve only as latent constraints for composition, camera movement, pacing, and mood.
 
   OPENING RULE:
+  The first reference image does not represent the opening frame of the video.
+  The opening frame is defined explicitly by the Opening Rule.
+
   At time 0, the video opens directly with a cinematic wide shot of the actual scene.
+  This opening overrides any visual implication from the reference images.
+
+  Some reference images may be blank or abstract placeholders.
+  They carry no narrative or visual meaning and must not appear in the video.
+
   No reference images or storyboard elements appear at any point.
   The video is a continuous, immersive cinematic sequence.
 

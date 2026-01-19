@@ -5,10 +5,16 @@ import path from 'node:path';
 export interface CompressionOptions {
     /** Max width or height in pixels. Default: 1280 */
     maxDimension?: number;
+    /** Exact width in pixels (takes precedence over maxDimension) */
+    width?: number;
+    /** Exact height in pixels (takes precedence over maxDimension) */
+    height?: number;
     /** JPEG quality (1-100). Default: 80 */
     quality?: number;
     /** Output format. Default: 'jpeg' */
     format?: 'jpeg' | 'png' | 'webp';
+    /** Resize fit mode. Default: 'inside' for maxDimension, 'cover' for exact dimensions */
+    fit?: 'cover' | 'contain' | 'fill' | 'inside' | 'outside';
 }
 
 /**
@@ -84,13 +90,20 @@ export async function compressImage(
 
         // Get metadata to check dimensions
         const metadata = await pipeline.metadata();
-        const width = metadata.width || 0;
-        const height = metadata.height || 0;
+        const originalWidth = metadata.width || 0;
+        const originalHeight = metadata.height || 0;
 
         // Resize if needed
-        if (width > maxDimension || height > maxDimension) {
+        if (options.width && options.height) {
+            // Exact dimensions specified - use cover to fill the target size
+            pipeline = pipeline.resize(options.width, options.height, {
+                fit: options.fit || 'cover', // Cover fills the target size, may crop
+                withoutEnlargement: false // Allow upscaling for exact dimensions
+            });
+        } else if (originalWidth > maxDimension || originalHeight > maxDimension) {
+            // Use maxDimension with aspect ratio preservation
             pipeline = pipeline.resize(maxDimension, maxDimension, {
-                fit: 'inside', // Maintains aspect ratio, fits within box
+                fit: options.fit || 'inside', // Maintains aspect ratio, fits within box
                 withoutEnlargement: true // Don't upscale small images
             });
         }

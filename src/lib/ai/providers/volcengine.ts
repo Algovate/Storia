@@ -156,14 +156,17 @@ export class VolcengineProvider implements AIProvider {
         const DEFAULT_MODEL = volcengineImageConfig.default_model;
         const DOUBAO_API_BASE = volcengineImageConfig.api_url; // Use URL from config for images
 
-        const { prompt, referenceImages, aspectRatio } = input;
+        const { prompt, referenceImages, aspectRatio, size } = input;
 
         // Build request
+        // If size is explicitly provided, use it; otherwise map from aspectRatio
+        const targetSize = size || this.mapAspectRatioToSize(aspectRatio);
+        
         const requestBody: DoubaoImageRequest = {
             model: input.modelOverride || DEFAULT_MODEL,
             prompt,
             n: 1,
-            size: this.mapAspectRatioToSize(aspectRatio),
+            size: targetSize,
             response_format: "b64_json",
             watermark: false,
         };

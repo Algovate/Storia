@@ -396,6 +396,19 @@ export interface StoryParseTemplatesConfig {
     templates: Record<string, string>;
 }
 
+// Grid Reference Sheet Templates Config Types
+export interface GridTemplatesConfig {
+    template: string;
+    layoutSemantics: {
+        '4grid': string;
+        '6grid': string;
+        '9grid': string;
+    };
+    defaultStyle: string;
+    blackFrameNote: string;
+    blackFrameDescription: string;
+}
+
 // =============================================================================
 // Configuration Loading
 // =============================================================================
@@ -567,10 +580,10 @@ export function getSoraTemplatesConfig(): SoraTemplatesConfig {
                     if (content.template) {
                         templates[templateName] = content.template;
                     } else {
-                        throw new Error(`Template file ${filename} does not contain a 'template' field`);
+                        console.warn(`Template file ${filename} does not contain a 'template' field`);
                     }
                 } catch (e) {
-                    throw new Error(`Failed to load Sora template ${filename}: ${e instanceof Error ? e.message : String(e)}`);
+                    console.warn(`Failed to load Sora template ${filename}:`, e);
                 }
             }
         }
@@ -698,6 +711,56 @@ export function getStoryParseTemplatesConfig(): StoryParseTemplatesConfig {
         }
     }
     return _storyParseTemplatesConfig;
+}
+
+// Grid Templates Config Cache
+let _gridTemplatesConfig: GridTemplatesConfig | null = null;
+
+/**
+ * Get grid reference sheet templates configuration
+ */
+export function getGridTemplatesConfig(): GridTemplatesConfig {
+    if (!_gridTemplatesConfig) {
+        const TEMPLATES_DIR = path.join(CONFIG_DIR, "templates");
+        const templateFile = path.join(TEMPLATES_DIR, "grid-reference-sheet.yaml");
+
+        if (!fs.existsSync(templateFile)) {
+            throw new Error(`Grid template file not found: ${templateFile}`);
+        }
+
+        try {
+            const content = yaml.load(fs.readFileSync(templateFile, "utf-8")) as {
+                template?: string;
+                layoutSemantics?: {
+                    '4grid'?: string;
+                    '6grid'?: string;
+                    '9grid'?: string;
+                };
+                defaultStyle?: string;
+                blackFrameNote?: string;
+                blackFrameDescription?: string;
+            };
+
+            if (!content.template) {
+                throw new Error("Grid template file does not contain a 'template' field");
+            }
+
+            _gridTemplatesConfig = {
+                template: content.template,
+                layoutSemantics: {
+                    '4grid': content.layoutSemantics?.['4grid'] || '',
+                    '6grid': content.layoutSemantics?.['6grid'] || '',
+                    '9grid': content.layoutSemantics?.['9grid'] || '',
+                },
+                defaultStyle: content.defaultStyle || '',
+                blackFrameNote: content.blackFrameNote || '',
+                blackFrameDescription: content.blackFrameDescription || '',
+            };
+        } catch (e) {
+            throw new Error(`Failed to load grid template: ${e instanceof Error ? e.message : String(e)}`);
+        }
+    }
+    return _gridTemplatesConfig;
 }
 
 // =============================================================================
@@ -921,12 +984,19 @@ export interface VideoGenerationConfig {
     size_map: Record<string, string>;
 }
 
+export interface GridConfig {
+    resolution_map: Record<string, string>;
+    default_resolution: string;
+    default_aspect_ratio: string;
+}
+
 export interface VideoConfig {
     encoding: VideoEncodingConfig;
     stitching: VideoStitchingConfig;
     durations: VideoDurationsConfig;
     processing: VideoProcessingConfig;
     generation: VideoGenerationConfig;
+    grid?: GridConfig;  // Optional for backward compatibility
 }
 
 let _videoConfig: VideoConfig | null = null;
@@ -936,4 +1006,34 @@ export function getVideoConfig(): VideoConfig {
         _videoConfig = loadYaml<VideoConfig>("video.yaml");
     }
     return _videoConfig;
+}
+
+let _gridConfig: GridConfig | null = null;
+
+/**
+ * Default grid configuration (used as fallback)
+ * Optimized for Sora video input (1280x720 standard)
+ */
+const DEFAULT_GRID_CONFIG: GridConfig = {
+    resolution_map: {
+        "16:9": "1280x720",
+        "9:16": "720x1280",
+        "4:3": "1280x720",
+        "3:4": "720x1280",
+        "1:1": "1280x1280"
+    },
+    default_resolution: "1280x720",
+    default_aspect_ratio: "16:9"
+};
+
+/**
+ * Get grid reference sheet configuration
+ * Returns grid-specific resolution mapping optimized for Sora video input
+ */
+export function getGridConfig(): GridConfig {
+    if (!_gridConfig) {
+        const videoConfig = getVideoConfig();
+        _gridConfig = videoConfig.grid || DEFAULT_GRID_CONFIG;
+    }
+    return _gridConfig;
 }
