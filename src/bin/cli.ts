@@ -167,6 +167,246 @@ function hasOption(options: Set<string>, key: string): boolean {
 	return options.has(key);
 }
 
+// Common option descriptions
+const COMMON_OPTIONS = {
+	episodeId: "  <episodeId>    剧集 ID",
+	index: "  <index>        面板索引（支持 Python 数组语法：0, 0:5, :3, 2:, 0,2,4）",
+	model: "  --model=<model>        通用模型（当未指定步骤特定模型时使用）",
+	force: "  --force                 强制重新生成，即使数据已存在",
+	dryRun: "  --dry-run              模拟执行，不调用 AI 或保存到数据库",
+	verbose: "  --verbose, -v          显示详细进度信息",
+	debug: "  --debug                显示调试日志（包含 verbose 输出）",
+	logApiCalls: "  --log-api-calls        保存 AI API 请求/响应日志到 output/api-logs/ 目录",
+} as const;
+
+// Helper to build command help text
+interface CommandHelpConfig {
+	description: string;
+	params?: string[];
+	options?: string[];
+	examples?: string[];
+}
+
+function buildCommandHelp(command: string, config: CommandHelpConfig): string {
+	const { description, params = [], options = [], examples = [] } = config;
+
+	const parts: string[] = [
+		`Usage: storia ${command}${params.length > 0 ? ` ${params.join(' ')}` : ''} [options]`,
+		'',
+		description,
+		'',
+	];
+
+	if (params.length > 0) {
+		parts.push('参数:');
+		for (const param of params) {
+			if (param === '<episodeId>') parts.push(COMMON_OPTIONS.episodeId);
+			else if (param === '<index>') parts.push(COMMON_OPTIONS.index);
+			else parts.push(`  ${param}`);
+		}
+		parts.push('');
+	}
+
+	if (options.length > 0) {
+		parts.push('选项:');
+		for (const opt of options) {
+			if (opt.startsWith('COMMON:')) {
+				const commonKey = opt.slice(7) as keyof typeof COMMON_OPTIONS;
+				if (commonKey in COMMON_OPTIONS) {
+					parts.push(COMMON_OPTIONS[commonKey]);
+				}
+			} else {
+				parts.push(`  ${opt}`);
+			}
+		}
+		parts.push('');
+	}
+
+	if (examples.length > 0) {
+		parts.push('示例:');
+		for (const example of examples) {
+			parts.push(`  ${example}`);
+		}
+	}
+
+	return parts.join('\n');
+}
+
+// Command-specific help configurations
+const COMMAND_HELPS: Record<string, CommandHelpConfig> = {
+	video: {
+		description: '生成视频片段（Step 3）',
+		params: ['<episodeId>', '<index>'],
+		options: [
+			'  --video-model=<model>   指定视频生成模型',
+			'COMMON:model',
+			'COMMON:force',
+			'COMMON:dryRun',
+			'COMMON:verbose',
+			'COMMON:debug',
+			'COMMON:logApiCalls',
+		],
+		examples: [
+			'storia video ep123456 0',
+			'storia video ep123456 0:5 --video-model=yunwu-sora-2-openai',
+			'storia video ep123456 0,2,4 --verbose',
+		],
+	},
+	grid: {
+		description: '生成分镜网格图（Step 2）',
+		params: ['<episodeId>', '<index>'],
+		options: [
+			'  --grid-model=<model>       指定网格生成模型',
+			'COMMON:model',
+			'  --layout=<layout>          网格布局：auto（默认）、4grid、6grid 或 9grid',
+			'  --prepend-black-frame      在第一个网格单元格（C00）添加黑色帧',
+			'COMMON:force',
+			'COMMON:dryRun',
+			'COMMON:verbose',
+			'COMMON:debug',
+			'COMMON:logApiCalls',
+		],
+		examples: [
+			'storia grid ep123456 0',
+			'storia grid ep123456 0 --layout=9grid --prepend-black-frame',
+			'storia grid ep123456 0:5 --grid-model=seedream-4.5 --verbose',
+		],
+	},
+	image: {
+		description: '生成面板图像（Step 0）',
+		params: ['<episodeId>', '<index>'],
+		options: [
+			'  --image-model=<model>  指定图像生成模型',
+			'COMMON:model',
+			'COMMON:force',
+			'COMMON:dryRun',
+			'COMMON:verbose',
+			'COMMON:debug',
+			'COMMON:logApiCalls',
+		],
+		examples: [
+			'storia image ep123456 0',
+			'storia image ep123456 0:5 --image-model=seedream-4.5',
+			'storia image ep123456 :3 --verbose',
+		],
+	},
+	panel: {
+		description: '生成面板内容（Step 0-3）',
+		params: ['<episodeId>', '<index>'],
+		options: [
+			'  --step=<step>           执行步骤：0|image, 1|timeline, 2|grid, 3|video, 或 all（默认）',
+			'  --image-model=<model>   图像生成模型（Step 0）',
+			'  --timeline-model=<model> 时间线规划模型（Step 1）',
+			'  --grid-model=<model>    网格生成模型（Step 2）',
+			'  --video-model=<model>   视频生成模型（Step 3）',
+			'COMMON:model',
+			'  --layout=<layout>       网格布局：auto（默认）、4grid、6grid 或 9grid（仅 grid 步骤）',
+			'  --prepend-black-frame   在第一个网格单元格（C00）添加黑色帧（仅 grid 步骤）',
+			'COMMON:force',
+			'COMMON:dryRun',
+			'COMMON:verbose',
+			'COMMON:debug',
+			'COMMON:logApiCalls',
+		],
+		examples: [
+			'storia panel ep123456 0',
+			'storia panel ep123456 0:5 --step=image',
+			'storia panel ep123456 0 --step=all --verbose',
+		],
+	},
+	show: {
+		description: '查看剧集信息（只读命令）',
+		params: ['<subcommand>', '<episodeId>'],
+		options: [
+			'  --beats                 显示详细剧本节拍（show script）',
+			'  --detailed              显示详细信息（show panels/panel）',
+			'  --json                  以 JSON 格式输出',
+			'  --output=<file>         保存输出到文件',
+		],
+		examples: [
+			'storia show script ep123456',
+			'storia show script ep123456 --beats',
+			'storia show panels ep123456 --detailed',
+			'storia show panel ep123456 0',
+		],
+	},
+	story: {
+		description: '从提示词生成故事',
+		params: ['<episodeId>'],
+		options: [
+			'  --prompt="<text>"  故事想法/提示词（必需）',
+			'  --genre=<genre>     故事类型偏好',
+			'  --length=<short|medium|long>  故事长度偏好',
+			'  --no-save           不保存到剧集，仅显示',
+		],
+		examples: [
+			'storia story ep123456 --prompt="一个关于未来世界的科幻故事"',
+			'storia story ep123456 --prompt="古代武侠故事" --genre=武侠 --length=medium',
+		],
+	},
+	parse: {
+		description: '解析或重新解析故事（创建场景/面板）',
+		params: ['<episodeId>'],
+		options: [
+			'  --detail-level=<level>    解析详细程度：low, medium, high（默认：medium）',
+			'  --no-wait                 不等待任务完成（默认：等待）',
+			'  --timeout=<seconds>        等待超时时间（秒，默认：600）',
+			'  --editing-buffer=<multiplier>  生成额外素材用于编辑（范围：1.0-3.0，默认：1.0）',
+		],
+		examples: [
+			'storia parse ep123456',
+			'storia parse ep123456 --detail-level=high --editing-buffer=1.5',
+		],
+	},
+	timeline: {
+		description: '为剧集中的所有面板生成分镜时间线',
+		params: ['<episodeId>'],
+		options: [
+			'  --timeline-model=<model>  时间线规划模型',
+			'COMMON:model',
+			'COMMON:dryRun',
+		],
+		examples: [
+			'storia timeline ep123456',
+			'storia timeline ep123456 --timeline-model=gemini-3-flash',
+		],
+	},
+	export: {
+		description: '导出所有分镜时间线到 JSON',
+		params: ['<episodeId>'],
+		options: [],
+		examples: [
+			'storia export ep123456',
+		],
+	},
+	models: {
+		description: '列出可用的 AI 模型',
+		params: ['[episodeId]'],
+		options: [
+			'  --type=<type>    按类型过滤模型：image, video, tts 等',
+			'  --enabled        仅显示启用的模型',
+			'  --json           以 JSON 格式输出',
+			'  --output=<file>  保存输出到文件',
+		],
+		examples: [
+			'storia models',
+			'storia models ep123456 --type=video',
+			'storia models --type=image --enabled',
+		],
+	},
+};
+
+// Helper to print command-specific help
+function printCommandHelp(command: string) {
+	const config = COMMAND_HELPS[command];
+	if (config) {
+		console.log(buildCommandHelp(command, config));
+	} else {
+		console.log(`No specific help available for command "${command}".`);
+		console.log(`Run "storia --help" for general usage information.`);
+	}
+}
+
 // Helper to print usage
 function printUsage() {
 	console.log(`
@@ -324,7 +564,7 @@ function installOutputSanitizer() {
 	console.warn = (...args) => originalWarn(...args.map(sanitizeArg));
 
 	// Patch stdout/stderr write
-	// Note: This is risky if CLI uses interactive prompts or complex cursors, 
+	// Note: This is risky if CLI uses interactive prompts or complex cursors,
 	// but essential for blocking direct stream writes of binary data.
 	const originalStdoutWrite = process.stdout.write.bind(process.stdout);
 	const originalStderrWrite = process.stderr.write.bind(process.stderr);
@@ -360,20 +600,36 @@ async function main() {
 	const rawArgs = process.argv.slice(2);
 	const { positional, options, optionValues } = parseArguments(rawArgs);
 
-	// Handle help
+	// Handle help - check for command-specific help first
+	if (hasOption(options, "help") || hasOption(options, "h")) {
+		// If there's a command before --help, show command-specific help
+		if (positional.length > 0) {
+			const command = positional[0];
+			printCommandHelp(command);
+			process.exit(0);
+		}
+		// Otherwise show general help
+		printUsage();
+		process.exit(0);
+	}
+
+	// Handle general help (no arguments or help as first argument)
 	if (
 		positional.length === 0 ||
-		hasOption(options, "help") ||
-		hasOption(options, "h") ||
 		positional[0] === "help" ||
 		positional[0] === "-h" ||
 		positional[0] === "--help"
 	) {
-		printUsage();
+		if (positional.length > 1) {
+			// storia help <command>
+			printCommandHelp(positional[1]);
+		} else {
+			printUsage();
+		}
 		process.exit(
 			positional[0] === "help" ||
-				hasOption(options, "help") ||
-				hasOption(options, "h")
+				positional[0] === "-h" ||
+				positional[0] === "--help"
 				? 0
 				: 1,
 		);
