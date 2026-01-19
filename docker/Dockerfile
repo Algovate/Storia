@@ -46,8 +46,17 @@ RUN apt-get update && \
 
 WORKDIR /app
 
+ENV NODE_ENV=production
+
 # 只拷贝运行所需文件
-COPY --from=builder /app ./
+COPY --from=builder /app/package*.json ./
+COPY --from=builder /app/node_modules ./node_modules
+COPY --from=builder /app/.next ./.next
+COPY --from=builder /app/public ./public
+COPY --from=builder /app/prisma ./prisma
+COPY --from=builder /app/config ./config
+COPY --from=builder /app/dist/server ./dist/server
+COPY --from=builder /app/scripts/start-server.js ./scripts/start-server.js
 
 # 运行时目录（⚠️ 会被 volume 覆盖）
 RUN mkdir -p \
