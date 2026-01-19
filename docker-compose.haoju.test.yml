@@ -2,11 +2,16 @@
 # 只包含应用，使用 SQLite 数据库，不包含 Redis、Nginx、PostgreSQL
 #
 # 使用方式:
-#   docker-compose -f docker-compose.haoju.test.yml up -d
+#   docker-compose -f docker-compose.haoju.test.yml up -d --build
+#   或
+#   docker-compose -f docker-compose.haoju.test.yml up
+
 services:
   app:
-    image: ghcr.io/algovate/storia:latest
-    container_name: storia
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: storia-haoju-test
     restart: always
     ports:
       - "3000:3000"
