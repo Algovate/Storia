@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import type { GridLayoutOption } from "@/lib/image/keyframeGrid";
 
 // Setup environment and CWD
 const __filename = fileURLToPath(import.meta.url);
@@ -26,6 +27,27 @@ if (fs.existsSync(envPath)) {
 		}
 	});
 	console.log(".env loaded");
+}
+
+/**
+ * Parse and validate layout option value
+ * @param optionValues Map of option values
+ * @returns Validated GridLayoutOption or undefined if not provided
+ */
+function parseLayoutOption(optionValues: Map<string, string>): GridLayoutOption | undefined {
+	const layoutValue = getOptionValue(optionValues, "layout");
+	if (!layoutValue) {
+		return undefined;
+	}
+
+	const validLayouts: GridLayoutOption[] = ['auto', '4grid', '6grid', '9grid'];
+	if (validLayouts.includes(layoutValue as GridLayoutOption)) {
+		return layoutValue as GridLayoutOption;
+	}
+
+	console.error(`ERROR: Invalid layout value: ${layoutValue}`);
+	console.error(`Valid values: ${validLayouts.join(', ')}`);
+	process.exit(1);
 }
 
 /**
@@ -94,7 +116,7 @@ function parseArguments(args: string[]): {
 	const valueOptions = new Set([
 		'prompt', 'genre', 'length', 'representation-type', 'output',
 		'detail-level', 'timeout', 'editing-buffer',
-		'step', 'model', 'image-model', 'timeline-model', 'grid-model', 'video-model'
+		'step', 'model', 'image-model', 'timeline-model', 'grid-model', 'video-model', 'layout'
 	]);
 
 	for (let i = 0; i < args.length; i++) {
@@ -203,6 +225,8 @@ Index format (Python array syntax):
   --timeline-model=<model>         Model for timeline planning (Step 1)
   --grid-model=<model>             Model for grid generation (Step 2)
   --video-model=<model>            Model for video generation (Step 3)
+  --layout=<layout>                Grid layout: auto (default), 4grid, 6grid, or 9grid (grid command only)
+  --prepend-black-frame            Add a black frame as the first grid cell (C00) (grid command only)
   --dry-run                        Simulate execution without calling AI or saving to DB
   --force                          Force regeneration even if data exists
   --verbose, -v                    Show detailed progress information
@@ -956,6 +980,12 @@ async function main() {
 				if (forceRegenerate) info(`Force Regenerate: enabled`);
 			}
 
+			// Check for prepend-black-frame option (only for grid command)
+			const prependBlackFrame = isGridCmd && hasOption(options, "prepend-black-frame");
+
+			// Check for layout option (only for grid command)
+			const gridLayout = isGridCmd ? parseLayoutOption(optionValues) : undefined;
+
 			for (let i = 0; i < panelIndices.length; i++) {
 				const panelIndex = panelIndices[i];
 				progressLog(i + 1, panelIndices.length, `Panel #${panelIndex}`);
@@ -970,6 +1000,8 @@ async function main() {
 						verbose,
 						debug,
 						logApiCalls,
+						prependBlackFrame,
+						layout: gridLayout,
 					});
 					successCount++;
 				} catch (error) {

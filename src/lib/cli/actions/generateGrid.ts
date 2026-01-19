@@ -1,5 +1,5 @@
 import prisma from '@/lib/infra/db';
-import { generateTimelineGridDirectly } from '@/lib/image/keyframeGrid';
+import { generateTimelineGridDirectly, type GridLayoutOption } from '@/lib/image/keyframeGrid';
 import { getStyleContext } from '@/lib/style/composer';
 import { collectPanelReferenceImages } from '@/lib/video/referenceCollector';
 import type { PanelWithRelations, EpisodeWithRelations } from '@/lib/video/referenceCollector';
@@ -87,7 +87,9 @@ export async function generateGridAction(
     plan: ShotTimelinePlan,
     dryRun: boolean,
     model?: string,
-    logApiCalls: boolean = false
+    logApiCalls: boolean = false,
+    prependBlackFrame: boolean = false,
+    layout?: GridLayoutOption
 ): Promise<StepOutput> {
     const { section, verbose, success, error: logError, isVerbose } = await import('@/lib/cli/utils/logger');
     if (isVerbose()) {
@@ -173,6 +175,8 @@ export async function generateGridAction(
             characterDescription: episode.characters.find((c) => c.isMain)?.appearance || "",
             aspectRatio: episode.aspectRatio || "16:9",
             imageGenModel: model,
+            prependBlackFrame,
+            layout,
         };
 
         if (!dryRun) {

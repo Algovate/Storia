@@ -7,6 +7,7 @@ import { generateTimelineAction } from '@/lib/cli/actions/generateTimeline';
 import { generateGridAction } from '@/lib/cli/actions/generateGrid';
 import { generateVideoAction } from '@/lib/cli/actions/generateVideo';
 import type { ShotTimelinePlan } from '@/types/keyframes';
+import type { GridLayoutOption } from '@/lib/image/keyframeGrid';
 import {
     printHeader,
     printEpisodeInfo,
@@ -67,10 +68,12 @@ export interface PanelCommandOptions {
     verbose?: boolean;
     debug?: boolean;
     logApiCalls?: boolean;
+    prependBlackFrame?: boolean;
+    layout?: GridLayoutOption;
 }
 
 export async function runPanelCommand(episodeId: string, options: PanelCommandOptions) {
-    const { panelIndex, steps, forceRegenerate, dryRun, models, verbose = false, logApiCalls = false } = options;
+    const { panelIndex, steps, forceRegenerate, dryRun, models, verbose = false, logApiCalls = false, prependBlackFrame = false, layout } = options;
     const { verbose: verboseLog } = await import('@/lib/cli/utils/logger');
 
     if (verbose) {
@@ -212,7 +215,7 @@ export async function runPanelCommand(episodeId: string, options: PanelCommandOp
             }
 
             if (plan?.phases) {
-                output.steps.step2 = await generateGridAction(panel, episode, plan, dryRun, models.grid, logApiCalls);
+                output.steps.step2 = await generateGridAction(panel, episode, plan, dryRun, models.grid, logApiCalls, prependBlackFrame, layout);
             } else {
                 const error = new Error("Cannot run Step 2 (Grid) without a valid plan.");
                 console.error(`ERROR: ${error.message}`);

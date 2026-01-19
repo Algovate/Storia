@@ -11,6 +11,7 @@ import { composeStylePrompt } from "@/lib/style/composer";
 import { sanitizeGenerationText } from "@/lib/ai/generationSanitizer";
 
 export type GridLayout = '4grid' | '6grid' | '9grid';
+export type GridLayoutOption = GridLayout | 'auto';
 
 export interface ImageGenerationResult {
     imageData: string; // Base64 data URI
@@ -19,7 +20,7 @@ export interface ImageGenerationResult {
 }
 
 export interface TimelineGridOptions {
-    layout?: GridLayout | 'auto';
+    layout?: GridLayoutOption;
     styleContext?: StyleContext;
     characterDescription?: string;
     startFrameImageUrl?: string;
@@ -27,6 +28,7 @@ export interface TimelineGridOptions {
     imageGenModel?: string;
     aspectRatio?: string;
     dryRun?: boolean;
+    prependBlackFrame?: boolean;
 }
 
 /**
@@ -59,11 +61,14 @@ export async function generateTimelineGridDirectly(
         referenceImages,
         imageGenModel,
         dryRun = false,
+        prependBlackFrame = false,
     } = options;
 
     // Auto-determine layout if not specified or 'auto'
+    // When prependBlackFrame is true, we need one extra slot for the black frame
+    const totalSlotsNeeded = phases.length + (prependBlackFrame ? 1 : 0);
     const layout = layoutOption === 'auto' || !layoutOption
-        ? determineGridLayout(phases.length)
+        ? determineGridLayout(totalSlotsNeeded)
         : layoutOption;
 
     // Determine grid dimensions
@@ -84,14 +89,17 @@ export async function generateTimelineGridDirectly(
     const gridCount = columns * rows;
 
     // Limit phases to grid capacity
-    const processPhases = phases.slice(0, gridCount);
+    // When prependBlackFrame is true, one slot is reserved for the black frame
+    const maxPhases = prependBlackFrame ? gridCount - 1 : gridCount;
+    const processPhases = phases.slice(0, maxPhases);
 
     // Build grid prompt
     const prompt = await buildGridPrompt(
         processPhases,
         layout,
         styleContext,
-        characterDescription
+        characterDescription,
+        prependBlackFrame
     );
 
     // Prepare reference images (required for visual consistency)
@@ -160,7 +168,8 @@ async function buildGridPrompt(
     phases: ShotTimelinePhase[],
     layout: GridLayout,
     styleContext?: StyleContext,
-    characterDescription?: string
+    characterDescription?: string,
+    prependBlackFrame?: boolean
 ): Promise<string> {
     // Determine grid dimensions
     let columns: number;
@@ -183,17 +192,26 @@ async function buildGridPrompt(
 
     const gridCount = columns * rows;
 
-    // Build grid labels (C01-C09 format)
+    // Build grid labels
+    // When prependBlackFrame is true, start from C00; otherwise start from C01
+    const startIndex = prependBlackFrame ? 0 : 1;
     const gridLabels = Array.from({ length: gridCount }, (_, i) =>
-        `C${String(i + 1).padStart(2, '0')}`
+        `C${String(startIndex + i).padStart(2, '0')}`
     );
 
     // Build label range string for prompt
-    const labelRange = `C01到C${String(gridCount).padStart(2, '0')}`;
+    const labelRange = prependBlackFrame
+        ? `C00到C${String(gridCount - 1).padStart(2, '0')}`
+        : `C01到C${String(gridCount).padStart(2, '0')}`;
 
     // Build phase descriptions
+    // When prependBlackFrame is true: gridLabels[0] = C00 (black frame), gridLabels[1] = C01 (first phase), ...
+    //   So phases should use gridLabels[index + 1]
+    // When prependBlackFrame is false: gridLabels[0] = C01 (first phase), gridLabels[1] = C02 (second phase), ...
+    //   So phases should use gridLabels[index]
     const phaseDescriptions = phases.map((phase, index) => {
-        const gridLabel = gridLabels[index];
+        const gridLabelIndex = prependBlackFrame ? index + 1 : index;
+        const gridLabel = gridLabels[gridLabelIndex];
         const timeRange = `${phase.startTime.toFixed(1)}-${phase.endTime.toFixed(1)}秒`;
 
         // Build complete Phase description (scene, action, dialogue, narration)
@@ -218,21 +236,35 @@ async function buildGridPrompt(
         return `${gridLabel} | ${timeRange} | ${desc}`;
     }).join('\n');
 
+    // Prepend black frame description if enabled
+    const blackFrameDescription = prependBlackFrame 
+        ? `C00 | 0.00-0.00秒 | 画面描述：全黑画面，纯黑色，无任何内容。\n`
+        : '';
+
     // Get style prompt
     const style = styleContext ? await composeStylePrompt(styleContext) : null;
     const safeCharDesc = characterDescription ? await sanitizeGenerationText(characterDescription) : '';
 
     // Build final prompt (reference: docs/sora/动作序列6宫格图.prompt)
+    const blackFrameNote = prependBlackFrame 
+        ? '\n重要提示：C00必须是全黑画面（纯黑色，无任何内容、文字或图案）。'
+        : '';
+    
+    // Build example labels for prompt
+    const exampleLabels = prependBlackFrame
+        ? `C00, C01, ..., C${String(gridCount - 1).padStart(2, '0')}`
+        : `C01, C02, ..., C${String(gridCount).padStart(2, '0')}`;
+    
     const prompt = `你是一位专业的漫画分镜师，创建一个${columns}x${rows}网格（${gridCount}个）布局的${gridName}故事分镜图，宽高比是16:9，每张分镜图尺寸需要一样，请严格遵守以下的[通用规则]，并根据[分镜画面要求]依次把${labelRange}的图片生成在一张图上，共${gridCount}个画面，按顺序排列，不需要多余的分镜图。
 
 [通用规则]
 ${style ? `风格：${style.positive}。避免：${style.negative}。` : '风格：干净利落的漫画风格，构图充满强烈的视觉冲击力。'}
 ${safeCharDesc ? `角色描述：${safeCharDesc}。人物要严格根据角色描述输出，保持一致性。` : ''}
-每个分镜的左上角，标注分镜编号，格式为：${labelRange}（例如：C01, C02, ..., C${String(gridCount).padStart(2, '0')}）。
-画面不需要出现任何文字，也不需要出现对白、旁白的文字描述。
+每个分镜的左上角，标注分镜编号，格式为：${labelRange}（例如：${exampleLabels}）。
+画面不需要出现任何文字，也不需要出现对白、旁白的文字描述。${blackFrameNote}
 
 [分镜画面要求]
-${phaseDescriptions}`;
+${blackFrameDescription}${phaseDescriptions}`;
 
     return prompt;
 }
