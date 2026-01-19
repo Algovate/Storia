@@ -320,16 +320,19 @@ async function buildGridPrompt(
     const gridCount = columns * rows;
     const gridConfig = getGridTemplatesConfig();
     
+    // Default prependBlackFrame to false if undefined
+    const shouldPrependBlackFrame = prependBlackFrame ?? false;
+    
     // Build grid labels and metadata
-    const gridLabels = buildGridLabels(gridCount, prependBlackFrame);
-    const labelRange = buildLabelRange(gridCount, prependBlackFrame);
-    const exampleLabels = buildExampleLabels(gridCount, prependBlackFrame);
+    const gridLabels = buildGridLabels(gridCount, shouldPrependBlackFrame);
+    const labelRange = buildLabelRange(gridCount, shouldPrependBlackFrame);
+    const exampleLabels = buildExampleLabels(gridCount, shouldPrependBlackFrame);
     
     // Build phase descriptions
-    const phaseDescriptions = buildPhaseDescriptions(phases, gridLabels, prependBlackFrame);
+    const phaseDescriptions = buildPhaseDescriptions(phases, gridLabels, shouldPrependBlackFrame);
     
     // Build optional components
-    const blackFrameDescription = prependBlackFrame 
+    const blackFrameDescription = shouldPrependBlackFrame 
         ? `${gridConfig.blackFrameDescription}\n`
         : '';
     
@@ -339,7 +342,7 @@ async function buildGridPrompt(
     ]);
     
     const layoutSemantic = gridConfig.layoutSemantics[layout];
-    const blackFrameNote = prependBlackFrame ? gridConfig.blackFrameNote : '';
+    const blackFrameNote = shouldPrependBlackFrame ? gridConfig.blackFrameNote : '';
     
     // Build prompt from template with variable substitution
     const prompt = substituteTemplateVariables(

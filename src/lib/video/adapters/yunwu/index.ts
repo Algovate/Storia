@@ -73,7 +73,7 @@ async function parseDataUriImage(dataUri: string, defaultFilename: string): Prom
     };
 
     // Resize to Sora's standard reference image size (1280x720)
-    const { resizeImageBufferToSora } = await import('./utils/imageResizer');
+    const { resizeImageBufferToSora } = await import('../utils/imageResizer');
     const result = await resizeImageBufferToSora(buffer, baseImageInfo, ADAPTER_NAME);
 
     return {
@@ -89,7 +89,7 @@ async function parseDataUriImage(dataUri: string, defaultFilename: string): Prom
  */
 async function urlPathToBuffer(urlPath: string): Promise<Buffer | null> {
     try {
-        const { loadImageBuffer } = await import('./utils/imageLoader');
+        const { loadImageBuffer } = await import('../utils/imageLoader');
         const buffer = await loadImageBuffer(urlPath, `[${ADAPTER_NAME}]`);
         
         if (!buffer && urlPath.startsWith('/')) {
@@ -130,7 +130,7 @@ async function parseUrlPathImage(urlPath: string, defaultFilename: string): Prom
     };
 
     // Resize to Sora's standard reference image size (1280x720)
-    const { resizeImageBufferToSora } = await import('./utils/imageResizer');
+    const { resizeImageBufferToSora } = await import('../utils/imageResizer');
     const result = await resizeImageBufferToSora(buffer, baseImageInfo, ADAPTER_NAME);
 
     return {

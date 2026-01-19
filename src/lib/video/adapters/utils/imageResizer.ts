@@ -63,7 +63,7 @@ export async function resizeImageBufferToSora(
             info: {
                 ...imageInfo,
                 size: buffer.length,
-                mimeType: imageInfo.mimeType || 'image/jpeg',
+                mimeType: 'image/jpeg',
             },
         };
     }
