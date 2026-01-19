@@ -1,4 +1,5 @@
 import { cn } from "@/lib/infra/utils";
+import type { AnchorHTMLAttributes } from "react";
 import { ButtonHTMLAttributes, forwardRef } from "react";
 import { Loader2 } from "lucide-react";
 
@@ -45,8 +46,7 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(
                 <Link
                     href={href}
                     className={compClassName}
-                    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                    {...(props as any)}
+                    {...(props as AnchorHTMLAttributes<HTMLAnchorElement>)}
                 >
                     {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                     {children}

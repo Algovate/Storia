@@ -32,6 +32,22 @@ interface VideoTaskContext {
     model: string | null;
 }
 
+interface VideoTaskChain {
+    isChain?: boolean;
+    mode?: string;
+    currentSegment: number;
+    totalSegments: number;
+    segmentDuration: number;
+    targetDuration?: number;
+    finalEndImageUrl?: string;
+    segmentUrls: string[];
+    segments?: Array<{
+        startImageUrl?: string;
+        endImageUrl?: string;
+        durationSec?: number;
+    }>;
+}
+
 /**
  * Prepare ShotSpec for the next segment in a video chain
  */
@@ -343,10 +359,8 @@ async function processNextChainSegment(
     episodeId: string,
     currentResultUrl: string,
     adapter: VideoAdapter,
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    metadata: any,
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    chain: any
+    metadata: Record<string, unknown>,
+    chain: VideoTaskChain
 ): Promise<{ status: string; resultUrl: string | null; error: string | null; updated: boolean }> {
     logger.info(`[ChainProcessing] Task ${task.id}: More segments needed (${chain.currentSegment} < ${chain.totalSegments}), preparing next segment...`);
 
@@ -357,7 +371,7 @@ async function processNextChainSegment(
 
     if (isKeyframeChain) {
         const nextSegment = chain.segments?.[chain.currentSegment];
-        if (!nextSegment) {
+        if (!nextSegment?.startImageUrl) {
             const errorMsg = `Missing keyframe segment for index ${chain.currentSegment}`;
             logger.error(`[ChainProcessing] Task ${task.id}: ${errorMsg}`);
             return { status: "FAILED", resultUrl: null, error: errorMsg, updated: true };
@@ -491,7 +505,7 @@ async function handleChainProcessing(
             return { status: "SUCCEEDED", resultUrl: currentResultUrl, error: null, updated: false };
         }
 
-        const chain = metadata.chain;
+        const chain = metadata.chain as VideoTaskChain;
 
         const modeLabel = chain.mode ? `mode=${chain.mode}` : "mode=duration";
         logger.info(`[ChainProcessing] Task ${task.id}: Processing segment ${chain.currentSegment}/${chain.totalSegments}, targetDuration: ${chain.targetDuration}s, segmentDuration: ${chain.segmentDuration}s (${modeLabel})`);

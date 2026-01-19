@@ -68,8 +68,7 @@ function useShotTimelineControls({
 }) {
     const [isGeneratingShotTimelinePlan, setIsGeneratingShotTimelinePlan] = useState(false);
     const [isGeneratingShotTimelineGrid, setIsGeneratingShotTimelineGrid] = useState(false);
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const [shotTimelinePlan, setShotTimelinePlan] = useState<any>(null);
+    const [shotTimelinePlan, setShotTimelinePlan] = useState<unknown>(null);
     const [shotTimelineGridImage, setShotTimelineGridImage] = useState<string | null>(null);
 
     // Load saved shot timeline data when panel changes
@@ -89,15 +88,14 @@ function useShotTimelineControls({
         async (
             options: { saveToPanel?: boolean; dryRun?: boolean } = {}
         ): Promise<{
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            plan: any;
+            plan: unknown;
             formattedTimeline: string | null;
             gridImage?: { imageData: string; mimeType: string; prompt: string } | null;
             gridImageUrl?: string | null;
             saved?: boolean;
             savedPlan?: boolean;
             savedGrid?: boolean;
-            dryRunResult?: any;
+            dryRunResult?: unknown;
         }> => {
             if (!selectedPanel) {
                 toastRef.current.warning("请先选择一个分镜");
@@ -193,8 +191,7 @@ function useShotTimelineControls({
         async (
             options: { saveToPanel?: boolean; regeneratePlan?: boolean } = {}
         ): Promise<{
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            plan: any;
+            plan: unknown;
             formattedTimeline: string | null;
             gridImage?: { imageData: string; mimeType: string; prompt: string } | null;
             gridImageUrl?: string | null;

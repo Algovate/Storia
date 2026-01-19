@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import Image from "next/image";
 import { ChevronDown, ChevronRight, Sparkles, RefreshCw, CheckCircle2, Clock, Camera, Mic, AlertTriangle, Maximize2, Clapperboard } from "lucide-react";
-import { DryRunDialog } from "@/components/common/DryRunDialog";
+import { DryRunDialog, type DryRunResult } from "@/components/common/DryRunDialog";
 import type { Panel } from "@/types/episode";
 import type { ShotTimelinePlan, ShotTimelinePhase } from "@/types/keyframes";
 import { cn } from "@/lib/infra/utils";
@@ -33,8 +33,7 @@ export function ShotTimelineSection({
 
     // Dry Run State
     const [isDryRunOpen, setIsDryRunOpen] = useState(false);
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const [dryRunData, setDryRunData] = useState<any>(null);
+    const [dryRunData, setDryRunData] = useState<DryRunResult | null>(null);
     const [isDryRunLoading, setIsDryRunLoading] = useState(false);
 
     // Automation toggles
@@ -160,7 +159,7 @@ export function ShotTimelineSection({
                                                 onGenerateShotTimelinePlan({ dryRun: true })
                                                     .then(res => {
                                                         if (res.dryRunResult) {
-                                                            setDryRunData(res.dryRunResult);
+                                                            setDryRunData(res.dryRunResult as DryRunResult);
                                                         }
                                                     })
                                                     .catch(err => {

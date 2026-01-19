@@ -4,6 +4,7 @@
 
 import type { SoundDesignSpec, VoiceConfig } from "@/types/episode";
 import type { PanelEnrichment } from "@/lib/ai/panelEnricher";
+import type { VisualAudioParams, VisualVideoParams } from "@/lib/ai/visualParameterAnalysis";
 import type { PanelKeyframe } from "@/types/keyframes";
 
 /**
@@ -107,11 +108,8 @@ export interface PanelAnalysisInput {
  */
 export interface PanelAnalysisResult {
     panel: PanelAnalysisInput;
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    visualVideoResult: any | null; // Using any to match the complex return type from analyzeImageForVideoParams
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    visualAudioResult: any | null; // Using any to match the complex return type from analyzeImageForAudioParams
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    dialogueAnalysisResult: any | null; // Using any to match the complex return type from analyzeDialogueForVoiceParams
+    visualVideoResult: VisualVideoParams | null;
+    visualAudioResult: VisualAudioParams | null;
+    dialogueAnalysisResult: (Partial<VoiceConfig> & { confidence: number; reasoning: string }) | null;
     visualEnrichment?: PanelEnrichment | null;
 }

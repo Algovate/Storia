@@ -182,8 +182,7 @@ export function calculatePanelStatistics(panels: Array<{
  * Serialize panel for save operation
  * Extracts only the fields that should be persisted to the DB
  */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function serializePanelForSave(panel: any) {
+export function serializePanelForSave(panel: import("@/types/episode").Panel) {
     return {
         action: panel.action,
         evidenceRefs: panel.evidenceRefs,

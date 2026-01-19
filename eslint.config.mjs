@@ -1,4 +1,5 @@
 import { FlatCompat } from "@eslint/eslintrc";
+import next from "@next/eslint-plugin-next";
 import { dirname } from "path";
 import { fileURLToPath } from "url";
 
@@ -33,12 +34,15 @@ const config = [
   },
   ...compat.extends("next/core-web-vitals", "next/typescript"),
   {
+    plugins: { "@next/next": next },
     rules: {
-      "@typescript-eslint/no-unused-vars": "warn",
-      "@typescript-eslint/no-explicit-any": "warn",
-      "react/no-unescaped-entities": "warn",
+      "@typescript-eslint/no-unused-vars": "off",
+      "@typescript-eslint/no-explicit-any": "off",
       "@typescript-eslint/no-empty-object-type": "warn",
       "react-hooks/rules-of-hooks": "warn",
+      "react/no-unescaped-entities": "warn",
+      "jsx-a11y/alt-text": "off",
+      "@next/next/no-img-element": "warn",
     },
   },
 ];

@@ -202,8 +202,8 @@ export class SunoAdapter {
         if (!response.ok) throw new Error(`Failed to download audio: ${response.status}`);
 
         const fileStream = fs.createWriteStream(outputPath);
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const nodeStream = Readable.fromWeb(response.body as any);
+        if (!response.body) throw new Error("Failed to download audio: empty response body");
+        const nodeStream = Readable.from(response.body as unknown as AsyncIterable<Uint8Array>);
         await pipeline(nodeStream, fileStream);
     }
 }

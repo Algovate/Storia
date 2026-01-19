@@ -39,8 +39,7 @@ export async function markTaskComplete(
     metadata?: unknown,
     progress: number = 100
 ): Promise<void> {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const updateData: any = {
+    const updateData: Record<string, string | number> = {
         status: "SUCCEEDED",
         progress,
     };

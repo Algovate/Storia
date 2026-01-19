@@ -16,12 +16,12 @@ import { useState, useEffect } from "react";
 import { useToast } from "@/components/ui/Toast";
 import Image from "next/image";
 
-interface DryRunResult {
+export interface DryRunResult {
     panelId?: string;
-    prompt: string;
+    prompt?: string;
     negativePrompt?: string;
     referenceImages?: Array<{ data: string; mimeType?: string; label?: string }>;
-    model: string;
+    model?: string;
     aspectRatio?: string;
     styleContext?: Record<string, unknown>;
     shotSpec?: Record<string, unknown>;
@@ -57,7 +57,7 @@ export function DryRunDialog({
     // Reset state when data changes
     useEffect(() => {
         if (open && data) {
-            setEditedPrompt(data.prompt);
+            setEditedPrompt(data.prompt || "");
             setEditedReferences(data.referenceImages || []);
 
             // Automatically detect and use shot timeline grid image if available

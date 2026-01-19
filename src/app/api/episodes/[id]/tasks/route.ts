@@ -62,8 +62,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
         }
 
         // Build where clause
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const where: any = { episodeId };
+        const where: Record<string, string> = { episodeId };
         if (status) where.status = status;
         if (type) where.type = type;
         if (panelId) where.panelId = panelId;
@@ -117,8 +116,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
             failed: 0,
         };
         for (const group of groupedStats) {
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            const count = (group._count as any)?.status ?? 0;
+            const count = typeof group._count === "object" && group._count ? (group._count as { status?: number }).status ?? 0 : 0;
             if (group.status === "PENDING") stats.pending = count;
             if (group.status === "RUNNING") stats.running = count;
             if (group.status === "SUCCEEDED") stats.succeeded = count;
@@ -178,8 +176,7 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
         const statusFilter = searchParams.get("status");
 
         // Build where clause
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const where: any = { episodeId };
+        const where: Record<string, string | { in: string[] }> = { episodeId };
 
         if (statusFilter) {
             const statuses = statusFilter.split(",").map(s => s.trim().toUpperCase());

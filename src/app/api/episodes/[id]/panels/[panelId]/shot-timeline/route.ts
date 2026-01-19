@@ -4,6 +4,7 @@ import { badRequestResponse, getRouteParams, handleApiError, successResponse, no
 import { generateShotTimelinePlan } from "@/lib/ai/shotTimelinePlanner";
 import { formatShotTimeline } from "@/lib/video/shotTimelineFormatter";
 import { generateTimelineGridDirectly } from "@/lib/image/keyframeGrid";
+import type { ShotTimelinePlan } from "@/types/keyframes";
 import { collectPanelReferenceImages } from "@/lib/video/referenceCollector";
 import { getStyleContext } from "@/lib/style/composer";
 import { saveImageToFile } from "@/lib/image/operations";
@@ -108,11 +109,9 @@ export async function POST(
         };
 
         // Generate Shot Timeline plan if requested, or load existing one when only grid is requested
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        let plan: any | null = null;
+        let plan: ShotTimelinePlan | null = null;
         let formattedTimeline: string | null = null;
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        let dryRunResult: any | null = null;
+        let dryRunResult: unknown | null = null;
 
         if (generatePlan) {
             try {
@@ -124,7 +123,7 @@ export async function POST(
                     plan = null;
                     formattedTimeline = null;
                 } else {
-                    plan = generatedPlan;
+                    plan = generatedPlan as ShotTimelinePlan;
                     formattedTimeline = formatShotTimeline(plan.phases);
                 }
             } catch (error: any) {
@@ -188,7 +187,7 @@ export async function POST(
 
                 // Generate grid
                 const gridResult = await generateTimelineGridDirectly(
-                    plan.phases,
+                    plan?.phases ?? [],
                     {
                         startFrameImageUrl: panel.imageUrl, // Pass URL, provider will convert to base64
                         referenceImages,
