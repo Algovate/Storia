@@ -2,6 +2,7 @@ import { useState, useCallback } from "react";
 import { useToast } from "@/components/ui";
 import { useAsyncTaskWaiter } from "@/hooks/useAsyncTaskWaiter";
 import type { Character } from "@/types/episode";
+import { apiPost, apiPatch, apiDelete } from "@/lib/utils/apiClient";
 
 interface UseCharactersOptions {
     episodeId: string;
@@ -45,31 +46,29 @@ export function useCharacters({ episodeId, initialCharacters = [], onUpdate, set
                 requestBody.characterName = character.name;
             }
 
-            const res = await fetch(`/api/episodes/${episodeId}/characters/${characterId}/reference`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(requestBody),
-            });
+            const result = await apiPost<{ taskId?: string; panelsCleared?: number; warning?: string }>(
+                `/api/episodes/${episodeId}/characters/${characterId}/reference`,
+                requestBody
+            );
 
-            if (!res.ok) {
-                const data = await res.json();
-                throw new Error(data.error || "生成失败");
+            if (!result.success) {
+                throw new Error(result.error || "生成失败");
             }
 
-            const result = await res.json();
+            const data = result.data || {};
 
             // Handle async task response (202)
-            if (res.status === 202 && result.taskId) {
+            if (result.status === 202 && data.taskId) {
                 toast.info("正在生成角色母图...");
                 if (setTaskLastUpdate) setTaskLastUpdate(Date.now());
-                await waitForTask(result.taskId);
+                await waitForTask(data.taskId);
                 onUpdate?.();
                 toast.success("角色母图生成成功");
             } else {
                 // Legacy sync response handling
                 onUpdate?.();
-                if (result.panelsCleared > 0) {
-                    toast.warning(result.warning || `已清除 ${result.panelsCleared} 个已生成的分镜图像`);
+                if (data.panelsCleared && data.panelsCleared > 0) {
+                    toast.warning(data.warning || `已清除 ${data.panelsCleared} 个已生成的分镜图像`);
                 } else {
                     toast.success("角色母图生成成功");
                 }
@@ -83,11 +82,15 @@ export function useCharacters({ episodeId, initialCharacters = [], onUpdate, set
 
     const handleConfirmReference = useCallback(async (characterId: string, imageId?: string) => {
         try {
-            await fetch(`/api/episodes/${episodeId}/characters/${characterId}/reference`, {
-                method: "PATCH",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ isConfirmed: true, imageId }),
-            });
+            const result = await apiPatch(
+                `/api/episodes/${episodeId}/characters/${characterId}/reference`,
+                { isConfirmed: true, imageId }
+            );
+
+            if (!result.success) {
+                throw new Error(result.error || "确认失败");
+            }
+
             onUpdate?.();
             toast.success("角色已确认");
         } catch {
@@ -109,21 +112,17 @@ export function useCharacters({ episodeId, initialCharacters = [], onUpdate, set
         // Create tasks for all characters
         for (const character of needsGeneration) {
             try {
-                const res = await fetch(`/api/episodes/${episodeId}/characters/${character.id}/reference`, {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ regenerate: false }),
-                });
+                const result = await apiPost<{ taskId?: string }>(
+                    `/api/episodes/${episodeId}/characters/${character.id}/reference`,
+                    { regenerate: false }
+                );
 
-                if (res.ok || res.status === 202) {
-                    const result = await res.json();
-                    if (result.taskId) {
-                        taskPromises.push(
-                            waitForTask(result.taskId)
-                                .then(() => { onUpdate?.(); })
-                                .catch(() => { /* Continue */ })
-                        );
-                    }
+                if (result.success && result.data?.taskId) {
+                    taskPromises.push(
+                        waitForTask(result.data.taskId)
+                            .then(() => { onUpdate?.(); })
+                            .catch(() => { /* Continue */ })
+                    );
                 }
             } catch {
                 // Continue with next
@@ -159,9 +158,7 @@ export function useCharacters({ episodeId, initialCharacters = [], onUpdate, set
 
             // Delete all unconfirmed images
             const deletePromises = unconfirmedImages.map(img =>
-                fetch(`/api/episodes/${episodeId}/characters/${characterId}/reference?imageId=${img.id}`, {
-                    method: "DELETE",
-                })
+                apiDelete(`/api/episodes/${episodeId}/characters/${characterId}/reference?imageId=${img.id}`)
             );
 
             await Promise.all(deletePromises);
@@ -174,13 +171,12 @@ export function useCharacters({ episodeId, initialCharacters = [], onUpdate, set
 
     const handleDeleteImage = useCallback(async (characterId: string, imageId: string) => {
         try {
-            const res = await fetch(`/api/episodes/${episodeId}/characters/${characterId}/reference?imageId=${imageId}`, {
-                method: "DELETE",
-            });
+            const result = await apiDelete(
+                `/api/episodes/${episodeId}/characters/${characterId}/reference?imageId=${imageId}`
+            );
 
-            if (!res.ok) {
-                const data = await res.json();
-                throw new Error(data.error || "删除失败");
+            if (!result.success) {
+                throw new Error(result.error || "删除失败");
             }
 
             onUpdate?.();
@@ -206,13 +202,12 @@ export function useCharacters({ episodeId, initialCharacters = [], onUpdate, set
 
         for (const character of needsConfirm) {
             try {
-                const res = await fetch(`/api/episodes/${episodeId}/characters/${character.id}/reference`, {
-                    method: "PATCH",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ isConfirmed: true }),
-                });
+                const result = await apiPatch(
+                    `/api/episodes/${episodeId}/characters/${character.id}/reference`,
+                    { isConfirmed: true }
+                );
 
-                if (res.ok) {
+                if (result.success) {
                     successCount++;
                 }
             } catch {
@@ -226,15 +221,13 @@ export function useCharacters({ episodeId, initialCharacters = [], onUpdate, set
 
     const handleCharacterUpdate = useCallback(async (characterId: string, updates: Partial<Character>) => {
         try {
-            const res = await fetch(`/api/episodes/${episodeId}/characters/${characterId}`, {
-                method: "PATCH",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(updates),
-            });
+            const result = await apiPatch<Character>(
+                `/api/episodes/${episodeId}/characters/${characterId}`,
+                updates
+            );
 
-            if (!res.ok) {
-                const data = await res.json();
-                throw new Error(data.error || "更新失败");
+            if (!result.success || !result.data) {
+                throw new Error(result.error || "更新失败");
             }
 
             setCharacters((prev) =>
@@ -249,28 +242,26 @@ export function useCharacters({ episodeId, initialCharacters = [], onUpdate, set
     const handleAddCharacter = useCallback(async (characterName?: string, referenceImageUrl?: string) => {
         const name = characterName?.trim() || "新角色";
         try {
-            const res = await fetch(`/api/episodes/${episodeId}/characters`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
+            const result = await apiPost<Character | { data: Character }>(
+                `/api/episodes/${episodeId}/characters`,
+                {
                     name,
                     referenceImageUrl: referenceImageUrl || undefined,
-                }),
-            });
+                }
+            );
 
-            if (!res.ok) {
-                const data = await res.json();
-                throw new Error(data.error || "创建失败");
+            if (!result.success || !result.data) {
+                throw new Error(result.error || "创建失败");
             }
 
-            const newCharacter = await res.json();
+            const newCharacter = result.data;
 
             // The backend returns the character object directly (successResponse wraps it in JSON)
-            if (newCharacter && newCharacter.id) {
-                setCharacters((prev) => [...prev, newCharacter]);
-                toast.success(`已添加角色「${newCharacter.name}」`);
+            if ('id' in newCharacter && newCharacter.id) {
+                setCharacters((prev) => [...prev, newCharacter as Character]);
+                toast.success(`已添加角色「${(newCharacter as Character).name}」`);
                 onUpdate?.(); // Trigger external refresh if needed
-            } else if (newCharacter.data) {
+            } else if ('data' in newCharacter && newCharacter.data) {
                 // Fallback if structure changes
                 setCharacters((prev) => [...prev, newCharacter.data]);
                 toast.success(`已添加角色「${newCharacter.data.name}」`);
@@ -284,13 +275,12 @@ export function useCharacters({ episodeId, initialCharacters = [], onUpdate, set
 
     const handleDeleteCharacter = useCallback(async (characterId: string) => {
         try {
-            const res = await fetch(`/api/episodes/${episodeId}/characters/${characterId}`, {
-                method: "DELETE",
-            });
+            const result = await apiDelete(
+                `/api/episodes/${episodeId}/characters/${characterId}`
+            );
 
-            if (!res.ok) {
-                const data = await res.json();
-                let errorMessage = data.error || "删除角色失败";
+            if (!result.success) {
+                let errorMessage = result.error || "删除角色失败";
 
                 // 转换为友好的中文错误提示
                 if (errorMessage.includes("referenced by") || errorMessage.includes("in use") || errorMessage.includes("panels")) {

@@ -5,6 +5,8 @@ import { useToast } from "@/components/ui";
 import type { Episode, VoiceConfig, Series } from "@/types/episode";
 import type { RepresentationType } from "@/lib/style/profiles";
 import { getSingleClipMode, DEFAULT_SINGLE_CLIP_MODE } from "@/lib/video/utils/videoConfigUtils";
+import { parseProductionLocks } from "@/lib/utils/productionLocks";
+import { apiGet, apiPatch, apiPost } from "@/lib/utils/apiClient";
 
 export interface SettingsFormState {
     aspectRatio: string;
@@ -54,6 +56,71 @@ const defaultFormState: SettingsFormState = {
     singleClipMode: DEFAULT_SINGLE_CLIP_MODE,
 };
 
+/**
+ * Build form state from episode data
+ * Centralizes the logic for converting Episode data to SettingsFormState
+ */
+function buildFormStateFromEpisode(data: Episode): SettingsFormState {
+    return {
+        aspectRatio: data.aspectRatio || "16:9",
+        videoModel: data.videoModel || "seedance-1-0-pro",
+        ttsModel: data.ttsModel || "volcengine",
+        representationType: data.representationType || "comic",
+        stylePreset: data.stylePreset || null,
+        styleDetail: data.styleDetail || "",
+        soraGenerationStyle: data.soraGenerationStyle || null,
+        globalNegativePrompt: data.globalNegativePrompt || "",
+        narratorVoiceId: data.narratorVoiceConfig?.voiceId || "",
+        enableModelAudio: data.videoGenerationConfig?.enableModelAudio ?? true,
+        transitionDuration: data.videoGenerationConfig?.transitionDuration ?? 0.35,
+        singleClipMode: getSingleClipMode(data.videoGenerationConfig),
+        targetDuration: data.targetDuration || 90,
+        narrationPreference: (data.narrationPreference && ["auto", "low", "none"].includes(data.narrationPreference)
+            ? data.narrationPreference : "auto") as "auto" | "low" | "none",
+        imageGenModel: data.imageGenModel || "doubao",
+        imageEditModel: data.imageEditModel || "doubao-seededit-3-0-i2i",
+        skipConsistencyCheck: data.skipConsistencyCheck ?? true,
+        audioDirectorAutoGenerateBgm: data.audioDirectorAutoGenerateBgm ?? true,
+        sandiaoMode: data.sandiaoMode ?? false,
+        productionStrategy: "cost-saving", // Default value, should come from series if needed
+        referenceStrategy: "SINGLE_FRAME", // Default value, should come from series if needed
+    };
+}
+
+/**
+ * Build API request body for updating episode settings
+ * Centralizes the logic for converting SettingsFormState to API request format
+ */
+function buildEpisodeUpdateBody(formState: SettingsFormState): Record<string, unknown> {
+    const narratorVoiceConfig: VoiceConfig | null = formState.narratorVoiceId
+        ? { voiceId: formState.narratorVoiceId, timbre: "thick", speed: "normal", emotionVariation: false }
+        : null;
+
+    return {
+        aspectRatio: formState.aspectRatio,
+        videoModel: formState.videoModel,
+        ttsModel: formState.ttsModel,
+        representationType: formState.representationType,
+        stylePreset: formState.stylePreset,
+        styleDetail: formState.styleDetail,
+        soraGenerationStyle: formState.soraGenerationStyle,
+        imageGenModel: formState.imageGenModel,
+        globalNegativePrompt: formState.globalNegativePrompt,
+        narratorVoiceConfig,
+        narrationPreference: formState.narrationPreference,
+        videoGenerationConfig: {
+            enableModelAudio: formState.enableModelAudio,
+            transitionDuration: formState.transitionDuration,
+            singleClipMode: formState.singleClipMode,
+        },
+        targetDuration: formState.targetDuration,
+        skipConsistencyCheck: formState.skipConsistencyCheck,
+        audioDirectorAutoGenerateBgm: formState.audioDirectorAutoGenerateBgm,
+        productionStrategy: formState.productionStrategy,
+        referenceStrategy: formState.referenceStrategy,
+    };
+}
+
 
 
 export function useEpisodeSettings(episodeId: string) {
@@ -68,16 +135,7 @@ export function useEpisodeSettings(episodeId: string) {
 
     // Derived state for series locks
     const linkedSeries = episode?.seriesId ? seriesList.find(s => s.id === episode.seriesId) : null;
-    const seriesLocks = (() => {
-        if (!linkedSeries?.productionLocks) return {};
-        try {
-            return typeof linkedSeries.productionLocks === "string"
-                ? JSON.parse(linkedSeries.productionLocks)
-                : linkedSeries.productionLocks;
-        } catch {
-            return {};
-        }
-    })();
+    const seriesLocks = parseProductionLocks(linkedSeries?.productionLocks as string | Record<string, unknown> | null | undefined);
 
     const hasChanges = JSON.stringify(formState) !== JSON.stringify(originalValues);
 
@@ -85,44 +143,22 @@ export function useEpisodeSettings(episodeId: string) {
     const refreshEpisode = useCallback(async (background = false) => {
         if (!background) setIsLoading(true);
         try {
-            const [episodeRes, seriesRes] = await Promise.all([
-                fetch(`/api/episodes/${episodeId}`),
-                fetch("/api/series"),
+            const [episodeResult, seriesResult] = await Promise.all([
+                apiGet<Episode>(`/api/episodes/${episodeId}`),
+                apiGet<Series[]>("/api/series"),
             ]);
 
-            if (!episodeRes.ok) throw new Error("Failed to fetch episode");
-            const data = await episodeRes.json();
+            if (!episodeResult.success || !episodeResult.data) {
+                throw new Error(episodeResult.error || "Failed to fetch episode");
+            }
+            const data = episodeResult.data;
             setEpisode(data);
 
-            if (seriesRes.ok) {
-                const seriesData = await seriesRes.json();
-                setSeriesList(seriesData);
+            if (seriesResult.success && seriesResult.data) {
+                setSeriesList(seriesResult.data);
             }
 
-            const values: SettingsFormState = {
-                aspectRatio: data.aspectRatio || "16:9",
-                videoModel: data.videoModel || "seedance-1-0-pro",
-                ttsModel: data.ttsModel || "volcengine",
-                representationType: data.representationType || "comic",
-                stylePreset: data.stylePreset || null,
-                styleDetail: data.styleDetail || "",
-                soraGenerationStyle: data.soraGenerationStyle || null,
-                globalNegativePrompt: data.globalNegativePrompt || "",
-                narratorVoiceId: data.narratorVoiceConfig?.voiceId || "",
-                enableModelAudio: data.videoGenerationConfig?.enableModelAudio ?? true,
-                transitionDuration: data.videoGenerationConfig?.transitionDuration ?? 0.35,
-                singleClipMode: getSingleClipMode(data.videoGenerationConfig),
-                targetDuration: data.targetDuration || 90,
-                narrationPreference: ["auto", "low", "none"].includes(data.narrationPreference)
-                    ? data.narrationPreference : "auto",
-                imageGenModel: data.imageGenModel || "doubao",
-                imageEditModel: data.imageEditModel || "doubao-seededit-3-0-i2i",
-                skipConsistencyCheck: data.skipConsistencyCheck ?? true,
-                audioDirectorAutoGenerateBgm: data.audioDirectorAutoGenerateBgm ?? true,
-                sandiaoMode: data.sandiaoMode ?? false,
-                productionStrategy: data.productionStrategy || "cost-saving",
-                referenceStrategy: data.referenceStrategy || "SINGLE_FRAME",
-            };
+            const values = buildFormStateFromEpisode(data);
 
             setFormState(values);
             setOriginalValues(values);
@@ -146,7 +182,7 @@ export function useEpisodeSettings(episodeId: string) {
     }, []);
 
     // Sync series assets
-    const syncSeries = useCallback(async (seriesIdOverride?: string | null) => {
+    const syncSeries = useCallback(async (seriesIdOverride?: string | null): Promise<{ taskId?: string; charactersCreated?: number; charactersLinked?: number; baselinesSynced?: unknown[]; message?: string; } | null> => {
         const targetSeriesId = seriesIdOverride ?? episode?.seriesId;
         if (!targetSeriesId) {
             toast.error("剧集未关联系列");
@@ -155,20 +191,23 @@ export function useEpisodeSettings(episodeId: string) {
 
         setIsSyncing(true);
         try {
-            const res = await fetch(`/api/episodes/${episodeId}/sync-series`, {
-                method: "POST",
-            });
+            const result = await apiPost<{ taskId?: string; charactersCreated?: number; charactersLinked?: number; baselinesSynced?: unknown[]; message?: string }>(
+                `/api/episodes/${episodeId}/sync-series`,
+                {}
+            );
 
-            if (!res.ok) {
-                const data = await res.json();
-                throw new Error(data.message || "同步失败");
+            if (!result.success) {
+                throw new Error(result.error || result.data?.message || "同步失败");
             }
 
-            const result = await res.json();
+            const syncResult = result.data;
+            if (!syncResult) {
+                throw new Error("同步失败：未收到有效响应");
+            }
 
             // The API now returns a task ID (async approach)
             // Show a different message and refresh in background
-            if (result.taskId) {
+            if (syncResult.taskId) {
                 toast.success("同步任务已启动，稍后将在后台完成");
 
                 // Refresh episode data after a brief delay to pick up changes
@@ -176,50 +215,27 @@ export function useEpisodeSettings(episodeId: string) {
                     refreshEpisode(true);
                 }, 2000);
 
-                return result;
+                return syncResult;
             }
 
             // Legacy synchronous response (if API still supports it)
             // Refresh episode data
-            const episodeRes = await fetch(`/api/episodes/${episodeId}`);
-            if (episodeRes.ok) {
-                const updatedEpisode = await episodeRes.json();
+            const episodeResult = await apiGet<Episode>(`/api/episodes/${episodeId}`);
+            if (episodeResult.success && episodeResult.data) {
+                const updatedEpisode = episodeResult.data;
                 setEpisode(updatedEpisode);
 
                 // Update form state with synced values
-                const values: SettingsFormState = {
-                    aspectRatio: updatedEpisode.aspectRatio || "16:9",
-                    videoModel: updatedEpisode.videoModel || "seedance-1-0-pro",
-                    ttsModel: updatedEpisode.ttsModel || "volcengine",
-                    representationType: updatedEpisode.representationType || "comic",
-                    stylePreset: updatedEpisode.stylePreset || null,
-                    styleDetail: updatedEpisode.styleDetail || "",
-                    soraGenerationStyle: updatedEpisode.soraGenerationStyle || null,
-                    globalNegativePrompt: updatedEpisode.globalNegativePrompt || "",
-                    narratorVoiceId: updatedEpisode.narratorVoiceConfig?.voiceId || "",
-                    enableModelAudio: updatedEpisode.videoGenerationConfig?.enableModelAudio ?? true,
-                    transitionDuration: updatedEpisode.videoGenerationConfig?.transitionDuration ?? 0.35,
-                    singleClipMode: getSingleClipMode(updatedEpisode.videoGenerationConfig),
-                    targetDuration: updatedEpisode.targetDuration || 90,
-                    narrationPreference: ["auto", "low", "none"].includes(updatedEpisode.narrationPreference)
-                        ? updatedEpisode.narrationPreference : "auto",
-                    imageGenModel: updatedEpisode.imageGenModel || "doubao",
-                    imageEditModel: updatedEpisode.imageEditModel || "doubao-seededit-3-0-i2i",
-                    skipConsistencyCheck: updatedEpisode.skipConsistencyCheck ?? true,
-                    audioDirectorAutoGenerateBgm: updatedEpisode.audioDirectorAutoGenerateBgm ?? true,
-                    sandiaoMode: updatedEpisode.sandiaoMode ?? false,
-                    productionStrategy: updatedEpisode.productionStrategy || "cost-saving",
-                    referenceStrategy: updatedEpisode.referenceStrategy || "SINGLE_FRAME",
-                };
+                const values = buildFormStateFromEpisode(updatedEpisode);
                 setFormState(values);
                 setOriginalValues(values);
             }
 
-            const syncedCount = (result.charactersCreated || 0) + (result.charactersLinked || 0);
-            const baselineCount = result.baselinesSynced?.length || 0;
+            const syncedCount = (syncResult.charactersCreated || 0) + (syncResult.charactersLinked || 0);
+            const baselineCount = syncResult.baselinesSynced?.length || 0;
             toast.success(`同步完成：${syncedCount} 个角色，${baselineCount} 项设置`);
 
-            return result;
+            return syncResult;
         } catch (err) {
             const msg = err instanceof Error ? err.message : "同步失败";
             toast.error(msg);
@@ -233,18 +249,19 @@ export function useEpisodeSettings(episodeId: string) {
     const updateSeriesLink = useCallback(async (seriesId: string | null, episodeNumber?: number) => {
         setIsSaving(true);
         try {
-            const res = await fetch(`/api/episodes/${episodeId}`, {
-                method: "PATCH",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    seriesId: seriesId || null,
-                    episodeNumber: seriesId ? (episodeNumber ?? episode?.episodeNumber ?? 1) : null,
-                }),
+            const result = await apiPatch<Episode>(`/api/episodes/${episodeId}`, {
+                seriesId: seriesId || null,
+                episodeNumber: seriesId ? (episodeNumber ?? episode?.episodeNumber ?? 1) : null,
             });
 
-            if (!res.ok) throw new Error("Failed to update series link");
+            if (!result.success) {
+                throw new Error(result.error || "Failed to update series link");
+            }
 
-            const updated = await res.json();
+            const updated = result.data;
+            if (!updated) {
+                throw new Error("Failed to update series link: no data returned");
+            }
             setEpisode(updated);
 
             if (seriesId) {
@@ -263,42 +280,18 @@ export function useEpisodeSettings(episodeId: string) {
     const save = useCallback(async () => {
         setIsSaving(true);
         try {
-            const narratorVoiceConfig: VoiceConfig | null = formState.narratorVoiceId
-                ? { voiceId: formState.narratorVoiceId, timbre: "thick", speed: "normal", emotionVariation: false }
-                : null;
+            const requestBody = buildEpisodeUpdateBody(formState);
 
-            const res = await fetch(`/api/episodes/${episodeId}`, {
-                method: "PATCH",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    aspectRatio: formState.aspectRatio,
-                    videoModel: formState.videoModel,
-                    ttsModel: formState.ttsModel,
-                    representationType: formState.representationType,
-                    stylePreset: formState.stylePreset,
-                    styleDetail: formState.styleDetail,
-                    soraGenerationStyle: formState.soraGenerationStyle,
-                    imageGenModel: formState.imageGenModel,
-                    globalNegativePrompt: formState.globalNegativePrompt,
-                    narratorVoiceConfig,
-                    narrationPreference: formState.narrationPreference,
-                    videoGenerationConfig: {
-                        enableModelAudio: formState.enableModelAudio,
-                        transitionDuration: formState.transitionDuration,
-                        singleClipMode: formState.singleClipMode,
-                    },
-                    targetDuration: formState.targetDuration,
-                    skipConsistencyCheck: formState.skipConsistencyCheck,
+            const result = await apiPatch<Episode>(`/api/episodes/${episodeId}`, requestBody);
 
-                    audioDirectorAutoGenerateBgm: formState.audioDirectorAutoGenerateBgm,
-                    productionStrategy: formState.productionStrategy,
-                    referenceStrategy: formState.referenceStrategy,
-                }),
-            });
+            if (!result.success) {
+                throw new Error(result.error || "Failed to save settings");
+            }
 
-            if (!res.ok) throw new Error("Failed to save settings");
-
-            const updated = await res.json();
+            const updated = result.data;
+            if (!updated) {
+                throw new Error("Failed to save settings: no data returned");
+            }
             setEpisode(updated);
             setOriginalValues({ ...formState });
             toast.success("设置已保存");

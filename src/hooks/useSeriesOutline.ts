@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from "react";
 // import { useToast } from "@/components/ui"; // Removed as toast is handled in component
 import type { SeriesOutlineFormState } from "@/types/planning";
+import { apiGet, apiPut } from "@/lib/utils/apiClient";
 
 interface UseSeriesOutlineOptions {
     seriesId: string;
@@ -23,18 +24,23 @@ export function useSeriesOutline({ seriesId }: UseSeriesOutlineOptions) {
 
     const fetchOutline = useCallback(async () => {
         try {
-            const res = await fetch(`/api/series/${seriesId}/outline`);
-            if (res.ok) {
-                const data = await res.json();
-                if (data && data.id) {
-                    setOutline({
-                        id: data.id,
-                        logline: data.logline || "",
-                        genre: data.genre || "",
-                        targetLength: data.targetLength,
-                        rawOutline: data.rawOutline || "",
-                    });
-                }
+            const result = await apiGet<{
+                id: string;
+                logline?: string | null;
+                genre?: string | null;
+                targetLength?: number | null;
+                rawOutline?: string | null;
+            }>(`/api/series/${seriesId}/outline`);
+
+            if (result.success && result.data && result.data.id) {
+                const data = result.data;
+                setOutline({
+                    id: data.id,
+                    logline: data.logline || "",
+                    genre: data.genre || "",
+                    targetLength: data.targetLength ?? undefined,
+                    rawOutline: data.rawOutline || "",
+                });
             }
         } catch (error) {
             console.error("Failed to fetch outline:", error);
@@ -62,24 +68,26 @@ export function useSeriesOutline({ seriesId }: UseSeriesOutlineOptions) {
 
         setIsSaving(true);
         try {
-            const res = await fetch(`/api/series/${seriesId}/outline`, {
-                method: "PUT",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(outline),
-            });
+            const result = await apiPut<{
+                id: string;
+                logline?: string | null;
+                genre?: string | null;
+                targetLength?: number | null;
+                rawOutline?: string | null;
+            }>(`/api/series/${seriesId}/outline`, outline);
 
-            if (res.ok) {
-                const updated = await res.json();
+            if (result.success && result.data) {
+                const updated = result.data;
                 setOutline({
                     id: updated.id,
                     logline: updated.logline || "",
                     genre: updated.genre || "",
-                    targetLength: updated.targetLength,
+                    targetLength: updated.targetLength ?? undefined,
                     rawOutline: updated.rawOutline || "",
                 });
                 return { success: true };
             } else {
-                return { success: false, message: "保存大纲失败" };
+                return { success: false, message: result.error || "保存大纲失败" };
             }
         } catch (error) {
             console.error("Failed to save outline:", error);

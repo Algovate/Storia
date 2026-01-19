@@ -1,6 +1,7 @@
 import { useState, useCallback, useEffect, useRef } from "react";
 import { useToast } from "@/components/ui";
 import type { EpisodeLocation } from "@/types/episode";
+import { apiGet, apiPost, apiPatch, apiDelete } from "@/lib/utils/apiClient";
 
 interface UseLocationsOptions {
     episodeId: string;
@@ -22,10 +23,12 @@ export function useLocations({ episodeId, initialLocations = [] }: UseLocationsO
     const fetchLocations = useCallback(async () => {
         setIsLoading(true);
         try {
-            const res = await fetch(`/api/episodes/${episodeId}/locations`);
-            if (!res.ok) throw new Error("Failed to fetch locations");
-            const data = await res.json();
-            setLocations(data);
+            const result = await apiGet<EpisodeLocation[]>(`/api/episodes/${episodeId}/locations`);
+            if (result.success && result.data) {
+                setLocations(result.data);
+            } else {
+                throw new Error(result.error || "Failed to fetch locations");
+            }
         } catch (error) {
             console.error(error);
             toastRef.current.error("获取场景资源失败");
@@ -50,23 +53,18 @@ export function useLocations({ episodeId, initialLocations = [] }: UseLocationsO
     ) => {
         try {
             // 1. Create the location first
-            const res = await fetch(`/api/episodes/${episodeId}/locations`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    name,
-                    description: description || undefined,
-                    imageUrl: imageUrl || undefined,
-                    seriesLocationId: seriesLocationId || undefined,
-                }),
+            const result = await apiPost<EpisodeLocation>(`/api/episodes/${episodeId}/locations`, {
+                name,
+                description: description || undefined,
+                imageUrl: imageUrl || undefined,
+                seriesLocationId: seriesLocationId || undefined,
             });
 
-            if (!res.ok) {
-                const data = await res.json();
-                throw new Error(data.error || "创建场景失败");
+            if (!result.success || !result.data) {
+                throw new Error(result.error || "创建场景失败");
             }
 
-            let newLocation = await res.json();
+            let newLocation = result.data;
 
             // 2. If there is a file, upload it
             if (imageFile) {
@@ -107,18 +105,13 @@ export function useLocations({ episodeId, initialLocations = [] }: UseLocationsO
 
     const handleUpdateLocation = useCallback(async (id: string, updates: Partial<EpisodeLocation>) => {
         try {
-            const res = await fetch(`/api/episodes/${episodeId}/locations/${id}`, {
-                method: "PATCH",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(updates),
-            });
+            const result = await apiPatch<EpisodeLocation>(`/api/episodes/${episodeId}/locations/${id}`, updates);
 
-            if (!res.ok) {
-                const data = await res.json();
-                throw new Error(data.error || "更新场景信息失败");
+            if (!result.success || !result.data) {
+                throw new Error(result.error || "更新场景信息失败");
             }
 
-            const updated = await res.json();
+            const updated = result.data;
             setLocations(prev => prev.map(loc => loc.id === id ? updated : loc));
             toastRef.current.success("场景信息已更新");
             return updated;
@@ -132,13 +125,10 @@ export function useLocations({ episodeId, initialLocations = [] }: UseLocationsO
 
     const handleDeleteLocation = useCallback(async (id: string) => {
         try {
-            const res = await fetch(`/api/episodes/${episodeId}/locations/${id}`, {
-                method: "DELETE",
-            });
+            const result = await apiDelete(`/api/episodes/${episodeId}/locations/${id}`);
 
-            if (!res.ok) {
-                const data = await res.json();
-                let errorMessage = data.error || "删除场景失败";
+            if (!result.success) {
+                let errorMessage = result.error || "删除场景失败";
 
                 // 后端返回详细的引用信息
                 if (errorMessage.includes("referenced by")) {

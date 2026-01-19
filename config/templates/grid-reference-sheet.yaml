@@ -15,6 +15,8 @@ template: |
   LAYOUT SEMANTIC:
   {layoutSemantic}
 
+  {blackFrameNote}
+
   GLOBAL VISUAL RULES:
   {style}
   {characterDescription}
@@ -43,7 +45,7 @@ template: |
   This panel must NOT be interpreted as an opening frame or visible content.
 
   PANEL CONTENT REQUIREMENTS:
-  {phaseDescriptions}
+  {blackFrameDescription}{phaseDescriptions}
 
   IMPORTANT:
   Any mentions of time, phase, or duration are conceptual only.

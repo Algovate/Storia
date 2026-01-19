@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useToast } from "@/components/ui";
 import type { PlotThread, CreateThreadData } from "@/components/series/settings/PlotThreadPanel";
+import { apiGet, apiPost, apiPatch, apiDelete } from "@/lib/utils/apiClient";
 
 interface UseSeriesPlotThreadsOptions {
     seriesId: string;
@@ -24,10 +25,11 @@ export function useSeriesPlotThreads({ seriesId }: UseSeriesPlotThreadsOptions) 
 
     const fetchPlotThreads = useCallback(async () => {
         try {
-            const res = await fetch(`/api/series/${seriesId}/plot-threads`);
-            if (res.ok) {
-                const data = await res.json();
-                setPlotThreads(data);
+            const result = await apiGet<PlotThread[]>(`/api/series/${seriesId}/plot-threads`);
+            if (result.success && result.data) {
+                setPlotThreads(result.data);
+            } else {
+                throw new Error(result.error || "Failed to fetch plot threads");
             }
         } catch (error) {
             console.error("Failed to fetch plot threads:", error);
@@ -44,14 +46,16 @@ export function useSeriesPlotThreads({ seriesId }: UseSeriesPlotThreadsOptions) 
     const createThread = useCallback(async (data: CreateThreadData): Promise<boolean> => {
         setIsCreating(true);
         try {
-            const res = await fetch(`/api/series/${seriesId}/plot-threads`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(data),
-            });
+            const result = await apiPost<PlotThread>(
+                `/api/series/${seriesId}/plot-threads`,
+                data
+            );
 
-            if (!res.ok) throw new Error("Failed to create plot thread");
-            const newThread = await res.json();
+            if (!result.success || !result.data) {
+                throw new Error(result.error || "Failed to create plot thread");
+            }
+
+            const newThread = result.data;
             setPlotThreads(prev => [newThread, ...prev]);
             toastRef.current.success(`剧情线 "${data.name}" 已创建`);
             return true;
@@ -69,14 +73,16 @@ export function useSeriesPlotThreads({ seriesId }: UseSeriesPlotThreadsOptions) 
     ): Promise<boolean> => {
         setIsUpdatingId(threadId);
         try {
-            const res = await fetch(`/api/series/${seriesId}/plot-threads/${threadId}`, {
-                method: "PATCH",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(data),
-            });
+            const result = await apiPatch<PlotThread>(
+                `/api/series/${seriesId}/plot-threads/${threadId}`,
+                data
+            );
 
-            if (!res.ok) throw new Error("Failed to update plot thread");
-            const updated = await res.json();
+            if (!result.success || !result.data) {
+                throw new Error(result.error || "Failed to update plot thread");
+            }
+
+            const updated = result.data;
             setPlotThreads(prev => prev.map(t => t.id === threadId ? updated : t));
             toastRef.current.success("剧情线已更新");
             return true;
@@ -91,11 +97,12 @@ export function useSeriesPlotThreads({ seriesId }: UseSeriesPlotThreadsOptions) 
     const deleteThread = useCallback(async (threadId: string): Promise<boolean> => {
         setIsDeletingId(threadId);
         try {
-            const res = await fetch(`/api/series/${seriesId}/plot-threads/${threadId}`, {
-                method: "DELETE",
-            });
+            const result = await apiDelete(`/api/series/${seriesId}/plot-threads/${threadId}`);
 
-            if (!res.ok) throw new Error("Failed to delete plot thread");
+            if (!result.success) {
+                throw new Error(result.error || "Failed to delete plot thread");
+            }
+
             setPlotThreads(prev => prev.filter(t => t.id !== threadId));
             toastRef.current.success("剧情线已删除");
             return true;

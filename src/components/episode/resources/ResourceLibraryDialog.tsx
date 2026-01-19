@@ -31,9 +31,9 @@ interface ResourceLibraryDialogProps {
     characters: ReturnType<typeof useCharacters>;
     items: EpisodeItem[];
     locations: EpisodeLocation[];
-    onAddLocation: (name: string, description: string, imageUrl?: string, seriesLocationId?: string) => Promise<void>;
+    onAddLocation: (name: string, description: string, imageUrl?: string, seriesLocationId?: string, imageFile?: File) => Promise<EpisodeLocation>;
     onAddItem: (name: string, description?: string, category?: string, imageUrl?: string, seriesItemId?: string, imageFile?: File) => Promise<EpisodeItem | void>;
-    onUpdateLocation: (id: string, updates: Partial<EpisodeLocation>) => Promise<void>;
+    onUpdateLocation: (id: string, updates: Partial<EpisodeLocation>) => Promise<EpisodeLocation>;
     onUpdateItem: (id: string, updates: Partial<EpisodeItem>) => Promise<EpisodeItem | void>;
     onRefreshLocations?: () => void;
     onRefreshItems?: () => void;

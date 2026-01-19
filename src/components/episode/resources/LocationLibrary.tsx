@@ -22,8 +22,8 @@ import { useAsyncTaskWaiter } from "@/hooks/useAsyncTaskWaiter";
 
 interface LocationLibraryProps {
     locations: EpisodeLocation[];
-    onAddLocation: (name: string, description: string, imageUrl?: string, seriesLocationId?: string, imageFile?: File) => Promise<void>;
-    onUpdateLocation: (id: string, updates: Partial<EpisodeLocation>) => Promise<void>;
+    onAddLocation: (name: string, description: string, imageUrl?: string, seriesLocationId?: string, imageFile?: File) => Promise<EpisodeLocation>;
+    onUpdateLocation: (id: string, updates: Partial<EpisodeLocation>) => Promise<EpisodeLocation>;
     onRefresh?: () => void | Promise<void>;
     isLoading?: boolean;
     onSelect?: (location: EpisodeLocation) => void;

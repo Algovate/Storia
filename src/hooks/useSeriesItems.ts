@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
-import { useToast } from "@/components/ui";
 import type { SeriesItem } from "@prisma/client";
+import { apiGet } from "@/lib/utils/apiClient";
 
 interface UseSeriesItemsOptions {
     seriesId: string | null;
@@ -15,10 +15,10 @@ export function useSeriesItems({ seriesId }: UseSeriesItemsOptions) {
 
         setIsLoading(true);
         try {
-            const res = await fetch(`/api/series/${seriesId}/items`);
-            if (!res.ok) throw new Error("Failed to fetch series items");
-            const data = await res.json();
-            setSeriesItems(data);
+            const result = await apiGet<SeriesItem[]>(`/api/series/${seriesId}/items`);
+            if (result.success && result.data) {
+                setSeriesItems(result.data);
+            }
         } catch (error) {
             console.error(error);
             // Don't toast on initial load error to avoid spam if just not set up

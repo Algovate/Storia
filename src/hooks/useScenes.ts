@@ -2,6 +2,7 @@ import { useState, useCallback } from "react";
 import { useToast } from "@/components/ui";
 import { useAsyncTaskWaiter } from "@/hooks/useAsyncTaskWaiter";
 import type { Scene } from "@/types/episode";
+import { apiPatch, apiPost } from "@/lib/utils/apiClient";
 
 interface UseScenesOptions {
     episodeId: string;
@@ -52,10 +53,9 @@ export function useScenes({ episodeId, initialScenes = [], onUpdate, setTaskLast
 
         setSavingScene(sceneId);
         try {
-            const res = await fetch(`/api/episodes/${episodeId}/scenes/${sceneId}`, {
-                method: "PATCH",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
+            const result = await apiPatch<Scene>(
+                `/api/episodes/${episodeId}/scenes/${sceneId}`,
+                {
                     description: scene.description,
                     mood: scene.mood,
                     setting: scene.setting,
@@ -63,11 +63,11 @@ export function useScenes({ episodeId, initialScenes = [], onUpdate, setTaskLast
                     evidenceNote: scene.evidenceNote ?? null,
                     sceneReason: scene.sceneReason ?? null,
                     episodeLocationId: scene.episodeLocationId ?? null,
-                }),
-            });
+                }
+            );
 
-            if (!res.ok) {
-                throw new Error("保存失败");
+            if (!result.success || !result.data) {
+                throw new Error(result.error || "保存失败");
             }
 
             setOriginalScenes((prev) => prev.map((s) => (s.id === sceneId ? { ...scene } : s)));
@@ -98,17 +98,16 @@ export function useScenes({ episodeId, initialScenes = [], onUpdate, setTaskLast
     const handleGenerateSceneRef = useCallback(async (sceneId: string) => {
         setGeneratingSceneRef(sceneId);
         try {
-            const res = await fetch(`/api/episodes/${episodeId}/scenes/${sceneId}/reference`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-            });
+            const result = await apiPost<{ taskId?: string }>(
+                `/api/episodes/${episodeId}/scenes/${sceneId}/reference`,
+                {}
+            );
 
-            if (!res.ok) {
-                const data = await res.json();
-                throw new Error(data.error || "生成失败");
+            if (!result.success) {
+                throw new Error(result.error || "生成失败");
             }
 
-            const data = await res.json();
+            const data = result.data || {};
 
             // If we got a task ID (202 Accepted), wait via WebSocket
             if (data.taskId) {
@@ -125,7 +124,7 @@ export function useScenes({ episodeId, initialScenes = [], onUpdate, setTaskLast
 
         } catch (err) {
             let message = err instanceof Error ? err.message : "生成场景母图失败";
-            if (message.includes("Failed to fetch")) {
+            if (message.includes("Failed to fetch") || message.includes("Request cancelled")) {
                 message = "请求超时，请稍后重试";
             }
             toast.error(message);
@@ -136,14 +135,13 @@ export function useScenes({ episodeId, initialScenes = [], onUpdate, setTaskLast
 
     const handleConfirmSceneRef = useCallback(async (sceneId: string) => {
         try {
-            const res = await fetch(`/api/episodes/${episodeId}/scenes/${sceneId}/reference`, {
-                method: "PATCH",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ isConfirmed: true }),
-            });
+            const result = await apiPatch(
+                `/api/episodes/${episodeId}/scenes/${sceneId}/reference`,
+                { isConfirmed: true }
+            );
 
-            if (!res.ok) {
-                throw new Error("确认失败");
+            if (!result.success) {
+                throw new Error(result.error || "确认失败");
             }
 
             setScenes((prev) =>
@@ -172,19 +170,16 @@ export function useScenes({ episodeId, initialScenes = [], onUpdate, setTaskLast
         for (const scene of scenesToGenerate) {
             try {
                 setGeneratingSceneRef(scene.id);
-                const res = await fetch(`/api/episodes/${episodeId}/scenes/${scene.id}/reference`, {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                });
+                const result = await apiPost<{ taskId?: string }>(
+                    `/api/episodes/${episodeId}/scenes/${scene.id}/reference`,
+                    {}
+                );
 
-                if (res.ok || res.status === 202) {
-                    const data = await res.json();
-                    if (data.taskId) {
-                        taskPromises.push(
-                            waitForTask(data.taskId)
-                                .catch(() => { /* Continue */ })
-                        );
-                    }
+                if (result.success && result.data?.taskId) {
+                    taskPromises.push(
+                        waitForTask(result.data.taskId)
+                            .catch(() => { /* Continue */ })
+                    );
                 }
             } catch (e) {
                 console.error(`Failed to generate scene ref for ${scene.id}:`, e);
@@ -214,13 +209,12 @@ export function useScenes({ episodeId, initialScenes = [], onUpdate, setTaskLast
         let successCount = 0;
         for (const scene of scenesToConfirm) {
             try {
-                const res = await fetch(`/api/episodes/${episodeId}/scenes/${scene.id}/reference`, {
-                    method: "PATCH",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ isConfirmed: true }),
-                });
+                const result = await apiPatch(
+                    `/api/episodes/${episodeId}/scenes/${scene.id}/reference`,
+                    { isConfirmed: true }
+                );
 
-                if (res.ok) {
+                if (result.success) {
                     successCount++;
                 }
             } catch (e) {

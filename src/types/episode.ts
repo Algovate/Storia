@@ -124,6 +124,7 @@ export interface Series {
     videoResolution?: string | null; // Default video resolution (e.g., "1280x720")
     representationType?: RepresentationType | null;
     sandiaoMode?: boolean | null;
+    productionStrategy?: string | null; // Production strategy (e.g., "cost-saving")
     sanitizationConfig?: SeriesSanitizationConfig | null; // Series-level sanitization settings
     styleReferenceImages?: Array<{ imageUrl: string; thumbnailUrl?: string | null }> | null; // Series-level style reference images
     characters?: SeriesCharacter[];

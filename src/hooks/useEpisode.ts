@@ -1,6 +1,8 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useToast } from "@/components/ui";
 import type { Episode } from "@/types/episode";
+import { apiGet } from "@/lib/utils/apiClient";
+import { getUserFriendlyErrorMessage } from "@/lib/utils/errorMessages";
 
 interface UseEpisodeOptions {
     episodeId: string;
@@ -26,15 +28,17 @@ export function useEpisode({ episodeId, onDataLoaded }: UseEpisodeOptions) {
 
     const refreshEpisode = useCallback(async (): Promise<Episode | null> => {
         try {
-            const res = await fetch(`/api/episodes/${episodeId}`);
-            if (!res.ok) throw new Error("Failed to fetch episode");
-            const data = await res.json();
+            const result = await apiGet<Episode>(`/api/episodes/${episodeId}`);
+            if (!result.success || !result.data) {
+                throw new Error(result.error || "Failed to fetch episode");
+            }
+            const data = result.data;
             setEpisode(data);
             setError(null);
             onDataLoadedRef.current?.(data);
             return data;
         } catch (err) {
-            const errorMessage = err instanceof Error ? err.message : "加载剧集失败";
+            const errorMessage = getUserFriendlyErrorMessage(err, "加载剧集失败");
             setError(errorMessage);
             toastRef.current.error(errorMessage);
             return null;
@@ -49,9 +53,11 @@ export function useEpisode({ episodeId, onDataLoaded }: UseEpisodeOptions) {
         async function fetchEpisode() {
             setIsLoading(true);
             try {
-                const res = await fetch(`/api/episodes/${episodeId}`);
-                if (!res.ok) throw new Error("Failed to fetch episode");
-                const data = await res.json();
+                const result = await apiGet<Episode>(`/api/episodes/${episodeId}`);
+                if (!result.success || !result.data) {
+                    throw new Error(result.error || "Failed to fetch episode");
+                }
+                const data = result.data;
                 if (!cancelled) {
                     setEpisode(data);
                     setError(null);
@@ -60,7 +66,7 @@ export function useEpisode({ episodeId, onDataLoaded }: UseEpisodeOptions) {
                 }
             } catch (err) {
                 if (!cancelled) {
-                    const errorMessage = err instanceof Error ? err.message : "加载剧集失败";
+                    const errorMessage = getUserFriendlyErrorMessage(err, "加载剧集失败");
                     setError(errorMessage);
                     setIsLoading(false);
                     toastRef.current.error(errorMessage);

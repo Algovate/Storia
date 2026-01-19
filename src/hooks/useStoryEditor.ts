@@ -6,6 +6,8 @@ import { useAsyncTaskWaiter } from "@/hooks/useAsyncTaskWaiter";
 import type { TaskUpdatePayload } from "@/types/socket";
 import { useScriptDetailLevel } from "@/hooks/useScriptDetailLevel";
 import type { ScriptResult } from "@/types/script";
+import { getUserFriendlyErrorMessage } from "@/lib/utils/errorMessages";
+import { apiPatch, apiPost } from "@/lib/utils/apiClient";
 
 interface ParseSuccessData {
     characters?: Character[];
@@ -20,41 +22,13 @@ interface ParseSuccessData {
     script?: ScriptResult;
 }
 
+type ParseStoryResponse = ParseSuccessData & { taskId?: string };
+
 interface UseStoryEditorOptions {
     episodeId: string;
     initialText?: string;
     initialScript?: ScriptResult | null;
     onParseSuccess?: (data: ParseSuccessData) => void;
-}
-
-/**
- * Convert technical API errors to user-friendly Chinese messages
- */
-function getUserFriendlyErrorMessage(error: unknown): string {
-    const errorMessage = error instanceof Error ? error.message : String(error);
-
-    // Common API errors
-    if (errorMessage.includes("location is not supported") || errorMessage.includes("FAILED_PRECONDITION")) {
-        return "AI 服务在当前地区不可用，请检查网络代理设置";
-    }
-    if (errorMessage.includes("RESOURCE_EXHAUSTED") || errorMessage.includes("quota")) {
-        return "API 配额已用尽，请稍后重试";
-    }
-    if (errorMessage.includes("RATE_LIMIT") || errorMessage.includes("rate limit")) {
-        return "请求过于频繁，请稍后重试";
-    }
-    if (errorMessage.includes("timeout") || errorMessage.includes("DEADLINE_EXCEEDED")) {
-        return "请求超时，请稍后重试";
-    }
-    if (errorMessage.includes("Failed to fetch") || errorMessage.includes("network")) {
-        return "网络连接失败，请检查网络设置";
-    }
-    if (errorMessage.includes("UNAVAILABLE") || errorMessage.includes("503")) {
-        return "AI 服务暂时不可用，请稍后重试";
-    }
-
-    // Return cleaned message
-    return errorMessage.replace(/^Error:\s*/i, "").slice(0, 100) || "操作失败，请重试";
 }
 
 export function useStoryEditor({ episodeId, initialText = "", initialScript = null, onParseSuccess }: UseStoryEditorOptions) {
@@ -90,13 +64,10 @@ export function useStoryEditor({ episodeId, initialText = "", initialScript = nu
 
         setIsSaving(true);
         try {
-            const res = await fetch(`/api/episodes/${episodeId}/story`, {
-                method: "PATCH",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ rawText: storyText }),
-            });
-
-            if (!res.ok) throw new Error("保存失败");
+            const result = await apiPatch(`/api/episodes/${episodeId}/story`, { rawText: storyText });
+            if (!result.success) {
+                throw new Error(result.error || "保存失败");
+            }
 
             setLastSavedText(storyText);
 
@@ -154,23 +125,21 @@ export function useStoryEditor({ episodeId, initialText = "", initialScript = nu
         toast.info("开始解析故事，请稍候...");
 
         try {
-            const res = await fetch(`/api/episodes/${episodeId}/story/parse`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ rawText: storyText, detailLevel }),
-            });
+            const result = await apiPost<ParseStoryResponse>(
+                `/api/episodes/${episodeId}/story/parse`,
+                { rawText: storyText, detailLevel }
+            );
 
-            const data = await res.json();
-
-            if (!res.ok) {
-                throw new Error(data.error || "解析失败");
+            if (!result.success || !result.data) {
+                throw new Error(result.error || "解析失败");
             }
 
-            let resultData = data;
+            let resultData: ParseStoryResponse = result.data;
+            const status = result.status || 200;
 
             // Handle Async Task
-            if (res.status === 202 && data.taskId) {
-                const payload = await waitForTask(data.taskId);
+            if (status === 202 && resultData.taskId) {
+                const payload = await waitForTask(resultData.taskId);
 
                 // Check for task failure
                 if (payload.status === "FAILED") {
@@ -179,9 +148,9 @@ export function useStoryEditor({ episodeId, initialText = "", initialScript = nu
 
                 const metadata = payload.metadata as { result?: ParseSuccessData; story?: unknown };
 
-                if (metadata && metadata.result) {
+                if (metadata?.result) {
                     resultData = metadata.result;
-                } else if (metadata && metadata.story) {
+                } else if (metadata?.story) {
                     resultData = metadata as unknown as ParseSuccessData;
                 } else {
                     if (typeof payload.metadata === 'string') {
@@ -242,28 +211,27 @@ export function useStoryEditor({ episodeId, initialText = "", initialScript = nu
         toast.info(type === "create" ? "AI 正在创作故事..." : "AI 正在优化文案...");
 
         try {
-            const res = await fetch(`/api/episodes/${episodeId}/story/generate`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
+            const result = await apiPost<{ result?: string; taskId?: string }>(
+                `/api/episodes/${episodeId}/story/generate`,
+                {
                     type,
                     prompt: smartPrompt,
                     currentText: type === "improve" ? storyText : undefined,
                     genre: type === "create" ? selectedGenre : undefined,
                     length: type === "create" ? selectedLength : undefined
-                }),
-            });
+                }
+            );
 
-            const data = await res.json();
-
-            if (!res.ok) {
-                throw new Error(data.error || "生成失败");
+            if (!result.success || !result.data) {
+                throw new Error(result.error || "生成失败");
             }
 
+            const data = result.data;
             let resultText = data.result;
+            const status = result.status || 200;
 
             // Handle Async Task
-            if (res.status === 202 && data.taskId) {
+            if (status === 202 && data.taskId) {
                 const payload = await waitForTask(data.taskId);
 
                 // Check for task failure
@@ -279,7 +247,7 @@ export function useStoryEditor({ episodeId, initialText = "", initialScript = nu
 
                 interface StoryTaskMetadata { result?: string; story?: unknown; }
                 const metaResult = meta as StoryTaskMetadata;
-                if (metaResult && metaResult.result) {
+                if (metaResult?.result) {
                     resultText = metaResult.result;
                 }
             }
@@ -318,7 +286,7 @@ export function useStoryEditor({ episodeId, initialText = "", initialScript = nu
             setHasReachedRecommendedLength(true);
             toast.success(`已达到推荐字数（${recommendedMin}-${recommendedMax}字）`);
         }
-    }, [wordCount, recommendedMin, recommendedMax, hasReachedRecommendedLength, toast]);
+    }, [wordCount, hasReachedRecommendedLength, toast]);
 
     // Helper functions with feedback
     const toggleFullscreen = useCallback((value: boolean) => {

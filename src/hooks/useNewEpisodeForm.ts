@@ -1,6 +1,8 @@
 import { useState, useCallback, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import type { RepresentationType } from "@/lib/style/profiles";
+import { parseProductionLocks } from "@/lib/utils/productionLocks";
+import { apiGet, apiPost } from "@/lib/utils/apiClient";
 
 interface Series {
     id: string;
@@ -56,10 +58,9 @@ export function useNewEpisodeForm(options?: UseNewEpisodeFormOptions) {
     useEffect(() => {
         async function fetchSeries() {
             try {
-                const response = await fetch("/api/series");
-                if (response.ok) {
-                    const data = await response.json();
-                    setSeriesList(data);
+                const result = await apiGet<Series[]>("/api/series");
+                if (result.success && result.data) {
+                    setSeriesList(result.data);
                 }
             } catch (err) {
                 console.error("Failed to fetch series:", err);
@@ -121,16 +122,7 @@ export function useNewEpisodeForm(options?: UseNewEpisodeFormOptions) {
                     setTargetDuration(String(series.targetDuration));
                 }
                 // Check if target duration is locked
-                let locks: Record<string, unknown> = {};
-                if (series.productionLocks) {
-                    try {
-                        locks = typeof series.productionLocks === "string"
-                            ? JSON.parse(series.productionLocks)
-                            : series.productionLocks;
-                    } catch {
-                        // ignore parse errors
-                    }
-                }
+                const locks = parseProductionLocks(series.productionLocks);
                 setIsTargetDurationLocked(locks.targetDuration === true);
                 if (!hasCustomName) {
                     const autoName = buildAutoName(series.name, null);
@@ -164,13 +156,13 @@ export function useNewEpisodeForm(options?: UseNewEpisodeFormOptions) {
         const fetchSeriesDetail = async () => {
             setIsCheckingEpisode(true);
             try {
-                const response = await fetch(`/api/series/${seriesId}`);
-                if (!response.ok) return;
-                const data = await response.json();
+                const result = await apiGet<Series & { episodes?: Array<{ episodeNumber?: number | null }> }>(`/api/series/${seriesId}`);
+                if (!result.success || !result.data) return;
+                const data = result.data;
                 if (!isActive) return;
                 const numbers = (data.episodes || [])
                     .map((episode: { episodeNumber?: number | null }) => episode.episodeNumber)
-                    .filter((value: number | null) => typeof value === "number") as number[];
+                    .filter((value: number | null | undefined): value is number => typeof value === "number");
                 setEpisodeNumbers(numbers);
                 if (!hasCustomEpisode) {
                     const nextEpisode = buildNextEpisodeNumber(numbers);
@@ -228,31 +220,26 @@ export function useNewEpisodeForm(options?: UseNewEpisodeFormOptions) {
         setError(null);
 
         try {
-            const response = await fetch("/api/episodes", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    name,
-                    description,
-                    seriesId: seriesId || undefined,
-                    episodeNumber: seriesId ? episodeNumber : undefined,
-                    ttsModel,
-                    imageGenModel,
-                    representationType,
-                    stylePreset,
-                    styleDetail,
-                    targetDuration: parseInt(targetDuration),
-                    editingBuffer,
-                    sandiaoMode,
-                }),
+            const result = await apiPost<{ id: string }>("/api/episodes", {
+                name,
+                description,
+                seriesId: seriesId || undefined,
+                episodeNumber: seriesId ? episodeNumber : undefined,
+                ttsModel,
+                imageGenModel,
+                representationType,
+                stylePreset,
+                styleDetail,
+                targetDuration: parseInt(targetDuration),
+                editingBuffer,
+                sandiaoMode,
             });
 
-            if (!response.ok) {
-                const data = await response.json();
-                throw new Error(data.error || "创建项目失败");
+            if (!result.success || !result.data) {
+                throw new Error(result.error || "创建项目失败");
             }
 
-            const episode = await response.json();
+            const episode = result.data;
 
             // If linked to series, we use On-Demand Sync.
             // Do NOT trigger manual sync-series here.

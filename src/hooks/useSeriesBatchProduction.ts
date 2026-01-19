@@ -2,6 +2,7 @@
 
 import { useState, useCallback, useRef, useEffect } from "react";
 import { useToast } from "@/components/ui";
+import { apiGet, apiPost } from "@/lib/utils/apiClient";
 
 export type ProductionStep = "parse" | "panels" | "audio" | "video";
 
@@ -53,10 +54,27 @@ export function useSeriesBatchProduction({ seriesId, pollInterval = 3000 }: UseS
         if (!batchId) return;
 
         try {
-            const res = await fetch(`/api/series/${seriesId}/episodes/batch-generate?batchId=${batchId}`);
-            if (!res.ok) return;
+            const result = await apiGet<{
+                episodes: Array<{
+                    episodeId: string;
+                    episodeName: string;
+                    tasks: Array<{
+                        taskId: string;
+                        type: string;
+                        status: string;
+                        error?: string;
+                    }>;
+                }>;
+                summary: {
+                    pending: number;
+                    failed: number;
+                    completed: number;
+                };
+            }>(`/api/series/${seriesId}/episodes/batch-generate?batchId=${batchId}`);
 
-            const data = await res.json();
+            if (!result.success || !result.data) return;
+
+            const data = result.data;
 
             // Update episode statuses
             const newStatuses = new Map<string, EpisodeProductionStatus>();
@@ -90,7 +108,18 @@ export function useSeriesBatchProduction({ seriesId, pollInterval = 3000 }: UseS
                 });
             }
             setEpisodeStatuses(newStatuses);
-            setSummary(data.summary);
+            
+            // Compute missing fields for BatchProductionSummary
+            const total = data.summary.completed + data.summary.failed + data.summary.pending;
+            const progress = total > 0 ? Math.round((data.summary.completed / total) * 100) : 0;
+            
+            setSummary({
+                total,
+                completed: data.summary.completed,
+                failed: data.summary.failed,
+                pending: data.summary.pending,
+                progress,
+            });
 
             // Stop polling if all done
             if (data.summary.pending === 0) {
@@ -137,22 +166,35 @@ export function useSeriesBatchProduction({ seriesId, pollInterval = 3000 }: UseS
         setIsRunning(true);
 
         try {
-            const res = await fetch(`/api/series/${seriesId}/episodes/batch-generate`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
+            const result = await apiPost<{
+                batchId: string;
+                episodes: Array<{
+                    episodeId: string;
+                    episodeName: string;
+                    tasks: Array<{
+                        taskId: string;
+                        step: ProductionStep;
+                        status: string;
+                    }>;
+                }>;
+                summary: {
+                    episodeCount: number;
+                    totalTasks: number;
+                };
+            }>(
+                `/api/series/${seriesId}/episodes/batch-generate`,
+                {
                     episodeIds,
                     steps,
                     parallel: options?.parallel ?? true,
-                }),
-            });
+                }
+            );
 
-            if (!res.ok) {
-                const error = await res.json();
-                throw new Error(error.error || "批量生产启动失败");
+            if (!result.success || !result.data) {
+                throw new Error(result.error || "批量生产启动失败");
             }
 
-            const data = await res.json();
+            const data = result.data;
             setBatchId(data.batchId);
 
             // Initialize episode statuses

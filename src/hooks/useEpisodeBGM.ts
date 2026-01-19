@@ -1,5 +1,6 @@
 import { useState, useCallback, useEffect, useRef } from "react";
-import { EpisodeBGMConfig } from "@/types/episode";
+import type { EpisodeBGMConfig } from "@/types/episode";
+import { apiGet, apiPost, apiPut } from "@/lib/utils/apiClient";
 
 type BGMStatus = 'idle' | 'loading' | 'generating' | 'ready' | 'error';
 
@@ -41,13 +42,21 @@ export function useEpisodeBGM({
         if (!episodeId) return;
 
         try {
-            const res = await fetch(`/api/episodes/${episodeId}/bgm`);
-            if (!res.ok) throw new Error('Failed to fetch BGM status');
+            const result = await apiGet<{
+                bgmConfig?: EpisodeBGMConfig;
+                audioUrl?: string;
+                episodeStyle?: string;
+                generationStatus?: string;
+            }>(`/api/episodes/${episodeId}/bgm`);
 
-            const data = await res.json();
-            setBgmConfig(data.bgmConfig);
-            setAudioUrl(data.audioUrl);
-            setEpisodeStyle(data.episodeStyle); // Assuming backend might still send episodeStyle or changed
+            if (!result.success || !result.data) {
+                throw new Error(result.error || 'Failed to fetch BGM status');
+            }
+
+            const data = result.data;
+            setBgmConfig(data.bgmConfig || null);
+            setAudioUrl(data.audioUrl || null);
+            setEpisodeStyle(data.episodeStyle || null);
 
             // Determine status
             if (data.generationStatus === 'PENDING' || data.generationStatus === 'RUNNING') {
@@ -99,19 +108,16 @@ export function useEpisodeBGM({
         setError(null);
 
         try {
-            const res = await fetch(`/api/episodes/${episodeId}/bgm`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ mood: mood || bgmConfig?.mood }),
-            });
+            const result = await apiPost<{ bgmConfig?: EpisodeBGMConfig }>(
+                `/api/episodes/${episodeId}/bgm`,
+                { mood: mood || bgmConfig?.mood }
+            );
 
-            if (!res.ok) {
-                const data = await res.json();
-                throw new Error(data.error || 'Generation failed');
+            if (!result.success || !result.data) {
+                throw new Error(result.error || 'Generation failed');
             }
 
-            const data = await res.json();
-            setBgmConfig(data.bgmConfig);
+            setBgmConfig(result.data.bgmConfig || null);
 
             // Start polling for status
             setBgmStatus('generating');
@@ -128,16 +134,16 @@ export function useEpisodeBGM({
         if (!episodeId) return;
 
         try {
-            const res = await fetch(`/api/episodes/${episodeId}/bgm`, {
-                method: 'PUT',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(updates),
-            });
+            const result = await apiPut<{ bgmConfig?: EpisodeBGMConfig }>(
+                `/api/episodes/${episodeId}/bgm`,
+                updates
+            );
 
-            if (!res.ok) throw new Error('Failed to update config');
+            if (!result.success || !result.data) {
+                throw new Error(result.error || 'Failed to update config');
+            }
 
-            const data = await res.json();
-            setBgmConfig(data.bgmConfig);
+            setBgmConfig(result.data.bgmConfig || null);
 
         } catch (err) {
             console.error('[useEpisodeBGM] updateConfig error:', err);

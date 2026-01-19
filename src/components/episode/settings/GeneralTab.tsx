@@ -11,7 +11,7 @@ interface GeneralTabProps {
     episode: Episode | null;
     seriesList: Series[];
     updateSeriesLink: (seriesId: string | null) => Promise<void>;
-    syncSeries: () => Promise<void>;
+    syncSeries: (seriesIdOverride?: string | null) => Promise<{ taskId?: string; charactersCreated?: number; charactersLinked?: number; baselinesSynced?: unknown[]; message?: string; } | null>;
     isSyncing: boolean;
     isSaving: boolean;
     linkedSeries?: Series | null;
@@ -149,7 +149,7 @@ export function GeneralTab({
                             <Button
                                 variant="outline"
                                 size="sm"
-                                onClick={syncSeries}
+                                onClick={() => syncSeries()}
                                 disabled={isSyncing}
                                 className="h-8 gap-1.5"
                             >

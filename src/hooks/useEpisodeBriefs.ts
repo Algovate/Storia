@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useToast } from "@/components/ui";
 import type { EpisodeBrief, BatchCreateResult } from "@/types/planning";
+import { apiGet, apiPost, apiPatch, apiDelete } from "@/lib/utils/apiClient";
 
 interface UseEpisodeBriefsOptions {
     seriesId: string;
@@ -21,10 +22,11 @@ export function useEpisodeBriefs({ seriesId }: UseEpisodeBriefsOptions) {
 
     const fetchBriefs = useCallback(async () => {
         try {
-            const res = await fetch(`/api/series/${seriesId}/briefs`);
-            if (res.ok) {
-                const data = await res.json();
-                setBriefs(data);
+            const result = await apiGet<EpisodeBrief[]>(`/api/series/${seriesId}/briefs`);
+            if (result.success && result.data) {
+                setBriefs(result.data);
+            } else {
+                throw new Error(result.error || "Failed to fetch briefs");
             }
         } catch (error) {
             console.error("Failed to fetch briefs:", error);
@@ -45,34 +47,27 @@ export function useEpisodeBriefs({ seriesId }: UseEpisodeBriefsOptions) {
 
         try {
             // First, ensure outline exists
-            const outlineRes = await fetch(`/api/series/${seriesId}/outline`);
-            if (!outlineRes.ok) {
-                toastRef.current.error("获取系列大纲失败");
-                return false;
-            }
-
-            const outline = await outlineRes.json();
-            if (!outline || !outline.id) {
+            const outlineResult = await apiGet<{ id?: string }>(`/api/series/${seriesId}/outline`);
+            if (!outlineResult.success || !outlineResult.data?.id) {
                 toastRef.current.error("请先保存系列大纲");
                 return false;
             }
 
-            const res = await fetch(`/api/series/${seriesId}/briefs`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    outlineId: outline.id,
+            const result = await apiPost<EpisodeBrief>(
+                `/api/series/${seriesId}/briefs`,
+                {
+                    outlineId: outlineResult.data.id,
                     episodeNumber: nextEpisode,
                     synopsis: "新分集草稿",
-                }),
-            });
+                }
+            );
 
-            if (res.ok) {
+            if (result.success) {
                 await fetchBriefs();
                 toastRef.current.success("分集规划已创建");
                 return true;
             } else {
-                toastRef.current.error("创建分集规划失败");
+                toastRef.current.error(result.error || "创建分集规划失败");
                 return false;
             }
         } catch (error) {
@@ -87,18 +82,17 @@ export function useEpisodeBriefs({ seriesId }: UseEpisodeBriefsOptions) {
         data: Partial<Omit<EpisodeBrief, 'id' | 'seriesId' | 'outlineId'>>
     ): Promise<boolean> => {
         try {
-            const res = await fetch(`/api/series/${seriesId}/briefs/${id}`, {
-                method: "PATCH",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(data),
-            });
+            const result = await apiPatch<EpisodeBrief>(
+                `/api/series/${seriesId}/briefs/${id}`,
+                data
+            );
 
-            if (res.ok) {
+            if (result.success) {
                 await fetchBriefs();
                 toastRef.current.success("分集规划已更新");
                 return true;
             } else {
-                toastRef.current.error("更新分集规划失败");
+                toastRef.current.error(result.error || "更新分集规划失败");
                 return false;
             }
         } catch (error) {
@@ -110,16 +104,14 @@ export function useEpisodeBriefs({ seriesId }: UseEpisodeBriefsOptions) {
 
     const deleteBrief = useCallback(async (id: string): Promise<boolean> => {
         try {
-            const res = await fetch(`/api/series/${seriesId}/briefs/${id}`, {
-                method: "DELETE",
-            });
+            const result = await apiDelete(`/api/series/${seriesId}/briefs/${id}`);
 
-            if (res.ok) {
+            if (result.success) {
                 await fetchBriefs();
                 toastRef.current.success("分集规划已删除");
                 return true;
             } else {
-                toastRef.current.error("删除分集规划失败");
+                toastRef.current.error(result.error || "删除分集规划失败");
                 return false;
             }
         } catch (error) {
@@ -131,25 +123,22 @@ export function useEpisodeBriefs({ seriesId }: UseEpisodeBriefsOptions) {
 
     const batchCreateEpisodes = useCallback(async (briefIds: string[]): Promise<void> => {
         try {
-            const res = await fetch(`/api/series/${seriesId}/episodes/batch-create`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ briefIds }),
-            });
+            const result = await apiPost<BatchCreateResult>(
+                `/api/series/${seriesId}/episodes/batch-create`,
+                { briefIds }
+            );
 
-            if (res.ok) {
-                const result: BatchCreateResult = await res.json();
+            if (result.success && result.data) {
                 await fetchBriefs();
 
-                if (result.createdEpisodes.length > 0) {
-                    toastRef.current.success(`成功创建 ${result.createdEpisodes.length} 个剧集`);
+                if (result.data.createdEpisodes.length > 0) {
+                    toastRef.current.success(`成功创建 ${result.data.createdEpisodes.length} 个剧集`);
                 }
-                if (result.failed.length > 0) {
-                    toastRef.current.warning(`${result.failed.length} 个创建失败`);
+                if (result.data.failed.length > 0) {
+                    toastRef.current.warning(`${result.data.failed.length} 个创建失败`);
                 }
             } else {
-                const error = await res.json();
-                toastRef.current.error(error.error || "批量创建失败");
+                toastRef.current.error(result.error || "批量创建失败");
             }
         } catch (error) {
             console.error("Failed to batch create episodes:", error);
@@ -159,26 +148,23 @@ export function useEpisodeBriefs({ seriesId }: UseEpisodeBriefsOptions) {
 
     const createEpisodeFromBrief = useCallback(async (briefId: string): Promise<boolean> => {
         try {
-            const res = await fetch(`/api/series/${seriesId}/episodes/batch-create`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ briefIds: [briefId] }),
-            });
+            const result = await apiPost<BatchCreateResult>(
+                `/api/series/${seriesId}/episodes/batch-create`,
+                { briefIds: [briefId] }
+            );
 
-            if (res.ok) {
-                const result: BatchCreateResult = await res.json();
+            if (result.success && result.data) {
                 await fetchBriefs();
 
-                if (result.createdEpisodes.length > 0) {
+                if (result.data.createdEpisodes.length > 0) {
                     toastRef.current.success("剧集已创建");
                     return true;
-                } else if (result.failed.length > 0) {
-                    toastRef.current.error(result.failed[0].error || "创建剧集失败");
+                } else if (result.data.failed.length > 0) {
+                    toastRef.current.error(result.data.failed[0].error || "创建剧集失败");
                     return false;
                 }
             } else {
-                const error = await res.json();
-                toastRef.current.error(error.error || "创建剧集失败");
+                toastRef.current.error(result.error || "创建剧集失败");
                 return false;
             }
         } catch (error) {
@@ -195,20 +181,19 @@ export function useEpisodeBriefs({ seriesId }: UseEpisodeBriefsOptions) {
             const reorderedBriefs = briefIds.map(id => briefs.find(b => b.id === id)!).filter(Boolean);
             setBriefs(reorderedBriefs);
 
-            const res = await fetch(`/api/series/${seriesId}/briefs/reorder`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ briefIds }),
-            });
+            const result = await apiPost(
+                `/api/series/${seriesId}/briefs/reorder`,
+                { briefIds }
+            );
 
-            if (res.ok) {
+            if (result.success) {
                 // Refresh to get server state with updated episode numbers
                 await fetchBriefs();
                 return true;
             } else {
                 // Revert on error
                 await fetchBriefs();
-                toastRef.current.error("分集排序失败");
+                toastRef.current.error(result.error || "分集排序失败");
                 return false;
             }
         } catch (error) {

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useToast } from "@/components/ui/Toast";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { apiPost, apiDelete } from "@/lib/utils/apiClient";
 
 interface UseSeriesResourcesOptions {
     seriesId: string;
@@ -37,19 +38,16 @@ export function useSeriesResources({ seriesId, onRefresh }: UseSeriesResourcesOp
         if (!name.trim()) return;
         setIsAddingCharacter(true);
         try {
-            const res = await fetch(`/api/series/${seriesId}/characters`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    name: name.trim(),
-                    appearance: "待补充",
-                    clothing: "待补充",
-                    colors: "#000000",
-                }),
+            const result = await apiPost<{ id: string; name: string }>(`/api/series/${seriesId}/characters`, {
+                name: name.trim(),
+                appearance: "待补充",
+                clothing: "待补充",
+                colors: "#000000",
             });
-            if (!res.ok) throw new Error("Failed to add character");
-            const newChar = await res.json();
-
+            if (!result.success || !result.data) {
+                throw new Error(result.error || "Failed to add character");
+            }
+            const newChar = result.data;
             toast.success(`角色 "${newChar.name}" 已添加`);
             router.push(`/series/${seriesId}/characters/${newChar.id}`);
         } catch {
@@ -63,15 +61,13 @@ export function useSeriesResources({ seriesId, onRefresh }: UseSeriesResourcesOp
         if (!name.trim()) return;
         setIsAddingLocation(true);
         try {
-            const res = await fetch(`/api/series/${seriesId}/locations`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    name: name.trim(),
-                }),
+            const result = await apiPost<{ id: string }>(`/api/series/${seriesId}/locations`, {
+                name: name.trim(),
             });
-            if (!res.ok) throw new Error("Failed to add location");
-            const newLoc = await res.json();
+            if (!result.success || !result.data) {
+                throw new Error(result.error || "Failed to add location");
+            }
+            const newLoc = result.data;
             toast.success(`场景 "${name}" 已添加`);
             router.push(`/series/${seriesId}/locations/${newLoc.id}`);
         } catch {
@@ -85,15 +81,13 @@ export function useSeriesResources({ seriesId, onRefresh }: UseSeriesResourcesOp
         if (!name.trim()) return;
         setIsAddingItem(true);
         try {
-            const res = await fetch(`/api/series/${seriesId}/items`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    name: name.trim(),
-                }),
+            const result = await apiPost<{ id: string }>(`/api/series/${seriesId}/items`, {
+                name: name.trim(),
             });
-            if (!res.ok) throw new Error("Failed to add item");
-            const newItem = await res.json();
+            if (!result.success || !result.data) {
+                throw new Error(result.error || "Failed to add item");
+            }
+            const newItem = result.data;
             toast.success(`物品 "${name}" 已添加`);
             router.push(`/series/${seriesId}/items/${newItem.id}`);
         } catch {
@@ -110,12 +104,9 @@ export function useSeriesResources({ seriesId, onRefresh }: UseSeriesResourcesOp
             message: "确定要删除这个角色吗？此操作无法撤销，且可能会影响已使用该角色的剧集。",
             action: async () => {
                 try {
-                    const res = await fetch(`/api/series/${seriesId}/characters/${id}`, {
-                        method: "DELETE",
-                    });
-                    if (!res.ok) {
-                        const data = await res.json();
-                        throw new Error(data.error || "Failed to delete character");
+                    const result = await apiDelete(`/api/series/${seriesId}/characters/${id}`);
+                    if (!result.success) {
+                        throw new Error(result.error || "Failed to delete character");
                     }
                     toast.success("角色已删除");
                     await onRefresh();
@@ -133,12 +124,9 @@ export function useSeriesResources({ seriesId, onRefresh }: UseSeriesResourcesOp
             message: "确定要删除这个地点吗？此操作无法撤销。",
             action: async () => {
                 try {
-                    const res = await fetch(`/api/series/${seriesId}/locations/${id}`, {
-                        method: "DELETE",
-                    });
-                    if (!res.ok) {
-                        const data = await res.json();
-                        throw new Error(data.error || "Failed to delete location");
+                    const result = await apiDelete(`/api/series/${seriesId}/locations/${id}`);
+                    if (!result.success) {
+                        throw new Error(result.error || "Failed to delete location");
                     }
                     toast.success("地点已删除");
                     await onRefresh();
@@ -156,12 +144,9 @@ export function useSeriesResources({ seriesId, onRefresh }: UseSeriesResourcesOp
             message: "确定要删除这个物品吗？此操作无法撤销。",
             action: async () => {
                 try {
-                    const res = await fetch(`/api/series/${seriesId}/items/${id}`, {
-                        method: "DELETE",
-                    });
-                    if (!res.ok) {
-                        const data = await res.json();
-                        throw new Error(data.error || "Failed to delete item");
+                    const result = await apiDelete(`/api/series/${seriesId}/items/${id}`);
+                    if (!result.success) {
+                        throw new Error(result.error || "Failed to delete item");
                     }
                     toast.success("物品已删除");
                     await onRefresh();

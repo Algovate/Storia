@@ -93,26 +93,50 @@ export function determineGridLayout(phaseCount: number): GridLayout {
 
 /**
  * Determine grid layout from options and phase count
+ * Validates that explicit layouts have sufficient capacity when prependBlackFrame is true
  * 
  * @param layoutOption - Layout option ('auto', specific layout, or undefined)
  * @param phaseCount - Number of phases to display
  * @param prependBlackFrame - Whether a black frame slot is needed
- * @returns Determined grid layout
+ * @returns Determined grid layout (may be upgraded if explicit layout is too small)
  */
 function determineLayout(
     layoutOption: GridLayoutOption | undefined,
     phaseCount: number,
     prependBlackFrame: boolean
 ): GridLayout {
-    // Auto-determine layout if not specified or 'auto'
     // When prependBlackFrame is true, we need one extra slot for the black frame
     const totalSlotsNeeded = phaseCount + (prependBlackFrame ? 1 : 0);
     
+    // Auto-determine layout if not specified or 'auto'
     if (layoutOption === 'auto' || !layoutOption) {
         return determineGridLayout(totalSlotsNeeded);
     }
     
-    return layoutOption;
+    // Explicit layout specified - validate it has sufficient capacity
+    const explicitLayout = layoutOption;
+    const { columns, rows } = getGridDimensions(explicitLayout);
+    const gridCapacity = columns * rows;
+    const availableSlots = prependBlackFrame ? gridCapacity - 1 : gridCapacity;
+    
+    // If explicit layout doesn't have enough capacity, automatically upgrade
+    if (phaseCount > availableSlots) {
+        const upgradedLayout = determineGridLayout(totalSlotsNeeded);
+        
+        // Only warn if we had to upgrade (layout was explicitly specified)
+        if (upgradedLayout !== explicitLayout) {
+            console.warn(
+                `[generateTimelineGridDirectly] Explicit layout '${explicitLayout}' (capacity: ${availableSlots} phase slots) ` +
+                `is insufficient for ${phaseCount} phase(s)${prependBlackFrame ? ' + 1 black frame slot' : ''} ` +
+                `(requires ${totalSlotsNeeded} total slots). ` +
+                `Automatically upgrading to '${upgradedLayout}' layout to accommodate all phases.`
+            );
+        }
+        
+        return upgradedLayout;
+    }
+    
+    return explicitLayout;
 }
 
 /**

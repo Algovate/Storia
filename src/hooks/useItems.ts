@@ -1,6 +1,7 @@
 import { useState, useCallback, useEffect, useRef } from "react";
 import { useToast } from "@/components/ui";
 import type { EpisodeItem } from "@/types/episode";
+import { apiGet, apiPost, apiPatch, apiDelete } from "@/lib/utils/apiClient";
 
 interface UseItemsOptions {
     episodeId: string;
@@ -21,10 +22,12 @@ export function useItems({ episodeId, initialItems = [] }: UseItemsOptions) {
     const fetchItems = useCallback(async () => {
         setIsLoading(true);
         try {
-            const res = await fetch(`/api/episodes/${episodeId}/items`);
-            if (!res.ok) throw new Error("Failed to fetch items");
-            const data = await res.json() as EpisodeItem[];
-            setItems(data);
+            const result = await apiGet<EpisodeItem[]>(`/api/episodes/${episodeId}/items`);
+            if (result.success && result.data) {
+                setItems(result.data);
+            } else {
+                throw new Error(result.error || "Failed to fetch items");
+            }
         } catch (error) {
             console.error("Failed to fetch items:", error);
             toastRef.current.error("获取物品列表失败");
@@ -49,24 +52,19 @@ export function useItems({ episodeId, initialItems = [] }: UseItemsOptions) {
     ) => {
         try {
             // 1. Create item
-            const res = await fetch(`/api/episodes/${episodeId}/items`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    name,
-                    description: description || undefined,
-                    category: category || undefined,
-                    imageUrl: imageUrl || undefined,
-                    seriesItemId: seriesItemId || undefined,
-                }),
+            const result = await apiPost<EpisodeItem>(`/api/episodes/${episodeId}/items`, {
+                name,
+                description: description || undefined,
+                category: category || undefined,
+                imageUrl: imageUrl || undefined,
+                seriesItemId: seriesItemId || undefined,
             });
 
-            if (!res.ok) {
-                const data = await res.json();
-                throw new Error(data.error || "Failed to add item");
+            if (!result.success || !result.data) {
+                throw new Error(result.error || "Failed to add item");
             }
 
-            let newItem = await res.json() as EpisodeItem;
+            let newItem = result.data;
 
             // 2. Upload image if present
             if (imageFile) {
@@ -107,18 +105,13 @@ export function useItems({ episodeId, initialItems = [] }: UseItemsOptions) {
 
     const handleUpdateItem = useCallback(async (id: string, updates: Partial<EpisodeItem>) => {
         try {
-            const res = await fetch(`/api/episodes/${episodeId}/items/${id}`, {
-                method: "PATCH",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(updates),
-            });
+            const result = await apiPatch<EpisodeItem>(`/api/episodes/${episodeId}/items/${id}`, updates);
 
-            if (!res.ok) {
-                const data = await res.json();
-                throw new Error(data.error || "Failed to update item");
+            if (!result.success || !result.data) {
+                throw new Error(result.error || "Failed to update item");
             }
 
-            const updated = await res.json() as EpisodeItem;
+            const updated = result.data;
             setItems(prev => prev.map(item => item.id === id ? updated : item));
             return updated;
         } catch (error) {
@@ -132,13 +125,10 @@ export function useItems({ episodeId, initialItems = [] }: UseItemsOptions) {
 
     const handleDeleteItem = useCallback(async (id: string) => {
         try {
-            const res = await fetch(`/api/episodes/${episodeId}/items/${id}`, {
-                method: "DELETE",
-            });
+            const result = await apiDelete(`/api/episodes/${episodeId}/items/${id}`);
 
-            if (!res.ok) {
-                const data = await res.json();
-                let errorMessage = data.error || "Failed to delete item";
+            if (!result.success) {
+                let errorMessage = result.error || "Failed to delete item";
 
                 // 后端现在返回详细的引用信息（中文），直接显示
                 // 例如: "Item is referenced by 2 个场景 (测试场景、街道场景 等) 和 5 个分镜"

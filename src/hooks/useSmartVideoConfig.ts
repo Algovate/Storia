@@ -3,6 +3,7 @@ import type { Panel, SoundDesignSpec } from "@/types/episode";
 import type { AudioDirectorPlan, AudioDirectorSegment } from "@/types/audioDirectorPlan";
 import { getBgmMoodFromPanel } from "@/lib/audio/soundDesign";
 import { useToast } from "@/components/ui";
+import { apiPost } from "@/lib/utils/apiClient";
 
 export interface VideoDirectorConfig {
     panelId: string;
@@ -172,15 +173,15 @@ export function useSmartVideoConfig({
         if (!episodeId) return;
         setIsApplyingAudioPlan(true);
         try {
-            const res = await fetch(`/api/episodes/${episodeId}/audio-director/apply`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({}),
-            });
-            if (!res.ok) {
-                const data = await res.json().catch(() => ({}));
-                throw new Error(data.error || "应用失败");
+            const result = await apiPost(
+                `/api/episodes/${episodeId}/audio-director/apply`,
+                {}
+            );
+
+            if (!result.success) {
+                throw new Error(result.error || "应用失败");
             }
+
             toast.success("音频计划已应用");
         } catch (error) {
             const message = error instanceof Error ? error.message : "应用失败";
@@ -194,19 +195,19 @@ export function useSmartVideoConfig({
         if (!episodeId || segmentStartPanelIds.length === 0) return;
         setIsGeneratingAudioBgm(true);
         try {
-            const res = await fetch(`/api/episodes/${episodeId}/sound-design/generate`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
+            const result = await apiPost(
+                `/api/episodes/${episodeId}/sound-design/generate`,
+                {
                     panelIds: segmentStartPanelIds,
                     generateBGM: true,
                     generateSFX: false,
-                }),
-            });
-            if (!res.ok) {
-                const data = await res.json().catch(() => ({}));
-                throw new Error(data.error || "生成失败");
+                }
+            );
+
+            if (!result.success) {
+                throw new Error(result.error || "生成失败");
             }
+
             toast.success("已提交分段 BGM 生成任务");
         } catch (error) {
             const message = error instanceof Error ? error.message : "生成失败";

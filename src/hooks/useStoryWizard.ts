@@ -4,6 +4,7 @@ import { useState, useCallback, useEffect } from "react";
 import type { AnalyzedCharacter, AnalyzedScene } from "@/lib/ai/story/types";
 import type { ScriptBeat } from "@/types/script";
 import * as wizardApi from "@/lib/wizard/wizardApiClient";
+import { apiGet } from "@/lib/utils/apiClient";
 
 export type WizardStep = 1 | 2 | 3 | 4;
 
@@ -67,9 +68,14 @@ export function useStoryWizard(episodeId: string) {
     useEffect(() => {
         const fetchEpisodeData = async () => {
             try {
-                const response = await fetch(`/api/episodes/${episodeId}`);
-                if (response.ok) {
-                    const data = await response.json();
+                const result = await apiGet<{
+                    story?: { rawText?: string; scriptText?: string };
+                    title?: string;
+                    description?: string;
+                }>(`/api/episodes/${episodeId}`);
+
+                if (result.success && result.data) {
+                    const data = result.data;
                     console.log("[StoryWizard] Fetched episode data:", data);
 
                     // Try to finding story content from various sources
@@ -77,7 +83,7 @@ export function useStoryWizard(episodeId: string) {
 
                     // 1. Try Story model (raw script content) if available
                     if (data?.story?.rawText || data?.story?.scriptText) {
-                        content = data.story.rawText || data.story.scriptText;
+                        content = data.story.rawText || data.story.scriptText || "";
                     }
                     // 2. Fallback to Episode title/description
                     else if (data?.title || data?.description) {

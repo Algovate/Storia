@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import type { AsyncTask, TaskStats } from "@/types/task";
 import { useSocket } from "./useSocket";
 import type { TaskUpdatePayload } from "@/types/socket";
+import { apiGet, apiPost } from "@/lib/utils/apiClient";
 
 interface UseTaskQueueProps {
     episodeId: string;
@@ -28,15 +29,15 @@ export function useTaskQueue({ episodeId, pollInterval = 5000, onTaskComplete, l
             const controller = new AbortController();
             const timeoutId = setTimeout(() => controller.abort(), 10000); // 10s timeout
 
-            const res = await fetch(`/api/episodes/${episodeId}/tasks`, {
-                signal: controller.signal,
-                cache: 'no-store'
-            });
+            const result = await apiGet<{ tasks: AsyncTask[]; stats: TaskStats | null }>(
+                `/api/episodes/${episodeId}/tasks`,
+                { signal: controller.signal, headers: { "Cache-Control": "no-store" } }
+            );
 
             clearTimeout(timeoutId);
 
-            if (res.ok) {
-                const data = await res.json();
+            if (result.success && result.data) {
+                const data = result.data;
                 const fetchedTasks = data.tasks || [];
                 setStats(data.stats || null);
 
@@ -80,15 +81,16 @@ export function useTaskQueue({ episodeId, pollInterval = 5000, onTaskComplete, l
             const controller = new AbortController();
             const timeoutId = setTimeout(() => controller.abort(), 10000); // 10s timeout
 
-            const res = await fetch(`/api/episodes/${episodeId}/tasks`, {
-                method: "POST",
-                signal: controller.signal
-            });
+            const result = await apiPost<{ updated: number; results?: Array<{ taskId: string; status: string }> }>(
+                `/api/episodes/${episodeId}/tasks`,
+                {},
+                { signal: controller.signal }
+            );
 
             clearTimeout(timeoutId);
 
-            if (res.ok) {
-                const data = await res.json();
+            if (result.success && result.data) {
+                const data = result.data;
                 if (data.updated > 0) {
                     const freshTasks = await fetchTasks();
                     if (onTaskCompleteRef.current && data.results && freshTasks) {

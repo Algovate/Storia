@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useCallback } from "react";
+import { apiPost } from "@/lib/utils/apiClient";
 
 export interface GenerationTask {
     id: string;
@@ -36,24 +37,20 @@ async function makeGenerationRequest(
     episodeId: string,
     body: { panelId?: string; generateBGM?: boolean; generateSFX?: boolean }
 ): Promise<GenerationResult> {
-    const response = await fetch(`/api/episodes/${episodeId}/sound-design/generate`, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
+    const result = await apiPost<GenerationResult>(
+        `/api/episodes/${episodeId}/sound-design/generate`,
+        {
             generateBGM: body.generateBGM ?? true,
             generateSFX: body.generateSFX ?? true,
             ...(body.panelId && { panelId: body.panelId }),
-        }),
-    });
+        }
+    );
 
-    if (!response.ok) {
-        const errorData = await response.json().catch(() => ({ error: 'Unknown error' }));
-        throw new Error(errorData.error || `HTTP ${response.status}`);
+    if (!result.success || !result.data) {
+        throw new Error(result.error || 'Generation failed');
     }
 
-    return await response.json();
+    return result.data;
 }
 
 export function useSunoGeneration({ episodeId, onSuccess, onError }: UseSunoGenerationOptions) {

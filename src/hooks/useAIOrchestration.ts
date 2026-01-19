@@ -7,6 +7,7 @@ import {
     type OrchestrationResponse,
     type OrchestrationTrack
 } from "@/lib/audio/orchestrationUtils";
+import { apiPost } from "@/lib/utils/apiClient";
 
 export interface OrchestratePanelInput {
     panelId: string;
@@ -49,10 +50,11 @@ export function useAIOrchestration(episodeId: string) {
         // Validate panel content
         const validation = validatePanelContent(input.narration, input.dialogue);
         if (!validation.valid) {
-            errorToast(validation.error!);
+            const errorMessage = validation.error || "内容验证失败";
+            errorToast(errorMessage);
             return {
                 success: false,
-                error: validation.error
+                error: errorMessage
             };
         }
 
@@ -60,23 +62,20 @@ export function useAIOrchestration(episodeId: string) {
         info("正在分析分镜内容，AI 编排音画时间线...");
 
         try {
-            const response = await fetch(`/api/episodes/${episodeId}/audio/plan`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
+            const result = await apiPost<OrchestrationResponse>(
+                `/api/episodes/${episodeId}/audio/plan`,
+                {
                     panelId: input.panelId,
                     narration: input.narration,
                     dialogue: input.dialogue,
-                }),
-            });
+                }
+            );
 
-            if (!response.ok) {
-                const errorData = await response.json();
-                const errorMessage = errorData.error || "编排失败";
-                throw new Error(errorMessage);
+            if (!result.success || !result.data) {
+                throw new Error(result.error || "编排失败");
             }
 
-            const data: OrchestrationResponse = await response.json();
+            const data = result.data;
 
             // Show success message
             const trackCount = data.tracks?.length || 0;

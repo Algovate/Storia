@@ -6,6 +6,8 @@ import { useToast } from "@/components/ui/Toast"; // Updated import to use named
 import type { Series } from "@/types/episode";
 import type { SeriesFormState } from "@/types/series";
 import { DEFAULT_SINGLE_CLIP_MODE } from "@/lib/video/utils/videoConfigUtils";
+import { parseProductionLocks } from "@/lib/utils/productionLocks";
+import { apiGet, apiPatch, apiDelete } from "@/lib/utils/apiClient";
 
 interface UseSeriesDataOptions {
     seriesId: string;
@@ -30,8 +32,10 @@ function extractSingleClipMode(
     locks: Record<string, unknown>
 ): boolean {
     // Check if data has singleClipMode as a direct field (extracted by API)
-    if (typeof (data as { singleClipMode?: boolean }).singleClipMode === 'boolean') {
-        return (data as { singleClipMode: boolean }).singleClipMode;
+    // Use unknown cast to safely check for optional property
+    const dataWithOptionalSingleClipMode = data as unknown as { singleClipMode?: boolean };
+    if (typeof dataWithOptionalSingleClipMode.singleClipMode === 'boolean') {
+        return dataWithOptionalSingleClipMode.singleClipMode;
     }
     // Otherwise read from parsed productionLocks
     return typeof locks.singleClipMode === 'boolean' 
@@ -43,6 +47,73 @@ function extractSingleClipMode(
 function parseColorPaletteToString(colorPalette: unknown): string {
     const parsed = parseJsonField<{ hex?: string[] }>(colorPalette);
     return parsed?.hex?.join(", ") || "";
+}
+
+// Helper function to check if a lock field is enabled
+function isLockEnabled(lockValue: unknown): boolean {
+    return lockValue !== undefined;
+}
+
+// Helper function to build production locks object from form state
+function buildProductionLocks(formState: SeriesFormState): Record<string, string | boolean> {
+    const locks: Record<string, string | boolean> = {};
+    
+    // Model locks (store the actual value)
+    if (formState.lockImageGenModel) locks.imageGenModel = formState.imageGenModel;
+    if (formState.lockImageEditModel) locks.imageEditModel = formState.imageEditModel;
+    if (formState.lockVideoModel) locks.videoModel = formState.videoModel;
+    
+    // Boolean locks (store true)
+    if (formState.lockImageResolution) locks.imageResolution = true;
+    if (formState.lockHighFidelityMode) locks.highFidelityMode = true;
+    if (formState.lockTargetDuration) locks.targetDuration = true;
+    if (formState.lockAspectRatio) locks.aspectRatio = true;
+    if (formState.lockProductionStrategy) locks.productionStrategy = true;
+    
+    // Special handling for singleClipMode
+    // Store lockSingleClipMode explicitly to distinguish between default (undefined) and unlocked (false)
+    locks.lockSingleClipMode = formState.lockSingleClipMode;
+    
+    // Store singleClipMode value in productionLocks since it's not a column
+    locks.singleClipMode = formState.singleClipMode;
+    
+    return locks;
+}
+
+// Helper function to build color palette object from string
+function buildColorPalette(colorPaletteStr: string): { hex: string[] } | null {
+    if (!colorPaletteStr.trim()) return null;
+    const hexColors = colorPaletteStr.split(",").map(c => c.trim()).filter(Boolean);
+    return hexColors.length > 0 ? { hex: hexColors } : null;
+}
+
+// Helper function to build API request body from form state
+function buildSeriesUpdateBody(formState: SeriesFormState, productionLocks: Record<string, string | boolean>): Record<string, unknown> {
+    return {
+        name: formState.name,
+        description: formState.description || null,
+        representationType: formState.representationType,
+        sandiaoMode: formState.sandiaoMode,
+        stylePreset: formState.stylePreset,
+        styleDetail: formState.styleDetail || null,
+        globalNegativePrompt: formState.globalNegativePrompt || null,
+        colorPalette: buildColorPalette(formState.colorPalette),
+        lightingStyle: formState.lightingStyle || null,
+        textureStyle: formState.textureStyle || null,
+        cinematicStyle: formState.cinematicStyle || null,
+        soraGenerationStyle: formState.soraGenerationStyle || null,
+        ttsModel: formState.ttsModel,
+        toneGuideline: formState.toneGuideline || null,
+        imageGenModel: formState.imageGenModel,
+        imageEditModel: formState.imageEditModel,
+        videoModel: formState.videoModel,
+        imageResolution: formState.imageResolution,
+        highFidelityMode: formState.highFidelityMode,
+        productionLocks: Object.keys(productionLocks).length > 0 ? productionLocks : null,
+        targetDuration: formState.targetDuration,
+        aspectRatio: formState.aspectRatio,
+        productionStrategy: formState.productionStrategy,
+    };
 }
 
 const DEFAULT_FORM_STATE: SeriesFormState = {
@@ -97,21 +168,22 @@ export function useSeriesData({ seriesId }: UseSeriesDataOptions) {
 
     const fetchSeries = useCallback(async () => {
         try {
-            const res = await fetch(`/api/series/${seriesId}`);
-            if (!res.ok) throw new Error("Failed to fetch series");
-            const data = await res.json() as Series;
+            const result = await apiGet<Series>(`/api/series/${seriesId}`);
+            if (!result.success || !result.data) {
+                throw new Error(result.error || "Failed to fetch series");
+            }
+            const data = result.data;
             setSeries(data);
 
             // Parse production locks
-            // biome-ignore lint/correctness/useExhaustiveDependencies: parseJsonField is a stable utility function
-            const locks = parseJsonField<Record<string, unknown>>(data.productionLocks) ?? {};
+            const locks = parseProductionLocks(
+                data.productionLocks as string | Record<string, unknown> | null | undefined
+            );
 
             // Extract singleClipMode (configuration value, not a lock flag)
-            // biome-ignore lint/correctness/useExhaustiveDependencies: extractSingleClipMode is a stable utility function
             const singleClipModeValue = extractSingleClipMode(data, locks);
 
             // Parse color palette
-            // biome-ignore lint/correctness/useExhaustiveDependencies: parseColorPaletteToString is a stable utility function
             const colorPaletteStr = parseColorPaletteToString(data.colorPalette);
 
             // Build form state from data and locks
@@ -135,17 +207,17 @@ export function useSeriesData({ seriesId }: UseSeriesDataOptions) {
                 videoModel: data.videoModel || "seedance-1-0-pro",
                 imageResolution: data.imageResolution || "1K",
                 highFidelityMode: data.highFidelityMode || false,
-                lockImageGenModel: !!locks.imageGenModel,
-                lockImageEditModel: !!locks.imageEditModel,
-                lockVideoModel: !!locks.videoModel,
-                lockImageResolution: !!locks.imageResolution,
-                lockHighFidelityMode: locks.highFidelityMode !== undefined,
+                lockImageGenModel: isLockEnabled(locks.imageGenModel),
+                lockImageEditModel: isLockEnabled(locks.imageEditModel),
+                lockVideoModel: isLockEnabled(locks.videoModel),
+                lockImageResolution: isLockEnabled(locks.imageResolution),
+                lockHighFidelityMode: isLockEnabled(locks.highFidelityMode),
                 targetDuration: data.targetDuration ?? 90,
-                lockTargetDuration: locks.targetDuration !== undefined,
+                lockTargetDuration: isLockEnabled(locks.targetDuration),
                 aspectRatio: data.aspectRatio ?? "16:9",
-                lockAspectRatio: locks.aspectRatio !== undefined,
+                lockAspectRatio: isLockEnabled(locks.aspectRatio),
                 productionStrategy: data.productionStrategy || "cost-saving",
-                lockProductionStrategy: locks.productionStrategy ?? true,
+                lockProductionStrategy: isLockEnabled(locks.productionStrategy),
                 singleClipMode: singleClipModeValue,
                 lockSingleClipMode: typeof locks.lockSingleClipMode === 'boolean' 
                     ? locks.lockSingleClipMode 
@@ -177,60 +249,15 @@ export function useSeriesData({ seriesId }: UseSeriesDataOptions) {
 
         try {
             // Build production locks object
-            const productionLocks: Record<string, string | boolean | undefined> = {};
-            if (stateToSave.lockImageGenModel) productionLocks.imageGenModel = stateToSave.imageGenModel;
-            if (stateToSave.lockImageEditModel) productionLocks.imageEditModel = stateToSave.imageEditModel;
-            if (stateToSave.lockVideoModel) productionLocks.videoModel = stateToSave.videoModel;
-            if (stateToSave.lockImageResolution) productionLocks.imageResolution = true;
-            if (stateToSave.lockHighFidelityMode) productionLocks.highFidelityMode = true;
-            if (stateToSave.lockTargetDuration) productionLocks.targetDuration = true;
-            if (stateToSave.lockAspectRatio) productionLocks.aspectRatio = true;
-            if (stateToSave.lockProductionStrategy) productionLocks.productionStrategy = true;
+            const productionLocks = buildProductionLocks(stateToSave);
 
-            // Explicitly store lockSingleClipMode so we can distinguish between default (undefined) and unlocked (false)
-            productionLocks.lockSingleClipMode = stateToSave.lockSingleClipMode;
+            // Build API request body
+            const requestBody = buildSeriesUpdateBody(stateToSave, productionLocks);
 
-            // Store singleClipMode value in productionLocks since it's not a column
-            productionLocks.singleClipMode = stateToSave.singleClipMode;
-
-            // Build color palette object
-            let colorPalette = null;
-            if (stateToSave.colorPalette.trim()) {
-                const hexColors = stateToSave.colorPalette.split(",").map(c => c.trim()).filter(Boolean);
-                colorPalette = { hex: hexColors };
+            const result = await apiPatch(`/api/series/${seriesId}`, requestBody);
+            if (!result.success) {
+                throw new Error(result.error || "Failed to save");
             }
-
-            const res = await fetch(`/api/series/${seriesId}`, {
-                method: "PATCH",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    name: stateToSave.name,
-                    description: stateToSave.description || null,
-                    representationType: stateToSave.representationType,
-                    sandiaoMode: stateToSave.sandiaoMode,
-                    stylePreset: stateToSave.stylePreset,
-                    styleDetail: stateToSave.styleDetail || null,
-                    globalNegativePrompt: stateToSave.globalNegativePrompt || null,
-                    colorPalette,
-                    lightingStyle: stateToSave.lightingStyle || null,
-                    textureStyle: stateToSave.textureStyle || null,
-                    cinematicStyle: stateToSave.cinematicStyle || null,
-                    soraGenerationStyle: stateToSave.soraGenerationStyle || null,
-                    ttsModel: stateToSave.ttsModel,
-                    toneGuideline: stateToSave.toneGuideline || null,
-                    imageGenModel: stateToSave.imageGenModel,
-                    imageEditModel: stateToSave.imageEditModel,
-                    videoModel: stateToSave.videoModel,
-                    imageResolution: stateToSave.imageResolution,
-                    highFidelityMode: stateToSave.highFidelityMode,
-                    productionLocks: Object.keys(productionLocks).length > 0 ? productionLocks : null,
-                    targetDuration: stateToSave.targetDuration,
-                    aspectRatio: stateToSave.aspectRatio,
-                    productionStrategy: stateToSave.productionStrategy, // Added field
-                }),
-            });
-
-            if (!res.ok) throw new Error("Failed to save");
 
             if (override) {
                 setFormState(prev => ({ ...prev, ...override }));
@@ -249,14 +276,13 @@ export function useSeriesData({ seriesId }: UseSeriesDataOptions) {
     const deleteSeries = useCallback(async (force: boolean = false): Promise<{ success: boolean; status?: number; message?: string }> => {
         try {
             const url = force ? `/api/series/${seriesId}?force=true` : `/api/series/${seriesId}`;
-            const res = await fetch(url, { method: "DELETE" });
+            const result = await apiDelete(url);
 
-            if (!res.ok) {
-                const data = await res.json();
+            if (!result.success) {
                 return {
                     success: false,
-                    status: res.status,
-                    message: data.error || "Failed to delete"
+                    status: result.status,
+                    message: result.error || "Failed to delete"
                 };
             }
 
