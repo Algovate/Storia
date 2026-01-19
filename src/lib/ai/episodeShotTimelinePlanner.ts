@@ -7,6 +7,8 @@ import { getEffectiveModel } from "@/lib/config/server";
 import { unifiedAI } from "./unifiedClient";
 import { parseAIResponse } from "./aiResponseParser";
 import { getTemplate, buildPrompt } from "./story/templateUtils";
+import { formatShotTimeline } from "@/lib/video/shotTimelineFormatter";
+import { normalizePhase } from "@/lib/video/utils/phaseNormalizer";
 import type { ShotTimelinePlan, ShotTimelinePhase } from "@/types/keyframes";
 
 // =============================================================================
@@ -153,7 +155,7 @@ export async function generateEpisodeShotTimelines(
             };
 
             // Format timeline for Sora prompt
-            const formattedTimeline = formatPhasesToTimeline(normalizedPhases);
+            const formattedTimeline = formatShotTimeline(normalizedPhases);
 
             panelResults.push({
                 panelId: inputPanel.id,
@@ -277,63 +279,3 @@ ${panel.rhythmTag ? `- 节奏标签：${panel.rhythmTag}` : ''}
     return prompt;
 }
 
-// =============================================================================
-// Helper Functions
-// =============================================================================
-
-function normalizePhase(
-    phase: Partial<ShotTimelinePhase>,
-    index: number,
-    duration: number,
-    totalPhases: number
-): ShotTimelinePhase {
-    const phaseNumber = index + 1;
-    const startTime = typeof phase.startTime === "number" ? phase.startTime : (index * duration) / totalPhases;
-    const endTime = typeof phase.endTime === "number"
-        ? phase.endTime
-        : (index + 1) * duration / totalPhases;
-
-    return {
-        startTime: Number(startTime.toFixed(2)),
-        endTime: Number(endTime.toFixed(2)),
-        label: phase.label || `C${String(phaseNumber).padStart(2, '0')}`,
-        sceneDescription: phase.sceneDescription || phase.description || "",
-        action: phase.action || "",
-        dialogue: phase.dialogue || null,
-        narration: phase.narration || null,
-        description: phase.description || `${phase.sceneDescription || ""} ${phase.action || ""}`.trim(),
-        cameraInfo: phase.cameraInfo || "35mm, 固定镜头",
-        purpose: phase.purpose || getDefaultPurpose(index, totalPhases),
-    };
-}
-
-function getDefaultPurpose(index: number, total: number): string {
-    if (index === 0) return "确立场景和基调";
-    if (index === total - 1) return "完成动作序列";
-    return "展示关键过渡时刻";
-}
-
-function formatPhasesToTimeline(phases: ShotTimelinePhase[]): string {
-    const lines: string[] = [];
-
-    for (const phase of phases) {
-        const timeRange = `${phase.startTime.toFixed(2)}–${phase.endTime.toFixed(2)}`;
-        const gridIndex = phases.indexOf(phase) + 1;
-        const gridRef = `[C${String(gridIndex).padStart(2, '0')}]`;
-        const cameraInfo = phase.cameraInfo || "35mm, static";
-
-        lines.push(`${timeRange} — "${gridRef}" (${cameraInfo})`);
-
-        const descriptionParts: string[] = [];
-        if (phase.sceneDescription) descriptionParts.push(phase.sceneDescription);
-        if (phase.action) descriptionParts.push(phase.action);
-        if (phase.dialogue) descriptionParts.push(`Dialogue: ${phase.dialogue}`);
-        if (phase.narration) descriptionParts.push(`Narration: ${phase.narration}`);
-
-        const fullDescription = descriptionParts.join(". ");
-        if (fullDescription) lines.push(fullDescription);
-        lines.push("");
-    }
-
-    return lines.join("\n").trim();
-}

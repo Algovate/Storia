@@ -6,6 +6,7 @@
 import { getEffectiveModel } from "@/lib/config/server";
 import { unifiedAI } from "./unifiedClient";
 import { parseAIResponse } from "./aiResponseParser";
+import { normalizePhase } from "@/lib/video/utils/phaseNormalizer";
 import type { ShotTimelinePlan, ShotTimelinePhase } from "@/types/keyframes";
 
 export interface ShotTimelineInput {
@@ -50,7 +51,7 @@ export async function generateShotTimelinePlan(
                 responseMimeType: "application/json",
             },
             inputs: input,
-        } as any;
+        } as unknown as ShotTimelinePlan;
     }
 
     try {
@@ -120,6 +121,12 @@ function buildShotTimelinePrompt(input: ShotTimelineInput): string {
 
     let prompt = `你是一位专业的AI视频镜头时间轴规划专家，拥有10年的动态漫画制作经验。现在你需要为一个分镜生成Shot Timeline（镜头时间轴），总时长是${duration}秒，用于控制单个Sora视频clip内部的完整视觉演变（包括动作、镜头运动、光线、特效等）。为了获得更细致、专业的视觉叙事，请优先使用较多的 Phase，将关键动作、情绪变化和镜头运动拆分得更精细。
 
+**核心要求：每个Phase的描述必须丰富、细腻、有节奏、有变化**
+- **丰富**：包含详细的视觉细节、情绪层次、镜头语言，避免简单重复
+- **细腻**：捕捉动作的微妙变化、情绪的细微转折、光线的微妙变化
+- **有节奏**：通过描述密度、动作强度、镜头运动速度体现节奏感
+- **有变化**：每个Phase之间要有明显对比，避免单调重复，强调视觉和情绪的演变
+
 ## 分镜信息
 - 动作描述：${action}
 - 场景描述：${sceneDescription || '未指定'}
@@ -183,17 +190,24 @@ function buildShotTimelinePrompt(input: ShotTimelineInput): string {
    - 可以使用整数秒格式：\`0-7秒\`、\`7-15秒\`
    - 或精确小数格式：\`0.00–2.40\`、\`2.40–4.00\`
    - 每个Phase包含：起始时间、结束时间、景别、动作、镜头运动等信息
-5. **每个Phase需要包含**（完整视觉和叙事元素）：
+5. **每个Phase需要包含**（完整视觉和叙事元素，必须丰富、细腻、有节奏、有变化）：
    - 起始时间点和结束时间点
-   - **画面描述**（Scene Description）：该Phase的详细视觉画面描述（包含动作、角色状态、环境等）
-   - **详细动作描述**（Action）：该时间段内的具体动作和表演
+   - **画面描述**（Scene Description）：该Phase的详细视觉画面描述（包含场景、角色状态、环境等视觉元素，要具体、生动，避免泛泛而谈）
+   - **详细动作描述**（Action）：该时间段内的具体动作和表演（要描述动作的细节、节奏、强度变化，如"缓慢推门"、"快速转身"、"停顿片刻"等）
    - **对白**（Dialogue）：该时间段内的角色对白（如果有，格式：'角色名：台词'）
    - **旁白**（Narration）：该时间段内的旁白文本（如果有）
+   - **综合视觉描述**（Description）：包含动作、镜头运动、焦点、光线、氛围等的综合描述，要体现：
+     * 镜头运动的具体方式（如"缓慢推进"、"平稳摇动"、"快速拉远"）
+     * 景深和焦点变化（如"浅景深聚焦角色"、"深景深展现全景"）
+     * 光线的具体描述（如"晨光从门缝透入"、"夕阳洒在脸上"、"阴影逐渐拉长"）
+     * 氛围和情绪（如"营造期待氛围"、"紧张感逐渐增强"、"情绪从紧张转为放松"）
    - 镜头技术参数（Camera：焦距、运动方式，可从cameraMotion/cameraType推断）
-   - 光线和氛围（Lighting：时间、色调、关键光源等）
-   - 特效描述（VFX：如有需要，描述视觉特效）
    - Phase的目的说明（Purpose）
-6. **每个Phase代表一个完整的时间段**，从起始时间点到结束时间点`;
+6. **每个Phase代表一个完整的时间段**，从起始时间点到结束时间点
+7. **Phase之间的变化和对比**：
+   - 每个Phase要与前一个Phase有明显的变化（动作变化、情绪变化、镜头变化、光线变化等）
+   - 避免相邻Phase的描述过于相似或重复
+   - 强调视觉和情绪的演变过程，体现时间轴上的动态变化`;
 
     if (previousPanelContext) {
         prompt += `
@@ -214,13 +228,13 @@ function buildShotTimelinePrompt(input: ShotTimelineInput): string {
       "startTime": 绝对秒数（支持小数，如0.00）,
       "endTime": 绝对秒数（支持小数，如2.40）,
       "label": "Phase标题（必须中文，格式：C0N - 描述性名称，例如 'C01 - 角色登场'、'C02 - 推门'，N从1开始编号，保持两位数字）",
-      "sceneDescription": "该Phase的画面描述（包含场景、角色状态、环境等视觉元素，必须中文）",
-      "action": "该Phase的详细动作描述（该时间段内的具体动作和表演，必须中文）",
+      "sceneDescription": "该Phase的画面描述（包含场景、角色状态、环境等视觉元素，必须中文，要具体、生动，避免泛泛而谈，例如：'角色站在门口，手放在门把手上，准备推门。晨光从门缝中透入，在地板上投下细长的光影。'）",
+      "action": "该Phase的详细动作描述（该时间段内的具体动作和表演，必须中文，要描述动作的细节、节奏、强度变化，例如：'角色缓慢抬起手，手指轻触门把手，停顿片刻后，开始缓缓推动。'）",
       "dialogue": "该Phase的对白（如果有，格式：'角色名：台词'，如'小舞：荣荣，我们可以一起玩吗？'）",
       "narration": "该Phase的旁白（如果有，如'阳光明媚的午后，两个女孩在草地上相遇'）",
-      "description": "该Phase的综合视觉描述（包含动作、镜头运动、焦点、光线、氛围等，参考专业分镜脚本格式，可由sceneDescription和action组合生成，必须中文）",
+      "description": "该Phase的综合视觉描述（包含动作、镜头运动、焦点、光线、氛围等，参考专业分镜脚本格式，必须中文，要丰富、细腻、有节奏感，例如：'镜头缓慢推进，浅景深聚焦在角色手上。晨光从门缝透入，营造期待氛围。角色动作缓慢而坚定，情绪从犹豫转为决心。'）",
       "cameraInfo": "镜头技术参数（尽量中文描述，保留必要技术术语，如'35mm, 缓慢推镜头'或'50mm, 固定镜头'，可从cameraMotion/cameraType推断）",
-      "purpose": "该Phase的目的说明（必须中文，如'确立场景氛围'或'展示角色情绪'）"
+      "purpose": "该Phase的目的说明（必须中文，如'确立场景氛围'或'展示角色情绪变化'）"
     }
   ],
   "reasoning": "简要说明为什么这样规划timeline（1-2句话，必须中文）"
@@ -229,51 +243,13 @@ function buildShotTimelinePrompt(input: ShotTimelineInput): string {
     return prompt;
 }
 
-/**
- * Normalize a phase to ensure all required fields are present
- */
-function normalizePhase(
-    phase: Partial<ShotTimelinePhase>,
-    index: number,
-    duration: number,
-    totalPhases: number
-): ShotTimelinePhase {
-    const phaseNumber = index + 1;
-    const startTime = typeof phase.startTime === "number" ? phase.startTime : (index * duration) / totalPhases;
-    const endTime = typeof phase.endTime === "number"
-        ? phase.endTime
-        : (index + 1) * duration / totalPhases;
-
-    return {
-        startTime: Number(startTime.toFixed(2)),
-        endTime: Number(Math.min(endTime, duration).toFixed(2)),
-        label: phase.label || `C${String(phaseNumber).padStart(2, '0')}`,
-        sceneDescription: phase.sceneDescription || phase.description || "",
-        action: phase.action || "",
-        dialogue: phase.dialogue || null,
-        narration: phase.narration || null,
-        description: phase.description || `${phase.sceneDescription || ""} ${phase.action || ""}`.trim(),
-        cameraInfo: phase.cameraInfo || "35mm, 固定镜头",
-        purpose: phase.purpose || getDefaultPurpose(index, totalPhases),
-    };
-}
-
-/**
- * Get default purpose for a phase
- */
-function getDefaultPurpose(index: number, total: number): string {
-    if (index === 0) {
-        return "确立场景和基调";
-    } else if (index === total - 1) {
-        return "完成动作序列";
-    } else {
-        return "展示关键过渡时刻";
-    }
-}
 
 /**
  * Create a fallback plan when AI generation fails
+ * Reserved for future use as error recovery mechanism
+ * @internal Reserved for future error recovery
  */
+// biome-ignore lint/correctness/noUnusedVariables: Reserved for future error recovery
 function createFallbackPlan(input: ShotTimelineInput): ShotTimelinePlan {
     const duration = input.duration;
     const midPoint = duration / 2;

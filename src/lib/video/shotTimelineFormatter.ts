@@ -1,13 +1,18 @@
 /**
  * Shot Timeline Formatter
  * Convert ShotTimelinePhase list to professional Sora prompt format
+ * Enhanced with rich descriptions, rhythm, and visual variation
  */
 
 import type { ShotTimelinePhase } from "@/types/keyframes";
 
+const DEFAULT_CAMERA_INFO = "35mm, static";
+const SCENE_SIMILARITY_THRESHOLD = 0.3;
+
 /**
  * Format Shot Timeline phases to professional Sora prompt format
  * Reference: docs/sora/sora.prompt (Optimized Shot List format)
+ * Enhanced to create richer, more nuanced descriptions with rhythm and variation
  */
 export function formatShotTimeline(
     phases: ShotTimelinePhase[]
@@ -18,59 +23,19 @@ export function formatShotTimeline(
 
     const lines: string[] = [];
 
-    for (const phase of phases) {
-        // Format: "0.00–2.40 — "Arrival Drift" (32 mm, shoulder-mounted slow dolly left)"
-        // Format: "0.00–2.40 — "Arrival Drift" (32 mm, shoulder-mounted slow dolly left)"
-//FIXME
-        // const timeRange = `${phase.startTime.toFixed(2)}–${phase.endTime.toFixed(2)}`;
-        const timeRange = '';
-        // Format: "0.00–2.40 — [C01] (32 mm, shoulder-mounted slow dolly left)"
-        // User request: No label text, just the ID
+    for (let i = 0; i < phases.length; i++) {
+        const phase = phases[i];
+        const previousPhase = i > 0 ? phases[i - 1] : null;
 
-        // Add Grid Image Reference [C0N] as the primary label
-        const gridIndex = phases.indexOf(phase) + 1;
-        const gridRef = `[C${String(gridIndex).padStart(2, '0')}]`;
-
-        const cameraInfo = phase.cameraInfo || "35mm, static";
-
-        // lines.push(`${timeRange} — "${gridRef}" (${cameraInfo})`);
+        // Camera info
+        const cameraInfo = phase.cameraInfo || DEFAULT_CAMERA_INFO;
         lines.push(`(${cameraInfo})`);
 
-        // Add detailed description
-        // Combine sceneDescription, action, dialogue, narration into a comprehensive description
-        const descriptionParts: string[] = [];
-
-        if (phase.sceneDescription) {
-            descriptionParts.push(phase.sceneDescription);
+        // Build enriched description with structure and rhythm
+        const enrichedDescription = enrichPhaseDescription(phase, previousPhase);
+        if (enrichedDescription) {
+            lines.push(enrichedDescription);
         }
-
-        if (phase.action) {
-            descriptionParts.push(phase.action);
-        }
-
-        // Add camera, lighting, and visual details from description if available
-        if (phase.description && phase.description !== phase.sceneDescription && phase.description !== phase.action) {
-            descriptionParts.push(phase.description);
-        }
-
-        if (phase.dialogue) {
-            descriptionParts.push(`Dialogue: ${phase.dialogue}`);
-        }
-
-        if (phase.narration) {
-            descriptionParts.push(`Narration: ${phase.narration}`);
-        }
-
-        const fullDescription = descriptionParts.join(". ");
-
-        if (fullDescription) {
-            lines.push(fullDescription);
-        }
-
-        // User request: No purpose line
-        // if (phase.purpose) {
-        //     lines.push(`Purpose: ${phase.purpose}`);
-        // }
 
         // Add blank line between phases
         lines.push("");
@@ -78,6 +43,250 @@ export function formatShotTimeline(
 
     return lines.join("\n").trim();
 }
+
+/**
+ * Enrich phase description with structure, rhythm, and visual details
+ * Creates a layered description: scene → action → camera → lighting → emotion
+ */
+function enrichPhaseDescription(
+    phase: ShotTimelinePhase,
+    previousPhase: ShotTimelinePhase | null
+): string {
+    const parts: string[] = [];
+
+    // 1. Scene description (foundation layer)
+    if (phase.sceneDescription) {
+        parts.push(phase.sceneDescription);
+    }
+
+    // 2. Action description
+    if (phase.action) {
+        parts.push(phase.action);
+    }
+
+    // 3. Visual highlights from description (if not already covered)
+    if (phase.description) {
+        const highlights = extractVisualHighlights(phase.description);
+        parts.push(...highlights);
+    }
+
+    // 4. Phase contrast (emphasize changes from previous phase)
+    if (previousPhase) {
+        const contrast = buildPhaseContrast(phase, previousPhase);
+        if (contrast) {
+            parts.push(contrast);
+        }
+    }
+
+    // 5. Dialogue (if present)
+    if (phase.dialogue) {
+        parts.push(`对白：${phase.dialogue}`);
+    }
+
+    // 6. Narration (if present)
+    if (phase.narration) {
+        parts.push(`旁白：${phase.narration}`);
+    }
+
+    return normalizeDescription(parts.join("。"));
+}
+
+/**
+ * Normalize description by cleaning up punctuation
+ */
+function normalizeDescription(description: string): string {
+    return description.replace(/。+/g, "。").trim();
+}
+
+/**
+ * Camera movement patterns for extraction
+ */
+const CAMERA_PATTERNS = [
+    { keywords: ["推", "push", "zoom in"], label: "镜头缓慢推进" },
+    { keywords: ["拉", "pull", "zoom out"], label: "镜头缓慢拉远" },
+    { keywords: ["摇", "pan"], label: "镜头缓慢摇动" },
+    { keywords: ["移", "dolly", "truck"], label: "镜头平稳移动" },
+] as const;
+
+/**
+ * Extract visual highlights from description
+ * Focuses on camera movement, lighting, focus, and visual effects
+ */
+function extractVisualHighlights(description: string): string[] {
+    const highlights: string[] = [];
+    const desc = description.toLowerCase();
+
+    // Extract camera movement details
+    for (const pattern of CAMERA_PATTERNS) {
+        if (pattern.keywords.some(keyword => desc.includes(keyword))) {
+            highlights.push(pattern.label);
+            break; // Only match first pattern
+        }
+    }
+
+    // Extract lighting details
+    if (desc.includes("光") || desc.includes("light")) {
+        const lightMatch = description.match(/([晨午晚夜][光]?|[暖冷][色]?[调]?|[明亮暗])/);
+        if (lightMatch) {
+            highlights.push(`光线：${lightMatch[0]}`);
+        }
+    }
+
+    // Extract focus details
+    if (desc.includes("景深") || desc.includes("focus")) {
+        if (desc.includes("浅") || desc.includes("shallow")) {
+            highlights.push("浅景深聚焦");
+        } else if (desc.includes("深") || desc.includes("deep")) {
+            highlights.push("深景深展现");
+        }
+    }
+
+    // Extract atmosphere/mood
+    if (desc.includes("氛围") || desc.includes("atmosphere") || desc.includes("情绪")) {
+        const moodMatch = description.match(/([紧张轻松愉悦期待]|[anticipation|tension|calm])/);
+        if (moodMatch) {
+            highlights.push(`氛围：${moodMatch[0]}`);
+        }
+    }
+
+    return highlights;
+}
+
+/**
+ * Action transition patterns for contrast detection
+ */
+const ACTION_TRANSITION_PATTERNS = [
+    { keywords: ["开始", "start"], label: "动作开始" },
+    { keywords: ["加速", "加快"], label: "动作加速" },
+    { keywords: ["减缓", "slow"], label: "动作减缓" },
+    { keywords: ["完成"], label: "动作完成" },
+] as const;
+
+/**
+ * Build contrast description between current and previous phase
+ * Emphasizes changes in action, emotion, camera, or visual elements
+ */
+function buildPhaseContrast(
+    current: ShotTimelinePhase,
+    previous: ShotTimelinePhase
+): string | null {
+    const contrasts: string[] = [];
+
+    // Action contrast
+    if (hasActionChange(current, previous)) {
+        const actionContrast = detectActionTransition(current.action);
+        if (actionContrast) {
+            contrasts.push(actionContrast);
+        }
+    }
+
+    // Camera contrast
+    const cameraContrast = detectCameraTransition(current.cameraInfo, previous.cameraInfo);
+    if (cameraContrast) {
+        contrasts.push(cameraContrast);
+    }
+
+    // Scene description contrast (if significantly different)
+    if (hasSceneChange(current.sceneDescription, previous.sceneDescription)) {
+        contrasts.push("场景变化");
+    }
+
+    return contrasts.length > 0 ? contrasts.join("，") : null;
+}
+
+/**
+ * Check if action has changed between phases
+ */
+function hasActionChange(
+    current: ShotTimelinePhase,
+    previous: ShotTimelinePhase
+): boolean {
+    return !!(
+        current.action &&
+        previous.action &&
+        current.action !== previous.action
+    );
+}
+
+/**
+ * Detect action transition type from action description
+ */
+function detectActionTransition(action: string): string | null {
+    const actionLower = action.toLowerCase();
+    for (const pattern of ACTION_TRANSITION_PATTERNS) {
+        if (pattern.keywords.some(keyword => actionLower.includes(keyword))) {
+            return pattern.label;
+        }
+    }
+    return null;
+}
+
+/**
+ * Detect camera transition between phases
+ */
+function detectCameraTransition(
+    current: string,
+    previous: string
+): string | null {
+    if (current === previous) {
+        return null;
+    }
+
+    const currentCam = current.toLowerCase();
+    const previousCam = previous.toLowerCase();
+    const isPreviousStatic = previousCam.includes("固定");
+    const isCurrentStatic = currentCam.includes("固定");
+
+    if (isPreviousStatic && !isCurrentStatic) {
+        return "镜头开始运动";
+    }
+    if (!isPreviousStatic && isCurrentStatic) {
+        return "镜头静止";
+    }
+
+    return null;
+}
+
+/**
+ * Check if scene has significantly changed
+ */
+function hasSceneChange(
+    current: string | undefined,
+    previous: string | undefined
+): boolean {
+    if (!current || !previous || current.length === 0 || previous.length === 0) {
+        return false;
+    }
+
+    const similarity = calculateSimilarity(current, previous);
+    return similarity < SCENE_SIMILARITY_THRESHOLD;
+}
+
+/**
+ * Simple similarity calculation between two strings
+ * Returns a value between 0 and 1
+ */
+function calculateSimilarity(str1: string, str2: string): number {
+    const words1 = str1.split(/[\s，。、]+/);
+    const words2 = str2.split(/[\s，。、]+/);
+    const set1 = new Set(words1);
+    const set2 = new Set(words2);
+    
+    const intersection = new Set([...set1].filter(x => set2.has(x)));
+    const union = new Set([...set1, ...set2]);
+    
+    return union.size > 0 ? intersection.size / union.size : 0;
+}
+
+/**
+ * Camera extraction patterns from description
+ */
+const CAMERA_EXTRACTION_PATTERNS = [
+    { keyword: "zoom", result: "35mm, slow zoom" },
+    { keyword: "pan", result: "35mm, slow pan" },
+    { keyword: "dolly", result: "35mm, slow dolly" },
+    { keyword: "push", result: "35mm, slow push-in" },
+] as const;
 
 /**
  * Extract camera info from phase description or use default
@@ -89,17 +298,13 @@ export function extractCameraInfo(phase: ShotTimelinePhase): string {
 
     // Try to extract from description
     const desc = phase.description.toLowerCase();
-    if (desc.includes("zoom")) {
-        return "35mm, slow zoom";
-    } else if (desc.includes("pan")) {
-        return "35mm, slow pan";
-    } else if (desc.includes("dolly")) {
-        return "35mm, slow dolly";
-    } else if (desc.includes("push")) {
-        return "35mm, slow push-in";
+    for (const pattern of CAMERA_EXTRACTION_PATTERNS) {
+        if (desc.includes(pattern.keyword)) {
+            return pattern.result;
+        }
     }
 
-    return "35mm, static";
+    return DEFAULT_CAMERA_INFO;
 }
 
 /**
