@@ -61,6 +61,5 @@ test_*.js
 .gemini
 
 # Docker
-Dockerfile
-docker-compose.yml
+docker/
 .dockerignore

@@ -10,6 +10,13 @@
 
 set -e
 
+# 获取脚本所在目录
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# 获取项目根目录（脚本在 docker/ 目录下，所以上一级是根目录）
+PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+# Docker compose 文件路径（相对于项目根目录）
+COMPOSE_FILE="$PROJECT_ROOT/docker/docker-compose.test.yml"
+
 echo "=========================================="
 echo "  Storia 测试环境部署脚本"
 echo "=========================================="
@@ -88,15 +95,18 @@ chmod -R 755 data public logs 2>/dev/null || true
 echo -e "${GREEN}✓ 目录创建完成${NC}"
 echo ""
 
+# 切换到项目根目录
+cd "$PROJECT_ROOT"
+
 # 检查 docker-compose.test.yml 文件
-if [ ! -f docker-compose.test.yml ]; then
-    error_exit "未找到 docker-compose.test.yml 文件"
+if [ ! -f "$COMPOSE_FILE" ]; then
+    error_exit "未找到 docker/docker-compose.test.yml 文件"
 fi
 
 # 构建镜像
 echo "构建 Docker 镜像..."
 echo "这可能需要几分钟时间，请耐心等待..."
-if ! $DOCKER_COMPOSE_CMD -f docker-compose.test.yml build; then
+if ! $DOCKER_COMPOSE_CMD -f "$COMPOSE_FILE" build; then
     error_exit "Docker 镜像构建失败"
 fi
 
@@ -105,11 +115,11 @@ echo ""
 
 # 停止旧容器（如果存在）
 echo "停止旧容器（如果存在）..."
-$DOCKER_COMPOSE_CMD -f docker-compose.test.yml down 2>/dev/null || true
+$DOCKER_COMPOSE_CMD -f "$COMPOSE_FILE" down 2>/dev/null || true
 
 # 启动服务
 echo "启动服务..."
-if ! $DOCKER_COMPOSE_CMD -f docker-compose.test.yml up -d; then
+if ! $DOCKER_COMPOSE_CMD -f "$COMPOSE_FILE" up -d; then
     error_exit "服务启动失败"
 fi
 
@@ -121,18 +131,18 @@ echo "等待服务启动（10 秒）..."
 sleep 10
 
 # 检查容器状态
-if ! $DOCKER_COMPOSE_CMD -f docker-compose.test.yml ps | grep -q "Up"; then
+if ! $DOCKER_COMPOSE_CMD -f "$COMPOSE_FILE" ps | grep -q "Up"; then
     echo -e "${YELLOW}警告: 容器可能未正常启动，请检查日志${NC}"
-    echo "查看日志: $DOCKER_COMPOSE_CMD -f docker-compose.test.yml logs app"
+    echo "查看日志: $DOCKER_COMPOSE_CMD -f "$COMPOSE_FILE" logs app"
 fi
 
 # 初始化数据库
 echo "初始化数据库..."
-if $DOCKER_COMPOSE_CMD -f docker-compose.test.yml exec -T app npx prisma db push > /dev/null 2>&1; then
+if $DOCKER_COMPOSE_CMD -f "$COMPOSE_FILE" exec -T app npx prisma db push > /dev/null 2>&1; then
     echo -e "${GREEN}✓ 数据库初始化完成${NC}"
 else
     echo -e "${YELLOW}警告: 数据库初始化可能失败，请手动执行:${NC}"
-    echo "  $DOCKER_COMPOSE_CMD -f docker-compose.test.yml exec app npx prisma db push"
+    echo "  $DOCKER_COMPOSE_CMD -f "$COMPOSE_FILE" exec app npx prisma db push"
 fi
 
 echo ""
@@ -151,9 +161,9 @@ echo "  - 访问地址: http://${SERVER_IP}:3000"
 echo "  - 本地访问: http://localhost:3000"
 echo ""
 echo "常用命令:"
-echo "  查看日志:   $DOCKER_COMPOSE_CMD -f docker-compose.test.yml logs -f app"
-echo "  停止服务:   $DOCKER_COMPOSE_CMD -f docker-compose.test.yml down"
-echo "  重启服务:   $DOCKER_COMPOSE_CMD -f docker-compose.test.yml restart app"
-echo "  查看状态:   $DOCKER_COMPOSE_CMD -f docker-compose.test.yml ps"
-echo "  数据库管理: $DOCKER_COMPOSE_CMD -f docker-compose.test.yml exec app npx prisma studio"
+echo "  查看日志:   $DOCKER_COMPOSE_CMD -f "$COMPOSE_FILE" logs -f app"
+echo "  停止服务:   $DOCKER_COMPOSE_CMD -f "$COMPOSE_FILE" down"
+echo "  重启服务:   $DOCKER_COMPOSE_CMD -f "$COMPOSE_FILE" restart app"
+echo "  查看状态:   $DOCKER_COMPOSE_CMD -f "$COMPOSE_FILE" ps"
+echo "  数据库管理: $DOCKER_COMPOSE_CMD -f "$COMPOSE_FILE" exec app npx prisma studio"
 echo ""

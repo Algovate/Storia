@@ -6,7 +6,7 @@ export { Badge } from "./Badge";
 export { Skeleton } from "./Skeleton";
 export { HoverCard, HoverCardTrigger, HoverCardContent } from "./HoverCard";
 export { LoadingSpinner } from "./LoadingSpinner";
-export { ToastContainer, useToast } from "./Toast";
+export { ToastContainer, useToast, ToastProvider } from "./Toast";
 export { ConfirmDialog } from "./ConfirmDialog";
 export { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "./Dialog";
 export { Tabs, TabsContent, TabsList, TabsTrigger } from "./Tabs";

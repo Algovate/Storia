@@ -134,10 +134,10 @@ cp .env.example .env.production
 # 编辑 .env.production
 
 # 2. 启动所有服务
-docker-compose up -d --build
+docker-compose -f docker/docker-compose.yml up -d --build
 
 # 3. 初始化数据库
-docker-compose exec app npx prisma db push
+docker-compose -f docker/docker-compose.yml exec app npx prisma db push
 ```
 
 详细步骤请参考 [部署文档](./docs/deployment.md)。

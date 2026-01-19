@@ -19,17 +19,17 @@ cp .env.example .env
 
 ```bash
 # 构建并启动
-docker-compose -f docker-compose.test.yml up -d --build
+docker-compose -f docker/docker-compose.test.yml up -d --build
 
 # 查看日志
-docker-compose -f docker-compose.test.yml logs -f app
+docker-compose -f docker/docker-compose.test.yml logs -f app
 ```
 
 ### 3. 初始化数据库
 
 ```bash
 # 等待容器启动后，初始化 SQLite 数据库
-docker-compose -f docker-compose.test.yml exec app npx prisma db push
+docker-compose -f docker/docker-compose.test.yml exec app npx prisma db push
 ```
 
 ### 4. 访问应用
@@ -49,22 +49,22 @@ docker-compose -f docker-compose.test.yml exec app npx prisma db push
 
 ```bash
 # 启动
-docker-compose -f docker-compose.test.yml up -d
+docker-compose -f docker/docker-compose.test.yml up -d
 
 # 停止
-docker-compose -f docker-compose.test.yml down
+docker-compose -f docker/docker-compose.test.yml down
 
 # 查看日志
-docker-compose -f docker-compose.test.yml logs -f app
+docker-compose -f docker/docker-compose.test.yml logs -f app
 
 # 重启
-docker-compose -f docker-compose.test.yml restart app
+docker-compose -f docker/docker-compose.test.yml restart app
 
 # 进入容器
-docker-compose -f docker-compose.test.yml exec app sh
+docker-compose -f docker/docker-compose.test.yml exec app sh
 
 # 查看数据库
-docker-compose -f docker-compose.test.yml exec app npx prisma studio
+docker-compose -f docker/docker-compose.test.yml exec app npx prisma studio
 # 然后访问 http://localhost:5555
 ```
 
@@ -72,7 +72,7 @@ docker-compose -f docker-compose.test.yml exec app npx prisma studio
 
 ```bash
 # 停止并删除容器
-docker-compose -f docker-compose.test.yml down
+docker-compose -f docker/docker-compose.test.yml down
 
 # 删除数据（可选，会删除 SQLite 数据库）
 rm -rf data/
@@ -89,4 +89,4 @@ rm -rf public/images public/video public/audio
 - ✅ 不包含 Nginx（直接访问应用端口）
 - ✅ 简化配置，快速启动
 
-生产配置请使用 `docker-compose.yml`。
+生产配置请使用 `docker/docker-compose.yml`。
