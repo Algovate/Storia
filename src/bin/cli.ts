@@ -394,16 +394,158 @@ const COMMAND_HELPS: Record<string, CommandHelpConfig> = {
 			'storia models --type=image --enabled',
 		],
 	},
+	'characters generate': {
+		description: '为缺少参考图像的角色生成参考图像',
+		params: ['<episodeId>'],
+		options: [
+			'  --wait                  等待任务完成（默认：不等待）',
+			'  --timeout=<seconds>       等待超时时间（秒，默认：600）',
+			'  --auto-confirm          自动确认生成的参考图像（需要 --wait）',
+		],
+		examples: [
+			'storia characters generate ep123456',
+			'storia characters generate ep123456 --wait',
+			'storia characters generate ep123456 --wait --auto-confirm --timeout=1200',
+		],
+	},
+	'characters confirm': {
+		description: '确认角色的未确认参考图像',
+		params: ['<episodeId>'],
+		options: [],
+		examples: [
+			'storia characters confirm ep123456',
+		],
+	},
+	characters: {
+		description: '角色资源管理命令',
+		params: ['<subcommand>', '<episodeId>'],
+		options: [],
+		examples: [
+			'storia characters generate ep123456',
+			'storia characters confirm ep123456',
+		],
+	},
+	'scenes generate': {
+		description: '为缺少参考图像的场景生成参考图像',
+		params: ['<episodeId>'],
+		options: [
+			'  --wait                  等待任务完成（默认：不等待）',
+			'  --timeout=<seconds>       等待超时时间（秒，默认：600）',
+			'  --auto-confirm          自动确认生成的参考图像（需要 --wait）',
+		],
+		examples: [
+			'storia scenes generate ep123456',
+			'storia scenes generate ep123456 --wait',
+			'storia scenes generate ep123456 --wait --auto-confirm --timeout=1200',
+		],
+	},
+	'scenes confirm': {
+		description: '确认场景的未确认参考图像',
+		params: ['<episodeId>'],
+		options: [],
+		examples: [
+			'storia scenes confirm ep123456',
+		],
+	},
+	scenes: {
+		description: '场景资源管理命令',
+		params: ['<subcommand>', '<episodeId>'],
+		options: [],
+		examples: [
+			'storia scenes generate ep123456',
+			'storia scenes confirm ep123456',
+		],
+	},
+	'locations generate': {
+		description: '为缺少参考图像的位置生成参考图像',
+		params: ['<episodeId>'],
+		options: [
+			'  --wait                  等待任务完成（默认：不等待）',
+			'  --timeout=<seconds>       等待超时时间（秒，默认：600）',
+			'  --auto-confirm          自动确认生成的参考图像（需要 --wait）',
+		],
+		examples: [
+			'storia locations generate ep123456',
+			'storia locations generate ep123456 --wait',
+			'storia locations generate ep123456 --wait --auto-confirm --timeout=1200',
+		],
+	},
+	'locations confirm': {
+		description: '确认位置的未确认参考图像',
+		params: ['<episodeId>'],
+		options: [],
+		examples: [
+			'storia locations confirm ep123456',
+		],
+	},
+	locations: {
+		description: '位置资源管理命令',
+		params: ['<subcommand>', '<episodeId>'],
+		options: [],
+		examples: [
+			'storia locations generate ep123456',
+			'storia locations confirm ep123456',
+		],
+	},
+	'items generate': {
+		description: '为缺少参考图像的道具生成参考图像',
+		params: ['<episodeId>'],
+		options: [
+			'  --wait                  等待任务完成（默认：不等待）',
+			'  --timeout=<seconds>       等待超时时间（秒，默认：600）',
+			'  --auto-confirm          自动确认生成的参考图像（需要 --wait）',
+		],
+		examples: [
+			'storia items generate ep123456',
+			'storia items generate ep123456 --wait',
+			'storia items generate ep123456 --wait --auto-confirm --timeout=1200',
+		],
+	},
+	'items confirm': {
+		description: '确认道具的未确认参考图像',
+		params: ['<episodeId>'],
+		options: [],
+		examples: [
+			'storia items confirm ep123456',
+		],
+	},
+	items: {
+		description: '道具资源管理命令',
+		params: ['<subcommand>', '<episodeId>'],
+		options: [],
+		examples: [
+			'storia items generate ep123456',
+			'storia items confirm ep123456',
+		],
+	},
 };
 
-// Helper to print command-specific help
-function printCommandHelp(command: string) {
-	const config = COMMAND_HELPS[command];
+/**
+ * Helper to print command-specific help
+ * Supports both simple commands (e.g., "video") and commands with subcommands (e.g., "characters generate")
+ */
+function printCommandHelp(command: string, subcommand?: string) {
+	// Try to find help for the full command path first (e.g., "characters generate")
+	// Then fall back to the base command (e.g., "characters")
+	const commandKey = subcommand ? `${command} ${subcommand}` : command;
+	const fullCommand = subcommand ? `${command} ${subcommand}` : command;
+	
+	// Look up help configuration
+	const config = COMMAND_HELPS[commandKey] || COMMAND_HELPS[command];
+	
 	if (config) {
-		console.log(buildCommandHelp(command, config));
+		console.log(buildCommandHelp(fullCommand, config));
 	} else {
-		console.log(`No specific help available for command "${command}".`);
+		// If no specific help found, show a helpful message
+		console.log(`No specific help available for command "${commandKey}".`);
 		console.log(`Run "storia --help" for general usage information.`);
+		
+		// For commands with subcommands, list available subcommands
+		if (!subcommand && (command === 'characters' || command === 'scenes' || command === 'locations' || command === 'items')) {
+			console.log(`\nAvailable subcommands for "${command}":`);
+			console.log(`  ${command} generate <episodeId>  - Generate reference images`);
+			console.log(`  ${command} confirm <episodeId>   - Confirm reference images`);
+		}
 	}
 }
 
@@ -600,39 +742,50 @@ async function main() {
 	const rawArgs = process.argv.slice(2);
 	const { positional, options, optionValues } = parseArguments(rawArgs);
 
-	// Handle help - check for command-specific help first
-	if (hasOption(options, "help") || hasOption(options, "h")) {
-		// If there's a command before --help, show command-specific help
-		if (positional.length > 0) {
-			const command = positional[0];
-			printCommandHelp(command);
+	/**
+	 * Handle help requests
+	 * Supports multiple formats:
+	 * - storia --help
+	 * - storia help
+	 * - storia <command> --help
+	 * - storia <command> <subcommand> --help
+	 * - storia help <command>
+	 * - storia help <command> <subcommand>
+	 */
+	const isHelpRequest = hasOption(options, "help") || hasOption(options, "h");
+	const isHelpCommand = positional.length > 0 && (positional[0] === "help" || positional[0] === "-h" || positional[0] === "--help");
+	
+	if (isHelpRequest || isHelpCommand || positional.length === 0) {
+		if (isHelpCommand) {
+			// Format: storia help <command> [subcommand]
+			if (positional.length > 1) {
+				const command = positional[1];
+				const subcommand = positional.length > 2 ? positional[2] : undefined;
+				printCommandHelp(command, subcommand);
+			} else {
+				printUsage();
+			}
 			process.exit(0);
-		}
-		// Otherwise show general help
-		printUsage();
-		process.exit(0);
-	}
-
-	// Handle general help (no arguments or help as first argument)
-	if (
-		positional.length === 0 ||
-		positional[0] === "help" ||
-		positional[0] === "-h" ||
-		positional[0] === "--help"
-	) {
-		if (positional.length > 1) {
-			// storia help <command>
-			printCommandHelp(positional[1]);
+		} else if (isHelpRequest && positional.length > 0) {
+			// Format: storia <command> [subcommand] --help
+			const command = positional[0];
+			// Try to determine if there's a subcommand by checking if the combination exists in COMMAND_HELPS
+			let subcommand: string | undefined = undefined;
+			if (positional.length > 1) {
+				const possibleSubcommand = positional[1];
+				// Check if this is a known subcommand by looking up in COMMAND_HELPS
+				const fullCommandKey = `${command} ${possibleSubcommand}`;
+				if (COMMAND_HELPS[fullCommandKey]) {
+					subcommand = possibleSubcommand;
+				}
+			}
+			printCommandHelp(command, subcommand);
+			process.exit(0);
 		} else {
+			// Format: storia --help or storia (no args)
 			printUsage();
+			process.exit(positional.length === 0 ? 1 : 0);
 		}
-		process.exit(
-			positional[0] === "help" ||
-				positional[0] === "-h" ||
-				positional[0] === "--help"
-				? 0
-				: 1,
-		);
 	}
 
 	const subcommand = positional[0];
