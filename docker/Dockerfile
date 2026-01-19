@@ -47,21 +47,7 @@ RUN apt-get update && \
 WORKDIR /app
 
 # 只拷贝运行所需文件
-COPY --from=builder /app/package*.json ./
-COPY --from=builder /app/node_modules ./node_modules
-COPY --from=builder /app/.next ./.next
-COPY --from=builder /app/public ./public
-COPY --from=builder /app/prisma ./prisma
-COPY --from=builder /app/config ./config
-# Next.js custom server needs access to source files at runtime
-COPY --from=builder /app/next.config.ts ./next.config.ts
-COPY --from=builder /app/src/app ./src/app
-COPY --from=builder /app/src/middleware.ts ./src/middleware.ts
-# Copy config module needed by next.config.ts at runtime
-COPY --from=builder /app/src/lib/config ./src/lib/config
-# 方案 B：只复制编译后的服务器代码和启动脚本
-COPY --from=builder /app/dist/server ./dist/server
-COPY --from=builder /app/scripts/start-server.js ./scripts/start-server.js
+COPY --from=builder /app ./
 
 # 运行时目录（⚠️ 会被 volume 覆盖）
 RUN mkdir -p \
@@ -80,6 +66,4 @@ HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=3 \
 # 🔥 启动时自动迁移数据库（不丢数据）
 # ⚠️ 重要：使用编译后的服务器代码以启用 WebSocket 支持
 # Detect database type and use appropriate migration command
-# For PostgreSQL: use migrate deploy (production)
-# For SQLite: use db push if migrate deploy fails (for test environments)
-CMD sh -c "echo 'Running database migrations...' && (npx prisma migrate deploy || (echo 'Migration deploy failed, trying db push for SQLite...' && npx prisma db push)) && echo 'Database ready' && npm run start:ws:compiled"
+CMD sh -c "echo 'Running database migrations...' && npx prisma migrate deploy && echo 'Database ready' && npm run start:ws:compiled"

@@ -9,7 +9,7 @@
 services:
   app:
     build:
-      context: .
+      context: ..
       dockerfile: docker/Dockerfile
     container_name: storia-haoju-test
     restart: always
