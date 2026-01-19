@@ -83,9 +83,52 @@ app.prepare().then(async () => {
         });
     });
 
+    // Verify database is ready before starting task poller
+    let isDatabaseReady = false;
+    const checkDatabaseReady = async (): Promise<boolean> => {
+        try {
+            // Try a simple query to verify database and tables exist
+            await prisma.$queryRaw`SELECT 1`;
+            // Check if AsyncTask table exists by attempting a count query
+            await prisma.asyncTask.count();
+            return true;
+        } catch (error: any) {
+            // P2021 = Table does not exist (migrations not run yet)
+            if (error?.code === 'P2021') {
+                return false;
+            }
+            // Other errors might be transient, log but don't fail
+            console.warn("[TaskPoll] Database check failed, will retry:", error?.code || error?.message);
+            return false;
+        }
+    };
+
+    // Wait for database to be ready (with timeout)
+    const waitForDatabase = async (maxAttempts = 20, delayMs = 1000) => {
+        for (let i = 0; i < maxAttempts; i++) {
+            if (await checkDatabaseReady()) {
+                isDatabaseReady = true;
+                console.log("[TaskPoll] Database ready, starting task poller");
+                return;
+            }
+            if (i < maxAttempts - 1) {
+                await new Promise(resolve => setTimeout(resolve, delayMs));
+            }
+        }
+        console.warn("[TaskPoll] Database not ready after max attempts, task poller will start with error handling");
+        isDatabaseReady = false;
+    };
+
     let isTaskPollRunning = false;
     const pollTasksLoop = async () => {
         if (isTaskPollRunning) return;
+        if (!isDatabaseReady) {
+            // Try to check if database is ready now
+            isDatabaseReady = await checkDatabaseReady();
+            if (!isDatabaseReady) {
+                return; // Skip this poll cycle
+            }
+        }
         isTaskPollRunning = true;
         try {
             const episodes = await prisma.asyncTask.findMany({
@@ -97,15 +140,24 @@ app.prepare().then(async () => {
             for (const { episodeId } of episodes) {
                 await processEpisodeTasks(episodeId);
             }
-        } catch (error) {
+        } catch (error: any) {
+            // P2021 = Table does not exist - this is expected during initial setup
+            if (error?.code === 'P2021') {
+                isDatabaseReady = false;
+                // Silently skip - database migrations may still be running
+                return;
+            }
             console.error("[TaskPoll] Background poll failed:", error);
         } finally {
             isTaskPollRunning = false;
         }
     };
 
-    pollTasksLoop();
-    setInterval(pollTasksLoop, taskPollIntervalMs);
+    // Wait for database, then start polling
+    waitForDatabase().then(() => {
+        pollTasksLoop();
+        setInterval(pollTasksLoop, taskPollIntervalMs);
+    });
 
     // Start the server
     httpServer.listen(port, () => {

@@ -1,0 +1,55 @@
+# 好剧工坊 (haoju.ai) 测试环境 Docker Compose 配置
+# 只包含应用，使用 SQLite 数据库，不包含 Redis、Nginx、PostgreSQL
+#
+# 使用方式:
+#   docker-compose -f docker-compose.haoju.test.yml up -d --build
+#   或
+#   docker-compose -f docker-compose.haoju.test.yml up
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: storia-haoju-test
+    ports:
+      - "3033:3000"
+    environment:
+      - NODE_ENV=production
+      # SQLite 数据库路径（挂载到 volume）
+      - DATABASE_URL=file:/app/data/storia.db
+      - LLM_API_KEY=${LLM_API_KEY}
+      - VOLCENGINE_API_KEY=${VOLCENGINE_API_KEY:-}
+      - VOLCENGINE_ARK_API_KEY=${VOLCENGINE_ARK_API_KEY:-}
+      - VOLCENGINE_TTS_APPID=${VOLCENGINE_TTS_APPID:-}
+      - VOLCENGINE_TTS_TOKEN=${VOLCENGINE_TTS_TOKEN:-}
+      - SUNO_API_KEY=${SUNO_API_KEY:-}
+      - PUBLIC_BASE_URL=${PUBLIC_BASE_URL:-https://haoju.ai}
+      # NextAuth v5 需要 AUTH_URL 来指定应用的公网URL（用于生成回调链接）
+      # 使用 PUBLIC_BASE_URL 作为默认值
+      - AUTH_URL=${AUTH_URL:-${PUBLIC_BASE_URL:-https://haoju.ai}}
+      # NextAuth v5 需要 AUTH_SECRET 用于加密会话和令牌
+      # ⚠️ 生产环境必须使用强随机密钥（至少32字符）
+      # 生成安全密钥: openssl rand -base64 32
+      # 当前默认值仅用于测试，生产环境必须通过环境变量设置
+      - AUTH_SECRET=${AUTH_SECRET:-test-secret-key-for-development-only-change-in-production-32chars}
+      - PORT=3000
+      - HOSTNAME=0.0.0.0
+      # 任务轮询间隔（可选）
+      - TASK_POLL_INTERVAL_MS=${TASK_POLL_INTERVAL_MS:-5000}
+    volumes:
+      # 持久化 SQLite 数据库
+      - ./data:/app/data
+      # 持久化存储生成的媒体文件
+      - ./public:/app/public
+      # 持久化日志
+      - ./logs:/app/logs
+      # 挂载配置文件
+      - ./config:/app/config:ro
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://localhost:3000/api/health', (r) => {process.exit(r.statusCode === 200 ? 0 : 1)})"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s

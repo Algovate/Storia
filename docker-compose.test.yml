@@ -26,8 +26,12 @@ services:
       - SUNO_API_KEY=${SUNO_API_KEY:-}
       - PUBLIC_BASE_URL=${PUBLIC_BASE_URL:-http://localhost:3033}
       # NextAuth v5 需要 AUTH_URL 来指定应用的公网URL（用于生成回调链接）
-      # 测试环境可以使用 localhost，但建议设置为实际访问地址
-      - AUTH_URL=${AUTH_URL:-${PUBLIC_BASE_URL:-http://localhost:3033}}
+      # 使用 PUBLIC_BASE_URL 作为默认值
+      - AUTH_URL=${AUTH_URL:-${PUBLIC_BASE_URL:-https://haoju.ai}}
+      # NextAuth v5 需要 AUTH_SECRET 用于加密会话和令牌
+      # 生产环境必须使用强随机密钥（至少32字符），测试环境可以使用默认值（仅用于开发测试）
+      # 生成安全密钥: openssl rand -base64 32
+      - AUTH_SECRET=${AUTH_SECRET:-test-secret-key-for-development-only-change-in-production-32chars}
       - PORT=3000
       - HOSTNAME=0.0.0.0
       # 任务轮询间隔（可选）
