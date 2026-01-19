@@ -434,27 +434,24 @@ video_models:
     provider: "yunwu"
     model_id: "sora-2-all"
     model_family: "sora2"
-    description: "Yunwu Sora 2 OpenAI视频生成模型，提供4秒默认时长，支持4/8/12秒时长，最高1080p分辨率。"
+    description: "Yunwu Sora 2 OpenAI视频生成模型，支持10/15秒时长，默认10秒，支持1280x720和720x1280两种分辨率，默认1280x720。"
     supports_start_frame: true
     supports_end_frame: false
     supports_character_ref: false
-    min_duration: 4
-    max_duration: 12
-    default_duration: 4
+    min_duration: 10
+    max_duration: 15
+    default_duration: 10
     supported_durations:
-      - 4
-      - 8
-      - 12
+      - 10
+      - 15
     async_generation: true
     resolutions:
       - "720p"
-      - "1080p"
-    default_resolution: "1080p"
+    default_resolution: "720p"
     supports_audio: false
     supported_aspect_ratios:
       - "16:9"
       - "9:16"
-      - "1:1"
     default_aspect_ratio: "16:9"
 
   # Yunwu Sora 2 Storyboard

@@ -52,7 +52,7 @@ const MODEL_MAX_DURATIONS: Record<string, number> = {
 
     // Yunwu Sora 2
     'yunwu-sora-2': 12,
-    'yunwu-sora-2-openai': 12,
+    'yunwu-sora-2-openai': 15,
 };
 
 /**
@@ -82,7 +82,7 @@ const MODEL_DISCRETE_DURATIONS: Record<string, number[]> = {
 
     // Yunwu Sora 2
     'yunwu-sora-2': [4, 8, 12],
-    'yunwu-sora-2-openai': [4, 8, 12],
+    'yunwu-sora-2-openai': [10, 15],
 };
 
 /**

@@ -21,7 +21,9 @@ export function formatShotTimeline(
     for (const phase of phases) {
         // Format: "0.00–2.40 — "Arrival Drift" (32 mm, shoulder-mounted slow dolly left)"
         // Format: "0.00–2.40 — "Arrival Drift" (32 mm, shoulder-mounted slow dolly left)"
-        const timeRange = `${phase.startTime.toFixed(2)}–${phase.endTime.toFixed(2)}`;
+//FIXME
+        // const timeRange = `${phase.startTime.toFixed(2)}–${phase.endTime.toFixed(2)}`;
+        const timeRange = '';
         // Format: "0.00–2.40 — [C01] (32 mm, shoulder-mounted slow dolly left)"
         // User request: No label text, just the ID
 
@@ -31,7 +33,8 @@ export function formatShotTimeline(
 
         const cameraInfo = phase.cameraInfo || "35mm, static";
 
-        lines.push(`${timeRange} — "${gridRef}" (${cameraInfo})`);
+        // lines.push(`${timeRange} — "${gridRef}" (${cameraInfo})`);
+        lines.push(`(${cameraInfo})`);
 
         // Add detailed description
         // Combine sceneDescription, action, dialogue, narration into a comprehensive description

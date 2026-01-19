@@ -7,6 +7,7 @@ import type { Panel } from "@/types/episode";
 import { DurationSlider } from "./DurationSlider";
 import { getMaxDuration, getDiscreteDurations } from "@/lib/video/modelCapabilities";
 import { isSingleClipModeActive } from "@/lib/video/utils/videoConfigUtils";
+import { useActiveModels } from "@/hooks/useActiveModels";
 
 interface PanelTimelineSectionProps {
     panel: Panel;
@@ -26,11 +27,38 @@ export function PanelTimelineSection({
     onVideoConfigChange,
     singleClipMode,
 }: PanelTimelineSectionProps) {
+    // Fetch video models with capabilities from API
+    const { models: videoModels } = useActiveModels("video", { withCapabilities: true });
     
-    const modelMaxDuration = useMemo(() => {
-        const max = getMaxDuration(videoModel);
-        return max !== Infinity ? max : undefined;
-    }, [videoModel]);
+    // Get model capabilities from API, fallback to hardcoded mapping
+    const modelCapabilities = useMemo(() => {
+        if (!videoModel) return null;
+        
+        // Try to find model in API response
+        const apiModel = videoModels.find(m => m.id === videoModel);
+        if (apiModel?.detailedCapabilities) {
+            const caps = apiModel.detailedCapabilities as {
+                maxDuration?: number;
+                supportedDurations?: number[];
+                minDuration?: number;
+            };
+            return {
+                maxDuration: caps.maxDuration,
+                supportedDurations: caps.supportedDurations,
+                minDuration: caps.minDuration,
+            };
+        }
+        
+        // Fallback to hardcoded mapping
+        return {
+            maxDuration: getMaxDuration(videoModel) !== Infinity ? getMaxDuration(videoModel) : undefined,
+            supportedDurations: getDiscreteDurations(videoModel),
+            minDuration: undefined,
+        };
+    }, [videoModel, videoModels]);
+    
+    const modelMaxDuration = modelCapabilities?.maxDuration;
+    const allowedDurations = modelCapabilities?.supportedDurations ?? null;
     
     // Check if target duration exceeds model limit in single clip mode
     const targetDuration = videoConfig?.duration;
@@ -64,7 +92,7 @@ export function PanelTimelineSection({
                             onDurationChange={(value) => onVideoConfigChange?.("duration", value)}
                             onDurationLockedChange={(checked) => onVideoConfigChange?.("durationLocked", checked)}
                             singleClipMode={singleClipMode}
-                            allowedDurations={getDiscreteDurations(videoModel)}
+                            allowedDurations={allowedDurations}
                             inline
                         />
                     </div>

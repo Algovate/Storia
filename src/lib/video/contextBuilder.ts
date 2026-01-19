@@ -1,7 +1,7 @@
 
 import prisma from "@/lib/infra/db";
 import { DEFAULT_VIDEO_MODEL } from "@/lib/config/constants";
-import { getVideoModelCapabilities, snapDuration } from "@/lib/modelCapabilities";
+import { getVideoModelCapabilities, snapDuration, snapDurationUp } from "@/lib/modelCapabilities";
 import { getVideoAdapter } from "@/lib/video/adapters";
 import { resolveVideoStyleContext } from '@/lib/video/styleContext';
 import { generateShotSpecFromPanel, type PanelInput } from "@/lib/story/motionPlanner";
@@ -26,7 +26,8 @@ interface ExtendedPanel extends Panel {
 export async function prepareVideoGenerationContext(
     panelId: string,
     overrideModel?: string,
-    skipInference?: boolean
+    skipInference?: boolean,
+    overrideDuration?: number
 ) {
     const panel = await prisma.panel.findUnique({
         where: { id: panelId },
@@ -211,6 +212,9 @@ export async function prepareVideoGenerationContext(
         }
     }
 
+    // Use overrideDuration if provided, otherwise fall back to panel.targetVideoDuration
+    const baseDuration = overrideDuration !== undefined ? overrideDuration : (panel.targetVideoDuration || 5);
+    
     const panelInput: PanelInput = {
         id: panel.id,
         action: panel.action || "",
@@ -218,7 +222,7 @@ export async function prepareVideoGenerationContext(
         cameraType: panel.cameraType || null,
         cameraMotion: panel.cameraMotion || null,
         imageUrl: panel.imageUrl || null,
-        videoDuration: panel.targetVideoDuration || 5, // Use targetVideoDuration (float)
+        videoDuration: baseDuration,
         videoModel: selectedModel,
         enableModelAudio: parseSoundDesignSpec(panel.soundDesignSpec)?.enableModelAudio !== undefined
             ? parseSoundDesignSpec(panel.soundDesignSpec)!.enableModelAudio!
@@ -265,9 +269,11 @@ export async function prepareVideoGenerationContext(
 
     const targetDuration = panelInput.videoDuration || 4;
     const maxDuration = capabilities.maxDuration;
+    // Use snapDurationUp if overrideDuration was provided (CLI override), otherwise use snapDuration
+    const snapFunction = overrideDuration !== undefined ? snapDurationUp : snapDuration;
     const durationForSegments = targetDuration > maxDuration
         ? targetDuration
-        : snapDuration(selectedModel, targetDuration);
+        : snapFunction(selectedModel, targetDuration);
 
     const keyframes = parsePanelKeyframes(panel.keyframes);
     let keyframeSegments = capabilities.supportsKeyframeConstraint

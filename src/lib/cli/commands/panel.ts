@@ -70,10 +70,11 @@ export interface PanelCommandOptions {
     logApiCalls?: boolean;
     prependBlackFrame?: boolean;
     layout?: GridLayoutOption;
+    duration?: number;
 }
 
 export async function runPanelCommand(episodeId: string, options: PanelCommandOptions) {
-    const { panelIndex, steps, forceRegenerate, dryRun, models, verbose = false, logApiCalls = false, prependBlackFrame = false, layout } = options;
+    const { panelIndex, steps, forceRegenerate, dryRun, models, verbose = false, logApiCalls = false, prependBlackFrame = false, layout, duration } = options;
     const { verbose: verboseLog } = await import('@/lib/cli/utils/logger');
 
     if (verbose) {
@@ -225,7 +226,7 @@ export async function runPanelCommand(episodeId: string, options: PanelCommandOp
 
         // STEP 3: Video
         if (steps.video) {
-            output.steps.step3 = await generateVideoAction(panel, dryRun, models.video, logApiCalls);
+            output.steps.step3 = await generateVideoAction(panel, dryRun, models.video, logApiCalls, duration);
         }
 
         // Write output

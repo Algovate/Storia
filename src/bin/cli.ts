@@ -116,7 +116,7 @@ function parseArguments(args: string[]): {
 	const valueOptions = new Set([
 		'prompt', 'genre', 'length', 'representation-type', 'output',
 		'detail-level', 'timeout', 'editing-buffer',
-		'step', 'model', 'image-model', 'timeline-model', 'grid-model', 'video-model', 'layout'
+		'step', 'model', 'image-model', 'timeline-model', 'grid-model', 'video-model', 'layout', 'duration'
 	]);
 
 	for (let i = 0; i < args.length; i++) {
@@ -239,6 +239,7 @@ const COMMAND_HELPS: Record<string, CommandHelpConfig> = {
 		params: ['<episodeId>', '<index>'],
 		options: [
 			'  --video-model=<model>   指定视频生成模型',
+			'  --duration=<seconds>     指定视频生成时长（秒），如果模型支持时间段则向上对齐',
 			'COMMON:model',
 			'COMMON:force',
 			'COMMON:dryRun',
@@ -250,6 +251,8 @@ const COMMAND_HELPS: Record<string, CommandHelpConfig> = {
 			'storia video ep123456 0',
 			'storia video ep123456 0:5 --video-model=yunwu-sora-2-openai',
 			'storia video ep123456 0,2,4 --verbose',
+			'storia video ep123456 0 --duration=5 --video-model=sora-2',
+			'storia video ep123456 0 --duration=10 --video-model=sora-2',
 		],
 	},
 	grid: {
@@ -607,6 +610,7 @@ Index format (Python array syntax):
   --timeline-model=<model>         Model for timeline planning (Step 1)
   --grid-model=<model>             Model for grid generation (Step 2)
   --video-model=<model>            Model for video generation (Step 3)
+  --duration=<seconds>              Video generation duration in seconds (video command only, rounds up to model-supported values)
   --layout=<layout>                Grid layout: auto (default), 4grid, 6grid, or 9grid (grid command only)
   --prepend-black-frame            Add a black frame as the first grid cell (C00) (grid command only)
   --dry-run                        Simulate execution without calling AI or saving to DB
@@ -649,6 +653,8 @@ Examples:
   storia panel ep123456 0:5 --step=image
   storia image ep123456 :3
   storia video ep123456 0,2,4
+  storia video ep123456 0 --duration=5 --video-model=sora-2
+  storia video ep123456 0 --duration=10 --video-model=sora-2
 
   # 工具命令
   storia story ep123456 --prompt="一个关于时间旅行的科幻故事"
@@ -1395,6 +1401,19 @@ async function main() {
 			// Check for layout option (for grid command or panel command with grid step)
 			const gridLayout = (isGridCmd || (isPanelCmd && steps.grid)) ? parseLayoutOption(optionValues) : undefined;
 
+			// Parse duration option (for video command or panel command with video step)
+			const durationStr = (isVideoCmd || (isPanelCmd && steps.video)) ? getOptionValue(optionValues, "duration") : undefined;
+			let duration: number | undefined = undefined;
+			if (durationStr) {
+				const parsedDuration = parseFloat(durationStr);
+				if (Number.isNaN(parsedDuration) || parsedDuration <= 0) {
+					console.error(`ERROR: Invalid duration value: ${durationStr}`);
+					console.error("Duration must be a positive number of seconds.");
+					process.exit(1);
+				}
+				duration = parsedDuration;
+			}
+
 			for (let i = 0; i < panelIndices.length; i++) {
 				const panelIndex = panelIndices[i];
 				progressLog(i + 1, panelIndices.length, `Panel #${panelIndex}`);
@@ -1411,6 +1430,7 @@ async function main() {
 						logApiCalls,
 						prependBlackFrame,
 						layout: gridLayout,
+						duration,
 					});
 					successCount++;
 				} catch (error) {

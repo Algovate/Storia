@@ -58,7 +58,8 @@ export async function generateVideoAction(
     panel: any,
     dryRun: boolean,
     model?: string,
-    logApiCalls: boolean = false
+    logApiCalls: boolean = false,
+    duration?: number
 ): Promise<StepOutput> {
     const { section, verbose, success, error: logError, isVerbose } = await import('@/lib/cli/utils/logger');
     if (isVerbose()) {
@@ -73,7 +74,7 @@ export async function generateVideoAction(
     };
 
     try {
-        const videoContext = await prepareVideoGenerationContext(panel.id, model);
+        const videoContext = await prepareVideoGenerationContext(panel.id, model, undefined, duration);
 
         // Log reference images collected by prepareVideoGenerationContext (verbose only)
         if (isVerbose() && videoContext.referenceImages && videoContext.referenceImages.length > 0) {

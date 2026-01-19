@@ -116,3 +116,32 @@ export function snapDuration(modelName: string, requestedDuration: number): numb
 
     return Math.round(duration);
 }
+
+/**
+ * Snap duration up to the next supported discrete value (ceil behavior)
+ * For models with discrete durations like Sora 2 [4, 8, 12]:
+ * - 5s -> 8s (up)
+ * - 8s -> 8s (exact match)
+ * - 9s -> 12s (up)
+ * - 12s+ -> 12s (max)
+ * 
+ * For models with continuous durations, returns rounded value.
+ */
+export function snapDurationUp(modelName: string, requestedDuration: number): number {
+    const caps = getVideoModelCapabilities(modelName);
+    
+    // Clamp to min/max first
+    const clampedDuration = Math.max(caps.minDuration, Math.min(caps.maxDuration, requestedDuration));
+    
+    // If model has discrete supported durations, round up to the next one
+    if (caps.supportedDurations && caps.supportedDurations.length > 0) {
+        // Sort durations (should already be sorted, but ensure)
+        const sortedDurations = [...caps.supportedDurations].sort((a, b) => a - b);
+        
+        // Find first supported duration that is >= requested duration
+        // If not found (shouldn't happen after clamping), fallback to max
+        return sortedDurations.find(d => d >= clampedDuration) ?? sortedDurations[sortedDurations.length - 1];
+    }
+    
+    return Math.round(clampedDuration);
+}
