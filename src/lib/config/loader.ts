@@ -566,9 +566,11 @@ export function getSoraTemplatesConfig(): SoraTemplatesConfig {
                     const content = yaml.load(fs.readFileSync(path.join(TEMPLATES_DIR, filename), "utf-8")) as { template?: string };
                     if (content.template) {
                         templates[templateName] = content.template;
+                    } else {
+                        throw new Error(`Template file ${filename} does not contain a 'template' field`);
                     }
                 } catch (e) {
-                    console.warn(`Failed to load Sora template ${filename}:`, e);
+                    throw new Error(`Failed to load Sora template ${filename}: ${e instanceof Error ? e.message : String(e)}`);
                 }
             }
         }

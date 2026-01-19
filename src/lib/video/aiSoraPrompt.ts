@@ -89,130 +89,28 @@ export interface SoraPromptResult {
 
 /**
  * Get template function for a given style
- * Falls back to hardcoded templates if config is not available
+ * Throws error if template is not found or cannot be loaded
  */
 function getTemplateFunction(styleKey: string): (i: SoraPromptInput) => string {
-    try {
-        const config = getSoraTemplatesConfig();
-        const templateString = config.templates[styleKey];
+    const config = getSoraTemplatesConfig();
+    const templateString = config.templates[styleKey];
 
-        if (templateString) {
-            console.log(`[AISoraPrompt] Using template from config for style: ${styleKey}`);
-            return (input: SoraPromptInput) => {
-                const resolved = resolveTemplate(templateString, input);
-                const result = postProcessTemplate(resolved).trim();
-                console.log(`[AISoraPrompt] Template resolved, result length: ${result.length}`);
-                return result;
-            };
-        } else {
-            console.warn(`[AISoraPrompt] Template not found in config for style: ${styleKey}, available styles: ${Object.keys(config.templates).join(', ')}`);
-        }
-    } catch (error) {
-        console.error(`[AISoraPrompt] Failed to load template for ${styleKey}, using fallback`, error);
-        console.error(`[AISoraPrompt] Error details:`, error instanceof Error ? error.stack : String(error));
+    if (!templateString) {
+        throw new Error(
+            `Template not found in config for style: ${styleKey}. ` +
+            `Available styles: ${Object.keys(config.templates).join(', ')}. ` +
+            `Please check the template file format and ensure it contains a 'template' field.`
+        );
     }
 
-    // Fallback to hardcoded templates
-    console.log(`[AISoraPrompt] Using fallback template for style: ${styleKey}`);
+    console.log(`[AISoraPrompt] Using template from config for style: ${styleKey}`);
     return (input: SoraPromptInput) => {
-        const fallbackFn = FALLBACK_TEMPLATES[styleKey] || FALLBACK_TEMPLATES['NARRATIVE_CINEMA'];
-        const fallbackResult = fallbackFn(input);
-        // Process fallback result through template engine for consistency
-        return postProcessTemplate(fallbackResult).trim();
+        const resolved = resolveTemplate(templateString, input);
+        const result = postProcessTemplate(resolved).trim();
+        console.log(`[AISoraPrompt] Template resolved, result length: ${result.length}`);
+        return result;
     };
 }
-
-// Fallback templates (used if config file is missing or template not found)
-const FALLBACK_TEMPLATES: Record<string, (i: SoraPromptInput) => string> = {
-    'PRODUCT_MACRO': (i: SoraPromptInput) => {
-        // Use template engine for fallback templates too
-        const template = `
-STYLE: PRODUCT_MACRO
-Subject Description: ${i.action || ''}
-${i.styleConfig?.globalTone ? `Tone: ${i.styleConfig.globalTone}` : ''}
-Visuals & Camera: Macro/Close-up, ${i.focalLength || '100mm macro lens'}, ${i.depthOfField || 'shallow depth of field'}, ${i.cameraMotion || 'slow parallax movement'}
-${i.styleConfig?.cameraContext ? `Camera Language: ${i.styleConfig.cameraContext}` : ''}
-Lighting: ${i.styleConfig?.lightingContext || 'Studio lighting, softbox, rim light'}
-Color Grade: ${i.styleConfig?.colorContext || 'Vibrant, commercial look'}
-Texture/Film: ${i.styleConfig?.textureContext || 'Clean, polished surface texture'}
-Physics & Details: Focus on surface texture, material properties, and physics interactions. ${i.styleDetail || ''}
-Action: [0s-5s] ${i.action || ''}
-`;
-        return resolveTemplate(template, i);
-    },
-
-    'ABSTRACT_DYNAMIC': (i: SoraPromptInput) => {
-        const template = `
-STYLE: ABSTRACT_DYNAMIC
-Core Concept: ${i.action || ''}
-${i.styleConfig?.globalTone ? `Tone: ${i.styleConfig.globalTone}` : ''}
-Visual Style: ${i.styleDetail || 'Glitch art, surreal, datamosh, experimental'}
-Lighting: ${i.styleConfig?.lightingContext || 'Dynamic, high contrast lighting'}
-Color Grade: ${i.styleConfig?.colorContext || 'High saturation'}
-Texture/Film: ${i.styleConfig?.textureContext || 'Digital artifacts, glitch textures'}
-Camera: ${i.cameraMotion || 'Disorienting, fast-paced, non-traditional angles'}
-${i.styleConfig?.cameraContext ? `Camera Language: ${i.styleConfig.cameraContext}` : ''}
-Sequence:
-- [0s-2s]: ${i.action || ''} (Fast cut)
-- [2s-5s]: Evolving variations of ${i.action || ''}
-`;
-        return resolveTemplate(template, i);
-    },
-
-    'NARRATIVE_CINEMA': (i: SoraPromptInput) => {
-        const template = `
-STYLE: NARRATIVE_CINEMA
-Context: ${i.previousShotContext || 'Establishing shot'}
-Scene Settings: ${i.settingContext || i.styleConfig?.globalTone || 'Cinematic setting'}
-${i.styleConfig?.globalTone ? `Tone: ${i.styleConfig.globalTone}` : ''}
-Visuals:
-- Camera: ${i.cameraType || 'Medium Shot'}, ${i.cameraMotion || 'Slow gimbal push-in'}, ${i.focalLength || '35mm'}
-${i.styleConfig?.cameraContext ? `- Camera Language: ${i.styleConfig.cameraContext}` : ''}
-- Lighting: ${i.timeOfDay ? `Time: ${i.timeOfDay}. ` : ''}${i.styleConfig?.lightingContext || 'Cinematic lighting, natural looking'}
-- Color Grade: ${i.styleConfig?.colorContext || 'Cinematic grade, film look'}
-- Texture/Film: ${i.styleConfig?.textureContext || 'Film grain, cinematic texture'}
-Character: ${i.characterContext || 'Main subject'}
-Details: ${i.enrichmentContext ? JSON.stringify(i.enrichmentContext) : ''}
-Action Timeline:
-${i.shotTimeline ? i.shotTimeline : `- [0s-2s]: ${i.action || ''} (Start)
-- [2s-5s]: ${i.action || ''} (Continuation and reaction)`}
-`;
-        return resolveTemplate(template, i);
-    },
-
-    'VINTAGE_REALISM': (i: SoraPromptInput) => {
-        const template = `
-STYLE: VINTAGE_REALISM
-Format: ${i.styleDetail || 'VHS, 16mm, CCTV, or Bodycam footage'}
-${i.styleConfig?.globalTone ? `Tone: ${i.styleConfig.globalTone}` : ''}
-Texture/Film: ${i.styleConfig?.textureContext || 'Film grain, chromatic aberration, scanlines'}
-Time & Location: ${i.timeOfDay || 'Unspecified time'}, ${i.settingContext || 'Real-world location'}
-Lighting: ${i.styleConfig?.lightingContext || 'Natural, unscripted'}
-Color Grade: ${i.styleConfig?.colorContext || 'Vintage color grading, desaturated tones'}
-Subject: ${i.action || ''} (Candid, unscripted feel)
-Camera: ${i.cameraMotion || 'Handheld, raw, imperfect framing'}
-${i.styleConfig?.cameraContext ? `Camera Language: ${i.styleConfig.cameraContext}` : ''}
-`;
-        return resolveTemplate(template, i);
-    },
-
-    'WORLD_ENVIRONMENT': (i: SoraPromptInput) => {
-        const template = `
-STYLE: WORLD_ENVIRONMENT
-Location: ${i.settingContext || i.action || ''}
-${i.styleConfig?.globalTone ? `Tone: ${i.styleConfig.globalTone}` : ''}
-Camera Flight: ${i.cameraMotion || 'Drone FPV, wide orbit, slow flyover'}, ${i.focalLength || 'Wide angle 16mm'}
-${i.styleConfig?.cameraContext ? `Camera Language: ${i.styleConfig.cameraContext}` : ''}
-Lighting: ${i.styleConfig?.lightingContext || 'Natural light'}
-Color Grade: ${i.styleConfig?.colorContext || 'Naturalistic, cinematic, 8k'}
-Texture/Film: ${i.styleConfig?.textureContext || 'Natural textures, realistic materials'}
-Time & Weather: ${i.timeOfDay || 'Golden hour'}
-Details: ${i.enrichmentContext ? JSON.stringify(i.enrichmentContext) : 'High fidelity textures, realistic environment interactions'}
-Action: ${i.action || ''}
-`;
-        return resolveTemplate(template, i);
-    },
-};
 
 /**
  * Generate an optimized prompt for Sora 2 using deterministic templates.
