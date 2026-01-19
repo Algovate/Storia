@@ -159,12 +159,36 @@ export async function generateVideoAction(
             const adapter = getVideoAdapter(modelId);
 
             // Prepare request info for logging
-            const requestInfo = {
+            // Map internal parameter names to actual API field names based on provider
+            // Providers that use 'input_reference' instead of 'startImage':
+            // - yunwu (for yunwu-sora-2-openai and other Sora models)
+            // - openai (sora2Adapter)
+            // - gptproto (official adapter)
+            const usesInputReference = modelInfo.provider === 'yunwu' 
+                || modelInfo.provider === 'openai' 
+                || modelInfo.provider === 'gptproto';
+            
+            // Extract vendor-specific parameters for yunwu provider
+            const vendorParams = videoContext.shotSpec.vendorParams as Record<string, unknown> | undefined;
+            const yunwuStyle = vendorParams?.style as string | undefined;
+            const DEFAULT_STYLE = 'anime'; // Match yunwu adapter default
+            
+            const requestInfo: Record<string, unknown> = {
                 prompt: videoContext.shotSpec.inputs.positivePrompt || '',
                 model: modelId,
                 duration: videoContext.shotSpec.parameters.duration,
-                startImage: videoContext.shotSpec.inputs.startImage,
-                endImage: videoContext.shotSpec.inputs.endImage,
+                ...(usesInputReference && videoContext.shotSpec.inputs.startImage
+                    ? { input_reference: videoContext.shotSpec.inputs.startImage }
+                    : videoContext.shotSpec.inputs.startImage
+                    ? { startImage: videoContext.shotSpec.inputs.startImage }
+                    : {}),
+                ...(videoContext.shotSpec.inputs.endImage ? { endImage: videoContext.shotSpec.inputs.endImage } : {}),
+                // Include yunwu-specific parameters if using yunwu provider
+                ...(modelInfo.provider === 'yunwu' ? {
+                    watermark: false, // yunwu adapter hardcodes this to false
+                    private: false,   // yunwu adapter hardcodes this to false
+                    style: yunwuStyle || DEFAULT_STYLE
+                } : {}),
                 parameters: videoContext.shotSpec.parameters
             };
 
