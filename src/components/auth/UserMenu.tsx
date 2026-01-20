@@ -41,7 +41,7 @@ const MENU_Z_INDEX = 9999;
  */
 function useMenuPosition(
     isOpen: boolean,
-    buttonRef: React.RefObject<HTMLButtonElement>
+    buttonRef: React.RefObject<HTMLButtonElement | null>
 ): MenuPosition | null {
     const [position, setPosition] = useState<MenuPosition | null>(null);
 
@@ -66,8 +66,8 @@ function useMenuPosition(
 function useClickOutside(
     isOpen: boolean,
     onClose: () => void,
-    buttonRef: React.RefObject<HTMLButtonElement>,
-    menuRef: React.RefObject<HTMLDivElement>
+    buttonRef: React.RefObject<HTMLButtonElement | null>,
+    menuRef: React.RefObject<HTMLDivElement | null>
 ): void {
     useEffect(() => {
         if (!isOpen) return;
@@ -102,7 +102,7 @@ interface AvatarButtonProps {
         image?: string | null;
     };
     onClick: () => void;
-    buttonRef: React.RefObject<HTMLButtonElement>;
+    buttonRef: React.RefObject<HTMLButtonElement | null>;
 }
 
 function AvatarButton({ user, onClick, buttonRef }: AvatarButtonProps) {
@@ -213,7 +213,7 @@ interface DropdownMenuProps {
     };
     isAdmin: boolean;
     position: MenuPosition;
-    menuRef: React.RefObject<HTMLDivElement>;
+    menuRef: React.RefObject<HTMLDivElement | null>;
     onClose: () => void;
 }
 

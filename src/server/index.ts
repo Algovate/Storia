@@ -5,7 +5,7 @@
  * for real-time updates during panel generation and async task tracking.
  */
 
-import express from "express";
+import express, { type Request, type Response } from "express";
 import { createServer } from "http";
 import { parse } from "url";
 import path from "path";
@@ -55,7 +55,7 @@ app.prepare().then(async () => {
     });
 
     // Fallback: Next handler for all other requests
-    expressApp.all(/(.*)/, (req, res) => {
+    expressApp.all(/(.*)/, (req: Request, res: Response) => {
         const parsedUrl = parse(req.url!, true);
         return handle(req, res, parsedUrl);
     });
