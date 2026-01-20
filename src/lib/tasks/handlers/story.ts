@@ -1085,8 +1085,10 @@ export async function processStoryParsingSync(
 			const panelCount = result.panelCount || 0;
 			
 			// Calculate item count (deduplicate by name)
-			const itemNames = new Set(accumulatedSaveProgress.itemsCreated?.map(i => i.name) || []);
-			const itemCount = itemNames.size;
+			const matchedItemNames = new Set(accumulatedSaveProgress.itemsMatched?.map(m => m.name) || []);
+			const createdItemNames = new Set(accumulatedSaveProgress.itemsCreated?.map(i => i.name) || []);
+			const allItemNames = new Set([...matchedItemNames, ...createdItemNames]);
+			const itemCount = allItemNames.size;
 			
 			// Build summary message
 			if (characterCount > 0) {

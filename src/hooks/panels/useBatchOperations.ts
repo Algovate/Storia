@@ -220,9 +220,7 @@ export function useBatchOperations({
                     }
 
                 } else {
-                    // Fallback for legacy behavior
-                    if (data.batchId && setTaskLastUpdate) setTaskLastUpdate(Date.now());
-                    toastRef.current.success(`已提交 ${targetPanels.length} 个分镜的视频生成任务`);
+                    toastRef.current.error("批量生成未返回任务列表，请稍后重试");
                 }
 
             } else {
@@ -233,7 +231,7 @@ export function useBatchOperations({
             console.error("Failed to batch generate videos:", error);
             toastRef.current.error("批量生成视频时出现错误");
         }
-    }, [episodeId, episode, setTaskLastUpdate, waitForTask, setPanels]);
+    }, [episodeId, episode, waitForTask, setPanels]);
 
     // 3. Audio Generation
     const generateAudio = useCallback(async (targetPanels: Panel[], mode: 'fill' | 'force') => {

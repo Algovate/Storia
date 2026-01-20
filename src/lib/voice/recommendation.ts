@@ -56,11 +56,6 @@ export function getVoiceNameForCharacter(character: Character): VoiceId {
         }
     }
 
-    // Fallback to legacy voiceId field
-    if (character.voiceId && isValidVoiceId(character.voiceId)) {
-        return character.voiceId;
-    }
-
     // Auto-recommend based on character attributes
     return recommendVoiceName(character);
 }

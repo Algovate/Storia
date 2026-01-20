@@ -42,7 +42,6 @@ export interface VideoDirectorConfig {
         bgmVolume: number;
         sfxVolume: number;
     };
-    bgmMood: string; // Legacy field, kept for backward compatibility
     soundDesign?: SoundDesignSpec;
     bgmNarrationAdjustment?: {
         volumeReduction?: number;
@@ -58,7 +57,7 @@ export interface PanelAnalysisInputForConfig {
     emotion: string | null;
     characters?: Array<{
         id: string;
-        voiceId: string | null;
+        voiceConfig?: string | null;
     }>;
     prevPanel: {
         transitionType: string | null;
@@ -71,8 +70,6 @@ export interface PanelAnalysisInputForConfig {
         rhythmTag: string | null;
     } | null;
     soundDesignSpec?: string | null;
-    // Allow additional fields for compatibility
-    [key: string]: unknown;
 }
 
 export interface AIConfig {
@@ -87,7 +84,6 @@ export interface AIConfig {
         subtitleInTime?: number;
         subtitleOutTime?: number;
     };
-    bgmMood?: string;
     voiceConfig?: VoiceConfig;
     narration?: {
         voiceConfig?: VoiceConfig;
@@ -137,7 +133,7 @@ export interface AIConfig {
  * Build final video director config from AI recommendations and analysis results
  */
 export function buildVideoDirectorConfig(
-    panel: PanelAnalysisInputForConfig | { id: string; order: number; emotion: string | null; characters?: Array<{ id: string; voiceId: string | null }>; prevPanel: { transitionType: string | null } | null; currentConfig: { duration: number | null; cameraMotion: string | null; cameraAngle: string | null; transitionType: string | null; rhythmTag: string | null } | null; soundDesignSpec?: string | null },
+    panel: PanelAnalysisInputForConfig,
     config: AIConfig,
     scope: "audio" | "video" | "all",
     visualVideoResult: VisualVideoParams | null = null,
@@ -153,7 +149,6 @@ export function buildVideoDirectorConfig(
         cameraAngle: null,
         transitionType: "cut", // Default
         rhythmTag: null,
-        bgmMood: "calm", // Default
         reasoning: config.reasoning || ""
     };
 
@@ -222,13 +217,11 @@ export function buildVideoDirectorConfig(
 
     // Process audio parameters (if scope includes audio)
     if (scope === "all" || scope === "audio") {
-        // BGM Mood
-        const aiBgmMood = config.bgmMood;
-        const visualBgmMood = visualAudioResult?.bgmMood;
-        finalConfig.bgmMood = validateBGMMood(
-            aiBgmMood || visualBgmMood || visualEnrichment?.audio?.bgmMoodHint,
+        const defaultBgmMood = validateBGMMood(
+            visualAudioResult?.bgmMood || visualEnrichment?.audio?.bgmMoodHint,
             "calm"
         );
+
 
         // Voice Config (from dialogue analysis or AI recommendation)
         if (config.voiceConfig || dialogueAnalysisResult) {
@@ -240,8 +233,19 @@ export function buildVideoDirectorConfig(
                     emotionVariation: dialogueAnalysisResult.emotionVariation ?? config.voiceConfig?.emotionVariation,
                     speechHabits: dialogueAnalysisResult.speechHabits || config.voiceConfig?.speechHabits,
                 } : {}),
-                voiceId: config.voiceConfig?.voiceId || (panel.characters && panel.characters.length > 0 ? (panel.characters[0].voiceId || "default") : "default")
+                voiceId: config.voiceConfig?.voiceId || (() => {
+                    if (panel.characters && panel.characters.length > 0 && panel.characters[0].voiceConfig) {
+                        try {
+                            const parsed = JSON.parse(panel.characters[0].voiceConfig) as { voiceId?: string };
+                            return parsed.voiceId || "default";
+                        } catch {
+                            return "default";
+                        }
+                    }
+                    return "default";
+                })()
             } as VoiceConfig;
+
         }
 
         // Narration
@@ -285,7 +289,7 @@ export function buildVideoDirectorConfig(
         // BGM Plan
         if (config.soundDesign?.bgm) {
             const bgm = config.soundDesign.bgm;
-            const validBgmMood: BGMMood = isValidBGMMood(bgm.mood) ? bgm.mood : finalConfig.bgmMood as BGMMood;
+            const validBgmMood: BGMMood = isValidBGMMood(bgm.mood) ? bgm.mood : defaultBgmMood;
 
             let bpmRange: [number, number];
             if (bgm.bpmRange && Array.isArray(bgm.bpmRange) && bgm.bpmRange.length === 2) {
@@ -312,11 +316,11 @@ export function buildVideoDirectorConfig(
                 narrationAdjustment: bgm.narrationAdjustment || config.bgmNarrationAdjustment,
             };
             soundDesign.bgm = bgmPlan;
-        } else if (finalConfig.bgmMood) {
+        } else {
             // Create default BGM plan if not provided
-            const bpmRange = getBPMRangeForMood(finalConfig.bgmMood as BGMMood);
+            const bpmRange = getBPMRangeForMood(defaultBgmMood);
             soundDesign.bgm = {
-                mood: finalConfig.bgmMood as BGMMood,
+                mood: defaultBgmMood,
                 bpmRange,
                 entryPoint: 0,
                 climaxPoint: finalConfig.duration * 0.6,

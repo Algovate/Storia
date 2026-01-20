@@ -35,7 +35,6 @@ export interface VideoDirectorConfig {
         bgmVolume: number;
         sfxVolume: number;
     };
-    bgmMood: string; // Legacy field, kept for backward compatibility
     soundDesign?: SoundDesignSpec;
     bgmNarrationAdjustment?: {
         volumeReduction?: number;
@@ -56,7 +55,6 @@ export interface CharacterForAnalysis {
     profession: string | null;
     personality: string | null;
     voiceConfig: string | null; // JSON string
-    voiceId: string | null;
 }
 
 /**

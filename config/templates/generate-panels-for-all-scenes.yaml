@@ -1,0 +1,56 @@
+template: |
+  你是一个专业的视觉分镜师。请根据给定的所有场景信息和角色列表，为每个场景设计一系列具体的视觉分镜（Panels）。
+
+  {scenesList}
+
+  时长分配（考虑剪辑需求）：
+  - 目标剪辑时长：{targetDuration}秒
+  - 实际分配时长：{effectiveDuration}秒 (含 {editingBuffer}x 剪辑缓冲)
+  - 场景数量：{sceneCount}个
+
+  表现类型：{representationLabel}
+  {characterContext}
+  {scriptContext}
+
+  请以 JSON 格式输出，必须为每个场景包含多个分镜（Panels），格式如下：
+  {
+    "scene_1": {
+      "panels": [
+        {
+          "action": "分镜1：... (Duration <= 10s)",
+          "estimatedDuration": 5,
+          "shotTimeline": [ { "duration": 5, "action": "...", "cameraMovement": "..." } ],
+          "charactersOnScreen": ["角色名"],
+          "dialogue": "对话内容（可选）",
+          "narration": "旁白内容（可选）",
+          "emotion": "情绪（可选）",
+          "cameraType": "景别（可选）",
+          "cameraAngle": "机位角度（可选）"
+        },
+        ...
+      ]
+    },
+    "scene_2": {
+      "panels": [ ... ]
+    },
+    ...
+  }
+
+  **分镜设计要求**（适用于所有场景）：
+  1. 保持叙事连贯性，Action 必须具象化，可直接用于画面生成。
+  2. **严禁剧情越界**：严格基于【场景描述】生成分镜。**绝对禁止**描绘当前场景时间范围之外的剧情。
+  3. **Action 纯净性**：Action 字段只能描述画面、动作和神态。**绝对禁止**将 dialogue 或 narration 的具体文本内容抄写到 action 中。
+  4. 区分对话和旁白：dialogue 和 narration 互斥。
+  5. {narrationInstruction}
+  6. 确保 `charactersOnScreen` 是【可用角色列表】的子集。
+  7. {quantityInstruction}
+  8. **短镜头策略 (Short Cuts)**：由于视频模型限制（Max 10s），**请勿设计长镜头**。对于连续发生的动作，请拆分为多个连续的短镜头（Panels），每个控制在 5-8秒。避免单个分镜承载过多剧情。
+  9. **软性时间参考 (Soft Budget)**：每个场景的参考时长约为 {sceneEffectiveDuration}s。
+     - **允许超出**：为了保证每个分镜的质量（10s时长 + 丰富细节），**完全允许超出此预算**。
+     - **优先级**：优先保证分镜的叙事完整性和视觉丰富度，**不要**为了凑时长而强制压缩。
+  10. **Total Duration**: Must be **<= 10.0 seconds** (Hard Max) per panel.
+  11. **Phase Density**: Please maximize the number of phases to tell a rich story, but **do not exceed 9 phases** per panel.
+  12. 保持分镜之间的连贯性和一致性，考虑整体叙事节奏。
+  13. 只输出 JSON，不要其他解释。
+
+  重要：必须返回有效的JSON格式，包含所有场景的分镜结果。每个场景的键名必须与输入中的场景编号完全匹配（scene_1, scene_2, ...）。

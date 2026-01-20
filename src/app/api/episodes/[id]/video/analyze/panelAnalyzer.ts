@@ -172,7 +172,6 @@ async function performDialogueAnalysis(
         gender: charForAnalysis.gender,
         ageRange: charForAnalysis.ageRange,
         profession: charForAnalysis.profession,
-        voiceId: charForAnalysis.voiceId,
         voiceConfig: parseVoiceConfig(charForAnalysis.voiceConfig),
     };
 

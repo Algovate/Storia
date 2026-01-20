@@ -414,3 +414,169 @@ export async function generatePanelsForScene(
         throw error;
     }
 }
+
+/**
+ * Generate panels for all scenes in a single AI call
+ * Returns a map of scene index to panels array
+ */
+export async function generatePanelsForAllScenes(
+    scenes: AnalyzedScene[],
+    options: GeneratePanelsOptions
+): Promise<Map<number, AnalyzedPanel[]>> {
+    if (scenes.length === 0) {
+        return new Map();
+    }
+
+    const characters = options.characters || [];
+    const representationLabel = options.representationType
+        ? getRepresentationTypeLabel(options.representationType)
+        : "通用";
+    const narrationInstruction = buildNarrationInstruction(options.narrationPreference || "auto");
+
+    // Editing buffer support: calculate effective duration for AI
+    const editingBuffer = options.editingBuffer || 1.0;
+    const baseTargetDuration = options.targetDuration || 0;
+    const totalScenes = scenes.length;
+    const sceneBaseDuration = Math.round(baseTargetDuration / totalScenes);
+    const sceneEffectiveDuration = Math.round(sceneBaseDuration * editingBuffer);
+
+    // Panel budget estimation
+    let quantityInstruction = "每个场景内的分镜数量应适中（通常 3-6 个），足以讲清楚该场景的情节。";
+    if (sceneEffectiveDuration > 0) {
+        const targetShots = Math.max(1, Math.round(sceneEffectiveDuration / 10));
+        const minShots = Math.max(1, targetShots - 1);
+        const maxShots = targetShots + 1;
+        quantityInstruction = `每个场景参考分镜数：${minShots} - ${maxShots} 个（基于时长参考 ${sceneEffectiveDuration}s）。这是一个软性建议，如果需要更多分镜来保证质量，请随意调整。`;
+    }
+
+    // Build character context
+    let characterContext = "";
+    if (characters.length > 0) {
+        const charList = characters.map(c =>
+            `- **${c.name}**: ${c.description} (外貌: ${c.appearance})`
+        ).join('\n');
+        characterContext = `
+    **【可用角色列表】**：
+    ${charList}
+    
+    **重要约束**：
+    1. \`charactersOnScreen\` 字段必须严格使用上述列表中的名字。
+    2. 如果画面中出现了列表外的"路人"，请不要将其列入 \`charactersOnScreen\`，除非他们有重要戏份。
+    3. Action 描述中涉及角色动作时，请确保符合其性格特征。`;
+    }
+
+    // Build script context (simplified for batch processing)
+    let scriptContext = "";
+    if (options.scriptBeats && options.scriptBeats.length > 0) {
+        const beatSummary = options.scriptBeats.map(b =>
+            `- [${b.id}] ${b.title} (${b.summary}) ${b.cameraHint ? `[镜头建议: ${b.cameraHint}]` : ''}`
+        ).join('\n');
+        scriptContext = `
+    **【参考剧本 Beats】**：
+    以下是剧本节拍，请参考这些 Beats 来设计分镜：
+    ${beatSummary}`;
+    } else if (options.scriptText) {
+        scriptContext = `
+    **【参考原剧本】**：
+    ${options.scriptText.slice(0, 1000)}...`;
+    }
+
+    // Build scenes list for prompt
+    const scenesList = scenes.map((scene, index) => {
+        const sceneNum = index + 1;
+        return `场景 ${sceneNum}：
+  - 名称：${scene.name || `场景 ${sceneNum}`}
+  - 描述：${scene.description}
+  - 氛围：${scene.mood || "未知"}
+  - 地点：${scene.setting || "未知"}
+  - 作用：${scene.sceneReason || "未知"}`;
+    }).join('\n\n');
+
+    const template = await getTemplate('generatePanelsForAllScenes');
+    const prompt = buildPrompt(template, {
+        scenesList: scenesList,
+        representationLabel: representationLabel,
+        characterContext: characterContext,
+        scriptContext: scriptContext,
+        narrationInstruction: narrationInstruction,
+        quantityInstruction: quantityInstruction,
+        targetDuration: baseTargetDuration.toString(),
+        effectiveDuration: (baseTargetDuration * editingBuffer).toString(),
+        editingBuffer: editingBuffer.toString(),
+        sceneCount: totalScenes.toString(),
+        sceneEffectiveDuration: sceneEffectiveDuration.toString()
+    });
+
+    const contents = buildContentArray(prompt);
+
+    try {
+        const response = await genAI.models.generateContent({
+            model: getEffectiveModel("story_parse", "text"),
+            contents,
+            config: {
+                responseMimeType: "application/json",
+                safetySettings: DEFAULT_TEXT_SAFETY_SETTINGS,
+            }
+        }, {
+            caller: "[generatePanelsForAllScenes]",
+            businessDescription: `正在批量生成所有场景的分镜 (${totalScenes}个场景)`,
+        });
+
+        const text = response.text || "";
+        if (!text.trim()) {
+            throw new Error("Empty response from AI");
+        }
+
+        const parsed = parseJsonFromText(text) as Record<string, { panels?: AnalyzedPanel[] }>;
+
+        // Convert to Map<sceneIndex, panels[]>
+        const resultMap = new Map<number, AnalyzedPanel[]>();
+        for (let i = 0; i < scenes.length; i++) {
+            const sceneKey = `scene_${i + 1}`;
+            const sceneData = parsed[sceneKey];
+            
+            if (sceneData && Array.isArray(sceneData.panels)) {
+                // Post-process panels: enforce duration limits
+                const validatedPanels = sceneData.panels.map(p => {
+                    const originalDuration = p.estimatedDuration || 5;
+                    let finalDuration = originalDuration;
+
+                    if (finalDuration > 10) {
+                        finalDuration = 10;
+                    }
+
+                    // Validate/Scale Shot Timeline
+                    if (p.shotTimeline && Array.isArray(p.shotTimeline) && p.shotTimeline.length > 0) {
+                        const totalPhaseDuration = p.shotTimeline.reduce((sum: number, ph: { duration?: number }) => sum + (ph.duration || 0), 0);
+
+                        if (totalPhaseDuration > 10) {
+                            const scaleFactor = 10 / totalPhaseDuration;
+                            p.shotTimeline = p.shotTimeline.map(ph => ({
+                                ...ph,
+                                duration: Number(((ph.duration || 0) * scaleFactor).toFixed(1))
+                            } as { duration: number; action: string; cameraMovement: string }));
+                            finalDuration = 10;
+                        } else if (Math.abs(totalPhaseDuration - finalDuration) > 1.0) {
+                            finalDuration = Math.min(10, totalPhaseDuration);
+                        }
+                    }
+
+                    return {
+                        ...p,
+                        estimatedDuration: finalDuration
+                    };
+                });
+
+                resultMap.set(i, validatedPanels);
+            } else {
+                logger.warn(`[generatePanelsForAllScenes] Missing or invalid result for ${sceneKey}, using empty array`);
+                resultMap.set(i, []);
+            }
+        }
+
+        return resultMap;
+    } catch (error) {
+        logger.error("[generatePanelsForAllScenes] Batch generation failed:", error as Error);
+        throw error;
+    }
+}

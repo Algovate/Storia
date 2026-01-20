@@ -668,8 +668,10 @@ export function getStoryParseTemplatesConfig(): StoryParseTemplatesConfig {
                 // New mappings for extracted templates
                 'analyze-characters.yaml': 'analyzeCharacters',
                 'analyze-items.yaml': 'analyzeItems',
+                'analyze-characters-and-items.yaml': 'analyzeCharactersAndItems',
                 'split-scenes.yaml': 'splitScenes',
                 'generate-panels-for-scene.yaml': 'generatePanelsForScene',
+                'generate-panels-for-all-scenes.yaml': 'generatePanelsForAllScenes',
                 'generate-script.yaml': 'generateScript',
                 'expand-panel-action.yaml': 'expandPanelAction',
                 'expand-panel-actions-batch.yaml': 'expandPanelActionsBatch',

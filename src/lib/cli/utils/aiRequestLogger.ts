@@ -182,7 +182,7 @@ export function logAIRequest(info: AIRequestInfo): void {
 
     // Always show technical AI Request information
     const promptLength = prompt?.length || 0;
-    const technicalOutput = `\x1b[2m[AI Request]\x1b[0m ${modelDisplay} (${promptLength} chars)`;
+    const technicalOutput = `[AI Request] ${modelDisplay} (${promptLength} chars)`;
     console.log(technicalOutput);
 }
 

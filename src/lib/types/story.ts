@@ -29,7 +29,7 @@ export interface ParsedItem {
 
 export interface ParsedPanel {
     action: string;
-    evidenceRefs?: string | string[] | EvidenceRef[]; // Support legacy and new structured format
+    evidenceRefs?: EvidenceRef[];
     shotReason?: string;
     emotion?: string;
     cameraType?: string;
@@ -55,7 +55,7 @@ export interface ParsedScene {
     setting?: string;
     seriesLocationName?: string; // Optional: map to a SeriesLocation by name
     seriesLocationRef?: string; // AI-assigned reference to SeriesLocation for binding
-    evidenceRefs?: string | string[] | EvidenceRef[]; // Support legacy and new structured format
+    evidenceRefs?: EvidenceRef[];
     evidenceNote?: string;
     sceneReason?: string;
     panels: ParsedPanel[];

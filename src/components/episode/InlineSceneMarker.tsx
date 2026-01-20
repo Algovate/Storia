@@ -26,7 +26,7 @@ export function InlineSceneMarker({
 }: InlineSceneMarkerProps) {
     const panelCount = scene.panels?.length || 0;
     const generatedPanels = scene.panels?.filter(p => p.imageUrl).length || 0;
-    const hasReferenceImage = !!scene.referenceImage?.imageUrl;
+    const hasReferenceImage = !!scene.episodeLocation?.imageUrl;
 
     return (
         <div
@@ -86,10 +86,10 @@ export function InlineSceneMarker({
                 {hasReferenceImage && (
                     <HoverCardContent side="right" className="w-80 p-3">
                         <div className="space-y-2">
-                            {scene.referenceImage?.thumbnailUrl && (
+                            {scene.episodeLocation?.thumbnailUrl && (
                                 <div className="relative w-full aspect-video rounded-md overflow-hidden bg-muted">
                                     <Image
-                                        src={scene.referenceImage.thumbnailUrl}
+                                        src={scene.episodeLocation.thumbnailUrl}
                                         alt={scene.name || scene.setting || `场景 ${scene.order}`}
                                         fill
                                         className="object-cover"

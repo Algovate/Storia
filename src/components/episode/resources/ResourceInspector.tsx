@@ -74,8 +74,7 @@ export function ResourceInspector({
         (item as EpisodeLocation).seriesLocationId === null) ||
         (item.type === "episode-item" &&
             seriesId &&
-            !isSeries &&
-            (item as EpisodeItem).seriesItemId === null) ||
+            !isSeries) ||
         (item.type === "episode-character" &&
             seriesId &&
             !isSeries &&
@@ -86,7 +85,7 @@ export function ResourceInspector({
         seriesId &&
         !isSeries &&
         ((item.type === "episode-character" && (item as Character).seriesCharacterId !== null) ||
-            (item.type === "episode-item" && (item as EpisodeItem).seriesItemId !== null) ||
+            item.type === "episode-item" ||
             (item.type === "episode-location" && (item as EpisodeLocation).seriesLocationId !== null));
 
     return (

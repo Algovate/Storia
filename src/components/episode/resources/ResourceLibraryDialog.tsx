@@ -32,7 +32,7 @@ interface ResourceLibraryDialogProps {
     items: EpisodeItem[];
     locations: EpisodeLocation[];
     onAddLocation: (name: string, description: string, imageUrl?: string, seriesLocationId?: string, imageFile?: File) => Promise<EpisodeLocation>;
-    onAddItem: (name: string, description?: string, category?: string, imageUrl?: string, seriesItemId?: string, imageFile?: File) => Promise<EpisodeItem | void>;
+    onAddItem: (name: string, description?: string, category?: string, imageUrl?: string, imageFile?: File) => Promise<EpisodeItem | void>;
     onUpdateLocation: (id: string, updates: Partial<EpisodeLocation>) => Promise<EpisodeLocation>;
     onUpdateItem: (id: string, updates: Partial<EpisodeItem>) => Promise<EpisodeItem | void>;
     onRefreshLocations?: () => void;
@@ -114,7 +114,7 @@ export function ResourceLibraryDialog({
     const handleUseSeriesItem = async (seriesItem: SeriesItem) => {
         try {
             if (onAddItem) {
-                await onAddItem(seriesItem.name, seriesItem.description || "", undefined, undefined, seriesItem.id);
+                await onAddItem(seriesItem.name, seriesItem.description || "", undefined, seriesItem.imageUrl || undefined);
                 toast.success(`已引入物品「${seriesItem.name}」`);
             }
         } catch (error) {
@@ -637,11 +637,6 @@ export function ResourceLibraryDialog({
 
         const episodeItem = item as EpisodeItem;
 
-        // Check if already linked
-        if (episodeItem.seriesItemId) {
-            toast.error("该物品已关联到系列物品，无需提升");
-            return;
-        }
 
         // Confirm with user
         setConfirmation({
@@ -665,17 +660,12 @@ export function ResourceLibraryDialog({
 
                     // Update the episode item via parent component to refresh the list
                     if (onUpdateItem) {
-                        await onUpdateItem(episodeItem.id, {
-                            seriesItemId: result.seriesItem.id,
-                        });
+                        await onUpdateItem(episodeItem.id, {});
                     }
 
                     // Update selected item to reflect the new association
                     if (selectedItem?.id === episodeItem.id) {
-                        setSelectedItem((prev: InspectableItem | null) => prev ? {
-                            ...prev,
-                            seriesItemId: result.seriesItem.id,
-                        } as InspectableItem : null);
+                        setSelectedItem((prev: InspectableItem | null) => prev ? { ...prev } as InspectableItem : null);
                     }
 
                     // Refresh series items list

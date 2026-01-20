@@ -57,8 +57,8 @@ export function SceneCard({
     locations = [],
     episodeId,
 }: SceneCardProps) {
-    const hasRef = !!scene.referenceImage?.imageUrl;
-    const refConfirmed = scene.referenceImage?.isConfirmed;
+    const hasRef = !!scene.episodeLocation?.imageUrl;
+    const refConfirmed = true;
     const panelCount = scene.panels?.length || 0;
     const generatedPanels = scene.panels?.filter(p => p.imageUrl).length || 0;
 
@@ -66,8 +66,8 @@ export function SceneCard({
     const resourceData = {
         ...scene,
         name: scene.name || `场景 ${index + 1}`,
-        imageUrl: scene.referenceImage?.imageUrl,
-        thumbnailUrl: scene.referenceImage?.thumbnailUrl,
+        imageUrl: scene.episodeLocation?.imageUrl || undefined,
+        thumbnailUrl: scene.episodeLocation?.thumbnailUrl || undefined,
         isConfirmed: refConfirmed,
     };
 
@@ -104,10 +104,8 @@ export function SceneCard({
 
                     const data = await res.json();
 
-                    if (onChange && data.referenceImage) {
-                        onChange({
-                            referenceImage: data.referenceImage,
-                        });
+                    if (onChange) {
+                        onChange({});
                     }
                 } catch (error) {
                     console.error("Upload failed:", error);

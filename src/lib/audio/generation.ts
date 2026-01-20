@@ -92,7 +92,7 @@ export type { VoiceId };
  * Dispatches to the appropriate engine (Volcengine vs Gemini) based on configuration.
  * 
  * @param text - Text to convert to speech
- * @param voiceConfigOrId - VoiceConfig object or legacy voiceId string
+ * @param voiceConfigOrId - VoiceConfig object
  * @param outputFilename - Output filename for the audio file
  * @param outputDir - Output directory for the audio file
  * @param emotion - Optional emotion string to influence voice style
@@ -104,7 +104,7 @@ export type { VoiceId };
  */
 export async function generateSpeechWithDuration(
     text: string,
-    voiceConfigOrId: VoiceConfig | string,
+    voiceConfigOrId: VoiceConfig,
     outputFilename: string,
     outputDir: string,
     emotion?: string | null,
@@ -123,13 +123,7 @@ export async function generateSpeechWithDuration(
         fs.mkdirSync(outputDirAbsolute, { recursive: true });
     }
 
-    // Extract voiceId
-    let voiceId: string;
-    if (typeof voiceConfigOrId === 'string') {
-        voiceId = voiceConfigOrId;
-    } else {
-        voiceId = voiceConfigOrId.voiceId;
-    }
+    let voiceId = voiceConfigOrId.voiceId;
 
     // Auto-recommend voiceName if not specified
     if ((!voiceId || !isValidVoiceIdForAnyEngine(voiceId)) && character) {
@@ -280,7 +274,7 @@ export async function generateSpeechWithDuration(
 
 export async function generateSpeech(
     text: string,
-    voiceConfigOrId: VoiceConfig | string,
+    voiceConfigOrId: VoiceConfig,
     outputFilename: string,
     outputDir: string,
     emotion?: string | null,
@@ -545,7 +539,7 @@ export async function generatePanelSpeech(
 
     const { audioUrl, promptText } = await generateSpeechWithDuration(
         textToSpeak,
-        voiceId,
+        { voiceId },
         outputFilename,
         outputDir,
         panel.emotion,

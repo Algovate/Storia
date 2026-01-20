@@ -65,7 +65,7 @@ function useLocationInfo(panel: Panel): LocationInfo {
     return useMemo(() => {
         const scene = panel.scene;
         let name = scene?.setting || "未指定地点";
-        let imageUrl = scene?.referenceImage?.imageUrl;
+        let imageUrl = scene?.episodeLocation?.imageUrl || undefined;
         let source = "Scene Setting";
 
         // Priority: episodeLocation.seriesLocation > episodeLocation
@@ -79,7 +79,7 @@ function useLocationInfo(panel: Panel): LocationInfo {
             source = "Episode Location";
         }
 
-        return { name, imageUrl, source };
+        return { name, imageUrl: imageUrl || undefined, source };
     }, [panel.scene]);
 }
 
@@ -100,7 +100,7 @@ function useCharacterInfo(panel: Panel, characters: Character[]): CharacterInfo[
     }, [panel.charactersOnScreen, characters]);
 }
 
-function useItemInfo(panel: Panel, episodeItems: EpisodeItem[], seriesItems: SeriesItem[]): ItemInfo[] {
+function useItemInfo(panel: Panel): ItemInfo[] {
     return useMemo(() => {
         const result: ItemInfo[] = [];
 
@@ -114,34 +114,8 @@ function useItemInfo(panel: Panel, episodeItems: EpisodeItem[], seriesItems: Ser
             })));
         }
 
-        // Priority 2: Backward compatibility - seriesItemId as fallback
-        if (result.length === 0 && panel.seriesItemId) {
-            const item = seriesItems.find(i => i.id === panel.seriesItemId);
-            if (item) {
-                result.push({
-                    id: item.id,
-                    name: item.name,
-                    imageUrl: item.imageUrl || undefined,
-                    type: "Series Item"
-                });
-            }
-        }
-
-        // Priority 3: Backward compatibility - episodeItemId as fallback
-        if (result.length === 0 && panel.episodeItemId) {
-            const item = episodeItems.find(i => i.id === panel.episodeItemId);
-            if (item) {
-                result.push({
-                    id: item.id,
-                    name: item.name,
-                    imageUrl: item.imageUrl || undefined,
-                    type: "Episode Item"
-                });
-            }
-        }
-
         return result;
-    }, [panel.items, panel.episodeItemId, panel.seriesItemId, episodeItems, seriesItems]);
+    }, [panel.items]);
 }
 
 // =============================================================================
@@ -508,7 +482,7 @@ export function ContextSummaryCard({
 
     const location = useLocationInfo(panel);
     const matchedCharacters = useCharacterInfo(panel, characters);
-    const activeItems = useItemInfo(panel, episodeItems, seriesItems);
+    const activeItems = useItemInfo(panel);
 
     const hasCharactersOrItems = matchedCharacters.length > 0 || activeItems.length > 0 || editMode;
     const showCharactersSeparator = editMode && parseStringArray(panel.charactersOnScreen).length > 0;

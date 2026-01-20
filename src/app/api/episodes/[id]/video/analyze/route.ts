@@ -211,7 +211,7 @@ export async function PATCH(
                 } else if (config.bgmNarrationAdjustment && !mergedSoundDesign.bgm) {
                     // Create BGM with narrationAdjustment if BGM doesn't exist
                     mergedSoundDesign.bgm = {
-                        mood: config.bgmMood as BGMMood || "calm",
+                        mood: "calm",
                         narrationAdjustment: config.bgmNarrationAdjustment,
                     };
                 }

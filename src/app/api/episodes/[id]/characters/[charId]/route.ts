@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import prisma from "@/lib/infra/db";
-import { voiceIdToVoiceConfig, transformCharacter } from "@/lib/characters/utils";
+import { transformCharacter } from "@/lib/characters/utils";
 import { handleApiError, successResponse, notFoundResponse, getRouteParams } from "@/lib/api/utils";
 
 // PATCH /api/episodes/[id]/characters/[charId] - Update character details
@@ -15,7 +15,7 @@ export async function PATCH(
         const {
             name, description, appearance, clothing, colors, gender, ageRange,
             profession, storyRole, background,
-            voiceId, voiceConfig
+            voiceConfig
         } = body;
 
         // Prepare update data
@@ -30,7 +30,6 @@ export async function PATCH(
             profession?: string | null;
             storyRole?: string | null;
             background?: string | null;
-            voiceId?: string;
             voiceConfig?: string;
         } = {};
         if (name !== undefined) updateData.name = name;
@@ -44,19 +43,9 @@ export async function PATCH(
         if (storyRole !== undefined) updateData.storyRole = storyRole;
         if (background !== undefined) updateData.background = background;
 
-        // Handle voice configuration (with backward compatibility)
+        // Handle voice configuration
         if (voiceConfig !== undefined) {
-            // New format: voiceConfig object
             updateData.voiceConfig = JSON.stringify(voiceConfig);
-            // Also update voiceId for backward compatibility if voiceId is in config
-            if (voiceConfig?.voiceId) {
-                updateData.voiceId = voiceConfig.voiceId;
-            }
-        } else if (voiceId !== undefined) {
-            // Legacy format: convert voiceId to voiceConfig
-            const config = voiceIdToVoiceConfig(voiceId);
-            updateData.voiceId = voiceId;
-            updateData.voiceConfig = JSON.stringify(config);
         }
 
         const character = await prisma.character.update({

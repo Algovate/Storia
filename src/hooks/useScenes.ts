@@ -117,9 +117,7 @@ export function useScenes({ episodeId, initialScenes = [], onUpdate, setTaskLast
                 onUpdate?.();
                 toast.success("场景母图生成成功");
             } else {
-                // Backward compatibility (if synchronous) or immediate success
-                onUpdate?.();
-                toast.success("场景母图生成成功");
+                throw new Error("场景母图生成未返回任务 ID");
             }
 
         } catch (err) {
@@ -144,21 +142,15 @@ export function useScenes({ episodeId, initialScenes = [], onUpdate, setTaskLast
                 throw new Error(result.error || "确认失败");
             }
 
-            setScenes((prev) =>
-                prev.map((s) =>
-                    s.id === sceneId && s.referenceImage
-                        ? { ...s, referenceImage: { ...s.referenceImage, isConfirmed: true } }
-                        : s
-                )
-            );
+            onUpdate?.();
             toast.success("场景母图已确认");
         } catch {
             toast.error("确认场景母图失败");
         }
-    }, [episodeId, toast]);
+    }, [episodeId, toast, onUpdate]);
 
     const handleBatchGenerateSceneRef = useCallback(async () => {
-        const scenesToGenerate = scenes.filter(s => !s.referenceImage?.imageUrl);
+        const scenesToGenerate = scenes.filter(s => !s.episodeLocation?.imageUrl);
         if (scenesToGenerate.length === 0) {
             toast.info("所有场景都已有母图");
             return;
@@ -200,7 +192,7 @@ export function useScenes({ episodeId, initialScenes = [], onUpdate, setTaskLast
     }, [scenes, episodeId, toast, onUpdate, waitForTask, setTaskLastUpdate]);
 
     const handleBatchConfirmSceneRef = useCallback(async () => {
-        const scenesToConfirm = scenes.filter(s => s.referenceImage?.imageUrl && !s.referenceImage?.isConfirmed);
+        const scenesToConfirm = scenes.filter(s => s.episodeLocation?.imageUrl);
         if (scenesToConfirm.length === 0) {
             toast.info("所有场景母图都已确认");
             return;
@@ -222,13 +214,9 @@ export function useScenes({ episodeId, initialScenes = [], onUpdate, setTaskLast
             }
         }
 
-        setScenes(prev => prev.map(s =>
-            s.referenceImage?.imageUrl
-                ? { ...s, referenceImage: { ...s.referenceImage, isConfirmed: true } }
-                : s
-        ));
+        onUpdate?.();
         toast.success(`已确认 ${successCount}/${scenesToConfirm.length} 个场景母图`);
-    }, [scenes, episodeId, toast]);
+    }, [scenes, episodeId, toast, onUpdate]);
 
     const badge = scenes.length > 0 ? `${scenes.length} 个场景` : undefined;
 

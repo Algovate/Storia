@@ -1,6 +1,6 @@
 import prisma from "@/lib/infra/db";
 import { Prisma, Character, SeriesCharacter, SeriesLocation, SeriesItem, EpisodeItem } from "@prisma/client";
-import { transformCharacters, voiceIdToVoiceConfig } from "@/lib/characters/utils";
+import { transformCharacters } from "@/lib/characters/utils";
 import { recommendVoicesBatch, VoiceRecommendParams } from "@/lib/voice/recommender";
 import { ParsedStoryData, ParsedCharacter, ParsedScene, EvidenceRef, ParsedItem, ParsedPanel } from "@/lib/types/story";
 import { SeriesService } from "@/lib/episode/services/seriesService";
@@ -400,43 +400,6 @@ export class StoryService {
                 },
             });
 
-            // SceneReferenceImage vs EpisodeLocation:
-            // - EpisodeLocation: Stores location resources that can be shared across multiple scenes (primary source for location consistency)
-            // - SceneReferenceImage: Only for scene-specific composition references (scene-specific visual guide), not for location consistency
-            // 
-            // Priority in panel generation (see panels/generation.ts:448-458):
-            // 1. SceneReferenceImage (if confirmed) - for scene-specific composition
-            // 2. EpisodeLocation.imageUrl - for location consistency (preferred for location references)
-            //
-            // We only create SceneReferenceImage if:
-            // - The series location has an image AND
-            // - We want to create a scene-specific snapshot (for backward compatibility or special composition needs)
-            // Otherwise, the EpisodeLocation image (already created above) will be used as the location reference.
-            //
-            // Note: For new scenes, we prioritize EpisodeLocation. SceneReferenceImage is kept for backward compatibility
-            // and for cases where a scene needs a specific composition guide that differs from the shared location image.
-            if (seriesLocation && (seriesLocation.imageUrl || seriesLocation.imageData) && episodeLocationId) {
-                // Only create SceneReferenceImage if EpisodeLocation doesn't already have the image
-                // This avoids redundancy while maintaining backward compatibility
-                const episodeLocation = await tx.episodeLocation.findUnique({
-                    where: { id: episodeLocationId },
-                    select: { imageUrl: true }
-                });
-
-                // If EpisodeLocation doesn't have an image yet, create SceneReferenceImage as a snapshot
-                // This ensures backward compatibility for UI that expects scene.referenceImage
-                if (!episodeLocation?.imageUrl) {
-                    await tx.sceneReferenceImage.create({
-                        data: {
-                            sceneId: scene.id,
-                            imageUrl: seriesLocation.imageUrl || "",
-                            thumbnailUrl: seriesLocation.thumbnailUrl,
-                            imageData: seriesLocation.imageData,
-                            isConfirmed: true,
-                        }
-                    });
-                }
-            }
 
             for (const panelData of sceneData.panels) {
                 // Ensure dialogue and narration are mutually exclusive
@@ -561,12 +524,10 @@ export class StoryService {
                 charactersNeedingVoice.map(async (char) => {
                     const voice = voiceRecommendations[char.name];
                     if (voice) {
-                        const voiceConfig = voiceIdToVoiceConfig(voice.voiceId);
                         await prisma.character.update({
                             where: { id: char.id },
                             data: {
-                                voiceId: voice.voiceId,
-                                voiceConfig: JSON.stringify(voiceConfig),
+                                voiceConfig: JSON.stringify({ voiceId: voice.voiceId }),
                             },
                         });
                         logger.debug(`[Story Service] Voice: ${char.name} → ${voice.voiceName} (${voice.reason})`);

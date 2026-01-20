@@ -8,10 +8,11 @@ import { DEFAULT_TEXT_SAFETY_SETTINGS } from "./safetySettings";
 import type { ScriptBeat, ScriptDetailLevel } from "@/types/script";
 import { logger } from "@/lib/infra/logger";
 import type { RepresentationType } from "@/lib/style/profiles";
-import { analyzeCharacters, type AnalyzeCharactersOptions } from "./story/characterAnalysis";
-import { analyzeItems, type AnalyzeItemsOptions } from "@/lib/ai/story/itemAnalysis";
 import { splitScenes, type SplitScenesOptions } from "./story/sceneSegmentation";
-import { generatePanelsForScene, type GeneratePanelsOptions } from "./story/panelGeneration";
+import { safeGenerateContent } from "./safeGenerator";
+import { parseJsonFromText } from "./jsonUtils";
+import type { AnalyzedCharacter, AnalyzedItem, AnalyzedScene } from "./story/types";
+import { generatePanelsForScene, generatePanelsForAllScenes, type GeneratePanelsOptions } from "./story/panelGeneration";
 import { buildEnhancedPrompt } from "@/lib/story/templates.server";
 import { getTemplate, buildPrompt } from "./story/templateUtils";
 
@@ -23,6 +24,81 @@ export type { SeriesContext, SeriesContextCharacter, SeriesContextLocation };
 // If they exist in the full document, this would be redundant.
 // type ParsedStoryData = any; // Placeholder
 // type ScriptResult = any; // Placeholder
+
+/**
+ * Analyze characters and items in a single AI call
+ */
+async function analyzeCharactersAndItems(
+  storyText: string,
+  seriesContext?: SeriesContext,
+  sanitizationConfig?: {
+    episode?: import("@/types/episode").EpisodeSanitizationConfig | null;
+    series?: import("@/types/episode").SeriesSanitizationConfig | null;
+  }
+): Promise<{ characters: AnalyzedCharacter[]; items: AnalyzedItem[] }> {
+  const createPrompt = async (text: string) => {
+    // Build combined series context section
+    let seriesContextSection = "";
+    
+    // Characters section
+    if (seriesContext?.characters && seriesContext.characters.length > 0) {
+      const charList = seriesContext.characters.map(c =>
+        `- **${c.name}**: ${c.description || c.appearance}`
+      ).join('\n');
+
+      seriesContextSection += `
+    **【系列资产库 - 角色】** 本剧集属于一个系列，以下是系列已有的角色：
+    
+    ${charList}
+    
+    **【重要规则 - 角色匹配】**：
+    - **系列资产优先匹配**：请仔细比对故事角色与【系列资产库】。如果故事角色与系列角色匹配（包括名字相同、名字相似、简称、绰号，或根据描述明显是同一人），**必须**设置 \`seriesCharacterRef\` 为对应的**完整系列角色名**。
+    - 例如：如果系列角色是 "Li Meng"，故事中出现 "Officer Li" 或 "Meng"，且描述相符，请设置 \`seriesCharacterRef: "Li Meng"\`。
+    - 只有确认完全无关的新角色，才无需设置 ref 字段。
+    `;
+    }
+
+    // Items section
+    if (seriesContext && seriesContext.items && seriesContext.items.length > 0) {
+      const itemList = seriesContext.items.map(i =>
+        `- **${i.name}**: ${i.description || "无描述"}`
+      ).join('\n');
+
+      seriesContextSection += `
+    
+    **【系列资产库 - 物品】** 本剧集属于一个系列，以下是系列已有的重要物品：
+    
+    ${itemList}
+    
+    **【重要规则 - 物品匹配】**：
+    - **系列资产优先匹配**：请仔细比对故事中出现的物品与【系列资产库】。如果故事物品与系列物品匹配（包括名字相同、别名、或根据描述明显是同一物品），**必须**设置 \`seriesItemRef\` 为对应的**完整系列物品名**。
+    - 只有确认完全无关的新物品，才无需设置 ref 字段。
+    `;
+    }
+
+    const template = await getTemplate('analyzeCharactersAndItems');
+    return buildPrompt(template, {
+      storyText: text,
+      seriesContextSection: seriesContextSection
+    });
+  };
+
+  const responseText = await safeGenerateContent(storyText, createPrompt, {
+    modelKey: "story_parse",
+    logPrefix: "[analyzeCharactersAndItems]",
+    sanitizationConfig: sanitizationConfig
+  });
+
+  const parsed = parseJsonFromText(responseText) as { 
+    characters?: AnalyzedCharacter[]; 
+    items?: AnalyzedItem[] 
+  };
+  
+  return {
+    characters: parsed.characters || [],
+    items: parsed.items || []
+  };
+}
 
 export async function parseStory(
   storyText: string,
@@ -40,14 +116,15 @@ export async function parseStory(
 ) {
   logger.info("[parseStory] Starting decoupled story parsing...");
 
-  // Step 1 & 2: Analyze Characters and Items in Parallel
-  const charOptions: AnalyzeCharactersOptions = { seriesContext: options?.seriesContext };
-  const itemOptions: AnalyzeItemsOptions = { seriesContext: options?.seriesContext };
-
-  const [characters, items] = await Promise.all([
-    analyzeCharacters(storyText, charOptions),
-    analyzeItems(storyText, itemOptions)
-  ]);
+  // Step 1 & 2: Analyze Characters and Items in a single call
+  const { characters, items } = await analyzeCharactersAndItems(
+    storyText,
+    options?.seriesContext,
+    {
+      episode: undefined, // Can be added if needed
+      series: undefined
+    }
+  );
 
   logger.info(`[parseStory] Analyzed ${characters.length} characters and ${items.length} items.`);
 
@@ -65,31 +142,31 @@ export async function parseStory(
   const scenes = await splitScenes(storyText, splitOptions);
   logger.info(`[parseStory] Split into ${scenes.length} scenes. Target Duration: ${options?.targetDuration}`); // Added Log
 
-  // Step 4: Generate Panels for each scene with Concurrency Limit
-  // Use runConcurrentMapped to limit concurrency (e.g. 3) to avoid rate limits while speeding up
-  const { runConcurrentMapped } = await import("@/lib/infra/utils");
+  // Step 4: Generate Panels for all scenes in a single batch call
   const sceneCount = scenes.length;
+  const panelOptions: GeneratePanelsOptions = {
+    characters: characters,
+    representationType: options?.representationType,
+    narrationPreference: options?.narrationPreference,
+    targetDuration: options?.targetDuration,
+    sceneCount: sceneCount,
+    scriptText: options?.scriptText,
+    scriptBeats: options?.scriptBeats,
+    scriptDetailLevel: options?.scriptDetailLevel,
+    storyText: storyText, // Pass storyText for beat filtering
+    editingBuffer: options?.editingBuffer,
+  };
 
-  const scenesWithPanels = await runConcurrentMapped(scenes, 3, async (scene, index) => {
-    logger.info(`[parseStory] Generating panels for scene ${index + 1}/${sceneCount}: ${scene.name}`);
+  let scenesWithPanels: AnalyzedScene[];
 
-    const panelOptions: GeneratePanelsOptions = {
-      characters: characters,
-      representationType: options?.representationType,
-      narrationPreference: options?.narrationPreference,
-      targetDuration: options?.targetDuration,
-      sceneCount: sceneCount,
-      scriptText: options?.scriptText,
-      scriptBeats: options?.scriptBeats,
-      scriptDetailLevel: options?.scriptDetailLevel,
-      storyText: storyText, // Pass storyText for beat filtering
-      sceneIndex: index, // Pass scene index for progress display
-      totalScenes: sceneCount, // Pass total scenes for progress display
-    };
+  try {
+    // Try batch generation first
+    const panelsMap = await generatePanelsForAllScenes(scenes, panelOptions);
 
-    try {
-      const panels = await generatePanelsForScene(scene, panelOptions);
-
+    // Convert map to scenes with panels
+    scenesWithPanels = scenes.map((scene, index) => {
+      const panels = panelsMap.get(index) || [];
+      
       const normalizedPanels = panels.map(p => {
         if (options?.narrationPreference === 'none' && p.narration) {
           delete p.narration;
@@ -104,11 +181,44 @@ export async function parseStory(
         ...scene,
         panels: normalizedPanels
       };
-    } catch (e) {
-      logger.error(`[parseStory] Failed to generate panels for scene ${scene.name}`, e);
-      return { ...scene, panels: [] };
-    }
-  });
+    });
+  } catch (batchError) {
+    logger.warn("[parseStory] Batch panel generation failed, falling back to individual generation:", batchError as Error);
+    
+    // Fallback to individual generation
+    const { runConcurrentMapped } = await import("@/lib/infra/utils");
+    scenesWithPanels = await runConcurrentMapped(scenes, 3, async (scene, index) => {
+      logger.info(`[parseStory] Generating panels for scene ${index + 1}/${sceneCount}: ${scene.name}`);
+
+      const individualOptions: GeneratePanelsOptions = {
+        ...panelOptions,
+        sceneIndex: index,
+        totalScenes: sceneCount,
+      };
+
+      try {
+        const panels = await generatePanelsForScene(scene, individualOptions);
+
+        const normalizedPanels = panels.map(p => {
+          if (options?.narrationPreference === 'none' && p.narration) {
+            delete p.narration;
+          }
+          return p;
+        });
+
+        // Log panel count summary for each scene
+        logger.info(`[parseStory] 场景 ${index + 1}/${sceneCount} "${scene.name}"：已生成 ${normalizedPanels.length} 个分镜`);
+
+        return {
+          ...scene,
+          panels: normalizedPanels
+        };
+      } catch (e) {
+        logger.error(`[parseStory] Failed to generate panels for scene ${scene.name}`, e);
+        return { ...scene, panels: [] };
+      }
+    });
+  }
 
   return {
     characters,

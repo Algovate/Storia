@@ -107,7 +107,6 @@ export async function loadPanelDataForAnalysis(
             voiceConfig: typeof char.voiceConfig === 'string'
                 ? char.voiceConfig
                 : (char.voiceConfig ? JSON.stringify(char.voiceConfig) : null),
-            voiceId: char.voiceId || null,
         }));
 
         return {

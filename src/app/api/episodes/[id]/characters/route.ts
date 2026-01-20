@@ -4,7 +4,6 @@ import { transformCharacter } from "@/lib/characters/utils";
 import { handleApiError, successResponse, getRouteParams, notFoundResponse } from "@/lib/api/utils";
 import { analyzeCharacter } from "@/lib/ai/analyzeCharacter";
 import { recommendVoicesBatch, VoiceRecommendParams } from "@/lib/voice/recommender";
-import { voiceIdToVoiceConfig } from "@/lib/characters/utils";
 
 // POST /api/episodes/[id]/characters - Create a new character with AI extraction
 export async function POST(
@@ -104,12 +103,10 @@ export async function POST(
             const voice = voiceRecommendations[character.name];
 
             if (voice) {
-                const voiceConfig = voiceIdToVoiceConfig(voice.voiceId);
                 await prisma.character.update({
                     where: { id: character.id },
                     data: {
-                        voiceId: voice.voiceId,
-                        voiceConfig: JSON.stringify(voiceConfig),
+                        voiceConfig: JSON.stringify({ voiceId: voice.voiceId }),
                     },
                 });
                 console.log(`[Character Create] Voice: ${character.name} → ${voice.voiceName} (${voice.reason})`);

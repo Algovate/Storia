@@ -58,7 +58,9 @@ interface ParsedTaskMetadata {
 		charactersMatched?: Array<{ name: string; seriesName: string; method: string }>;
 		charactersUpdated?: Array<{ name: string }>;
 		itemsCreated?: Array<{ name: string; type?: string }>;
+		itemsMatched?: Array<{ name: string; seriesName: string; method: string }>;
 		scenesCreated?: Array<{ name: string; panelCount?: number }>;
+		locationsMatched?: Array<{ name: string; seriesName: string; method: string }>;
 	};
 	result?: {
 		sceneCount?: number;
@@ -313,13 +315,17 @@ function displaySaveProgressFeedback(
 	const currentCreatedCount = progress.charactersCreated?.length || 0;
 	const currentUpdatedCount = progress.charactersUpdated?.length || 0;
 	const currentItemsCount = progress.itemsCreated?.length || 0;
+	const currentItemsMatchedCount = progress.itemsMatched?.length || 0;
 	const currentScenesCount = progress.scenesCreated?.length || 0;
+	const currentLocationsMatchedCount = progress.locationsMatched?.length || 0;
 	
 	const previousMatchedCount = previousProgress?.charactersMatched?.length || 0;
 	const previousCreatedCount = previousProgress?.charactersCreated?.length || 0;
 	const previousUpdatedCount = previousProgress?.charactersUpdated?.length || 0;
 	const previousItemsCount = previousProgress?.itemsCreated?.length || 0;
+	const previousItemsMatchedCount = previousProgress?.itemsMatched?.length || 0;
 	const previousScenesCount = previousProgress?.scenesCreated?.length || 0;
+	const previousLocationsMatchedCount = previousProgress?.locationsMatched?.length || 0;
 	
 	// Check if data has changed from previous update
 	const hasChanges = 
@@ -327,7 +333,9 @@ function displaySaveProgressFeedback(
 		currentCreatedCount !== previousCreatedCount ||
 		currentUpdatedCount !== previousUpdatedCount ||
 		currentItemsCount !== previousItemsCount ||
-		currentScenesCount !== previousScenesCount;
+		currentItemsMatchedCount !== previousItemsMatchedCount ||
+		currentScenesCount !== previousScenesCount ||
+		currentLocationsMatchedCount !== previousLocationsMatchedCount;
 	
 	// Check if we have any data to display
 	const hasData = 
@@ -335,7 +343,9 @@ function displaySaveProgressFeedback(
 		currentCreatedCount > 0 ||
 		currentUpdatedCount > 0 ||
 		currentItemsCount > 0 ||
-		currentScenesCount > 0;
+		currentItemsMatchedCount > 0 ||
+		currentScenesCount > 0 ||
+		currentLocationsMatchedCount > 0;
 	
 	// Display logic:
 	// 1. Skip if already displayed (unless forced)
@@ -453,14 +463,26 @@ function displaySaveProgressFeedback(
 		parts.push(`items: ${allItemNames.join(', ')}`);
 	}
 	
+	// Display matched items
+	if (currentItemsMatchedCount > 0 && progress.itemsMatched) {
+		const allItemNames = progress.itemsMatched.map(i => i.name);
+		parts.push(`items matched: ${allItemNames.join(', ')}`);
+	}
+	
 	// Display all created scenes
 	if (currentScenesCount > 0 && progress.scenesCreated) {
 		const allSceneNames = progress.scenesCreated.map(s => s.name);
 		parts.push(`scenes: ${allSceneNames.join(', ')}`);
 	}
 	
+	// Display matched locations
+	if (currentLocationsMatchedCount > 0 && progress.locationsMatched) {
+		const allLocationNames = progress.locationsMatched.map(l => l.name);
+		parts.push(`locations matched: ${allLocationNames.join(', ')}`);
+	}
+	
 	if (parts.length > 0) {
-		verbose(`💾 Saving: ${parts.join(', ')}`);
+		verbose(`💾 Saving:\n  ${parts.join('\n  ')}`);
 	}
 }
 
@@ -747,7 +769,8 @@ export async function runParseCommand(
 		// Track previous metadata for incremental display
 		let previousMetadata: ParsedTaskMetadata | undefined = undefined;
 		let lastProgressMessage: string | undefined = undefined;
-
+		let lastFeedbackHash: string | undefined = undefined;
+		
 		// Process directly with progress callbacks
 		const result = await processStoryParsingSync(
 			episodeId,
@@ -767,10 +790,15 @@ export async function runParseCommand(
 				const messageChanged = message !== lastProgressMessage;
 				lastProgressMessage = message;
 				
+				// Check if feedback data has actually changed
+				const currentFeedbackHash = feedbackData ? JSON.stringify(feedbackData) : '';
+				const feedbackChanged = currentFeedbackHash !== lastFeedbackHash;
+				lastFeedbackHash = currentFeedbackHash;
+				
 				// Real-time progress display
 				if (isVerbose()) {
-					// Only show progress line if message changed or if we have meaningful feedback data
-					if (messageChanged || (feedbackData && Object.keys(feedbackData).length > 0)) {
+					// Only show progress line if message changed or if feedback data actually changed
+					if (messageChanged || (feedbackChanged && feedbackData && Object.keys(feedbackData).length > 0)) {
 						console.log(`\nProgress: \x1b[33m${progress}%\x1b[0m | ${message}`);
 					}
 					if (feedbackData) {

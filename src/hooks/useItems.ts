@@ -47,7 +47,6 @@ export function useItems({ episodeId, initialItems = [] }: UseItemsOptions) {
         description?: string,
         category?: string,
         imageUrl?: string,
-        seriesItemId?: string,
         imageFile?: File
     ) => {
         try {
@@ -57,7 +56,6 @@ export function useItems({ episodeId, initialItems = [] }: UseItemsOptions) {
                 description: description || undefined,
                 category: category || undefined,
                 imageUrl: imageUrl || undefined,
-                seriesItemId: seriesItemId || undefined,
             });
 
             if (!result.success || !result.data) {

@@ -6,61 +6,12 @@
 
 import path from "path";
 import fs from "fs";
-import { getSfxById, getDefaultSFXByType } from "@/lib/audio/bgm/library";
 import { getRuntimeSfxById, getRuntimeCandidatesByType } from "@/lib/audio/sfxLibraryRuntime";
 
 // Base directories for audio files
 const MUSIC_DIR = () => path.join(process.cwd(), 'public/music');
 const SFX_DIR = () => path.join(process.cwd(), 'public/sfx');
 
-/**
- * Resolves BGM or SFX paths with fallback logic (Library -> Legacy formats)
- * This is a simplified version that only uses library files
- */
-function resolveSmartAudioPath(type: 'bgm' | 'sfx', trackId: string): string | null {
-    const musicDir = MUSIC_DIR();
-    const sfxDir = SFX_DIR();
-
-    // 1. Try new SFX directory first (for new library entries)
-    if (type === 'sfx') {
-        const newSfxPath = path.join(sfxDir, `${trackId}.mp3`);
-        if (fs.existsSync(newSfxPath)) {
-            console.log(`[SFXResolver] Found SFX (New Library): ${path.basename(newSfxPath)}`);
-            return newSfxPath;
-        }
-    }
-
-    // 2. Try legacy music directory
-    const libPath = path.join(musicDir, `${trackId}.mp3`);
-    if (fs.existsSync(libPath)) {
-        console.log(`[SFXResolver] Found ${type.toUpperCase()} (Legacy Library): ${path.basename(libPath)}`);
-        return libPath;
-    }
-
-    // 3. Try Legacy formats (SFX only)
-    if (type === 'sfx') {
-        const legacyPrefixes = ['impact_', 'ambient_', 'foley_', 'env_', 'trans_', 'emotion_', 'ui_'];
-        for (const lp of legacyPrefixes) {
-            if (trackId.startsWith(lp)) {
-                // Try in new SFX directory
-                const newPath = path.join(sfxDir, `${trackId}.mp3`);
-                if (fs.existsSync(newPath)) {
-                    console.log(`[SFXResolver] Found SFX (New Format): ${path.basename(newPath)}`);
-                    return newPath;
-                }
-
-                // Try legacy sfx_ prefix format
-                const legacyPath = path.join(musicDir, `sfx_${trackId.replace(lp, '')}.mp3`);
-                if (fs.existsSync(legacyPath)) {
-                    console.log(`[SFXResolver] Found SFX (Legacy): ${path.basename(legacyPath)}`);
-                    return legacyPath;
-                }
-            }
-        }
-    }
-
-    return null;
-}
 
 /**
  * Resolve sound effect file path
@@ -114,19 +65,12 @@ export function resolveSFXPath(
             }
         }
 
-        // 1b. Try legacy library
-        const legacySfx = getSfxById(trackId);
-        if (legacySfx) {
-            const filePath = path.join(musicDir, legacySfx.filename);
-            if (fs.existsSync(filePath)) {
-                console.log(`[SFXResolver] Found SFX by legacy library ID: ${trackId} -> ${legacySfx.filename}`);
-                return filePath;
-            }
+        // 1b. Try direct filename matching in SFX dir
+        const localPath = path.join(sfxDir, `${trackId}.mp3`);
+        if (fs.existsSync(localPath)) {
+            console.log(`[SFXResolver] Found SFX by filename: ${trackId}.mp3`);
+            return localPath;
         }
-
-        // 1c. Fallback: Try direct filename matching
-        const localPath = resolveSmartAudioPath('sfx', trackId);
-        if (localPath) return localPath;
     }
 
     // 2. Fallback: Get valid default SFX by type from library (checking availability)
@@ -147,23 +91,9 @@ export function resolveSFXPath(
                 console.log(`[SFXResolver] Found SFX for type '${type}' (enhanced candidate): ${candidate.filename}`);
                 return newPath;
             }
-            // check legacy path just in case
-            const legacyPath = path.join(musicDir, candidate.filename);
-            if (fs.existsSync(legacyPath)) {
-                console.log(`[SFXResolver] Found SFX for type '${type}' (enhanced candidate, music dir): ${candidate.filename}`);
-                return legacyPath;
-            }
+
         }
 
-        // 2b. Try legacy library default (if still not found)
-        const legacyDefault = getDefaultSFXByType(type);
-        if (legacyDefault) {
-            const filePath = path.join(musicDir, legacyDefault.filename);
-            if (fs.existsSync(filePath)) {
-                console.log(`[SFXResolver] Found default SFX for type '${type}' (legacy): ${legacyDefault.filename}`);
-                return filePath;
-            }
-        }
     }
 
     console.warn(`[SFXResolver] No sound effect found for type: ${type}, trackId: ${trackId || 'none'}`);
@@ -175,8 +105,7 @@ export function resolveSFXPath(
  */
 export function sfxFileExists(filename: string): boolean {
     const sfxPath = path.join(SFX_DIR(), filename);
-    const musicPath = path.join(MUSIC_DIR(), filename);
-    return fs.existsSync(sfxPath) || fs.existsSync(musicPath);
+    return fs.existsSync(sfxPath);
 }
 
 /**
@@ -185,9 +114,6 @@ export function sfxFileExists(filename: string): boolean {
 export function getSfxFilePath(filename: string): string | null {
     const sfxPath = path.join(SFX_DIR(), filename);
     if (fs.existsSync(sfxPath)) return sfxPath;
-
-    const musicPath = path.join(MUSIC_DIR(), filename);
-    if (fs.existsSync(musicPath)) return musicPath;
 
     return null;
 }

@@ -22,7 +22,7 @@ import { ItemCard } from "./ItemCard";
 
 interface ItemLibraryProps {
     items: EpisodeItem[];
-    onAddItem: (name: string, description?: string, category?: string, imageUrl?: string, seriesItemId?: string, imageFile?: File) => Promise<EpisodeItem | void>;
+    onAddItem: (name: string, description?: string, category?: string, imageUrl?: string, imageFile?: File) => Promise<EpisodeItem | void>;
     onUpdateItem: (id: string, updates: Partial<EpisodeItem>) => Promise<EpisodeItem | void>;
     onRefresh?: () => void | Promise<void>;
     isLoading?: boolean;
@@ -70,7 +70,6 @@ export function ItemLibrary({
                 newItemDesc || undefined,
                 newItemCategory !== "other" ? newItemCategory : undefined,
                 selectedFile ? undefined : (newItemImageUrl || undefined),
-                undefined,
                 selectedFile || undefined
             );
             setIsAddDialogOpen(false);

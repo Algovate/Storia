@@ -41,7 +41,7 @@ const serializeStringArray = (value: string): string => {
 
 interface CharactersAndResourcesCardProps {
     panel: Panel;
-    onPanelChange: (field: string, value: string) => void;
+    onPanelChange: (field: string, value: string | EpisodeItem[]) => void;
     seriesItems?: SeriesItem[];
     episodeItems?: EpisodeItem[];
 }
@@ -69,30 +69,23 @@ export function CharactersAndResourcesCard({
             <div className="space-y-0.5">
                 <CompactSelect
                     label="关联物品"
-                    value={panel.episodeItemId || panel.seriesItemId || ""}
+                    value={panel.items?.[0]?.id || ""}
                     options={[
                         { value: "", label: "无" },
                         ...episodeItems.map(item => ({
                             value: item.id,
                             label: item.name,
                             description: item.category ? `[${item.category}]` : undefined
-                        })),
-                        ...seriesItems.map(item => ({
-                            value: item.id,
-                            label: item.name,
-                            description: item.category ? `[系列-${item.category}]` : "[系列]"
                         }))
                     ]}
                     onChange={(value) => {
                         if (value === "") {
-                            onPanelChange("episodeItemId", "");
-                            onPanelChange("seriesItemId", "");
-                        } else if (episodeItems.find(i => i.id === value)) {
-                            onPanelChange("episodeItemId", value);
-                            onPanelChange("seriesItemId", "");
-                        } else if (seriesItems.find(i => i.id === value)) {
-                            onPanelChange("seriesItemId", value);
-                            onPanelChange("episodeItemId", "");
+                            onPanelChange("items", [] as EpisodeItem[]);
+                        } else {
+                            const selected = episodeItems.find(i => i.id === value);
+                            if (selected) {
+                                onPanelChange("items", [selected] as EpisodeItem[]);
+                            }
                         }
                     }}
                 />

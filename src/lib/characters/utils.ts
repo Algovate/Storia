@@ -7,28 +7,15 @@ type CharacterWithReferenceImage = Prisma.CharacterGetPayload<{
 }>;
 
 /**
- * Convert legacy voiceId to voiceConfig for backward compatibility
+ * Parse voiceConfig from JSON string
  */
-export function voiceIdToVoiceConfig(voiceId: string): VoiceConfig {
-    return {
-        voiceId,
-    };
-}
-
-/**
- * Parse voiceConfig from JSON string, or convert voiceId if present
- */
-export function parseVoiceConfig(voiceConfigStr: string | null, voiceId: string | null): VoiceConfig | null {
+export function parseVoiceConfig(voiceConfigStr: string | null): VoiceConfig | null {
     if (voiceConfigStr) {
         try {
             return JSON.parse(voiceConfigStr) as VoiceConfig;
         } catch (e) {
             console.error("Failed to parse voiceConfig:", e);
         }
-    }
-    // Backward compatibility: use voiceId if voiceConfig is not present
-    if (voiceId) {
-        return voiceIdToVoiceConfig(voiceId);
     }
     return null;
 }
@@ -42,7 +29,7 @@ export function transformCharacter(character: CharacterWithReferenceImage): Char
         ...character,
         description: character.description ?? null,
         personality: character.personality ?? null,
-        voiceConfig: parseVoiceConfig(character.voiceConfig, character.voiceId),
+        voiceConfig: parseVoiceConfig(character.voiceConfig),
     };
 }
 

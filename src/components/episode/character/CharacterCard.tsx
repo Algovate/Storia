@@ -42,7 +42,7 @@ export function CharacterCard({
 
     const handlePlayPreview = async (e: React.MouseEvent) => {
         e.stopPropagation();
-        const voiceId = character.voiceConfig?.voiceId || character.voiceId;
+        const voiceId = character.voiceConfig?.voiceId;
         if (!voiceId) return;
 
         if (isPlayingPreview && activeAudioRef.current) {
@@ -79,8 +79,7 @@ export function CharacterCard({
         }
     };
 
-    const initialVoiceConfig: VoiceConfig = character.voiceConfig ||
-        (character.voiceId ? { voiceId: character.voiceId } : { voiceId: "Puck" });
+    const initialVoiceConfig: VoiceConfig = character.voiceConfig || { voiceId: "Puck" };
 
     const [editData, setEditData] = useState({
         name: character.name,

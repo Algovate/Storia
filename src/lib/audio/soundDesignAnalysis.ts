@@ -47,10 +47,7 @@ export function extractCharacterFromDialogue(
     // Transform Prisma character to Character type (parse voiceConfig)
     return {
         ...prismaCharacter,
-        voiceConfig: parseVoiceConfig(
-            prismaCharacter.voiceConfig as string | null,
-            prismaCharacter.voiceId
-        ),
+        voiceConfig: parseVoiceConfig(prismaCharacter.voiceConfig as string | null),
     };
 }
 

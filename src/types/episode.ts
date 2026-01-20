@@ -211,7 +211,6 @@ export interface EpisodeItem {
     thumbnailUrl?: string | null;
     imageData?: Uint8Array | null;
     isConfirmed?: boolean;
-    seriesItemId?: string | null;
     createdAt?: Date | string;
     updatedAt?: Date | string;
 }
@@ -236,26 +235,16 @@ export interface Scene {
     setting: string | null;
     episodeLocationId?: string | null;
     episodeLocation?: (EpisodeLocation & { seriesLocation?: SeriesLocation | null }) | null;
-    seriesItemId?: string | null;
-    seriesItem?: SeriesItem | null;
     items?: EpisodeItem[];
     evidenceRefs?: string | null;
     evidenceNote?: string | null;
     sceneReason?: string | null;
     panels?: Panel[];
-    referenceImage?: SceneReferenceImage | null;
 }
 
-export interface SceneReferenceImage {
-    id: string;
-    sceneId: string;
-    imageUrl: string;
-    thumbnailUrl: string | null;
-    isConfirmed: boolean;
-}
 
 export interface VoiceConfig {
-    voiceId: string;           // 基础音色ID（保持兼容）
+    voiceId: string;
     timbre?: 'light' | 'thick'; // 音色（轻/厚）
     speed?: 'slow' | 'normal' | 'fast'; // 语速
     emotionVariation?: boolean; // 是否支持情绪变化
@@ -278,8 +267,6 @@ export interface Character {
     profession?: string | null; // Profession/occupation (e.g., "teacher", "warrior", "mage")
     storyRole?: string | null;  // Story role/position (e.g., "protagonist", "mentor", "antagonist")
     background?: string | null; // Background story/description
-    /** @deprecated Use voiceConfig instead */
-    voiceId?: string | null;
     voiceConfig?: VoiceConfig | null; // JSON parsed VoiceConfig
     seriesCharacterId?: string | null;
     seriesCharacter?: SeriesCharacter | null;
@@ -505,11 +492,6 @@ export interface Panel {
     // Items - Multi-item support
     items?: EpisodeItem[];  // Array of associated episode items (many-to-many)
 
-    // Legacy single item support (kept for backward compatibility)
-    seriesItemId?: string | null;
-    seriesItem?: SeriesItem | null;
-    episodeItemId?: string | null;
-    episodeItem?: EpisodeItem | null;
 
     scene?: Scene | null;
     createdAt?: Date;
