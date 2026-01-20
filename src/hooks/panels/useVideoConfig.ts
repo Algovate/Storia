@@ -553,7 +553,7 @@ export function useVideoConfig({
         if (!selectedPanel) return;
         setGeneratingVideoPanel(selectedPanel.id);
         try {
-            const modelLabel = model.includes('volcengine') ? 'AI视频' : '动效视频';
+            const modelLabel = model === 'local-ffmpeg' ? '动效视频' : 'AI视频';
             toastRef.current.info(`开始生成${modelLabel}...`);
 
             const res = await fetch(`/api/episodes/${episodeId}/shots/generate`, {
