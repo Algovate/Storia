@@ -13,6 +13,7 @@ import type {
     EpisodeUpdatePayload,
 } from "@/types/socket";
 import { SocketEventType } from "@/types/socket";
+import { logger } from "@/lib/infra/logger";
 
 // Type alias for our typed Socket.io server
 type TypedSocketServer = SocketIOServer<ClientToServerEvents, ServerToClientEvents, Record<string, never>, SocketData>;
@@ -27,7 +28,7 @@ const globalForSocket = globalThis as unknown as { io: TypedSocketServer | null 
  */
 export function setSocketIO(socketIO: TypedSocketServer): void {
     globalForSocket.io = socketIO;
-    console.log("[Socket] Socket.io instance registered");
+    logger.debug("[Socket] Socket.io instance registered");
 }
 
 /**
@@ -46,18 +47,30 @@ function getEpisodeRoom(episodeId: string): string {
 }
 
 /**
- * Emit a panel update to all clients in the episode room
+ * Helper to emit a socket event with logging
  */
-export function emitPanelUpdate(payload: PanelUpdatePayload): void {
+function emitWithLogging<T extends { episodeId: string }>(
+    eventType: SocketEventType,
+    payload: T,
+    room: string,
+    logData?: Record<string, unknown>
+): void {
     const io = getSocketIO();
     if (!io) {
-        console.log("[Socket] Socket.io not initialized, skipping panel update broadcast");
+        logger.debug(`[Socket] Socket.io not initialized, skipping ${eventType} broadcast`);
         return;
     }
 
+    io.to(room).emit(eventType, payload);
+    logger.debug(`[Socket] Emitted ${eventType} to room ${room}`, logData);
+}
+
+/**
+ * Emit a panel update to all clients in the episode room
+ */
+export function emitPanelUpdate(payload: PanelUpdatePayload): void {
     const room = getEpisodeRoom(payload.episodeId);
-    io.to(room).emit(SocketEventType.PANEL_UPDATE, payload);
-    console.log(`[Socket] Emitted PANEL_UPDATE to room ${room}:`, {
+    emitWithLogging(SocketEventType.PANEL_UPDATE, payload, room, {
         panelId: payload.panelId,
         status: payload.status,
     });
@@ -78,15 +91,8 @@ export function emitBatchProgress(payload: BatchProgressPayload): void {
  * Emit a task update to all clients in the episode room
  */
 export function emitTaskUpdate(payload: TaskUpdatePayload): void {
-    const io = getSocketIO();
-    if (!io) {
-        console.log("[Socket] Socket.io not initialized, skipping task update broadcast");
-        return;
-    }
-
     const room = getEpisodeRoom(payload.episodeId);
-    io.to(room).emit(SocketEventType.TASK_UPDATE, payload);
-    console.log(`[Socket] Emitted TASK_UPDATE to room ${room}:`, {
+    emitWithLogging(SocketEventType.TASK_UPDATE, payload, room, {
         taskId: payload.taskId,
         status: payload.status,
     });
@@ -96,12 +102,8 @@ export function emitTaskUpdate(payload: TaskUpdatePayload): void {
  * Emit task completion event
  */
 export function emitTaskComplete(payload: TaskUpdatePayload): void {
-    const io = getSocketIO();
-    if (!io) return;
-
     const room = getEpisodeRoom(payload.episodeId);
-    io.to(room).emit(SocketEventType.TASK_COMPLETE, payload);
-    console.log(`[Socket] Emitted TASK_COMPLETE to room ${room}:`, {
+    emitWithLogging(SocketEventType.TASK_COMPLETE, payload, room, {
         taskId: payload.taskId,
     });
 }

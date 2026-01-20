@@ -1259,11 +1259,14 @@ async function main() {
 			process.exit(1);
 		}
 
+		const verbose = hasOption(options, "verbose") || hasOption(options, "v");
+
 		await runParseCommand(episodeId, {
 			detailLevel,
 			wait,
 			timeout,
 			editingBuffer,
+			verbose,
 		});
 		return;
 	}

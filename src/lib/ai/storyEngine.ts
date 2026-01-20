@@ -447,7 +447,7 @@ export async function expandPanelActionIfNeeded(
   const assessment = assessActionQuality(currentAction);
 
   if (assessment.needsExpansion) {
-    logger.info(`[expandPanelActionIfNeeded] 自动扩展 action (质量评分: ${assessment.score.toFixed(2)}, 原因: ${assessment.reasons.join(', ')})`);
+    logger.debug(`[expandPanelActionIfNeeded] 自动扩展 action (质量评分: ${assessment.score.toFixed(2)}, 原因: ${assessment.reasons.join(', ')})`);
     try {
       return await expandPanelAction(currentAction, context);
     } catch (error) {

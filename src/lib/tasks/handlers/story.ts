@@ -87,16 +87,68 @@ function getUserFriendlyError(error: unknown): string {
 }
 
 /**
- * Update task progress with optional message
+ * Update task progress with optional message and feedback data
  */
 async function updateProgress(
     task: AsyncTask,
     progress: number,
-    message?: string
+    message?: string,
+    feedbackData?: Record<string, unknown>,
+    metrics?: ParseMetrics
 ) {
+    // Build metadata object
+    const metadata: Record<string, unknown> = {};
+    if (message) {
+        metadata.message = message;
+    }
+    if (feedbackData) {
+        Object.assign(metadata, feedbackData);
+    }
+    // Include metrics if provided
+    if (metrics && Object.keys(metrics).length > 0) {
+        metadata.metrics = metrics;
+    }
+
+    // Update database with metadata (for CLI polling)
+    const currentTask = await prisma.asyncTask.findUnique({
+        where: { id: task.id },
+        select: { metadata: true }
+    });
+    
+    let currentMetadata: Record<string, unknown> = {};
+    try {
+        if (currentTask?.metadata) {
+            const parsed = typeof currentTask.metadata === 'string' 
+                ? JSON.parse(currentTask.metadata) 
+                : currentTask.metadata;
+            if (typeof parsed === 'object' && parsed !== null) {
+                currentMetadata = parsed as Record<string, unknown>;
+            }
+        }
+    } catch {
+        // Ignore parse errors
+    }
+
+    // Merge new feedback data into existing metadata
+    // Preserve existing metrics and merge new ones
+    const existingMetrics = currentMetadata.metrics as ParseMetrics | undefined;
+    const mergedMetrics = metrics && Object.keys(metrics).length > 0
+        ? { ...existingMetrics, ...metrics }
+        : existingMetrics;
+    
+    const mergedMetadata = { 
+        ...currentMetadata, 
+        ...metadata,
+        ...(mergedMetrics && { metrics: mergedMetrics })
+    };
+
     await prisma.asyncTask.update({
         where: { id: task.id },
-        data: { progress, status: "RUNNING" }
+        data: { 
+            progress, 
+            status: "RUNNING",
+            metadata: JSON.stringify(mergedMetadata)
+        }
     });
 
     const payload: Parameters<typeof emitTaskUpdate>[0] = {
@@ -104,12 +156,8 @@ async function updateProgress(
         episodeId: task.episodeId,
         status: "RUNNING",
         progress,
+        metadata: Object.keys(metadata).length > 0 ? metadata : undefined,
     };
-
-    // Store message in metadata if provided
-    if (message) {
-        payload.metadata = { message };
-    }
 
     emitTaskUpdate(payload);
 }
@@ -253,7 +301,7 @@ export async function handleStoryParsingTask(task: AsyncTask) {
 
     try {
         // 1. Initialize (10%)
-        await updateProgress(task, 10, "初始化");
+        await updateProgress(task, 10, "初始化", undefined, metrics);
 
         const metadata = JSON.parse(task.metadata || "{}") as StoryParsingMetadata;
         const { rawText, narrationPreference, targetDuration, panelCountRange, editingBuffer } = metadata;
@@ -270,7 +318,7 @@ export async function handleStoryParsingTask(task: AsyncTask) {
         const seriesContextStartTime = Date.now();
         let seriesContext = undefined;
         if (episode.seriesId) {
-            await updateProgress(task, 20, "获取系列上下文");
+            await updateProgress(task, 20, "获取系列上下文", undefined, metrics);
 
             const [seriesCharacters, seriesLocations, seriesItems] = await Promise.all([
                 prisma.seriesCharacter.findMany({
@@ -297,9 +345,22 @@ export async function handleStoryParsingTask(task: AsyncTask) {
                         type: i.category,
                     })),
                 };
+                
+                // Update progress with series context info
+                metrics.seriesContextTime = Date.now() - seriesContextStartTime;
+                await updateProgress(task, 20, "获取系列上下文", {
+                    seriesContext: {
+                        characters: seriesContext.characters.length,
+                        locations: seriesContext.locations.length,
+                        items: seriesContext.items.length,
+                    }
+                }, metrics);
+            } else {
+                metrics.seriesContextTime = Date.now() - seriesContextStartTime;
             }
+        } else {
+            metrics.seriesContextTime = Date.now() - seriesContextStartTime;
         }
-        metrics.seriesContextTime = Date.now() - seriesContextStartTime;
 
         // 3. Generate script (30%)
         const requestedDetailLevel = metadata.detailLevel || "medium";
@@ -308,7 +369,7 @@ export async function handleStoryParsingTask(task: AsyncTask) {
         const scriptTimeout = 300000; // 5 minutes
 
         try {
-            await updateProgress(task, 30, "生成剧本");
+            await updateProgress(task, 30, "生成剧本", undefined, metrics);
             const scriptStartTime = Date.now();
 
             scriptResult = await withTimeout(
@@ -324,10 +385,24 @@ export async function handleStoryParsingTask(task: AsyncTask) {
 
             metrics.scriptGenerationTime = Date.now() - scriptStartTime;
 
+            // Update progress with script result summary
+            if (scriptResult) {
+                await updateProgress(task, 30, "生成剧本", {
+                    scriptResult: {
+                        beats: scriptResult.beats.map(b => ({
+                            id: b.id,
+                            title: b.title,
+                            summary: b.summary ? (b.summary.length > 100 ? b.summary.substring(0, 100) + '...' : b.summary) : undefined,
+                        })),
+                        detailLevel: scriptResult.detailLevel,
+                    }
+                }, metrics);
+            }
+
             // 4. Validate beat quality (35%)
             if (scriptResult.beats.length > 0) {
                 if (analysisConfig.beat_validation?.enabled) {
-                    await updateProgress(task, 35, "验证 beat 质量");
+                    await updateProgress(task, 35, "验证 beat 质量", undefined, metrics);
                     const validationStartTime = Date.now();
 
                     const validation = await validateBeatQuality(scriptResult.beats);
@@ -364,6 +439,15 @@ export async function handleStoryParsingTask(task: AsyncTask) {
                     } else {
                         logger.info(`[StoryTask] All ${scriptResult.beats.length} beats passed validation`);
                     }
+                    
+                    // Update progress with validation results
+                    await updateProgress(task, 35, "验证 beat 质量", {
+                        beatValidation: {
+                            total: scriptResult.beats.length,
+                            passed: validation.passed.length,
+                            failed: validation.failed.length,
+                        }
+                    }, metrics);
                 }
             }
         } catch (error) {
@@ -372,7 +456,7 @@ export async function handleStoryParsingTask(task: AsyncTask) {
         }
 
         // 5. Parse Story (40%)
-        await updateProgress(task, 40, "解析故事");
+        await updateProgress(task, 40, "解析故事", undefined, metrics);
         const parseStartTime = Date.now();
         const parseTimeout = 600000; // 10 minutes
 
@@ -393,6 +477,75 @@ export async function handleStoryParsingTask(task: AsyncTask) {
         );
 
         metrics.parseStoryTime = Date.now() - parseStartTime;
+
+        // Calculate shot timeline statistics
+        let shotTimelineStats: {
+            panelsWithTimeline: number;
+            totalPanels: number;
+            totalPhases: number;
+            averagePhases: number;
+            coverage: number;
+        } | undefined;
+        
+        if (parsedData.scenes) {
+            let totalPanels = 0;
+            let panelsWithTimeline = 0;
+            let totalPhases = 0;
+            
+            for (const scene of parsedData.scenes) {
+                if (scene.panels) {
+                    for (const panel of scene.panels) {
+                        totalPanels++;
+                        // Check if panel has shotTimeline (could be in different formats)
+                        const panelData = panel as { shotTimeline?: unknown[] | unknown };
+                        if (panelData.shotTimeline) {
+                            panelsWithTimeline++;
+                            if (Array.isArray(panelData.shotTimeline)) {
+                                totalPhases += panelData.shotTimeline.length;
+                            }
+                        }
+                    }
+                }
+            }
+            
+            if (totalPanels > 0) {
+                shotTimelineStats = {
+                    panelsWithTimeline,
+                    totalPanels,
+                    totalPhases,
+                    averagePhases: panelsWithTimeline > 0 ? totalPhases / panelsWithTimeline : 0,
+                    coverage: panelsWithTimeline / totalPanels,
+                };
+            }
+        }
+
+        // Update progress with parse result summary
+        await updateProgress(task, 40, "解析故事", {
+            parseResult: {
+                characters: (parsedData.characters || []).map((c: unknown) => {
+                    const char = c as { name?: string; storyRole?: string };
+                    return {
+                        name: char.name,
+                        storyRole: char.storyRole,
+                    };
+                }),
+                items: (parsedData.items || []).map((i: unknown) => {
+                    const item = i as { name?: string; type?: string; category?: string };
+                    return {
+                        name: item.name,
+                        type: item.type || item.category,
+                    };
+                }),
+                scenes: (parsedData.scenes || []).map((s: unknown) => {
+                    const scene = s as { name?: string; panels?: unknown[] };
+                    return {
+                        name: scene.name,
+                        panels: scene.panels,
+                    };
+                }),
+                shotTimeline: shotTimelineStats,
+            }
+        }, metrics);
 
         // Validate parsed data has required structure
         const typedParsedData = parsedData as {
@@ -417,7 +570,7 @@ export async function handleStoryParsingTask(task: AsyncTask) {
         // 6. Validate beat-panel mapping (45%)
         if (scriptResult && scriptResult.beats.length > 0 && typedParsedData.scenes) {
             try {
-                await updateProgress(task, 45, "验证 beat-panel 映射");
+                await updateProgress(task, 45, "验证 beat-panel 映射", undefined, metrics);
                 const mappingStartTime = Date.now();
 
                 // Convert ScriptBeat[] to EnhancedScriptBeat[] for validation
@@ -489,7 +642,9 @@ export async function handleStoryParsingTask(task: AsyncTask) {
                     await updateProgress(
                         task,
                         batchProgress,
-                        `扩展动作描述 ${i + 1}-${Math.min(i + BATCH_SIZE, panelsToExpand.length)}/${panelsToExpand.length}`
+                        `扩展动作描述 ${i + 1}-${Math.min(i + BATCH_SIZE, panelsToExpand.length)}/${panelsToExpand.length}`,
+                        undefined,
+                        metrics
                     );
 
                     const results = await Promise.allSettled(
@@ -523,6 +678,27 @@ export async function handleStoryParsingTask(task: AsyncTask) {
                             logger.warn(`[StoryTask] Failed to expand action for panel:`, { errorMsg });
                         }
                     });
+
+                    // Update metrics with current progress
+                    metrics.actionExpansionTime = Date.now() - expansionStartTime;
+                    metrics.actionExpansionCount = expandedCount;
+                    metrics.actionExpansionFailed = failedCount;
+
+                    // Update progress with current batch statistics
+                    await updateProgress(
+                        task,
+                        batchProgress,
+                        `扩展动作描述 ${i + 1}-${Math.min(i + BATCH_SIZE, panelsToExpand.length)}/${panelsToExpand.length}`,
+                        {
+                            actionExpansion: {
+                                total: panelsToExpand.length,
+                                expanded: expandedCount,
+                                failed: failedCount,
+                                processed: Math.min(i + BATCH_SIZE, panelsToExpand.length),
+                            }
+                        },
+                        metrics
+                    );
                 }
 
                 metrics.actionExpansionTime = Date.now() - expansionStartTime;
@@ -533,12 +709,34 @@ export async function handleStoryParsingTask(task: AsyncTask) {
                     logger.info(`[StoryTask] Expanded ${expandedCount} panel actions (${failedCount} failed)`);
                 }
 
-                await updateProgress(task, 60, `完成动作描述扩展（${expandedCount} 个成功，${failedCount} 个失败）`);
+                // Calculate average action length
+                let totalActionLength = 0;
+                let actionCount = 0;
+                for (const scene of typedParsedData.scenes) {
+                    if (scene.panels) {
+                        for (const panel of scene.panels) {
+                            if (panel.action) {
+                                totalActionLength += panel.action.length;
+                                actionCount++;
+                            }
+                        }
+                    }
+                }
+                const averageLength = actionCount > 0 ? totalActionLength / actionCount : 0;
+
+                await updateProgress(task, 60, `完成动作描述扩展（${expandedCount} 个成功，${failedCount} 个失败）`, {
+                    actionExpansion: {
+                        total: panelsToExpand.length,
+                        expanded: expandedCount,
+                        failed: failedCount,
+                        averageLength: Math.round(averageLength),
+                    }
+                }, metrics);
             }
         }
 
         // 8. Save to DB (80%)
-        await updateProgress(task, 80, "保存到数据库");
+        await updateProgress(task, 80, "保存到数据库", undefined, metrics);
         const saveStartTime = Date.now();
         const saveTimeout = 180000; // 3 minutes
 
@@ -556,6 +754,24 @@ export async function handleStoryParsingTask(task: AsyncTask) {
         );
 
         metrics.saveToDbTime = Date.now() - saveStartTime;
+
+        // Update progress with locations info
+        if (result.story?.scenes) {
+            const locations: Array<{ name?: string; setting?: string }> = [];
+            for (const scene of result.story.scenes) {
+                if (scene.episodeLocation) {
+                    locations.push({
+                        name: scene.episodeLocation.name || undefined,
+                        setting: scene.episodeLocation.setting || undefined,
+                    });
+                }
+            }
+            if (locations.length > 0) {
+                await updateProgress(task, 80, "保存到数据库", {
+                    locations: locations.slice(0, 10), // Limit to first 10
+                }, metrics);
+            }
+        }
 
         // 9. Calculate total time and prepare completion result
         metrics.totalTime = Date.now() - startTime;
@@ -607,7 +823,7 @@ export async function handleStoryParsingTask(task: AsyncTask) {
         };
 
         // 10. Mark Succeeded (100%)
-        await updateProgress(task, 100, "完成");
+        await updateProgress(task, 100, "完成", undefined, metrics);
 
         await prisma.asyncTask.update({
             where: { id: task.id },

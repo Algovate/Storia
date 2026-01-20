@@ -165,7 +165,7 @@ function filterBeatsForScene(
         .sort((a, b) => b.confidence - a.confidence) // Sort by confidence descending
         .map(match => match.beat);
 
-    logger.info(`[filterBeatsForScene] Filtered ${beats.length} beats to ${filteredBeats.length} for scene "${scene.name}" (threshold: ${threshold})`);
+    logger.debug(`[filterBeatsForScene] Filtered ${beats.length} beats to ${filteredBeats.length} for scene "${scene.name}" (threshold: ${threshold})`);
     return filteredBeats;
 }
 
@@ -206,9 +206,9 @@ export async function generatePanelsForScene(
 
         quantityInstruction = `本场景参考分镜数：${minShots} - ${maxShots} 个（基于时长参考 ${sceneEffectiveDuration}s）。这是一个软性建议，如果需要更多分镜来保证质量，请随意调整。`;
 
-        logger.info(`[generatePanelsForScene] Scene Pacing Guide: ${sceneEffectiveDuration}s (Soft Limit) for scene "${scene.name}". Suggesting ${minShots}-${maxShots} shots.`);
+        logger.debug(`[generatePanelsForScene] Scene Pacing Guide: ${sceneEffectiveDuration}s (Soft Limit) for scene "${scene.name}". Suggesting ${minShots}-${maxShots} shots.`);
     } else {
-        logger.info(`[generatePanelsForScene] No duration guidance. Effective: ${sceneEffectiveDuration}, Target: ${baseTargetDuration}`);
+        logger.debug(`[generatePanelsForScene] No duration guidance. Effective: ${sceneEffectiveDuration}, Target: ${baseTargetDuration}`);
     }
 
     // Build character context
@@ -245,7 +245,7 @@ export async function generatePanelsForScene(
         - 如果 Beat 中有明确的 cameraHint，请尽量采纳。
         - 分镜应覆盖这些 Beats 的关键内容。`;
         } else {
-            logger.info(`[generatePanelsForScene] No beats matched scene "${scene.name}", using scriptText fallback if available`);
+            logger.debug(`[generatePanelsForScene] No beats matched scene "${scene.name}", using scriptText fallback if available`);
             // Fallback to scriptText if no beats match
             if (options.scriptText) {
                 scriptContext = `
