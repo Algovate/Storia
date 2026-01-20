@@ -1,14 +1,19 @@
 import prisma from "@/lib/infra/db";
-import { Prisma, Character, SeriesCharacter, SeriesLocation, SeriesItem, EpisodeItem } from "@prisma/client";
+import { Prisma, Character, EpisodeItem } from "@prisma/client";
 import { transformCharacters } from "@/lib/characters/utils";
 import { recommendVoicesBatch, VoiceRecommendParams } from "@/lib/voice/recommender";
-import { ParsedStoryData, ParsedCharacter, ParsedScene, EvidenceRef, ParsedItem, ParsedPanel } from "@/lib/types/story";
+import { ParsedStoryData, ParsedCharacter, ParsedScene, ParsedItem, ParsedPanel } from "@/lib/types/story";
 import { SeriesService } from "@/lib/episode/services/seriesService";
 import type { ScriptResult } from "@/types/script";
-import { logger } from "@/lib/infra/logger"; // Import logger
+import { logger } from "@/lib/infra/logger";
 import { formatShotTimeline } from "@/lib/video/shotTimelineFormatter";
 import { normalizePhasesFromParsedPanel } from "@/lib/video/utils/phaseNormalizer";
-import type { ShotTimelinePhase } from "@/types/keyframes";
+import { mergeProgress, createProgressCollector } from "./utils/progressTracker";
+import { cleanupCreatedResources, type CreatedResources } from "./utils/resourceCleanup";
+import { createCharacters } from "./resourceCreators/characterCreator";
+import { createItems } from "./resourceCreators/itemCreator";
+import { createScenes } from "./resourceCreators/sceneCreator";
+import { createPanels } from "./resourceCreators/panelCreator";
 
 /**
  * Save progress callback type
@@ -24,10 +29,18 @@ export interface SaveProgress {
     locationsMatched?: Array<{ name: string; seriesName: string; method: string }>;
 }
 
+/**
+ * Transaction timeout configurations
+ */
+const TRANSACTION_TIMEOUTS = {
+    QUICK: { timeout: 10000, maxWait: 5000 },      // 10s - quick operations
+    MEDIUM: { timeout: 60000, maxWait: 10000 },    // 60s - moderate operations
+    SCENES: { timeout: 120000, maxWait: 10000 },   // 120s - scene creation
+    PANELS: { timeout: 180000, maxWait: 10000 },   // 180s - panel batch creation
+} as const;
+
 export class StoryService {
-    /**
-     * Save parsed story data to the database
-     */
+
     /**
      * Save parsed story data to the database.
      * 
@@ -57,123 +70,167 @@ export class StoryService {
         });
 
         // Collect progress information
-        const saveProgress: SaveProgress = {
-            charactersCreated: [],
-            charactersMatched: [],
-            charactersUpdated: [],
-            itemsCreated: [],
-            itemsMatched: [],
-            scenesCreated: [],
-            scenesMatched: [],
-            locationsMatched: []
-        };
+        const saveProgress: SaveProgress = {};
 
-        // Progress callback wrapper that accumulates data
+        // Progress callback wrapper that accumulates data and calls external callback
         const progressCallback = async (progress: SaveProgress) => {
-            if (progress.charactersCreated) {
-                saveProgress.charactersCreated!.push(...progress.charactersCreated);
-            }
-            if (progress.charactersMatched) {
-                saveProgress.charactersMatched!.push(...progress.charactersMatched);
-            }
-            if (progress.charactersUpdated) {
-                saveProgress.charactersUpdated!.push(...progress.charactersUpdated);
-            }
-            if (progress.itemsCreated) {
-                saveProgress.itemsCreated!.push(...progress.itemsCreated);
-            }
-            if (progress.itemsMatched) {
-                saveProgress.itemsMatched!.push(...progress.itemsMatched);
-            }
-            if (progress.scenesCreated) {
-                saveProgress.scenesCreated!.push(...progress.scenesCreated);
-            }
-            if (progress.locationsMatched) {
-                saveProgress.locationsMatched!.push(...progress.locationsMatched);
-            }
+            mergeProgress(saveProgress, progress);
             
-            // Call external progress callback if provided
+            // Call external progress callback if provided (after transaction completes)
             if (onProgress) {
                 await onProgress(saveProgress);
             }
         };
 
-        // Use a transaction to ensure all-or-nothing data persistance
-        // Note: autoConfigureVoices stays outside because it involves external AI calls
-        const { story, characters: savedCharacters, sceneCount, panelCount, createdEpisodeItems } = await prisma.$transaction(async (tx) => {
-            // 1. Clear existing data (always clear story, panels, locations, items)
-            await tx.story.deleteMany({ where: { episodeId } });
-            await tx.panel.deleteMany({ where: { episodeId } });
-            await tx.episodeLocation.deleteMany({ where: { episodeId } });
-            await tx.episodeItem.deleteMany({ where: { episodeId } });
+        // Track created resources for cleanup in case of failure
+        const createdResources: CreatedResources = {
+            characterIds: [],
+            itemIds: [],
+            sceneIds: []
+        };
+
+        let story: { id: string };
+        let savedCharacters: Character[] = [];
+        let createdEpisodeItems: EpisodeItem[] = [];
+        let sceneCount = 0;
+        let panelCount = 0;
+
+        try {
+            // Transaction 1: Clear existing data
+            await prisma.$transaction(async (tx) => {
+                await tx.story.deleteMany({ where: { episodeId } });
+                await tx.panel.deleteMany({ where: { episodeId } });
+                await tx.episodeLocation.deleteMany({ where: { episodeId } });
+                await tx.episodeItem.deleteMany({ where: { episodeId } });
+                
+                // Clear characters only if clearExisting is true (default behavior)
+                // When clearExisting is false, existing characters are preserved for updates
+                if (clearExisting) {
+                    await tx.character.deleteMany({ where: { episodeId } });
+                }
+            }, TRANSACTION_TIMEOUTS.QUICK);
+
+            // Transaction 2: Create story
+            story = await prisma.$transaction(async (tx) => {
+                const storyData: Parameters<typeof tx.story.create>[0]["data"] = {
+                    episodeId,
+                    rawText,
+                    scriptText: script?.scriptText || null,
+                    scriptBeats: script?.beats ? JSON.stringify(script.beats) : null,
+                };
+                return await tx.story.create({ data: storyData });
+            }, TRANSACTION_TIMEOUTS.QUICK);
+            createdResources.storyId = story.id;
+
+            // Transaction 3: Create characters and items (they are independent)
+            const characterProgress: SaveProgress = {};
+            const itemProgress: SaveProgress = {};
             
-            // Clear characters only if clearExisting is true (default behavior)
-            // When clearExisting is false, existing characters are preserved for updates
-            if (clearExisting) {
-                await tx.character.deleteMany({ where: { episodeId } });
-            }
-
-            // 2. Create story
-            const storyData: Parameters<typeof tx.story.create>[0]["data"] = {
-                episodeId,
-                rawText,
-                scriptText: script?.scriptText || null,
-                scriptBeats: script?.beats ? JSON.stringify(script.beats) : null,
-                scriptDetailLevel: script?.detailLevel || null,
-            };
-            const story = await tx.story.create({
-                data: storyData,
-            });
-
-            // 3. Create characters
-            // If clearExisting is true: all characters were cleared, pass empty array (all will be new)
-            // If clearExisting is false: pass existingCharacters to allow matching and updates
-            const savedCharacters = await this.createCharacters(
-                tx,
-                episodeId,
-                parsedData.characters || [],
-                seriesCharacterMap,
-                clearExisting ? [] : existingCharacters,
-                progressCallback
-            );
-
-            // 3.1 Create items
-            let createdEpisodeItems: EpisodeItem[] = [];
-            if (parsedData.items) {
-                createdEpisodeItems = await this.createItems(
+            const { savedChars, createdItems } = await prisma.$transaction(async (tx) => {
+                // Create characters (collect progress internally, don't call external callback in transaction)
+                const chars = await createCharacters(
                     tx,
                     episodeId,
-                    parsedData.items,
-                    seriesItemMap,
-                    progressCallback
+                    parsedData.characters || [],
+                    seriesCharacterMap,
+                    clearExisting ? [] : existingCharacters,
+                    createProgressCollector(characterProgress)
                 );
+
+                // Create items (collect progress internally, don't call external callback in transaction)
+                const items = parsedData.items
+                    ? await createItems(
+                        tx,
+                        episodeId,
+                        parsedData.items,
+                        seriesItemMap,
+                        createProgressCollector(itemProgress)
+                    )
+                    : [];
+
+                return { savedChars: chars, createdItems: items };
+            }, TRANSACTION_TIMEOUTS.MEDIUM);
+            
+            savedCharacters = savedChars;
+            createdEpisodeItems = createdItems;
+            createdResources.characterIds = savedCharacters.map(c => c.id);
+            createdResources.itemIds = createdEpisodeItems.map(i => i.id);
+
+            // Report progress after transaction completes
+            if (Object.keys(characterProgress).length > 0) {
+                await progressCallback(characterProgress);
+            }
+            if (Object.keys(itemProgress).length > 0) {
+                await progressCallback(itemProgress);
             }
 
-            // 4. Create scenes and panels
-            const { sceneCount, panelCount } = await this.createScenesAndPanels(
-                tx,
-                story.id,
-                episodeId,
-                parsedData.scenes,
-                seriesLocationMap,
-                narrationPreference,
-                createdEpisodeItems,
-                progressCallback
-            );
+            // Transaction 4: Create scenes (and episode locations)
+            const sceneProgress: SaveProgress = {};
+            
+            const { createdScenes, panelsData } = await prisma.$transaction(async (tx) => {
+                return await createScenes(
+                    tx,
+                    story.id,
+                    episodeId,
+                    parsedData.scenes || [],
+                    seriesLocationMap,
+                    createdEpisodeItems,
+                    createProgressCollector(sceneProgress)
+                );
+            }, TRANSACTION_TIMEOUTS.SCENES);
+            
+            sceneCount = createdScenes.length;
+            createdResources.sceneIds = createdScenes.map(s => s.id);
 
-            // 5. Update episode status and buffer metadata
-            const targetDuration = episode?.targetDuration || 180;
-            await tx.episode.update({
-                where: { id: episodeId },
-                data: {
-                    status: "STORY_READY",
-                    editingBuffer,
-                    effectiveDuration: Math.round(targetDuration * editingBuffer),
-                },
+            // Report scenes progress after transaction completes
+            if (Object.keys(sceneProgress).length > 0) {
+                await progressCallback(sceneProgress);
+            }
+
+            // Transaction 5: Create panels (batch operation)
+            panelCount = await prisma.$transaction(async (tx) => {
+                return await createPanels(
+                    tx,
+                    episodeId,
+                    panelsData,
+                    narrationPreference
+                );
+            }, TRANSACTION_TIMEOUTS.PANELS);
+
+            // Transaction 6: Update episode status
+            await prisma.$transaction(async (tx) => {
+                const targetDuration = episode?.targetDuration || 180;
+                await tx.episode.update({
+                    where: { id: episodeId },
+                    data: {
+                        status: "STORY_READY",
+                        editingBuffer,
+                        effectiveDuration: Math.round(targetDuration * editingBuffer),
+                    },
+                });
+            }, TRANSACTION_TIMEOUTS.QUICK);
+
+        } catch (error) {
+            // Log error with context about what was created
+            logger.error(`[StoryService] Failed to save parsed story (episodeId: ${episodeId}):`, error as Error);
+            logger.error(`[StoryService] Created resources before failure:`, {
+                storyId: createdResources.storyId,
+                characterCount: createdResources.characterIds.length,
+                itemCount: createdResources.itemIds.length,
+                sceneCount: createdResources.sceneIds.length,
             });
-
-            return { story, characters: savedCharacters, sceneCount, panelCount, createdEpisodeItems };
-        });
+            
+            // Attempt to clean up partially created resources
+            // This helps prevent orphaned data, but the caller should still handle the error
+            if (createdResources.storyId || createdResources.characterIds.length > 0 || 
+                createdResources.itemIds.length > 0 || createdResources.sceneIds.length > 0) {
+                logger.info(`[StoryService] Attempting to clean up partially created resources...`);
+                await cleanupCreatedResources(episodeId, createdResources);
+            }
+            
+            // Re-throw to let caller handle (they may want to retry or show error to user)
+            throw error;
+        }
 
         // Auto-configure voices (post-transaction)
         await this.autoConfigureVoices(episodeId, savedCharacters, parsedData.characters);
@@ -234,266 +291,7 @@ export class StoryService {
         };
     }
 
-    private static async createCharacters(
-        tx: Prisma.TransactionClient,
-        episodeId: string,
-        characters: ParsedCharacter[],
-        seriesCharacterMap: Map<string, SeriesCharacter>,
-        existingCharacters: Character[],
-        onProgress?: (progress: SaveProgress) => void | Promise<void>
-    ) {
-        const existingMap = new Map(existingCharacters.map((c) => [c.name, c]));
-        const saved = await Promise.all(
-            characters.map((char, index) =>
-                this.upsertCharacter(tx, episodeId, char, index, seriesCharacterMap, existingMap, onProgress)
-            )
-        );
 
-        const savedIds = new Set(saved.map(c => c.id));
-        const idsToRemove = existingCharacters
-            .filter((c) => !savedIds.has(c.id))
-            .map((c) => c.id);
-
-        if (idsToRemove.length > 0) {
-            await tx.character.deleteMany({
-                where: { id: { in: idsToRemove } },
-            });
-        }
-
-        return saved;
-    }
-
-    private static async createScenesAndPanels(
-        tx: Prisma.TransactionClient,
-        storyId: string,
-        episodeId: string,
-        scenes: ParsedScene[],
-        seriesLocationMap: Map<string, SeriesLocation>,
-        narrationPreference: "auto" | "low" | "none",
-        episodeItems: EpisodeItem[] = [],
-        onProgress?: (progress: SaveProgress) => void | Promise<void>
-    ) {
-        let panelOrder = 0;
-        let totalPanels = 0;
-        const createdLocations = new Map<string, string>(); // setting string -> episodeLocationId
-        const batchPanelsData: Prisma.PanelCreateManyInput[] = [];
-        const locationsMatched: Array<{ name: string; seriesName: string; method: string }> = [];
-        const scenesCreated: Array<{ name: string; panelCount?: number }> = [];
-
-        for (let i = 0; i < scenes.length; i++) {
-            const sceneData = scenes[i];
-            let matchMethod = "none";
-
-            // Priority 1: Explicit AI Ref
-            let seriesLocation = sceneData.seriesLocationRef
-                ? seriesLocationMap.get(sceneData.seriesLocationRef)
-                : undefined;
-
-            if (seriesLocation) {
-                matchMethod = "explicit_ref";
-                logger.debug(`[StoryService] Bound scene "${sceneData.name}" to series location "${seriesLocation.name}" (Explicit Ref)`);
-            }
-
-            // Priority 2: Exact Name Match
-            if (!seriesLocation && sceneData.seriesLocationName) {
-                seriesLocation = seriesLocationMap.get(sceneData.seriesLocationName);
-                if (seriesLocation) {
-                    matchMethod = "exact_name";
-                    logger.debug(`[StoryService] Bound scene "${sceneData.name}" to series location "${seriesLocation.name}" (Exact Name)`);
-                }
-            }
-
-            // Priority 3: Fuzzy Name Match
-            if (!seriesLocation) {
-                // Try matching scene name or provided location name against series location names
-                const searchName = sceneData.seriesLocationName || sceneData.name || "";
-                if (searchName) {
-                    const bestMatchName = StoryService.findBestMatch(searchName, Array.from(seriesLocationMap.keys()));
-
-                    if (bestMatchName) {
-                        seriesLocation = seriesLocationMap.get(bestMatchName);
-                        matchMethod = `fuzzy_match (${bestMatchName})`;
-                        logger.debug(`[StoryService] Bound scene "${sceneData.name}" to series location "${seriesLocation?.name}" (Fuzzy Name: ${searchName} -> ${bestMatchName})`);
-                    }
-                }
-            }
-
-            // Priority 4: Fuzzy Setting Match (Try to match the scene 'setting' text to a Series Location Name)
-            // e.g. Scene Setting: "Dark Forest" -> matches Series Location "The Dark Forest"
-            if (!seriesLocation && sceneData.setting) {
-                const bestMatchSetting = StoryService.findBestMatch(sceneData.setting, Array.from(seriesLocationMap.keys()));
-                if (bestMatchSetting) {
-                    seriesLocation = seriesLocationMap.get(bestMatchSetting);
-                    matchMethod = `fuzzy_setting_match (${bestMatchSetting})`;
-                    logger.debug(`[StoryService] Bound scene "${sceneData.name}" to series location "${seriesLocation?.name}" (Fuzzy Setting: ${sceneData.setting} -> ${bestMatchSetting})`);
-                }
-            }
-            
-            // Record location match if found
-            // Note: Only locations can match to series, not scenes themselves
-            // Scenes are episode-specific and don't have series equivalents
-            if (seriesLocation && matchMethod !== "none") {
-                const locationName = sceneData.setting || sceneData.name || `场景 ${i + 1}`;
-                locationsMatched.push({
-                    name: locationName,
-                    seriesName: seriesLocation.name,
-                    method: matchMethod
-                });
-                // Do not record scene as matched - scenes don't match to series, only locations do
-            }
-
-            // --- Episode Location Logic (New: Auto-create local resources) ---
-            let episodeLocationId: string | null = null;
-            const settingKey = sceneData.setting?.trim();
-
-            if (settingKey) {
-                // Check if we already created an EpisodeLocation for this setting string in this batch
-                if (createdLocations.has(settingKey)) {
-                    episodeLocationId = createdLocations.get(settingKey)!;
-                } else {
-                    // Create new EpisodeLocation
-                    // If we matched a SeriesLocation, use its metadata
-                    const locData = {
-                        episodeId,
-                        name: seriesLocation ? seriesLocation.name : settingKey, // Use Series name if matched, else raw setting
-                        description: seriesLocation?.description || `From scene setting: ${settingKey}`,
-                        setting: settingKey, // The raw trigger
-                        seriesLocationId: seriesLocation?.id || null, // Link to source if available
-                        imageUrl: seriesLocation?.imageUrl || null,
-                        imageData: seriesLocation?.imageData || null, // Clone image data immediately for local use
-                    };
-
-                    const newLoc = await tx.episodeLocation.create({ data: locData });
-                    episodeLocationId = newLoc.id;
-                    createdLocations.set(settingKey, newLoc.id);
-                    logger.debug(`[StoryService] Created auto-location "${newLoc.name}" for setting "${settingKey}"`);
-                }
-            }
-
-            // Detect relevant items in the scene
-            const matchedItems = episodeItems.filter(item => {
-                const searchText = (sceneData.name + " " + sceneData.description + " " + (sceneData.setting || "")).toLowerCase();
-                // Check Panels too
-                const panelsText = sceneData.panels.map(p => (p.action || "") + " " + (p.dialogue || "") + " " + (p.narration || "")).join(" ").toLowerCase();
-                const totalText = searchText + " " + panelsText;
-                return totalText.includes(item.name.toLowerCase());
-            });
-
-            // If we have seriesLocation but episodeLocation doesn't have it, update episodeLocation
-            if (seriesLocation?.id && episodeLocationId) {
-                const episodeLoc = await tx.episodeLocation.findUnique({
-                    where: { id: episodeLocationId },
-                    select: { seriesLocationId: true },
-                });
-                if (episodeLoc && episodeLoc.seriesLocationId !== seriesLocation.id) {
-                    await tx.episodeLocation.update({
-                        where: { id: episodeLocationId },
-                        data: { seriesLocationId: seriesLocation.id },
-                    });
-                }
-            }
-
-            const scene = await tx.scene.create({
-                data: {
-                    storyId: storyId,
-                    order: i,
-                    name: sceneData.name || `场景 ${i + 1}`,
-                    description: sceneData.description,
-                    mood: sceneData.mood,
-                    setting: sceneData.setting || seriesLocation?.setting,
-                    episodeLocationId: episodeLocationId, // Link to local resource (which may reference SeriesLocation)
-                    evidenceRefs: this.serializeList(sceneData.evidenceRefs),
-                    evidenceNote: sceneData.evidenceNote || null,
-                    sceneReason: sceneData.sceneReason || null,
-                    items: {
-                        connect: matchedItems.map(item => ({ id: item.id }))
-                    }
-                },
-            });
-
-
-            for (const panelData of sceneData.panels) {
-                // Ensure dialogue and narration are mutually exclusive
-                const dialogue = panelData.dialogue || null;
-                const narration = (!dialogue && panelData.narration && narrationPreference !== "none")
-                    ? panelData.narration
-                    : null;
-
-                // shotTimeline is logged via logger.debug if needed (not shown in console)
-
-                batchPanelsData.push({
-                    episodeId,
-                    sceneId: scene.id,
-                    order: panelOrder++,
-                    action: panelData.action,
-                    evidenceRefs: this.serializeList(panelData.evidenceRefs),
-                    shotReason: panelData.shotReason || null,
-                    emotion: panelData.emotion,
-                    cameraType: panelData.cameraType,
-                    cameraAngle: panelData.cameraAngle || "eye-level",
-                    rhythmTag: "normal",
-                    dialogue,
-                    narration,
-                    targetVideoDuration: panelData.estimatedDuration || 10,
-                    transitionType: "cut",
-                    cameraMotion: "static",
-                    charactersOnScreen: this.serializeList(panelData.charactersOnScreen),
-                    characterConstraints: panelData.characterConstraints
-                        ? JSON.stringify(panelData.characterConstraints)
-                        : null,
-                    promptConstraints: panelData.promptConstraints
-                        ? JSON.stringify(panelData.promptConstraints)
-                        : null,
-                    // Map structured shot timeline to both fields
-                    shotTimeline: panelData.shotTimeline && panelData.shotTimeline.length > 0
-                        ? formatShotTimeline(normalizePhasesFromParsedPanel(panelData.shotTimeline))
-                        : null,
-                    shotTimelinePlanJson: panelData.shotTimeline
-                        ? JSON.stringify({
-                            phases: normalizePhasesFromParsedPanel(panelData.shotTimeline),
-                            phaseCount: panelData.shotTimeline.length,
-                            reasoning: "Generated during story parsing"
-                        })
-                        : null,
-                    status: "PENDING"
-                });
-                totalPanels++;
-            }
-            
-            // Record scene creation
-            scenesCreated.push({
-                name: sceneData.name || `场景 ${i + 1}`,
-                panelCount: sceneData.panels.length
-            });
-        }
-
-        if (batchPanelsData.length > 0) {
-            await tx.panel.createMany({
-                data: batchPanelsData
-            });
-        }
-
-        // Report progress
-        // Note: scenesMatched is no longer used - scenes don't match to series, only locations do
-        if (onProgress) {
-            await onProgress({
-                locationsMatched: locationsMatched.length > 0 ? locationsMatched : undefined,
-                scenesCreated: scenesCreated.length > 0 ? scenesCreated : undefined
-            });
-        }
-
-        return { sceneCount: scenes.length, panelCount: totalPanels };
-    }
-
-    /**
-     * Helper to serialize string arrays, Evidence arrays, or single strings into JSON
-     */
-    private static serializeList(data: string | string[] | EvidenceRef[] | undefined | null): string | null {
-        if (!data) return null;
-        return Array.isArray(data)
-            ? JSON.stringify(data)
-            : (typeof data === "string" ? JSON.stringify([data]) : null);
-    }
 
     /**
      * Auto-configure voices for characters
@@ -554,290 +352,5 @@ export class StoryService {
         }
     }
 
-    /**
-     * Upsert a single character, handling series binding and lazy cloning
-     */
-    private static async upsertCharacter(
-        tx: Prisma.TransactionClient,
-        episodeId: string,
-        char: ParsedCharacter,
-        index: number,
-        seriesCharacterMap: Map<string, SeriesCharacter>,
-        existingMap: Map<string, Character>,
-        onProgress?: (progress: { charactersCreated?: Array<{ name: string; isNew: boolean }>; charactersMatched?: Array<{ name: string; seriesName: string; method: string }>; charactersUpdated?: Array<{ name: string }> }) => void | Promise<void>
-    ) {
-        // Match Logic:
-        // 1. Explicit AI Ref (seriesCharacterRef)
-        // 2. Exact Name Match
-        // 3. Fuzzy Name Match (Levenshtein distance)
-
-        const { matched: seriesCharacter, method: matchMethod } = StoryService.matchToSeries(
-            char.name,
-            char.seriesCharacterRef,
-            seriesCharacterMap,
-            StoryService.findBestMatch
-        );
-
-        if (seriesCharacter) {
-            logger.debug(`[StoryService] Bound "${char.name}" to series character "${seriesCharacter.name}" via ${matchMethod}`);
-            
-            // Report match to progress callback
-            if (onProgress && matchMethod !== "none") {
-                await onProgress({
-                    charactersMatched: [{
-                        name: char.name,
-                        seriesName: seriesCharacter.name,
-                        method: matchMethod
-                    }]
-                });
-            }
-        }
-
-        const existing = existingMap.get(char.name);
-        // Note: We don't push to retainedIds here directly because strict mode prevents modifying pass-by-reference simple arrays cleanly across async boundaries without side-effects.
-        // Instead, the calling function should reconstruct retained logic or we handle it differently.
-        // Wait, the original code pushed to `retainedIds` inside the map.
-        // I need to return the ID so the caller can track it, or pass the array.
-        // Since I can't pass `retainedIds` easily to update it (unless I wrap it), let's return the character AND handle retained IDs in the parent.
-        // Actually, the simplest way is to fetch the fresh list after creation or rely on the returned object.
-
-        const colors =
-            Array.isArray(char.colors)
-                ? char.colors.join(", ")
-                : (char.colors || existing?.colors || seriesCharacter?.colors || "");
-
-        const data = {
-            episodeId,
-            name: char.name,
-            description: char.description || existing?.description || seriesCharacter?.description || null,
-            appearance: char.appearance || existing?.appearance || seriesCharacter?.appearance || "",
-            clothing: char.clothing || existing?.clothing || seriesCharacter?.clothing || "",
-            colors,
-            isMain: index === 0,
-            gender: char.gender || existing?.gender || seriesCharacter?.gender || null,
-            ageRange: char.ageRange || existing?.ageRange || seriesCharacter?.ageRange || null,
-            profession: char.profession || existing?.profession || seriesCharacter?.profession || null,
-            storyRole: char.storyRole || existing?.storyRole || seriesCharacter?.storyRole || null,
-            personality: char.personality || existing?.personality || seriesCharacter?.personality || null,
-            background: existing?.background || seriesCharacter?.background || null,
-            voiceConfig: existing?.voiceConfig || seriesCharacter?.voiceConfig || null,
-            seriesCharacterId: seriesCharacter?.id || existing?.seriesCharacterId || null,
-        };
-
-        if (existing) {
-            const updated = await tx.character.update({
-                where: { id: existing.id },
-                data,
-            });
-            
-            // Report update to progress callback
-            if (onProgress) {
-                await onProgress({
-                    charactersUpdated: [{ name: char.name }]
-                });
-            }
-            
-            return updated;
-        }
-
-        const newChar = await tx.character.create({ data });
-        
-        // Report creation to progress callback
-        if (onProgress) {
-            await onProgress({
-                charactersCreated: [{ name: char.name, isNew: true }]
-            });
-        }
-
-        // Lazy Clone: If we matched a Series Character and they have an image, copy it.
-        if (seriesCharacter && (seriesCharacter.imageUrl || seriesCharacter.imageData)) {
-            logger.debug(`[StoryService] Lazy cloning reference image for "${newChar.name}" from series.`);
-            await tx.referenceImage.create({
-                data: {
-                    characterId: newChar.id,
-                    imageUrl: seriesCharacter.imageUrl || "",
-                    thumbnailUrl: seriesCharacter.thumbnailUrl,
-                    imageData: seriesCharacter.imageData,
-                    imageType: "sheet",
-                    isConfirmed: true,
-                }
-            });
-        }
-
-        return newChar;
-    }
-
-    private static levenshteinDistance(a: string, b: string): number {
-        const matrix = [];
-
-        for (let i = 0; i <= b.length; i++) {
-            matrix[i] = [i];
-        }
-
-        for (let j = 0; j <= a.length; j++) {
-            matrix[0][j] = j;
-        }
-
-        for (let i = 1; i <= b.length; i++) {
-            for (let j = 1; j <= a.length; j++) {
-                if (b.charAt(i - 1) === a.charAt(j - 1)) {
-                    matrix[i][j] = matrix[i - 1][j - 1];
-                } else {
-                    matrix[i][j] = Math.min(
-                        matrix[i - 1][j - 1] + 1, // substitution
-                        Math.min(
-                            matrix[i][j - 1] + 1, // insertion
-                            matrix[i - 1][j] + 1 // deletion
-                        )
-                    );
-                }
-            }
-        }
-
-        return matrix[b.length][a.length];
-    }
-
-    /**
-     * Find best fuzzy match for a name from a list of candidates
-     * Returns the matched name if distance is within threshold, otherwise null
-     */
-    /**
-     * Generic function to match an item to a series resource
-     * Returns the matched resource and the method used
-     */
-    private static matchToSeries<T>(
-        name: string,
-        explicitRef: string | undefined,
-        seriesMap: Map<string, T>,
-        findBestMatchFn: (name: string, candidates: string[]) => string | null
-    ): { matched: T | undefined; method: string } {
-        let matched: T | undefined;
-        let method = "none";
-
-        // 1. Explicit Ref
-        if (explicitRef) {
-            matched = seriesMap.get(explicitRef);
-            if (matched) method = "explicit_ref";
-        }
-
-        // 2. Exact Name Match
-        if (!matched) {
-            matched = seriesMap.get(name);
-            if (matched) method = "exact_name";
-        }
-
-        // 3. Fuzzy Match
-        if (!matched) {
-            const bestMatch = findBestMatchFn(name, Array.from(seriesMap.keys()));
-            if (bestMatch) {
-                matched = seriesMap.get(bestMatch);
-                method = `fuzzy_match (${bestMatch})`;
-            }
-        }
-
-        return { matched, method };
-    }
-
-    private static findBestMatch(name: string, candidates: string[]): string | null {
-        if (!name || !candidates.length) return null;
-
-        const normalize = (s: string) => s.toLowerCase().replace(/\s+/g, '');
-        const target = normalize(name);
-
-        let bestMatch = null;
-        let minDistance = Infinity;
-
-        // Threshold: Allow 1 edit per 4 characters, roughly. 
-        // For short names (3-4 chars), allow 1 edit.
-        // For longer names, allow a bit more flexibility.
-        const maxDistance = Math.max(2, Math.floor(target.length / 3));
-
-        for (const candidate of candidates) {
-            const normalizedCandidate = normalize(candidate);
-
-            // Optimization: check exact substring inclusion first (e.g. "Li" in "Officer Li")
-            if (normalizedCandidate.includes(target) || target.includes(normalizedCandidate)) {
-                // Check if the length difference is reasonable to consider it a match
-                if (Math.abs(normalizedCandidate.length - target.length) <= 3) {
-                    return candidate;
-                }
-            }
-
-            const dist = StoryService.levenshteinDistance(target, normalizedCandidate);
-            if (dist < minDistance && dist <= maxDistance) {
-                minDistance = dist;
-                bestMatch = candidate;
-            }
-        }
-
-        return bestMatch;
-    }
-
-
-    private static async createItems(
-        tx: Prisma.TransactionClient,
-        episodeId: string,
-        items: ParsedItem[],
-        seriesItemMap: Map<string, SeriesItem>,
-        onProgress?: (progress: SaveProgress) => void | Promise<void>
-    ): Promise<EpisodeItem[]> {
-        const itemsMatched: Array<{ name: string; seriesName: string; method: string }> = [];
-        const itemsCreated: Array<{ name: string; type?: string }> = [];
-        
-        const itemsToCreate = items.map((item) => {
-            const { matched: seriesItem, method: matchMethod } = StoryService.matchToSeries(
-                item.name,
-                item.seriesItemRef,
-                seriesItemMap,
-                StoryService.findBestMatch
-            );
-
-            if (seriesItem) {
-                logger.debug(`[StoryService] Bound item "${item.name}" to series item "${seriesItem.name}" via ${matchMethod}`);
-                itemsMatched.push({
-                    name: item.name,
-                    seriesName: seriesItem.name,
-                    method: matchMethod
-                });
-            }
-
-            itemsCreated.push({
-                name: item.name,
-                type: item.type
-            });
-
-            return {
-                episodeId,
-                name: item.name,
-                description: item.description,
-                category: item.type,
-                seriesItemId: seriesItem?.id,
-                imageUrl: seriesItem?.imageUrl,
-                thumbnailUrl: seriesItem?.thumbnailUrl,
-                imageData: seriesItem?.imageData,
-                isConfirmed: !!seriesItem
-            };
-        });
-
-        if (itemsToCreate.length > 0) {
-            await tx.episodeItem.createMany({
-                data: itemsToCreate
-            });
-
-            // Report progress
-            if (onProgress) {
-                await onProgress({
-                    itemsMatched: itemsMatched.length > 0 ? itemsMatched : undefined,
-                    itemsCreated: itemsCreated.length > 0 ? itemsCreated : undefined
-                });
-            }
-
-            return tx.episodeItem.findMany({
-                where: { episodeId }
-            });
-        }
-
-        return [];
-    }
 
 }

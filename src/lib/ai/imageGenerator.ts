@@ -180,8 +180,6 @@ export async function editReferenceImage(
 
     console.log(`[editReferenceImage] Editing with instruction: "${finalPrompt}"`);
 
-    console.log(`[editReferenceImage] Editing with instruction: "${finalPrompt}"`);
-
     const startTime = Date.now();
     const result = await unifiedAI.models.editImage({
         sourceImage: sourceImageData,
@@ -285,10 +283,11 @@ Scene description: ${safeDescription}`;
     if (safeMood) prompt += `\nMood/Atmosphere: ${safeMood}`;
 
     if (styleReferenceImages && styleReferenceImages.length > 0) {
-        prompt += `\n\nIMPORTANT - STYLE REFERENCE USAGE:
-The provided reference image(s) ${styleReferenceImages.length > 1 ? "are" : "is"} for ART STYLE ONLY (line weight, coloring method, shading style).
-DO NOT COPY the scene/environment from the reference image(s).
-YOU MUST DRAW A NEW SCENE matching the "Description" above, but rendered in the "Style" of the reference image(s).`;
+        prompt += `\n\nSTYLE REFERENCE GUIDELINES:
+The provided reference image(s) ${styleReferenceImages.length > 1 ? "are" : "is"} for ARTISTIC STYLE REFERENCE ONLY.
+Extract and apply: line weight, coloring technique, shading method, texture style, lighting approach.
+DO NOT copy: scene composition, environment layout, specific objects, or scene content.
+Create a completely new scene matching the description above, but rendered in the visual style of the reference(s).`;
     }
 
     if (style) {
@@ -304,7 +303,7 @@ Requirements:
 - Professional quality background art suitable for story panels
 
 NEGATIVE PROMPT / RESTRICTIONS:
-${styleReferenceImages && styleReferenceImages.length > 0 ? "- DO NOT include any text, names, or labels from the reference image(s).\n- DO NOT make the scene look like the reference scene(s).\n" : ""}- ${getStrictNegativePrompt()}
+${styleReferenceImages && styleReferenceImages.length > 0 ? "- DO NOT copy scene content, composition, or layout from reference image(s)\n- DO NOT include any text, names, labels, or specific objects from reference image(s)\n- DO NOT replicate the reference scene - only use its artistic style\n" : ""}- ${getStrictNegativePrompt()}
 - NO signs, NO labels
 - ${getStrictNoTextInstruction()}`;
 

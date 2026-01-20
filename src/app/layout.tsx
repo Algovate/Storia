@@ -1,21 +1,58 @@
 import type { Metadata } from "next";
-import { Inter, Noto_Serif_SC } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 import { ToastProvider } from "@/components/ui";
 import { SessionProvider } from "@/components/auth/SessionProvider";
 import { ThemeProvider } from "@/components/ThemeProvider";
 
-const inter = Inter({
-    subsets: ["latin"],
-    weight: ["400", "500", "600", "700"],
+// Use local font files from public/fonts directory
+// Run `npm run download-fonts:cdn` to download fonts from multiple CDN sources
+const inter = localFont({
+    src: [
+        {
+            path: "../../public/fonts/inter/Inter-Regular.woff2",
+            weight: "400",
+            style: "normal",
+        },
+        {
+            path: "../../public/fonts/inter/Inter-Medium.woff2",
+            weight: "500",
+            style: "normal",
+        },
+        {
+            path: "../../public/fonts/inter/Inter-SemiBold.woff2",
+            weight: "600",
+            style: "normal",
+        },
+        {
+            path: "../../public/fonts/inter/Inter-Bold.woff2",
+            weight: "700",
+            style: "normal",
+        },
+    ],
     display: "swap",
     variable: "--font-inter",
     preload: false,
 });
 
-const notoSerifSC = Noto_Serif_SC({
-    subsets: ["latin"],
-    weight: ["400", "500", "700"],
+const notoSerifSC = localFont({
+    src: [
+        {
+            path: "../../public/fonts/noto-serif-sc/Noto-Serif-SC-Regular.woff2",
+            weight: "400",
+            style: "normal",
+        },
+        {
+            path: "../../public/fonts/noto-serif-sc/Noto-Serif-SC-Medium.woff2",
+            weight: "500",
+            style: "normal",
+        },
+        {
+            path: "../../public/fonts/noto-serif-sc/Noto-Serif-SC-Bold.woff2",
+            weight: "700",
+            style: "normal",
+        },
+    ],
     display: "swap",
     variable: "--font-noto-serif-sc",
     preload: false, // Only used in editor, not needed for initial page load

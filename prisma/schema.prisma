@@ -427,7 +427,6 @@ model Story {
   rawText           String
   scriptText        String?
   scriptBeats       String?
-  scriptDetailLevel String?
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
 

@@ -35,8 +35,6 @@ export interface SplitScenesOptions {
     targetDuration?: number;
     /** Representation type (e.g., manga, anime, live-action) */
     representationType?: RepresentationType;
-    /** Script detail level */
-    scriptDetailLevel?: string;
     /** Script beats for additional context */
     scriptBeats?: ScriptBeat[];
     /** Sanitization configuration */

@@ -1,8 +1,7 @@
 import prisma from "@/lib/infra/db";
-import { AsyncTask } from "@prisma/client";
-import { saveImageToFile, generateThumbnail } from "@/lib/image/operations";
-import { getStyleContext } from "@/lib/style/composer";
-import { redactMetadataPrompt } from "@/lib/ai/generationSanitizer";
+import type { AsyncTask } from "@prisma/client";
+import type { ImageGenerationResult } from "@/lib/ai/config";
+import { loadStyleReferenceImages, isTaskCancelled, saveImageWithThumbnail, completeImageTask, handleResourceNotFound, loadEpisodeWithSeries, getEpisodeStyleContext } from "./utils";
 
 interface CharacterRefTaskMetadata {
     characterId: string;
@@ -42,71 +41,39 @@ export async function processCharacterRefTask(task: AsyncTask, metadata: Record<
         throw new Error("Missing characterId for Character Reference generation");
     }
 
-    const episode = await prisma.episode.findUnique({
-        where: { id: task.episodeId || "" },
-        include: {
-            series: {
-                select: {
-                    colorPalette: true,
-                    lightingStyle: true,
-                    textureStyle: true,
-                    globalNegativePrompt: true,
-                    imageGenModel: true,
-                    imageEditModel: true,
-                    styleReferenceImages: true, // Include series style reference images
-                },
-            },
-        },
-    });
-    if (!episode) {
-        throw new Error("Episode not found for Character Reference generation");
-    }
+    const episode = await loadEpisodeWithSeries(
+        task.episodeId,
+        { imageGenModel: true, imageEditModel: true },
+        "Character Reference generation"
+    );
 
-    // Verify character exists
+    // 1. Verify character exists before expensive operations
     const character = await prisma.character.findUnique({ where: { id: characterId as string } });
     if (!character) {
-        console.warn(`Character ${characterId} not found, aborting Ref Image task`);
-        await prisma.asyncTask.update({
-            where: { id: task.id },
-            data: { status: "FAILED", error: "Character not found (deleted)" },
-        });
-        return { taskId: task.id, status: "FAILED", error: "Character not found", updated: true };
+        return await handleResourceNotFound(task.id, "Character", characterId as string, "processCharacterRefTask");
     }
 
-    // Load style reference images (support multiple)
+    // 2. Check for CANCELLATION before expensive operations
+    if (await isTaskCancelled(task.id)) {
+        return { taskId: task.id, status: "CANCELLED", updated: true };
+    }
+
+    // 3. Load style reference images (support multiple)
     // Priority: 1. From metadata (styleReferenceImageUrls), 2. From series, 3. Legacy single image
-    let styleReferenceImageUrls: string[] = [];
+    const styleReferenceImageDataArray = await loadStyleReferenceImages(
+        episode.series?.styleReferenceImages,
+        metadataStyleReferenceImageUrls && Array.isArray(metadataStyleReferenceImageUrls) ? metadataStyleReferenceImageUrls : undefined,
+        styleReferenceImageUrl,
+        "processCharacterRefTask"
+    );
 
-    if (metadataStyleReferenceImageUrls && Array.isArray(metadataStyleReferenceImageUrls)) {
-        // Use provided array from metadata
-        styleReferenceImageUrls = metadataStyleReferenceImageUrls;
-    } else if (episode.series?.styleReferenceImages) {
-        // Try to load from series
-        try {
-            const seriesRefImages = JSON.parse(episode.series.styleReferenceImages) as Array<{ imageUrl: string; thumbnailUrl?: string | null }>;
-            if (seriesRefImages && seriesRefImages.length > 0) {
-                styleReferenceImageUrls = seriesRefImages.map(img => img.imageUrl);
-            }
-        } catch (e) {
-            console.warn("Failed to parse series styleReferenceImages:", e);
-        }
-    } else if (styleReferenceImageUrl) {
-        // Legacy: single image URL (backward compatibility)
-        styleReferenceImageUrls = [styleReferenceImageUrl];
+    // 4. Check for CANCELLATION before expensive image generation
+    if (await isTaskCancelled(task.id)) {
+        return { taskId: task.id, status: "CANCELLED", updated: true };
     }
 
-    // Load all reference images as base64
-    const { loadPublicImageAsBase64 } = await import("@/lib/image/operations");
-    const styleReferenceImageDataArray: string[] = [];
-    for (const url of styleReferenceImageUrls) {
-        const base64Data = await loadPublicImageAsBase64(url);
-        if (base64Data) {
-            styleReferenceImageDataArray.push(base64Data);
-        }
-    }
-
-    // Smart routing: use image edit model if improvement note provided and has existing image
-    let result;
+    // 5. Smart routing: use image edit model if improvement note provided and has existing image
+    let result: ImageGenerationResult;
     if (improvementNote && hasExistingRef) {
         console.log(`[processCharacterRefTask] Using image EDIT model for improvement: "${improvementNote}"`);
 
@@ -120,19 +87,32 @@ export async function processCharacterRefTask(task: AsyncTask, metadata: Record<
             throw new Error("Cannot edit: no existing reference image found despite hasExistingRef=true");
         }
 
+        // Check cancellation before loading existing image
+        if (await isTaskCancelled(task.id)) {
+            return { taskId: task.id, status: "CANCELLED", updated: true };
+        }
+
         const { loadPublicImageAsBase64 } = await import("@/lib/image/operations");
-        const currentImageData = await loadPublicImageAsBase64(currentImage.imageUrl!) as string;
+        if (!currentImage.imageUrl) {
+            throw new Error("Cannot edit: reference image URL is missing");
+        }
+        const currentImageData = await loadPublicImageAsBase64(currentImage.imageUrl);
+
+        if (!currentImageData) {
+            throw new Error(`Failed to load existing reference image from ${currentImage.imageUrl}`);
+        }
 
         const { editReferenceImage } = await import("@/lib/ai/imageGenerator");
+        // improvementNote is guaranteed to exist due to if condition
+        const editNote = improvementNote;
+        if (!editNote) {
+            throw new Error("Improvement note is required for edit mode");
+        }
         result = await editReferenceImage(
             currentImageData,
-            improvementNote!, // Safe: checked in if condition
-            getStyleContext({
-                representationType: episode.representationType,
-                stylePreset: episode.stylePreset,
-                styleDetail: episode.styleDetail
-            }),
-            imageEditModel || episode.imageEditModel || episode.series?.imageEditModel || undefined,
+            editNote,
+            getEpisodeStyleContext(episode),
+            imageEditModel || (episode as any).imageEditModel || (episode.series as any)?.imageEditModel || undefined,
             task.episodeId
         );
     } else {
@@ -145,11 +125,7 @@ export async function processCharacterRefTask(task: AsyncTask, metadata: Record<
             appearance,
             clothing,
             colors,
-            getStyleContext({
-                representationType: episode.representationType,
-                stylePreset: episode.stylePreset,
-                styleDetail: episode.styleDetail
-            }),
+            getEpisodeStyleContext(episode),
             styleReferenceImageDataArray.length > 0 ? styleReferenceImageDataArray : undefined, // Pass array of base64 images
             imageGenModel,
             improvementNote, // Still pass it for text-based hint if no existing image
@@ -157,20 +133,20 @@ export async function processCharacterRefTask(task: AsyncTask, metadata: Record<
         );
     }
 
-    // Save image
-    const filename = `ref_${characterId}_${Date.now()}.png`;
-    const savedImageUrl = await saveImageToFile(result.imageData, filename);
+    // 6. Save image
+    const { savedImageUrl, thumbnailUrl } = await saveImageWithThumbnail(
+        result.imageData,
+        characterId,
+        "ref_",
+        "processCharacterRefTask"
+    );
 
-    // Generate thumbnail (use 16:9 aspect ratio to match display containers)
-    let thumbnailUrl: string | null = null;
-    try {
-        thumbnailUrl = await generateThumbnail(result.imageData, filename, "public/images", 400, 300);
-    } catch (e) {
-        console.error("Thumbnail generation failed:", e);
+    // 7. Check for CANCELLATION before database updates
+    if (await isTaskCancelled(task.id)) {
+        return { taskId: task.id, status: "CANCELLED", updated: true, resultUrl: savedImageUrl };
     }
 
-    // Create or update reference image
-    // Create new reference image
+    // 8. Create new reference image
     const imageType = metadataImageType || "sheet";
     await prisma.referenceImage.create({
         data: {
@@ -182,7 +158,7 @@ export async function processCharacterRefTask(task: AsyncTask, metadata: Record<
         },
     });
 
-    // Clear panels if regenerating main character
+    // 9. Clear panels if regenerating main character
     if (hasExistingRef && isMain) {
         await prisma.panel.updateMany({
             where: { episodeId: task.episodeId, imageUrl: { not: null } },
@@ -190,29 +166,13 @@ export async function processCharacterRefTask(task: AsyncTask, metadata: Record<
         });
     }
 
-    // Update Task
-    const characterMetadata = redactMetadataPrompt(metadata);
-    await prisma.asyncTask.update({
-        where: { id: task.id },
-        data: {
-            status: "SUCCEEDED",
-            progress: 100,
-            resultUrl: savedImageUrl,
-            metadata: JSON.stringify(characterMetadata),
-        },
-    });
+    // 10. Check for CANCELLATION before finalizing
+    if (await isTaskCancelled(task.id)) {
+        return { taskId: task.id, status: "CANCELLED", updated: true, resultUrl: savedImageUrl };
+    }
 
-    // Emit Socket Event
-    try {
-        const { emitTaskComplete } = await import("@/lib/ws");
-        emitTaskComplete({
-            taskId: task.id,
-            episodeId: task.episodeId,
-            panelId: null,
-            status: "SUCCEEDED",
-            resultUrl: savedImageUrl,
-        });
-    } catch { /* ignore */ }
+    // 11. Complete task
+    await completeImageTask(task.id, task.episodeId, savedImageUrl, metadata, null);
 
     return { taskId: task.id, status: "SUCCEEDED", updated: true, resultUrl: savedImageUrl };
 }

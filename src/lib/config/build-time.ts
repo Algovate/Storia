@@ -11,6 +11,7 @@
 
 import * as fs from "node:fs";
 import * as path from "node:path";
+import { execSync } from "node:child_process";
 import yaml from "js-yaml";
 
 /**
@@ -33,5 +34,62 @@ export function loadSocketUrlFromConfig(): string | undefined {
     } catch (error) {
         console.warn("[config/build-time] Failed to load socket_url from config:", error);
         return undefined;
+    }
+}
+
+/**
+ * Get git commit hash (short version, 7 characters).
+ * 
+ * @returns Commit hash or "unknown" if git is not available
+ */
+export function getGitCommitHash(): string {
+    try {
+        const hash = execSync("git rev-parse --short HEAD", { 
+            encoding: "utf-8",
+            stdio: ["ignore", "pipe", "ignore"], // Suppress stderr to avoid noise
+            timeout: 5000, // 5 second timeout
+        }).trim();
+        return hash || "unknown";
+    } catch (error) {
+        // Silently fail - this is expected in some build environments (Docker, CI without git)
+        return "unknown";
+    }
+}
+
+/**
+ * Get current git branch name.
+ * 
+ * @returns Branch name or "unknown" if git is not available
+ */
+export function getGitBranch(): string {
+    try {
+        const branch = execSync("git rev-parse --abbrev-ref HEAD", { 
+            encoding: "utf-8",
+            stdio: ["ignore", "pipe", "ignore"],
+            timeout: 5000,
+        }).trim();
+        return branch || "unknown";
+    } catch (error) {
+        // Silently fail - this is expected in some build environments
+        return "unknown";
+    }
+}
+
+/**
+ * Get git commit date (ISO format).
+ * 
+ * @returns Commit date or "unknown" if git is not available
+ */
+export function getGitCommitDate(): string {
+    try {
+        const date = execSync("git log -1 --format=%ci", { 
+            encoding: "utf-8",
+            stdio: ["ignore", "pipe", "ignore"],
+            timeout: 5000,
+        }).trim();
+        return date || "unknown";
+    } catch (error) {
+        // Silently fail - this is expected in some build environments
+        return "unknown";
     }
 }

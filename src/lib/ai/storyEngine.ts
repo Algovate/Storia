@@ -5,10 +5,11 @@ import { unifiedAI as genAI } from "./unifiedClient";
 import { getEffectiveModel } from "@/lib/config/server";
 import { sanitizeContent } from "./contentSanitizer";
 import { DEFAULT_TEXT_SAFETY_SETTINGS } from "./safetySettings";
-import type { ScriptBeat, ScriptDetailLevel } from "@/types/script";
+import type { ScriptBeat } from "@/types/script";
 import { logger } from "@/lib/infra/logger";
 import type { RepresentationType } from "@/lib/style/profiles";
 import { splitScenes, type SplitScenesOptions } from "./story/sceneSegmentation";
+import { buildSplitScenesOptions } from "./story/sceneSegmentationUtils";
 import { safeGenerateContent } from "./safeGenerator";
 import { parseJsonFromText } from "./jsonUtils";
 import type { AnalyzedCharacter, AnalyzedItem, AnalyzedScene } from "./story/types";
@@ -110,7 +111,6 @@ export async function parseStory(
     seriesContext?: SeriesContext;
     scriptText?: string;
     scriptBeats?: ScriptBeat[];
-    scriptDetailLevel?: ScriptDetailLevel;
     editingBuffer?: number;
   }
 ) {
@@ -131,13 +131,14 @@ export async function parseStory(
   // Step 3: Split Scenes
   // Use scriptText as input context if available, but splitScenes primary input is "storyText".
   // Note: legacy parseStory used storyText input.
-  const splitOptions: SplitScenesOptions = {
-    characters: characters,
-    targetDuration: options?.targetDuration,
-    representationType: options?.representationType,
-    scriptDetailLevel: options?.scriptDetailLevel,
-    scriptBeats: options?.scriptBeats
-  };
+  const splitOptions = buildSplitScenesOptions(
+    {
+      targetDuration: options?.targetDuration,
+      representationType: options?.representationType,
+    },
+    characters,
+    options?.scriptBeats
+  );
 
   const scenes = await splitScenes(storyText, splitOptions);
   logger.info(`[parseStory] Split into ${scenes.length} scenes. Target Duration: ${options?.targetDuration}`); // Added Log
@@ -152,7 +153,6 @@ export async function parseStory(
     sceneCount: sceneCount,
     scriptText: options?.scriptText,
     scriptBeats: options?.scriptBeats,
-    scriptDetailLevel: options?.scriptDetailLevel,
     storyText: storyText, // Pass storyText for beat filtering
     editingBuffer: options?.editingBuffer,
   };

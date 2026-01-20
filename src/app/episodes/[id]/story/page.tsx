@@ -80,7 +80,6 @@ export default function StoryPage({ params }: StoryPageProps) {
                 story: { scenes: episode.story?.scenes }
             });
         }
-        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [episode]);
 
     const initialScript = useMemo(() => {
@@ -88,7 +87,7 @@ export default function StoryPage({ params }: StoryPageProps) {
         return {
             scriptText: episode.story.scriptText || "",
             beats: episode.story.scriptBeats || [],
-            detailLevel: (episode.story.scriptDetailLevel as ScriptDetailLevel) || "medium",
+            detailLevel: "medium" as ScriptDetailLevel,
         };
     }, [episode?.story]);
 

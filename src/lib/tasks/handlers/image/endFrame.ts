@@ -1,11 +1,11 @@
 import prisma from "@/lib/infra/db";
-import { AsyncTask } from "@prisma/client";
+import type { AsyncTask } from "@prisma/client";
 import { generateEndFrameImage } from "@/lib/ai/imageGenerator";
 import { saveImageToFile } from "@/lib/image/operations";
+import { redactMetadataPrompt } from "@/lib/ai/generationSanitizer";
 import { loadImageAsBase64 } from "@/lib/panels/generation";
 import { createKeyframeId, normalizePanelKeyframes, parsePanelKeyframes, serializePanelKeyframes } from "@/lib/panels/keyframes";
-import { getStyleContext } from "@/lib/style/composer";
-import { redactMetadataPrompt } from "@/lib/ai/generationSanitizer";
+import { handleResourceNotFound, loadEpisodeWithSeries, getEpisodeStyleContext } from "./utils";
 
 interface EndFrameTaskMetadata {
     panelId: string;
@@ -63,32 +63,12 @@ export async function processEndFrameTask(task: AsyncTask, metadata: Record<stri
         throw new Error("Missing params for End Frame generation");
     }
 
-    const episode = await prisma.episode.findUnique({
-        where: { id: task.episodeId || "" },
-        include: {
-            series: {
-                select: {
-                    colorPalette: true,
-                    lightingStyle: true,
-                    textureStyle: true,
-                    globalNegativePrompt: true,
-                },
-            },
-        },
-    });
-    if (!episode) {
-        throw new Error("Episode not found for End Frame generation");
-    }
+    const episode = await loadEpisodeWithSeries(task.episodeId, undefined, "End Frame generation");
 
     // Verify panel exists
     const panel = await prisma.panel.findUnique({ where: { id: panelId } });
     if (!panel) {
-        console.warn(`Panel ${panelId} not found, aborting End Frame task`);
-        await prisma.asyncTask.update({
-            where: { id: task.id },
-            data: { status: "FAILED", error: "Panel not found (deleted)" },
-        });
-        return { taskId: task.id, status: "FAILED", error: "Panel not found", updated: true };
+        return await handleResourceNotFound(task.id, "Panel", panelId, "processEndFrameTask");
     }
 
     // Load Start Frame
@@ -103,11 +83,7 @@ export async function processEndFrameTask(task: AsyncTask, metadata: Record<stri
         action || "",
         cameraMotion || null,
         characterDescription || "",
-        getStyleContext({
-            representationType: episode.representationType,
-            stylePreset: episode.stylePreset,
-            styleDetail: episode.styleDetail
-        }),
+        getEpisodeStyleContext(episode),
         aspectRatio,
         imageGenModel,
         enrichment,

@@ -1,10 +1,7 @@
-import fs from 'node:fs';
-import path from 'node:path';
 import prisma from '@/lib/infra/db';
 import type { ScriptBeat } from '@/types/script';
 import {
     printHeader,
-    printEpisodeInfo,
     printSection,
     outputResult,
     handleNoData
@@ -43,7 +40,6 @@ export async function runScriptCommand(episodeId: string, options: ScriptCommand
                     select: {
                         scriptText: true,
                         scriptBeats: true,
-                        scriptDetailLevel: true,
                     }
                 },
             }
@@ -61,7 +57,6 @@ export async function runScriptCommand(episodeId: string, options: ScriptCommand
 
         const scriptText = episode.story.scriptText;
         const scriptBeats = parseScriptBeats(episode.story.scriptBeats);
-        const detailLevel = episode.story.scriptDetailLevel;
 
         if (!scriptText && (!scriptBeats || scriptBeats.length === 0)) {
             handleNoData('script', 'No script data found. Run "storia parse" to generate it.');
@@ -69,16 +64,10 @@ export async function runScriptCommand(episodeId: string, options: ScriptCommand
         }
 
         if (!json) {
-            // Count beats for info
-            const count = scriptBeats ? scriptBeats.length : 0;
-            const typeLabel = count > 0 ? 'Beats' : 'Lines';
-            const countVal = count > 0 ? count : (scriptText ? scriptText.split('\n').length : 0);
-
             // We can just use "Script" as item type and length of text or beats
             console.log(`Episode: \x1b[36m${episode.name}\x1b[0m`);
             // Custom info line for script
             const info: string[] = [];
-            if (detailLevel) info.push(`Level: ${detailLevel}`);
             if (scriptText) info.push(`Length: ${scriptText.length} chars`);
             if (scriptBeats) info.push(`Beats: ${scriptBeats.length}`);
             console.log(`Info:    ${info.join(' | ')}\n`);
@@ -90,7 +79,6 @@ export async function runScriptCommand(episodeId: string, options: ScriptCommand
             episodeName: episode.name,
             scriptText: scriptText || null,
             scriptBeats: scriptBeats || [],
-            detailLevel: detailLevel || null,
         };
 
         outputResult(outputData, {

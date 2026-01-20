@@ -8,7 +8,7 @@ import { emitTaskComplete, emitTaskUpdate } from "@/lib/ws";
 import { claimAsyncTask } from "@/lib/tasks/handlers/taskClaim";
 import { getAnalysisConfig } from "@/lib/config/server";
 import { logger } from "@/lib/infra/logger"; // Import logger
-import type { ScriptDetailLevel, ScriptResult } from "@/types/script";
+import type { ScriptResult, ScriptDetailLevel } from "@/types/script";
 import type { RepresentationType } from "@/lib/style/profiles";
 
 interface StoryGenerationMetadata {
@@ -89,6 +89,9 @@ function getUserFriendlyError(error: unknown): string {
 
 /**
  * Update task progress with optional message and feedback data
+ * 
+ * Note: This function is designed to be non-blocking to avoid SQLite lock contention
+ * when called from within long-running transactions. Errors are logged but not thrown.
  */
 async function updateProgress(
     task: AsyncTask,
@@ -110,47 +113,62 @@ async function updateProgress(
         metadata.metrics = metrics;
     }
 
-    // Update database with metadata (for CLI polling)
-    const currentTask = await prisma.asyncTask.findUnique({
-        where: { id: task.id },
-        select: { metadata: true }
-    });
-
-    let currentMetadata: Record<string, unknown> = {};
     try {
-        if (currentTask?.metadata) {
-            const parsed = typeof currentTask.metadata === 'string'
-                ? JSON.parse(currentTask.metadata)
-                : currentTask.metadata;
-            if (typeof parsed === 'object' && parsed !== null) {
-                currentMetadata = parsed as Record<string, unknown>;
+        // Update database with metadata (for CLI polling)
+        // Use a separate query to avoid lock contention with active transactions
+        const currentTask = await prisma.asyncTask.findUnique({
+            where: { id: task.id },
+            select: { metadata: true }
+        });
+
+        let currentMetadata: Record<string, unknown> = {};
+        try {
+            if (currentTask?.metadata) {
+                const parsed = typeof currentTask.metadata === 'string'
+                    ? JSON.parse(currentTask.metadata)
+                    : currentTask.metadata;
+                if (typeof parsed === 'object' && parsed !== null) {
+                    currentMetadata = parsed as Record<string, unknown>;
+                }
             }
+        } catch {
+            // Ignore parse errors
         }
-    } catch {
-        // Ignore parse errors
+
+        // Merge new feedback data into existing metadata
+        // Preserve existing metrics and merge new ones
+        const existingMetrics = currentMetadata.metrics as ParseMetrics | undefined;
+        const mergedMetrics = metrics && Object.keys(metrics).length > 0
+            ? { ...existingMetrics, ...metrics }
+            : existingMetrics;
+
+        const mergedMetadata = {
+            ...currentMetadata,
+            ...metadata,
+            ...(mergedMetrics && { metrics: mergedMetrics })
+        };
+
+        await prisma.asyncTask.update({
+            where: { id: task.id },
+            data: {
+                progress,
+                status: "RUNNING",
+                metadata: JSON.stringify(mergedMetadata)
+            }
+        });
+    } catch (error) {
+        // Log but don't throw - progress updates should not block the main transaction
+        // SQLite can timeout when another transaction is active, which is expected behavior
+        const errorMessage = error instanceof Error ? error.message : String(error);
+        if (errorMessage.includes("timeout") || errorMessage.includes("P1008")) {
+            // SQLite timeout is expected when called from within a transaction
+            logger.debug(`[TaskProgress] Progress update skipped due to database lock (task: ${task.id}, progress: ${progress})`);
+        } else {
+            // Other errors should be logged as warnings
+            logger.warn(`[TaskProgress] Failed to update progress for task ${task.id}:`, error as Error);
+        }
+        // Continue execution - progress update failure should not break the main flow
     }
-
-    // Merge new feedback data into existing metadata
-    // Preserve existing metrics and merge new ones
-    const existingMetrics = currentMetadata.metrics as ParseMetrics | undefined;
-    const mergedMetrics = metrics && Object.keys(metrics).length > 0
-        ? { ...existingMetrics, ...metrics }
-        : existingMetrics;
-
-    const mergedMetadata = {
-        ...currentMetadata,
-        ...metadata,
-        ...(mergedMetrics && { metrics: mergedMetrics })
-    };
-
-    await prisma.asyncTask.update({
-        where: { id: task.id },
-        data: {
-            progress,
-            status: "RUNNING",
-            metadata: JSON.stringify(mergedMetadata)
-        }
-    });
 
     const payload: Parameters<typeof emitTaskUpdate>[0] = {
         taskId: task.id,
@@ -670,7 +688,6 @@ export async function processStoryParsingSync(
 				seriesContext,
 				scriptText: scriptResult?.scriptText,
 				scriptBeats: scriptResult?.beats,
-				scriptDetailLevel: scriptResult?.detailLevel || requestedDetailLevel,
 				editingBuffer,
 			}),
 			parseTimeout,

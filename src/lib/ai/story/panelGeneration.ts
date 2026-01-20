@@ -22,7 +22,6 @@ export interface GeneratePanelsOptions {
     editingBuffer?: number; // Multiplier for generating extra material (e.g., 2.0 = 2x footage)
     scriptText?: string;
     scriptBeats?: ScriptBeat[];
-    scriptDetailLevel?: string;
     storyText?: string; // Original story text for beat filtering
     sceneIndex?: number; // Current scene index (0-based) for progress display
     totalScenes?: number; // Total number of scenes for progress display

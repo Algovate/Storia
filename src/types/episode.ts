@@ -2,7 +2,7 @@ import { EpisodeStatus, PanelStatus } from "@prisma/client";
 import type { RepresentationType } from "@/lib/style/profiles";
 import type { AudioDirectorPlan } from "@/types/audioDirectorPlan";
 import type { PanelKeyframe } from "@/types/keyframes";
-import type { ScriptBeat, ScriptDetailLevel } from "@/types/script";
+import type { ScriptBeat } from "@/types/script";
 
 /**
  * Episode/Series-level sanitization configuration
@@ -222,7 +222,6 @@ export interface Story {
     scenes?: Scene[];
     scriptText?: string | null;
     scriptBeats?: ScriptBeat[] | null;
-    scriptDetailLevel?: ScriptDetailLevel | null;
 }
 
 export interface Scene {
