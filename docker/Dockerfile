@@ -15,8 +15,7 @@ RUN apt-get update && \
 WORKDIR /app
 
 COPY package*.json ./
-# Try npm ci first (strict), fall back to npm install if lock file is out of sync
-RUN npm ci || npm install
+RUN npm ci
 
 COPY prisma ./prisma
 RUN npx prisma generate
