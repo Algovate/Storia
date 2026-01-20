@@ -12,6 +12,8 @@ import { resolveImageResolution } from "./resolutionResolver";
 export interface AICallContext {
     /** Caller identifier (e.g., "MotionPlanner.inferMotionFromAction") */
     caller?: string;
+    /** Business description for user-facing feedback (e.g., "正在生成剧本") */
+    businessDescription?: string;
     /** Configuration source information */
     configSource?: ConfigSource;
     /** Strategy used (e.g., "template-sora", "template-standard") */
@@ -42,6 +44,7 @@ export class UnifiedAIClient {
                             modelName,
                             config: params.config,
                             caller: context?.caller || getCallerFromStack(),
+                            businessDescription: context?.businessDescription,
                             configSource: context?.configSource,
                             strategy: context?.strategy,
                             templateFile: context?.templateFile,

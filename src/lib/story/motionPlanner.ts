@@ -422,7 +422,7 @@ export async function generateShotSpecFromPanel(
         series?: SeriesSanitizationConfig | null;
     }
 ): Promise<VideoShotSpec> {
-    const modelName = (options.model || panel.videoModel || 'volcengine-seedance') as VideoModelParameters['model'];
+    const modelName = (options.model || panel.videoModel || 'seedance-1-5-pro') as VideoModelParameters['model'];
     const modelCaps = getVideoModelCapabilities(modelName);
     // Get start image
     const startImage = panel.imageUrl;

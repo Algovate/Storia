@@ -1,5 +1,5 @@
 import prisma from "@/lib/infra/db";
-import { mixAudioWithVideo } from "@/lib/video";
+import { mixAudioWithVideo, convertToPublicUrl } from "@/lib/video";
 import path from "path";
 import { resolveSFXPath } from "../audio/sfxResolver";
 import { calculateSFXVolume, getTriggerTime, parseSoundDesignSpec } from "../audio/sfxUtils";
@@ -24,7 +24,7 @@ export async function mixVideoForPanel(
 
         if (!panel) {
             logger.error(`[VideoMixing] Panel ${panelId} not found`);
-            return rawVideoUrl;
+            return convertToPublicUrl(rawVideoUrl);
         }
 
         // 2. Prepare Audio Layers
@@ -82,13 +82,13 @@ export async function mixVideoForPanel(
 
         if (audioLayers.length === 0) {
             logger.info(`[VideoMixing] No audio layers to mix, returning raw video.`);
-            return rawVideoUrl;
+            return convertToPublicUrl(rawVideoUrl);
         }
 
         // 3. Mix Audio
         const filename = `video_${panel.id}_${Date.now()}.mp4`;
         const videoStoragePath = getStorageVideoPath();
-        const outputDir = path.join(videoStoragePath, episodeId);
+        const outputDir = path.join(videoStoragePath, 'generated', episodeId);
 
         const mixedVideoUrl = await mixAudioWithVideo(
             rawVideoUrl,
@@ -102,6 +102,6 @@ export async function mixVideoForPanel(
 
     } catch (error) {
         logger.error("[VideoMixing] Failed to mix audio:", error as Error);
-        return rawVideoUrl; // Fallback to raw video
+        return convertToPublicUrl(rawVideoUrl); // Convert path before returning
     }
 }

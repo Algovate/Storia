@@ -18,7 +18,7 @@ const notoSerifSC = Noto_Serif_SC({
     weight: ["400", "500", "700"],
     display: "swap",
     variable: "--font-noto-serif-sc",
-    preload: true,
+    preload: false, // Only used in editor, not needed for initial page load
 });
 
 export const metadata: Metadata = {

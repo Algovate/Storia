@@ -9,6 +9,7 @@ import { claimAsyncTask } from "@/lib/tasks/handlers/taskClaim";
 import { getAnalysisConfig } from "@/lib/config/server";
 import { logger } from "@/lib/infra/logger"; // Import logger
 import type { ScriptDetailLevel, ScriptResult } from "@/types/script";
+import type { RepresentationType } from "@/lib/style/profiles";
 
 interface StoryGenerationMetadata {
     type: "create" | "improve";
@@ -290,35 +291,98 @@ export async function handleStoryGenerationTask(task: AsyncTask) {
 }
 
 /**
- * Handle Story Parsing Task
+ * Story parsing options for sync processing
  */
-export async function handleStoryParsingTask(task: AsyncTask) {
-    if (task.status !== "PENDING" && task.status !== "RUNNING") return null;
-    if (!(await claimAsyncTask(task))) return null;
+export interface StoryParsingSyncOptions {
+	detailLevel: "low" | "medium" | "high";
+	narrationPreference: "auto" | "low" | "none";
+	targetDuration: number;
+	panelCountRange?: { min: number; max: number };
+	editingBuffer: number;
+	representationType?: RepresentationType;
+	/**
+	 * Whether to clear existing characters before parsing.
+	 * Default: true (clears all existing characters)
+	 */
+	clearExisting?: boolean;
+}
 
-    const startTime = Date.now();
-    const metrics: ParseMetrics = {};
+/**
+ * Story parsing result
+ */
+export interface StoryParsingSyncResult {
+	story: unknown;
+	characters: unknown[];
+	sceneCount: number;
+	panelCount: number;
+	newCharacters: unknown[];
+	newScenes: unknown[];
+	newItems: unknown[];
+	script?: ScriptResult;
+}
 
-    try {
-        // 1. Initialize (10%)
-        await updateProgress(task, 10, "初始化", undefined, metrics);
+/**
+ * Process story parsing synchronously (for CLI direct execution)
+ */
+export async function processStoryParsingSync(
+	episodeId: string,
+	rawText: string,
+	options: StoryParsingSyncOptions,
+	onProgress?: (progress: number, message: string, feedbackData?: Record<string, unknown>, metrics?: ParseMetrics) => void | Promise<void>
+): Promise<StoryParsingSyncResult> {
+	const startTime = Date.now();
+	const metrics: ParseMetrics = {};
 
-        const metadata = JSON.parse(task.metadata || "{}") as StoryParsingMetadata;
-        const { rawText, narrationPreference, targetDuration, panelCountRange, editingBuffer } = metadata;
+	try {
+		// 1. Initialize (10%)
+		if (onProgress) {
+			await onProgress(10, "初始化", undefined, metrics);
+		}
 
-        const episode = await prisma.episode.findUnique({
-            where: { id: task.episodeId },
-        });
+		const episode = await prisma.episode.findUnique({
+			where: { id: episodeId },
+			include: { series: true },
+		});
 
-        if (!episode) {
-            throw new Error("Episode not found");
-        }
+		if (!episode) {
+			throw new Error("Episode not found");
+		}
 
-        // 2. Get series context (20%)
-        const seriesContextStartTime = Date.now();
-        let seriesContext = undefined;
-        if (episode.seriesId) {
-            await updateProgress(task, 20, "获取系列上下文", undefined, metrics);
+		const { detailLevel, narrationPreference, targetDuration, panelCountRange, editingBuffer, representationType } = options;
+
+		// Parse sanitization configs
+		let episodeSanitizationConfig: import("@/types/episode").EpisodeSanitizationConfig | null = null;
+		let seriesSanitizationConfig: import("@/types/episode").SeriesSanitizationConfig | null = null;
+
+		if (episode.sanitizationConfig) {
+			try {
+				const configStr = typeof episode.sanitizationConfig === "string"
+					? episode.sanitizationConfig
+					: JSON.stringify(episode.sanitizationConfig);
+				episodeSanitizationConfig = JSON.parse(configStr);
+			} catch {
+				logger.warn("[StoryTask] Failed to parse episode sanitizationConfig");
+			}
+		}
+
+		if (episode.series?.sanitizationConfig) {
+			try {
+				const configStr = typeof episode.series.sanitizationConfig === "string"
+					? episode.series.sanitizationConfig
+					: JSON.stringify(episode.series.sanitizationConfig);
+				seriesSanitizationConfig = JSON.parse(configStr);
+			} catch {
+				logger.warn("[StoryTask] Failed to parse series sanitizationConfig");
+			}
+		}
+
+		// 2. Get series context (20%)
+		const seriesContextStartTime = Date.now();
+		let seriesContext = undefined;
+		if (episode.seriesId) {
+			if (onProgress) {
+				await onProgress(20, "获取系列上下文", undefined, metrics);
+			}
 
             const [seriesCharacters, seriesLocations, seriesItems] = await Promise.all([
                 prisma.seriesCharacter.findMany({
@@ -346,15 +410,17 @@ export async function handleStoryParsingTask(task: AsyncTask) {
                     })),
                 };
                 
-                // Update progress with series context info
-                metrics.seriesContextTime = Date.now() - seriesContextStartTime;
-                await updateProgress(task, 20, "获取系列上下文", {
-                    seriesContext: {
-                        characters: seriesContext.characters.length,
-                        locations: seriesContext.locations.length,
-                        items: seriesContext.items.length,
-                    }
-                }, metrics);
+				// Update progress with series context info
+				metrics.seriesContextTime = Date.now() - seriesContextStartTime;
+				if (onProgress) {
+					await onProgress(20, "获取系列上下文", {
+						seriesContext: {
+							characters: seriesContext.characters.length,
+							locations: seriesContext.locations.length,
+							items: seriesContext.items.length,
+						}
+					}, metrics);
+				}
             } else {
                 metrics.seriesContextTime = Date.now() - seriesContextStartTime;
             }
@@ -362,51 +428,55 @@ export async function handleStoryParsingTask(task: AsyncTask) {
             metrics.seriesContextTime = Date.now() - seriesContextStartTime;
         }
 
-        // 3. Generate script (30%)
-        const requestedDetailLevel = metadata.detailLevel || "medium";
-        let scriptResult: ScriptResult | null = null;
-        const analysisConfig = getAnalysisConfig().ai_analysis;
-        const scriptTimeout = 300000; // 5 minutes
+		// 3. Generate script (30%)
+		const requestedDetailLevel = detailLevel;
+		let scriptResult: ScriptResult | null = null;
+		const analysisConfig = getAnalysisConfig().ai_analysis;
+		const scriptTimeout = 300000; // 5 minutes
 
-        try {
-            await updateProgress(task, 30, "生成剧本", undefined, metrics);
-            const scriptStartTime = Date.now();
+		try {
+			if (onProgress) {
+				await onProgress(30, "生成剧本", undefined, metrics);
+			}
+			const scriptStartTime = Date.now();
 
-            scriptResult = await withTimeout(
-                generateScript(rawText, {
-                    detailLevel: requestedDetailLevel,
-                    representationType: episode.representationType,
-                    enhanced: true, // Request enhanced beats with quality scores
-                    episodeId: task.episodeId,
-                }),
-                scriptTimeout,
-                "剧本生成超时（5分钟）"
-            );
+			scriptResult = await withTimeout(
+				generateScript(rawText, {
+					detailLevel: requestedDetailLevel,
+					representationType: representationType || episode.representationType,
+					enhanced: true, // Request enhanced beats with quality scores
+					episodeId: episodeId,
+				}),
+				scriptTimeout,
+				"剧本生成超时（5分钟）"
+			);
 
-            metrics.scriptGenerationTime = Date.now() - scriptStartTime;
+			metrics.scriptGenerationTime = Date.now() - scriptStartTime;
 
-            // Update progress with script result summary
-            if (scriptResult) {
-                await updateProgress(task, 30, "生成剧本", {
-                    scriptResult: {
-                        beats: scriptResult.beats.map(b => ({
-                            id: b.id,
-                            title: b.title,
-                            summary: b.summary ? (b.summary.length > 100 ? b.summary.substring(0, 100) + '...' : b.summary) : undefined,
-                        })),
-                        detailLevel: scriptResult.detailLevel,
-                    }
-                }, metrics);
-            }
+			// Update progress with script result summary
+			if (scriptResult && onProgress) {
+				await onProgress(30, "生成剧本", {
+					scriptResult: {
+						beats: scriptResult.beats.map(b => ({
+							id: b.id,
+							title: b.title,
+							summary: b.summary ? (b.summary.length > 100 ? b.summary.substring(0, 100) + '...' : b.summary) : undefined,
+						})),
+						detailLevel: scriptResult.detailLevel,
+					}
+				}, metrics);
+			}
 
-            // 4. Validate beat quality (35%)
-            if (scriptResult.beats.length > 0) {
-                if (analysisConfig.beat_validation?.enabled) {
-                    await updateProgress(task, 35, "验证 beat 质量", undefined, metrics);
-                    const validationStartTime = Date.now();
+			// 4. Validate beat quality (35%)
+			if (scriptResult && scriptResult.beats.length > 0) {
+				if (analysisConfig.beat_validation?.enabled) {
+					if (onProgress) {
+						await onProgress(35, "验证 beat 质量", undefined, metrics);
+					}
+					const validationStartTime = Date.now();
 
-                    const validation = await validateBeatQuality(scriptResult.beats);
-                    metrics.scriptValidationTime = Date.now() - validationStartTime;
+					const validation = await validateBeatQuality(scriptResult.beats);
+					metrics.scriptValidationTime = Date.now() - validationStartTime;
 
                     if (validation.failed.length > 0) {
                         logger.warn(`[StoryTask] ${validation.failed.length}/${scriptResult.beats.length} beats failed validation`);
@@ -425,7 +495,7 @@ export async function handleStoryParsingTask(task: AsyncTask) {
                                 ...scriptResult,
                                 beats: validation.passed
                             };
-                            logger.info(`[StoryTask] Using ${validation.passed.length} validated beats (${validation.failed.length} filtered out)`);
+                            logger.debug(`[StoryTask] Using ${validation.passed.length} validated beats (${validation.failed.length} filtered out)`);
                         } else if (validation.passed.length > 0) {
                             // Not enough passed beats, but we have some - use all but log warning
                             logger.warn(`[StoryTask] Only ${validation.passed.length} beats passed validation (minimum: ${minRequiredBeats}), using all beats with warnings`);
@@ -437,17 +507,19 @@ export async function handleStoryParsingTask(task: AsyncTask) {
                             logger.warn(`[StoryTask] Using all beats despite validation failures - this may indicate a validation issue or poor AI output`);
                         }
                     } else {
-                        logger.info(`[StoryTask] All ${scriptResult.beats.length} beats passed validation`);
+                        logger.debug(`[StoryTask] All ${scriptResult.beats.length} beats passed validation`);
                     }
                     
-                    // Update progress with validation results
-                    await updateProgress(task, 35, "验证 beat 质量", {
-                        beatValidation: {
-                            total: scriptResult.beats.length,
-                            passed: validation.passed.length,
-                            failed: validation.failed.length,
-                        }
-                    }, metrics);
+					// Update progress with validation results
+					if (onProgress) {
+						await onProgress(35, "验证 beat 质量", {
+							beatValidation: {
+								total: scriptResult.beats.length,
+								passed: validation.passed.length,
+								failed: validation.failed.length,
+							}
+						}, metrics);
+					}
                 }
             }
         } catch (error) {
@@ -455,26 +527,28 @@ export async function handleStoryParsingTask(task: AsyncTask) {
             // Continue without script
         }
 
-        // 5. Parse Story (40%)
-        await updateProgress(task, 40, "解析故事", undefined, metrics);
-        const parseStartTime = Date.now();
-        const parseTimeout = 600000; // 10 minutes
+		// 5. Parse Story (40%)
+		if (onProgress) {
+			await onProgress(40, "解析故事", undefined, metrics);
+		}
+		const parseStartTime = Date.now();
+		const parseTimeout = 600000; // 10 minutes
 
-        const parsedData = await withTimeout(
-            parseStory(rawText, {
-                narrationPreference,
-                targetDuration,
-                panelCountRange,
-                representationType: episode.representationType,
-                seriesContext,
-                scriptText: scriptResult?.scriptText,
-                scriptBeats: scriptResult?.beats,
-                scriptDetailLevel: scriptResult?.detailLevel || requestedDetailLevel,
-                editingBuffer, // NEW: Pass editing buffer to parseStory
-            }),
-            parseTimeout,
-            "故事解析超时（10分钟）"
-        );
+		const parsedData = await withTimeout(
+			parseStory(rawText, {
+				narrationPreference,
+				targetDuration,
+				panelCountRange,
+				representationType: representationType || episode.representationType,
+				seriesContext,
+				scriptText: scriptResult?.scriptText,
+				scriptBeats: scriptResult?.beats,
+				scriptDetailLevel: scriptResult?.detailLevel || requestedDetailLevel,
+				editingBuffer,
+			}),
+			parseTimeout,
+			"故事解析超时（10分钟）"
+		);
 
         metrics.parseStoryTime = Date.now() - parseStartTime;
 
@@ -519,33 +593,35 @@ export async function handleStoryParsingTask(task: AsyncTask) {
             }
         }
 
-        // Update progress with parse result summary
-        await updateProgress(task, 40, "解析故事", {
-            parseResult: {
-                characters: (parsedData.characters || []).map((c: unknown) => {
-                    const char = c as { name?: string; storyRole?: string };
-                    return {
-                        name: char.name,
-                        storyRole: char.storyRole,
-                    };
-                }),
-                items: (parsedData.items || []).map((i: unknown) => {
-                    const item = i as { name?: string; type?: string; category?: string };
-                    return {
-                        name: item.name,
-                        type: item.type || item.category,
-                    };
-                }),
-                scenes: (parsedData.scenes || []).map((s: unknown) => {
-                    const scene = s as { name?: string; panels?: unknown[] };
-                    return {
-                        name: scene.name,
-                        panels: scene.panels,
-                    };
-                }),
-                shotTimeline: shotTimelineStats,
-            }
-        }, metrics);
+		// Update progress with parse result summary
+		if (onProgress) {
+			await onProgress(40, "解析故事", {
+				parseResult: {
+					characters: (parsedData.characters || []).map((c: unknown) => {
+						const char = c as { name?: string; storyRole?: string };
+						return {
+							name: char.name,
+							storyRole: char.storyRole,
+						};
+					}),
+					items: (parsedData.items || []).map((i: unknown) => {
+						const item = i as { name?: string; type?: string; category?: string };
+						return {
+							name: item.name,
+							type: item.type || item.category,
+						};
+					}),
+					scenes: (parsedData.scenes || []).map((s: unknown) => {
+						const scene = s as { name?: string; panels?: unknown[] };
+						return {
+							name: scene.name,
+							panels: scene.panels,
+						};
+					}),
+					shotTimeline: shotTimelineStats,
+				}
+			}, metrics);
+		}
 
         // Validate parsed data has required structure
         const typedParsedData = parsedData as {
@@ -567,11 +643,13 @@ export async function handleStoryParsingTask(task: AsyncTask) {
             throw new Error("Failed to parse story data: invalid or incomplete response");
         }
 
-        // 6. Validate beat-panel mapping (45%)
-        if (scriptResult && scriptResult.beats.length > 0 && typedParsedData.scenes) {
-            try {
-                await updateProgress(task, 45, "验证 beat-panel 映射", undefined, metrics);
-                const mappingStartTime = Date.now();
+		// 6. Validate beat-panel mapping (45%)
+		if (scriptResult && scriptResult.beats.length > 0 && typedParsedData.scenes) {
+			try {
+				if (onProgress) {
+					await onProgress(45, "验证 beat-panel 映射", undefined, metrics);
+				}
+				const mappingStartTime = Date.now();
 
                 // Convert ScriptBeat[] to EnhancedScriptBeat[] for validation
                 const enhancedBeats = scriptResult.beats.map(beat => ({
@@ -595,7 +673,7 @@ export async function handleStoryParsingTask(task: AsyncTask) {
                 if (!mappingValidation.isValid && mappingValidation.issues.length > 0) {
                     logger.warn(`[StoryTask] Beat-Panel mapping validation found issues:`, { issues: mappingValidation.issues });
                 } else {
-                    logger.info(`[StoryTask] Beat-Panel mapping validation passed`);
+                    logger.debug(`[StoryTask] Beat-Panel mapping validation passed`);
                 }
             } catch (validationError) {
                 logger.warn(`[StoryTask] Beat-Panel mapping validation failed:`, { validationError });
@@ -605,7 +683,7 @@ export async function handleStoryParsingTask(task: AsyncTask) {
 
         // 7. Auto-expand low-quality panel actions if enabled (50-60%)
         if (analysisConfig.action_expansion?.auto_expand && typedParsedData.scenes) {
-            logger.info("[StoryTask] Auto-expanding low-quality panel actions...");
+            logger.debug("[StoryTask] Auto-expanding low-quality panel actions...");
 
             // Collect all panels that need expansion
             type Scenes = NonNullable<typeof typedParsedData.scenes>;
@@ -636,29 +714,40 @@ export async function handleStoryParsingTask(task: AsyncTask) {
                 let failedCount = 0;
                 const expansionStartTime = Date.now();
 
-                for (let i = 0; i < panelsToExpand.length; i += BATCH_SIZE) {
-                    const batch = panelsToExpand.slice(i, i + BATCH_SIZE);
-                    const batchProgress = 50 + Math.floor((i / panelsToExpand.length) * 10);
-                    await updateProgress(
-                        task,
-                        batchProgress,
-                        `扩展动作描述 ${i + 1}-${Math.min(i + BATCH_SIZE, panelsToExpand.length)}/${panelsToExpand.length}`,
-                        undefined,
-                        metrics
-                    );
+				for (let i = 0; i < panelsToExpand.length; i += BATCH_SIZE) {
+					const batch = panelsToExpand.slice(i, i + BATCH_SIZE);
+					const batchProgress = 50 + Math.floor((i / panelsToExpand.length) * 10);
+					if (onProgress) {
+						await onProgress(
+							batchProgress,
+							`扩展动作描述 ${i + 1}-${Math.min(i + BATCH_SIZE, panelsToExpand.length)}/${panelsToExpand.length}`,
+							undefined,
+							metrics
+						);
+					}
 
                     const results = await Promise.allSettled(
-                        batch.map(({ scene, panel }) => {
+                        batch.map(({ scene, panel }, batchIndex) => {
                             // panel.action is guaranteed to exist because we filter in panelsToExpand
                             const action = panel.action;
                             if (!action) {
                                 return Promise.resolve("");
                             }
+                            // Calculate global index for progress display
+                            const globalIndex = i + batchIndex + 1;
                             return withTimeout(
                                 expandPanelActionIfNeeded(action, {
                                     characters: panel.charactersOnScreen,
                                     dialogue: panel.dialogue,
                                     setting: scene.setting,
+                                    sanitizationConfig: {
+                                        episode: episodeSanitizationConfig,
+                                        series: seriesSanitizationConfig,
+                                    },
+                                    progressInfo: {
+                                        current: globalIndex,
+                                        total: panelsToExpand.length,
+                                    },
                                 }),
                                 expansionTimeout,
                                 `Action expansion timeout for panel`
@@ -684,21 +773,22 @@ export async function handleStoryParsingTask(task: AsyncTask) {
                     metrics.actionExpansionCount = expandedCount;
                     metrics.actionExpansionFailed = failedCount;
 
-                    // Update progress with current batch statistics
-                    await updateProgress(
-                        task,
-                        batchProgress,
-                        `扩展动作描述 ${i + 1}-${Math.min(i + BATCH_SIZE, panelsToExpand.length)}/${panelsToExpand.length}`,
-                        {
-                            actionExpansion: {
-                                total: panelsToExpand.length,
-                                expanded: expandedCount,
-                                failed: failedCount,
-                                processed: Math.min(i + BATCH_SIZE, panelsToExpand.length),
-                            }
-                        },
-                        metrics
-                    );
+					// Update progress with current batch statistics
+					if (onProgress) {
+						await onProgress(
+							batchProgress,
+							`扩展动作描述 ${i + 1}-${Math.min(i + BATCH_SIZE, panelsToExpand.length)}/${panelsToExpand.length}`,
+							{
+								actionExpansion: {
+									total: panelsToExpand.length,
+									expanded: expandedCount,
+									failed: failedCount,
+									processed: Math.min(i + BATCH_SIZE, panelsToExpand.length),
+								}
+							},
+							metrics
+						);
+					}
                 }
 
                 metrics.actionExpansionTime = Date.now() - expansionStartTime;
@@ -706,7 +796,7 @@ export async function handleStoryParsingTask(task: AsyncTask) {
                 metrics.actionExpansionFailed = failedCount;
 
                 if (expandedCount > 0) {
-                    logger.info(`[StoryTask] Expanded ${expandedCount} panel actions (${failedCount} failed)`);
+                    logger.debug(`[StoryTask] Expanded ${expandedCount} panel actions (${failedCount} failed)`);
                 }
 
                 // Calculate average action length
@@ -724,60 +814,126 @@ export async function handleStoryParsingTask(task: AsyncTask) {
                 }
                 const averageLength = actionCount > 0 ? totalActionLength / actionCount : 0;
 
-                await updateProgress(task, 60, `完成动作描述扩展（${expandedCount} 个成功，${failedCount} 个失败）`, {
-                    actionExpansion: {
-                        total: panelsToExpand.length,
-                        expanded: expandedCount,
-                        failed: failedCount,
-                        averageLength: Math.round(averageLength),
-                    }
-                }, metrics);
+				if (onProgress) {
+					await onProgress(60, `完成动作描述扩展（${expandedCount} 个成功，${failedCount} 个失败）`, {
+						actionExpansion: {
+							total: panelsToExpand.length,
+							expanded: expandedCount,
+							failed: failedCount,
+							averageLength: Math.round(averageLength),
+						}
+					}, metrics);
+				}
             }
         }
 
-        // 8. Save to DB (80%)
-        await updateProgress(task, 80, "保存到数据库", undefined, metrics);
-        const saveStartTime = Date.now();
-        const saveTimeout = 180000; // 3 minutes
+		// 8. Save to DB (80%)
+		if (onProgress) {
+			await onProgress(80, "保存到数据库", undefined, metrics);
+		}
+		const saveStartTime = Date.now();
+		const saveTimeout = 180000; // 3 minutes
 
-        const result = await withTimeout(
-            StoryService.saveParsedStory(
-                task.episodeId,
-                rawText,
-                parsedData as import("@/lib/types/story").ParsedStoryData,
-                narrationPreference,
-                scriptResult || undefined,
-                editingBuffer // NEW: Pass editing buffer to StoryService
-            ),
-            saveTimeout,
-            "保存到数据库超时（3分钟）"
-        );
+		// Collect save progress for feedback
+		type SaveProgress = import("@/lib/episode/services/storyService").SaveProgress;
+		let accumulatedSaveProgress: SaveProgress = {};
 
-        metrics.saveToDbTime = Date.now() - saveStartTime;
+		const result = await withTimeout(
+			StoryService.saveParsedStory(
+				episodeId,
+				rawText,
+				parsedData as import("@/lib/types/story").ParsedStoryData,
+				narrationPreference,
+				scriptResult || undefined,
+				editingBuffer,
+				async (progress: SaveProgress) => {
+					// Accumulate progress
+					accumulatedSaveProgress = {
+						charactersCreated: [
+							...(accumulatedSaveProgress.charactersCreated || []),
+							...(progress.charactersCreated || [])
+						],
+						charactersMatched: [
+							...(accumulatedSaveProgress.charactersMatched || []),
+							...(progress.charactersMatched || [])
+						],
+						charactersUpdated: [
+							...(accumulatedSaveProgress.charactersUpdated || []),
+							...(progress.charactersUpdated || [])
+						],
+						itemsCreated: [
+							...(accumulatedSaveProgress.itemsCreated || []),
+							...(progress.itemsCreated || [])
+						],
+						scenesCreated: [
+							...(accumulatedSaveProgress.scenesCreated || []),
+							...(progress.scenesCreated || [])
+						]
+					};
+					
+					// Update progress with save details
+					if (onProgress) {
+						await onProgress(80, "保存到数据库", {
+							saveProgress: accumulatedSaveProgress
+						}, metrics);
+					}
+				},
+				options.clearExisting ?? true
+			),
+			saveTimeout,
+			"保存到数据库超时（3分钟）"
+		);
 
-        // Update progress with locations info
-        if (result.story?.scenes) {
-            const locations: Array<{ name?: string; setting?: string }> = [];
-            for (const scene of result.story.scenes) {
-                if (scene.episodeLocation) {
-                    locations.push({
-                        name: scene.episodeLocation.name || undefined,
-                        setting: scene.episodeLocation.setting || undefined,
-                    });
-                }
-            }
-            if (locations.length > 0) {
-                await updateProgress(task, 80, "保存到数据库", {
-                    locations: locations.slice(0, 10), // Limit to first 10
-                }, metrics);
-            }
-        }
+		metrics.saveToDbTime = Date.now() - saveStartTime;
 
-        // 9. Calculate total time and prepare completion result
-        metrics.totalTime = Date.now() - startTime;
+		// Explicitly send final save progress state after save is complete
+		// Send twice with the same data to ensure the display logic can detect stability
+		// (first call sets previousProgress, second call detects hasChanges === false)
+		if (onProgress && accumulatedSaveProgress) {
+			// Check if we have any data to report
+			const hasData = 
+				(accumulatedSaveProgress.charactersCreated && accumulatedSaveProgress.charactersCreated.length > 0) ||
+				(accumulatedSaveProgress.charactersMatched && accumulatedSaveProgress.charactersMatched.length > 0) ||
+				(accumulatedSaveProgress.charactersUpdated && accumulatedSaveProgress.charactersUpdated.length > 0) ||
+				(accumulatedSaveProgress.itemsCreated && accumulatedSaveProgress.itemsCreated.length > 0) ||
+				(accumulatedSaveProgress.scenesCreated && accumulatedSaveProgress.scenesCreated.length > 0);
+			
+			if (hasData) {
+				// Send first time (sets previousProgress)
+				await onProgress(80, "保存到数据库", {
+					saveProgress: accumulatedSaveProgress
+				}, metrics);
+				
+				// Send second time with same data (detects hasChanges === false and displays)
+				await onProgress(80, "保存到数据库", {
+					saveProgress: accumulatedSaveProgress
+				}, metrics);
+			}
+		}
 
-        // Log performance metrics
-        logger.info(`[StoryTask] Performance metrics:`, {
+		// Update progress with locations info
+		if (result.story?.scenes && onProgress) {
+			const locations: Array<{ name?: string; setting?: string }> = [];
+			for (const scene of result.story.scenes) {
+				if (scene.episodeLocation) {
+					locations.push({
+						name: scene.episodeLocation.name || undefined,
+						setting: scene.episodeLocation.setting || undefined,
+					});
+				}
+			}
+			if (locations.length > 0) {
+				await onProgress(80, "保存到数据库", {
+					locations: locations.slice(0, 10), // Limit to first 10
+				}, metrics);
+			}
+		}
+
+		// 9. Calculate total time and prepare completion result
+		metrics.totalTime = Date.now() - startTime;
+
+        // Log performance metrics (debug level to avoid cluttering console in verbose mode)
+        logger.debug(`[StoryTask] Performance metrics:`, {
             totalTime: `${(metrics.totalTime / 1000).toFixed(2)}s`,
             seriesContext: metrics.seriesContextTime ? `${(metrics.seriesContextTime / 1000).toFixed(2)}s` : 'N/A',
             scriptGeneration: metrics.scriptGenerationTime ? `${(metrics.scriptGenerationTime / 1000).toFixed(2)}s` : 'N/A',
@@ -794,75 +950,127 @@ export async function handleStoryParsingTask(task: AsyncTask) {
             logger.warn(`[StoryTask] Action expansion took ${(metrics.actionExpansionTime / 1000).toFixed(2)}s, consider increasing batch size`);
         }
 
-        const completionResult = {
-            story: result.story,
-            // ParsedStoryData vs Transformed characters... StoryService returns what UI needs usually.
-            // But we need to be careful about JSON size constraints if we send huge payload via socket.
-            // Socket.io standard limit is 1MB. Story data should be small enough.
-            characters: result.characters,
-            sceneCount: result.sceneCount,
-            panelCount: result.panelCount,
-            message: `成功解析 ${result.sceneCount} 个场景，${result.panelCount} 个分镜，发现 ${result.newItems.length} 个新物品`,
-            // New assets that can be promoted to series
-            newCharacters: result.newCharacters,
-            newScenes: result.newScenes,
-            newItems: result.newItems,
-            script: scriptResult
-                ? {
-                    scriptText: scriptResult.scriptText,
-                    beats: scriptResult.beats,
-                    detailLevel: scriptResult.detailLevel,
-                }
-                : undefined,
-        };
+		// 10. Mark Succeeded (100%)
+		if (onProgress) {
+			await onProgress(100, "完成", undefined, metrics);
+		}
 
-        const completionMetadata = {
-            ...metadata,
-            result: completionResult,
-            metrics
-        };
+		return {
+			story: result.story,
+			characters: result.characters,
+			sceneCount: result.sceneCount,
+			panelCount: result.panelCount,
+			newCharacters: result.newCharacters,
+			newScenes: result.newScenes,
+			newItems: result.newItems,
+			script: scriptResult
+				? {
+					scriptText: scriptResult.scriptText,
+					beats: scriptResult.beats,
+					detailLevel: scriptResult.detailLevel,
+				}
+				: undefined,
+		};
 
-        // 10. Mark Succeeded (100%)
-        await updateProgress(task, 100, "完成", undefined, metrics);
+	} catch (error) {
+		logger.error(`[StoryParsing] Parsing failed:`, error as Error);
+		const errorMessage = getUserFriendlyError(error);
+		throw new Error(errorMessage);
+	}
+}
 
-        await prisma.asyncTask.update({
-            where: { id: task.id },
-            data: {
-                status: "SUCCEEDED",
-                progress: 100,
-                metadata: JSON.stringify(completionMetadata),
-            }
-        });
+/**
+ * Handle Story Parsing Task (async task mode - for WebSocket Server)
+ */
+export async function handleStoryParsingTask(task: AsyncTask) {
+	if (task.status !== "PENDING" && task.status !== "RUNNING") return null;
+	if (!(await claimAsyncTask(task))) return null;
 
-        emitTaskComplete({
-            taskId: task.id,
-            episodeId: task.episodeId,
-            status: "SUCCEEDED",
-            progress: 100,
-            metadata: { result: completionResult }
-        });
+	const metadata = JSON.parse(task.metadata || "{}") as StoryParsingMetadata;
+	const { rawText, narrationPreference, targetDuration, panelCountRange, editingBuffer } = metadata;
 
-        return { taskId: task.id, status: "SUCCEEDED", updated: true };
+	const episode = await prisma.episode.findUnique({
+		where: { id: task.episodeId },
+	});
 
-    } catch (error) {
-        logger.error(`[StoryTask] Parsing failed for task ${task.id}:`, error as Error);
-        const errorMessage = getUserFriendlyError(error);
+	if (!episode) {
+		throw new Error("Episode not found");
+	}
 
-        await prisma.asyncTask.update({
-            where: { id: task.id },
-            data: {
-                status: "FAILED",
-                error: errorMessage,
-            }
-        });
+	try {
+		const result = await processStoryParsingSync(
+			task.episodeId,
+			rawText,
+			{
+				detailLevel: metadata.detailLevel || "medium",
+				narrationPreference: narrationPreference || "auto",
+				targetDuration: targetDuration || 180,
+				panelCountRange,
+				editingBuffer: editingBuffer || 1.0,
+				representationType: episode.representationType,
+			},
+			async (progress, message, feedbackData, metrics) => {
+				// Update task progress in database
+				await updateProgress(task, progress, message, feedbackData, metrics);
+			}
+		);
 
-        emitTaskComplete({
-            taskId: task.id,
-            episodeId: task.episodeId,
-            status: "FAILED",
-            error: errorMessage
-        });
+		const completionResult = {
+			story: result.story,
+			characters: result.characters,
+			sceneCount: result.sceneCount,
+			panelCount: result.panelCount,
+			message: `成功解析 ${result.sceneCount} 个场景，${result.panelCount} 个分镜，发现 ${result.newItems.length} 个新物品`,
+			newCharacters: result.newCharacters,
+			newScenes: result.newScenes,
+			newItems: result.newItems,
+			script: result.script,
+		};
 
-        return { taskId: task.id, status: "FAILED", updated: true, error: errorMessage };
-    }
+		const completionMetadata = {
+			...metadata,
+			result: completionResult,
+			metrics: {} // Metrics are already in metadata from updateProgress
+		};
+
+		await prisma.asyncTask.update({
+			where: { id: task.id },
+			data: {
+				status: "SUCCEEDED",
+				progress: 100,
+				metadata: JSON.stringify(completionMetadata),
+			}
+		});
+
+		emitTaskComplete({
+			taskId: task.id,
+			episodeId: task.episodeId,
+			status: "SUCCEEDED",
+			progress: 100,
+			metadata: { result: completionResult }
+		});
+
+		return { taskId: task.id, status: "SUCCEEDED", updated: true };
+
+	} catch (error) {
+		logger.error(`[StoryTask] Parsing failed for task ${task.id}:`, error as Error);
+		const errorMessage = getUserFriendlyError(error);
+
+		await prisma.asyncTask.update({
+			where: { id: task.id },
+			data: {
+				status: "FAILED",
+				error: errorMessage,
+			}
+		});
+
+		emitTaskComplete({
+			taskId: task.id,
+			episodeId: task.episodeId,
+			status: "FAILED",
+			error: errorMessage
+		});
+
+		return { taskId: task.id, status: "FAILED", updated: true, error: errorMessage };
+	}
 }

@@ -34,7 +34,7 @@ export interface SettingsFormState {
 
 const defaultFormState: SettingsFormState = {
     aspectRatio: "16:9",
-    videoModel: "volcengine-seedance-1-0-pro",
+    videoModel: "seedance-1-5-pro",
     ttsModel: "volcengine",
     representationType: "comic",
     stylePreset: null,
@@ -63,7 +63,7 @@ const defaultFormState: SettingsFormState = {
 function buildFormStateFromEpisode(data: Episode): SettingsFormState {
     return {
         aspectRatio: data.aspectRatio || "16:9",
-        videoModel: data.videoModel || "seedance-1-0-pro",
+        videoModel: data.videoModel || "seedance-1-5-pro",
         ttsModel: data.ttsModel || "volcengine",
         representationType: data.representationType || "comic",
         stylePreset: data.stylePreset || null,

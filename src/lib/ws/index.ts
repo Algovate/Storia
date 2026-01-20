@@ -48,9 +48,10 @@ function getEpisodeRoom(episodeId: string): string {
 
 /**
  * Helper to emit a socket event with logging
+ * Type-safe wrapper for Socket.io emit
  */
 function emitWithLogging<T extends { episodeId: string }>(
-    eventType: SocketEventType,
+    eventType: SocketEventType.PANEL_UPDATE | SocketEventType.PANEL_BATCH_PROGRESS | SocketEventType.TASK_UPDATE | SocketEventType.TASK_COMPLETE | SocketEventType.EPISODE_UPDATE,
     payload: T,
     room: string,
     logData?: Record<string, unknown>
@@ -61,7 +62,8 @@ function emitWithLogging<T extends { episodeId: string }>(
         return;
     }
 
-    io.to(room).emit(eventType, payload);
+    // Type assertion is safe here because we've constrained eventType to valid ServerToClientEvents keys
+    io.to(room).emit(eventType as keyof ServerToClientEvents, payload as never);
     logger.debug(`[Socket] Emitted ${eventType} to room ${room}`, logData);
 }
 

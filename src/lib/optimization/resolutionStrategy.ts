@@ -29,7 +29,7 @@ export function calculateOptimizedSpecs(
     const result: OptimizationResult = {
         imageResolution: "1K",
         aspectRatio: currentSettings.aspectRatio || "16:9",
-        videoModel: currentSettings.videoModel || "volcengine-seedance-pro", // reasonable default
+        videoModel: currentSettings.videoModel || "seedance-1-5-pro", // reasonable default
         targetDuration: currentSettings.targetDuration || 90,
         description: "Standard configuration"
     };

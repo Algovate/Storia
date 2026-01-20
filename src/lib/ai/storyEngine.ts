@@ -82,7 +82,9 @@ export async function parseStory(
       scriptText: options?.scriptText,
       scriptBeats: options?.scriptBeats,
       scriptDetailLevel: options?.scriptDetailLevel,
-      storyText: storyText // Pass storyText for beat filtering
+      storyText: storyText, // Pass storyText for beat filtering
+      sceneIndex: index, // Pass scene index for progress display
+      totalScenes: sceneCount, // Pass total scenes for progress display
     };
 
     try {
@@ -301,6 +303,10 @@ export async function expandPanelAction(
       episode?: import("@/types/episode").EpisodeSanitizationConfig | null;
       series?: import("@/types/episode").SeriesSanitizationConfig | null;
     };
+    progressInfo?: {
+      current: number;
+      total: number;
+    };
   }
 ): Promise<string> {
   const contextStr = context ? `
@@ -320,12 +326,21 @@ export async function expandPanelAction(
   const contents = buildContentArray(systemPrompt);
 
   try {
+    // Build business description for feedback
+    let businessDescription = "正在扩展动作描述";
+    if (context?.progressInfo) {
+      businessDescription = `正在扩展动作描述 ${context.progressInfo.current}/${context.progressInfo.total}`;
+    }
+
     const response = await genAI.models.generateContent({
       model: getEffectiveModel("story_improvement", "text"),
       contents,
       config: {
         safetySettings: DEFAULT_TEXT_SAFETY_SETTINGS,
       }
+    }, {
+      caller: "[expandAction]",
+      businessDescription,
     });
 
 
@@ -394,12 +409,21 @@ export async function expandPanelAction(
 
         const retryContents = buildContentArray(retryPrompt);
 
+        // Build business description for retry
+        let retryBusinessDescription = "正在扩展动作描述（重试）";
+        if (context?.progressInfo) {
+          retryBusinessDescription = `正在扩展动作描述 ${context.progressInfo.current}/${context.progressInfo.total}（重试）`;
+        }
+
         const retryResponse = await genAI.models.generateContent({
           model: getEffectiveModel("story_improvement", "text"),
           contents: retryContents,
           config: {
             safetySettings: DEFAULT_TEXT_SAFETY_SETTINGS,
           }
+        }, {
+          caller: "[expandAction]",
+          businessDescription: retryBusinessDescription,
         });
 
         const retryText = retryResponse.text || "";
@@ -442,6 +466,14 @@ export async function expandPanelActionIfNeeded(
     characters?: string[];
     dialogue?: string;
     setting?: string;
+    sanitizationConfig?: {
+      episode?: import("@/types/episode").EpisodeSanitizationConfig | null;
+      series?: import("@/types/episode").SeriesSanitizationConfig | null;
+    };
+    progressInfo?: {
+      current: number;
+      total: number;
+    };
   }
 ): Promise<string> {
   const assessment = assessActionQuality(currentAction);

@@ -39,6 +39,8 @@ export interface AIRequestInfo {
 
     /** Caller identifier (e.g., "MotionPlanner.inferMotionFromAction") */
     caller?: string;
+    /** Business description for user-facing feedback (e.g., "正在生成剧本") */
+    businessDescription?: string;
     /** Configuration source information */
     configSource?: ConfigSource;
 
@@ -83,77 +85,70 @@ function extractPromptFromContents(contents: unknown[]): string {
 }
 
 /**
- * Format prompt with truncation for display
+ * Mapping from technical caller names to business descriptions
  */
-function formatPrompt(prompt: string, maxLength: number = 500): { preview: string; full: string; truncated: boolean } {
-    const full = prompt || '';
-    const truncated = full.length > maxLength;
-    const preview = truncated ? `${full.substring(0, maxLength)}...` : full;
-
-    return { preview, full, truncated };
-}
+const callerToBusinessDescription: Record<string, string> = {
+    'generateScript': '正在生成剧本',
+    '[generateScript]': '正在生成剧本',
+    'analyzeCharacters': '正在分析角色',
+    '[analyzeCharacters]': '正在分析角色',
+    'analyzeItems': '正在分析道具',
+    '[analyzeItems]': '正在分析道具',
+    'splitScenes': '正在拆分场景',
+    '[splitScenes]': '正在拆分场景',
+    'generatePanels': '正在生成分镜',
+    '[generatePanels]': '正在生成分镜',
+    'expandAction': '正在扩展动作描述',
+    '[expandAction]': '正在扩展动作描述',
+    'validateBeatQuality': '正在验证 beat 质量',
+    '[validateBeatQuality]': '正在验证 beat 质量',
+};
 
 /**
- * Format configuration object for display
+ * Get business description from caller name or mapping
  */
-function formatConfig(config: unknown): string {
-    if (!config || typeof config !== 'object' || config === null) {
-        return String(config || '{}');
+function getBusinessDescription(
+    businessDescription?: string,
+    caller?: string
+): string {
+    // Priority: businessDescription > mapping > caller
+    if (businessDescription) {
+        return businessDescription;
     }
-
-    const configObj = config as Record<string, unknown>;
-    const keys = Object.keys(configObj).filter(key => {
-        const value = configObj[key];
-        // Filter out very large values (like image data)
-        return value === null || value === undefined ||
-            (typeof value !== 'object' && String(value).length < 200);
-    });
-
-    if (keys.length === 0) {
-        return '{}';
+    
+    if (caller) {
+        // Try exact match first
+        if (callerToBusinessDescription[caller]) {
+            return callerToBusinessDescription[caller];
+        }
+        
+        // Try matching without brackets
+        const callerWithoutBrackets = caller.replace(/^\[|\]$/g, '');
+        if (callerToBusinessDescription[callerWithoutBrackets]) {
+            return callerToBusinessDescription[callerWithoutBrackets];
+        }
+        
+        // Try matching with brackets
+        const callerWithBrackets = `[${callerWithoutBrackets}]`;
+        if (callerToBusinessDescription[callerWithBrackets]) {
+            return callerToBusinessDescription[callerWithBrackets];
+        }
+        
+        // Try partial match (contains key)
+        for (const [key, value] of Object.entries(callerToBusinessDescription)) {
+            const keyWithoutBrackets = key.replace(/^\[|\]$/g, '');
+            if (caller.includes(keyWithoutBrackets) || callerWithoutBrackets.includes(keyWithoutBrackets)) {
+                return value;
+            }
+        }
     }
-
-    const items = keys.map(key => {
-        const value = configObj[key];
-        if (value === null) return `${key}: null`;
-        if (value === undefined) return `${key}: undefined`;
-        if (typeof value === 'string') return `${key}: "${value}"`;
-        if (typeof value === 'boolean' || typeof value === 'number') return `${key}: ${value}`;
-        if (Array.isArray(value)) return `${key}: Array(${value.length})`;
-        if (typeof value === 'object') return `${key}: Object(...)`;
-        return `${key}: ${String(value)}`;
-    });
-
-    return `{ ${items.join(', ')} }`;
-}
-
-/**
- * Format configuration source for display
- */
-function formatConfigSource(configSource?: ConfigSource): string[] {
-    if (!configSource) {
-        return [];
-    }
-
-    const lines: string[] = [];
-    if (configSource.modelConfig) {
-        lines.push(`Model: ${configSource.modelConfig}`);
-    }
-    if (configSource.episodeConfig) {
-        lines.push(`Episode: ${configSource.episodeConfig}`);
-    }
-    if (configSource.seriesConfig) {
-        lines.push(`Series: ${configSource.seriesConfig}`);
-    }
-    if (configSource.panelConfig) {
-        lines.push(`Panel: ${configSource.panelConfig}`);
-    }
-
-    return lines;
+    
+    return caller || 'Unknown';
 }
 
 /**
  * Log AI request information in a structured format
+ * Separates business feedback from technical information
  */
 export function logAIRequest(info: AIRequestInfo): void {
     if (!isVerbose()) {
@@ -163,81 +158,32 @@ export function logAIRequest(info: AIRequestInfo): void {
     const {
         prompt,
         model,
-        provider,
-        realModelId,
         modelName,
-        config,
         caller,
-        configSource,
-        strategy,
-        templateFile
+        businessDescription
     } = info;
 
     // Format model display
     const modelDisplay = modelName
         ? `${model} (${modelName})`
         : model;
-    const providerInfo = realModelId && realModelId !== model
-        ? `${provider}/${realModelId}`
-        : provider;
 
-    // Format prompt
-    const { preview: promptPreview, truncated: promptTruncated } = formatPrompt(prompt);
+    // Get business description with fallback to mapping or caller
+    const displayDescription = getBusinessDescription(businessDescription, caller);
 
-    // Build output lines
-    const lines: string[] = [];
-    lines.push(`\x1b[2m[AI Request]\x1b[0m ${caller || 'Unknown'}`);
+    // Separate business feedback from technical information
+    // If we have a business description (different from raw caller), show it separately
+    const hasBusinessDescription = displayDescription !== caller && displayDescription !== 'Unknown';
 
-    // Model information
-    lines.push(`├─ Model: ${modelDisplay} (\x1b[2m${providerInfo}\x1b[0m)`);
-
-    // Configuration source
-    const configSourceLines = formatConfigSource(configSource);
-    if (configSourceLines.length > 0) {
-        configSourceLines.forEach((line, index) => {
-            const prefix = index === configSourceLines.length - 1 ? '└─' : '├─';
-            lines.push(`${prefix} ${line}`);
-        });
+    if (hasBusinessDescription) {
+        // Show business feedback separately (in cyan color)
+        console.log(`\x1b[36m${displayDescription}...\x1b[0m`);
     }
 
-    // Strategy and template (if applicable)
-    if (strategy || templateFile) {
-        const prefix = configSourceLines.length === 0 ? '├─' : '│ ';
-        if (strategy) {
-            lines.push(`${prefix} Strategy: \x1b[36m${strategy}\x1b[0m`);
-        }
-        if (templateFile) {
-            lines.push(`${prefix} Template: \x1b[36m${templateFile}\x1b[0m`);
-        }
-    }
-
-    // API Config
-    if (config) {
-        const configStr = formatConfig(config);
-        const prefix = configSourceLines.length === 0 && !strategy && !templateFile ? '└─' : '│ ';
-        lines.push(`${prefix} API Config: ${configStr}`);
-    }
-
-    // Prompt (with appropriate prefix)
-    const promptPrefix = (configSourceLines.length === 0 && !strategy && !templateFile && !config)
-        ? '└─'
-        : '│ ';
-    const promptLength = prompt.length;
-    lines.push(`${promptPrefix} Prompt (${promptLength} chars):`);
-
-    // Format prompt with indentation
-    const promptLines = promptPreview.split('\n');
-    const lastLinePrefix = promptTruncated ? '│   ...' : (promptLines.length > 1 ? '│   ' : '└─   ');
-    promptLines.forEach((line, index) => {
-        if (index === promptLines.length - 1) {
-            lines.push(`${lastLinePrefix}${line}`);
-        } else {
-            lines.push(`│   ${line}`);
-        }
-    });
-
-    // Output all lines
-    console.log(lines.join('\n'));
+    // Always show technical AI Request information
+    const promptLength = prompt?.length || 0;
+    const technicalOutput = `\x1b[2m[AI Request]\x1b[0m ${modelDisplay} (${promptLength} chars)`;
+    console.log(technicalOutput);
 }
 
 /**

@@ -24,7 +24,9 @@ export type ShotSpecStatus = 'pending' | 'generating' | 'completed' | 'failed';
  */
 export type VideoModel =
     | 'local-ffmpeg'              // FFmpeg Ken Burns (fallback)
-    | 'volcengine-seedance'       // 火山引擎 Seedance 1.5 Pro (default)
+    | 'seedance-1-5-pro'          // 火山引擎 Seedance 1.5 Pro (default)
+    | 'seedance-1-0-pro'
+    | 'seedance-pro-fast'
     | 'volcengine-seedance-1-5-pro' // 火山引擎 Seedance 1.5 Pro
     | 'volcengine-seedance-pro-fast' // 火山引擎 Seedance 1.0 Pro Fast
     | 'sora-beta'                 // OpenAI Sora (future)
@@ -208,7 +210,7 @@ export function createDefaultVideoShotSpec(
             negativePrompt: 'distorted, blur, text, watermark, low quality',
         },
         parameters: {
-            model: 'volcengine-seedance',
+            model: 'seedance-1-5-pro',
             duration: options?.duration ?? 5,
             fps: options?.fps ?? 24,
             motionLevel: options?.motionLevel ?? 5,

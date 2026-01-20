@@ -198,12 +198,12 @@ export async function POST(
               progress: 80,
             });
 
-            // Update database with local paths for any downloaded videos
-            for (const { panelId, localPath } of downloadedVideos) {
+            // Update database with public URLs (not local paths) for any downloaded videos
+            for (const { panelId, localPath, publicPath } of downloadedVideos) {
               try {
                 await prisma.panel.update({
                   where: { id: panelId },
-                  data: { videoUrl: localPath },
+                  data: { videoUrl: publicPath },
                 });
               } catch (err) {
                 console.error(`[Export] Failed to update panel ${panelId}:`, err);

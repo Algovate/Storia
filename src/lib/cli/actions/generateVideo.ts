@@ -5,6 +5,7 @@ import { getVideoModelInfo } from '@/lib/modelCapabilities/loader';
 import { downloadEpisodeVideo } from '@/lib/infra/utils/fileUtils';
 import { getSoraTemplateFileName } from '@/lib/video/templateMapper';
 import { getVideoModelCapabilities } from '@/lib/modelCapabilities';
+import { convertToPublicUrl } from '@/lib/video';
 import * as path from 'node:path';
 import type { StepOutput } from './types';
 import { formatElapsedTime, formatElapsedTimeForDisplay, extractErrorMessage, logVideoGenerationApiCall, logUrl, logFilePath } from './utils';
@@ -25,16 +26,16 @@ async function processVideoUrl(
             throw new Error('Panel missing episodeId, cannot download video');
         }
 
-        const localPath = await downloadEpisodeVideo(
+        const downloadResult = await downloadEpisodeVideo(
             videoUrl,
             episodeId,
             panelId,
             { taskId, model: modelId }
         );
         
-        if (localPath) {
-            const absolutePath = path.join(process.cwd(), 'public', localPath);
-            return { finalUrl: localPath, absolutePath };
+        if (downloadResult) {
+            const absolutePath = downloadResult.localPath;
+            return { finalUrl: downloadResult.publicPath, absolutePath };
         }
     }
     
@@ -42,7 +43,9 @@ async function processVideoUrl(
     const absolutePath = path.isAbsolute(videoUrl)
         ? videoUrl
         : path.join(process.cwd(), 'public', videoUrl);
-    return { finalUrl: videoUrl, absolutePath };
+    // Convert to public URL to ensure we never return absolute paths
+    const finalUrl = convertToPublicUrl(videoUrl);
+    return { finalUrl, absolutePath };
 }
 
 /**

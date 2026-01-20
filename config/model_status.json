@@ -1,17 +1,20 @@
 {
+  "seedance-1-5-pro": true,
+  "yunwu-sora-2-openai": true,
   "gemini-3-pro": false,
   "gemini-3-pro-preview": false,
-  "gemini-3-pro-image-preview": true,
+  "gemini-3-pro-image-preview": false,
   "gptproto-sora-2": false,
   "gptproto-sora-2-pro": false,
   "gptproto-sora-2-reverse": false,
   "gptproto-sora-2-pro-reverse": false,
   "yunwu-sora-2": false,
+  "yunwu-sora-2-storyboard": false,
   "sora-2": false,
   "local-ffmpeg": false,
   "wan2.6-i2v": false,
-  "seedance-1-0-pro": true,
+  "seedance-1-0-pro": false,
   "seedance-pro-fast": false,
   "wan2.6-t2i": false,
-  "gemini-2-5-flash-image": true
+  "gemini-2-5-flash-image": false
 }

@@ -4,7 +4,7 @@ import { emitTaskUpdate } from "@/lib/ws";
 import { generateShotSpecFromPanel } from "@/lib/story/motionPlanner";
 import { getVideoAdapter, updateSpecStatus } from "@/lib/video/adapters";
 import { mixVideoForPanel } from "@/lib/video/mixing";
-import { getVideoDuration } from "@/lib/video";
+import { getVideoDuration, convertToPublicUrl } from "@/lib/video";
 import { VideoShotSpec } from "@/types/shotSpec";
 import { GenerationResult } from "@/lib/video/adapters";
 import { redactShotSpecPrompts } from "@/lib/ai/generationSanitizer";
@@ -141,12 +141,14 @@ async function updatePanelForGeneration(
     genResult: GenerationResult,
     isAsync: boolean
 ) {
-    let videoUrl = genResult.assetUrl;
-    let aiVideoUrl = genResult.assetUrl;
+    // Convert assetUrl to public URL to ensure we never save absolute paths to database
+    const publicAssetUrl = genResult.assetUrl ? convertToPublicUrl(genResult.assetUrl) : undefined;
+    let videoUrl = publicAssetUrl;
+    let aiVideoUrl = publicAssetUrl;
 
     if (!isAsync && genResult.assetUrl) {
         videoUrl = await mixVideoForPanel(episodeId, panel.id, genResult.assetUrl);
-        aiVideoUrl = genResult.assetUrl;
+        aiVideoUrl = publicAssetUrl; // Use converted URL
     }
 
     // Extract actual duration from video file (only for local/synced videos)
@@ -599,30 +601,35 @@ export async function handleQueuedVideoTask(task: {
                 { videoUrl, aiVideoUrl, ...genResult },
                 { model: selectedModel, durationMs }
             );
+            // Ensure both videoUrl and aiVideoUrl are public URLs (already converted in updatePanelForGeneration)
+            const publicResultUrl = videoUrl ? convertToPublicUrl(videoUrl) : undefined;
+            const publicAiVideoUrl = aiVideoUrl ? convertToPublicUrl(aiVideoUrl) : undefined;
             await prisma.asyncTask.update({
                 where: { id: task.id },
                 data: {
                     status: AsyncTaskStatus.SUCCEEDED,
                     progress: 100,
-                    resultUrl: videoUrl || undefined,
+                    resultUrl: publicResultUrl,
                     model: selectedModel,
                     metadata: JSON.stringify({
                         batchId,
                         duration: genResult.metadata?.duration,
-                        aiVideoUrl: genResult.assetUrl,
+                        aiVideoUrl: publicAiVideoUrl, // Use converted URL instead of genResult.assetUrl
                         total: batchTotal,
                     }),
                 },
             });
         }
 
+        // Ensure resultUrl in emitTaskUpdate is also a public URL
+        const publicResultUrlForEmit = videoUrl ? convertToPublicUrl(videoUrl) : undefined;
         emitTaskUpdate({
             episodeId: task.episodeId,
             taskId: task.id,
             panelId: task.panelId,
             status: capabilities.asyncGeneration ? AsyncTaskStatus.RUNNING : AsyncTaskStatus.SUCCEEDED,
             progress: capabilities.asyncGeneration ? 0 : 100,
-            resultUrl: videoUrl || undefined,
+            resultUrl: publicResultUrlForEmit,
         });
 
         if (!capabilities.asyncGeneration && batchId && batchTotal > 0) {

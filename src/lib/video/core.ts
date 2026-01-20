@@ -3,6 +3,7 @@ import ffmpegInstaller from '@ffmpeg-installer/ffmpeg';
 import path from 'path';
 import fs from 'fs';
 import { downloadFile } from '@/lib/infra/utils/fileUtils';
+import { logger } from '@/lib/infra/logger';
 
 // Set ffmpeg path
 ffmpeg.setFfmpegPath(ffmpegInstaller.path);
@@ -21,19 +22,90 @@ interface VideoGenerationOptions {
 }
 
 /**
- * Resolves a public URL or relative path to an absolute filesystem path.
+ * Checks if a path looks like a system/absolute filesystem path
+ * (e.g., /Users/..., /home/..., C:\...)
  */
-function resolvePath(inputPath: string): string {
-    if (inputPath.startsWith('/')) {
-        // Assume relative to public dir if it starts with / and not present on root
-        // But for absolute paths, we need to be careful.
-        // If it starts with / and exists, use it.
-        if (fs.existsSync(inputPath)) {
-            return inputPath;
-        }
-        return path.join(process.cwd(), 'public', inputPath);
+function isSystemPath(inputPath: string): boolean {
+    return /^\/(Users|home|var|tmp|opt|usr|System|Library|private)/.test(inputPath) 
+        || /^[A-Za-z]:\\/.test(inputPath);
+}
+
+/**
+ * Resolves a path relative to the public directory and validates it's absolute
+ */
+function resolveToPublicAbsolute(relativePath: string, description: string): string {
+    const resolved = path.join(process.cwd(), 'public', relativePath);
+    if (!path.isAbsolute(resolved)) {
+        throw new Error(`[resolvePath] Failed to resolve ${description} to absolute path: ${relativePath} -> ${resolved}`);
     }
-    return inputPath;
+    logger.info(`[resolvePath] Resolved ${description} to absolute path: ${resolved}`);
+    return resolved;
+}
+
+/**
+ * Resolves a public URL or relative path to an absolute filesystem path.
+ * Always returns an absolute path, never a public URL or relative path.
+ * 
+ * @param inputPath - Public URL (e.g., /video/generated/...), relative path, or absolute system path
+ * @returns Absolute filesystem path
+ */
+export function resolvePath(inputPath: string): string {
+    if (!inputPath) {
+        throw new Error('resolvePath: inputPath cannot be empty');
+    }
+    
+    // System absolute path: return as-is (e.g., /Users/..., /home/..., C:\...)
+    if (path.isAbsolute(inputPath) && isSystemPath(inputPath)) {
+        return inputPath;
+    }
+    
+    // Public URL (starts with / but not a system path, e.g., /video/generated/...)
+    if (inputPath.startsWith('/')) {
+        // Remove leading slash - path.join ignores preceding args if segment is absolute
+        return resolveToPublicAbsolute(inputPath.slice(1), `public URL "${inputPath}"`);
+    }
+    
+    // Relative path: assume relative to public directory
+    return resolveToPublicAbsolute(inputPath, `relative path "${inputPath}"`);
+}
+
+/**
+ * Converts an absolute filesystem path to a public URL path.
+ * If the path is already a public URL or remote URL, returns it as-is.
+ */
+export function convertToPublicUrl(videoPath: string): string {
+    // If it's already a remote URL, return as-is
+    if (videoPath.startsWith('http://') || videoPath.startsWith('https://')) {
+        return videoPath;
+    }
+
+    // Check if it's an absolute filesystem path
+    const publicDir = path.join(process.cwd(), 'public');
+    
+    if (path.isAbsolute(videoPath)) {
+        // If it's within the public directory, convert to public URL
+        if (videoPath.startsWith(publicDir)) {
+            const publicUrl = `/${path.relative(publicDir, videoPath)}`;
+            return publicUrl;
+        }
+        // If it's an absolute path but not in public directory, try to resolve it
+        if (fs.existsSync(videoPath)) {
+            const publicUrl = `/${path.relative(publicDir, videoPath)}`;
+            // Verify the relative path makes sense (not going outside public)
+            if (!publicUrl.startsWith('/..')) {
+                return publicUrl;
+            }
+        }
+    }
+
+    // If it starts with / but is not absolute (shouldn't happen on Unix, but handle it)
+    // or if it's already a relative public URL, return as-is
+    if (videoPath.startsWith('/')) {
+        return videoPath;
+    }
+
+    // Fallback: return as-is (might be a relative path or something else)
+    return videoPath;
 }
 
 /**
@@ -42,12 +114,12 @@ function resolvePath(inputPath: string): string {
 function getValidAudioPath(url: string): string | null {
     const absolutePath = resolvePath(url);
     if (!fs.existsSync(absolutePath)) {
-        console.warn(`Audio file not found: ${absolutePath}`);
+        logger.warn(`[getValidAudioPath] Audio file not found: ${absolutePath}`);
         return null;
     }
     const stats = fs.statSync(absolutePath);
     if (stats.size === 0) {
-        console.warn(`Audio file is empty: ${absolutePath}`);
+        logger.warn(`[getValidAudioPath] Audio file is empty: ${absolutePath}`);
         return null;
     }
     return absolutePath;
@@ -85,14 +157,14 @@ export async function generateVisualVideo(options: VideoGenerationOptions): Prom
                 `-t ${duration}` // Force duration since no audio
             ])
             .on('start', (cmdLine) => {
-                console.log('Spawned Ffmpeg (Visual) with command: ' + cmdLine);
+                logger.info(`[generateVisualVideo] Spawned Ffmpeg (Visual) with command: ${cmdLine}`);
             })
             .on('error', (err) => {
-                console.error('Visual Generation Error: ' + err.message);
+                logger.error(`[generateVisualVideo] Visual Generation Error: ${err.message}`);
                 reject(err);
             })
             .on('end', () => {
-                console.log('Visual Processing finished!');
+                logger.info('[generateVisualVideo] Visual Processing finished!');
                 const publicUrl = `/${path.relative(path.join(process.cwd(), 'public'), absoluteOutputPath)}`;
                 resolve(publicUrl);
             })
@@ -134,7 +206,7 @@ export async function mixAudioWithVideo(
     })).filter(layer => layer.absolutePath !== null) as (AudioLayer & { absolutePath: string })[];
 
     if (validLayers.length === 0) {
-        console.warn("No valid audio layers found, returning original video.");
+        logger.warn("[mixAudioWithVideo] No valid audio layers found, returning original video.");
         return videoUrl;
     }
 
@@ -220,30 +292,34 @@ export async function mixAudioWithVideo(
 
         command
             .on('start', (cmdLine) => {
-                console.log('Spawned Ffmpeg (Mixing) with command: ' + cmdLine);
+                logger.info(`[mixAudioWithVideo] Spawned Ffmpeg (Mixing) with command: ${cmdLine}`);
             })
             .on('error', (err) => {
-                console.error('Mixing Error: ' + err.message);
+                logger.error(`[mixAudioWithVideo] Mixing Error: ${err.message}`);
                 // Cleanup potentially corrupted output file
                 if (fs.existsSync(absoluteOutputPath)) {
-                    try { fs.unlinkSync(absoluteOutputPath); } catch (e) { console.error('Failed to cleanup output file:', e); }
+                    try { 
+                        fs.unlinkSync(absoluteOutputPath); 
+                    } catch (e) { 
+                        logger.error(`[mixAudioWithVideo] Failed to cleanup output file: ${e}`); 
+                    }
                 }
                 reject(err);
             })
             .on('end', () => {
-                console.log('Mixing finished!');
+                logger.info('[mixAudioWithVideo] Mixing finished!');
 
                 // Verify output file
                 if (fs.existsSync(absoluteOutputPath)) {
                     const stats = fs.statSync(absoluteOutputPath);
                     if (stats.size === 0) {
-                        console.error('Mixed video file is empty (0 bytes)!');
+                        logger.error('[mixAudioWithVideo] Mixed video file is empty (0 bytes)!');
                         try { fs.unlinkSync(absoluteOutputPath); } catch { /* ignore */ }
                         reject(new Error('Mixed video file is empty'));
                         return;
                     }
                 } else {
-                    console.error('Mixed video file was not created!');
+                    logger.error('[mixAudioWithVideo] Mixed video file was not created!');
                     reject(new Error('Mixed video file not found'));
                     return;
                 }
@@ -281,12 +357,12 @@ export async function getVideoDuration(videoUrl: string): Promise<number | null>
                 const apiKey = process.env.GPTPROTO_API_KEY;
                 const headers = apiKey ? { 'Authorization': apiKey } : undefined;
 
-                console.log(`[getVideoDuration] Downloading authenticated video to temp file for duration extraction`);
+                logger.info(`[getVideoDuration] Downloading authenticated video to temp file for duration extraction`);
                 try {
                     await downloadFile(videoUrl, tempFilePath, headers);
                     absoluteVideoPath = tempFilePath;
                 } catch (error) {
-                    console.warn(`[getVideoDuration] Failed to download video for duration extraction:`, error instanceof Error ? error.message : String(error));
+                    logger.warn(`[getVideoDuration] Failed to download video for duration extraction:`, error instanceof Error ? error.message : String(error));
                     return null;
                 }
             } else {
@@ -294,17 +370,32 @@ export async function getVideoDuration(videoUrl: string): Promise<number | null>
                 absoluteVideoPath = videoUrl;
             }
         } else {
+            // Resolve path to absolute filesystem path
+            // resolvePath guarantees it returns an absolute path, so we don't need to verify again
             absoluteVideoPath = resolvePath(videoUrl);
+            logger.info(`[getVideoDuration] Resolved path: ${videoUrl} -> ${absoluteVideoPath}`);
+            
+            // Verify file exists
             if (!fs.existsSync(absoluteVideoPath)) {
-                console.warn(`[getVideoDuration] Video file not found: ${absoluteVideoPath}`);
+                logger.warn(`[getVideoDuration] Video file not found: ${absoluteVideoPath} (resolved from: ${videoUrl})`, {
+                    input: videoUrl,
+                    resolved: absoluteVideoPath,
+                    cwd: process.cwd(),
+                    publicDir: path.join(process.cwd(), 'public'),
+                });
                 return null;
             }
         }
 
+        logger.info(`[getVideoDuration] Using absolute path for ffprobe: ${absoluteVideoPath}`);
         const data = await new Promise<ffmpeg.FfprobeData>((resolve, reject) => {
             ffmpeg.ffprobe(absoluteVideoPath, (err, data) => {
-                if (err) reject(err);
-                else resolve(data);
+                if (err) {
+                    logger.error(`[getVideoDuration] ffprobe error for path ${absoluteVideoPath} (original: ${videoUrl}):`, err);
+                    reject(err);
+                } else {
+                    resolve(data);
+                }
             });
         });
 
@@ -315,7 +406,7 @@ export async function getVideoDuration(videoUrl: string): Promise<number | null>
 
         return null;
     } catch (error) {
-        console.error(`[getVideoDuration] Failed to extract duration from ${videoUrl}:`, error);
+        logger.error(`[getVideoDuration] Failed to extract duration from ${videoUrl}:`, error);
         return null;
     } finally {
         // Clean up temp file if we created one
@@ -323,7 +414,7 @@ export async function getVideoDuration(videoUrl: string): Promise<number | null>
             try {
                 fs.unlinkSync(tempFilePath);
             } catch (cleanupError) {
-                console.warn(`[getVideoDuration] Failed to cleanup temp file ${tempFilePath}:`, cleanupError);
+                logger.warn(`[getVideoDuration] Failed to cleanup temp file ${tempFilePath}:`, cleanupError);
             }
         }
     }
@@ -363,7 +454,7 @@ async function getVideoStreamInfo(videoPath: string): Promise<{ width?: number; 
             fps: fps && Number.isFinite(fps) ? fps : undefined,
         };
     } catch (error) {
-        console.warn("[stitchVideos] Failed to probe video stream info:", error);
+        logger.warn("[stitchVideos] Failed to probe video stream info:", error);
         return {};
     }
 }
@@ -417,7 +508,7 @@ export async function extractFrame(
                 resolve(publicUrl);
             })
             .on('error', (err) => {
-                console.error('Extract Frame Error:', err);
+                logger.error('[extractFrame] Extract Frame Error:', err);
                 reject(err);
             })
             .run();
@@ -448,7 +539,7 @@ export async function stitchVideos(
     }
 
     // Prepare video inputs
-    console.log(`[stitchVideos] Preparing ${videoUrls.length} video segments for stitching...`);
+    logger.info(`[stitchVideos] Preparing ${videoUrls.length} video segments for stitching...`);
     const { validInputs, tempFiles } = await prepareVideoInputs(videoUrls, undefined, undefined, absoluteOutputDir);
 
     if (validInputs.length !== videoUrls.length) {
@@ -456,7 +547,7 @@ export async function stitchVideos(
         throw new Error(`Segment count mismatch: expected ${videoUrls.length} segments, but only have ${validInputs.length} valid inputs`);
     }
 
-    console.log(`[stitchVideos] Successfully prepared ${validInputs.length} segments for stitching`);
+    logger.info(`[stitchVideos] Successfully prepared ${validInputs.length} segments for stitching`);
 
     // Verify each segment's duration before stitching
     const segmentDurations: number[] = [];
@@ -465,24 +556,24 @@ export async function stitchVideos(
             const duration = await getVideoDuration(validInputs[i]);
             if (duration) {
                 segmentDurations.push(duration);
-                console.log(`[stitchVideos] Segment ${i + 1}/${validInputs.length} duration: ${duration}s`);
+                logger.info(`[stitchVideos] Segment ${i + 1}/${validInputs.length} duration: ${duration}s`);
             } else {
-                console.warn(`[stitchVideos] Could not extract duration for segment ${i + 1}`);
+                logger.warn(`[stitchVideos] Could not extract duration for segment ${i + 1}`);
                 segmentDurations.push(0);
             }
         } catch (err) {
-            console.error(`[stitchVideos] Failed to get duration for segment ${i + 1}:`, err);
+            logger.error(`[stitchVideos] Failed to get duration for segment ${i + 1}:`, err);
             segmentDurations.push(0);
         }
     }
 
     const totalExpectedDuration = segmentDurations.reduce((sum, d) => sum + d, 0);
-    console.log(`[stitchVideos] Total expected duration from segments: ${totalExpectedDuration.toFixed(2)}s`);
+    logger.info(`[stitchVideos] Total expected duration from segments: ${totalExpectedDuration.toFixed(2)}s`);
 
     // Validate all segment durations
     const invalidSegments = segmentDurations.map((d, i) => ({ index: i, duration: d })).filter(item => {
         if (item.duration === null || item.duration === undefined || item.duration <= 0 || !Number.isFinite(item.duration)) {
-            console.error(`[stitchVideos] Invalid duration for segment ${item.index + 1}: ${item.duration}`);
+            logger.error(`[stitchVideos] Invalid duration for segment ${item.index + 1}: ${item.duration}`);
             return true;
         }
         return false;
@@ -582,9 +673,9 @@ export async function stitchVideos(
 
             // Log filter for debugging
             const filterComplexStr = filterParts.join(';');
-            console.log(`[stitchVideos] Filter complex (${filterParts.length} parts, ${filterComplexStr.length} chars)`);
+            logger.info(`[stitchVideos] Filter complex (${filterParts.length} parts, ${filterComplexStr.length} chars)`);
             if (process.env.NODE_ENV === 'development' || filterComplexStr.length > 5000) {
-                console.log(`[stitchVideos] Filter string: ${filterComplexStr}`);
+                logger.info(`[stitchVideos] Filter string: ${filterComplexStr}`);
             }
 
             cmd.output(absoluteOutputPath)
@@ -597,15 +688,15 @@ export async function stitchVideos(
                         if (stitchedDuration) {
                             const totalExpected = expectedDurations.reduce((sum, d) => sum + d, 0);
                             const durationDiff = Math.abs(stitchedDuration - totalExpected);
-                            console.log(`[stitchVideos] Stitched video duration: ${stitchedDuration}s (expected ~${totalExpected.toFixed(2)}s from ${videoUrls.length} segments)`);
+                            logger.info(`[stitchVideos] Stitched video duration: ${stitchedDuration}s (expected ~${totalExpected.toFixed(2)}s from ${videoUrls.length} segments)`);
                             if (durationDiff > 1) {
-                                console.warn(`[stitchVideos] WARNING: Stitched duration differs from expected by ${durationDiff.toFixed(2)}s! Segment durations were: ${expectedDurations.map(d => d.toFixed(2)).join('s, ')}s`);
+                                logger.warn(`[stitchVideos] WARNING: Stitched duration differs from expected by ${durationDiff.toFixed(2)}s! Segment durations were: ${expectedDurations.map(d => d.toFixed(2)).join('s, ')}s`);
                             }
                         } else {
-                            console.warn(`[stitchVideos] Could not extract duration from stitched video`);
+                            logger.warn(`[stitchVideos] Could not extract duration from stitched video`);
                         }
                     } catch (durationErr) {
-                        console.warn(`[stitchVideos] Failed to verify stitched video duration:`, durationErr);
+                        logger.warn(`[stitchVideos] Failed to verify stitched video duration:`, durationErr);
                     }
 
                     const publicUrl = `/${path.relative(path.join(process.cwd(), 'public'), absoluteOutputPath)}`;
@@ -613,13 +704,13 @@ export async function stitchVideos(
                 })
                 .on('error', (err) => {
                     cleanupTempFiles(tempFiles);
-                    console.error('Stitch Videos Error:', err);
+                    logger.error('[stitchVideos] Stitch Videos Error:', err);
                     reject(err);
                 })
                 .run();
         }).catch((err) => {
             cleanupTempFiles(tempFiles);
-            console.error('Stitch Videos Error:', err);
+            logger.error('[stitchVideos] Stitch Videos Error:', err);
             reject(err);
         });
     });

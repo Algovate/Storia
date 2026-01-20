@@ -57,7 +57,7 @@ export interface Episode {
     styleDetail?: string | null;
     aspectRatio?: string; // Aspect ratio for all panels (default "16:9")
     videoResolution?: string | null; // Video resolution override (inherits from Series if null)
-    videoModel?: string; // Video generation model (default "volcengine-seedance")
+    videoModel?: string; // Video generation model (default "seedance-1-5-pro")
     ttsModel?: string; // TTS engine: "volcengine" | "gemini" (default "volcengine")
     narratorVoiceConfig?: VoiceConfig | null; // Episode-level narrator voice configuration
     narrationPreference?: "auto" | "low" | "none";
@@ -482,7 +482,7 @@ export interface Panel {
     motionPrompt?: string | null;     // AI-derived motion/action description
     negativePrompt?: string | null;   // Negative prompt for video generation
     shotSpecJson?: string | null;     // Full ShotSpec JSON for export/import
-    videoModel?: string | null;       // Video model: local-ffmpeg | volcengine-seedance | sora-beta
+    videoModel?: string | null;       // Video model: local-ffmpeg | seedance-1-5-pro | sora-beta
     shotTimeline?: string | null;     // Formatted Shot Timeline string (Optimized Shot List format for Sora)
     shotTimelinePlanJson?: string | null; // JSON: ShotTimelinePlan object (for displaying Phase list)
     shotTimelineGridImageUrl?: string | null; // URL to the generated timeline grid image (4/6/9-grid)

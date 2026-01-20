@@ -24,6 +24,8 @@ export interface GeneratePanelsOptions {
     scriptBeats?: ScriptBeat[];
     scriptDetailLevel?: string;
     storyText?: string; // Original story text for beat filtering
+    sceneIndex?: number; // Current scene index (0-based) for progress display
+    totalScenes?: number; // Total number of scenes for progress display
     sanitizationConfig?: {
         episode?: EpisodeSanitizationConfig | null;
         series?: SeriesSanitizationConfig | null;
@@ -286,6 +288,12 @@ export async function generatePanelsForScene(
     const contents = buildContentArray(prompt);
 
     try {
+        // Build business description for feedback
+        let businessDescription = "正在生成分镜";
+        if (options.sceneIndex !== undefined && options.totalScenes !== undefined) {
+            businessDescription = `正在生成分镜 ${options.sceneIndex + 1}/${options.totalScenes}`;
+        }
+
         const response = await genAI.models.generateContent({
             model: getEffectiveModel("story_parse", "text"),
             contents,
@@ -293,6 +301,9 @@ export async function generatePanelsForScene(
                 responseMimeType: "application/json",
                 safetySettings: DEFAULT_TEXT_SAFETY_SETTINGS,
             },
+        }, {
+            caller: "[generatePanels]",
+            businessDescription,
         });
 
         const text = response.text || "";

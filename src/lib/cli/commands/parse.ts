@@ -1,13 +1,17 @@
-import { AsyncTaskType } from "@prisma/client";
 import prisma from "@/lib/infra/db";
-import { setVerboseMode, verbose, isVerbose } from "@/lib/cli/utils/logger";
+import { setVerboseMode, setDebugMode, verbose, isVerbose, isDebug } from "@/lib/cli/utils/logger";
 
 export interface ParseCommandOptions {
 	detailLevel?: "low" | "medium" | "high";
-	wait?: boolean;
-	timeout?: number;
 	editingBuffer?: number;
 	verbose?: boolean;
+	debug?: boolean;
+	/**
+	 * Whether to clear existing characters before parsing.
+	 * Default: true (clears all existing characters, scenes, items, locations)
+	 * Set to false to preserve existing characters for updates.
+	 */
+	clearExisting?: boolean;
 }
 
 /**
@@ -46,8 +50,16 @@ interface ParsedTaskMetadata {
 		failed?: number;
 		total?: number;
 		averageLength?: number;
+		processed?: number;
 	};
 	locations?: Array<{ name?: string; setting?: string }>;
+	saveProgress?: {
+		charactersCreated?: Array<{ name: string; isNew: boolean }>;
+		charactersMatched?: Array<{ name: string; seriesName: string; method: string }>;
+		charactersUpdated?: Array<{ name: string }>;
+		itemsCreated?: Array<{ name: string; type?: string }>;
+		scenesCreated?: Array<{ name: string; panelCount?: number }>;
+	};
 	result?: {
 		sceneCount?: number;
 		panelCount?: number;
@@ -77,161 +89,20 @@ interface ParsedTaskMetadata {
 }
 
 /**
- * Parse task metadata from database format
- */
-function parseTaskMetadata(metadata: unknown): ParsedTaskMetadata | null {
-	if (!metadata) return null;
-	
-	try {
-		const metadataStr = typeof metadata === 'string' ? metadata : JSON.stringify(metadata);
-		const parsed = JSON.parse(metadataStr);
-		if (parsed && typeof parsed === 'object') {
-			return parsed as ParsedTaskMetadata;
-		}
-	} catch {
-		// Ignore parse errors
-	}
-	
-	return null;
-}
-
-/**
- * Extract step message from metadata
- */
-function extractStepMessage(metadata: ParsedTaskMetadata | null, progress: number | null): string {
-	if (metadata?.message) {
-		return String(metadata.message);
-	}
-	if (metadata?.step) {
-		return String(metadata.step);
-	}
-	
-	// Fallback heuristics based on progress
-	if (progress === null) return '等待中';
-	if (progress < 10) return '初始化';
-	if (progress < 30) return '生成剧本';
-	if (progress < 40) return '解析故事';
-	if (progress < 60) return '扩展动作';
-	if (progress < 90) return '保存到数据库';
-	return '完成';
-}
-
-/**
- * Wait for async task completion by polling
- */
-async function waitForTaskCompletion(
-	taskId: string,
-	timeoutSeconds: number,
-): Promise<void> {
-	const startTime = Date.now();
-	const timeoutMs = timeoutSeconds * 1000;
-	let lastProgress: number | null = null;
-
-	if (isVerbose()) {
-		verbose(`Task created: ${taskId}`);
-		verbose(`Waiting for task completion (timeout: ${timeoutSeconds}s)`);
-	} else {
-		console.log(`Waiting... (Task: ${taskId})`);
-	}
-
-	while (Date.now() - startTime < timeoutMs) {
-		const task = await prisma.asyncTask.findUnique({
-			where: { id: taskId },
-			select: {
-				status: true,
-				progress: true,
-				error: true,
-				metadata: true
-			},
-		});
-
-		if (!task) {
-			throw new Error(`Task not found: ${taskId}`);
-		}
-
-		const parsedMetadata = parseTaskMetadata(task.metadata);
-		const stepMessage = extractStepMessage(parsedMetadata, task.progress);
-
-		// Show progress if it changed
-		if (task.progress !== null && task.progress !== lastProgress) {
-			const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
-			
-			if (isVerbose()) {
-				// In verbose mode, show detailed progress on new line
-				console.log(`\nProgress: \x1b[33m${task.progress}%\x1b[0m | ${stepMessage}`);
-				verbose(`Step: ${stepMessage} | Elapsed: ${elapsed}s`);
-				
-				// Display detailed feedback if available
-				if (parsedMetadata) {
-					displayVerboseFeedback(parsedMetadata, task.progress);
-				}
-			} else {
-				// In normal mode, use inline progress
-				process.stdout.write(`\r\x1b[KProgress: \x1b[33m${task.progress}%\x1b[0m | ${stepMessage}`);
-			}
-			
-			lastProgress = task.progress;
-		}
-
-		// Check final status
-		if (task.status === "SUCCEEDED") {
-			if (isVerbose()) {
-				console.log(); // New line
-			} else {
-				console.log(); // New line after inline progress
-			}
-			
-			console.log("\x1b[32m✓ Parsing completed successfully\x1b[0m");
-			
-			// Display final summary in verbose mode
-			if (isVerbose() && parsedMetadata) {
-				displayFinalSummary(parsedMetadata);
-			}
-			
-			return;
-		}
-
-		if (task.status === "FAILED") {
-			console.log(); // New line
-			throw new Error(`Parsing failed: ${task.error || "Unknown error"}`);
-		}
-
-		if (task.status === "CANCELLED") {
-			console.log();
-			throw new Error("Parsing was cancelled");
-		}
-
-		// Wait before next poll
-		await new Promise((resolve) => setTimeout(resolve, 2000));
-	}
-
-	throw new Error(
-		`Parsing timeout after ${timeoutSeconds} seconds. Task may still be running.`,
-	);
-}
-
-/**
  * Display series context feedback (20-30%)
  */
 function displaySeriesContextFeedback(
-	ctx: ParsedTaskMetadata['seriesContext'],
-	metrics: ParsedTaskMetadata['metrics']
+	ctx: ParsedTaskMetadata['seriesContext']
 ): void {
 	if (!ctx) return;
 	
-	if (ctx.characters !== undefined) {
-		verbose(`  - Series characters: ${ctx.characters}`);
-	}
-	if (ctx.locations !== undefined) {
-		verbose(`  - Series locations: ${ctx.locations}`);
-	}
-	if (ctx.items !== undefined) {
-		verbose(`  - Series items: ${ctx.items}`);
-	}
+	const parts: string[] = [];
+	if (ctx.characters !== undefined) parts.push(`${ctx.characters} chars`);
+	if (ctx.locations !== undefined) parts.push(`${ctx.locations} locs`);
+	if (ctx.items !== undefined) parts.push(`${ctx.items} items`);
 	
-	const time = formatTimeMetric(metrics?.seriesContextTime);
-	if (time) {
-		verbose(`  - Time: ${time}`);
+	if (parts.length > 0) {
+		verbose(`📊 Context: ${parts.join(', ')}`);
 	}
 }
 
@@ -244,21 +115,18 @@ function displayScriptFeedback(
 ): void {
 	if (!script?.beats || !Array.isArray(script.beats)) return;
 	
-	verbose(`Beats generated: ${script.beats.length}`);
-	// Show first few beats
-	script.beats.slice(0, 6).forEach((beat, idx) => {
-		const summary = beat.summary 
-			? (beat.summary.length > 40 ? beat.summary.substring(0, 40) + '...' : beat.summary) 
-			: '';
-		verbose(`  - ${beat.id || `beat-${idx + 1}`}: "${beat.title || 'Untitled'}" - ${summary}`);
-	});
-	if (script.beats.length > 6) {
-		verbose(`  ... and ${script.beats.length - 6} more beats`);
-	}
-	
 	const time = formatTimeMetric(metrics?.scriptGenerationTime);
-	if (time) {
-		verbose(`  - Time: ${time}`);
+	const timeStr = time ? ` (${time})` : '';
+	verbose(`📝 Script: ${script.beats.length} beats${timeStr}`);
+	
+	// Show only first 3 beats with titles
+	if (script.beats.length > 0) {
+		const beatTitles = script.beats.slice(0, 3).map(b => `"${b.title || b.id || 'Untitled'}"`).join(', ');
+		if (script.beats.length > 3) {
+			verbose(`  ${beatTitles} ... +${script.beats.length - 3} more`);
+		} else {
+			verbose(`  ${beatTitles}`);
+		}
 	}
 }
 
@@ -271,12 +139,12 @@ function displayBeatValidationFeedback(
 ): void {
 	if (!validation?.total) return;
 	
-	verbose(`  - Passed: ${validation.passed || 0}/${validation.total} beats`);
-	verbose(`  - Failed: ${validation.failed || 0} beats`);
-	
-	const time = formatTimeMetric(metrics?.scriptValidationTime);
-	if (time) {
-		verbose(`  - Time: ${time}`);
+	const passed = validation.passed || 0;
+	const failed = validation.failed || 0;
+	if (failed > 0) {
+		verbose(`✓ Validation: ${passed}/${validation.total} passed, ${failed} failed`);
+	} else {
+		verbose(`✓ Validation: ${passed}/${validation.total} passed`);
 	}
 }
 
@@ -289,56 +157,71 @@ function displayParseResultFeedback(
 ): void {
 	if (!parse) return;
 	
+	const parts: string[] = [];
+	
 	if (parse.characters && Array.isArray(parse.characters)) {
-		verbose(`Characters analyzed: ${parse.characters.length}`);
-		parse.characters.slice(0, 5).forEach(char => {
-			const role = char.storyRole === 'main' ? 'main' 
-				: char.storyRole === 'supporting' ? 'supporting' 
-				: 'minor';
-			verbose(`  - ${char.name || 'Unknown'} (${role})`);
-		});
-		if (parse.characters.length > 5) {
-			verbose(`  ... and ${parse.characters.length - 5} more characters`);
-		}
+		parts.push(`${parse.characters.length} characters`);
 	}
 	
 	if (parse.items && Array.isArray(parse.items)) {
-		verbose(`Items found: ${parse.items.length}`);
-		parse.items.slice(0, 5).forEach(item => {
-			verbose(`  - ${item.name || 'Unknown'} (${item.type || 'unknown'})`);
-		});
-		if (parse.items.length > 5) {
-			verbose(`  ... and ${parse.items.length - 5} more items`);
-		}
+		parts.push(`${parse.items.length} items`);
 	}
 	
 	if (parse.scenes && Array.isArray(parse.scenes)) {
-		verbose(`Scenes created: ${parse.scenes.length}`);
-		parse.scenes.forEach((scene, idx) => {
-			const panelCount = Array.isArray(scene.panels) ? scene.panels.length : 0;
-			verbose(`  - Scene ${idx + 1}: "${scene.name || 'Untitled'}" (${panelCount} panels)`);
-		});
+		const totalPanels = parse.scenes.reduce((sum, s) => sum + (Array.isArray(s.panels) ? s.panels.length : 0), 0);
+		parts.push(`${parse.scenes.length} scenes, ${totalPanels} panels`);
 	}
 	
 	if (parse.shotTimeline) {
 		const tl = parse.shotTimeline;
-		verbose(`Shot timelines:`);
-		verbose(`  - Panels with timeline: ${tl.panelsWithTimeline || 0}/${tl.totalPanels || 0}`);
-		if (tl.averagePhases !== undefined) {
-			verbose(`  - Average phases per timeline: ${tl.averagePhases.toFixed(1)}`);
-		}
-		if (tl.coverage !== undefined) {
-			verbose(`  - Timeline coverage: ${(tl.coverage * 100).toFixed(1)}%`);
+		if (tl.coverage !== undefined && tl.coverage > 0) {
+			parts.push(`${(tl.coverage * 100).toFixed(0)}% timelines`);
 		}
 	}
 	
 	const parseTime = formatTimeMetric(metrics?.parseStoryTime);
-	const mappingTime = formatTimeMetric(metrics?.mappingValidationTime);
-	if (parseTime) {
-		verbose(`  - Parse time: ${parseTime}`);
+	const timeStr = parseTime ? ` (${parseTime})` : '';
+	
+	if (parts.length > 0) {
+		verbose(`🔍 Parsed: ${parts.join(', ')}${timeStr}`);
 	}
-	if (mappingTime) {
-		verbose(`  - Mapping validation time: ${mappingTime}`);
+	
+	// Show character names in compact format
+	if (parse.characters && Array.isArray(parse.characters) && parse.characters.length > 0) {
+		const characterNames = parse.characters
+			.filter(c => c.name)
+			.slice(0, 5)
+			.map(c => `"${c.name || 'Untitled'}"`)
+			.join(', ');
+		if (parse.characters.length > 5) {
+			verbose(`  Characters: ${characterNames} ... +${parse.characters.length - 5} more`);
+		} else {
+			verbose(`  Characters: ${characterNames}`);
+		}
+	}
+	
+	// Show item names in compact format
+	if (parse.items && Array.isArray(parse.items) && parse.items.length > 0) {
+		const itemNames = parse.items
+			.filter(i => i.name)
+			.slice(0, 5)
+			.map(i => `"${i.name || 'Untitled'}"`)
+			.join(', ');
+		if (parse.items.length > 5) {
+			verbose(`  Items: ${itemNames} ... +${parse.items.length - 5} more`);
+		} else {
+			verbose(`  Items: ${itemNames}`);
+		}
+	}
+	
+	// Show scene names in compact format
+	if (parse.scenes && Array.isArray(parse.scenes) && parse.scenes.length > 0) {
+		const sceneNames = parse.scenes.slice(0, 5).map(s => `"${s.name || 'Untitled'}"`).join(', ');
+		if (parse.scenes.length > 5) {
+			verbose(`  Scenes: ${sceneNames} ... +${parse.scenes.length - 5} more`);
+		} else {
+			verbose(`  Scenes: ${sceneNames}`);
+		}
 	}
 }
 
@@ -347,82 +230,350 @@ function displayParseResultFeedback(
  */
 function displayActionExpansionFeedback(
 	expansion: ParsedTaskMetadata['actionExpansion'],
-	metrics: ParsedTaskMetadata['metrics']
+	metrics: ParsedTaskMetadata['metrics'],
+	previousExpansion?: ParsedTaskMetadata['actionExpansion']
 ): void {
 	if (!expansion?.total) return;
 	
-	verbose(`Action expansion summary:`);
-	verbose(`  - Total panels: ${expansion.total}`);
-	verbose(`  - Expanded: ${expansion.expanded || 0}`);
-	verbose(`  - Failed: ${expansion.failed || 0}`);
-	if (expansion.averageLength !== undefined) {
-		verbose(`  - Average action length: ${Math.round(expansion.averageLength)} chars`);
+	const isUpdate = previousExpansion !== undefined;
+	
+	// Show incremental changes if this is an update
+	if (isUpdate && previousExpansion) {
+		const expandedDelta = (expansion.expanded || 0) - (previousExpansion.expanded || 0);
+		const processedDelta = (expansion.processed || 0) - (previousExpansion.processed || 0);
+		
+		// Only show if there are actual changes
+		if (expandedDelta > 0 || processedDelta > 0) {
+			const parts: string[] = [];
+			if (processedDelta > 0) parts.push(`${expansion.processed || 0}/${expansion.total} processed (+${processedDelta})`);
+			if (expandedDelta > 0) parts.push(`${expansion.expanded || 0} expanded (+${expandedDelta})`);
+			if (parts.length > 0) {
+				verbose(`⚡ Expansion: ${parts.join(', ')}`);
+			}
+			return;
+		}
+		// No changes, don't show anything
+		return;
+	}
+	
+	// Show summary for initial state (only once)
+	const parts: string[] = [];
+	parts.push(`${expansion.expanded || 0}/${expansion.total} expanded`);
+	if (expansion.failed && expansion.failed > 0) {
+		parts.push(`${expansion.failed} failed`);
 	}
 	
 	const time = formatTimeMetric(metrics?.actionExpansionTime);
 	if (time) {
-		verbose(`  - Time: ${time}`);
+		parts.push(time);
 	}
+	
+	verbose(`⚡ Expansion: ${parts.join(', ')}`);
 }
 
 /**
  * Display locations feedback (80-100%)
  */
 function displayLocationsFeedback(
-	locations: ParsedTaskMetadata['locations'],
-	metrics: ParsedTaskMetadata['metrics']
+	locations: ParsedTaskMetadata['locations']
 ): void {
-	if (!locations || !Array.isArray(locations)) return;
+	if (!locations || !Array.isArray(locations) || locations.length === 0) return;
 	
-	verbose(`Locations created: ${locations.length}`);
-	locations.forEach(loc => {
-		verbose(`  - ${loc.name || 'Unknown'} (${loc.setting || 'unknown'})`);
-	});
+	// Deduplicate locations by name
+	const seen = new Set<string>();
+	const uniqueLocations: Array<{ name: string; setting?: string }> = [];
+	for (const loc of locations) {
+		const name = loc.name || 'Unknown';
+		if (!seen.has(name)) {
+			seen.add(name);
+			uniqueLocations.push({ name, setting: loc.setting });
+		}
+	}
 	
-	const time = formatTimeMetric(metrics?.saveToDbTime);
-	if (time) {
-		verbose(`  - Save time: ${time}`);
+	const locationNames = uniqueLocations.slice(0, 5).map(loc => `"${loc.name}"`).join(', ');
+	if (uniqueLocations.length > 5) {
+		verbose(`📍 Locations: ${locationNames} ... +${uniqueLocations.length - 5} more`);
+	} else {
+		verbose(`📍 Locations: ${locationNames}`);
 	}
 }
 
 /**
- * Display verbose feedback based on progress and metadata
- * Uses relaxed progress ranges to ensure feedback is shown when available
+ * Display save progress feedback (character creation, matching, etc.)
+ * Shows complete list with clear distinction between matched and unmatched characters
  */
-function displayVerboseFeedback(metadata: ParsedTaskMetadata, progress: number): void {
+function displaySaveProgressFeedback(
+	progress: ParsedTaskMetadata['saveProgress'],
+	previousProgress?: ParsedTaskMetadata['saveProgress']
+): void {
+	if (!progress) return;
+	
+	const currentMatchedCount = progress.charactersMatched?.length || 0;
+	const currentCreatedCount = progress.charactersCreated?.length || 0;
+	const currentUpdatedCount = progress.charactersUpdated?.length || 0;
+	const currentItemsCount = progress.itemsCreated?.length || 0;
+	const currentScenesCount = progress.scenesCreated?.length || 0;
+	
+	const previousMatchedCount = previousProgress?.charactersMatched?.length || 0;
+	const previousCreatedCount = previousProgress?.charactersCreated?.length || 0;
+	const previousUpdatedCount = previousProgress?.charactersUpdated?.length || 0;
+	const previousItemsCount = previousProgress?.itemsCreated?.length || 0;
+	const previousScenesCount = previousProgress?.scenesCreated?.length || 0;
+	
+	// Check if data has changed from previous update
+	const hasChanges = 
+		currentMatchedCount !== previousMatchedCount ||
+		currentCreatedCount !== previousCreatedCount ||
+		currentUpdatedCount !== previousUpdatedCount ||
+		currentItemsCount !== previousItemsCount ||
+		currentScenesCount !== previousScenesCount;
+	
+	// Check if we have any data to display
+	const hasData = 
+		currentMatchedCount > 0 ||
+		currentCreatedCount > 0 ||
+		currentUpdatedCount > 0 ||
+		currentItemsCount > 0 ||
+		currentScenesCount > 0;
+	
+	// Display logic:
+	// 1. Skip if already displayed
+	// 2. Skip if no data to display
+	// 3. Display when data is stable (no changes from previous) - this happens when save is complete
+	//    OR when this is the first time we have data (previousProgress === undefined) and we have data
+	//    The latter case handles the scenario where save completes in a single batch
+	if (saveProgressDisplayed || !hasData) {
+		return;
+	}
+	
+	// If this is the first time we have data, wait for next call to check stability
+	// This prevents displaying during incremental accumulation
+	if (previousProgress === undefined) {
+		return;
+	}
+	
+	// If data is still changing, wait for stability
+	if (hasChanges) {
+		return;
+	}
+	
+	// Data is stable (no changes from previous), display it
+	// This happens when save is complete and final state is sent
+	saveProgressDisplayed = true;
+	
+	// Build complete lists (not incremental)
+	const parts: string[] = [];
+	
+	// Get all matched character names (from charactersMatched)
+	const matchedNames = new Set<string>();
+	if (progress.charactersMatched) {
+		for (const m of progress.charactersMatched) {
+			matchedNames.add(m.name);
+		}
+	}
+	
+	// Get all created character names
+	const allCreatedNames: string[] = [];
+	if (progress.charactersCreated) {
+		for (const c of progress.charactersCreated) {
+			allCreatedNames.push(c.name);
+		}
+	}
+	
+	// Separate matched and unmatched characters
+	// matchedChars: characters that matched to series characters
+	const matchedChars: string[] = [];
+	if (progress.charactersMatched) {
+		for (const m of progress.charactersMatched) {
+			if (!matchedChars.includes(m.name)) {
+				matchedChars.push(m.name);
+			}
+		}
+	}
+	
+	// unmatchedChars: characters created but not matched to series
+	const unmatchedChars: string[] = [];
+	if (progress.charactersCreated) {
+		for (const c of progress.charactersCreated) {
+			if (!matchedNames.has(c.name) && !unmatchedChars.includes(c.name)) {
+				unmatchedChars.push(c.name);
+			}
+		}
+	}
+	
+	// Display matched characters (all names, no truncation)
+	if (matchedChars.length > 0) {
+		parts.push(`匹配到系列: ${matchedChars.join(', ')}`);
+	}
+	
+	// Display unmatched characters (all names, no truncation)
+	// Always show this section to make it clear whether there are unmatched characters
+	if (unmatchedChars.length > 0) {
+		parts.push(`新建（未匹配）: ${unmatchedChars.join(', ')}`);
+	} else if (matchedChars.length > 0 || currentUpdatedCount > 0) {
+		// Show "无" if we have other data but no unmatched characters
+		parts.push(`新建（未匹配）: 无`);
+	}
+	
+	// Display updated characters (deduplicate by name, separate matched and unmatched)
+	if (currentUpdatedCount > 0 && progress.charactersUpdated) {
+		const seen = new Set<string>();
+		const updatedMatched: string[] = [];
+		const updatedUnmatched: string[] = [];
+		
+		for (const c of progress.charactersUpdated) {
+			if (c.name && !seen.has(c.name)) {
+				seen.add(c.name);
+				if (matchedNames.has(c.name)) {
+					updatedMatched.push(c.name);
+				} else {
+					updatedUnmatched.push(c.name);
+				}
+			}
+		}
+		
+		// Display updated matched characters
+		if (updatedMatched.length > 0) {
+			parts.push(`更新已存在（匹配）: ${updatedMatched.join(', ')}`);
+		}
+		
+		// Display updated unmatched characters
+		if (updatedUnmatched.length > 0) {
+			parts.push(`更新已存在（未匹配）: ${updatedUnmatched.join(', ')}`);
+		}
+	}
+	
+	// Display all created items
+	if (currentItemsCount > 0 && progress.itemsCreated) {
+		const allItemNames = progress.itemsCreated.map(i => i.name);
+		parts.push(`items: ${allItemNames.join(', ')}`);
+	}
+	
+	// Display all created scenes
+	if (currentScenesCount > 0 && progress.scenesCreated) {
+		const allSceneNames = progress.scenesCreated.map(s => s.name);
+		parts.push(`scenes: ${allSceneNames.join(', ')}`);
+	}
+	
+	if (parts.length > 0) {
+		verbose(`💾 Saving: ${parts.join(', ')}`);
+	}
+}
+
+// Track which feedback has been displayed to avoid duplicates (module-level)
+// Uses hash of data content to detect changes, not just existence
+const displayedFeedback = new Map<string, string>();
+
+// Track if save progress has been displayed (to prevent incremental display)
+let saveProgressDisplayed = false;
+
+/**
+ * Generate hash for feedback data to detect changes
+ */
+function getFeedbackHash(data: unknown): string {
+	try {
+		return JSON.stringify(data);
+	} catch {
+		return String(data);
+	}
+}
+
+/**
+ * Reset feedback tracking (called when starting a new task)
+ */
+function resetFeedbackTracking(): void {
+	displayedFeedback.clear();
+}
+
+/**
+ * Check if feedback data has changed since last display
+ */
+function hasFeedbackChanged(key: string, data: unknown): boolean {
+	const currentHash = getFeedbackHash(data);
+	const lastHash = displayedFeedback.get(key);
+	
+	if (!lastHash) {
+		// First time seeing this feedback
+		return true;
+	}
+	
+	// Check if content has changed
+	return currentHash !== lastHash;
+}
+
+/**
+ * Mark feedback as displayed with current hash
+ */
+function markFeedbackDisplayed(key: string, data: unknown): void {
+	displayedFeedback.set(key, getFeedbackHash(data));
+}
+
+/**
+ * Display verbose feedback based on progress and metadata
+ * Shows all available feedback data, not just for current progress
+ * Uses hash-based tracking to detect changes and show updates
+ */
+function displayVerboseFeedback(metadata: ParsedTaskMetadata, previousMetadata?: ParsedTaskMetadata): void {
 	const metrics = metadata.metrics;
 	
-	// Display feedback based on progress stage with relaxed ranges
-	// This ensures feedback is shown even if progress slightly exceeds the expected range
+	// Display all available feedback, regardless of current progress
+	// This ensures users see information even if they missed the exact progress point
 	
-	// Series context: 20-35% (relaxed upper bound)
-	if (progress >= 20 && progress < 35 && metadata.seriesContext) {
-		displaySeriesContextFeedback(metadata.seriesContext, metrics);
+	// Series context: show if available and changed
+	if (metadata.seriesContext && hasFeedbackChanged('seriesContext', metadata.seriesContext)) {
+		displaySeriesContextFeedback(metadata.seriesContext);
+		markFeedbackDisplayed('seriesContext', metadata.seriesContext);
 	}
 
-	// Script generation: 30-40% (relaxed range to catch delayed updates)
-	if (progress >= 30 && progress < 40 && metadata.scriptResult) {
+	// Script generation: show if available and changed
+	if (metadata.scriptResult && hasFeedbackChanged('scriptResult', metadata.scriptResult)) {
 		displayScriptFeedback(metadata.scriptResult, metrics);
+		markFeedbackDisplayed('scriptResult', metadata.scriptResult);
 	}
 
-	// Beat validation: 35-45% (relaxed range)
-	if (progress >= 35 && progress < 45 && metadata.beatValidation) {
+	// Beat validation: show if available and changed
+	if (metadata.beatValidation && hasFeedbackChanged('beatValidation', metadata.beatValidation)) {
 		displayBeatValidationFeedback(metadata.beatValidation, metrics);
+		markFeedbackDisplayed('beatValidation', metadata.beatValidation);
 	}
 
-	// Parse result: 40-60% (relaxed range to ensure it's shown)
-	if (progress >= 40 && progress < 60 && metadata.parseResult) {
+	// Parse result: show if available and changed
+	if (metadata.parseResult && hasFeedbackChanged('parseResult', metadata.parseResult)) {
 		displayParseResultFeedback(metadata.parseResult, metrics);
+		markFeedbackDisplayed('parseResult', metadata.parseResult);
 	}
 
-	// Action expansion: 50-80% (relaxed range to show during entire expansion phase)
-	if (progress >= 50 && progress < 80 && metadata.actionExpansion) {
-		displayActionExpansionFeedback(metadata.actionExpansion, metrics);
+	// Action expansion: show if available and changed (can update multiple times during expansion)
+	if (metadata.actionExpansion) {
+		const expansionKey = 'actionExpansion';
+		if (hasFeedbackChanged(expansionKey, metadata.actionExpansion)) {
+			// Show incremental changes if we have previous data
+			if (previousMetadata?.actionExpansion) {
+				displayActionExpansionFeedback(metadata.actionExpansion, metrics, previousMetadata.actionExpansion);
+			} else {
+				displayActionExpansionFeedback(metadata.actionExpansion, metrics);
+			}
+			markFeedbackDisplayed(expansionKey, metadata.actionExpansion);
+		}
 	}
 
-	// Locations: 80-100% (relaxed range)
-	if (progress >= 80 && progress <= 100 && metadata.locations) {
-		displayLocationsFeedback(metadata.locations, metrics);
+	// Locations: show if available and changed
+	if (metadata.locations && hasFeedbackChanged('locations', metadata.locations)) {
+		displayLocationsFeedback(metadata.locations);
+		markFeedbackDisplayed('locations', metadata.locations);
+	}
+
+	// Save progress: show if available (always check, not just when changed)
+	// This ensures we display the final result even if hash hasn't changed
+	if (metadata.saveProgress) {
+		// Show with previous data for stability check
+		if (previousMetadata?.saveProgress) {
+			displaySaveProgressFeedback(metadata.saveProgress, previousMetadata.saveProgress);
+		} else {
+			displaySaveProgressFeedback(metadata.saveProgress);
+		}
+		// Only mark as displayed if we actually displayed it (inside displaySaveProgressFeedback)
+		// Don't mark here to allow the function to control when to display
 	}
 }
 
@@ -440,36 +591,25 @@ function formatTimeMetric(time: number | string | undefined): string | null {
 function displayFinalResultSummary(result: ParsedTaskMetadata['result']): void {
 	if (!result) return;
 	
-	verbose(`Final result:`);
-	if (result.sceneCount !== undefined) {
-		verbose(`  - Scenes: ${result.sceneCount}`);
-	}
-	if (result.panelCount !== undefined) {
-		verbose(`  - Panels: ${result.panelCount}`);
-	}
+	const parts: string[] = [];
+	if (result.sceneCount !== undefined) parts.push(`${result.sceneCount} scenes`);
+	if (result.panelCount !== undefined) parts.push(`${result.panelCount} panels`);
 	if (result.characters && Array.isArray(result.characters)) {
 		const newCount = result.newCharacters ? result.newCharacters.length : 0;
-		verbose(`  - Characters: ${result.characters.length}${newCount > 0 ? ` (${newCount} new)` : ''}`);
+		parts.push(`${result.characters.length} chars${newCount > 0 ? ` (+${newCount})` : ''}`);
 	}
-	if (result.newScenes && Array.isArray(result.newScenes)) {
-		verbose(`  - New scenes: ${result.newScenes.length}`);
+	if (result.newScenes && Array.isArray(result.newScenes) && result.newScenes.length > 0) {
+		parts.push(`+${result.newScenes.length} scenes`);
 	}
-	if (result.newItems && Array.isArray(result.newItems)) {
-		verbose(`  - New items: ${result.newItems.length}`);
+	if (result.newItems && Array.isArray(result.newItems) && result.newItems.length > 0) {
+		parts.push(`+${result.newItems.length} items`);
 	}
 	if (result.script?.beats && Array.isArray(result.script.beats)) {
-		verbose(`  - Beats: ${result.script.beats.length}`);
+		parts.push(`${result.script.beats.length} beats`);
 	}
-	if (result.shotTimeline) {
-		const tl = result.shotTimeline;
-		if (tl.panelsWithTimeline !== undefined && tl.totalPanels !== undefined) {
-			const coverage = tl.coverage !== undefined 
-				? (tl.coverage * 100).toFixed(1) 
-				: tl.totalPanels > 0 
-					? ((tl.panelsWithTimeline / tl.totalPanels) * 100).toFixed(1) 
-					: '0';
-			verbose(`  - Shot timelines: ${tl.panelsWithTimeline}/${tl.totalPanels} panels (${coverage}% coverage)`);
-		}
+	
+	if (parts.length > 0) {
+		verbose(`✓ Result: ${parts.join(', ')}`);
 	}
 }
 
@@ -477,50 +617,11 @@ function displayFinalResultSummary(result: ParsedTaskMetadata['result']): void {
  * Display performance metrics
  */
 function displayPerformanceMetrics(metrics: ParsedTaskMetadata['metrics']): void {
-	if (!metrics) return;
-	
-	verbose(`Performance metrics:`);
-	
-	const seriesContextTime = formatTimeMetric(metrics.seriesContextTime);
-	if (seriesContextTime) {
-		verbose(`  - Series context: ${seriesContextTime}`);
-	}
-	
-	const scriptTime = formatTimeMetric(metrics.scriptGenerationTime);
-	if (scriptTime) {
-		verbose(`  - Script generation: ${scriptTime}`);
-	}
-	
-	const validationTime = formatTimeMetric(metrics.scriptValidationTime);
-	if (validationTime) {
-		verbose(`  - Script validation: ${validationTime}`);
-	}
-	
-	const parseTime = formatTimeMetric(metrics.parseStoryTime);
-	if (parseTime) {
-		verbose(`  - Story parsing: ${parseTime}`);
-	}
-	
-	const mappingTime = formatTimeMetric(metrics.mappingValidationTime);
-	if (mappingTime) {
-		verbose(`  - Mapping validation: ${mappingTime}`);
-	}
-	
-	const expansionTime = formatTimeMetric(metrics.actionExpansionTime);
-	if (expansionTime) {
-		const count = metrics.actionExpansionCount || 0;
-		const failed = metrics.actionExpansionFailed || 0;
-		verbose(`  - Action expansion: ${expansionTime} (${count} expanded${failed > 0 ? `, ${failed} failed` : ''})`);
-	}
-	
-	const saveTime = formatTimeMetric(metrics.saveToDbTime);
-	if (saveTime) {
-		verbose(`  - Database save: ${saveTime}`);
-	}
+	if (!metrics?.totalTime) return;
 	
 	const totalTime = formatTimeMetric(metrics.totalTime);
 	if (totalTime) {
-		verbose(`  - Total time: ${totalTime}`);
+		verbose(`⏱️  Total: ${totalTime}`);
 	}
 }
 
@@ -539,11 +640,19 @@ export async function runParseCommand(
 	episodeId: string,
 	options: ParseCommandOptions = {},
 ) {
-	const { detailLevel = "medium", wait = false, timeout = 600, verbose: verboseMode = false } = options;
+	// Reset save progress display flag for each parse command
+	saveProgressDisplayed = false;
 	
-	// Enable verbose mode if requested
-	if (verboseMode) {
+	const { detailLevel = "medium", verbose: verboseMode = false, debug = false, clearExisting = true } = options;
+	
+	// Enable verbose mode if requested (debug implies verbose)
+	if (verboseMode || debug) {
 		setVerboseMode(true);
+	}
+	
+	// Enable debug mode if requested
+	if (debug) {
+		setDebugMode(true);
 	}
 
 	try {
@@ -612,37 +721,81 @@ export async function runParseCommand(
 		];
 		console.log(configParts.join(' | ') + '\n');
 
-		// Create Async Task
-		const task = await prisma.asyncTask.create({
-			data: {
-				episodeId,
-				type: AsyncTaskType.STORY_PARSING,
-				status: "PENDING",
-				metadata: JSON.stringify({
-					rawText,
-					detailLevel,
-					narrationPreference,
-					targetDuration,
-					panelCountRange,
-					editingBuffer,
-				}),
-			},
-		});
+		// Direct synchronous processing (no async task)
+		if (isVerbose()) {
+			verbose(`Starting direct synchronous processing...`);
+			if (panelCountRange) {
+				verbose(`  - Panel count range: ${panelCountRange.min}-${panelCountRange.max} (sandiao mode)`);
+			}
+		}
 
-		if (wait) {
-			// Wait for task completion
-			await waitForTaskCompletion(task.id, timeout);
-		} else {
-			console.log(`Task [${task.id}] is running in the background.`);
-			console.log("Use --wait flag to wait for completion.");
+		// Import the sync processing function
+		const { processStoryParsingSync } = await import("@/lib/tasks/handlers/story");
+
+		// Track previous metadata for incremental display
+		let previousMetadata: ParsedTaskMetadata | undefined = undefined;
+
+		// Process directly with progress callbacks
+		const result = await processStoryParsingSync(
+			episodeId,
+			rawText,
+			{
+				detailLevel,
+				narrationPreference,
+				targetDuration,
+				panelCountRange,
+				editingBuffer,
+				representationType: episode.representationType,
+				clearExisting,
+			},
+			async (progress, message, feedbackData, metrics) => {
+				// Real-time progress display
+				if (isVerbose()) {
+					console.log(`\nProgress: \x1b[33m${progress}%\x1b[0m | ${message}`);
+					if (feedbackData) {
+						const parsedMetadata: ParsedTaskMetadata = {
+							message,
+							step: message,
+							...feedbackData,
+							metrics
+						};
+						displayVerboseFeedback(parsedMetadata, previousMetadata);
+						previousMetadata = parsedMetadata;
+					}
+				} else {
+					process.stdout.write(`\r\x1b[KProgress: \x1b[33m${progress}%\x1b[0m | ${message}`);
+				}
+			}
+		);
+
+		// Display completion
+		console.log(); // New line
+		console.log("\x1b[32m✓ Parsing completed successfully\x1b[0m");
+		
+		if (isVerbose()) {
+			displayFinalSummary({
+				result: {
+					sceneCount: result.sceneCount,
+					panelCount: result.panelCount,
+					characters: result.characters,
+					newCharacters: result.newCharacters,
+					newScenes: result.newScenes,
+					newItems: result.newItems,
+					script: result.script
+				}
+			});
 		}
 	} catch (error) {
 		console.error(
 			"ERROR:",
 			error instanceof Error ? error.message : String(error),
 		);
-		process.exit(1);
+		process.exitCode = 1;
 	} finally {
 		await prisma.$disconnect();
+		// Explicitly exit to ensure process terminates
+		// This is necessary because Prisma connection pool or other async operations
+		// might keep the event loop alive
+		process.exit(process.exitCode || 0);
 	}
 }

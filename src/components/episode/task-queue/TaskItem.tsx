@@ -3,6 +3,7 @@
 import { Badge } from "@/components/ui";
 import { Clock, Video, Download, ExternalLink, Image as ImageIcon, Music, Mic, Layers, X } from "lucide-react";
 import { cn, formatRelativeTime, formatDuration } from "@/lib/infra/utils";
+import { normalizeMediaUrl } from "@/lib/utils/pathUtils";
 import type { AsyncTask, StoryTaskResult } from "@/types/task";
 import { statusConfig, typeConfig } from "@/config/task";
 
@@ -62,6 +63,9 @@ function getResultAction(task: AsyncTask): { label: string; icon: typeof Downloa
     }
 
     if (!resultUrl) return null;
+    
+    // Normalize URL to ensure it's a public URL or remote URL, not an absolute path
+    resultUrl = normalizeMediaUrl(resultUrl) || resultUrl;
 
     // Allow viewing result if URL exists, even if failed (e.g. rejected panels)
     // checking status !== SUCCEEDED to mark it differently if needed

@@ -13,6 +13,7 @@ import { PanelScriptEditor } from './PanelScriptEditor';
 import type { Panel } from "@/types/episode";
 import { willTriggerChainGeneration, getChainGenerationTooltip } from "@/lib/video/modelCapabilities";
 import { resolvePanelAudioUrl } from "@/lib/panels/audioUtils";
+import { normalizeMediaUrl } from "@/lib/utils/pathUtils";
 import { DryRunDialog } from "@/components/common/DryRunDialog";
 
 interface PanelPreviewCardProps {
@@ -282,7 +283,7 @@ export function PanelPreviewCard({
                     {isVideoPlaying && panel.videoUrl ? (
                         <div className="absolute inset-0 z-20 bg-black flex items-center justify-center rounded-lg overflow-hidden">
                             <video
-                                src={panel.videoUrl}
+                                src={normalizeMediaUrl(panel.videoUrl) || panel.videoUrl}
                                 className="w-full h-full object-contain"
                                 controls
                                 autoPlay

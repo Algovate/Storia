@@ -426,8 +426,8 @@ export async function stitchVideo(
     episodeId?: string,
     panels?: PanelData[],
     onProgress?: (progress: number) => void
-): Promise<{ downloadedVideos: Array<{ panelId: string; localPath: string }> }> {
-    const downloadedVideos: Array<{ panelId: string; localPath: string }> = [];
+): Promise<{ downloadedVideos: Array<{ panelId: string; localPath: string; publicPath: string }> }> {
+    const downloadedVideos: Array<{ panelId: string; localPath: string; publicPath: string }> = [];
     const workDir = path.dirname(outputPath);
     const config = getVideoConfig().stitching;
 

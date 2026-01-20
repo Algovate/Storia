@@ -207,14 +207,14 @@ function cleanupPartialDownload(localPath: string): void {
 
 /**
  * Downloads a remote episode video to permanent local storage
- * Returns the relative path for database storage (e.g. /video/generated/...)
+ * Returns both local file path and public URL path
  */
 export async function downloadEpisodeVideo(
     remoteUrl: string,
     episodeId: string,
     panelId: string,
     options?: { taskId?: string; model?: string }
-): Promise<string | null> {
+): Promise<{ localPath: string; publicPath: string } | null> {
     const { getStorageVideoPath } = await import("@/lib/config/server");
     const videoStoragePath = getStorageVideoPath();
     const videoDir = path.join(process.cwd(), videoStoragePath, "generated", episodeId);
@@ -247,7 +247,7 @@ export async function downloadEpisodeVideo(
         // Calculate public URL path (remove 'public/' prefix from storage path)
         const publicPath = videoStoragePath.replace(/^public\/?/, '');
         const relativePath = `/${publicPath}/generated/${episodeId}/${filename}`;
-        return relativePath;
+        return { localPath, publicPath: relativePath };
     } catch (err) {
         const errorMessage = err instanceof Error ? err.message : String(err);
         console.error(`[Download] Failed to download video for panel ${panelId} from ${remoteUrl}:`, errorMessage);

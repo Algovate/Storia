@@ -207,6 +207,7 @@ export default function SeriesPage({ params }: SeriesPageProps) {
                             return (
                                 <button
                                     key={key}
+                                    type="button"
                                     onClick={() => setActiveTab(key as SettingsTab)}
                                     title={isSidebarCollapsed ? item.label : undefined}
                                     className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-all group ${isActive

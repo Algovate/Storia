@@ -549,7 +549,7 @@ export function useVideoConfig({
     }, [panels, episode, initializeConfigs]);
 
     // Generate video for panel
-    const handleGenerateVideo = useCallback(async (model: string = 'volcengine-seedance') => {
+    const handleGenerateVideo = useCallback(async (model: string = 'seedance-1-5-pro') => {
         if (!selectedPanel) return;
         setGeneratingVideoPanel(selectedPanel.id);
         try {

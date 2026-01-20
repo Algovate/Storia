@@ -40,9 +40,9 @@ async function prepareEpisodeInputs(
     videoUrls: string[],
     episodeId: string,
     panels: PanelData[]
-): Promise<{ validInputs: string[]; downloadedVideos: Array<{ panelId: string; localPath: string }> }> {
+): Promise<{ validInputs: string[]; downloadedVideos: Array<{ panelId: string; localPath: string; publicPath: string }> }> {
     const validInputs: string[] = [];
-    const downloadedVideos: Array<{ panelId: string; localPath: string }> = [];
+    const downloadedVideos: Array<{ panelId: string; localPath: string; publicPath: string }> = [];
 
     for (let i = 0; i < panels.length; i++) {
         const panel = panels[i];
@@ -78,16 +78,16 @@ async function prepareEpisodeInputs(
                     }
                 }
                 
-                const localPath = await downloadEpisodeVideo(
+                const downloadResult = await downloadEpisodeVideo(
                     url,
                     episodeId,
                     panel.id,
                     taskId ? { taskId, model } : undefined
                 );
-                if (localPath) {
-                    const absPath = path.join(process.cwd(), 'public', localPath);
+                if (downloadResult) {
+                    const absPath = downloadResult.localPath;
                     validInputs.push(absPath);
-                    downloadedVideos.push({ panelId: panel.id, localPath });
+                    downloadedVideos.push({ panelId: panel.id, localPath: downloadResult.localPath, publicPath: downloadResult.publicPath });
                 } else {
                     logger.warn(`[Stitch] Failed to download video for panel ${panel.id}, using remote URL`);
                     validInputs.push(url);
@@ -162,11 +162,11 @@ export async function prepareVideoInputs(
 ): Promise<{
     validInputs: string[];
     tempFiles: string[];
-    downloadedVideos: Array<{ panelId: string; localPath: string }>;
+    downloadedVideos: Array<{ panelId: string; localPath: string; publicPath: string }>;
 }> {
     let tempFiles: string[] = [];
     let validInputs: string[] = [];
-    let downloadedVideos: Array<{ panelId: string; localPath: string }> = [];
+    let downloadedVideos: Array<{ panelId: string; localPath: string; publicPath: string }> = [];
 
     // If we have panel context, use detailed download logic
     if (episodeId && panels && panels.length === videoUrls.length && workDir) {

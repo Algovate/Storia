@@ -10,9 +10,27 @@ import { formatShotTimeline } from "@/lib/video/shotTimelineFormatter";
 import { normalizePhasesFromParsedPanel } from "@/lib/video/utils/phaseNormalizer";
 import type { ShotTimelinePhase } from "@/types/keyframes";
 
+/**
+ * Save progress callback type
+ */
+export interface SaveProgress {
+    charactersCreated?: Array<{ name: string; isNew: boolean }>;
+    charactersMatched?: Array<{ name: string; seriesName: string; method: string }>;
+    charactersUpdated?: Array<{ name: string }>;
+    itemsCreated?: Array<{ name: string; type?: string }>;
+    scenesCreated?: Array<{ name: string; panelCount?: number }>;
+}
+
 export class StoryService {
     /**
      * Save parsed story data to the database
+     */
+    /**
+     * Save parsed story data to the database.
+     * 
+     * @param clearExisting - Whether to clear existing characters before saving.
+     *   Default: true (clears all existing characters, scenes, items, locations).
+     *   Set to false to preserve existing characters for updates.
      */
     static async saveParsedStory(
         episodeId: string,
@@ -20,7 +38,9 @@ export class StoryService {
         parsedData: ParsedStoryData,
         narrationPreference: "auto" | "low" | "none" = "auto",
         script?: ScriptResult,
-        editingBuffer = 1.0
+        editingBuffer = 1.0,
+        onProgress?: (progress: SaveProgress) => void | Promise<void>,
+        clearExisting: boolean = true
     ) {
         const episode = await prisma.episode.findUnique({
             where: { id: episodeId },
@@ -33,14 +53,53 @@ export class StoryService {
             where: { episodeId },
         });
 
+        // Collect progress information
+        const saveProgress: SaveProgress = {
+            charactersCreated: [],
+            charactersMatched: [],
+            charactersUpdated: [],
+            itemsCreated: [],
+            scenesCreated: []
+        };
+
+        // Progress callback wrapper that accumulates data
+        const progressCallback = async (progress: SaveProgress) => {
+            if (progress.charactersCreated) {
+                saveProgress.charactersCreated!.push(...progress.charactersCreated);
+            }
+            if (progress.charactersMatched) {
+                saveProgress.charactersMatched!.push(...progress.charactersMatched);
+            }
+            if (progress.charactersUpdated) {
+                saveProgress.charactersUpdated!.push(...progress.charactersUpdated);
+            }
+            if (progress.itemsCreated) {
+                saveProgress.itemsCreated!.push(...progress.itemsCreated);
+            }
+            if (progress.scenesCreated) {
+                saveProgress.scenesCreated!.push(...progress.scenesCreated);
+            }
+            
+            // Call external progress callback if provided
+            if (onProgress) {
+                await onProgress(saveProgress);
+            }
+        };
+
         // Use a transaction to ensure all-or-nothing data persistance
         // Note: autoConfigureVoices stays outside because it involves external AI calls
         const { story, characters: savedCharacters, sceneCount, panelCount, createdEpisodeItems } = await prisma.$transaction(async (tx) => {
-            // 1. Clear existing data
+            // 1. Clear existing data (always clear story, panels, locations, items)
             await tx.story.deleteMany({ where: { episodeId } });
             await tx.panel.deleteMany({ where: { episodeId } });
             await tx.episodeLocation.deleteMany({ where: { episodeId } });
             await tx.episodeItem.deleteMany({ where: { episodeId } });
+            
+            // Clear characters only if clearExisting is true (default behavior)
+            // When clearExisting is false, existing characters are preserved for updates
+            if (clearExisting) {
+                await tx.character.deleteMany({ where: { episodeId } });
+            }
 
             // 2. Create story
             const storyData: Parameters<typeof tx.story.create>[0]["data"] = {
@@ -55,12 +114,15 @@ export class StoryService {
             });
 
             // 3. Create characters
+            // If clearExisting is true: all characters were cleared, pass empty array (all will be new)
+            // If clearExisting is false: pass existingCharacters to allow matching and updates
             const savedCharacters = await this.createCharacters(
                 tx,
                 episodeId,
-                parsedData.characters,
+                parsedData.characters || [],
                 seriesCharacterMap,
-                existingCharacters
+                clearExisting ? [] : existingCharacters,
+                progressCallback
             );
 
             // 3.1 Create items
@@ -163,12 +225,13 @@ export class StoryService {
         episodeId: string,
         characters: ParsedCharacter[],
         seriesCharacterMap: Map<string, SeriesCharacter>,
-        existingCharacters: Character[]
+        existingCharacters: Character[],
+        onProgress?: (progress: SaveProgress) => void | Promise<void>
     ) {
         const existingMap = new Map(existingCharacters.map((c) => [c.name, c]));
         const saved = await Promise.all(
             characters.map((char, index) =>
-                this.upsertCharacter(tx, episodeId, char, index, seriesCharacterMap, existingMap)
+                this.upsertCharacter(tx, episodeId, char, index, seriesCharacterMap, existingMap, onProgress)
             )
         );
 
@@ -209,14 +272,14 @@ export class StoryService {
                 : undefined;
 
             if (seriesLocation) {
-                logger.info(`[StoryService] Bound scene "${sceneData.name}" to series location "${seriesLocation.name}" (Explicit Ref)`);
+                logger.debug(`[StoryService] Bound scene "${sceneData.name}" to series location "${seriesLocation.name}" (Explicit Ref)`);
             }
 
             // Priority 2: Exact Name Match
             if (!seriesLocation && sceneData.seriesLocationName) {
                 seriesLocation = seriesLocationMap.get(sceneData.seriesLocationName);
                 if (seriesLocation) {
-                    logger.info(`[StoryService] Bound scene "${sceneData.name}" to series location "${seriesLocation.name}" (Exact Name)`);
+                    logger.debug(`[StoryService] Bound scene "${sceneData.name}" to series location "${seriesLocation.name}" (Exact Name)`);
                 }
             }
 
@@ -229,7 +292,7 @@ export class StoryService {
 
                     if (bestMatchName) {
                         seriesLocation = seriesLocationMap.get(bestMatchName);
-                        logger.info(`[StoryService] Bound scene "${sceneData.name}" to series location "${seriesLocation?.name}" (Fuzzy Name: ${searchName} -> ${bestMatchName})`);
+                        logger.debug(`[StoryService] Bound scene "${sceneData.name}" to series location "${seriesLocation?.name}" (Fuzzy Name: ${searchName} -> ${bestMatchName})`);
                     }
                 }
             }
@@ -240,7 +303,7 @@ export class StoryService {
                 const bestMatchSetting = this.findBestMatch(sceneData.setting, Array.from(seriesLocationMap.keys()));
                 if (bestMatchSetting) {
                     seriesLocation = seriesLocationMap.get(bestMatchSetting);
-                    logger.info(`[StoryService] Bound scene "${sceneData.name}" to series location "${seriesLocation?.name}" (Fuzzy Setting: ${sceneData.setting} -> ${bestMatchSetting})`);
+                    logger.debug(`[StoryService] Bound scene "${sceneData.name}" to series location "${seriesLocation?.name}" (Fuzzy Setting: ${sceneData.setting} -> ${bestMatchSetting})`);
                 }
             }
 
@@ -268,7 +331,7 @@ export class StoryService {
                     const newLoc = await tx.episodeLocation.create({ data: locData });
                     episodeLocationId = newLoc.id;
                     createdLocations.set(settingKey, newLoc.id);
-                    logger.info(`[StoryService] Created auto-location "${newLoc.name}" for setting "${settingKey}"`);
+                    logger.debug(`[StoryService] Created auto-location "${newLoc.name}" for setting "${settingKey}"`);
                 }
             }
 
@@ -358,12 +421,7 @@ export class StoryService {
                     ? panelData.narration
                     : null;
 
-                // DEBUG: Check for shotTimeline
-                if (panelData.shotTimeline) {
-                    console.log(`[StoryService] Received shotTimeline for panel ${panelData.action.slice(0, 20)}:`, JSON.stringify(panelData.shotTimeline));
-                } else {
-                    console.log(`[StoryService] No shotTimeline for panel ${panelData.action.slice(0, 20)}`);
-                }
+                // shotTimeline is logged via logger.debug if needed (not shown in console)
 
                 batchPanelsData.push({
                     episodeId,
@@ -432,12 +490,12 @@ export class StoryService {
         dbCharacters: Character[],
         parsedCharacters: ParsedCharacter[]
     ) {
-        logger.info(`[Story Service] Auto-configuring voices for ${dbCharacters.length} characters...`);
+        logger.debug(`[Story Service] Auto-configuring voices for ${dbCharacters.length} characters...`);
         const startTime = Date.now();
 
         const charactersNeedingVoice = dbCharacters.filter((char) => !char.voiceConfig);
         if (charactersNeedingVoice.length === 0) {
-            logger.info("[Story Service] Voice configuration skipped - all characters already configured.");
+            logger.debug("[Story Service] Voice configuration skipped - all characters already configured.");
             return;
         }
 
@@ -478,7 +536,7 @@ export class StoryService {
                 })
             );
 
-            logger.info(`[Story Service] Voice configuration completed in ${Date.now() - startTime}ms`);
+            logger.debug(`[Story Service] Voice configuration completed in ${Date.now() - startTime}ms`);
         } catch (error) {
             logger.error("[Story Service] Voice configuration failed:", error as Error);
             // Don't fail the whole parsing if voice config fails
@@ -494,7 +552,8 @@ export class StoryService {
         char: ParsedCharacter,
         index: number,
         seriesCharacterMap: Map<string, SeriesCharacter>,
-        existingMap: Map<string, Character>
+        existingMap: Map<string, Character>,
+        onProgress?: (progress: { charactersCreated?: Array<{ name: string; isNew: boolean }>; charactersMatched?: Array<{ name: string; seriesName: string; method: string }>; charactersUpdated?: Array<{ name: string }> }) => void | Promise<void>
     ) {
         // Match Logic:
         // 1. Explicit AI Ref (seriesCharacterRef)
@@ -526,7 +585,18 @@ export class StoryService {
         }
 
         if (seriesCharacter) {
-            logger.info(`[StoryService] Bound "${char.name}" to series character "${seriesCharacter.name}" via ${matchMethod}`);
+            logger.debug(`[StoryService] Bound "${char.name}" to series character "${seriesCharacter.name}" via ${matchMethod}`);
+            
+            // Report match to progress callback
+            if (onProgress && matchMethod !== "none") {
+                await onProgress({
+                    charactersMatched: [{
+                        name: char.name,
+                        seriesName: seriesCharacter.name,
+                        method: matchMethod
+                    }]
+                });
+            }
         }
 
         const existing = existingMap.get(char.name);
@@ -561,17 +631,33 @@ export class StoryService {
         };
 
         if (existing) {
-            return tx.character.update({
+            const updated = await tx.character.update({
                 where: { id: existing.id },
                 data,
             });
+            
+            // Report update to progress callback
+            if (onProgress) {
+                await onProgress({
+                    charactersUpdated: [{ name: char.name }]
+                });
+            }
+            
+            return updated;
         }
 
         const newChar = await tx.character.create({ data });
+        
+        // Report creation to progress callback
+        if (onProgress) {
+            await onProgress({
+                charactersCreated: [{ name: char.name, isNew: true }]
+            });
+        }
 
         // Lazy Clone: If we matched a Series Character and they have an image, copy it.
         if (seriesCharacter && (seriesCharacter.imageUrl || seriesCharacter.imageData)) {
-            logger.info(`[StoryService] Lazy cloning reference image for "${newChar.name}" from series.`);
+            logger.debug(`[StoryService] Lazy cloning reference image for "${newChar.name}" from series.`);
             await tx.referenceImage.create({
                 data: {
                     characterId: newChar.id,
@@ -689,7 +775,7 @@ export class StoryService {
             }
 
             if (seriesItem) {
-                logger.info(`[StoryService] Bound item "${item.name}" to series item "${seriesItem.name}" via ${matchMethod}`);
+                logger.debug(`[StoryService] Bound item "${item.name}" to series item "${seriesItem.name}" via ${matchMethod}`);
             }
 
             return {

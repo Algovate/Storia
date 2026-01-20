@@ -55,13 +55,28 @@ export const logger = winston.createLogger({
 
 // If we're not in production then log to the `console` with the format:
 // `${info.level}: ${info.message} JSON.stringify({ ...rest }) `
-if (process.env.NODE_ENV !== 'production') {
+// Unless explicitly disabled via environment variable or disableConsoleTransport()
+if (process.env.NODE_ENV !== 'production' && !process.env.DISABLE_CONSOLE_LOGGER) {
     logger.add(new winston.transports.Console({
         format: combine(
             colorize(),
             logFormat
         ),
     }));
+}
+
+/**
+ * Disable console transport for Winston logger
+ * Useful in CLI mode to prevent logger output from mixing with user-facing feedback
+ */
+export function disableConsoleTransport(): void {
+    // Remove all console transports
+    const consoleTransports = logger.transports.filter(
+        (transport) => transport instanceof winston.transports.Console
+    );
+    consoleTransports.forEach((transport) => {
+        logger.remove(transport);
+    });
 }
 
 export default logger;

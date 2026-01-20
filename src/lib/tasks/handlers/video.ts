@@ -8,7 +8,7 @@ import "@/lib/video/adapters/yunwu";
 import { emitTaskUpdate, emitTaskComplete, emitPanelUpdate } from "@/lib/ws";
 import { downloadEpisodeVideo } from "@/lib/export/utils";
 import { mixVideoForPanel } from "@/lib/video/mixing";
-import { getVideoDuration } from "@/lib/video";
+import { getVideoDuration, convertToPublicUrl, resolvePath } from "@/lib/video";
 import { extractFrame, stitchVideos } from "@/lib/video";
 import path from "path";
 import { generateShotSpecFromPanel } from "@/lib/story/motionPlanner";
@@ -154,10 +154,11 @@ async function handleVideoCompletion(
         }
 
         let videoUrlToSave = resultUrl;
+        let aiPublicUrl = resultUrl;
         if (resultUrl.startsWith('http://') || resultUrl.startsWith('https://')) {
             // Download remote video to local storage
             // Pass taskId (externalId) and model (required for Yunwu URLs)
-            const localPath = await downloadEpisodeVideo(
+            const downloadResult = await downloadEpisodeVideo(
                 resultUrl,
                 episodeId,
                 task.panelId,
@@ -166,14 +167,19 @@ async function handleVideoCompletion(
                     model: task.model || undefined
                 }
             );
-            if (localPath) {
-                videoUrlToSave = localPath;
-                logger.info(`[handleVideoCompletion] Successfully downloaded video to ${localPath}`);
+            if (downloadResult) {
+                videoUrlToSave = downloadResult.localPath;
+                aiPublicUrl = downloadResult.publicPath;
+                logger.info(`[handleVideoCompletion] Successfully downloaded video to ${downloadResult.localPath} (public: ${downloadResult.publicPath})`);
             } else {
                 const errorMsg = `Failed to download video from ${resultUrl}. The video cannot be processed without local file.`;
                 logger.error(`[handleVideoCompletion] ${errorMsg}`);
                 throw new Error(errorMsg);
             }
+        } else {
+            // If resultUrl is not a remote URL, it might be an absolute path
+            // Convert it to public URL to ensure we don't save absolute paths to database
+            aiPublicUrl = convertToPublicUrl(resultUrl);
         }
 
         // Perform audio mixing
@@ -193,7 +199,7 @@ async function handleVideoCompletion(
         }
 
         const mixedVideoUrl = await mixVideoForPanel(episodeId, task.panelId, videoUrlToSave);
-        const aiVideoUrl = videoUrlToSave;
+        const aiVideoUrl = aiPublicUrl;
 
         // Fetch panel to check target duration
         const panel = await prisma.panel.findUnique({
@@ -204,7 +210,14 @@ async function handleVideoCompletion(
         // Extract actual duration from the final mixed video
         let actualDuration: number | null = null;
         if (mixedVideoUrl) {
-            actualDuration = await getVideoDuration(mixedVideoUrl);
+            // Convert public URL to absolute path if needed before calling getVideoDuration
+            // getVideoDuration will also do this internally, but doing it here ensures we have the right path format
+            const videoPathForDuration = mixedVideoUrl.startsWith('http') 
+                ? mixedVideoUrl  // Remote URL, pass as-is
+                : resolvePath(mixedVideoUrl);  // Local path or public URL, resolve to absolute
+            
+            logger.info(`[handleVideoCompletion] Getting duration from mixed video: ${mixedVideoUrl} -> ${videoPathForDuration}`);
+            actualDuration = await getVideoDuration(videoPathForDuration);
             if (actualDuration) {
                 logger.info(`[handleVideoCompletion] Extracted duration: ${actualDuration}s from ${mixedVideoUrl}`);
 
@@ -226,7 +239,10 @@ async function handleVideoCompletion(
             } else {
                 // If mixed video fails, try the original AI video
                 if (aiVideoUrl && !aiVideoUrl.startsWith('http')) {
-                    actualDuration = await getVideoDuration(aiVideoUrl);
+                    // Convert public URL to absolute path if needed
+                    const aiVideoPathForDuration = resolvePath(aiVideoUrl);
+                    logger.info(`[handleVideoCompletion] Trying to get duration from AI video: ${aiVideoUrl} -> ${aiVideoPathForDuration}`);
+                    actualDuration = await getVideoDuration(aiVideoPathForDuration);
                     if (actualDuration) {
                         logger.info(`[handleVideoCompletion] Extracted duration: ${actualDuration}s from AI video ${aiVideoUrl}`);
                     }
@@ -248,14 +264,18 @@ async function handleVideoCompletion(
             // Mixed video failed validation (0 duration or unreadable)
             logger.warn(`[handleVideoCompletion] Mixed video ${mixedVideoUrl} has invalid duration. Falling back to raw AI video.`);
             // Use the raw AI video as the main videoUrl if mixed fails
-            if (aiVideoUrl && !aiVideoUrl.startsWith('http')) {
-                updateData.videoUrl = aiVideoUrl;
-                // Try to get duration from raw video again if we haven't
-                const rawDuration = await getVideoDuration(aiVideoUrl);
+            updateData.videoUrl = aiVideoUrl;
+            // Try to get duration from raw video again if we haven't
+            if (!aiVideoUrl.startsWith('http')) {
+                // Convert public URL to absolute path if needed
+                const aiVideoPathForDuration = resolvePath(aiVideoUrl);
+                logger.info(`[handleVideoCompletion] Getting duration from raw AI video: ${aiVideoUrl} -> ${aiVideoPathForDuration}`);
+                const rawDuration = await getVideoDuration(aiVideoPathForDuration);
                 if (rawDuration) {
                     updateData.videoDuration = rawDuration;
                 }
-            } else {
+            }
+            if (!updateData.videoDuration) {
                 // Warning: we have no valid video to show!
                 throw new Error(`Generated video appears invalid (unreadable duration)`);
             }
@@ -423,7 +443,7 @@ async function processNextChainSegment(
             panel,
             chain,
             startImageUrl,
-            task.model || 'volcengine-seedance',
+            task.model || 'seedance-1-5-pro',
             // Pass Scene Context if available
             panel.scene ? { description: panel.scene.description || undefined } : undefined,
             {

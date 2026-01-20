@@ -352,13 +352,15 @@ const COMMAND_HELPS: Record<string, CommandHelpConfig> = {
 		params: ['<episodeId>'],
 		options: [
 			'  --detail-level=<level>    解析详细程度：low, medium, high（默认：medium）',
-			'  --no-wait                 不等待任务完成（默认：等待）',
-			'  --timeout=<seconds>        等待超时时间（秒，默认：600）',
 			'  --editing-buffer=<multiplier>  生成额外素材用于编辑（范围：1.0-3.0，默认：1.0）',
+			'  --keep-existing          保留原有角色、场景、物品、地点（默认：清理所有）',
+			'  --verbose, -v             显示详细进度信息',
+			'  --debug                   显示调试信息（包括完整metadata JSON）',
 		],
 		examples: [
 			'storia parse ep123456',
 			'storia parse ep123456 --detail-level=high --editing-buffer=1.5',
+			'storia parse ep123456 --keep-existing',
 		],
 	},
 	timeline: {
@@ -629,8 +631,6 @@ Index format (Python array syntax):
   --length=<short|medium|long>     Story length preference (story command only)
   --no-save                        Don't save to episode, only display (story command only)
   --detail-level=<level>           Detail level for parsing: low, medium, high (parse command only, default: medium)
-  --no-wait                        Do not wait for task completion (parse command only, default: waits)
-  --timeout=<seconds>              Timeout in seconds for waiting (parse/resource generate commands, default: 600)
   --editing-buffer=<multiplier>    Generate extra material for editing (parse command only, range: 1.0-3.0, default: 1.0)
 
 资源管理命令选项:
@@ -662,9 +662,8 @@ Examples:
   storia story ep123456 --prompt="悬疑侦探故事" --output=story.txt --no-save
   storia parse ep123456
   storia parse ep123456 --detail-level=high
-  storia parse ep123456 --no-wait
   storia parse ep123456 --editing-buffer=2.0  # Generate 2x material for editing
-  storia parse ep123456 --timeout=900
+  storia parse ep123456 --verbose
   storia timeline ep123456
   storia export ep123456
 
@@ -736,6 +735,11 @@ function installOutputSanitizer() {
 async function main() {
 	// Install global output sanitizer immediately
 	installOutputSanitizer();
+
+	// Disable Winston logger console transport to prevent mixing with CLI feedback
+	// Logs will still be written to files (server-*.log, error-*.log)
+	const { disableConsoleTransport } = await import("@/lib/infra/logger");
+	disableConsoleTransport();
 
 	// Import proxy setup first
 	const { setupSystemProxy, setupGlobalAgent } = await import(
@@ -1239,16 +1243,6 @@ async function main() {
 			detailLevelStr && ["low", "medium", "high"].includes(detailLevelStr)
 				? (detailLevelStr as "low" | "medium" | "high")
 				: "medium";
-		const noWait = hasOption(options, "no-wait");
-		const wait = !noWait;
-		const timeoutStr = getOptionValue(optionValues, "timeout");
-		const timeout = timeoutStr ? parseInt(timeoutStr, 10) : 600;
-
-		if (Number.isNaN(timeout) || timeout <= 0) {
-			console.error(`ERROR: Invalid timeout value: ${timeoutStr}`);
-			console.error("Timeout must be a positive number of seconds.");
-			process.exit(1);
-		}
 
 		const editingBufferStr = getOptionValue(optionValues, "editing-buffer");
 		const editingBuffer = editingBufferStr ? parseFloat(editingBufferStr) : 1.0;
@@ -1260,13 +1254,16 @@ async function main() {
 		}
 
 		const verbose = hasOption(options, "verbose") || hasOption(options, "v");
+		const debug = hasOption(options, "debug");
+		// Default to true (clear existing data), unless --keep-existing is specified
+		const clearExisting = !hasOption(options, "keep-existing");
 
 		await runParseCommand(episodeId, {
 			detailLevel,
-			wait,
-			timeout,
 			editingBuffer,
 			verbose,
+			debug,
+			clearExisting,
 		});
 		return;
 	}
