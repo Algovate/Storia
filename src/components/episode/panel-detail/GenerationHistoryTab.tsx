@@ -176,7 +176,19 @@ export function GenerationHistoryTab({
 
     const handleDelete = useCallback(
         async (generationId: string) => {
+            // Check if generation was selected before deletion (before any async operations)
+            const wasSelected = isGenerationSelected(currentPanel, generationId);
+            const type: GenerationType | null =
+                currentPanel.selectedImageGenerationId === generationId
+                    ? "image"
+                    : currentPanel.selectedVideoGenerationId === generationId
+                      ? "video"
+                      : currentPanel.selectedAiVideoGenerationId === generationId
+                        ? "aiVideo"
+                        : null;
+
             try {
+                // Step 1: Delete the generation on the server
                 const response = await fetch(
                     `/api/episodes/${currentPanel.episodeId}/panels/${currentPanel.id}/generations/${generationId}`,
                     {
@@ -188,35 +200,47 @@ export function GenerationHistoryTab({
                     throw new Error("Failed to delete generation");
                 }
 
-                // Remove from local generations list
-                setGenerations((prev) => prev.filter((gen) => gen.id !== generationId));
-
-                // If deleted generation was selected, fetch updated panel
-                const wasSelected = isGenerationSelected(currentPanel, generationId);
-
-                if (wasSelected) {
-                    const updatedPanel = await fetchPanel();
-                    if (updatedPanel) {
-                        // Determine the type from which field was selected
-                        const type: GenerationType =
-                            currentPanel.selectedImageGenerationId === generationId
-                                ? "image"
-                                : currentPanel.selectedVideoGenerationId === generationId
-                                  ? "video"
-                                  : "aiVideo";
-
-                        await updatePanelState(updatedPanel, type);
+                // Step 2: If deleted generation was selected, fetch updated panel to verify selection state
+                let updatedPanel: Panel | null = null;
+                if (wasSelected && type) {
+                    updatedPanel = await fetchPanel();
+                    if (!updatedPanel) {
+                        throw new Error("Failed to fetch updated panel after deletion");
                     }
-                } else {
-                    // Just refresh generations if no selection change
-                    await fetchGenerations();
+                }
+
+                // Step 3: Refresh generations from server to get the updated list
+                await fetchGenerations();
+
+                // Step 4: Only update panel state after all operations succeed
+                if (updatedPanel && type) {
+                    // Update panel state with the fetched panel
+                    setCurrentPanel(updatedPanel);
+                    notifyPanelUpdate(updatedPanel, type, onPanelUpdate, onPanelChange);
                 }
             } catch (error) {
                 console.error("Error deleting generation:", error);
                 alert("删除版本失败，请重试");
+                // Always refresh from server to restore consistent state
+                // This ensures UI matches server state even if operations failed
+                try {
+                    await fetchGenerations();
+                    // Also refresh panel if the deleted generation was selected
+                    if (wasSelected) {
+                        const refreshedPanel = await fetchPanel();
+                        if (refreshedPanel) {
+                            setCurrentPanel(refreshedPanel);
+                            if (type) {
+                                notifyPanelUpdate(refreshedPanel, type, onPanelUpdate, onPanelChange);
+                            }
+                        }
+                    }
+                } catch (refreshError) {
+                    console.error("Error refreshing state after deletion failure:", refreshError);
+                }
             }
         },
-        [currentPanel, fetchPanel, fetchGenerations, updatePanelState]
+        [currentPanel, fetchPanel, fetchGenerations, onPanelUpdate, onPanelChange]
     );
 
     if (isLoading) {

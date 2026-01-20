@@ -20,7 +20,7 @@ CREATE TABLE "new_GenerationHistory" (
     "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT "GenerationHistory_panelId_fkey" FOREIGN KEY ("panelId") REFERENCES "Panel" ("id") ON DELETE CASCADE ON UPDATE CASCADE
 );
-INSERT INTO "new_GenerationHistory" ("attemptNumber", "createdAt", "errorMessage", "id", "imageData", "imageUrl", "panelId", "similarityScore", "status") SELECT "attemptNumber", "createdAt", "errorMessage", "id", "imageData", "imageUrl", "panelId", "similarityScore", "status" FROM "GenerationHistory";
+INSERT INTO "new_GenerationHistory" ("attemptNumber", "createdAt", "errorMessage", "id", "imageData", "imageUrl", "panelId", "similarityScore", "status", "generationType") SELECT "attemptNumber", "createdAt", "errorMessage", "id", "imageData", "imageUrl", "panelId", "similarityScore", "status", 'image' FROM "GenerationHistory";
 DROP TABLE "GenerationHistory";
 ALTER TABLE "new_GenerationHistory" RENAME TO "GenerationHistory";
 CREATE INDEX "GenerationHistory_panelId_attemptNumber_idx" ON "GenerationHistory"("panelId", "attemptNumber");

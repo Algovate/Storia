@@ -10,18 +10,36 @@ RUN apt-get update && \
     make \
     g++ \
     ca-certificates \
+    pkg-config \
+    libcairo2-dev \
+    libpango1.0-dev \
+    libjpeg-dev \
+    libgif-dev \
+    librsvg2-dev \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 
 COPY package*.json ./
-RUN npm ci
+
+# Install node-gyp globally for building native modules
+RUN npm install -g node-gyp
+
+# Only force canvas to build from source (not sharp or other modules)
+# sharp should use prebuilt binaries which are optimized
+ENV npm_config_canvas_binary_host_mirror=""
+
+RUN npm ci && \
+    npm rebuild canvas --build-from-source
 
 COPY prisma ./prisma
 RUN npx prisma generate
 
 COPY config ./config
 COPY . .
+
+# Rebuild canvas after copying all files to ensure it's compiled for the correct architecture
+RUN npm rebuild canvas --build-from-source
 
 # ⚠️ build 阶段不连真实数据库
 ENV DATABASE_URL="file:/tmp/build.db"
@@ -42,6 +60,11 @@ RUN apt-get update && \
     apt-get install -y \
     ffmpeg \
     ca-certificates \
+    libcairo2 \
+    libpango1.0-0 \
+    libjpeg62-turbo \
+    libgif7 \
+    librsvg2-2 \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
