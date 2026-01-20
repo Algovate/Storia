@@ -703,7 +703,7 @@ export async function processSinglePanel(
 
             await GenerationService.createImageGeneration({
                 panelId: panel.id,
-                imageUrl: "", // Failed generation has no URL
+                imageUrl: null, // Failed generation has no URL
                 status: "FAILED",
                 errorMessage: errorMessage,
                 autoSelect: false,

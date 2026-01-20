@@ -10,7 +10,7 @@ export type GenerationType = "image" | "video" | "aiVideo";
 
 export interface CreateImageGenerationParams {
     panelId: string;
-    imageUrl: string;
+    imageUrl?: string | null; // Optional for failed generations
     imageData?: Buffer | null;
     similarityScore?: number | null;
     prompt?: string | null;
@@ -70,7 +70,7 @@ export class GenerationService {
                 panelId: params.panelId,
                 attemptNumber,
                 generationType: "image",
-                imageUrl: params.imageUrl,
+                imageUrl: params.imageUrl || null, // Use null instead of empty string for failed generations
                 imageData: params.imageData ? new Uint8Array(params.imageData) : null,
                 similarityScore: params.similarityScore || null,
                 prompt: params.prompt || null,
@@ -179,6 +179,11 @@ export class GenerationService {
 
         if (generation.status !== "SUCCESS") {
             throw new Error(`Cannot select a generation with status ${generation.status}`);
+        }
+
+        // For image generations, ensure imageUrl exists
+        if (type === "image" && !generation.imageUrl) {
+            throw new Error(`Cannot select an image generation without an imageUrl`);
         }
 
         // Update panel with selected generation

@@ -1,7 +1,7 @@
 ############################
 # 1️⃣ Build 阶段
 ############################
-FROM node:18-slim AS builder
+FROM node:20-slim AS builder
 
 RUN apt-get update && \
     apt-get install -y \
@@ -15,7 +15,8 @@ RUN apt-get update && \
 WORKDIR /app
 
 COPY package*.json ./
-RUN npm ci
+# Try npm ci first (strict), fall back to npm install if lock file is out of sync
+RUN npm ci || npm install
 
 COPY prisma ./prisma
 RUN npx prisma generate
@@ -36,7 +37,7 @@ RUN mkdir -p /tmp && \
 ############################
 # 2️⃣ Runtime 阶段
 ############################
-FROM node:18-slim
+FROM node:20-slim
 
 RUN apt-get update && \
     apt-get install -y \
