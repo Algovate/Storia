@@ -70,6 +70,13 @@ export function PanelTimelineSection({
         && targetDuration !== null
         && targetDuration > modelMaxDuration;
     
+    // Extract validated duration for warning message
+    // When exceedsModelLimit is true, targetDuration is guaranteed to be a number
+    // This extraction helps TypeScript understand the type narrowing
+    const warningTargetDuration = exceedsModelLimit && typeof targetDuration === 'number' 
+        ? targetDuration 
+        : undefined;
+    
     return (
         <div className="border-t bg-background">
             <div className="px-3 py-2">
@@ -111,7 +118,8 @@ export function PanelTimelineSection({
                                     设定的时长超过模型限制
                                 </p>
                                 <p className="leading-relaxed text-[11px]">
-                                    设定的目标时长为 <span className="font-mono font-bold text-red-900 dark:text-red-100">{targetDuration.toFixed(1)}秒</span>，
+                                    设定的目标时长为 <span className="font-mono font-bold text-red-900 dark:text-red-100">
+                                        {warningTargetDuration !== undefined ? warningTargetDuration.toFixed(1) : "N/A"}秒</span>，
                                     但模型最大支持 <span className="font-mono font-bold text-red-900 dark:text-red-100">{modelMaxDuration}秒</span>。
                                     {isActive && (
                                         <span className="block mt-1 text-[10px] font-medium bg-red-100/50 dark:bg-red-900/30 px-2 py-1 rounded border border-red-200 dark:border-red-700">
