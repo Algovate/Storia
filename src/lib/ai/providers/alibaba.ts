@@ -395,10 +395,13 @@ export class AlibabaProvider implements AIProvider {
             },
         };
 
-        // Map resolution (standard way)
-        if (input.aspectRatio) {
-            if (input.aspectRatio === "16:9") requestBody.parameters.size = "1280*720";
-            else if (input.aspectRatio === "9:16") requestBody.parameters.size = "720*1280";
+        // Map resolution: priority is size > resolution_map > aspectRatio > default
+        if (input.size) {
+            // Use explicit size (from model default_resolution or user input)
+            requestBody.parameters.size = input.size.replace("x", "*");
+        } else {
+            // Use mapResolutionToWanSize helper for consistent logic
+            this.mapResolutionToWanSize(input, requestBody.parameters);
         }
 
         try {
@@ -490,7 +493,14 @@ export class AlibabaProvider implements AIProvider {
     // ========================================================================
 
     private mapResolutionToWanSize(input: ImageGenerationInput, parameters: any) {
-        // Try to get from config first
+        // Priority 1: Use explicit size if provided (from model default_resolution or user input)
+        if (input.size) {
+            // Convert "1920x1920" format to "1920*1920" format for Alibaba API
+            parameters.size = input.size.replace("x", "*");
+            return;
+        }
+
+        // Priority 2: Try to get from config resolution_map based on aspectRatio
         const resolutionMap = this.imageConfig?.resolution_map;
         if (resolutionMap && input.aspectRatio) {
             const mappedSize = resolutionMap[input.aspectRatio];
@@ -501,7 +511,7 @@ export class AlibabaProvider implements AIProvider {
             }
         }
 
-        // Fallback to hardcoded defaults (legacy)
+        // Priority 3: Fallback to hardcoded defaults (legacy)
         if (input.aspectRatio) {
             if (input.aspectRatio === "16:9") parameters.size = "1280*720";
             else if (input.aspectRatio === "9:16") parameters.size = "720*1280";

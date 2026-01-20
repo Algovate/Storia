@@ -31,6 +31,8 @@ export interface ImageModelCapabilities extends BaseCapabilities {
     maxReferenceImages: number;
     /** Default aspect ratio when not specified */
     defaultAspectRatio: string;
+    /** Default resolution when not specified (e.g., "1920x1920") */
+    defaultResolution?: string;
 }
 
 // =============================================================================

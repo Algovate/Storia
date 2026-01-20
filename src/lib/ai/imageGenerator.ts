@@ -996,11 +996,14 @@ export async function generatePanelImage(
             }
         }
 
+        // Determine resolution: highFidelityOptions takes precedence
+        const resolution = highFidelityOptions?.enabled ? highFidelityOptions.resolution : undefined;
+
         const result = await unifiedAI.models.generateImage({
             prompt: assembled.prompt,
             referenceImages: assembled.referenceImages.length > 0 ? assembled.referenceImages : undefined,
             usageContext: "panel",
-            resolution: highFidelityOptions?.enabled ? highFidelityOptions.resolution : undefined,
+            resolution,
             aspectRatio: aspectRatio || getAIConfig().image_generation.default_aspect_ratio,
             modelOverride: targetModel
         });

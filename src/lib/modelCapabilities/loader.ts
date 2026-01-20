@@ -29,6 +29,7 @@ interface ImageModelYaml {
     supports_reference_images: boolean;
     max_reference_images: number;
     default_aspect_ratio: string;
+    default_resolution?: string;
 }
 
 interface VideoModelYaml {
@@ -131,6 +132,7 @@ function parseImageCapabilities(yamlConfig: ImageModelYaml): ImageModelCapabilit
         supportsReferenceImages: yamlConfig.supports_reference_images,
         maxReferenceImages: yamlConfig.max_reference_images,
         defaultAspectRatio: yamlConfig.default_aspect_ratio,
+        defaultResolution: yamlConfig.default_resolution,
     };
 }
 

@@ -3,6 +3,7 @@ import { AIProvider, GenerateContentParams, UnifiedResponse, ImageGenerationInpu
 import { genAI, extractImageFromResponse, buildContentArray } from "@/lib/ai/config";
 import { getEffectiveModel } from "@/lib/config/server";
 import { getImageModelCapabilities } from "@/lib/modelCapabilities";
+import { inferAspectRatioFromResolution } from "@/lib/ai/resolutionResolver";
 import type { GenerateContentResponse } from "@google/genai";
 
 /**
@@ -148,7 +149,7 @@ export class GoogleProvider implements AIProvider {
     }
 
     async generateImage(input: ImageGenerationInput): Promise<ImageGenerationOutput> {
-        const { prompt, referenceImages, aspectRatio, resolution } = input;
+        const { prompt, referenceImages, aspectRatio, resolution, size } = input;
 
         // Convert reference images to base64 if needed
         // buildContentArray expects base64 data (without data: prefix), not URLs/paths
@@ -235,11 +236,22 @@ export class GoogleProvider implements AIProvider {
         const imageConfig: Record<string, string> = {};
 
         // Only add aspectRatio if the model supports it
-        if (capabilities.supportsAspectRatio && aspectRatio) {
-            imageConfig.aspectRatio = aspectRatio;
+        // Priority: explicit aspectRatio > inferred from size > model default
+        let finalAspectRatio = aspectRatio;
+        if (!finalAspectRatio && size) {
+            finalAspectRatio = inferAspectRatioFromResolution(size);
+        }
+        if (!finalAspectRatio && capabilities.defaultAspectRatio) {
+            finalAspectRatio = capabilities.defaultAspectRatio;
+        }
+        
+        if (capabilities.supportsAspectRatio && finalAspectRatio) {
+            imageConfig.aspectRatio = finalAspectRatio;
         }
 
         // Only add resolution/imageSize if the model supports it
+        // Note: Google API uses preset values (1K, 2K, 4K), not explicit resolutions
+        // If size is provided but resolution is not, we rely on aspectRatio
         if (capabilities.supportsResolution && resolution) {
             imageConfig.imageSize = resolution;
         }

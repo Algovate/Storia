@@ -4,6 +4,7 @@ import { getProvider } from "./providers";
 import type { GenerateContentParams, UnifiedResponse, ImageGenerationInput, ImageGenerationOutput } from "./providers/types";
 import { DEFAULT_IMAGE_MODEL } from "@/lib/config/constants";
 import { logAIRequest, extractPromptFromParams, getCallerFromStack, type AIRequestInfo, type ConfigSource } from "@/lib/cli/utils/aiRequestLogger";
+import { resolveImageResolution } from "./resolutionResolver";
 
 /**
  * Context information for AI requests (optional, for verbose logging)
@@ -66,6 +67,13 @@ export class UnifiedAIClient {
             const requestedModel = input.modelOverride || DEFAULT_IMAGE_MODEL;
             const { providerId, realModelId, modelName } = resolveModelProvider(requestedModel);
 
+            // Resolve resolution/size with priority: explicit > model default
+            const resolved = resolveImageResolution(input, requestedModel);
+            const finalInput: ImageGenerationInput = {
+                ...input,
+                ...resolved
+            };
+
             // Output model information only in verbose mode
             try {
                 const { isVerbose, verbose, debug } = await import('@/lib/cli/utils/logger').catch(() => ({ 
@@ -77,6 +85,9 @@ export class UnifiedAIClient {
                 if (isVerbose()) {
                     const displayName = modelName || requestedModel;
                     verbose(`[UnifiedClient] Using model: ${displayName} (${providerId}/${realModelId})`);
+                    if (resolved.size && !input.resolution && !input.size) {
+                        verbose(`[UnifiedClient] Using model default resolution: ${resolved.size}`);
+                    }
                 }
                 
                 debug(`[UnifiedClient] generateImage request. Input model: ${requestedModel}, Resolved Provider: ${providerId}, Real Model: ${realModelId}`);
@@ -92,7 +103,7 @@ export class UnifiedAIClient {
             }
 
             return provider.generateImage({
-                ...input,
+                ...finalInput,
                 modelOverride: realModelId
             });
         },
