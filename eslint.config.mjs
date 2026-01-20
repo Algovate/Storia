@@ -32,7 +32,7 @@ const config = [
       "promote_user.js",
     ],
   },
-  ...compat.extends("next/core-web-vitals", "next/typescript"),
+  ...compat.extends("plugin:@next/next/core-web-vitals", "next/typescript"),
   {
     plugins: { "@next/next": next },
     rules: {

@@ -238,6 +238,7 @@ export async function generatePanelsForScene(
             const beatSummary = filteredBeats.map(b =>
                 `- [${b.id}] ${b.title} (${b.summary}) ${b.cameraHint ? `[镜头建议: ${b.cameraHint}]` : ''}`
             ).join('\n');
+            const beatIds = filteredBeats.map(b => b.id).join(', ');
             scriptContext = `
         **【参考剧本 Beats】**：
         以下是剧本节拍，请重点参考这些 Beats 中的视觉描述和镜头建议来设计分镜：
@@ -245,7 +246,11 @@ export async function generatePanelsForScene(
         
         **要求**：
         - 如果 Beat 中有明确的 cameraHint，请尽量采纳。
-        - 分镜应覆盖这些 Beats 的关键内容。`;
+        - 分镜应覆盖这些 Beats 的关键内容。
+        - **重要**：如果某个分镜参考了上述 Beats 中的内容，必须在分镜的 \`evidenceRefs\` 字段中包含该 Beat 的 ID 引用。
+        - Beat ID 引用格式：\`{ "id": "E-beat-01", "content": "beat-01 对应的原文片段" }\` 或 \`{ "id": "beat-01", "content": "..." }\`
+        - 可用的 Beat ID：${beatIds}
+        - 每个分镜的 \`evidenceRefs\` 必须包含原文片段引用（格式：\`{ "id": "E1", "content": "原文片段" }\`），如果参考了 Beat，还要包含 Beat ID 引用。`;
         } else {
             logger.debug(`[generatePanelsForScene] No beats matched scene "${scene.name}", using scriptText fallback if available`);
             // Fallback to scriptText if no beats match
@@ -465,31 +470,87 @@ export async function generatePanelsForAllScenes(
     3. Action 描述中涉及角色动作时，请确保符合其性格特征。`;
     }
 
-    // Build script context (simplified for batch processing)
+    // Build script context with scene-specific beat assignments
     let scriptContext = "";
-    if (options.scriptBeats && options.scriptBeats.length > 0) {
-        const beatSummary = options.scriptBeats.map(b =>
-            `- [${b.id}] ${b.title} (${b.summary}) ${b.cameraHint ? `[镜头建议: ${b.cameraHint}]` : ''}`
-        ).join('\n');
-        scriptContext = `
-    **【参考剧本 Beats】**：
-    以下是剧本节拍，请参考这些 Beats 来设计分镜：
-    ${beatSummary}`;
+    const sceneBeatAssignments: Map<number, ScriptBeat[]> = new Map();
+    
+    if (options.scriptBeats && options.scriptBeats.length > 0 && options.storyText) {
+        // Filter beats for each scene to avoid scope expansion
+        const totalBeatIds = new Set<string>(options.scriptBeats.map(b => b.id));
+        const assignedBeatIds = new Set<string>();
+        
+        scenes.forEach((scene, index) => {
+            const filteredBeats = filterBeatsForScene(scene, options.scriptBeats || [], options.storyText);
+            if (filteredBeats.length > 0) {
+                sceneBeatAssignments.set(index, filteredBeats);
+                for (const beat of filteredBeats) {
+                    assignedBeatIds.add(beat.id);
+                }
+                logger.debug(`[generatePanelsForAllScenes] Scene ${index + 1} "${scene.name}": assigned ${filteredBeats.length} beats (${filteredBeats.map(b => b.id).join(', ')})`);
+            }
+        });
+        
+        // Log unassigned beats for diagnosis
+        const unassignedBeats = Array.from(totalBeatIds).filter(id => !assignedBeatIds.has(id));
+        if (unassignedBeats.length > 0) {
+            logger.warn(`[generatePanelsForAllScenes] ${unassignedBeats.length} beats were not assigned to any scene: ${unassignedBeats.join(', ')}. These beats will not appear in the prompt and cannot be referenced by AI.`);
+        }
+        
+        // Build global beats summary (for reference, but each scene should only use its assigned beats)
+        const allBeatIds = new Set<string>();
+        sceneBeatAssignments.forEach(beats => {
+            for (const beat of beats) {
+                allBeatIds.add(beat.id);
+            }
+        });
+        
+        if (allBeatIds.size > 0 && options.scriptBeats) {
+            const allBeats = options.scriptBeats.filter(b => allBeatIds.has(b.id));
+            const beatSummary = allBeats.map(b =>
+                `- [${b.id}] ${b.title} (${b.summary}) ${b.cameraHint ? `[镜头建议: ${b.cameraHint}]` : ''}`
+            ).join('\n');
+            const beatIdsList = Array.from(allBeatIds).join(', ');
+            
+            scriptContext = `
+    **【参考剧本 Beats】**（全局参考）：
+    以下是所有相关的剧本节拍：
+    ${beatSummary}
+    
+    **重要约束**：
+    - 每个场景只能使用分配给它的 Beats（见下方场景列表中的"相关 Beats"字段）
+    - **严禁跨场景使用 Beats**：场景 1 的分镜不能使用场景 2 的 Beats
+    - 如果某个分镜参考了 Beats 中的内容，必须在分镜的 \`evidenceRefs\` 字段中包含该 Beat 的 ID 引用
+    - Beat ID 引用格式：\`{ "id": "E-beat-01", "content": "beat-01 对应的原文片段" }\` 或 \`{ "id": "beat-01", "content": "..." }\`
+    - 可用的 Beat ID：${beatIdsList}
+    - 每个分镜的 \`evidenceRefs\` 必须包含原文片段引用（格式：\`{ "id": "E1", "content": "原文片段" }\`），如果参考了 Beat，还要包含 Beat ID 引用。`;
+        } else {
+            logger.debug(`[generatePanelsForAllScenes] No beats matched any scene, using scriptText fallback if available`);
+            if (options.scriptText) {
+                scriptContext = `
+    **【参考原剧本】**：
+    ${options.scriptText.slice(0, 1000)}...`;
+            }
+        }
     } else if (options.scriptText) {
         scriptContext = `
     **【参考原剧本】**：
     ${options.scriptText.slice(0, 1000)}...`;
     }
 
-    // Build scenes list for prompt
+    // Build scenes list with scene-specific beat assignments
     const scenesList = scenes.map((scene, index) => {
         const sceneNum = index + 1;
+        const assignedBeats = sceneBeatAssignments.get(index) || [];
+        const beatsInfo = assignedBeats.length > 0
+            ? `\n  - 相关 Beats：${assignedBeats.map(b => `[${b.id}] ${b.title}`).join(', ')}（仅限此场景使用）`
+            : '\n  - 相关 Beats：无（此场景没有匹配的 Beats）';
+        
         return `场景 ${sceneNum}：
   - 名称：${scene.name || `场景 ${sceneNum}`}
   - 描述：${scene.description}
   - 氛围：${scene.mood || "未知"}
   - 地点：${scene.setting || "未知"}
-  - 作用：${scene.sceneReason || "未知"}`;
+  - 作用：${scene.sceneReason || "未知"}${beatsInfo}`;
     }).join('\n\n');
 
     const template = await getTemplate('generatePanelsForAllScenes');

@@ -318,6 +318,13 @@ export interface StoryParsingSyncResult {
 	newCharacters: unknown[];
 	newScenes: unknown[];
 	newItems: unknown[];
+	shotTimeline?: {
+		panelsWithTimeline: number;
+		totalPanels: number;
+		totalPhases: number;
+		averagePhases: number;
+		coverage: number;
+	};
 	script?: ScriptResult;
 }
 
@@ -795,6 +802,17 @@ export async function processStoryParsingSync(
                 } else {
                     logger.debug(`[StoryTask] Beat-Panel mapping validation passed`);
                 }
+
+                // Update progress with validation results
+                if (onProgress) {
+                    await onProgress(45, "验证 beat-panel 映射", {
+                        beatPanelMappingValidation: {
+                            isValid: mappingValidation.isValid,
+                            issuesCount: mappingValidation.issues.length,
+                            issues: mappingValidation.issues.length > 0 ? mappingValidation.issues : undefined,
+                        }
+                    }, metrics);
+                }
             } catch (validationError) {
                 logger.warn(`[StoryTask] Beat-Panel mapping validation failed:`, { validationError });
                 // Don't fail the task, just log the warning
@@ -1004,9 +1022,6 @@ export async function processStoryParsingSync(
         }
 
 		// 8. Save to DB (80%)
-		if (onProgress) {
-			await onProgress(80, "正在保存故事数据", undefined, metrics);
-		}
 		const saveStartTime = Date.now();
 		const saveTimeout = 180000; // 3 minutes
 
@@ -1150,6 +1165,7 @@ export async function processStoryParsingSync(
 			newCharacters: result.newCharacters,
 			newScenes: result.newScenes,
 			newItems: result.newItems,
+			shotTimeline: shotTimelineStats,
 			script: scriptResult
 				? {
 					scriptText: scriptResult.scriptText,

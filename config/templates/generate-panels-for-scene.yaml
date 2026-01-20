@@ -22,13 +22,20 @@ template: |
       {
         "action": "分镜1：关羽且听且行... (Duration <= 10s)",
         "estimatedDuration": 5,
-        "shotTimeline": [ { "duration": 5, "action": "...", "cameraMovement": "..." } ]
+        "shotTimeline": [ { "duration": 5, "action": "...", "cameraMovement": "..." } ],
+        "evidenceRefs": [
+          { "id": "E1", "content": "对应的原文片段（用于可追溯性）" },
+          { "id": "E-beat-01", "content": "如果参考了 beat-01，必须包含此引用，格式：E-beat-XX 或 beat-XX" }
+        ],
         ...
       },
       {
         "action": "分镜2：接上个镜头，关羽猛然... (Duration <= 10s)",
         "estimatedDuration": 4,
-        "shotTimeline": [ { "duration": 4, "action": "...", "cameraMovement": "..." } ]
+        "shotTimeline": [ { "duration": 4, "action": "...", "cameraMovement": "..." } ],
+        "evidenceRefs": [
+          { "id": "E2", "content": "对应的原文片段" }
+        ],
         ...
       }
     ]
@@ -43,7 +50,14 @@ template: |
   6. 确保 `charactersOnScreen` 是【可用角色列表】的子集。
   7. {quantityInstruction}
   8. **短镜头策略 (Short Cuts)**：由于视频模型限制（Max 10s），**请勿设计长镜头**。对于连续发生的动作，请拆分为多个连续的短镜头（Panels），每个控制在 5-8秒。避免单个分镜承载过多剧情。
-  11. **软性时间参考 (Soft Budget)**：当前场景的参考时长约为 {effectiveDuration}s。
+  9. **证据引用 (evidenceRefs)**：每个分镜必须包含 `evidenceRefs` 字段：
+     - 必须包含原文片段引用（格式：`{ "id": "E1", "content": "原文片段..." }`），用于可追溯性
+     - 如果分镜参考了【参考剧本 Beats】中的某个 beat，**必须在 evidenceRefs 中包含该 beat 的 ID 引用**
+     - Beat ID 引用格式：`{ "id": "E-beat-01", "content": "beat-01 对应的原文片段" }` 或 `{ "id": "beat-01", "content": "..." }`
+     - Beat ID 必须与【参考剧本 Beats】中提供的 beat ID 完全一致（如 beat-01, beat-02 等）
+     - 如果分镜参考了多个 beats，每个 beat 都要在 evidenceRefs 中包含
+     - **重要**：beat ID 可以在 `id` 字段中（如 "E-beat-01"），也可以在 `content` 字段中包含 beat ID 文本（如 "beat-01"）
+  10. **软性时间参考 (Soft Budget)**：当前场景的参考时长约为 {effectiveDuration}s。
       - **允许超出**：为了保证每个分镜的质量（10s时长 + 丰富细节），**完全允许超出此预算**。
       - **优先级**：优先保证分镜的叙事完整性和视觉丰富度，**不要**为了凑时长而强制压缩。
       - **Guideline**: 如果需要更多分镜来讲清楚故事，请自由发挥。

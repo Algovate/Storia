@@ -34,6 +34,11 @@ interface ParsedTaskMetadata {
 		failed?: number;
 		total?: number;
 	};
+	beatPanelMappingValidation?: {
+		isValid?: boolean;
+		issuesCount?: number;
+		issues?: string[];
+	};
 	parseResult?: {
 		characters?: Array<{ name?: string; storyRole?: string }>;
 		items?: Array<{ name?: string; type?: string }>;
@@ -41,6 +46,7 @@ interface ParsedTaskMetadata {
 		shotTimeline?: {
 			panelsWithTimeline?: number;
 			totalPanels?: number;
+			totalPhases?: number;
 			averagePhases?: number;
 			coverage?: number;
 		};
@@ -60,6 +66,7 @@ interface ParsedTaskMetadata {
 		itemsCreated?: Array<{ name: string; type?: string }>;
 		itemsMatched?: Array<{ name: string; seriesName: string; method: string }>;
 		scenesCreated?: Array<{ name: string; panelCount?: number }>;
+		scenesMatched?: Array<{ name: string; seriesName: string; method: string }>;
 		locationsMatched?: Array<{ name: string; seriesName: string; method: string }>;
 	};
 	result?: {
@@ -73,6 +80,8 @@ interface ParsedTaskMetadata {
 		shotTimeline?: {
 			panelsWithTimeline?: number;
 			totalPanels?: number;
+			totalPhases?: number;
+			averagePhases?: number;
 			coverage?: number;
 		};
 	};
@@ -99,12 +108,12 @@ function displaySeriesContextFeedback(
 	if (!ctx) return;
 	
 	const parts: string[] = [];
-	if (ctx.characters !== undefined) parts.push(`${ctx.characters} chars`);
-	if (ctx.locations !== undefined) parts.push(`${ctx.locations} locs`);
-	if (ctx.items !== undefined) parts.push(`${ctx.items} items`);
+	if (ctx.characters !== undefined) parts.push(`${ctx.characters} 角色`);
+	if (ctx.locations !== undefined) parts.push(`${ctx.locations} 地点`);
+	if (ctx.items !== undefined) parts.push(`${ctx.items} 道具`);
 	
 	if (parts.length > 0) {
-		verbose(`📊 Context: ${parts.join(', ')}`);
+		verbose(`📊 系列上下文: ${parts.join(', ')}`);
 	}
 }
 
@@ -119,16 +128,12 @@ function displayScriptFeedback(
 	
 	const time = formatTimeMetric(metrics?.scriptGenerationTime);
 	const timeStr = time ? ` (${time})` : '';
-	verbose(`📝 Script: ${script.beats.length} beats${timeStr}`);
+	verbose(`📝 剧本: ${script.beats.length} 个节拍${timeStr}`);
 	
-	// Show only first 3 beats with titles
+	// Show all beats with titles (完整显示)
 	if (script.beats.length > 0) {
-		const beatTitles = script.beats.slice(0, 3).map(b => `"${b.title || b.id || 'Untitled'}"`).join(', ');
-		if (script.beats.length > 3) {
-			verbose(`  ${beatTitles} ... +${script.beats.length - 3} more`);
-		} else {
-			verbose(`  ${beatTitles}`);
-		}
+		const beatTitles = script.beats.map(b => `"${b.title || b.id || 'Untitled'}"`).join(', ');
+		verbose(`  ${beatTitles}`);
 	}
 }
 
@@ -136,18 +141,81 @@ function displayScriptFeedback(
  * Display beat validation feedback (35-40%)
  */
 function displayBeatValidationFeedback(
-	validation: ParsedTaskMetadata['beatValidation'],
-	metrics: ParsedTaskMetadata['metrics']
+	validation: ParsedTaskMetadata['beatValidation']
 ): void {
 	if (!validation?.total) return;
 	
 	const passed = validation.passed || 0;
 	const failed = validation.failed || 0;
 	if (failed > 0) {
-		verbose(`✓ Validation: ${passed}/${validation.total} passed, ${failed} failed`);
+		verbose(`✓ 验证: ${passed}/${validation.total} 通过, ${failed} 失败`);
 	} else {
-		verbose(`✓ Validation: ${passed}/${validation.total} passed`);
+		verbose(`✓ 验证: ${passed}/${validation.total} 通过`);
 	}
+}
+
+/**
+ * Display beat-panel mapping validation feedback (45%)
+ */
+function displayBeatPanelMappingValidationFeedback(
+	validation: ParsedTaskMetadata['beatPanelMappingValidation']
+): void {
+	// metrics parameter removed as it's not used
+	if (!validation) return;
+	
+	const isValid = validation.isValid ?? false;
+	const issuesCount = validation.issuesCount || 0;
+	const issues = validation.issues || [];
+	
+	if (isValid) {
+		verbose(`✓ 映射: 有效`);
+	} else if (issuesCount > 0) {
+		verbose(`✓ 映射: 发现 ${issuesCount} 个问题`);
+		// Display all issues in verbose mode
+		if (issues.length > 0) {
+			issues.forEach((issue, index) => {
+				verbose(`  ${index + 1}. ${issue}`);
+			});
+		}
+	} else {
+		verbose(`✓ 映射: 验证完成`);
+	}
+}
+
+/**
+ * Format shot timeline information as a string
+ * @param shotTimeline - Shot timeline statistics
+ * @param coverageLabel - Label for coverage (default: "时间线")
+ * @returns Formatted string or null if no data
+ */
+function formatShotTimelineInfo(
+	shotTimeline: {
+		totalPhases?: number;
+		averagePhases?: number;
+		coverage?: number;
+	} | undefined,
+	coverageLabel: string = "时间线"
+): string | null {
+	if (!shotTimeline) return null;
+	
+	const timelineParts: string[] = [];
+	
+	// 显示总阶段数
+	if (shotTimeline.totalPhases !== undefined && shotTimeline.totalPhases > 0) {
+		timelineParts.push(`${shotTimeline.totalPhases} 阶段`);
+	}
+	
+	// 显示平均阶段数
+	if (shotTimeline.averagePhases !== undefined && shotTimeline.averagePhases > 0) {
+		timelineParts.push(`平均 ${shotTimeline.averagePhases.toFixed(1)} 阶段/分镜`);
+	}
+	
+	// 显示覆盖率
+	if (shotTimeline.coverage !== undefined && shotTimeline.coverage > 0) {
+		timelineParts.push(`${(shotTimeline.coverage * 100).toFixed(0)}% ${coverageLabel}`);
+	}
+	
+	return timelineParts.length > 0 ? timelineParts.join(', ') : null;
 }
 
 /**
@@ -162,69 +230,31 @@ function displayParseResultFeedback(
 	const parts: string[] = [];
 	
 	if (parse.characters && Array.isArray(parse.characters)) {
-		parts.push(`${parse.characters.length} characters`);
+		parts.push(`${parse.characters.length} 角色`);
 	}
 	
 	if (parse.items && Array.isArray(parse.items)) {
-		parts.push(`${parse.items.length} items`);
+		parts.push(`${parse.items.length} 道具`);
 	}
 	
 	if (parse.scenes && Array.isArray(parse.scenes)) {
 		const totalPanels = parse.scenes.reduce((sum, s) => sum + (Array.isArray(s.panels) ? s.panels.length : 0), 0);
-		parts.push(`${parse.scenes.length} scenes, ${totalPanels} panels`);
+		parts.push(`${parse.scenes.length} 场景, ${totalPanels} 分镜`);
 	}
 	
-	if (parse.shotTimeline) {
-		const tl = parse.shotTimeline;
-		if (tl.coverage !== undefined && tl.coverage > 0) {
-			parts.push(`${(tl.coverage * 100).toFixed(0)}% timelines`);
-		}
+	const timelineInfo = formatShotTimelineInfo(parse.shotTimeline, "时间线");
+	if (timelineInfo) {
+		parts.push(timelineInfo);
 	}
 	
 	const parseTime = formatTimeMetric(metrics?.parseStoryTime);
 	const timeStr = parseTime ? ` (${parseTime})` : '';
 	
 	if (parts.length > 0) {
-		verbose(`🔍 Parsed: ${parts.join(', ')}${timeStr}`);
+		verbose(`🔍 解析: ${parts.join(', ')}${timeStr}`);
 	}
 	
-	// Show character names in compact format
-	if (parse.characters && Array.isArray(parse.characters) && parse.characters.length > 0) {
-		const characterNames = parse.characters
-			.filter(c => c.name)
-			.slice(0, 5)
-			.map(c => `"${c.name || 'Untitled'}"`)
-			.join(', ');
-		if (parse.characters.length > 5) {
-			verbose(`  Characters: ${characterNames} ... +${parse.characters.length - 5} more`);
-		} else {
-			verbose(`  Characters: ${characterNames}`);
-		}
-	}
-	
-	// Show item names in compact format
-	if (parse.items && Array.isArray(parse.items) && parse.items.length > 0) {
-		const itemNames = parse.items
-			.filter(i => i.name)
-			.slice(0, 5)
-			.map(i => `"${i.name || 'Untitled'}"`)
-			.join(', ');
-		if (parse.items.length > 5) {
-			verbose(`  Items: ${itemNames} ... +${parse.items.length - 5} more`);
-		} else {
-			verbose(`  Items: ${itemNames}`);
-		}
-	}
-	
-	// Show scene names in compact format
-	if (parse.scenes && Array.isArray(parse.scenes) && parse.scenes.length > 0) {
-		const sceneNames = parse.scenes.slice(0, 5).map(s => `"${s.name || 'Untitled'}"`).join(', ');
-		if (parse.scenes.length > 5) {
-			verbose(`  Scenes: ${sceneNames} ... +${parse.scenes.length - 5} more`);
-		} else {
-			verbose(`  Scenes: ${sceneNames}`);
-		}
-	}
+	// Note: Detailed names are shown in save progress feedback, so we skip them here to avoid redundancy
 }
 
 /**
@@ -247,10 +277,10 @@ function displayActionExpansionFeedback(
 		// Only show if there are actual changes
 		if (expandedDelta > 0 || processedDelta > 0) {
 			const parts: string[] = [];
-			if (processedDelta > 0) parts.push(`${expansion.processed || 0}/${expansion.total} processed (+${processedDelta})`);
-			if (expandedDelta > 0) parts.push(`${expansion.expanded || 0} expanded (+${expandedDelta})`);
+			if (processedDelta > 0) parts.push(`${expansion.processed || 0}/${expansion.total} 已处理 (+${processedDelta})`);
+			if (expandedDelta > 0) parts.push(`${expansion.expanded || 0} 已扩展 (+${expandedDelta})`);
 			if (parts.length > 0) {
-				verbose(`⚡ Expansion: ${parts.join(', ')}`);
+				verbose(`⚡ 扩展: ${parts.join(', ')}`);
 			}
 			return;
 		}
@@ -260,9 +290,9 @@ function displayActionExpansionFeedback(
 	
 	// Show summary for initial state (only once)
 	const parts: string[] = [];
-	parts.push(`${expansion.expanded || 0}/${expansion.total} expanded`);
+	parts.push(`${expansion.expanded || 0}/${expansion.total} 已扩展`);
 	if (expansion.failed && expansion.failed > 0) {
-		parts.push(`${expansion.failed} failed`);
+		parts.push(`${expansion.failed} 失败`);
 	}
 	
 	const time = formatTimeMetric(metrics?.actionExpansionTime);
@@ -270,7 +300,7 @@ function displayActionExpansionFeedback(
 		parts.push(time);
 	}
 	
-	verbose(`⚡ Expansion: ${parts.join(', ')}`);
+	verbose(`⚡ 扩展: ${parts.join(', ')}`);
 }
 
 /**
@@ -294,9 +324,73 @@ function displayLocationsFeedback(
 	
 	const locationNames = uniqueLocations.slice(0, 5).map(loc => `"${loc.name}"`).join(', ');
 	if (uniqueLocations.length > 5) {
-		verbose(`📍 Locations: ${locationNames} ... +${uniqueLocations.length - 5} more`);
+		verbose(`📍 地点: ${locationNames} ... +${uniqueLocations.length - 5} more`);
 	} else {
-		verbose(`📍 Locations: ${locationNames}`);
+		verbose(`📍 地点: ${locationNames}`);
+	}
+}
+
+/**
+ * Extract matched names from a matched array
+ */
+function extractMatchedNames<T extends { name: string }>(
+	matched: T[] | undefined
+): Set<string> {
+	const names = new Set<string>();
+	if (matched) {
+		for (const m of matched) {
+			names.add(m.name);
+		}
+	}
+	return names;
+}
+
+/**
+ * Separate created items into matched and unmatched based on matched names
+ */
+function separateMatchedAndUnmatched<T extends { name: string }>(
+	created: T[] | undefined,
+	matchedNames: Set<string>
+): { matched: string[]; unmatched: string[] } {
+	const matched: string[] = [];
+	const unmatched: string[] = [];
+	
+	if (created) {
+		for (const item of created) {
+			if (matchedNames.has(item.name)) {
+				if (!matched.includes(item.name)) {
+					matched.push(item.name);
+				}
+			} else {
+				if (!unmatched.includes(item.name)) {
+					unmatched.push(item.name);
+				}
+			}
+		}
+	}
+	
+	return { matched, unmatched };
+}
+
+/**
+ * Display matched and unmatched items with category label in compact format
+ */
+function displayCategoryMatchedUnmatched(
+	parts: string[],
+	category: string,
+	matched: string[],
+	unmatched: string[]
+): void {
+	const matchedStr = matched.length > 0 ? `匹配到系列: ${matched.join(', ')}` : '';
+	const unmatchedStr = unmatched.length > 0 
+		? `新建（未匹配）: ${unmatched.join(', ')}` 
+		: (matched.length > 0 ? `新建（未匹配）: 无` : '');
+	
+	if (matchedStr || unmatchedStr) {
+		const partsList: string[] = [];
+		if (matchedStr) partsList.push(matchedStr);
+		if (unmatchedStr) partsList.push(unmatchedStr);
+		parts.push(`${category}: ${partsList.join(' | ')}`);
 	}
 }
 
@@ -378,25 +472,12 @@ function displaySaveProgressFeedback(
 	// Build complete lists (not incremental)
 	const parts: string[] = [];
 	
-	// Get all matched character names (from charactersMatched)
-	const matchedNames = new Set<string>();
-	if (progress.charactersMatched) {
-		for (const m of progress.charactersMatched) {
-			matchedNames.add(m.name);
-		}
-	}
+	// Characters: extract matched names and separate created characters
+	const matchedCharNames = extractMatchedNames(progress.charactersMatched);
+	const { matched: matchedChars, unmatched: unmatchedChars } = 
+		separateMatchedAndUnmatched(progress.charactersCreated, matchedCharNames);
 	
-	// Get all created character names
-	const allCreatedNames: string[] = [];
-	if (progress.charactersCreated) {
-		for (const c of progress.charactersCreated) {
-			allCreatedNames.push(c.name);
-		}
-	}
-	
-	// Separate matched and unmatched characters
-	// matchedChars: characters that matched to series characters
-	const matchedChars: string[] = [];
+	// For characters, also include names from charactersMatched that might not be in charactersCreated
 	if (progress.charactersMatched) {
 		for (const m of progress.charactersMatched) {
 			if (!matchedChars.includes(m.name)) {
@@ -405,29 +486,8 @@ function displaySaveProgressFeedback(
 		}
 	}
 	
-	// unmatchedChars: characters created but not matched to series
-	const unmatchedChars: string[] = [];
-	if (progress.charactersCreated) {
-		for (const c of progress.charactersCreated) {
-			if (!matchedNames.has(c.name) && !unmatchedChars.includes(c.name)) {
-				unmatchedChars.push(c.name);
-			}
-		}
-	}
-	
-	// Display matched characters (all names, no truncation)
-	if (matchedChars.length > 0) {
-		parts.push(`匹配到系列: ${matchedChars.join(', ')}`);
-	}
-	
-	// Display unmatched characters (all names, no truncation)
-	// Always show this section to make it clear whether there are unmatched characters
-	if (unmatchedChars.length > 0) {
-		parts.push(`新建（未匹配）: ${unmatchedChars.join(', ')}`);
-	} else if (matchedChars.length > 0 || currentUpdatedCount > 0) {
-		// Show "无" if we have other data but no unmatched characters
-		parts.push(`新建（未匹配）: 无`);
-	}
+	// Display characters with category label
+	displayCategoryMatchedUnmatched(parts, '角色', matchedChars, unmatchedChars);
 	
 	// Display updated characters (deduplicate by name, separate matched and unmatched)
 	if (currentUpdatedCount > 0 && progress.charactersUpdated) {
@@ -438,7 +498,7 @@ function displaySaveProgressFeedback(
 		for (const c of progress.charactersUpdated) {
 			if (c.name && !seen.has(c.name)) {
 				seen.add(c.name);
-				if (matchedNames.has(c.name)) {
+				if (matchedCharNames.has(c.name)) {
 					updatedMatched.push(c.name);
 				} else {
 					updatedUnmatched.push(c.name);
@@ -446,39 +506,39 @@ function displaySaveProgressFeedback(
 			}
 		}
 		
-		// Display updated matched characters
-		if (updatedMatched.length > 0) {
-			parts.push(`更新已存在（匹配）: ${updatedMatched.join(', ')}`);
+		// Display updated characters with category label
+		if (updatedMatched.length > 0 || updatedUnmatched.length > 0) {
+			const updatedParts: string[] = [];
+			if (updatedMatched.length > 0) {
+				updatedParts.push(`更新已存在（匹配）: ${updatedMatched.join(', ')}`);
+			}
+			if (updatedUnmatched.length > 0) {
+				updatedParts.push(`更新已存在（未匹配）: ${updatedUnmatched.join(', ')}`);
+			}
+			parts.push(`角色: ${updatedParts.join(' | ')}`);
 		}
-		
-		// Display updated unmatched characters
-		if (updatedUnmatched.length > 0) {
-			parts.push(`更新已存在（未匹配）: ${updatedUnmatched.join(', ')}`);
-		}
 	}
 	
-	// Display all created items
-	if (currentItemsCount > 0 && progress.itemsCreated) {
-		const allItemNames = progress.itemsCreated.map(i => i.name);
-		parts.push(`items: ${allItemNames.join(', ')}`);
-	}
+	// Items: extract matched names and separate created items
+	const matchedItemNames = extractMatchedNames(progress.itemsMatched);
+	const { matched: matchedItems, unmatched: unmatchedItems } = 
+		separateMatchedAndUnmatched(progress.itemsCreated, matchedItemNames);
 	
-	// Display matched items
-	if (currentItemsMatchedCount > 0 && progress.itemsMatched) {
-		const allItemNames = progress.itemsMatched.map(i => i.name);
-		parts.push(`items matched: ${allItemNames.join(', ')}`);
-	}
+	// Display items with category label
+	displayCategoryMatchedUnmatched(parts, '道具', matchedItems, unmatchedItems);
 	
-	// Display all created scenes
+	// Scenes: display scenes separately (scenes don't match to series, only locations do)
+	// Scenes are episode-specific, so no need for "matched" or "unmatched" labels
 	if (currentScenesCount > 0 && progress.scenesCreated) {
 		const allSceneNames = progress.scenesCreated.map(s => s.name);
-		parts.push(`scenes: ${allSceneNames.join(', ')}`);
+		parts.push(`场景: ${allSceneNames.join(', ')}`);
 	}
 	
-	// Display matched locations
+	// Display matched locations with category label (统一中文格式)
+	// Show series location names (not original setting names) for matched locations
 	if (currentLocationsMatchedCount > 0 && progress.locationsMatched) {
-		const allLocationNames = progress.locationsMatched.map(l => l.name);
-		parts.push(`locations matched: ${allLocationNames.join(', ')}`);
+		const matchedLocationNames = progress.locationsMatched.map(l => l.seriesName);
+		displayCategoryMatchedUnmatched(parts, '地点', matchedLocationNames, []);
 	}
 	
 	if (parts.length > 0) {
@@ -559,8 +619,14 @@ function displayVerboseFeedback(metadata: ParsedTaskMetadata, previousMetadata?:
 
 	// Beat validation: show if available and changed
 	if (metadata.beatValidation && hasFeedbackChanged('beatValidation', metadata.beatValidation)) {
-		displayBeatValidationFeedback(metadata.beatValidation, metrics);
+		displayBeatValidationFeedback(metadata.beatValidation);
 		markFeedbackDisplayed('beatValidation', metadata.beatValidation);
+	}
+
+	// Beat-panel mapping validation: show if available and changed
+	if (metadata.beatPanelMappingValidation && hasFeedbackChanged('beatPanelMappingValidation', metadata.beatPanelMappingValidation)) {
+		displayBeatPanelMappingValidationFeedback(metadata.beatPanelMappingValidation);
+		markFeedbackDisplayed('beatPanelMappingValidation', metadata.beatPanelMappingValidation);
 	}
 
 	// Parse result: show if available and changed
@@ -583,11 +649,9 @@ function displayVerboseFeedback(metadata: ParsedTaskMetadata, previousMetadata?:
 		}
 	}
 
-	// Locations: show if available and changed
-	if (metadata.locations && hasFeedbackChanged('locations', metadata.locations)) {
-		displayLocationsFeedback(metadata.locations);
-		markFeedbackDisplayed('locations', metadata.locations);
-	}
+	// Locations: removed separate display - locations are shown in saveProgress with match information
+	// displayLocationsFeedback shows episode locations, while saveProgress.locationsMatched shows matched series locations
+	// We only show the matched locations in saveProgress to avoid confusion and duplication
 
 	// Save progress: show if available
 	// If message starts with "已保存", show immediately (final result with business summary)
@@ -621,29 +685,62 @@ function formatTimeMetric(time: number | string | undefined): string | null {
 
 /**
  * Display final result summary
+ * Only shows key summary to avoid redundancy with save progress feedback
  */
-function displayFinalResultSummary(result: ParsedTaskMetadata['result']): void {
+function displayFinalResultSummary(
+	result: ParsedTaskMetadata['result'],
+	saveProgress?: ParsedTaskMetadata['saveProgress']
+): void {
 	if (!result) return;
 	
 	const parts: string[] = [];
-	if (result.sceneCount !== undefined) parts.push(`${result.sceneCount} scenes`);
-	if (result.panelCount !== undefined) parts.push(`${result.panelCount} panels`);
+	
+	// Only show counts that are meaningful as final summary
+	// Detailed breakdown is already shown in save progress feedback
+	if (result.sceneCount !== undefined) parts.push(`${result.sceneCount} 场景`);
+	if (result.panelCount !== undefined) parts.push(`${result.panelCount} 分镜`);
 	if (result.characters && Array.isArray(result.characters)) {
-		const newCount = result.newCharacters ? result.newCharacters.length : 0;
-		parts.push(`${result.characters.length} chars${newCount > 0 ? ` (+${newCount})` : ''}`);
+		parts.push(`${result.characters.length} 角色`);
 	}
-	if (result.newScenes && Array.isArray(result.newScenes) && result.newScenes.length > 0) {
-		parts.push(`+${result.newScenes.length} scenes`);
+	
+	// Calculate total items and locations count from saveProgress if available
+	if (saveProgress) {
+		const matchedItemNames = new Set(saveProgress.itemsMatched?.map(m => m.name) || []);
+		const createdItemNames = new Set(saveProgress.itemsCreated?.map(i => i.name) || []);
+		const allItemNames = new Set([...matchedItemNames, ...createdItemNames]);
+		const itemCount = allItemNames.size;
+		if (itemCount > 0) {
+			parts.push(`${itemCount} 道具`);
+		}
+		
+		// Calculate total locations count (matched locations)
+		const matchedLocationNames = new Set(saveProgress.locationsMatched?.map(l => l.name) || []);
+		const locationCount = matchedLocationNames.size;
+		if (locationCount > 0) {
+			parts.push(`${locationCount} 地点`);
+		}
 	}
+	
+	// Only show new items that can be promoted to series (these are unique to final summary)
+	// Note: Scenes don't match to series, only locations do, so we don't show "new scenes"
+	// if (result.newScenes && Array.isArray(result.newScenes) && result.newScenes.length > 0) {
+	//     parts.push(`+${result.newScenes.length} 新场景`);
+	// }
 	if (result.newItems && Array.isArray(result.newItems) && result.newItems.length > 0) {
-		parts.push(`+${result.newItems.length} items`);
+		parts.push(`+${result.newItems.length} 新道具`);
 	}
 	if (result.script?.beats && Array.isArray(result.script.beats)) {
-		parts.push(`${result.script.beats.length} beats`);
+		parts.push(`${result.script.beats.length} 节拍`);
+	}
+	
+	// Display shot timeline information if available
+	const timelineInfo = formatShotTimelineInfo(result.shotTimeline, "覆盖率");
+	if (timelineInfo) {
+		parts.push(timelineInfo);
 	}
 	
 	if (parts.length > 0) {
-		verbose(`✓ Result: ${parts.join(', ')}`);
+		verbose(`✓ 结果: ${parts.join(', ')}`);
 	}
 }
 
@@ -655,7 +752,7 @@ function displayPerformanceMetrics(metrics: ParsedTaskMetadata['metrics']): void
 	
 	const totalTime = formatTimeMetric(metrics.totalTime);
 	if (totalTime) {
-		verbose(`⏱️  Total: ${totalTime}`);
+		verbose(`⏱️  总计: ${totalTime}`);
 	}
 }
 
@@ -757,9 +854,9 @@ export async function runParseCommand(
 
 		// Direct synchronous processing (no async task)
 		if (isVerbose()) {
-			verbose(`Starting direct synchronous processing...`);
+			verbose(`开始直接同步处理...`);
 			if (panelCountRange) {
-				verbose(`  - Panel count range: ${panelCountRange.min}-${panelCountRange.max} (sandiao mode)`);
+				verbose(`  - 分镜数量范围: ${panelCountRange.min}-${panelCountRange.max} (三调模式)`);
 			}
 		}
 
@@ -769,7 +866,7 @@ export async function runParseCommand(
 		// Track previous metadata for incremental display
 		let previousMetadata: ParsedTaskMetadata | undefined = undefined;
 		let lastProgressMessage: string | undefined = undefined;
-		let lastFeedbackHash: string | undefined = undefined;
+		let finalSaveProgress: ParsedTaskMetadata['saveProgress'] | undefined = undefined;
 		
 		// Process directly with progress callbacks
 		const result = await processStoryParsingSync(
@@ -785,22 +882,19 @@ export async function runParseCommand(
 				clearExisting,
 			},
 			async (progress, message, feedbackData, metrics) => {
-				// Skip displaying progress line if message hasn't changed and we're in verbose mode
-				// This prevents repeated "保存到数据库" messages
+				// Track progress and message to avoid duplicate displays
 				const messageChanged = message !== lastProgressMessage;
-				lastProgressMessage = message;
-				
-				// Check if feedback data has actually changed
-				const currentFeedbackHash = feedbackData ? JSON.stringify(feedbackData) : '';
-				const feedbackChanged = currentFeedbackHash !== lastFeedbackHash;
-				lastFeedbackHash = currentFeedbackHash;
 				
 				// Real-time progress display
 				if (isVerbose()) {
-					// Only show progress line if message changed or if feedback data actually changed
-					if (messageChanged || (feedbackChanged && feedbackData && Object.keys(feedbackData).length > 0)) {
+					// Only show progress line if message actually changed
+					// This prevents duplicate progress lines when only feedback data changes
+					if (messageChanged) {
 						console.log(`\nProgress: \x1b[33m${progress}%\x1b[0m | ${message}`);
+						lastProgressMessage = message;
 					}
+					
+					// Always process feedback data for display
 					if (feedbackData) {
 						const parsedMetadata: ParsedTaskMetadata = {
 							message,
@@ -810,10 +904,15 @@ export async function runParseCommand(
 						};
 						displayVerboseFeedback(parsedMetadata, previousMetadata);
 						previousMetadata = parsedMetadata;
+						// Track saveProgress for final summary
+						if (parsedMetadata.saveProgress) {
+							finalSaveProgress = parsedMetadata.saveProgress;
+						}
 					}
 				} else {
 					// In non-verbose mode, always update the progress line
 					process.stdout.write(`\r\x1b[KProgress: \x1b[33m${progress}%\x1b[0m | ${message}`);
+					lastProgressMessage = message;
 				}
 			}
 		);
@@ -823,17 +922,19 @@ export async function runParseCommand(
 		console.log("\x1b[32m✓ Parsing completed successfully\x1b[0m");
 		
 		if (isVerbose()) {
-			displayFinalSummary({
-				result: {
+			displayFinalResultSummary(
+				{
 					sceneCount: result.sceneCount,
 					panelCount: result.panelCount,
 					characters: result.characters,
 					newCharacters: result.newCharacters,
 					newScenes: result.newScenes,
 					newItems: result.newItems,
-					script: result.script
-				}
-			});
+					script: result.script,
+					shotTimeline: result.shotTimeline
+				},
+				finalSaveProgress
+			);
 		}
 	} catch (error) {
 		console.error(

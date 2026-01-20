@@ -20,6 +20,7 @@ export interface SaveProgress {
     itemsCreated?: Array<{ name: string; type?: string }>;
     itemsMatched?: Array<{ name: string; seriesName: string; method: string }>;
     scenesCreated?: Array<{ name: string; panelCount?: number }>;
+    scenesMatched?: Array<{ name: string; seriesName: string; method: string }>;
     locationsMatched?: Array<{ name: string; seriesName: string; method: string }>;
 }
 
@@ -63,6 +64,7 @@ export class StoryService {
             itemsCreated: [],
             itemsMatched: [],
             scenesCreated: [],
+            scenesMatched: [],
             locationsMatched: []
         };
 
@@ -80,8 +82,14 @@ export class StoryService {
             if (progress.itemsCreated) {
                 saveProgress.itemsCreated!.push(...progress.itemsCreated);
             }
+            if (progress.itemsMatched) {
+                saveProgress.itemsMatched!.push(...progress.itemsMatched);
+            }
             if (progress.scenesCreated) {
                 saveProgress.scenesCreated!.push(...progress.scenesCreated);
+            }
+            if (progress.locationsMatched) {
+                saveProgress.locationsMatched!.push(...progress.locationsMatched);
             }
             
             // Call external progress callback if provided
@@ -322,6 +330,8 @@ export class StoryService {
             }
             
             // Record location match if found
+            // Note: Only locations can match to series, not scenes themselves
+            // Scenes are episode-specific and don't have series equivalents
             if (seriesLocation && matchMethod !== "none") {
                 const locationName = sceneData.setting || sceneData.name || `场景 ${i + 1}`;
                 locationsMatched.push({
@@ -329,6 +339,7 @@ export class StoryService {
                     seriesName: seriesLocation.name,
                     method: matchMethod
                 });
+                // Do not record scene as matched - scenes don't match to series, only locations do
             }
 
             // --- Episode Location Logic (New: Auto-create local resources) ---
@@ -463,6 +474,7 @@ export class StoryService {
         }
 
         // Report progress
+        // Note: scenesMatched is no longer used - scenes don't match to series, only locations do
         if (onProgress) {
             await onProgress({
                 locationsMatched: locationsMatched.length > 0 ? locationsMatched : undefined,
