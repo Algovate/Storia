@@ -4,6 +4,255 @@ import { loadPublicImageAsBase64 } from '@/lib/image/operations';
 import type { StepOutput } from './types';
 import { savePanelImage, formatElapsedTime, extractErrorMessage, logImageGenerationApiCall, formatSuccessMessage, logFilePath } from './utils';
 
+/**
+ * Load character reference image with detailed logging
+ */
+async function loadCharacterReferenceImage(
+    mainCharacter: any,
+    verbose: (message: string) => void
+): Promise<string | undefined> {
+    if (!mainCharacter?.referenceImages?.length) {
+        if (mainCharacter) {
+            verbose(`  ⚠️  No reference images found for character: ${mainCharacter.name || 'main character'}`);
+        }
+        return undefined;
+    }
+
+    const refImg = mainCharacter.referenceImages.find((img: any) => img.isConfirmed && img.imageType === 'portrait')
+        || mainCharacter.referenceImages.find((img: any) => img.isConfirmed)
+        || mainCharacter.referenceImages[0];
+
+    if (!refImg?.imageUrl) {
+        if (mainCharacter) {
+            verbose(`  ⚠️  No character reference image URL found for ${mainCharacter.name || 'main character'}`);
+        }
+        return undefined;
+    }
+
+    const charName = mainCharacter.name || mainCharacter.seriesCharacter?.name || 'Unknown';
+    const imageType = refImg.imageType || 'other';
+    const isConfirmed = refImg.isConfirmed ? 'confirmed' : 'unconfirmed';
+    verbose(`Loading character reference image (${charName}, ${imageType}, ${isConfirmed})...`);
+
+    const imageData = await loadPublicImageAsBase64(refImg.imageUrl);
+    if (!imageData) {
+        verbose(`  ⚠️  Character reference image not available - generation will continue without it`);
+        return undefined;
+    }
+
+    verbose(`  ✓ Character reference image loaded`);
+    return imageData;
+}
+
+/**
+ * Load scene reference image with detailed diagnostics
+ * Priority: 1. SceneReferenceImage (if confirmed) > 2. EpisodeLocation.imageUrl
+ */
+async function loadSceneReferenceImage(
+    scene: any,
+    verbose: (message: string) => void
+): Promise<string | undefined> {
+    if (!scene) {
+        return undefined;
+    }
+
+    const sceneName = scene.name || `Scene #${scene.order + 1}`;
+    const sceneId = scene.id;
+
+    // Priority 1: SceneReferenceImage (scene-specific composition)
+    if (scene.referenceImage?.imageUrl && scene.referenceImage.isConfirmed) {
+        verbose(`Loading scene reference image (${sceneName})...`);
+        const imageData = await loadPublicImageAsBase64(scene.referenceImage.imageUrl);
+        if (!imageData) {
+            verbose(`  ⚠️  Scene reference image not available - generation will continue without it`);
+            return undefined;
+        }
+        verbose(`  ✓ Scene reference image loaded (scene-specific composition)`);
+        return imageData;
+    }
+
+    // Priority 2: EpisodeLocation (location consistency)
+    if (scene.episodeLocation?.imageUrl) {
+        const locationName = scene.episodeLocation.name || scene.episodeLocation.setting || 'location';
+        verbose(`Loading scene/location reference image (${locationName})...`);
+        const imageData = await loadPublicImageAsBase64(scene.episodeLocation.imageUrl);
+        if (!imageData) {
+            verbose(`  ⚠️  Scene/location reference image not available - generation will continue without it`);
+            return undefined;
+        }
+        verbose(`  ✓ Scene/location reference image loaded`);
+        return imageData;
+    }
+
+    // No reference image available - provide detailed diagnostics
+    if (!scene.referenceImage && !scene.episodeLocation) {
+        verbose(`  ⚠️  No location reference image found for scene "${sceneName}" (ID: ${sceneId})`);
+        verbose(`      → Scene has no SceneReferenceImage and is not linked to an EpisodeLocation`);
+        verbose(`      → Tip: Generate scene reference image or link scene to a location`);
+    } else if (scene.referenceImage && !scene.referenceImage.isConfirmed) {
+        verbose(`  ⚠️  No location reference image found for scene "${sceneName}" (ID: ${sceneId})`);
+        verbose(`      → Scene has a SceneReferenceImage but it is not confirmed`);
+        verbose(`      → Tip: Confirm the scene reference image or use EpisodeLocation instead`);
+    } else if (!scene.episodeLocation) {
+        verbose(`  ⚠️  No location reference image found for scene "${sceneName}" (ID: ${sceneId})`);
+        verbose(`      → Scene is not linked to an EpisodeLocation`);
+        verbose(`      → Tip: Link scene to a location or create a location for this scene`);
+    } else if (!scene.episodeLocation.imageUrl) {
+        const locationName = scene.episodeLocation.name || scene.episodeLocation.setting || 'location';
+        const locationId = scene.episodeLocation.id;
+        verbose(`  ⚠️  No location reference image found for scene "${sceneName}" (ID: ${sceneId})`);
+        verbose(`      → Scene is linked to location "${locationName}" (ID: ${locationId})`);
+        verbose(`      → Location exists but has no imageUrl`);
+        verbose(`      → Tip: Generate location reference image using API or UI`);
+    }
+
+    return undefined;
+}
+
+/**
+ * Load previous panel image for continuity
+ */
+async function loadPreviousPanelImage(
+    previousPanel: any,
+    verbose: (message: string) => void
+): Promise<string | undefined> {
+    if (!previousPanel) {
+        verbose(`  No previous panel found - generation will continue without continuity reference`);
+        return undefined;
+    }
+
+    if (!previousPanel.imageUrl) {
+        verbose(`  ⚠️  Previous panel (Panel #${previousPanel.order}) has no image URL - generation will continue without continuity reference`);
+        return undefined;
+    }
+
+    verbose(`Loading previous panel image (Panel #${previousPanel.order}) for continuity...`);
+    const imageData = await loadPublicImageAsBase64(previousPanel.imageUrl);
+    if (!imageData) {
+        verbose(`  ⚠️  Previous panel image not available - generation will continue without it`);
+        return undefined;
+    }
+
+    verbose(`  ✓ Previous panel image loaded`);
+    return imageData;
+}
+
+/**
+ * Load item reference images and build item contexts
+ */
+async function loadItemContexts(
+    items: any[] | undefined,
+    verbose: (message: string) => void
+): Promise<Array<{ name: string; description: string; referenceImage?: string }>> {
+    if (!items || items.length === 0) {
+        verbose(`  No items found in panel`);
+        return [];
+    }
+
+    verbose(`Loading item reference images (${items.length} item(s))...`);
+    const itemContexts: Array<{ name: string; description: string; referenceImage?: string }> = [];
+    let loadedCount = 0;
+
+    for (const item of items) {
+        let itemRef: string | undefined;
+        if (item.imageUrl) {
+            itemRef = await loadPublicImageAsBase64(item.imageUrl);
+            if (itemRef) {
+                loadedCount++;
+                verbose(`  ✓ Item reference loaded: ${item.name}`);
+            } else {
+                verbose(`  ⚠️  Item reference not available: ${item.name}`);
+            }
+        } else {
+            verbose(`  ⚠️  No image URL for item: ${item.name}`);
+        }
+        itemContexts.push({ name: item.name, description: item.description || "", referenceImage: itemRef });
+    }
+
+    if (loadedCount > 0) {
+        verbose(`  ✓ Loaded ${loadedCount}/${items.length} item reference(s)`);
+    } else {
+        verbose(`  ⚠️  No item reference images loaded`);
+    }
+
+    return itemContexts;
+}
+
+/**
+ * Build scene context from panel scene data
+ * Matches the logic from processSinglePanel in panels/generation.ts
+ * Priority for location: episodeLocation.setting > episodeLocation.name > scene.setting
+ */
+function buildSceneContext(panel: any): {
+    description: string;
+    mood: string | null;
+    location: string | null;
+} | null {
+    if (!panel.scene) {
+        return null;
+    }
+
+    return {
+        description: panel.scene.description,
+        mood: panel.scene.mood,
+        // Prefer linked location setting, then name, then scene setting
+        location: (panel.scene.episodeLocation?.setting || panel.scene.episodeLocation?.name) || panel.scene.setting || null,
+    };
+}
+
+/**
+ * Format reference images for API logging
+ */
+function formatReferenceImagesForLogging(
+    characterReferenceImage: string | undefined,
+    sceneReferenceImage: string | undefined,
+    previousPanelImage: string | undefined,
+    itemContexts: Array<{ name: string; description: string; referenceImage?: string }>
+): Array<{ data: string; mimeType: string; label: string }> {
+    return [
+        characterReferenceImage ? { data: characterReferenceImage, mimeType: 'image/png', label: 'character' } : null,
+        sceneReferenceImage ? { data: sceneReferenceImage, mimeType: 'image/png', label: 'scene' } : null,
+        previousPanelImage ? { data: previousPanelImage, mimeType: 'image/png', label: 'previous' } : null,
+        ...itemContexts
+            .filter(ctx => ctx.referenceImage)
+            .map(ctx => ({
+                data: ctx.referenceImage as string,
+                mimeType: 'image/png',
+                label: `item-${ctx.name}`
+            }))
+    ].filter(Boolean) as Array<{ data: string; mimeType: string; label: string }>;
+}
+
+/**
+ * Save generated panel image and update step output
+ */
+async function saveGeneratedImage(
+    imageResult: { imageData: string; prompt?: string },
+    panel: any,
+    stepOutput: StepOutput,
+    startTime: number,
+    verbose: (message: string) => void,
+    success: (message: string) => void
+): Promise<void> {
+    const filename = `panel_${panel.id}_${Date.now()}.png`;
+    const savedImage = await savePanelImage(
+        imageResult.imageData,
+        panel.id,
+        filename
+    );
+
+    panel.imageUrl = savedImage.url;
+    stepOutput.output = {
+        success: true,
+        imageUrl: savedImage.url,
+        prompt: imageResult.prompt || '',
+    };
+
+    const elapsed = formatElapsedTime(startTime);
+    success(formatSuccessMessage('Image saved', savedImage.fileSizeMB, elapsed));
+    logFilePath(savedImage.absolutePath, verbose);
+}
+
 export async function generatePanelImageAction(
     panel: any,
     episode: any,
@@ -24,92 +273,20 @@ export async function generatePanelImageAction(
         verbose("Generating panel image...");
         const styleContext = getStyleContext({ ...episode, series: episode.series });
 
-        // Prepare character reference
+        // Load all reference images
         const mainCharacter = episode.characters.find((c: any) => c.isMain) || episode.characters[0];
-        let characterReferenceImage: string | undefined;
-        if (mainCharacter?.referenceImages?.length) {
-            const refImg = mainCharacter.referenceImages.find((img: any) => img.isConfirmed && img.imageType === 'portrait')
-                || mainCharacter.referenceImages.find((img: any) => img.isConfirmed)
-                || mainCharacter.referenceImages[0];
-            if (refImg?.imageUrl) {
-                const charName = mainCharacter.name || mainCharacter.seriesCharacter?.name || 'Unknown';
-                const imageType = refImg.imageType || 'other';
-                const isConfirmed = refImg.isConfirmed ? 'confirmed' : 'unconfirmed';
-                verbose(`Loading character reference image (${charName}, ${imageType}, ${isConfirmed})...`);
-                characterReferenceImage = await loadPublicImageAsBase64(refImg.imageUrl);
-                if (!characterReferenceImage) {
-                    verbose(`  ⚠️  Character reference image not available - generation will continue without it`);
-                } else {
-                    verbose(`  ✓ Character reference image loaded`);
-                }
-            } else if (mainCharacter) {
-                verbose(`  ⚠️  No character reference image URL found for ${mainCharacter.name || 'main character'}`);
-            }
-        } else if (mainCharacter) {
-            verbose(`  ⚠️  No reference images found for character: ${mainCharacter.name || 'main character'}`);
-        }
-
-        // Scene reference
-        let sceneReferenceImage: string | undefined;
-        if (panel.scene?.episodeLocation?.imageUrl) {
-            const locationName = panel.scene.episodeLocation.name || panel.scene.episodeLocation.setting || 'location';
-            verbose(`Loading scene/location reference image (${locationName})...`);
-            sceneReferenceImage = await loadPublicImageAsBase64(panel.scene.episodeLocation.imageUrl);
-            if (!sceneReferenceImage) {
-                verbose(`  ⚠️  Scene/location reference image not available - generation will continue without it`);
-            } else {
-                verbose(`  ✓ Scene/location reference image loaded`);
-            }
-        } else if (panel.scene) {
-            verbose(`  ⚠️  No location reference image found for scene`);
-        }
-
-        // Previous panel
-        let previousPanelImage: string | undefined;
-        if (previousPanel?.imageUrl) {
-            const { verbose } = await import('@/lib/cli/utils/logger');
-            verbose(`Loading previous panel image (Panel #${previousPanel.order}) for continuity...`);
-            previousPanelImage = await loadPublicImageAsBase64(previousPanel.imageUrl);
-            if (!previousPanelImage) {
-                verbose(`  ⚠️  Previous panel image not available - generation will continue without it`);
-            } else {
-                verbose(`  ✓ Previous panel image loaded`);
-            }
-        }
-
-        // Item contexts
-        const itemContexts = [];
-        if (panel.items && panel.items.length > 0) {
-            verbose(`Loading item reference images (${panel.items.length} item(s))...`);
-            let loadedCount = 0;
-            for (const item of panel.items) {
-                let itemRef: string | undefined;
-                if (item.imageUrl) {
-                    itemRef = await loadPublicImageAsBase64(item.imageUrl);
-                    if (itemRef) {
-                        loadedCount++;
-                        verbose(`  ✓ Item reference loaded: ${item.name}`);
-                    } else {
-                        verbose(`  ⚠️  Item reference not available: ${item.name}`);
-                    }
-                } else {
-                    verbose(`  ⚠️  No image URL for item: ${item.name}`);
-                }
-                itemContexts.push({ name: item.name, description: item.description || "", referenceImage: itemRef });
-            }
-            if (loadedCount > 0) {
-                verbose(`  ✓ Loaded ${loadedCount}/${panel.items.length} item reference(s)`);
-            } else {
-                verbose(`  ⚠️  No item reference images loaded`);
-            }
-        } else {
-            verbose(`  No items found in panel`);
-        }
+        const [characterReferenceImage, sceneReferenceImage, previousPanelImage, itemContexts] = await Promise.all([
+            loadCharacterReferenceImage(mainCharacter, verbose),
+            loadSceneReferenceImage(panel.scene, verbose),
+            loadPreviousPanelImage(previousPanel, verbose),
+            loadItemContexts(panel.items, verbose),
+        ]);
 
         stepOutput.input = { model: model || 'default' };
 
         if (!dryRun) {
             const targetModel = model || 'default';
+            const sceneContext = buildSceneContext(panel);
             
             const imageResult = await generatePanelImage(
                 panel.action || "",
@@ -132,27 +309,19 @@ export async function generatePanelImageAction(
                 model,
                 undefined,
                 episode.id,
-                panel.scene ? {
-                    description: panel.scene.description,
-                    mood: panel.scene.mood,
-                    location: panel.scene.episodeLocation?.setting || panel.scene.setting
-                } : null,
-                itemContexts.length ? itemContexts : null,
+                sceneContext,
+                itemContexts.length > 0 ? itemContexts : null,
                 { timeOfDay: panel.timeOfDay, focalLength: panel.focalLength, depthOfField: panel.depthOfField }
             );
 
             // Log API call if enabled
             if (logApiCalls && imageResult) {
-                const referenceImages = [
-                    characterReferenceImage ? { data: characterReferenceImage, mimeType: 'image/png', label: 'character' } : null,
-                    sceneReferenceImage ? { data: sceneReferenceImage, mimeType: 'image/png', label: 'scene' } : null,
-                    previousPanelImage ? { data: previousPanelImage, mimeType: 'image/png', label: 'previous' } : null,
-                    ...itemContexts.filter(ctx => ctx.referenceImage).map(ctx => ({
-                        data: ctx.referenceImage!,
-                        mimeType: 'image/png',
-                        label: `item-${ctx.name}`
-                    }))
-                ].filter(Boolean) as Array<{ data: string; mimeType: string; label: string }>;
+                const referenceImages = formatReferenceImagesForLogging(
+                    characterReferenceImage,
+                    sceneReferenceImage,
+                    previousPanelImage,
+                    itemContexts
+                );
                 
                 await logImageGenerationApiCall(
                     episode.id,
@@ -166,23 +335,14 @@ export async function generatePanelImageAction(
             }
 
             if (imageResult.imageData) {
-                const filename = `panel_${panel.id}_${Date.now()}.png`;
-                const savedImage = await savePanelImage(
-                    imageResult.imageData,
-                    panel.id,
-                    filename
+                await saveGeneratedImage(
+                    imageResult,
+                    panel,
+                    stepOutput,
+                    startTime,
+                    verbose,
+                    success
                 );
-                
-                panel.imageUrl = savedImage.url; // Update local
-                stepOutput.output = {
-                    success: true,
-                    imageUrl: savedImage.url,
-                    prompt: imageResult.prompt,
-                };
-
-                const elapsed = formatElapsedTime(startTime);
-                success(formatSuccessMessage('Image saved', savedImage.fileSizeMB, elapsed));
-                logFilePath(savedImage.absolutePath, verbose);
             } else {
                 stepOutput.output = { success: false, error: "No image data returned" };
             }

@@ -139,6 +139,7 @@ export async function runPanelCommand(episodeId: string, options: PanelCommandOp
             include: {
                 scene: {
                     include: {
+                        referenceImage: true,
                         episodeLocation: true,
                         items: true,
                     }
