@@ -304,7 +304,8 @@ function displayLocationsFeedback(
  */
 function displaySaveProgressFeedback(
 	progress: ParsedTaskMetadata['saveProgress'],
-	previousProgress?: ParsedTaskMetadata['saveProgress']
+	previousProgress?: ParsedTaskMetadata['saveProgress'],
+	forceDisplay: boolean = false
 ): void {
 	if (!progress) return;
 	
@@ -337,29 +338,32 @@ function displaySaveProgressFeedback(
 		currentScenesCount > 0;
 	
 	// Display logic:
-	// 1. Skip if already displayed
+	// 1. Skip if already displayed (unless forced)
 	// 2. Skip if no data to display
-	// 3. Display when data is stable (no changes from previous) - this happens when save is complete
-	//    OR when this is the first time we have data (previousProgress === undefined) and we have data
-	//    The latter case handles the scenario where save completes in a single batch
-	if (saveProgressDisplayed || !hasData) {
+	// 3. If forced (final message), display immediately
+	// 4. Otherwise, display when data is stable (no changes from previous)
+	if ((saveProgressDisplayed && !forceDisplay) || !hasData) {
 		return;
 	}
 	
-	// If this is the first time we have data, wait for next call to check stability
-	// This prevents displaying during incremental accumulation
-	if (previousProgress === undefined) {
-		return;
+	// If forced display (final result), show immediately
+	if (forceDisplay) {
+		saveProgressDisplayed = true;
+	} else {
+		// If this is the first time we have data, wait for next call to check stability
+		// This prevents displaying during incremental accumulation
+		if (previousProgress === undefined) {
+			return;
+		}
+		
+		// If data is still changing, wait for stability
+		if (hasChanges) {
+			return;
+		}
+		
+		// Data is stable (no changes from previous), display it
+		saveProgressDisplayed = true;
 	}
-	
-	// If data is still changing, wait for stability
-	if (hasChanges) {
-		return;
-	}
-	
-	// Data is stable (no changes from previous), display it
-	// This happens when save is complete and final state is sent
-	saveProgressDisplayed = true;
 	
 	// Build complete lists (not incremental)
 	const parts: string[] = [];
@@ -563,14 +567,22 @@ function displayVerboseFeedback(metadata: ParsedTaskMetadata, previousMetadata?:
 		markFeedbackDisplayed('locations', metadata.locations);
 	}
 
-	// Save progress: show if available (always check, not just when changed)
-	// This ensures we display the final result even if hash hasn't changed
+	// Save progress: show if available
+	// If message starts with "已保存", show immediately (final result with business summary)
+	// Otherwise, use stability check to avoid showing intermediate steps
 	if (metadata.saveProgress) {
-		// Show with previous data for stability check
-		if (previousMetadata?.saveProgress) {
-			displaySaveProgressFeedback(metadata.saveProgress, previousMetadata.saveProgress);
+		const isFinalMessage = metadata.message?.startsWith("已保存") ?? false;
+		
+		if (isFinalMessage) {
+			// For final message with business summary, display immediately without stability check
+			displaySaveProgressFeedback(metadata.saveProgress, undefined, true);
 		} else {
-			displaySaveProgressFeedback(metadata.saveProgress);
+			// For intermediate messages, use stability check
+			if (previousMetadata?.saveProgress) {
+				displaySaveProgressFeedback(metadata.saveProgress, previousMetadata.saveProgress);
+			} else {
+				displaySaveProgressFeedback(metadata.saveProgress);
+			}
 		}
 		// Only mark as displayed if we actually displayed it (inside displaySaveProgressFeedback)
 		// Don't mark here to allow the function to control when to display
@@ -734,6 +746,7 @@ export async function runParseCommand(
 
 		// Track previous metadata for incremental display
 		let previousMetadata: ParsedTaskMetadata | undefined = undefined;
+		let lastProgressMessage: string | undefined = undefined;
 
 		// Process directly with progress callbacks
 		const result = await processStoryParsingSync(
@@ -749,9 +762,17 @@ export async function runParseCommand(
 				clearExisting,
 			},
 			async (progress, message, feedbackData, metrics) => {
+				// Skip displaying progress line if message hasn't changed and we're in verbose mode
+				// This prevents repeated "保存到数据库" messages
+				const messageChanged = message !== lastProgressMessage;
+				lastProgressMessage = message;
+				
 				// Real-time progress display
 				if (isVerbose()) {
-					console.log(`\nProgress: \x1b[33m${progress}%\x1b[0m | ${message}`);
+					// Only show progress line if message changed or if we have meaningful feedback data
+					if (messageChanged || (feedbackData && Object.keys(feedbackData).length > 0)) {
+						console.log(`\nProgress: \x1b[33m${progress}%\x1b[0m | ${message}`);
+					}
 					if (feedbackData) {
 						const parsedMetadata: ParsedTaskMetadata = {
 							message,
@@ -763,6 +784,7 @@ export async function runParseCommand(
 						previousMetadata = parsedMetadata;
 					}
 				} else {
+					// In non-verbose mode, always update the progress line
 					process.stdout.write(`\r\x1b[KProgress: \x1b[33m${progress}%\x1b[0m | ${message}`);
 				}
 			}

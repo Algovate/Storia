@@ -97,6 +97,9 @@ export async function parseStory(
         return p;
       });
 
+      // Log panel count summary for each scene
+      logger.info(`[parseStory] 场景 ${index + 1}/${sceneCount} "${scene.name}"：已生成 ${normalizedPanels.length} 个分镜`);
+
       return {
         ...scene,
         panels: normalizedPanels
@@ -489,4 +492,206 @@ export async function expandPanelActionIfNeeded(
   }
 
   return currentAction;
+}
+
+/**
+ * Batch expand multiple panel actions in a single AI call
+ * Returns a map of panel index to expanded action
+ */
+export async function expandPanelActionsBatch(
+  panels: Array<{
+    action: string;
+    characters?: string[] | null;
+    dialogue?: string | null;
+    setting?: string | null;
+  }>,
+  options?: {
+    sanitizationConfig?: {
+      episode?: import("@/types/episode").EpisodeSanitizationConfig | null;
+      series?: import("@/types/episode").SeriesSanitizationConfig | null;
+    };
+  }
+): Promise<Map<number, string>> {
+  if (panels.length === 0) {
+    return new Map();
+  }
+
+  // Build panels list string for prompt
+  const panelsList = panels.map((panel, index) => {
+    const panelNum = index + 1;
+    const contextStr = `
+  - 场景环境：${panel.setting || "未知"}
+  - 登场角色：${panel.characters?.join(", ") || "未知"}
+  - 角色台词：${panel.dialogue || "无"}`;
+
+    return `分镜 ${panelNum}：
+  原描述：${panel.action}
+  相关上下文：${contextStr}`;
+  }).join("\n\n");
+
+  const template = await getTemplate('expandPanelActionsBatch');
+  const systemPrompt = buildPrompt(template, {
+    panelsList: panelsList
+  });
+
+  const contents = buildContentArray(systemPrompt);
+
+  try {
+    const response = await genAI.models.generateContent({
+      model: getEffectiveModel("story_improvement", "text"),
+      contents,
+      config: {
+        safetySettings: DEFAULT_TEXT_SAFETY_SETTINGS,
+      }
+    }, {
+      caller: "[expandActionsBatch]",
+      businessDescription: `正在批量扩展动作描述 (${panels.length}个分镜)`,
+    });
+
+    // Check for prompt blocking
+    if (response.promptFeedback?.blockReason) {
+      logger.warn(`[expandPanelActionsBatch] Content blocked: ${response.promptFeedback.blockReason}`);
+      throw new Error(`Content blocked by safety filters (${response.promptFeedback.blockReason})`);
+    }
+
+    const text = response.text || "";
+    if (!text.trim()) {
+      logger.error("[expandPanelActionsBatch] Empty response received");
+      throw new Error("Failed to expand actions: Empty response");
+    }
+
+    // Parse JSON response
+    let parsedResult: Record<string, string>;
+    try {
+      // Try to extract JSON from the response (might have markdown code blocks)
+      const jsonMatch = text.match(/```(?:json)?\s*(\{[\s\S]*\})\s*```/) || text.match(/(\{[\s\S]*\})/);
+      const jsonStr = jsonMatch ? jsonMatch[1] : text;
+      parsedResult = JSON.parse(jsonStr);
+    } catch (parseError) {
+      logger.error("[expandPanelActionsBatch] Failed to parse JSON response", {
+        error: parseError,
+        response: text.substring(0, 500)
+      });
+      throw new Error(`Failed to parse AI response as JSON: ${parseError instanceof Error ? parseError.message : String(parseError)}`);
+    }
+
+    // Convert to Map<index, expandedAction>
+    const resultMap = new Map<number, string>();
+    for (let i = 0; i < panels.length; i++) {
+      const panelKey = `panel_${i + 1}`;
+      const expandedAction = parsedResult[panelKey];
+      
+      if (expandedAction && typeof expandedAction === 'string' && expandedAction.trim()) {
+        resultMap.set(i, expandedAction.trim());
+      } else {
+        logger.warn(`[expandPanelActionsBatch] Missing or invalid result for ${panelKey}, using original action`);
+        // Fallback to original action if result is missing
+        resultMap.set(i, panels[i].action);
+      }
+    }
+
+    return resultMap;
+  } catch (error) {
+    const err = error as Error;
+    
+    // If error is related to content blocking, try sanitization if enabled
+    if (err.message?.includes("blocked") || err.message?.includes("PROHIBITED_CONTENT")) {
+      const { getEffectiveSanitizationConfig } = await import("./contentSanitizer");
+      const effectiveSanitizeConfig = getEffectiveSanitizationConfig(
+        options?.sanitizationConfig?.episode,
+        options?.sanitizationConfig?.series
+      );
+      const { enabled: sanitizeEnabled } = effectiveSanitizeConfig;
+
+      if (sanitizeEnabled) {
+        logger.warn("[expandPanelActionsBatch] Content issue detected. Attempting to sanitize and retry...");
+        
+        try {
+          const { sanitizeContent } = await import("./contentSanitizer");
+          
+          // Sanitize all panel actions
+          const sanitizedPanels = await Promise.all(
+            panels.map(async (panel) => ({
+              ...panel,
+              action: await sanitizeContent(
+                panel.action,
+                options?.sanitizationConfig?.episode,
+                options?.sanitizationConfig?.series
+              )
+            }))
+          );
+
+          // Rebuild prompt with sanitized content
+          const sanitizedPanelsList = sanitizedPanels.map((panel, index) => {
+            const panelNum = index + 1;
+            const contextStr = `
+  - 场景环境：${panel.setting || "未知"}
+  - 登场角色：${panel.characters?.join(", ") || "未知"}
+  - 角色台词：${panel.dialogue || "无"}`;
+
+            return `分镜 ${panelNum}：
+  原描述：${panel.action}
+  相关上下文：${contextStr}`;
+          }).join("\n\n");
+
+          const retryPrompt = buildPrompt(template, {
+            panelsList: sanitizedPanelsList
+          });
+
+          const retryContents = buildContentArray(retryPrompt);
+
+          const retryResponse = await genAI.models.generateContent({
+            model: getEffectiveModel("story_improvement", "text"),
+            contents: retryContents,
+            config: {
+              safetySettings: DEFAULT_TEXT_SAFETY_SETTINGS,
+            }
+          }, {
+            caller: "[expandActionsBatch]",
+            businessDescription: `正在批量扩展动作描述（重试）(${panels.length}个分镜)`,
+          });
+
+          const retryText = retryResponse.text || "";
+          if (!retryText.trim()) {
+            throw new Error("Retry failed: Empty response");
+          }
+
+          // Parse retry response
+          const jsonMatch = retryText.match(/```(?:json)?\s*(\{[\s\S]*\})\s*```/) || retryText.match(/(\{[\s\S]*\})/);
+          const jsonStr = jsonMatch ? jsonMatch[1] : retryText;
+          const parsedResult = JSON.parse(jsonStr);
+
+          const resultMap = new Map<number, string>();
+          for (let i = 0; i < panels.length; i++) {
+            const panelKey = `panel_${i + 1}`;
+            const expandedAction = parsedResult[panelKey];
+            
+            if (expandedAction && typeof expandedAction === 'string' && expandedAction.trim()) {
+              resultMap.set(i, expandedAction.trim());
+            } else {
+              resultMap.set(i, panels[i].action);
+            }
+          }
+
+          return resultMap;
+        } catch (retryError) {
+          logger.error("[expandPanelActionsBatch] Retry failed:", retryError as Error);
+          // Fall through to template fallback
+        }
+      }
+    }
+
+    // Fallback: use template expansion for all panels
+    logger.warn("[expandPanelActionsBatch] AI expansion failed, using template expansion fallback");
+    const fallbackMap = new Map<number, string>();
+    for (let i = 0; i < panels.length; i++) {
+      const panel = panels[i];
+      fallbackMap.set(i, expandWithTemplate(panel.action, {
+        characters: panel.characters || undefined,
+        dialogue: panel.dialogue || undefined,
+        setting: panel.setting || undefined,
+      }));
+    }
+    return fallbackMap;
+  }
 }

@@ -672,6 +672,7 @@ export function getStoryParseTemplatesConfig(): StoryParseTemplatesConfig {
                 'generate-panels-for-scene.yaml': 'generatePanelsForScene',
                 'generate-script.yaml': 'generateScript',
                 'expand-panel-action.yaml': 'expandPanelAction',
+                'expand-panel-actions-batch.yaml': 'expandPanelActionsBatch',
             };
 
             for (const filename of templateFiles) {

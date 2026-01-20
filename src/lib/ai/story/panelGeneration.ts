@@ -291,7 +291,7 @@ export async function generatePanelsForScene(
         // Build business description for feedback
         let businessDescription = "正在生成分镜";
         if (options.sceneIndex !== undefined && options.totalScenes !== undefined) {
-            businessDescription = `正在生成分镜 ${options.sceneIndex + 1}/${options.totalScenes}`;
+            businessDescription = `正在为场景 ${options.sceneIndex + 1}/${options.totalScenes} 生成分镜`;
         }
 
         const response = await genAI.models.generateContent({

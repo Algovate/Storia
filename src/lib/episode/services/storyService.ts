@@ -18,7 +18,9 @@ export interface SaveProgress {
     charactersMatched?: Array<{ name: string; seriesName: string; method: string }>;
     charactersUpdated?: Array<{ name: string }>;
     itemsCreated?: Array<{ name: string; type?: string }>;
+    itemsMatched?: Array<{ name: string; seriesName: string; method: string }>;
     scenesCreated?: Array<{ name: string; panelCount?: number }>;
+    locationsMatched?: Array<{ name: string; seriesName: string; method: string }>;
 }
 
 export class StoryService {
@@ -59,7 +61,9 @@ export class StoryService {
             charactersMatched: [],
             charactersUpdated: [],
             itemsCreated: [],
-            scenesCreated: []
+            itemsMatched: [],
+            scenesCreated: [],
+            locationsMatched: []
         };
 
         // Progress callback wrapper that accumulates data
@@ -132,7 +136,8 @@ export class StoryService {
                     tx,
                     episodeId,
                     parsedData.items,
-                    seriesItemMap
+                    seriesItemMap,
+                    progressCallback
                 );
             }
 
@@ -144,7 +149,8 @@ export class StoryService {
                 parsedData.scenes,
                 seriesLocationMap,
                 narrationPreference,
-                createdEpisodeItems
+                createdEpisodeItems,
+                progressCallback
             );
 
             // 5. Update episode status and buffer metadata
@@ -256,15 +262,19 @@ export class StoryService {
         scenes: ParsedScene[],
         seriesLocationMap: Map<string, SeriesLocation>,
         narrationPreference: "auto" | "low" | "none",
-        episodeItems: EpisodeItem[] = []
+        episodeItems: EpisodeItem[] = [],
+        onProgress?: (progress: SaveProgress) => void | Promise<void>
     ) {
         let panelOrder = 0;
         let totalPanels = 0;
         const createdLocations = new Map<string, string>(); // setting string -> episodeLocationId
         const batchPanelsData: Prisma.PanelCreateManyInput[] = [];
+        const locationsMatched: Array<{ name: string; seriesName: string; method: string }> = [];
+        const scenesCreated: Array<{ name: string; panelCount?: number }> = [];
 
         for (let i = 0; i < scenes.length; i++) {
             const sceneData = scenes[i];
+            let matchMethod = "none";
 
             // Priority 1: Explicit AI Ref
             let seriesLocation = sceneData.seriesLocationRef
@@ -272,6 +282,7 @@ export class StoryService {
                 : undefined;
 
             if (seriesLocation) {
+                matchMethod = "explicit_ref";
                 logger.debug(`[StoryService] Bound scene "${sceneData.name}" to series location "${seriesLocation.name}" (Explicit Ref)`);
             }
 
@@ -279,6 +290,7 @@ export class StoryService {
             if (!seriesLocation && sceneData.seriesLocationName) {
                 seriesLocation = seriesLocationMap.get(sceneData.seriesLocationName);
                 if (seriesLocation) {
+                    matchMethod = "exact_name";
                     logger.debug(`[StoryService] Bound scene "${sceneData.name}" to series location "${seriesLocation.name}" (Exact Name)`);
                 }
             }
@@ -288,10 +300,11 @@ export class StoryService {
                 // Try matching scene name or provided location name against series location names
                 const searchName = sceneData.seriesLocationName || sceneData.name || "";
                 if (searchName) {
-                    const bestMatchName = this.findBestMatch(searchName, Array.from(seriesLocationMap.keys()));
+                    const bestMatchName = StoryService.findBestMatch(searchName, Array.from(seriesLocationMap.keys()));
 
                     if (bestMatchName) {
                         seriesLocation = seriesLocationMap.get(bestMatchName);
+                        matchMethod = `fuzzy_match (${bestMatchName})`;
                         logger.debug(`[StoryService] Bound scene "${sceneData.name}" to series location "${seriesLocation?.name}" (Fuzzy Name: ${searchName} -> ${bestMatchName})`);
                     }
                 }
@@ -300,11 +313,22 @@ export class StoryService {
             // Priority 4: Fuzzy Setting Match (Try to match the scene 'setting' text to a Series Location Name)
             // e.g. Scene Setting: "Dark Forest" -> matches Series Location "The Dark Forest"
             if (!seriesLocation && sceneData.setting) {
-                const bestMatchSetting = this.findBestMatch(sceneData.setting, Array.from(seriesLocationMap.keys()));
+                const bestMatchSetting = StoryService.findBestMatch(sceneData.setting, Array.from(seriesLocationMap.keys()));
                 if (bestMatchSetting) {
                     seriesLocation = seriesLocationMap.get(bestMatchSetting);
+                    matchMethod = `fuzzy_setting_match (${bestMatchSetting})`;
                     logger.debug(`[StoryService] Bound scene "${sceneData.name}" to series location "${seriesLocation?.name}" (Fuzzy Setting: ${sceneData.setting} -> ${bestMatchSetting})`);
                 }
+            }
+            
+            // Record location match if found
+            if (seriesLocation && matchMethod !== "none") {
+                const locationName = sceneData.setting || sceneData.name || `场景 ${i + 1}`;
+                locationsMatched.push({
+                    name: locationName,
+                    seriesName: seriesLocation.name,
+                    method: matchMethod
+                });
             }
 
             // --- Episode Location Logic (New: Auto-create local resources) ---
@@ -461,11 +485,25 @@ export class StoryService {
                 });
                 totalPanels++;
             }
+            
+            // Record scene creation
+            scenesCreated.push({
+                name: sceneData.name || `场景 ${i + 1}`,
+                panelCount: sceneData.panels.length
+            });
         }
 
         if (batchPanelsData.length > 0) {
             await tx.panel.createMany({
                 data: batchPanelsData
+            });
+        }
+
+        // Report progress
+        if (onProgress) {
+            await onProgress({
+                locationsMatched: locationsMatched.length > 0 ? locationsMatched : undefined,
+                scenesCreated: scenesCreated.length > 0 ? scenesCreated : undefined
             });
         }
 
@@ -560,29 +598,12 @@ export class StoryService {
         // 2. Exact Name Match
         // 3. Fuzzy Name Match (Levenshtein distance)
 
-        let seriesCharacter: SeriesCharacter | undefined;
-        let matchMethod = "none";
-
-        // 1. Explicit Ref
-        if (char.seriesCharacterRef) {
-            seriesCharacter = seriesCharacterMap.get(char.seriesCharacterRef);
-            if (seriesCharacter) matchMethod = "explicit_ref";
-        }
-
-        // 2. Exact Name Match (Fallback)
-        if (!seriesCharacter) {
-            seriesCharacter = seriesCharacterMap.get(char.name);
-            if (seriesCharacter) matchMethod = "exact_name";
-        }
-
-        // 3. Fuzzy Match (Fallback)
-        if (!seriesCharacter) {
-            const bestMatch = this.findBestMatch(char.name, Array.from(seriesCharacterMap.keys()));
-            if (bestMatch) {
-                seriesCharacter = seriesCharacterMap.get(bestMatch);
-                matchMethod = `fuzzy_match (${bestMatch})`;
-            }
-        }
+        const { matched: seriesCharacter, method: matchMethod } = StoryService.matchToSeries(
+            char.name,
+            char.seriesCharacterRef,
+            seriesCharacterMap,
+            StoryService.findBestMatch
+        );
 
         if (seriesCharacter) {
             logger.debug(`[StoryService] Bound "${char.name}" to series character "${seriesCharacter.name}" via ${matchMethod}`);
@@ -686,7 +707,7 @@ export class StoryService {
 
         for (let i = 1; i <= b.length; i++) {
             for (let j = 1; j <= a.length; j++) {
-                if (b.charAt(i - 1) == a.charAt(j - 1)) {
+                if (b.charAt(i - 1) === a.charAt(j - 1)) {
                     matrix[i][j] = matrix[i - 1][j - 1];
                 } else {
                     matrix[i][j] = Math.min(
@@ -707,6 +728,43 @@ export class StoryService {
      * Find best fuzzy match for a name from a list of candidates
      * Returns the matched name if distance is within threshold, otherwise null
      */
+    /**
+     * Generic function to match an item to a series resource
+     * Returns the matched resource and the method used
+     */
+    private static matchToSeries<T>(
+        name: string,
+        explicitRef: string | undefined,
+        seriesMap: Map<string, T>,
+        findBestMatchFn: (name: string, candidates: string[]) => string | null
+    ): { matched: T | undefined; method: string } {
+        let matched: T | undefined;
+        let method = "none";
+
+        // 1. Explicit Ref
+        if (explicitRef) {
+            matched = seriesMap.get(explicitRef);
+            if (matched) method = "explicit_ref";
+        }
+
+        // 2. Exact Name Match
+        if (!matched) {
+            matched = seriesMap.get(name);
+            if (matched) method = "exact_name";
+        }
+
+        // 3. Fuzzy Match
+        if (!matched) {
+            const bestMatch = findBestMatchFn(name, Array.from(seriesMap.keys()));
+            if (bestMatch) {
+                matched = seriesMap.get(bestMatch);
+                method = `fuzzy_match (${bestMatch})`;
+            }
+        }
+
+        return { matched, method };
+    }
+
     private static findBestMatch(name: string, candidates: string[]): string | null {
         if (!name || !candidates.length) return null;
 
@@ -732,7 +790,7 @@ export class StoryService {
                 }
             }
 
-            const dist = this.levenshteinDistance(target, normalizedCandidate);
+            const dist = StoryService.levenshteinDistance(target, normalizedCandidate);
             if (dist < minDistance && dist <= maxDistance) {
                 minDistance = dist;
                 bestMatch = candidate;
@@ -747,36 +805,33 @@ export class StoryService {
         tx: Prisma.TransactionClient,
         episodeId: string,
         items: ParsedItem[],
-        seriesItemMap: Map<string, SeriesItem>
+        seriesItemMap: Map<string, SeriesItem>,
+        onProgress?: (progress: SaveProgress) => void | Promise<void>
     ): Promise<EpisodeItem[]> {
+        const itemsMatched: Array<{ name: string; seriesName: string; method: string }> = [];
+        const itemsCreated: Array<{ name: string; type?: string }> = [];
+        
         const itemsToCreate = items.map((item) => {
-            let seriesItem: SeriesItem | undefined;
-            let matchMethod = "none";
-
-            // 1. Explicit Ref
-            if (item.seriesItemRef) {
-                seriesItem = seriesItemMap.get(item.seriesItemRef);
-                if (seriesItem) matchMethod = "explicit_ref";
-            }
-
-            // 2. Exact Name Match
-            if (!seriesItem) {
-                seriesItem = seriesItemMap.get(item.name);
-                if (seriesItem) matchMethod = "exact_name";
-            }
-
-            // 3. Fuzzy Match
-            if (!seriesItem) {
-                const bestMatch = this.findBestMatch(item.name, Array.from(seriesItemMap.keys()));
-                if (bestMatch) {
-                    seriesItem = seriesItemMap.get(bestMatch);
-                    matchMethod = `fuzzy_match (${bestMatch})`;
-                }
-            }
+            const { matched: seriesItem, method: matchMethod } = StoryService.matchToSeries(
+                item.name,
+                item.seriesItemRef,
+                seriesItemMap,
+                StoryService.findBestMatch
+            );
 
             if (seriesItem) {
                 logger.debug(`[StoryService] Bound item "${item.name}" to series item "${seriesItem.name}" via ${matchMethod}`);
+                itemsMatched.push({
+                    name: item.name,
+                    seriesName: seriesItem.name,
+                    method: matchMethod
+                });
             }
+
+            itemsCreated.push({
+                name: item.name,
+                type: item.type
+            });
 
             return {
                 episodeId,
@@ -795,6 +850,14 @@ export class StoryService {
             await tx.episodeItem.createMany({
                 data: itemsToCreate
             });
+
+            // Report progress
+            if (onProgress) {
+                await onProgress({
+                    itemsMatched: itemsMatched.length > 0 ? itemsMatched : undefined,
+                    itemsCreated: itemsCreated.length > 0 ? itemsCreated : undefined
+                });
+            }
 
             return tx.episodeItem.findMany({
                 where: { episodeId }

@@ -1,6 +1,6 @@
 import prisma from "@/lib/infra/db";
 import type { AsyncTask } from "@prisma/client";
-import { generateStory, improveStory, parseStory, expandPanelActionIfNeeded } from "@/lib/ai/storyEngine";
+import { generateStory, improveStory, parseStory, expandPanelActionIfNeeded, expandPanelActionsBatch, assessActionQuality } from "@/lib/ai/storyEngine";
 import { generateScript, validateBeatQuality } from "@/lib/ai/scriptGenerator";
 import { validateBeatPanelMapping } from "@/lib/story/beatSceneMapping";
 import { StoryService } from "@/lib/episode/services/storyService";
@@ -115,12 +115,12 @@ async function updateProgress(
         where: { id: task.id },
         select: { metadata: true }
     });
-    
+
     let currentMetadata: Record<string, unknown> = {};
     try {
         if (currentTask?.metadata) {
-            const parsed = typeof currentTask.metadata === 'string' 
-                ? JSON.parse(currentTask.metadata) 
+            const parsed = typeof currentTask.metadata === 'string'
+                ? JSON.parse(currentTask.metadata)
                 : currentTask.metadata;
             if (typeof parsed === 'object' && parsed !== null) {
                 currentMetadata = parsed as Record<string, unknown>;
@@ -136,17 +136,17 @@ async function updateProgress(
     const mergedMetrics = metrics && Object.keys(metrics).length > 0
         ? { ...existingMetrics, ...metrics }
         : existingMetrics;
-    
-    const mergedMetadata = { 
-        ...currentMetadata, 
+
+    const mergedMetadata = {
+        ...currentMetadata,
         ...metadata,
         ...(mergedMetrics && { metrics: mergedMetrics })
     };
 
     await prisma.asyncTask.update({
         where: { id: task.id },
-        data: { 
-            progress, 
+        data: {
+            progress,
             status: "RUNNING",
             metadata: JSON.stringify(mergedMetadata)
         }
@@ -322,6 +322,126 @@ export interface StoryParsingSyncResult {
 }
 
 /**
+ * Accumulate save progress data
+ */
+function accumulateSaveProgress(
+	current: import("@/lib/episode/services/storyService").SaveProgress & {
+		itemsMatched?: Array<{ name: string; seriesName: string; method: string }>;
+		locationsMatched?: Array<{ name: string; seriesName: string; method: string }>;
+	},
+	newProgress: Partial<import("@/lib/episode/services/storyService").SaveProgress & {
+		itemsMatched?: Array<{ name: string; seriesName: string; method: string }>;
+		locationsMatched?: Array<{ name: string; seriesName: string; method: string }>;
+	}>
+): import("@/lib/episode/services/storyService").SaveProgress & {
+	itemsMatched?: Array<{ name: string; seriesName: string; method: string }>;
+	locationsMatched?: Array<{ name: string; seriesName: string; method: string }>;
+} {
+	return {
+		charactersCreated: [
+			...(current.charactersCreated || []),
+			...(newProgress.charactersCreated || [])
+		],
+		charactersMatched: [
+			...(current.charactersMatched || []),
+			...(newProgress.charactersMatched || [])
+		],
+		charactersUpdated: [
+			...(current.charactersUpdated || []),
+			...(newProgress.charactersUpdated || [])
+		],
+		itemsCreated: [
+			...(current.itemsCreated || []),
+			...(newProgress.itemsCreated || [])
+		],
+		itemsMatched: [
+			...(current.itemsMatched || []),
+			...(newProgress.itemsMatched || [])
+		],
+		scenesCreated: [
+			...(current.scenesCreated || []),
+			...(newProgress.scenesCreated || [])
+		],
+		locationsMatched: [
+			...(current.locationsMatched || []),
+			...(newProgress.locationsMatched || [])
+		]
+	};
+}
+
+/**
+ * Detect operation message based on progress updates
+ */
+function detectOperationMessage(
+	progress: import("@/lib/episode/services/storyService").SaveProgress & {
+		itemsMatched?: Array<{ name: string; seriesName: string; method: string }>;
+		locationsMatched?: Array<{ name: string; seriesName: string; method: string }>;
+	},
+	accumulated: import("@/lib/episode/services/storyService").SaveProgress & {
+		itemsMatched?: Array<{ name: string; seriesName: string; method: string }>;
+		locationsMatched?: Array<{ name: string; seriesName: string; method: string }>;
+	},
+	displayedOps: Set<string>
+): string | null {
+	// Helper to get unique names from array
+	const getUniqueNames = <T extends { name: string }>(arr: T[] | undefined): Set<string> => {
+		return new Set((arr || []).map(item => item.name));
+	};
+
+	// Check for character operations (match, create, or update) - merge into "处理角色"
+	const hasCharacterOps = 
+		(progress.charactersMatched?.length ?? 0) > 0 ||
+		(progress.charactersCreated?.length ?? 0) > 0 ||
+		(progress.charactersUpdated?.length ?? 0) > 0;
+
+	if (hasCharacterOps && !displayedOps.has("characters")) {
+		const matchedNames = getUniqueNames(accumulated.charactersMatched);
+		const createdNames = getUniqueNames(accumulated.charactersCreated);
+		const updatedNames = getUniqueNames(accumulated.charactersUpdated);
+		const totalOps = matchedNames.size + createdNames.size + updatedNames.size;
+
+		if (totalOps > 0) {
+			displayedOps.add("characters");
+			return "处理角色";
+		}
+	}
+
+	// Check for item operations (match or create) - merge into "处理道具"
+	const hasItemOps = 
+		(progress.itemsMatched?.length ?? 0) > 0 ||
+		(progress.itemsCreated?.length ?? 0) > 0;
+
+	if (hasItemOps && !displayedOps.has("items")) {
+		const matchedNames = getUniqueNames(accumulated.itemsMatched);
+		const createdNames = getUniqueNames(accumulated.itemsCreated);
+		const totalOps = matchedNames.size + createdNames.size;
+
+		if (totalOps > 0) {
+			displayedOps.add("items");
+			return "处理道具";
+		}
+	}
+
+	// Check for scene/location operations (match or create) - merge into "处理场景和分镜"
+	const hasSceneOps = 
+		(progress.locationsMatched?.length ?? 0) > 0 ||
+		(progress.scenesCreated?.length ?? 0) > 0;
+
+	if (hasSceneOps && !displayedOps.has("scenes")) {
+		const matchedNames = getUniqueNames(accumulated.locationsMatched);
+		const createdNames = getUniqueNames(accumulated.scenesCreated);
+		const totalOps = matchedNames.size + createdNames.size;
+
+		if (totalOps > 0) {
+			displayedOps.add("scenes");
+			return "处理场景和分镜";
+		}
+	}
+
+	return null;
+}
+
+/**
  * Process story parsing synchronously (for CLI direct execution)
  */
 export async function processStoryParsingSync(
@@ -409,7 +529,7 @@ export async function processStoryParsingSync(
                         type: i.category,
                     })),
                 };
-                
+
 				// Update progress with series context info
 				metrics.seriesContextTime = Date.now() - seriesContextStartTime;
 				if (onProgress) {
@@ -480,7 +600,7 @@ export async function processStoryParsingSync(
 
                     if (validation.failed.length > 0) {
                         logger.warn(`[StoryTask] ${validation.failed.length}/${scriptResult.beats.length} beats failed validation`);
-                        
+
                         // Log detailed failure reasons for debugging
                         validation.failed.slice(0, 3).forEach(({ beat, reason }) => {
                             logger.debug(`[StoryTask] Beat "${beat.id}" failed: ${reason}`);
@@ -488,7 +608,7 @@ export async function processStoryParsingSync(
 
                         // Improved strategy: Use passed beats if we have enough, otherwise try to fix failed beats
                         const minRequiredBeats = Math.max(1, Math.ceil(scriptResult.beats.length * 0.5)); // At least 50% needed
-                        
+
                         if (validation.passed.length >= minRequiredBeats) {
                             // If we have enough passed beats, use only those
                             scriptResult = {
@@ -509,7 +629,7 @@ export async function processStoryParsingSync(
                     } else {
                         logger.debug(`[StoryTask] All ${scriptResult.beats.length} beats passed validation`);
                     }
-                    
+
 					// Update progress with validation results
 					if (onProgress) {
 						await onProgress(35, "验证 beat 质量", {
@@ -560,12 +680,12 @@ export async function processStoryParsingSync(
             averagePhases: number;
             coverage: number;
         } | undefined;
-        
+
         if (parsedData.scenes) {
             let totalPanels = 0;
             let panelsWithTimeline = 0;
             let totalPhases = 0;
-            
+
             for (const scene of parsedData.scenes) {
                 if (scene.panels) {
                     for (const panel of scene.panels) {
@@ -581,7 +701,7 @@ export async function processStoryParsingSync(
                     }
                 }
             }
-            
+
             if (totalPanels > 0) {
                 shotTimelineStats = {
                     panelsWithTimeline,
@@ -661,7 +781,7 @@ export async function processStoryParsingSync(
                     }
                 }));
 
-                 
+
                 const mappingValidation = validateBeatPanelMapping(
                     enhancedBeats,
                     typedParsedData.scenes as unknown as import("@/types/episode").Scene[],
@@ -702,93 +822,132 @@ export async function processStoryParsingSync(
                 for (let panelIndex = 0; panelIndex < scene.panels.length; panelIndex++) {
                     const panel = scene.panels[panelIndex];
                     if (panel.action) {
-                        panelsToExpand.push({ scene, panel, sceneIndex, panelIndex });
+                        // Assess quality to determine if expansion is needed
+                        const assessment = assessActionQuality(panel.action);
+                        if (assessment.needsExpansion) {
+                            panelsToExpand.push({ scene, panel, sceneIndex, panelIndex });
+                        }
                     }
                 }
             }
 
             if (panelsToExpand.length > 0) {
-                const BATCH_SIZE = 10; // Process 10 panels in parallel per batch
-                const expansionTimeout = 120000; // 2 minutes per batch
+                const expansionStartTime = Date.now();
                 let expandedCount = 0;
                 let failedCount = 0;
-                const expansionStartTime = Date.now();
 
-				for (let i = 0; i < panelsToExpand.length; i += BATCH_SIZE) {
-					const batch = panelsToExpand.slice(i, i + BATCH_SIZE);
-					const batchProgress = 50 + Math.floor((i / panelsToExpand.length) * 10);
-					if (onProgress) {
-						await onProgress(
-							batchProgress,
-							`扩展动作描述 ${i + 1}-${Math.min(i + BATCH_SIZE, panelsToExpand.length)}/${panelsToExpand.length}`,
-							undefined,
-							metrics
-						);
-					}
+                // Update progress
+                if (onProgress) {
+                    await onProgress(
+                        50,
+                        `扩展动作描述 1-${panelsToExpand.length}/${panelsToExpand.length}`,
+                        undefined,
+                        metrics
+                    );
+                }
 
-                    const results = await Promise.allSettled(
-                        batch.map(({ scene, panel }, batchIndex) => {
-                            // panel.action is guaranteed to exist because we filter in panelsToExpand
-                            const action = panel.action;
-                            if (!action) {
-                                return Promise.resolve("");
+                try {
+                    // Prepare panel data for batch expansion
+                    const panelData = panelsToExpand.map(({ scene, panel }) => {
+                        let characters: string[] | null = null;
+                        try {
+                            const charsValue = panel.charactersOnScreen;
+                            if (Array.isArray(charsValue)) {
+                                // Already an array (from ParsedPanel)
+                                characters = charsValue;
+                            } else if (typeof charsValue === 'string') {
+                                // JSON string (from database)
+                                const parsed: unknown = JSON.parse(charsValue);
+                                if (Array.isArray(parsed) && parsed.every((item): item is string => typeof item === 'string')) {
+                                    characters = parsed;
+                                }
                             }
-                            // Calculate global index for progress display
-                            const globalIndex = i + batchIndex + 1;
-                            return withTimeout(
-                                expandPanelActionIfNeeded(action, {
-                                    characters: panel.charactersOnScreen,
-                                    dialogue: panel.dialogue,
-                                    setting: scene.setting,
-                                    sanitizationConfig: {
-                                        episode: episodeSanitizationConfig,
-                                        series: seriesSanitizationConfig,
-                                    },
-                                    progressInfo: {
-                                        current: globalIndex,
-                                        total: panelsToExpand.length,
-                                    },
-                                }),
-                                expansionTimeout,
-                                `Action expansion timeout for panel`
-                            );
-                        })
+                        } catch {
+                            characters = null;
+                        }
+
+                        return {
+                            action: panel.action || "",
+                            characters: characters,
+                            dialogue: panel.dialogue || null,
+                            setting: scene.setting || null,
+                        };
+                    });
+
+                    // Call batch expansion function
+                    const expansionTimeout = 300000; // 5 minutes for batch processing
+                    const expandedResults: Map<number, string> = await withTimeout(
+                        expandPanelActionsBatch(panelData, {
+                            sanitizationConfig: {
+                                episode: episodeSanitizationConfig,
+                                series: seriesSanitizationConfig,
+                            },
+                        }),
+                        expansionTimeout,
+                        "Batch action expansion timeout"
                     );
 
-                    // Process results
-                    results.forEach((result, idx) => {
-                        const { panel } = batch[idx];
-                        if (result.status === 'fulfilled' && result.value !== panel.action) {
-                            panel.action = result.value;
+                    // Update panels with expanded actions
+                    panelsToExpand.forEach(({ panel }, index) => {
+                        const expandedAction = expandedResults.get(index);
+                        if (expandedAction && expandedAction !== panel.action) {
+                            panel.action = expandedAction;
                             expandedCount++;
-                        } else if (result.status === 'rejected') {
+                        } else if (!expandedAction) {
                             failedCount++;
-                            const errorMsg = result.reason instanceof Error ? result.reason.message : String(result.reason);
-                            logger.warn(`[StoryTask] Failed to expand action for panel:`, { errorMsg });
+                            logger.warn(`[StoryTask] Failed to expand action for panel at index ${index}`);
                         }
                     });
 
-                    // Update metrics with current progress
-                    metrics.actionExpansionTime = Date.now() - expansionStartTime;
-                    metrics.actionExpansionCount = expandedCount;
-                    metrics.actionExpansionFailed = failedCount;
-
-					// Update progress with current batch statistics
-					if (onProgress) {
-						await onProgress(
-							batchProgress,
-							`扩展动作描述 ${i + 1}-${Math.min(i + BATCH_SIZE, panelsToExpand.length)}/${panelsToExpand.length}`,
-							{
-								actionExpansion: {
-									total: panelsToExpand.length,
-									expanded: expandedCount,
-									failed: failedCount,
-									processed: Math.min(i + BATCH_SIZE, panelsToExpand.length),
-								}
-							},
-							metrics
-						);
-					}
+                } catch (error) {
+                    const errorMsg = error instanceof Error ? error.message : String(error);
+                    logger.error(`[StoryTask] Batch action expansion failed:`, { errorMsg });
+                    
+                    // Fallback: try individual expansion for remaining panels
+                    logger.warn("[StoryTask] Falling back to individual expansion for failed panels");
+                    failedCount = panelsToExpand.length;
+                    
+                    // Try individual expansion as fallback (but don't block the whole process)
+                    for (let i = 0; i < panelsToExpand.length; i++) {
+                        const { scene, panel } = panelsToExpand[i];
+                        if (!panel.action) continue;
+                        
+                        try {
+                            let characters: string[] | undefined = undefined;
+                            try {
+                                const charsValue = panel.charactersOnScreen;
+                                if (Array.isArray(charsValue)) {
+                                    // Already an array (from ParsedPanel)
+                                    characters = charsValue;
+                                } else if (typeof charsValue === 'string') {
+                                    // JSON string (from database)
+                                    const parsed: unknown = JSON.parse(charsValue);
+                                    if (Array.isArray(parsed) && parsed.every((item): item is string => typeof item === 'string')) {
+                                        characters = parsed;
+                                    }
+                                }
+                            } catch {
+                                // Ignore parse errors
+                            }
+                            
+                            const expanded = await expandPanelActionIfNeeded(panel.action, {
+                                characters: characters,
+                                dialogue: panel.dialogue || undefined,
+                                setting: scene.setting || undefined,
+                                sanitizationConfig: {
+                                    episode: episodeSanitizationConfig,
+                                    series: seriesSanitizationConfig,
+                                },
+                            });
+                            if (expanded !== panel.action) {
+                                panel.action = expanded;
+                                expandedCount++;
+                                failedCount--;
+                            }
+                        } catch (fallbackError) {
+                            logger.warn(`[StoryTask] Fallback expansion also failed for panel at index ${i}`, fallbackError as Error);
+                        }
+                    }
                 }
 
                 metrics.actionExpansionTime = Date.now() - expansionStartTime;
@@ -797,6 +956,23 @@ export async function processStoryParsingSync(
 
                 if (expandedCount > 0) {
                     logger.debug(`[StoryTask] Expanded ${expandedCount} panel actions (${failedCount} failed)`);
+                }
+
+                // Update progress
+                if (onProgress) {
+                    await onProgress(
+                        60,
+                        `完成动作描述扩展（${expandedCount} 个成功，${failedCount} 个失败）`,
+                        {
+                            actionExpansion: {
+                                total: panelsToExpand.length,
+                                expanded: expandedCount,
+                                failed: failedCount,
+                                processed: panelsToExpand.length,
+                            }
+                        },
+                        metrics
+                    );
                 }
 
                 // Calculate average action length
@@ -829,14 +1005,20 @@ export async function processStoryParsingSync(
 
 		// 8. Save to DB (80%)
 		if (onProgress) {
-			await onProgress(80, "保存到数据库", undefined, metrics);
+			await onProgress(80, "正在保存故事数据", undefined, metrics);
 		}
 		const saveStartTime = Date.now();
 		const saveTimeout = 180000; // 3 minutes
 
-		// Collect save progress for feedback
-		type SaveProgress = import("@/lib/episode/services/storyService").SaveProgress;
+		// Collect save progress for feedback and show business operation steps
+		type SaveProgress = import("@/lib/episode/services/storyService").SaveProgress & {
+			itemsMatched?: Array<{ name: string; seriesName: string; method: string }>;
+			locationsMatched?: Array<{ name: string; seriesName: string; method: string }>;
+		};
 		let accumulatedSaveProgress: SaveProgress = {};
+		
+		// Track displayed operation types to avoid duplicates
+		const displayedOperations = new Set<string>();
 
 		const result = await withTimeout(
 			StoryService.saveParsedStory(
@@ -847,33 +1029,19 @@ export async function processStoryParsingSync(
 				scriptResult || undefined,
 				editingBuffer,
 				async (progress: SaveProgress) => {
-					// Accumulate progress
-					accumulatedSaveProgress = {
-						charactersCreated: [
-							...(accumulatedSaveProgress.charactersCreated || []),
-							...(progress.charactersCreated || [])
-						],
-						charactersMatched: [
-							...(accumulatedSaveProgress.charactersMatched || []),
-							...(progress.charactersMatched || [])
-						],
-						charactersUpdated: [
-							...(accumulatedSaveProgress.charactersUpdated || []),
-							...(progress.charactersUpdated || [])
-						],
-						itemsCreated: [
-							...(accumulatedSaveProgress.itemsCreated || []),
-							...(progress.itemsCreated || [])
-						],
-						scenesCreated: [
-							...(accumulatedSaveProgress.scenesCreated || []),
-							...(progress.scenesCreated || [])
-						]
-					};
+					// Accumulate progress using helper function
+					accumulatedSaveProgress = accumulateSaveProgress(accumulatedSaveProgress, progress);
 					
-					// Update progress with save details
-					if (onProgress) {
-						await onProgress(80, "保存到数据库", {
+					// Determine current operation type and show business message
+					const operationMessage = detectOperationMessage(
+						progress,
+						accumulatedSaveProgress,
+						displayedOperations
+					);
+					
+					// Show business operation message if we have a new operation
+					if (operationMessage && onProgress) {
+						await onProgress(80, operationMessage, {
 							saveProgress: accumulatedSaveProgress
 						}, metrics);
 					}
@@ -886,47 +1054,64 @@ export async function processStoryParsingSync(
 
 		metrics.saveToDbTime = Date.now() - saveStartTime;
 
-		// Explicitly send final save progress state after save is complete
-		// Send twice with the same data to ensure the display logic can detect stability
-		// (first call sets previousProgress, second call detects hasChanges === false)
-		if (onProgress && accumulatedSaveProgress) {
-			// Check if we have any data to report
-			const hasData = 
-				(accumulatedSaveProgress.charactersCreated && accumulatedSaveProgress.charactersCreated.length > 0) ||
-				(accumulatedSaveProgress.charactersMatched && accumulatedSaveProgress.charactersMatched.length > 0) ||
-				(accumulatedSaveProgress.charactersUpdated && accumulatedSaveProgress.charactersUpdated.length > 0) ||
-				(accumulatedSaveProgress.itemsCreated && accumulatedSaveProgress.itemsCreated.length > 0) ||
-				(accumulatedSaveProgress.scenesCreated && accumulatedSaveProgress.scenesCreated.length > 0);
-			
-			if (hasData) {
-				// Send first time (sets previousProgress)
-				await onProgress(80, "保存到数据库", {
-					saveProgress: accumulatedSaveProgress
-				}, metrics);
-				
-				// Send second time with same data (detects hasChanges === false and displays)
-				await onProgress(80, "保存到数据库", {
-					saveProgress: accumulatedSaveProgress
-				}, metrics);
-			}
-		}
-
-		// Update progress with locations info
-		if (result.story?.scenes && onProgress) {
+		// Send final save progress state after save is complete
+		// Only show final result, not intermediate steps
+		if (onProgress) {
+			// Collect locations info if available
 			const locations: Array<{ name?: string; setting?: string }> = [];
-			for (const scene of result.story.scenes) {
-				if (scene.episodeLocation) {
-					locations.push({
-						name: scene.episodeLocation.name || undefined,
-						setting: scene.episodeLocation.setting || undefined,
-					});
+			if (result.story?.scenes) {
+				for (const scene of result.story.scenes) {
+					if (scene.episodeLocation) {
+						locations.push({
+							name: scene.episodeLocation.name || undefined,
+							setting: scene.episodeLocation.setting || undefined,
+						});
+					}
 				}
 			}
-			if (locations.length > 0) {
-				await onProgress(80, "保存到数据库", {
-					locations: locations.slice(0, 10), // Limit to first 10
-				}, metrics);
+
+			// Generate summary message with business information
+			const parts: string[] = [];
+			
+			// Calculate character count (deduplicate by name)
+			const matchedNames = new Set(accumulatedSaveProgress.charactersMatched?.map(m => m.name) || []);
+			const createdNames = new Set(accumulatedSaveProgress.charactersCreated?.map(c => c.name) || []);
+			const updatedNames = new Set(accumulatedSaveProgress.charactersUpdated?.map(u => u.name) || []);
+			const allCharacterNames = new Set([...matchedNames, ...createdNames, ...updatedNames]);
+			const characterCount = allCharacterNames.size;
+			
+			// Get scene and panel counts from result
+			const sceneCount = result.sceneCount || 0;
+			const panelCount = result.panelCount || 0;
+			
+			// Calculate item count (deduplicate by name)
+			const itemNames = new Set(accumulatedSaveProgress.itemsCreated?.map(i => i.name) || []);
+			const itemCount = itemNames.size;
+			
+			// Build summary message
+			if (characterCount > 0) {
+				parts.push(`${characterCount} 个角色`);
 			}
+			if (sceneCount > 0) {
+				parts.push(`${sceneCount} 个场景`);
+			}
+			if (panelCount > 0) {
+				parts.push(`${panelCount} 个分镜`);
+			}
+			if (itemCount > 0) {
+				parts.push(`${itemCount} 个道具`);
+			}
+			
+			// Generate final message
+			const summaryMessage = parts.length > 0 
+				? `已保存 ${parts.join('、')}`
+				: "保存完成";
+			
+			// Send final state with business summary message
+			await onProgress(80, summaryMessage, {
+				saveProgress: accumulatedSaveProgress,
+				...(locations.length > 0 && { locations: locations.slice(0, 10) })
+			}, metrics);
 		}
 
 		// 9. Calculate total time and prepare completion result
