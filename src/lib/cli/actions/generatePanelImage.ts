@@ -2,7 +2,7 @@ import { generatePanelImage } from '@/lib/ai/imageGenerator';
 import { getStyleContext } from '@/lib/style/composer';
 import { loadPublicImageAsBase64 } from '@/lib/image/operations';
 import type { StepOutput } from './types';
-import { savePanelImage, formatElapsedTime, extractErrorMessage, logImageGenerationApiCall, formatSuccessMessage, logFilePath } from './utils';
+import { savePanelImage, saveImageWithInfo, formatElapsedTime, extractErrorMessage, logImageGenerationApiCall, formatSuccessMessage, logFilePath } from './utils';
 
 /**
  * Load character reference image with detailed logging
@@ -235,12 +235,23 @@ async function saveGeneratedImage(
     success: (message: string) => void
 ): Promise<void> {
     const filename = `panel_${panel.id}_${Date.now()}.png`;
-    const savedImage = await savePanelImage(
+    const savedImage = await saveImageWithInfo(
         imageResult.imageData,
-        panel.id,
         filename
     );
 
+    // Create generation history record using GenerationService
+    const { GenerationService } = await import('@/lib/episode/services/generationService');
+    await GenerationService.createImageGeneration({
+        panelId: panel.id,
+        imageUrl: savedImage.url,
+        imageData: Buffer.from(imageResult.imageData, "base64"),
+        prompt: imageResult.prompt || null,
+        status: "SUCCESS",
+        autoSelect: true, // Auto-select for CLI generation
+    });
+
+    // Update panel imageUrl for backward compatibility
     panel.imageUrl = savedImage.url;
     stepOutput.output = {
         success: true,

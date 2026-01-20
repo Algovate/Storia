@@ -290,10 +290,18 @@ export interface GenerationHistory {
     id: string;
     panelId: string;
     attemptNumber: number;
+    generationType?: string | null; // "image" | "video" | "aiVideo"
     imageUrl?: string | null;
+    imageData?: Uint8Array | null;
     similarityScore?: number | null;
+    videoUrl?: string | null;
+    aiVideoUrl?: string | null;
+    videoDuration?: number | null;
+    videoModel?: string | null;
     status: string; // SUCCESS, FAILED, RETRY
     errorMessage?: string | null;
+    prompt?: string | null;
+    metadata?: string | null;
     createdAt: Date;
 }
 
@@ -451,6 +459,7 @@ export interface Panel {
     audioUrl?: string | null;
     audioPrompt?: string | null;
     videoUrl?: string | null;
+    aiVideoUrl?: string | null;
     narration?: string | null;
 
     // Video Director Config (AI-assisted)
@@ -487,6 +496,14 @@ export interface Panel {
 
     // Generation history
     generations?: GenerationHistory[];
+    
+    // Selected generation references
+    selectedImageGenerationId?: string | null;
+    selectedVideoGenerationId?: string | null;
+    selectedAiVideoGenerationId?: string | null;
+    selectedImageGeneration?: GenerationHistory | null;
+    selectedVideoGeneration?: GenerationHistory | null;
+    selectedAiVideoGeneration?: GenerationHistory | null;
 
     // Items - Multi-item support
     items?: EpisodeItem[];  // Array of associated episode items (many-to-many)

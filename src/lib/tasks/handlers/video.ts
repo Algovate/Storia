@@ -281,6 +281,32 @@ async function handleVideoCompletion(
             }
         }
 
+        // Create generation history records using GenerationService
+        const { GenerationService } = await import('@/lib/episode/services/generationService');
+        
+        if (updateData.videoUrl) {
+            await GenerationService.createVideoGeneration({
+                panelId: task.panelId,
+                videoUrl: updateData.videoUrl as string,
+                videoDuration: updateData.videoDuration as number | null,
+                videoModel: task.model,
+                status: "SUCCESS",
+                autoSelect: true, // Auto-select first successful generation
+            });
+        }
+
+        if (updateData.aiVideoUrl && updateData.aiVideoUrl !== updateData.videoUrl) {
+            await GenerationService.createVideoGeneration({
+                panelId: task.panelId,
+                aiVideoUrl: updateData.aiVideoUrl as string,
+                videoDuration: updateData.videoDuration as number | null,
+                videoModel: task.model,
+                status: "SUCCESS",
+                autoSelect: true,
+            });
+        }
+
+        // Update panel with metadata (keep URLs for backward compatibility)
         await prisma.panel.update({
             where: { id: task.panelId },
             data: updateData,

@@ -6,3 +6,5 @@
 export { ImageTab } from './ImageTab';
 
 export { InfoTab } from './InfoTab';
+
+export { GenerationHistoryTab } from './GenerationHistoryTab';

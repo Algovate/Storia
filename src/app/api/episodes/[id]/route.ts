@@ -213,8 +213,12 @@ export async function GET(
                     orderBy: { order: "asc" },
                     include: {
                         generations: {
-                            orderBy: { attemptNumber: "desc" },
+                            orderBy: { createdAt: "desc" },
+                            take: 10, // Limit to recent generations for performance
                         },
+                        selectedImageGeneration: true,
+                        selectedVideoGeneration: true,
+                        selectedAiVideoGeneration: true,
                         scene: {
                             include: {
                                 episodeLocation: true,

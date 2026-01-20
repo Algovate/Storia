@@ -98,7 +98,10 @@ export async function GET(
             where: { id: panelId, episodeId },
             include: {
                 scene: true,
-                generations: { orderBy: { attemptNumber: "desc" } },
+                generations: { orderBy: { createdAt: "desc" } },
+                selectedImageGeneration: true,
+                selectedVideoGeneration: true,
+                selectedAiVideoGeneration: true,
                 episode: {
                     include: {
                         characters: true,

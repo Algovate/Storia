@@ -15,6 +15,7 @@ import { getAIConfig } from "@/lib/config/server";
 import { type StyleContext, shouldAnalyzeAction } from "@/lib/style/composer";
 import type { Character, ReferenceImage, Panel, Scene, EpisodeItem, SeriesItem } from "@prisma/client";
 import { updateEpisodeStatusFromPanels } from "@/lib/panels/utils";
+import { GenerationService } from "@/lib/episode/services/generationService";
 
 // Types
 export type CharacterWithRef = Character & { referenceImages: ReferenceImage[] };
@@ -640,15 +641,14 @@ export async function processSinglePanel(
                 console.log(`[panels/generate] Panel ${panel.id}: Skipping consistency check (user opted out)`);
 
                 // Record in history with a note that check was skipped
-                await prisma.generationHistory.create({
-                    data: {
-                        panelId: panel.id,
-                        attemptNumber: currentGlobalAttempt,
-                        imageUrl,
-                        similarityScore: 1.0, // Placeholder
-                        status: "SUCCESS",
-                        errorMessage: "一致性检测已跳过",
-                    },
+                await GenerationService.createImageGeneration({
+                    panelId: panel.id,
+                    imageUrl,
+                    imageData: finalImageData ? Buffer.from(finalImageData, "base64") : null,
+                    similarityScore: 1.0, // Placeholder
+                    prompt: latestImagePrompt || null,
+                    status: "SUCCESS",
+                    autoSelect: true, // Auto-select first successful generation
                 });
 
                 status = "APPROVED";
@@ -669,16 +669,17 @@ export async function processSinglePanel(
                 similarityScore = consistencyResult.similarityResult.combined;
                 needsManualReview = consistencyResult.needsManualReview;
 
-                // Record in history
-                await prisma.generationHistory.create({
-                    data: {
-                        panelId: panel.id,
-                        attemptNumber: currentGlobalAttempt,
-                        imageUrl,
-                        similarityScore,
-                        status: consistencyResult.passed ? "SUCCESS" : "RETRY",
-                        errorMessage: consistencyResult.passed ? null : consistencyResult.rejectionReason,
-                    },
+                // Record in history using GenerationService
+                const generationStatus = consistencyResult.passed ? "SUCCESS" : "RETRY";
+                await GenerationService.createImageGeneration({
+                    panelId: panel.id,
+                    imageUrl,
+                    imageData: finalImageData ? Buffer.from(finalImageData, "base64") : null,
+                    similarityScore,
+                    prompt: latestImagePrompt || null,
+                    status: generationStatus,
+                    errorMessage: consistencyResult.passed ? null : (consistencyResult.rejectionReason || null),
+                    autoSelect: consistencyResult.passed, // Auto-select if passed
                 });
 
                 if (consistencyResult.passed) {
@@ -700,13 +701,12 @@ export async function processSinglePanel(
             const errorMessage = genError instanceof Error ? genError.message : "Unknown error";
             console.error(`[panels/generate] Panel ${panel.id} generation attempt ${attempts} failed:`, errorMessage);
 
-            await prisma.generationHistory.create({
-                data: {
-                    panelId: panel.id,
-                    attemptNumber: globalAttemptOffset + attempts,
-                    status: "FAILED",
-                    errorMessage,
-                },
+            await GenerationService.createImageGeneration({
+                panelId: panel.id,
+                imageUrl: "", // Failed generation has no URL
+                status: "FAILED",
+                errorMessage: errorMessage,
+                autoSelect: false,
             });
 
             // If this was the last attempt and it failed with exception, Record it.
@@ -758,10 +758,12 @@ export async function processSinglePanel(
     }
 
     // Update panel with final result
+    // Note: imageUrl is kept for backward compatibility, but the actual URL
+    // should come from selectedImageGeneration
     await prisma.panel.update({
         where: { id: panel.id },
         data: {
-            imageUrl,
+            imageUrl, // Keep for backward compatibility
             status: finalStatus,
             errorMessage: uiErrorMessage,
             imagePrompt: finalImagePrompt,

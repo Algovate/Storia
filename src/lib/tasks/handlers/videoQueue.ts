@@ -21,6 +21,7 @@ import { getVideoModelCapabilities, snapDuration } from "@/lib/modelCapabilities
 import { generateReferenceGrid } from "@/lib/image/referenceGrid";
 import { collectPanelReferenceImages } from "@/lib/video/referenceCollector";
 import { getVideoConfig } from "@/lib/config/server";
+import { GenerationService } from "@/lib/episode/services/generationService";
 
 
 
@@ -166,6 +167,40 @@ async function updatePanelForGeneration(
     // For async generation, duration will be extracted in handleVideoCompletion after download
 
     const redactedSpec = redactShotSpecPrompts(updateSpecStatus(shotSpec, genResult));
+    
+    // Create generation history records using GenerationService
+    if (videoUrl) {
+        await GenerationService.createVideoGeneration({
+            panelId: panel.id,
+            videoUrl,
+            videoDuration: actualDuration,
+            videoModel: model,
+            prompt: shotSpec.inputs.positivePrompt || null,
+            metadata: {
+                shotSpec: redactedSpec,
+                isMixed: !isAsync,
+            },
+            status: "SUCCESS",
+            autoSelect: true, // Auto-select first successful generation
+        });
+    }
+
+    if (aiVideoUrl && aiVideoUrl !== videoUrl) {
+        await GenerationService.createVideoGeneration({
+            panelId: panel.id,
+            aiVideoUrl,
+            videoDuration: actualDuration,
+            videoModel: model,
+            prompt: shotSpec.inputs.positivePrompt || null,
+            metadata: {
+                shotSpec: redactedSpec,
+            },
+            status: "SUCCESS",
+            autoSelect: true,
+        });
+    }
+
+    // Update panel with metadata (keep URLs for backward compatibility)
     const updateData: Record<string, unknown> = {
         motionPrompt: null,
         negativePrompt: null,
@@ -173,12 +208,12 @@ async function updatePanelForGeneration(
     };
 
     if (videoUrl) {
-        updateData.videoUrl = videoUrl;
+        updateData.videoUrl = videoUrl; // Keep for backward compatibility
         updateData.videoModel = model;
     }
 
     if (aiVideoUrl) {
-        updateData.aiVideoUrl = aiVideoUrl;
+        updateData.aiVideoUrl = aiVideoUrl; // Keep for backward compatibility
     }
 
     // Update videoDuration if we extracted it

@@ -77,6 +77,12 @@ export default function PanelsPage({ params }: PanelsPageProps) {
             .catch(console.error);
     }, [episodeId]);
 
+    // Update a single panel without refreshing the entire page (for generation history selection)
+    const handlePanelRefresh = useCallback((updatedPanel: Panel) => {
+        setPanels(prev => prev.map(p => p.id === updatedPanel.id ? updatedPanel : p));
+        setOriginalPanels(prev => prev.map(p => p.id === updatedPanel.id ? updatedPanel : p));
+    }, []);
+
     const locations = useLocations({
         episodeId: episodeId,
     });
@@ -874,6 +880,7 @@ export default function PanelsPage({ params }: PanelsPageProps) {
                                             isPlaying={isVideoPlaying}
                                             onPlayChange={setIsVideoPlaying}
                                             singleClipMode={getSingleClipModeFromEpisode(episode)}
+                                            onPanelUpdate={handlePanelRefresh}
                                         />
                                     )}
                                 </div>

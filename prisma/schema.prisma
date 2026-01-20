@@ -719,6 +719,16 @@ model Panel {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  // Selected generation references
+  selectedImageGenerationId  String?
+  selectedVideoGenerationId  String?
+  selectedAiVideoGenerationId String?
+  
+  // Relations
+  selectedImageGeneration   GenerationHistory? @relation("SelectedImage", fields: [selectedImageGenerationId], references: [id], onDelete: SetNull)
+  selectedVideoGeneration   GenerationHistory? @relation("SelectedVideo", fields: [selectedVideoGenerationId], references: [id], onDelete: SetNull)
+  selectedAiVideoGeneration GenerationHistory? @relation("SelectedAiVideo", fields: [selectedAiVideoGenerationId], references: [id], onDelete: SetNull)
+
   generations       GenerationHistory[]
   asyncTasks        AsyncTask[]
   directorAuditLogs DirectorAuditLog[]
@@ -737,14 +747,33 @@ model GenerationHistory {
   panelId         String
   panel           Panel    @relation(fields: [panelId], references: [id], onDelete: Cascade)
   attemptNumber   Int
+  generationType  String   @default("image") // "image" | "video" | "aiVideo"
+  
+  // Image fields
   imageUrl        String?
   imageData       Bytes?
   similarityScore Float?
+  
+  // Video fields
+  videoUrl        String?  // Mixed video (with audio)
+  aiVideoUrl      String?  // Raw AI video (silent)
+  videoDuration   Float?
+  videoModel      String?
+  
+  // Metadata
   status          String // SUCCESS, FAILED, RETRY
   errorMessage    String?
+  prompt          String? // Store generation prompt for reference
+  metadata        String? // JSON: additional generation metadata
   createdAt       DateTime @default(now())
 
+  // Relations for selected generations
+  panelsAsSelectedImage   Panel[] @relation("SelectedImage")
+  panelsAsSelectedVideo   Panel[] @relation("SelectedVideo")
+  panelsAsSelectedAiVideo Panel[] @relation("SelectedAiVideo")
+
   @@index([panelId, attemptNumber])
+  @@index([panelId, generationType])
 }
 
 // Async task status

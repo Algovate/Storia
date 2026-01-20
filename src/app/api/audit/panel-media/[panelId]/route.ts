@@ -14,12 +14,16 @@ export async function GET(
 
         const panel = await prisma.panel.findUnique({
             where: { id: panelId },
-            select: {
-                imageUrl: true,
-                videoUrl: true,
-                aiVideoUrl: true,
-                audioUrl: true,
-                order: true,
+            include: {
+                selectedImageGeneration: {
+                    select: { imageUrl: true },
+                },
+                selectedVideoGeneration: {
+                    select: { videoUrl: true },
+                },
+                selectedAiVideoGeneration: {
+                    select: { aiVideoUrl: true },
+                },
             },
         });
 
@@ -30,10 +34,15 @@ export async function GET(
             );
         }
 
+        // Use selected generation URLs if available, otherwise fall back to panel URLs
+        const imageUrl = panel.selectedImageGeneration?.imageUrl || panel.imageUrl;
+        const videoUrl = panel.selectedVideoGeneration?.videoUrl || panel.videoUrl;
+        const aiVideoUrl = panel.selectedAiVideoGeneration?.aiVideoUrl || panel.aiVideoUrl;
+
         return NextResponse.json({
-            imageUrl: panel.imageUrl,
-            videoUrl: panel.videoUrl,
-            aiVideoUrl: panel.aiVideoUrl,
+            imageUrl,
+            videoUrl,
+            aiVideoUrl,
             audioUrl: panel.audioUrl,
             order: panel.order,
         });
