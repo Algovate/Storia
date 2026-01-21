@@ -12,7 +12,7 @@ interface SeriesOutlinePanelProps {
     onClose?: () => void;
 }
 
-export function SeriesOutlinePanel({ outline, onChange, isSaving, onClose }: SeriesOutlinePanelProps) {
+export function SeriesOutlineForm({ outline, onChange, isSaving, onClose }: SeriesOutlinePanelProps) {
     const [isMetaExpanded, setIsMetaExpanded] = useState(false);
 
     // Check if metadata has content

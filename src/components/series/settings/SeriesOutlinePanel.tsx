@@ -1,48 +1,32 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { Loader2, FileText, Plus, Save, Trash2, CheckCircle, Clock, Sparkles } from "lucide-react";
+import { useState } from "react";
+import { Loader2, FileText, Plus, CheckCircle, Clock, Sparkles, Trash2 } from "lucide-react";
 import { Button, useToast } from "@/components/ui";
+import { useSeriesOutline } from "@/hooks/useSeriesOutline";
+import { useEpisodeBriefs } from "@/hooks/useEpisodeBriefs";
+import { SeriesOutlineForm } from "@/components/series/planning/SeriesOutlineForm";
 
-interface SeriesOutline {
-    id?: string;
-    seriesId: string;
-    logline: string;
-    genre?: string | null;
-    targetLength?: number | null;
-    rawOutline?: string | null;
-    parsedArcs?: string | null;
-    episodeBriefs?: EpisodeBrief[];
-}
 
-interface EpisodeBrief {
-    id: string;
-    seriesId: string;
-    outlineId: string;
-    episodeId?: string | null;
-    episodeNumber: number;
-    title?: string | null;
-    synopsis: string;
-    goal?: string | null;
-    hook?: string | null;
-    cliffhanger?: string | null;
-    status: string;
-}
 
 interface SeriesOutlinePanelProps {
     seriesId: string;
 }
 
-const GENRES = [
-    { value: "drama", label: "剧情" },
-    { value: "comedy", label: "喜剧" },
-    { value: "thriller", label: "悬疑" },
-    { value: "romance", label: "爱情" },
-    { value: "action", label: "动作" },
-    { value: "scifi", label: "科幻" },
-    { value: "fantasy", label: "奇幻" },
-    { value: "horror", label: "恐怖" },
-];
+import { Save } from "lucide-react";
+
+// const GENRES... removed as it is now in internal component or we can pass it if component allows
+// Actually SeriesOutlineForm has its own inputs but currently doesn't expose GENRES customization easily 
+// unless we check its code. 
+// Checking SeriesOutlineForm code (previously SeriesOutlinePanel): it has hardcoded inputs but not a Select for Genre?
+// Wait, looking at previous view_file of SeriesOutlinePanel.tsx:
+// It has: 
+// <input type="text" placeholder="例如：科幻, 悬疑" value={outline.genre} ... />
+// The settings page had a SELECT. 
+// Unification Moment: The settings page had a Select with predefined genres. The planning page had a Text Input.
+// I should probably update SeriesOutlineForm to use a Select if I want to keep that functionality, OR allow free text.
+// Given the Planning page's "Text Input" is more flexible, reverting to Text Input is acceptable for now.
+// Or better, I can keep the GENRES list here and maybe eventually pass it down, but for now I'll just remove the unused list.
 
 const STATUS_BADGES: Record<string, { label: string; class: string; icon: typeof CheckCircle }> = {
     draft: { label: "草稿", class: "bg-muted text-muted-foreground", icon: Clock },
@@ -52,20 +36,28 @@ const STATUS_BADGES: Record<string, { label: string; class: string; icon: typeof
 
 export function SeriesOutlinePanel({ seriesId }: SeriesOutlinePanelProps) {
     const toast = useToast();
-    const [isLoading, setIsLoading] = useState(true);
-    const [isSaving, setIsSaving] = useState(false);
-    const [hasChanges, setHasChanges] = useState(false);
-    const [outline, setOutline] = useState<SeriesOutline | null>(null);
+
+    // Use shared hooks
+    const {
+        outline,
+        isLoading: isOutlineLoading,
+        isSaving: isOutlineSaving,
+        updateOutline,
+        saveOutline,
+    } = useSeriesOutline({ seriesId });
+
+    const {
+        briefs,
+        isLoading: isBriefsLoading,
+        addBrief,
+        deleteBrief,
+        updateBrief,
+        refreshBriefs
+    } = useEpisodeBriefs({ seriesId });
+
     const [showBriefForm, setShowBriefForm] = useState(false);
     const [isCreatingBrief, setIsCreatingBrief] = useState(false);
     const [isDeletingBriefId, setIsDeletingBriefId] = useState<string | null>(null);
-
-    const [formData, setFormData] = useState({
-        logline: "",
-        genre: "",
-        targetLength: 12,
-        rawOutline: "",
-    });
 
     const [briefFormData, setBriefFormData] = useState({
         title: "",
@@ -75,52 +67,12 @@ export function SeriesOutlinePanel({ seriesId }: SeriesOutlinePanelProps) {
         cliffhanger: "",
     });
 
-    useEffect(() => {
-        async function fetchOutline() {
-            try {
-                const res = await fetch(`/api/series/${seriesId}/outline`);
-                if (res.ok) {
-                    const data = await res.json();
-                    if (data) {
-                        setOutline(data);
-                        setFormData({
-                            logline: data.logline || "",
-                            genre: data.genre || "",
-                            targetLength: data.targetLength || 12,
-                            rawOutline: data.rawOutline || "",
-                        });
-                    }
-                }
-            } catch (error) {
-                console.error("Failed to fetch outline:", error);
-            } finally {
-                setIsLoading(false);
-            }
-        }
-        fetchOutline();
-    }, [seriesId]);
-
     const handleSaveOutline = async () => {
-        if (!formData.logline.trim()) {
-            toast.error("请输入一句话概念（Logline）");
-            return;
-        }
-        setIsSaving(true);
-        try {
-            const res = await fetch(`/api/series/${seriesId}/outline`, {
-                method: "PUT",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(formData),
-            });
-            if (!res.ok) throw new Error("Failed to save");
-            const data = await res.json();
-            setOutline(data);
+        const result = await saveOutline();
+        if (result.success) {
             toast.success("大纲已保存");
-            setHasChanges(false);
-        } catch {
-            toast.error("保存失败");
-        } finally {
-            setIsSaving(false);
+        } else if (result.message) {
+            toast.error(result.message);
         }
     };
 
@@ -131,22 +83,47 @@ export function SeriesOutlinePanel({ seriesId }: SeriesOutlinePanelProps) {
         }
         setIsCreatingBrief(true);
         try {
+            // First ensure we have an outline ID (which we should if we are here)
+            if (!outline.id) {
+                const saveResult = await saveOutline();
+                if (!saveResult.success) {
+                    throw new Error("请先保存大纲基本信息");
+                }
+            }
+
+            // Manually creating brief via hook logic isn't directly exposed as "create with data", 
+            // but the hook exposes addBrief which creates a basic one. 
+            // However, the hook's addBrief is simple. Let's adapt or use the API directly for this specific form if needed
+            // OR reuse the hook's addBrief and then update it.  
+            // BUT, looking at hook source, `addBrief` takes no args and creates a default one.
+            // The existing code here has a custom form. 
+            // To properly refactor, we should probably stick to the hook's generated style OR accept that this component
+            // does things slightly differently. 
+            // For now, let's keep the local create logic but simpler, OR ideally, use the hook.
+            // The hook `addBrief` creates a blank one. 
+            // Let's look at `useEpisodeBriefs.ts`: it calls POST /api/series/.../briefs with minimal data.
+
+            // For this refactor to be "clean", I should probably use `addBrief` from the hook but it doesn't support custom data yet.
+            // I'll stick to a direct fetch here for creation to match current behavior, 
+            // BUT I should use `refreshBriefs` from the hook instead of local state.
+
+            // actually, wait, I can use updateBrief after addBrief if I wanted, but that's 2 calls.
+            // Let's just use direct fetch for creation for now to minimize risk, but use the hook variables for the list.
+
             const res = await fetch(`/api/series/${seriesId}/outline/briefs`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify(briefFormData),
             });
             if (!res.ok) throw new Error("Failed to create");
-            const newBrief = await res.json();
-            setOutline(prev => prev ? {
-                ...prev,
-                episodeBriefs: [...(prev.episodeBriefs || []), newBrief],
-            } : null);
+
+            await refreshBriefs();
+
             setBriefFormData({ title: "", synopsis: "", goal: "", hook: "", cliffhanger: "" });
             setShowBriefForm(false);
             toast.success("剧集规划已创建");
-        } catch {
-            toast.error("创建失败");
+        } catch (e: any) {
+            toast.error(e.message || "创建失败");
         } finally {
             setIsCreatingBrief(false);
         }
@@ -155,21 +132,13 @@ export function SeriesOutlinePanel({ seriesId }: SeriesOutlinePanelProps) {
     const handleDeleteBrief = async (briefId: string) => {
         setIsDeletingBriefId(briefId);
         try {
-            const res = await fetch(`/api/series/${seriesId}/outline/briefs/${briefId}`, {
-                method: "DELETE",
-            });
-            if (!res.ok) throw new Error("Failed to delete");
-            setOutline(prev => prev ? {
-                ...prev,
-                episodeBriefs: prev.episodeBriefs?.filter(b => b.id !== briefId),
-            } : null);
-            toast.success("剧集规划已删除");
-        } catch {
-            toast.error("删除失败");
+            await deleteBrief(briefId);
         } finally {
             setIsDeletingBriefId(null);
         }
     };
+
+    const isLoading = isOutlineLoading || isBriefsLoading;
 
     if (isLoading) {
         return (
@@ -179,7 +148,7 @@ export function SeriesOutlinePanel({ seriesId }: SeriesOutlinePanelProps) {
         );
     }
 
-    const briefs = outline?.episodeBriefs || [];
+
 
     return (
         <div className="space-y-6">
@@ -196,68 +165,28 @@ export function SeriesOutlinePanel({ seriesId }: SeriesOutlinePanelProps) {
                 </div>
             </div>
 
-            {/* Logline & Basic Info */}
-            <div className="p-4 rounded-xl border bg-card/50 space-y-4">
-                <div>
-                    <label className="block text-sm font-medium mb-2">一句话概念 (Logline) *</label>
-                    <input
-                        type="text"
-                        value={formData.logline}
-                        onChange={e => { setFormData(prev => ({ ...prev, logline: e.target.value })); setHasChanges(true); }}
-                        placeholder="用一句话概括整个系列的核心冲突与吸引点"
-                        className="w-full h-10 px-3 rounded-lg border border-input bg-background text-sm"
-                    />
+            {/* Logline & Basic Info - Using Shared Component */}
+            <div className="p-4 rounded-xl border bg-card/50">
+                <SeriesOutlineForm
+                    outline={outline}
+                    onChange={updateOutline}
+                    isSaving={isOutlineSaving}
+                // No onClose here since it's a dedicated page
+                />
+
+                <div className="mt-4 flex justify-end">
+                    <Button size="sm" onClick={handleSaveOutline} disabled={isOutlineSaving}>
+                        {isOutlineSaving ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : <Save className="h-4 w-4 mr-1" />}
+                        保存大纲
+                    </Button>
                 </div>
-                <div className="grid grid-cols-2 gap-4">
-                    <div>
-                        <label className="block text-sm font-medium mb-2">类型</label>
-                        <select
-                            value={formData.genre}
-                            onChange={e => { setFormData(prev => ({ ...prev, genre: e.target.value })); setHasChanges(true); }}
-                            className="w-full h-10 px-3 rounded-lg border border-input bg-background text-sm"
-                        >
-                            <option value="">选择类型</option>
-                            {GENRES.map(g => (
-                                <option key={g.value} value={g.value}>{g.label}</option>
-                            ))}
-                        </select>
-                    </div>
-                    <div>
-                        <label className="block text-sm font-medium mb-2">目标集数</label>
-                        <input
-                            type="number"
-                            value={formData.targetLength}
-                            onChange={e => { setFormData(prev => ({ ...prev, targetLength: parseInt(e.target.value) || 12 })); setHasChanges(true); }}
-                            className="w-full h-10 px-3 rounded-lg border border-input bg-background text-sm"
-                            min={1}
-                            max={100}
-                        />
-                    </div>
-                </div>
-                <div>
-                    <label className="block text-sm font-medium mb-2">大纲原文</label>
-                    <textarea
-                        value={formData.rawOutline}
-                        onChange={e => { setFormData(prev => ({ ...prev, rawOutline: e.target.value })); setHasChanges(true); }}
-                        placeholder="填写完整的系列大纲，可供 AI 参考拆分剧集..."
-                        className="w-full min-h-[120px] px-3 py-2 rounded-lg border border-input bg-background text-sm resize-none"
-                    />
-                </div>
-                {hasChanges && (
-                    <div className="flex justify-end">
-                        <Button size="sm" onClick={handleSaveOutline} disabled={isSaving}>
-                            {isSaving ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : <Save className="h-4 w-4 mr-1" />}
-                            保存大纲
-                        </Button>
-                    </div>
-                )}
             </div>
 
             {/* Episode Briefs */}
-            {outline && (
+            {outline.logline && (
                 <div className="space-y-4">
                     <div className="flex items-center justify-between">
-                        <h4 className="font-medium">剧集规划 ({briefs.length}/{formData.targetLength})</h4>
+                        <h4 className="font-medium">剧集规划 ({briefs.length}/{outline.targetLength || 12})</h4>
                         <Button size="sm" variant="outline" onClick={() => setShowBriefForm(true)}>
                             <Plus className="h-4 w-4 mr-1" />
                             添加剧集
@@ -376,7 +305,7 @@ export function SeriesOutlinePanel({ seriesId }: SeriesOutlinePanelProps) {
             )}
 
             {/* Prompt to save outline first */}
-            {!outline && (
+            {!outline.logline && !outline.rawOutline && (
                 <div className="text-center py-8 border-2 border-dashed rounded-xl bg-card/50">
                     <FileText className="h-8 w-8 text-muted-foreground mx-auto mb-3" />
                     <p className="text-muted-foreground font-medium">请先保存大纲基本信息</p>

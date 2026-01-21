@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
-import { SeriesOutlinePanel } from "./SeriesOutlinePanel";
+import { SeriesOutlineForm } from "./SeriesOutlineForm";
 import { EpisodeBriefGrid } from "./EpisodeBriefGrid";
 import { EpisodeBriefEditModal } from "./EpisodeBriefEditModal";
 import { AutoSplitModal } from "./AutoSplitModal";
@@ -163,7 +163,7 @@ export function SeriesPlanningTab({ seriesId }: SeriesPlanningTabProps) {
                         >
                             <div className="absolute inset-0 overflow-y-auto custom-scrollbar">
                                 <div className="p-6 h-full">
-                                    <SeriesOutlinePanel
+                                    <SeriesOutlineForm
                                         outline={outline}
                                         onChange={updateOutline}
                                         isSaving={isOutlineSaving}

@@ -28,10 +28,15 @@ export interface EpisodeBrief {
     status: 'draft' | 'approved' | 'generated';
     plotThreadActions?: unknown;
     focusCharacters?: unknown;
+
     // 分集来源追踪
     splitSource?: string | null;
     splitMethod?: 'ai' | 'manual' | 'hybrid' | null;
     splitConfidence?: number | null;
+
+    // Additional fields for compatibility
+    createdAt?: string;
+    updatedAt?: string;
 }
 
 export type EpisodeBriefStatus = EpisodeBrief['status'];
