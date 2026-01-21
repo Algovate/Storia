@@ -1,13 +1,11 @@
-import { useState, useMemo, useRef, useCallback, useEffect } from "react";
+import { useState, useRef, useCallback, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Textarea } from "@/components/ui";
 import { StoryEditorToolbar } from "./StoryEditorToolbar";
 import { SmartAssistant } from "./SmartAssistant";
 import { StoryPreview } from "./StoryPreview";
-import { InlineSceneMarker } from "./InlineSceneMarker";
 import { cn } from "@/lib/infra/utils";
 import { STORY_EDITOR_PLACEHOLDER } from "@/constants/storyEditor";
-import { detectSceneBoundaries, getLineOffset } from "@/lib/story/sceneDetection";
 import type { useStoryEditor } from "@/hooks/useStoryEditor";
 import type { EpisodeLocation } from "@/types/episode";
 import type { useScenes } from "@/hooks/useScenes";
@@ -36,8 +34,6 @@ export function StoryEditor({
     scenes,
     locations = [], // Default to empty array
 }: StoryEditorProps) {
-    // Track expanded scene markers
-    const [expandedScenes, setExpandedScenes] = useState<Set<string>>(new Set());
     const [viewMode, setViewMode] = useState<StoryViewMode>("enhanced");
 
     // Editor state
@@ -48,14 +44,6 @@ export function StoryEditor({
     
     // Debounced story text for height calculation optimization
     const debouncedStoryText = useDebounce(storyEditor.storyText, 150);
-
-    // Detect scene boundaries in the text
-    const sceneBoundaries = useMemo(() => {
-        if (!hasParsed || !scenes.scenes.length || !storyEditor.storyText) {
-            return [];
-        }
-        return detectSceneBoundaries(storyEditor.storyText, scenes.scenes);
-    }, [hasParsed, scenes.scenes, storyEditor.storyText]);
 
     // Optimized height calculation with debouncing
     const updateTextareaHeight = useCallback(() => {
@@ -70,18 +58,6 @@ export function StoryEditor({
     useEffect(() => {
         updateTextareaHeight();
     }, [debouncedStoryText, updateTextareaHeight, storyEditor.isFullscreen]);
-
-    const toggleSceneExpansion = (sceneId: string) => {
-        setExpandedScenes(prev => {
-            const next = new Set(prev);
-            if (next.has(sceneId)) {
-                next.delete(sceneId);
-            } else {
-                next.add(sceneId);
-            }
-            return next;
-        });
-    };
 
     // Router for navigation
     const router = useRouter();
@@ -119,64 +95,30 @@ export function StoryEditor({
                         storyEditor.isPreviewMode && "animate-in fade-in duration-200"
                     )}>
                         {!storyEditor.isPreviewMode ? (
-                            <>
-                                {/* Scene Markers Overlay */}
-                                {hasParsed && sceneBoundaries.length > 0 && (
-                                    <div className="absolute inset-0 pointer-events-none z-10">
-                                        <div className="relative">
-                                            {sceneBoundaries.map((boundary) => {
-                                                const scene = scenes.scenes.find(s => s.id === boundary.sceneId);
-                                                if (!scene) return null;
-
-                                                return (
-                                                    <div
-                                                        key={boundary.sceneId}
-                                                        className="pointer-events-auto"
-                                                        style={{
-                                                            position: 'absolute',
-                                                            top: `${getLineOffset(boundary.line, 24)}px`,
-                                                            left: 0,
-                                                            right: 0,
-                                                            marginBottom: '8px',
-                                                        }}
-                                                    >
-                                                        <InlineSceneMarker
-                                                            scene={scene}
-                                                            isExpanded={expandedScenes.has(boundary.sceneId)}
-                                                            onToggleExpand={() => toggleSceneExpansion(boundary.sceneId)}
-                                                        />
-                                                    </div>
-                                                );
-                                            })}
-                                        </div>
-                                    </div>
+                            <Textarea
+                                ref={(ref) => {
+                                    textareaRef.current = ref;
+                                    if (ref) {
+                                        updateTextareaHeight();
+                                    }
+                                }}
+                                value={storyEditor.storyText}
+                                onChange={(e) => {
+                                    storyEditor.setStoryText(e.target.value);
+                                    // Height will be updated via debounced effect for better performance
+                                }}
+                                placeholder={STORY_EDITOR_PLACEHOLDER}
+                                className={cn(
+                                    "w-full resize-none border-0 focus-visible:ring-0 p-0",
+                                    "bg-transparent placeholder:text-muted-foreground/40",
+                                    "story-editor-text relative z-0",
+                                    "!text-base !leading-[1.8] !tracking-wider",
+                                    storyEditor.isFullscreen ? "h-full min-h-[calc(100vh-12rem)]" : "overflow-hidden"
                                 )}
-
-                                <Textarea
-                                    ref={(ref) => {
-                                        textareaRef.current = ref;
-                                        if (ref) {
-                                            updateTextareaHeight();
-                                        }
-                                    }}
-                                    value={storyEditor.storyText}
-                                    onChange={(e) => {
-                                        storyEditor.setStoryText(e.target.value);
-                                        // Height will be updated via debounced effect for better performance
-                                    }}
-                                    placeholder={STORY_EDITOR_PLACEHOLDER}
-                                    className={cn(
-                                        "w-full resize-none border-0 focus-visible:ring-0 p-0",
-                                        "bg-transparent placeholder:text-muted-foreground/40",
-                                        "story-editor-text relative z-0",
-                                        "!text-base !leading-[1.8] !tracking-wider",
-                                        storyEditor.isFullscreen ? "h-full min-h-[calc(100vh-12rem)]" : "overflow-hidden"
-                                    )}
-                                    style={!storyEditor.isFullscreen ? { minHeight: '600px' } : undefined}
-                                    disabled={storyEditor.isParsing}
-                                    spellCheck={false}
-                                />
-                            </>
+                                style={!storyEditor.isFullscreen ? { minHeight: '600px' } : undefined}
+                                disabled={storyEditor.isParsing}
+                                spellCheck={false}
+                            />
                         ) : (
                             <StoryPreview storyText={storyEditor.storyText} />
                         )}
